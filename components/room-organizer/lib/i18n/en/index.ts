@@ -24,6 +24,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { wiring } from './wiring';
 
 export const EN = {
   aCatalogue,
@@ -48,4 +49,5 @@ export const EN = {
   refusals,
   settings,
   storage,
+  wiring,
 } as const;

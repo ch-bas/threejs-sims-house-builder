@@ -10,6 +10,7 @@ import { createEditorViewStore } from '../hooks/editor-view-store';
 import { layoutStore } from '../hooks/use-layout-store';
 import { makeFloor, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { ACHIEVEMENTS } from '../lib/achievements';
+import { ENGLISH } from '../lib/i18n';
 import { AchievementsPanel } from './achievements-panel';
 import { CatalogStrip } from './catalog-strip';
 import { ChipNameField } from './chip-controls';
@@ -171,7 +172,8 @@ describe('Reduced motion (#557)', () => {
 
 describe('Generic elements carry no aria-label (#557)', () => {
   it('item-resize-panel gives the lock an image role', () => {
-    expect(source('item-resize-panel.tsx')).toContain('<span role="img" aria-label="Locked">');
+    expect(source('item-resize-panel.tsx')).toContain(`<span role="img" aria-label={t('wiring.itemLocked')}>`);
+    expect(ENGLISH.wiring.itemLocked).toBe('Locked');
   });
 
   it('walk-hud spells the time out instead of labelling a span', () => {

@@ -21,6 +21,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { wiring } from './wiring';
 import type { LanguageCatalogue } from '../index';
 
 const DE: LanguageCatalogue = {
@@ -46,6 +47,7 @@ const DE: LanguageCatalogue = {
   refusals,
   settings,
   storage,
+  wiring,
 };
 
 export default DE;
