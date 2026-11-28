@@ -41,8 +41,8 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   recliner: { fraction: 0.6 },
   // two seat cushions on the base, their top at 0.58 h.
   loveseat: { fraction: 0.58 },
-  // the seat blocks, 0.5 h tall at 0.4 h, as the sofa's.
-  'corner-sofa': { fraction: 0.65 },
+  // the seat cushions' top, 0.8 h.
+  'corner-sofa': { fraction: 0.8 },
   // the mattress top at 0.6 h.
   'chaise-longue': { fraction: 0.6 },
   // the padded top is the item's top.

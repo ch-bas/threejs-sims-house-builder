@@ -267,7 +267,7 @@ export function buildLoveseat(ctx: BuilderContext): ThreeNS.Group {
   return group;
 }
 
-/** Corner sofa seat height as a share of its height (the sofa's). */
+/** Corner sofa seat blocks' top as a share of its height; the cushions on them top out at 0.8 h (`lib/seat-surface`). */
 const CORNER_SOFA_SEAT = 0.65;
 
 /**
@@ -466,7 +466,8 @@ export function buildBeanBag(ctx: BuilderContext): ThreeNS.Group {
 
 /**
  * A high chair: four splayed legs, a small seat with a back and arms, the
- * tray in front, and a footrest. For a child, so no walker sits in it.
+ * tray in front, and a footrest. For a child, so no walker sits in it; it
+ * pulls up to a table, the seat under the top and the tray over it.
  */
 export function buildHighChair(ctx: BuilderContext): ThreeNS.Group {
   const { THREE, item, baseColor } = ctx;
@@ -499,12 +500,13 @@ export function buildHighChair(ctx: BuilderContext): ThreeNS.Group {
     box(THREE, topX * 2 + t, 0.035, topZ * 2 + t, EDGE.wood, 0, seatY, 0),
     box(THREE, topX * 2, h * 0.32, 0.03, EDGE.wood, 0, seatY + h * 0.18, -topZ),
     ...[-1, 1].map((side) => box(THREE, 0.03, 0.03, topZ * 2, EDGE.wood, side * topX, seatY + h * 0.17, 0)),
-    ...[-1, 1].map((side) => box(THREE, 0.025, h * 0.16, 0.025, EDGE.wood, side * topX, seatY + h * 0.09, topZ * 0.6))
+    ...[-1, 1].map((side) => box(THREE, 0.025, h * 0.21, 0.025, EDGE.wood, side * topX, seatY + h * 0.115, topZ * 0.6))
   );
   group.add(mesh(THREE, mergeParts(THREE, wood), surfaceMaterial(ctx, baseColor, 'woodLacquered', { detailed: true })));
 
   const trayD = d / 2 - topZ + 0.05;
-  const tray = [box(THREE, topX * 2 + 0.1, 0.025, trayD, EDGE.wood, 0, seatY + h * 0.19, d / 2 - trayD / 2 - 0.01)];
+  // The tray clears a 0.76 m table top, so the chair pulls up with the tray over it (lib/geometry tucks it).
+  const tray = [box(THREE, topX * 2 + 0.1, 0.025, trayD, EDGE.wood, 0, seatY + h * 0.235, d / 2 - trayD / 2 - 0.01)];
   const pad = cushion(THREE, topX * 2 - 0.03, 0.03, topZ * 2 - 0.04, 0, seatY + 0.03, 0.01, 0.3);
   group.add(mesh(THREE, mergeParts(THREE, [...tray, pad]), surfaceMaterial(ctx, 0xf5f1e8, 'plastic')));
   return group;
@@ -709,20 +711,26 @@ export function buildGlassCoffeeTable(ctx: BuilderContext): ThreeNS.Group {
   }
   group.add(mesh(THREE, mergeParts(THREE, frame), surfaceMaterial(ctx, baseColor, 'brushedMetal')));
 
+  // Two panes, each its own mesh so they sort back to front, and neither
+  // writes depth: the shelf shows through the top. A colliding table's glass
+  // takes the tint, as the shower's does.
   const glass = new THREE.MeshStandardMaterial({
-    color: GLASS_TINT,
+    color: hasCollision ? baseColor : GLASS_TINT,
     roughness: 0.08,
     metalness: 0,
     transparent: true,
     opacity: hasCollision ? 0.7 : 0.35,
+    depthWrite: false,
   });
   const panes = [
     box(THREE, w, glassH, d, 0.002, 0, h - glassH / 2, 0),
     box(THREE, w - bar * 2, glassH, d - bar * 2, 0.002, 0, shelfY - glassH / 2, 0),
   ];
-  const pane = mesh(THREE, mergeParts(THREE, panes), glass);
-  pane.castShadow = false;
-  group.add(pane);
+  for (const geometry of panes) {
+    const pane = mesh(THREE, geometry, glass);
+    pane.castShadow = false;
+    group.add(pane);
+  }
   return group;
 }
 
