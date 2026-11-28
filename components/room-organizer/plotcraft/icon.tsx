@@ -104,7 +104,10 @@ export type PlotcraftIconName =
   | 'magnet'
   | 'warn'
   // The header's Share (#722)
-  | 'link';
+  | 'link'
+  // Catalogue II (#1032)
+  | 'bunk-bed'
+  | 'coat-stand';
 
 const PATHS: Record<PlotcraftIconName, ReactNode> = {
   wall: (
@@ -686,6 +689,22 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <path d="M14 10a4 4 0 0 0 -5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1 -1" />
     </>
   ),
+  // Catalogue II (#1032)
+  'bunk-bed': (
+    <>
+      <path d="M4 3v18M20 3v18" />
+      <path d="M4 9h16M4 17h16" />
+      <path d="M8 9v-2.5h4v2.5M8 17v-2.5h4v2.5" />
+    </>
+  ),
+  'coat-stand': (
+    <>
+      <path d="M12 4v15" />
+      <path d="M8 21l4 -2l4 2" />
+      <path d="M12 6l-3.5 2.5M12 6l3.5 2.5" />
+      <circle cx="12" cy="3.5" r="1" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
@@ -763,6 +782,12 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'high-chair': 'chair', 'dining-bench': 'bench',
   'round-dining-table': 'table', 'bistro-table': 'table', 'console-table': 'table',
   'farmhouse-table': 'table', 'glass-coffee-table': 'table', 'bar-table': 'table',
+  // Catalogue II (#1032): bedroom and storage
+  'single-bed': 'bed', 'bunk-bed': 'bunk-bed', cot: 'bed', 'day-bed': 'sofa',
+  'vanity-table': 'mirror', 'chest-of-drawers': 'dresser', 'blanket-box': 'box',
+  'coat-stand': 'coat-stand', 'shoe-cabinet': 'cabinet', sideboard: 'dresser',
+  'display-cabinet': 'cabinet', 'filing-cabinet': 'nightstand', 'cube-shelving': 'grid',
+  'ladder-shelf': 'bookshelf', 'wine-rack': 'grid', 'toy-box': 'box',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {
