@@ -67,7 +67,6 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   // Catalogue II (#1032)
   'toy-box': 'fun',
   'single-bed': 'energy',
-  'bunk-bed': 'energy',
   'day-bed': 'energy',
 };
 /** Catalogue II (#1031): seats that meet a need only from the seat, like the sofa: no standing spot. */

@@ -125,22 +125,22 @@ export function buildSingleBed(ctx: BuilderContext): ThreeNS.Group {
   const legTop = h * 0.17;
   const deckTop = h * 0.37;
   const wood: Geometry[] = [
-    // Headboard at the head end (-z), footboard at the foot.
+    // Headboard at the head end (-z). No footboard: a walker sits on the
+    // foot end (lib/npc-seats), its shins hanging where one would stand.
     board(THREE, w, h, 0.05, 0, h / 2, -d / 2 + 0.025),
-    board(THREE, w, h * 0.52, 0.04, 0, h * 0.26, d / 2 - 0.02),
-    // Side rails and the slatted deck under the mattress.
-    board(THREE, w, deckTop - legTop, d - 0.09, 0, (legTop + deckTop) / 2, 0),
+    // Side rails and the slatted deck under the mattress, stopping short of
+    // the foot so the sitter's heels clear it.
+    board(THREE, w, deckTop - legTop, d - 0.12, 0, (legTop + deckTop) / 2, -0.035),
   ];
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) wood.push(board(THREE, 0.06, legTop, 0.06, sx * (w / 2 - 0.05), legTop / 2, sz * (d / 2 - 0.1)));
+    for (const sz of [-1, 1]) wood.push(board(THREE, 0.06, legTop, 0.06, sx * (w / 2 - 0.05), legTop / 2, sz * (d / 2 - 0.13)));
   }
   addMerged(group, THREE, wood, surfaceMaterial(ctx, 0xc49a6c, 'woodOiled', { detailed: true }));
-  const inner = d - 0.1;
-  addBedding(ctx, group, [[THREE, w - 0.06, inner - 0.02, deckTop, h * SINGLE_BED_MATTRESS_TOP - deckTop, 0.005]]);
+  addBedding(ctx, group, [[THREE, w - 0.06, d - 0.12, deckTop, h * SINGLE_BED_MATTRESS_TOP - deckTop, -0.02]]);
   return group;
 }
 
-/** The lower bunk's mattress top, as a share of the bunk bed's height (lib/seat-surface). */
+/** The lower bunk's mattress top, as a share of the bunk bed's height. */
 const BUNK_LOWER_MATTRESS_TOP = 0.27;
 
 export function buildBunkBed(ctx: BuilderContext): ThreeNS.Group {
@@ -271,14 +271,18 @@ export function buildDayBed(ctx: BuilderContext): ThreeNS.Group {
   // Cushions against the back, a bolster at each end.
   const top = deckTop + mattressH;
   const cushions: Geometry[] = [];
-  const cushionW = innerW * 0.3;
+  const cushionW = innerW * 0.26;
   for (const x of [-cushionW * 1.02, 0, cushionW * 1.02]) {
     cushions.push(softBox(THREE, cushionW, 0.32, 0.14, EDGE.cushion, { puff: 0.4 }).rotateX(-0.18).translate(x, top + 0.16, -d / 2 + back + 0.09));
   }
   addMerged(group, THREE, cushions, surfaceMaterial(ctx, lightenHex(item.color, 0.3), 'fabric', { detailed: true }));
+  // Short bolsters in the back corners, against the arms: the end seats'
+  // hips (lib/npc-seats, near the front edge) stay clear of them.
   const bolsters: Geometry[] = [];
+  const bolsterLength = innerD * 0.4;
   for (const sx of [-1, 1]) {
-    bolsters.push(new THREE.CylinderGeometry(0.09, 0.09, innerD * 0.7, 14).rotateX(Math.PI / 2).translate(sx * (innerW / 2 - 0.1), top + 0.09, back / 2 + 0.06));
+    bolsters.push(new THREE.CylinderGeometry(0.085, 0.085, bolsterLength, 14).rotateX(Math.PI / 2)
+      .translate(sx * (innerW / 2 - 0.09), top + 0.085, -d / 2 + back + bolsterLength / 2 + 0.01));
   }
   addMerged(group, THREE, bolsters, surfaceMaterial(ctx, lightenHex(item.color, -0.2), 'fabric'));
   return group;

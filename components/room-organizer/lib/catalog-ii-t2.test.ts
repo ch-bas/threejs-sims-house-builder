@@ -87,9 +87,9 @@ describe('Catalogue II, bedroom and storage (#1032)', () => {
     expect(classifyRoom([{ type: 'chest-of-drawers' }, { type: 'wardrobe' }])).toBeNull();
   });
 
-  it('lets the player sit on a bed\'s mattress, the lower bunk and the day bed', () => {
+  it('lets the player sit on the single bed\'s mattress and the day bed, not in the bunk or the cot', () => {
     expect(seatSurfaceHeight(placed('single-bed'))).toBeCloseTo(0.5, 1);
-    expect(seatSurfaceHeight(placed('bunk-bed'))).toBeCloseTo(0.45, 1);
+    expect(seatSurfaceHeight(placed('bunk-bed'))).toBeNull();
     expect(seatSurfaceHeight(placed('day-bed'))).toBeCloseTo(0.46, 1);
     expect(seatSurfaceHeight(placed('cot'))).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('Catalogue II, bedroom and storage (#1032)', () => {
 });
 
 describe('the new beds sleep the walkers (#1032)', () => {
-  const NEW_BEDS = ['single-bed', 'bunk-bed', 'day-bed'] as const;
+  const NEW_BEDS = ['single-bed', 'day-bed'] as const;
 
   it.each(NEW_BEDS)('%s: a bed for one party, slept in with the energy need', (type) => {
     expect(isBedType(type)).toBe(true);
@@ -137,10 +137,15 @@ describe('the new beds sleep the walkers (#1032)', () => {
     for (const seat of seats) expect(seat.places).toBe(2);
   });
 
-  it('leaves the cot to babies: no seat, no need', () => {
-    expect(isBedType('cot')).toBe(false);
-    expect(isNpcSeat(placed('cot'))).toBe(false);
-    expect(needOfType('cot')).toBeNull();
+  // Sleepers sit up: upright on the lower bunk, a head goes through the top
+  // one. The cot is a baby's. Both are furniture only.
+  it.each(['cot', 'bunk-bed'])('leaves the %s as furniture: no bed, seat, need or standing spot', (type) => {
+    expect(isBedType(type)).toBe(false);
+    expect(isNpcSeat(placed(type))).toBe(false);
+    expect(needOfType(type)).toBeNull();
+    const items = [placed(type)];
+    expect(findNpcSeats(items)).toEqual([]);
+    expect(findNeedSpots(items, [])).toEqual([]);
   });
 
   it.each(NEW_BEDS)('%s: the walker sits on the foot end, as on the double bed', (type) => {

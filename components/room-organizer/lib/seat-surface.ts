@@ -53,8 +53,6 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   'dining-bench': { fraction: 1 },
   // Catalogue II (#1032), builders-bedroom-ii.ts: the mattress tops.
   'single-bed': { fraction: 0.59 },
-  // The lower bunk.
-  'bunk-bed': { fraction: 0.27 },
   'day-bed': { fraction: 0.575 },
 };
 

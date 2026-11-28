@@ -47,16 +47,16 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
   'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
 ]);
   // Catalogue II (#1032)
-  'single-bed', 'bunk-bed', 'day-bed',
+  'single-bed', 'day-bed',
 ]);
 
 /**
  * What a walker sleeps in (#907, #1032): one party per bed, two in one at
- * least `DOUBLE_BED_WIDTH` wide. The bunk bed sleeps one, on its lower bunk:
- * a seat has one height, so the top bunk is no place yet. The cot is a
- * baby's, not a walker's, and stays out.
+ * least `DOUBLE_BED_WIDTH` wide. Sleepers sit up (there is no lying pose),
+ * so the bunk bed is furniture only: upright on the lower bunk, a head goes
+ * through the top one. The cot is a baby's, not a walker's.
  */
-const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'bunk-bed', 'day-bed']);
+const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'day-bed']);
 
 /**
  * Beds slept in along their width, the back against the wall: a day bed's
