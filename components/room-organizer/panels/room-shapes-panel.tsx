@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useT } from '../hooks/use-t';
 import { formatMetres, lengthSliderStep } from '../lib/format';
+import { roomShapeLabel } from '../lib/i18n/names';
 import { ROOM_SHAPES, type RoomShapeId } from '../lib/room-shapes';
 import { Icon } from '../plotcraft/icon';
 import { DockFoldButton, useDockFold, type PanelFold } from './dock-fold';
@@ -85,7 +86,7 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
               key={spec.id}
               type="button"
               onClick={() => setShape(spec.id)}
-              title={spec.label}
+              title={roomShapeLabel(spec.id)}
               aria-pressed={isActive}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { offerFirstSteps } from '../hooks/use-first-steps';
 import { useLoadTemplate } from '../hooks/use-load-template';
+import { useT } from '../hooks/use-t';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
+import { templateLabel } from '../lib/i18n/names';
 import { parseLayoutJson } from '../lib/persistence';
 import { isUntouched, subscribeHouseReplaced } from '../lib/restore-point';
 import { safeGetItem, safeSetItem } from '../lib/safe-storage';
@@ -12,7 +14,7 @@ import { STORAGE_KEY as HOUSE_KEY } from '../lib/saved-house';
 import { isShareHash } from '../lib/share';
 import { Icon } from '../plotcraft/icon';
 import { PlanThumb } from './plan-thumb';
-import { TEMPLATE_KEYS, templateName } from './templates-panel';
+import { TEMPLATE_KEYS } from './templates-panel';
 
 const STORAGE_KEY = 'standalone-room-organizer-welcome-dismissed';
 
@@ -49,6 +51,7 @@ const THUMB_HEIGHT = 84;
  * once; any answer, Escape or a click outside closes it for good.
  */
 export function WelcomeBanner(): JSX.Element | null {
+  useT();
   const [visible, setVisible] = useState(false);
   const loadTemplate = useLoadTemplate();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -248,7 +251,7 @@ export function WelcomeBanner(): JSX.Element | null {
                     textAlign: 'center',
                   }}
                 >
-                  {templateName(key)}
+                  {templateLabel(key)}
                 </span>
               </button>
             </li>

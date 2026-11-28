@@ -8,8 +8,9 @@ import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
 import { buildingArea } from '../lib/footprint';
-import { formatArea } from '../lib/format';
+import { formatArea, formatNumber } from '../lib/format';
 import { footprintArea, itemCountByCategory } from '../lib/geometry';
+import { categoryLabel } from '../lib/i18n/names';
 import { householdLacks, NEED_KINDS, NEED_LACK_LABELS } from '../lib/npc-needs';
 import { floorRooms, hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { houseRoomScores, ROOM_CHECKS, ROOM_TYPE_LABELS, roomCheckLabel, type RoomType } from '../lib/room-score';
@@ -151,11 +152,11 @@ export function StatisticsPanel(): JSX.Element {
         <div className="pt-2 border-t space-y-1">
           <StatRow label={t('panelsBBuild.cost')} highlight={overBudget}>
             {CURRENCY_SYMBOL}
-            {cost.toLocaleString()}
+            {formatNumber(cost)}
           </StatRow>
           <StatRow label={t('panelsBBuild.budget')}>
             {CURRENCY_SYMBOL}
-            {budget.toLocaleString()}
+            {formatNumber(budget)}
           </StatRow>
           <ProgressBar value={budgetUsedRatio} label={t('panelsBBuild.budget')} intent={overBudget ? 'danger' : 'normal'} />
         </div>
@@ -164,7 +165,7 @@ export function StatisticsPanel(): JSX.Element {
           <div className="pt-2 border-t space-y-1">
             <p className="text-muted-foreground">{t('panelsBBuild.byCategory')}</p>
             {CATEGORIES.filter((category) => counts.has(category.key)).map((category) => (
-              <StatRow key={category.key} label={`${category.icon} ${category.label}`}>
+              <StatRow key={category.key} label={`${category.icon} ${categoryLabel(category.key)}`}>
                 {counts.get(category.key) ?? 0}
               </StatRow>
             ))}
@@ -201,7 +202,7 @@ export function StatisticsPanel(): JSX.Element {
                 </span>
                 <span className="shrink-0 font-medium">
                   {row.itemCount} · {CURRENCY_SYMBOL}
-                  {row.cost.toLocaleString()} · {formatArea(row.area, unit)}
+                  {formatNumber(row.cost)} · {formatArea(row.area, unit)}
                 </span>
               </div>
             ))}
@@ -265,7 +266,7 @@ export function StatisticsPanel(): JSX.Element {
               return (
                 <StatRow key={floor.id} label={floor.name}>
                   {floor.items.length} · {CURRENCY_SYMBOL}
-                  {floorCost.toLocaleString()}
+                  {formatNumber(floorCost)}
                 </StatRow>
               );
             })}

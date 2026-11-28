@@ -14,7 +14,7 @@ import { catalogDragKey, withVariant } from '../lib/catalog-variants';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogFitsItsTiles, catalogPageSize, COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
-import { catalogueName } from '../lib/i18n/names';
+import { catalogueName, variantLabel } from '../lib/i18n/names';
 import { buildToolLabel, buildToolsTitle } from '../lib/modes';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { CctvMenu } from './cctv-menu';
@@ -384,7 +384,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
   const name = catalogueName(item.type, item.name, item.openingStyle);
   const price = showName && overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
-  const colour = entry.variants?.[picked]?.name;
+  const variant = entry.variants?.[picked]?.name;
+  const colour = variant === undefined ? undefined : variantLabel(variant);
   const named = colour ? `${name}, ${colour}` : name;
   const tile = (
     <button

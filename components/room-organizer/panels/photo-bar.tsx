@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent 
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
 import { t as translate } from '../lib/i18n';
+import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
 import { SHOT_PRESETS, presetConditions, sceneLabel, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
 import type { AlbumSaveResult } from '../lib/photo-album';
@@ -93,11 +94,11 @@ function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Ele
               type="button"
               className={`pc-tile pc-photo-preset${chosen === preset.id ? ' pc-tile--active' : ''}`}
               aria-pressed={chosen === preset.id}
-              aria-label={t('panelsBView.presetAria', { preset: preset.label, scene })}
+              aria-label={t('panelsBView.presetAria', { preset: shotPresetLabel(preset.id), scene })}
               onClick={() => onPick(preset)}
               onKeyDown={noRepeat}
             >
-              <span className="pc-photo-preset-name">{preset.label}</span>
+              <span className="pc-photo-preset-name">{shotPresetLabel(preset.id)}</span>
               <span className="pc-photo-preset-scene">{scene}</span>
             </button>
           );
@@ -209,7 +210,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     if (!onShoot) return;
     onShoot(presetConditions(preset), preset.camera);
     setChosen(preset.id);
-    setMessage(preset.label);
+    setMessage(shotPresetLabel(preset.id));
   };
   const toggle = (which: Exclude<Panel, null>) => setPanel((open) => (open === which ? null : which));
   const count = album.photos?.length ?? 0;

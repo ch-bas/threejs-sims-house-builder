@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
+import { themeDescription, themeLabel } from '../lib/i18n/names';
 import { THEME_LIST, type ThemeMeta } from '../lib/themes';
 import type { ThemeKey } from '../lib/types';
 
@@ -34,6 +35,7 @@ interface ThemeButtonProps {
 }
 
 function ThemeButton({ theme, onApply }: ThemeButtonProps): JSX.Element {
+  useT();
   return (
     <button
       type="button"
@@ -42,9 +44,9 @@ function ThemeButton({ theme, onApply }: ThemeButtonProps): JSX.Element {
     >
       <div className="flex items-center gap-2 font-medium">
         <span>{theme.icon}</span>
-        {theme.label}
+        {themeLabel(theme.key)}
       </div>
-      <div className="text-muted-foreground mt-1">{theme.description}</div>
+      <div className="text-muted-foreground mt-1">{themeDescription(theme.key)}</div>
     </button>
   );
 }

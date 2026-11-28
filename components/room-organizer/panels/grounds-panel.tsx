@@ -7,7 +7,8 @@ import { useEditorViewActions, useLengthUnit, useRoomEditor } from '../contexts'
 import { setGroundDrawKind, useGroundDrawKind } from '../hooks/ground-draw';
 import { useT } from '../hooks/use-t';
 import { formatArea, formatSize } from '../lib/format';
-import { GROUND_KINDS, GROUND_LABELS, GROUND_MISFIT_NOTES, MAX_GROUNDS, groundArea, groundMisfit } from '../lib/grounds';
+import { GROUND_KINDS, GROUND_MISFIT_NOTES, MAX_GROUNDS, groundArea, groundMisfit } from '../lib/grounds';
+import { groundLabel } from '../lib/i18n/names';
 import type { GroundKind } from '../lib/types';
 
 export interface GroundsPanelProps {
@@ -58,7 +59,7 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
               disabled={drawing !== kind && full}
               onClick={() => pick(kind)}
             >
-              {GROUND_LABELS[kind]}
+              {groundLabel(kind)}
             </Button>
           ))}
         </div>
@@ -75,7 +76,7 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
             {grounds.map((ground, index) => {
               // Numbered within its kind: Paving 1, Paving 2, Deck 1.
               const nth = grounds.slice(0, index + 1).filter((entry) => entry.kind === ground.kind).length;
-              const label = `${GROUND_LABELS[ground.kind]} ${nth}`;
+              const label = `${groundLabel(ground.kind)} ${nth}`;
               const misfit = groundMisfit(ground, layout);
               return (
                 <li key={ground.id} className="flex items-center gap-2 text-xs">
@@ -87,7 +88,7 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
                   >
                     {GROUND_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
-                        {GROUND_LABELS[kind]}
+                        {groundLabel(kind)}
                       </option>
                     ))}
                   </Select>

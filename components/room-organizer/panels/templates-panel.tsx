@@ -10,6 +10,7 @@ import { useT } from '../hooks/use-t';
 import { CHALLENGES, challengeAchievementId, goalLabel, zoneHint } from '../lib/challenges';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
 import { formatMoney } from '../lib/format';
+import { templateLabel } from '../lib/i18n/names';
 import { subscribeHouseReplaced } from '../lib/restore-point';
 
 // A Record, not a list, so a template added to ROOM_TEMPLATES without a label
@@ -32,10 +33,10 @@ export function templateName(key: RoomTemplateKey): string {
   return TEMPLATE_LABELS[key].replace(/^\S+\s/, '');
 }
 
-const TEMPLATE_OPTIONS = TEMPLATE_KEYS.map((key) => ({
-  key,
-  label: TEMPLATE_LABELS[key],
-}));
+/** A template's emoji, which the select shows before its name. */
+function templateIcon(key: RoomTemplateKey): string {
+  return TEMPLATE_LABELS[key].split(' ')[0] ?? '';
+}
 
 export interface TemplatesPanelProps {
   /** Resolves false when the user declined replacing the current house. */
@@ -62,7 +63,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
   };
   const load = (key: RoomTemplateKey) => {
     void onLoadTemplate(ROOM_TEMPLATES[key]).then((loaded) => {
-      if (loaded) setStatus(`${t('panelsBHouse.loadedTemplate', { name: templateName(key) })} ${t('panelsBHouse.undoBringsBack')}`);
+      if (loaded) setStatus(`${t('panelsBHouse.loadedTemplate', { name: templateLabel(key) })} ${t('panelsBHouse.undoBringsBack')}`);
     });
   };
   return (
@@ -83,9 +84,9 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
           disabled={exploring}
           {...(exploring ? { title: notWhileExploring() } : {})}
         >
-          {TEMPLATE_OPTIONS.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
+          {TEMPLATE_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {`${templateIcon(key)} ${templateLabel(key)}`}
             </option>
           ))}
         </Select>

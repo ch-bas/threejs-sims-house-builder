@@ -14,7 +14,7 @@ import { catalogDragKey, withVariant } from '../lib/catalog-variants';
 import { CCTV_MODELS } from '../lib/cctv-models';
 import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
-import { catalogueName } from '../lib/i18n/names';
+import { catalogueName, categoryLabel, variantLabel } from '../lib/i18n/names';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { CatalogItem, CategoryMeta, FurnitureCategory } from '../lib/types';
@@ -152,7 +152,7 @@ function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
           key={category.key}
           active={filter === category.key}
           icon={category.icon}
-          label={category.label}
+          label={categoryLabel(category.key)}
           count={category.key === 'security' ? CCTV_MODELS.length : (COUNTS_BY_CATEGORY.get(category.key) ?? 0)}
           onClick={() => onSelect(category.key)}
         />
@@ -211,7 +211,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
   const name = catalogueName(item.type, item.name, item.openingStyle);
   const price = overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
-  const colour = entry.variants?.[picked]?.name;
+  const variant = entry.variants?.[picked]?.name;
+  const colour = variant === undefined ? undefined : variantLabel(variant);
   const tile = (
     <button
       type="button"
