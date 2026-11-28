@@ -15,6 +15,7 @@ import { armGhostPlacement, armKeyboardPlacement } from '../hooks/use-keyboard-p
 import { useMediaQuery } from '../hooks/use-media-query';
 import { usePhotoModeActive } from '../hooks/use-photo-mode';
 import { useSetGameMode } from '../hooks/use-set-game-mode';
+import { useT } from '../hooks/use-t';
 import { useWhatsNewState } from '../hooks/use-whats-new';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { FIRST_STEPS, firstStepTips, nextFirstStep, type FirstStepId } from '../lib/first-steps';
@@ -39,6 +40,7 @@ const DOOR: CatalogItem | undefined = FURNITURE_CATALOG.find((entry) => entry.ty
  * dock, a scene occluder like the rest of the HUD.
  */
 export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, onShareLink, onSelectedWallChange }: FirstStepsCardProps): JSX.Element | null {
+  const t = useT();
   const { layout, isReady, error } = useRoomEditor();
   const offered = useFirstStepsOffered();
   const done = useFirstStepsDone();
@@ -132,18 +134,18 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
 
   const next = nextFirstStep(done);
   const count = FIRST_STEPS.filter((step) => done.has(step.id)).length;
-  const progress = `${count} of ${FIRST_STEPS.length} done`;
+  const progress = t('aGame.stepsProgress', { count, total: FIRST_STEPS.length });
 
-  const closeButton = <HudCardClose label="Dismiss getting started" onClick={dismiss} onKeyDown={onStepKeyDown} />;
+  const closeButton = <HudCardClose label={t('aGame.dismissGettingStarted')} onClick={dismiss} onKeyDown={onStepKeyDown} />;
 
   if (compact) {
     return (
-      <section ref={cardRef} aria-label="Getting started" className="pc-glass pc-glass--dark pc-first-steps pc-first-steps--line" data-scene-occluder="">
+      <section ref={cardRef} aria-label={t('aGame.gettingStarted')} className="pc-glass pc-glass--dark pc-first-steps pc-first-steps--line" data-scene-occluder="">
         <span className="pc-hud-header" style={{ fontSize: 10, flexShrink: 0 }} aria-label={progress}>
           {count}/{FIRST_STEPS.length}
         </span>
         <span className="pc-body" style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {next ? next.title : 'All done. Enjoy the house!'}
+          {next ? next.title : t('aGame.allDone')}
         </span>
         {next && (
           <button type="button" onClick={(event) => arm(next.id, event)} onKeyDown={onStepKeyDown} className="pc-tile pc-tile--active pc-first-steps__go">
@@ -159,9 +161,9 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
     <HudCard
       ref={cardRef}
       titleId="pc-first-steps-title"
-      title="Getting started"
+      title={t('aGame.gettingStarted')}
       aside={progress}
-      label="Dismiss getting started"
+      label={t('aGame.dismissGettingStarted')}
       onClick={dismiss}
       onKeyDown={onStepKeyDown}
     >
@@ -185,7 +187,7 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
                   }}
                 >
                   {step.title}
-                  {isDone && <span className="sr-only"> (done)</span>}
+                  {isDone && <span className="sr-only">{t('aGame.stepDone')}</span>}
                 </span>
                 {!isDone && (
                   <button
@@ -213,7 +215,7 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
       </ol>
       {!next && (
         <p className="pc-body" style={{ fontSize: 13, margin: '8px 0 0' }}>
-          All done. Enjoy the house!
+          {t('aGame.allDone')}
         </p>
       )}
     </HudCard>

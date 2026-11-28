@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, type KeyboardEventHandler, type ReactNode } from 'react';
+import { useT } from '../hooks/use-t';
 import { Icon } from '../plotcraft/icon';
 
 export interface HudCardCloseProps {
@@ -11,13 +12,14 @@ export interface HudCardCloseProps {
 
 /** The small cross that dismisses a HUD card. */
 export function HudCardClose({ label, onClick, onKeyDown }: HudCardCloseProps): JSX.Element {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
       {...(onKeyDown ? { onKeyDown } : {})}
       aria-label={label}
-      title="Dismiss"
+      title={t('aGame.dismiss')}
       className="pc-tile"
       style={{ width: 28, height: 28, borderRadius: 8, display: 'grid', placeItems: 'center', flexShrink: 0 }}
     >
