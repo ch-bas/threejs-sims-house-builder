@@ -10,7 +10,8 @@ import { getLanguage, t, type Lang } from './i18n';
  *
  * Languages (#1042): numbers follow the shown language (`getLanguage()`, the
  * translation core's own mirror), German and Turkish as `1.234,5`, French
- * as `1 234,5` (a narrow no-break space groups, #1048); English is written
+ * as `1 234,5` (a narrow no-break space groups, #1048), Chinese and Japanese
+ * as English writes them (`1,234.5`, #1049, #1050); English is written
  * exactly as before. Saved data, DXF, CSV and backups never come
  * through here.
  */
@@ -198,16 +199,17 @@ function normaliseMarks(text: string): string {
 }
 
 /**
- * What a Chinese input method types, as ASCII (#1049): full-width digits,
- * marks and letters ("３．８ｍ"), the ideographic full stop as the decimal
- * point ("3。8"), and the Chinese unit names ("3.8米", "380厘米", "12英尺6英寸").
- * Only in Chinese, so other languages read exactly what they read before.
+ * What a Chinese or Japanese input method types, as ASCII (#1049, #1050):
+ * full-width digits, marks and letters ("３．８ｍ") and the ideographic space;
+ * in Chinese also the ideographic full stop as the decimal point ("3。8") and
+ * the Chinese unit names ("3.8米", "380厘米", "12英尺6英寸"). Only in those
+ * two, so other languages read exactly what they read before.
  */
-function normaliseChinese(text: string, lang: Lang): string {
-  if (lang !== 'zh') return text;
-  return text
-    .replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
-    .replace(/\u3000/g, ' ')
+function normaliseFullWidth(text: string, lang: Lang): string {
+  if (lang !== 'zh' && lang !== 'ja') return text;
+  const narrow = text.replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+  if (lang !== 'zh') return narrow;
+  return narrow
     .replace(/。/g, '.')
     .replace(/厘米|公分/g, 'cm')
     .replace(/毫米/g, 'mm')
@@ -253,10 +255,11 @@ function normaliseDecimalComma(text: string): string | null {
  * or feet. A leading minus is kept. Twelve inches or more after feet
  * (`12'13"`) is refused, not carried. In German and Turkish a comma is the
  * decimal mark (#1042): "3,5 m", "1.250,5 cm"; in French too, grouped
- * with a space (#1048): "1 250,5 cm".
+ * with a space (#1048): "1 250,5 cm". Full-width input reads as its ASCII
+ * form in Chinese and Japanese ("３．５ｍ", #1049, #1050).
  */
 export function parseLength(text: string, unit: LengthUnit = displayUnit, lang: Lang = getLanguage()): number | null {
-  let marked = normaliseMarks(normaliseChinese(text, lang).trim().toLowerCase());
+  let marked = normaliseMarks(normaliseFullWidth(text, lang).trim().toLowerCase());
   if (groupMark(lang) !== '.') marked = marked.replace(THOUSANDS_SPACE, '');
   let source = normaliseCommas(marked, unit, lang);
   if (source === null) return null;
@@ -292,11 +295,19 @@ export function lengthRefusal(text: string, unit: LengthUnit = displayUnit): str
 
 // The locale a date is written in: the browser's own in English (as ever),
 // else the shown language's ("10月28日 14:05" in Chinese, #1049).
-const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'], fr: ['fr-FR'], zh: ['zh-CN'] };
+const DATE_LOCALES: Readonly<Record<Lang, string[]>> = {
+  en: [],
+  de: ['de-DE'],
+  tr: ['tr-TR'],
+  fr: ['fr-FR'],
+  zh: ['zh-CN'],
+  ja: ['ja-JP'],
+};
 
 /**
  * "14:05" today, "28 Oct, 14:05" on another day, in the viewer's time zone
- * and locale; in German and Turkish, that language's ("28. Okt., 14:05").
+ * and locale; in German, Turkish and Japanese, that language's ("28. Okt.,
+ * 14:05", "10月28日 14:05").
  */
 export function formatClock(at: number, now: number = Date.now(), lang: Lang = getLanguage()): string {
   const date = new Date(at);
@@ -323,13 +334,14 @@ export function formatDate(at: number | Date, lang: Lang = getLanguage()): strin
 
 /**
  * A plain number, as `Number#toLocaleString()` writes it in English (the
- * browser's locale, as ever); "1.234,5" in German and Turkish. Money that
- * must group the same everywhere goes through `formatAmount`/`formatMoney`.
+ * browser's locale, as ever); "1.234,5" in German and Turkish, "1,234.5" in
+ * Japanese (#1050). Money that must group the same everywhere goes through
+ * `formatAmount`/`formatMoney`.
  */
 export function formatNumber(value: number, lang: Lang = getLanguage()): string {
-  // Chinese writes "1,234.5" whatever the browser's locale (#1049).
-  if (lang === 'zh') return value.toLocaleString('zh-CN');
-  if (!usesDecimalComma(lang)) return value.toLocaleString();
+  // Chinese and Japanese write "1,234.5" whatever the browser's locale (#1049, #1050).
+  if (lang === 'en') return value.toLocaleString();
+  if (!usesDecimalComma(lang)) return value.toLocaleString(DATE_LOCALES[lang]);
   const sign = value < 0 ? '-' : '';
   const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');
   return `${sign}${groupDigits(whole, groupMark(lang))}${fraction ? `,${fraction}` : ''}`;
@@ -337,7 +349,7 @@ export function formatNumber(value: number, lang: Lang = getLanguage()): string 
 
 /**
  * "just now", "40 s ago", "3 min ago", "2 h ago", "4 days ago"; in the shown
- * language ("vor 3 Min.", "3 dk önce", "il y a 3 min", #1042).
+ * language ("vor 3 Min.", "3 dk önce", "il y a 3 min", #1042; "3 分前", #1050).
  */
 export function formatAge(ms: number, options: { seconds?: boolean } = {}): string {
   const threshold = options.seconds ? 5_000 : 60_000;

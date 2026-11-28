@@ -68,6 +68,46 @@ describe.each(['de', 'tr'] as const)('in %s', (lang) => {
   });
 });
 
+describe('in ja (#1050)', () => {
+  it('writes numbers as English does', async () => {
+    await setLanguage('ja');
+    expect(formatMetres(2, 2)).toBe('2.00 m');
+    expect(formatSize(8, 6.25)).toBe('8 m × 6.25 m');
+    expect(formatArea(12.46)).toBe('12.5 m²');
+    expect(formatAmount(1234567)).toBe('1,234,567');
+    expect(formatMoney(1200)).toBe('$1,200');
+    expect(formatMoney(1_250_000, { compact: true })).toBe('$1.25M');
+    expect(formatNumber(1234.5)).toBe('1,234.5');
+    expect(lengthInputValue(2.5, 'metric')).toBe('2.5');
+  });
+
+  it('reads a decimal point, grouped thousands and full-width input', async () => {
+    await setLanguage('ja');
+    expect(parseLength('3.5 m', 'metric')).toBeCloseTo(3.5);
+    expect(parseLength('1,250 cm', 'metric')).toBeCloseTo(12.5);
+    expect(parseLength('３．５ｍ', 'metric')).toBeCloseTo(3.5);
+    expect(parseLength('３８０　ｃｍ', 'metric')).toBeCloseTo(3.8);
+    expect(parseLength('１２＇６＂', 'imperial')).toBeCloseTo(12.5 * 0.3048);
+  });
+
+  it('writes ages, units, refusals and dates in Japanese', async () => {
+    await setLanguage('ja');
+    expect(formatAge(1000)).toBe('たった今');
+    expect(formatAge(40_000, { seconds: true })).toBe('40 秒前');
+    expect(formatAge(3 * 60_000)).toBe('3 分前');
+    expect(formatAge(2 * 3_600_000)).toBe('2 時間前');
+    expect(formatAge(86_400_000)).toBe('1 日前');
+    expect(formatAge(4 * 86_400_000)).toBe('4 日前');
+    expect(lengthUnitName('metric')).toBe('メートル');
+    expect(lengthRefusal('abc', 'metric')).toBe('「abc」はこの欄で長さとして読み取れません。3.8 m、380 cm、12\' 6" のように入力してください。');
+    const at = new Date(2026, 9, 28, 14, 5, 9).getTime();
+    expect(formatClock(at, new Date(2026, 10, 2, 9, 0).getTime(), 'ja')).toBe('10月28日 14:05');
+    expect(formatClock(at, at, 'ja')).toBe('14:05');
+    expect(formatDate(at, 'ja')).toBe('2026/10/28');
+    expect(formatDateTime(at, 'ja')).toBe('2026/10/28 14:05:09');
+  });
+});
+
 describe('ages', () => {
   it('in German', async () => {
     await setLanguage('de');
