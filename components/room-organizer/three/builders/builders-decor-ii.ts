@@ -42,6 +42,8 @@ export function ringGeometry(THREE: ThreeModule, radius: number, tube: number, s
 // Clear of the walkthrough ceiling plate and the upper floor's plane, as the pendant's canopy (#359).
 const CANOPY_GAP = 0.015;
 const CHANDELIER_ARMS = 6;
+/** Below this drop the chandelier is drawn at it and squashed to fit, so no part pokes below its band. */
+const CHANDELIER_MIN_MODEL_DROP = 0.8;
 
 /**
  * A candle chandelier hung from the storey's ceiling on a chain (#1035): a
@@ -59,9 +61,11 @@ export function buildChandelier(ctx: BuilderContext): ThreeNS.Group {
 
   const ceiling = storeyHeight ?? FLOOR_HEIGHT_METERS;
   const band = mountBand(item, ceiling);
-  const drop = band.top - band.bottom;
+  // Modelled at a drop its glass and arms fit in, then squashed into a short band.
+  const drop = Math.max(band.top - band.bottom, CHANDELIER_MIN_MODEL_DROP);
   const hung = new THREE.Group();
   hung.position.y = band.bottom;
+  hung.scale.y = Math.max(band.top - band.bottom, 1e-3) / drop;
   group.add(hung);
 
   const reach = Math.min(item.width, item.depth) / 2 - 0.04;
