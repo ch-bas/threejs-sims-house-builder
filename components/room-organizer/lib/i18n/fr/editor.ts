@@ -124,4 +124,12 @@ export const editor: Translation<typeof en> = {
   cctvIndoor: 'Caméra intérieure compacte',
   cctvBattery: 'Caméra sans fil à projecteur',
   cctvExample: 'p. ex. {brand} {model}',
+
+  // lib/message-lists.ts and lib/announce.ts: joints and ends
+  listSeparator: ', ',
+  listSemicolon: ' ; ',
+  clauseSeparator: ', ',
+  sentenceSeparator: ' ',
+  sentenceEnd: '{text}.',
+  placeWithCollision: '{where} {collision}',
 };

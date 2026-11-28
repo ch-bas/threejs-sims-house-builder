@@ -49,7 +49,6 @@ export const refusals: Translation<typeof en> = {
     `Cet objet ${p.hung ? 'est accroché' : 'se trouve'} là où ${
       Number(p.count) > 1 ? `ces portes ${opens(p.how, true)}` : `cette porte ${opens(p.how, false)}`
     } : ${String(p.names)}.`,
-  namesAnd: '{first} et {last}',
 
   pitchedRoofOnL: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Choisissez d’abord un toit plat ou aucun toit.',
   pitchedOverCutout: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Retirez d’abord la découpe d’angle.',

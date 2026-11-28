@@ -70,6 +70,7 @@ export const panelsBWalk: Translation<typeof en> = {
   timePrefix: '时间 ',
   leaveWalkthrough: '退出漫游',
   walkerCardLabel: '{name}，住户',
+  percent: '{value}%',
   walkerCardClose: '关闭“{name}”的卡片',
   close: '关闭',
   wallUp: '升起',

@@ -45,7 +45,6 @@ export const refusals: Translation<typeof en> = {
   doorSwingBlocked: (p: MessageParams) => `门${opens(p.how)}的范围内有：${String(p.names)}。`,
   itemInDoorSwing: (p: MessageParams) =>
     `它${p.hung ? '挂' : '放'}在${String(p.names)}${opens(p.how)}的范围内。`,
-  namesAnd: '{first}和{last}',
 
   pitchedRoofOnL: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先选择平屋顶或不要屋顶。',
   pitchedOverCutout: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先移除切角。',

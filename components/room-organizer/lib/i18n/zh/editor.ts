@@ -108,4 +108,12 @@ export const editor: Translation<typeof en> = {
   cctvIndoor: '小型室内摄像机',
   cctvBattery: '无线照明摄像机',
   cctvExample: '例如 {brand} {model}',
+
+  // lib/message-lists.ts and lib/announce.ts: joints and ends
+  listSeparator: '、',
+  listSemicolon: '；',
+  clauseSeparator: '，',
+  sentenceSeparator: '',
+  sentenceEnd: '{text}。',
+  placeWithCollision: '{where}{collision}',
 };

@@ -134,4 +134,6 @@ export const storage: Translation<typeof en> = {
   soundEnable: 'サウンドを有効にする',
   soundAddAmbience: '環境音を追加：探索中の雨、足音、鳥の声、ドアの音',
   soundMute: 'サウンドと環境音をミュート',
+  fileTooLarge: 'このファイルは {size} MB あり、どの家のレイアウトよりもはるかに大きいため（上限は {limit} MB）、開きませんでした。',
+  fileNotLayout: '無効なレイアウトファイルです。構造が想定されたスキーマと一致しません。',
 };

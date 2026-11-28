@@ -129,4 +129,6 @@ export const storage: Translation<typeof en> = {
   soundEnable: '开启声音',
   soundAddAmbience: '添加环境音：探索时的雨声、脚步声、鸟鸣和开关门声',
   soundMute: '关闭声音和环境音',
+  fileTooLarge: '此文件大小为 {size} MB，远超任何房屋布局（上限为 {limit} MB），因此未打开。',
+  fileNotLayout: '布局文件无效：其结构与预期的格式不符。',
 };

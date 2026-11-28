@@ -44,7 +44,6 @@ export const refusals: Translation<typeof en> = {
 
   doorSwingBlocked: (p: MessageParams) => `${String(p.names)}が、ドアの${opens(p.how)}範囲にあります。`,
   itemInDoorSwing: (p: MessageParams) => `${p.hung ? '掛けた位置' : '置いた位置'}が、${String(p.names)}の${opens(p.how)}範囲にかかっています。`,
-  namesAnd: '{first}と{last}',
 
   pitchedRoofOnL: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に陸屋根か屋根なしを選んでください。',
   pitchedOverCutout: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に角の切り欠きを取り除いてください。',

@@ -70,6 +70,7 @@ export const panelsBWalk: Translation<typeof en> = {
   timePrefix: 'Heure ',
   leaveWalkthrough: 'Quitter la visite',
   walkerCardLabel: '{name}, habitant',
+  percent: '{value} %',
   walkerCardClose: 'Fermer la fiche de {name}',
   close: 'Fermer',
   wallUp: 'Haut',

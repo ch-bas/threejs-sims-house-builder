@@ -175,4 +175,6 @@ export const storage: Translation<typeof en> = {
   soundEnable: 'Activer les sons',
   soundAddAmbience: 'Ajouter l’ambiance : pluie, pas, oiseaux et portes en EXPLORER',
   soundMute: 'Couper les sons et l’ambiance',
+  fileTooLarge: 'Ce fichier fait {size} Mo, bien plus que n’importe quel agencement de maison (la limite est de {limit} Mo) : il n’a donc pas été ouvert.',
+  fileNotLayout: 'Fichier d’agencement non valide : sa structure ne correspond pas au schéma attendu.',
 };
