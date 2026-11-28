@@ -12,7 +12,7 @@
 import { isInsideBuilding } from './footprint';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
 import { type NeedBias, isMealHour } from './npc-schedule';
-import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, tableInFront } from './npc-seats';
+import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
 import type { FurnitureItem } from './types';
 
 export type NeedKind = 'hunger' | 'energy' | 'fun' | 'hygiene';
@@ -66,6 +66,9 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   'chaise-longue': 'energy',
   // Catalogue II (#1032)
   'toy-box': 'fun',
+  'single-bed': 'energy',
+  'bunk-bed': 'energy',
+  'day-bed': 'energy',
 };
 /** Catalogue II (#1031): seats that meet a need only from the seat, like the sofa: no standing spot. */
 const SEAT_ONLY_NEED_TYPES: ReadonlySet<string> = new Set(['loveseat', 'recliner', 'chaise-longue']);
@@ -152,9 +155,11 @@ export function findNeedSpots(items: readonly FurnitureItem[], seats: readonly N
   for (const item of items) {
     const need = needOfType(item.type);
     if (!item.position || need === null || item.type === 'bed' || item.type === 'sofa' || SEAT_ONLY_NEED_TYPES.has(item.type)) continue;
+    // A seat's need is met sitting on it, never standing by it: only from its seat spots (#1032).
+    if (!item.position || need === null || isNpcSeatType(item.type)) continue;
     const range = Object.hasOwn(SCREEN_RANGE, item.type) ? SCREEN_RANGE[item.type]! : 0;
     if (range > 0) {
-      const watching = seats.filter((seat) => seat.itemType !== 'bed' && !seat.mealOnly && facesScreen(seat, item.position!, range));
+      const watching = seats.filter((seat) => !isBedType(seat.itemType) && !seat.mealOnly && facesScreen(seat, item.position!, range));
       for (const seat of watching) spots.push({ ...seatSpot(seat, need), key: `${item.id}>${seat.key}` });
       if (watching.length > 0) continue;
     }

@@ -6,9 +6,11 @@ import { makeItem } from './__testfixtures__/fixtures';
 import { FURNITURE_CATALOG } from './constants';
 import { contactBlob } from './contact-shadow';
 import { hasCollisions } from './geometry';
-import { needOfType } from './npc-needs';
+import { findNeedSpots, needOfType } from './npc-needs';
+import { findNpcSeats, isBedType, isNpcSeat } from './npc-seats';
 import { classifyRoom } from './room-score';
 import { seatSurfaceHeight } from './seat-surface';
+import { seatPose } from './walk-interact';
 import type { CatalogItem, FurnitureItem } from './types';
 
 // Catalogue II (#1032): sixteen bedroom and storage pieces.
@@ -114,5 +116,58 @@ describe('Catalogue II, bedroom and storage (#1032)', () => {
 
   it('makes the toy box a place to play', () => {
     expect(needOfType('toy-box')).toBe('fun');
+  });
+});
+
+describe('the new beds sleep the walkers (#1032)', () => {
+  const NEW_BEDS = ['single-bed', 'bunk-bed', 'day-bed'] as const;
+
+  it.each(NEW_BEDS)('%s: a bed for one party, slept in with the energy need', (type) => {
+    expect(isBedType(type)).toBe(true);
+    expect(needOfType(type)).toBe('energy');
+    const seats = findNpcSeats([placed(type)]);
+    expect(seats.length).toBeGreaterThan(0);
+    // Every slot on it counts the whole bed: one party at a time.
+    for (const seat of seats) expect(seat.places).toBe(1);
+  });
+
+  it('keeps the double bed sleeping two', () => {
+    const seats = findNpcSeats([placed('bed')]);
+    expect(seats.length).toBeGreaterThan(0);
+    for (const seat of seats) expect(seat.places).toBe(2);
+  });
+
+  it('leaves the cot to babies: no seat, no need', () => {
+    expect(isBedType('cot')).toBe(false);
+    expect(isNpcSeat(placed('cot'))).toBe(false);
+    expect(needOfType('cot')).toBeNull();
+  });
+
+  it.each(NEW_BEDS)('%s: the walker sits on the foot end, as on the double bed', (type) => {
+    const item = placed(type);
+    for (const seat of findNpcSeats([item])) expect(seat.z).toBeCloseTo(Math.max(0, item.depth / 2 - 0.25), 5);
+  });
+
+  it.each(NEW_BEDS)('%s: the player sits at the bed itself, not set forward like a chair', (type) => {
+    const item = placed(type);
+    const pose = seatPose(item, [item], 0);
+    expect(pose).not.toBeNull();
+    expect(pose!.x).toBeCloseTo(0, 5);
+    expect(pose!.z).toBeCloseTo(0, 5);
+  });
+
+  it('gives no seat a standing spot: its need is met only sitting on it', () => {
+    const items = [
+      ...[...NEW_BEDS, 'bed', 'sofa', 'chair', 'armchair', 'bench'].map((type, i) => placed(type, `seat-${i}`, i * 3)),
+      placed('toy-box', 'toys', 30),
+    ];
+    const spots = findNeedSpots(items, findNpcSeats(items));
+    const seatIds = new Set(findNpcSeats(items).map((seat) => seat.itemId));
+    for (const spot of spots) {
+      if (seatIds.has(spot.itemId)) expect(spot.key, spot.itemId).toContain(':');
+    }
+    // The toy box is no seat: it is used standing.
+    expect(spots.filter((spot) => spot.itemId === 'toys')).toHaveLength(1);
+    for (const type of NEW_BEDS) expect(spots.some((spot) => spot.itemType === type && spot.need === 'energy'), type).toBe(true);
   });
 });
