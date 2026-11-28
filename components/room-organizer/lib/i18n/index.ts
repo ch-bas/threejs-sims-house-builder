@@ -8,9 +8,11 @@ import { EN } from './en';
 export {
   type Lang,
   LANG_NAMES,
+  LANG_TAGS,
   LANGS,
   asLang,
   getLanguage,
+  htmlLang,
   pickLanguage,
   plural,
   setLanguage,
