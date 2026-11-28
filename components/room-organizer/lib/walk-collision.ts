@@ -156,6 +156,8 @@ export function buildWalkColliders(
     // while its canopy clears the tallest walker; a parasol cut lower is in the way whole.
     const shade = canopyOf(item);
     const canopy = shade && shade.underside >= WALK_UNDER_CLEARANCE ? shade : null;
+    // A column stops at its storey's ceiling, as its mesh does (#1034): never a post upstairs.
+    const height = item.type === 'column' && options.storeyHeight !== undefined ? Math.min(item.height, options.storeyHeight) : item.height;
     colliders.push(
       boxCollider(
         item.position.x,
@@ -165,7 +167,7 @@ export function buildWalkColliders(
         item.rotation ?? 0,
         item.category === 'outdoor',
         bottom,
-        bottom + item.height
+        bottom + height
       )
     );
   }

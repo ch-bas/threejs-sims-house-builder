@@ -383,8 +383,8 @@ export const FURNITURE_CATALOG = [
   { type: 'window', category: 'structure', name: 'Arched Window', width: 0.9, depth: 0.12, height: 1.6, color: '#90CAF9', icon: '🪟', price: 390, sillHeight: 0.6, openingStyle: 'arched' },
   { type: 'window', category: 'structure', name: 'High Strip Window', width: 2.0, depth: 0.12, height: 0.4, color: '#90CAF9', icon: '🪟', price: 320, sillHeight: 1.7, openingStyle: 'strip' },
   { type: 'window', category: 'structure', name: 'Shuttered Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 340, openingStyle: 'shuttered' },
-  { type: 'fireplace', category: 'structure', name: 'Fireplace', width: 1.5, depth: 0.45, height: 1.2, color: '#BDB3A6', icon: '🔥', price: 2400 },
-  { type: 'wood-stove', category: 'structure', name: 'Wood-burning Stove', width: 0.6, depth: 0.55, height: 1.6, color: '#2F2F2F', icon: '🔥', price: 1300 },
+  { type: 'fireplace', category: 'decor', name: 'Fireplace', width: 1.5, depth: 0.45, height: 1.2, color: '#BDB3A6', icon: '🔥', price: 2400 },
+  { type: 'wood-stove', category: 'decor', name: 'Wood-burning Stove', width: 0.6, depth: 0.55, height: 1.6, color: '#2F2F2F', icon: '🔥', price: 1300 },
   { type: 'column', category: 'structure', name: 'Column', width: 0.35, depth: 0.35, height: 2.8, color: '#EEE8DC', icon: '🏛️', price: 450 },
   { type: 'room-divider', category: 'decor', name: 'Room Divider', width: 1.6, depth: 0.42, height: 1.75, color: '#8D6E4F', icon: '🪟', price: 260 },
 ] as const satisfies readonly CatalogItem[];
