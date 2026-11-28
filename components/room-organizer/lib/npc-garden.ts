@@ -67,6 +67,18 @@ const GARDEN_REST_TYPES: ReadonlySet<string> = new Set([
   'sun-lounger', 'hammock',
 ]);
 
+/**
+ * Garden things that are fun to stand at, and on which sides of them (#913):
+ * the barbecue's front (+1), both long sides of the pool. Catalogue II
+ * (#1035): in front of the trampoline and the swing set.
+ */
+const GARDEN_FUN_SIDES: Readonly<Record<string, readonly (1 | -1)[]>> = {
+  bbq: [1],
+  pool: [1, -1],
+  trampoline: [1],
+  'swing-set': [1],
+};
+
 /** The ground storey's garden things: placed outdoor items standing off the house. */
 function gardenItems(building: GardenBuilding, items: readonly FurnitureItem[]): FurnitureItem[] {
   const footprint = { width: building.width, height: building.height, cutout: building.cutout };
@@ -274,8 +286,8 @@ export function findGardenSeats(items: readonly FurnitureItem[]): NpcSeat[] {
 /**
  * The garden's own spots (#913): a garden bench is somewhere to rest; the
  * barbecue (standing at its front), the pool (standing at the middle of
- * either long side, looking in) and the picnic table (sitting on either
- * bench) are fun. The seats come from `findNpcSeats` and `findGardenSeats`;
+ * either long side, looking in), the trampoline and the swing set (at their
+ * front) and the picnic table (sitting on either bench) are fun. The seats come from `findNpcSeats` and `findGardenSeats`;
  * the rest of what meets a need is `findNeedSpots`'.
  */
 export function findGardenSpots(items: readonly FurnitureItem[], seats: readonly NpcSeat[]): NeedSpot[] {
@@ -295,10 +307,9 @@ export function findGardenSpots(items: readonly FurnitureItem[], seats: readonly
     });
   }
   for (const item of items) {
-    if (!item.position || (item.type !== 'bbq' && item.type !== 'pool')) continue;
+    if (!item.position || !Object.hasOwn(GARDEN_FUN_SIDES, item.type)) continue;
     const rotation = item.rotation ?? 0;
-    // The barbecue's front, or both long sides of the pool.
-    const sides = item.type === 'bbq' ? [1] : [1, -1];
+    const sides = GARDEN_FUN_SIDES[item.type]!;
     for (const sign of sides) {
       const gap = sign * (item.depth / 2 + STAND_GAP);
       spots.push({
