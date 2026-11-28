@@ -165,7 +165,7 @@ export const panelsBHouse: Translation<typeof en> = {
   usageCountHelp: '訪問といくつかの操作を匿名で数えます。Cookie も家のデータも使いません。',
 
   templates: 'テンプレート',
-  loadTemplatePlaceholder: 'テンプレートを読み込む...',
+  loadTemplatePlaceholder: 'テンプレートを読み込む…',
   loadTemplate: 'テンプレートを読み込む',
   loadedTemplate: 'テンプレート「{name}」を読み込みました。',
   challenges: 'チャレンジ',

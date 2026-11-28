@@ -74,7 +74,7 @@ export const panelsBWalk: Translation<typeof en> = {
   walkerCardClose: '{name}のカードを閉じる',
   close: '閉じる',
   wallUp: '立てる',
-  wallCut: '切断',
+  wallCut: 'カット',
   wallDown: '下げる',
   wallUpHint: 'すべての壁を立てる',
   wallCutHint: 'カメラ側の壁を隠す（自動カットアウェイ）',

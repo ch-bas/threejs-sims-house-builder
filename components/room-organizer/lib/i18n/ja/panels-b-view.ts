@@ -6,7 +6,7 @@ export const panelsBView: Translation<typeof en> = {
   albumStateBlocked:
     'このページの新しいバージョンが別のタブでアルバムを使っています。ほかのタブを閉じて再読み込みすると表示されます。今残した写真はこのタブを閉じると消えます。',
   deletePhotoTitle: 'この写真を削除しますか？',
-  deletePhotoBody: '{age}に撮影。削除した写真は元に戻せません。',
+  deletePhotoBody: '撮影：{age}。削除した写真は元に戻せません。',
   delete: '削除',
   share: '共有',
   download: 'ダウンロード',

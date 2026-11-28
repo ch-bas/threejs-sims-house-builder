@@ -25,7 +25,7 @@ export const keys: Translation<typeof en> = {
   plan: '2D 間取り図 / 3D 表示',
   measurements: '寸法ラベル',
   snap: 'グリッドにスナップ',
-  signals: '信号 / カバー範囲',
+  signals: '電波 / カバー範囲',
   time: '時刻',
   floor: '階を切り替え',
   panels: 'パネルの表示 / 非表示',

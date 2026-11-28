@@ -2,8 +2,8 @@ import type { Translation } from '../core';
 import type { notices as en } from '../en/notices';
 
 export const notices: Translation<typeof en> = {
-  screenshotFailed: 'スクリーンショットを書き出せませんでした — 画像のエンコードに失敗しました。',
-  glbFailed: 'GLB の書き出しに失敗しました。',
+  screenshotFailed: 'スクリーンショットをエクスポートできませんでした — 画像のエンコードに失敗しました。',
+  glbFailed: 'GLB のエクスポートに失敗しました。',
   shareFileButton: 'ファイルを共有',
   downloadFileButton: 'ファイルをダウンロード',
   shareFileName: '家をファイルとして共有',
@@ -31,7 +31,7 @@ export const notices: Translation<typeof en> = {
   replaceTitleImported: '今の家を読み込んだ「{name}」に置き換えますか？',
   replaceTitleTemplate: '今の家をテンプレート「{template}」に置き換えますか？',
   replaceTitleChallenge: '今の家をチャレンジ「{challenge}」に置き換えますか？',
-  replaceBody: '元に戻すで今の家に戻せます。また「管理 → 保存したレイアウト → 履歴」にも残ります。{note}',
+  replaceBody: '「元に戻す」で今の家に戻せます。また「管理 → 保存したレイアウト → 履歴」にも残ります。{note}',
   replaceBodyOpening: '保存した家はまだ開いている途中です。「管理 → 保存したレイアウト → 履歴」に残ります。{note}',
   replaceConfirm: '置き換える',
 
@@ -100,7 +100,7 @@ export const notices: Translation<typeof en> = {
   placeAnyway: 'それでも配置',
   layAnyway: 'それでも並べる',
   surpriseReplaceTitle: 'この階の家具をおまかせレイアウトに置き換えますか？',
-  surpriseReplaceBody: '壁、階段、庭はそのまま残ります。元に戻すで家具が戻ります。',
+  surpriseReplaceBody: '壁、階段、庭はそのまま残ります。「元に戻す」で家具が戻ります。',
   surpriseMe: 'おまかせ',
   overBudgetSurprise: 'この {price} のおまかせ配置で予算 {budget} を超えます。それでも配置しますか？',
   surpriseHouseChanged: '確認している間に家が変わったため、何も置き換えていません。もう一度「おまかせ」をお試しください。',
