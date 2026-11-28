@@ -199,7 +199,8 @@ components/
     │   ├── file-drop.ts                 A file dropped on the page: files in the drag, JSON or not, backup or house, why a drop is refused (#934)
     │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr), index.ts (typed `ns.key` ids); en/, de/, tr/ hold one file per namespace with the same keys
-    │   │   └── common.ts                Words shared across the interface (one per language folder)
+    │   │   ├── common.ts                Words shared across the interface (one per language folder)
+    │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041)
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)
     │       ├── svg.ts                   Vector SVG plan emitter, one floor or the whole building (pure)
