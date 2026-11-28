@@ -14,12 +14,14 @@
 
 import { CURRENCY_SYMBOL } from '../constants';
 import { floorKeepOut } from '../floor-keep-out';
-import { cutoutRect, footprintOutline, shellWalls, type FootprintBuilding } from '../footprint';
+import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
 import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../format';
 import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
+import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
@@ -390,7 +392,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
-    ...openings.map((item) => renderOpening(item, px, py, scale, theme, layout)),
+    ...openings.map((item) => renderOpening(item, px, py, scale, theme, openingWallContext(layout, planFloorIndex(layout.floors, floor)))),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
@@ -676,7 +678,7 @@ function renderOpening(
   py: (z: number) => string,
   scale: number,
   theme: SvgPlanTheme,
-  building?: FootprintBuilding
+  building?: OpeningWallContext
 ): string {
   const gapPoints = openingGap(item, OPENING_GAP_M)
     .map((p) => `${px(p.x)},${py(p.z)}`)

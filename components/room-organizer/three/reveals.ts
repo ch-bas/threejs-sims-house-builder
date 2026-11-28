@@ -57,19 +57,26 @@ export const REVEAL_FILL_KEY = 'revealFill';
  */
 export type WallFacePart = 'shutters' | 'barn' | 'barn-trim';
 export const WALL_FACE_PARTS = new WeakMap<object, WallFacePart>();
+/** Each shutter's side of its window, local −X or +X: one that would cross the porch is left off (`shutterSides`). */
+export const SHUTTER_SIDE = new WeakMap<object, -1 | 1>();
 
 /**
  * Place a door or window's wall-face parts for the side of its wall that is
  * outdoors (`openingOutsideSide`): +1 its local +z, −1 its −z, 0 in a
- * partition. Called again, it places them afresh.
+ * partition, and with `shutters` which of a window's shutters fold back
+ * (`shutterSides`). Called again, it places them afresh.
  */
-export function placeWallFaceParts(group: ThreeNS.Object3D, outside: -1 | 0 | 1, depth: number): void {
+export function placeWallFaceParts(group: ThreeNS.Object3D, outside: -1 | 0 | 1, depth: number, shutters: readonly [boolean, boolean] = [true, true]): void {
   for (const child of group.children) {
     const part = WALL_FACE_PARTS.get(child);
     if (part === 'shutters') {
       child.visible = outside !== 0;
       child.position.z = 0;
       child.scale.z = outside === 0 ? -1 : outside;
+      for (const shutter of child.children) {
+        const side = SHUTTER_SIDE.get(shutter);
+        if (side !== undefined) shutter.visible = shutters[side < 0 ? 0 : 1];
+      }
     } else if (part === 'barn') {
       const side = outside === 0 ? 1 : -outside;
       child.position.z = side * barnLeafFace(outside !== 0, depth);

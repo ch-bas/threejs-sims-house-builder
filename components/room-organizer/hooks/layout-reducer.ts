@@ -19,7 +19,7 @@ import { remapGroupIds } from '../lib/groups';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
-import { doorTrackRefusal, hasDoorTrack } from '../lib/opening-walls';
+import { doorTrackRefusal, hasDoorTrack, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage } from '../lib/plan-image-ref';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
@@ -643,7 +643,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         delete copy.groupId;
         delete copy.locked;
         // A barn or pocket door's copy needs room for its track too (#1034).
-        if (hasDoorTrack(copy) && doorTrackRefusal(copy, floor.items, state.layout, floor.interiorWalls ?? []) !== null) return floor;
+        if (hasDoorTrack(copy) && doorTrackRefusal(copy, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) !== null) return floor;
         return { ...floor, items: [...floor.items, copy] };
       });
 
@@ -1317,31 +1317,32 @@ function withActiveFloor(state: LayoutState, update: (floor: FloorLayout) => Flo
 type ItemPatch = { [K in keyof FurnitureItem]?: FurnitureItem[K] | undefined };
 
 /**
- * Patch one item on the active floor. A `null` patch means "refused" (e.g.
- * the item is locked): the state is returned with its identity intact, so a
- * refused mutation never registers as an edit in undo history or autosave.
- * So does a patch that changes nothing (#416). Every patch is range-checked
- * against the schema first (#418).
- */
-/**
- * A geometry patch a barn or pocket door must still have room for (#1034):
- * refused (null) when it would leave the door's rail or pocket past its
- * wall's end, across another opening or into a wall, or put a pocket door
- * in an outer wall (`doorTrackRefusal`). The editor says why before it
- * dispatches; this keeps every other caller to the same rule.
+ * A geometry patch a door or window must pass (#1034): refused (null) when
+ * it would leave a barn door's rail or a pocket door's pocket past its
+ * wall's end, across the porch, another opening or a wall, put a pocket
+ * door in an outer wall, or stand an opening in another door's track
+ * (`doorTrackRefusal`). The editor says why before it dispatches; this
+ * keeps every other caller to the same rule.
  */
 function keepsDoorTrack(state: LayoutState, patch: (item: FurnitureItem) => ItemPatch | null): (item: FurnitureItem) => ItemPatch | null {
   return (item) => {
     const fields = patch(item);
     if (fields === null) return null;
     const next = { ...item, ...fields } as FurnitureItem;
-    if (!hasDoorTrack(next)) return fields;
+    if (next.type !== 'door' && next.type !== 'window') return fields;
     const floor = state.layout.floors[state.activeFloorIndex];
     if (!floor) return fields;
-    return doorTrackRefusal(next, floor.items, state.layout, floor.interiorWalls ?? []) === null ? fields : null;
+    return doorTrackRefusal(next, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) === null ? fields : null;
   };
 }
 
+/**
+ * Patch one item on the active floor. A `null` patch means "refused" (e.g.
+ * the item is locked): the state is returned with its identity intact, so a
+ * refused mutation never registers as an edit in undo history or autosave.
+ * So does a patch that changes nothing (#416). Every patch is range-checked
+ * against the schema first (#418).
+ */
 function patchItem(
   state: LayoutState,
   id: string,

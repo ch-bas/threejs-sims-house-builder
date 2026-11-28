@@ -248,11 +248,11 @@ export function useItemPlacement({
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
         });
-        // A barn or pocket door needs room along its wall (#1034).
+        // A barn or pocket door needs room along its wall, and nothing may stand in one's track (#1034).
         const refusal = doorTrackRefusal(
           { ...catalogItem, id: '', position: snapped.position, rotation: snapped.rotation } as FurnitureItem,
           activeFloor.items,
-          { width: roomWidth, height: roomDepth, cutout },
+          { width: roomWidth, height: roomDepth, cutout, porch: gap.frontGap ?? null },
           activeFloor.interiorWalls ?? []
         );
         if (refusal !== null) {

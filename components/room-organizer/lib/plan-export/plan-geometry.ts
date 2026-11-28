@@ -11,12 +11,12 @@
 
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from '../constants';
 import { floorHoleOutlines } from '../floor-holes';
-import { shellWalls, shellWallSpan, type FootprintBuilding, type ShellWallId } from '../footprint';
+import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, type LengthUnit } from '../format';
 import { shownGrounds } from '../grounds';
 import { isOpening, isWallMounted } from '../opening-snap';
 import { BIFOLD_PLAN_ANGLE, DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle, sidelightLeafWidth, windowStyle } from '../opening-style';
-import { SHUTTER_GAP, openingOutsideSide } from '../opening-walls';
+import { SHUTTER_GAP, openingOutsideSide, shutterSides, type OpeningWallContext } from '../opening-walls';
 import { computeFloorOpenings, floorOpeningOutline, floorStairHeadroom, stairPlanSymbol, stairTreadLines } from '../stairs';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import type { FloorLayout, FurnitureItem, RoomLayout, WallId } from '../types';
@@ -171,7 +171,7 @@ export function doorSwings(item: PlacedItem): DoorSwing[] {
  * whichever way the opening is turned, and a partition window has no
  * shutters (`openingOutsideSide`); without it the door's +Z is the room.
  */
-export function openingPlanMarks(item: PlacedItem, wallThickness: number, building?: FootprintBuilding): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+export function openingPlanMarks(item: PlacedItem, wallThickness: number, building?: OpeningWallContext): { solid: PlanSegment[]; overhead: PlanSegment[] } {
   const none = { solid: [], overhead: [] };
   if (item.type === 'window') return windowPlanMarks(item, wallThickness, building);
   if (item.type !== 'door') return none;
@@ -262,7 +262,7 @@ const BARN_PLAN_STANDOFF = 0.03;
 const CASEMENT_PLAN_ANGLE = Math.PI / 4;
 
 /** A window's own marks (#1034): casement sashes swung out, shutters folded back; none for the rest. */
-function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: FootprintBuilding): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: OpeningWallContext): { solid: PlanSegment[]; overhead: PlanSegment[] } {
   const style = windowStyle(item);
   const { along, into } = openingAxes(item);
   const at = (a: number, i: number): PlanPoint => ({
@@ -290,13 +290,17 @@ function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: Foo
     }
     case 'shuttered':
       if (side === 0) return { solid: [], overhead: [] };
-      return {
-        solid: [
-          { from: at(-half - SHUTTER_GAP, outside), to: at(-half - SHUTTER_GAP - half, outside) },
-          { from: at(half + SHUTTER_GAP, outside), to: at(half + SHUTTER_GAP + half, outside) },
-        ],
-        overhead: [],
-      };
+      {
+        // A shutter that would lie across the porch's gap is left off (#1034).
+        const [minus, plus] = building ? shutterSides(item, building) : [true, true];
+        return {
+          solid: [
+            ...(minus ? [{ from: at(-half - SHUTTER_GAP, outside), to: at(-half - SHUTTER_GAP - half, outside) }] : []),
+            ...(plus ? [{ from: at(half + SHUTTER_GAP, outside), to: at(half + SHUTTER_GAP + half, outside) }] : []),
+          ],
+          overhead: [],
+        };
+      }
     case 'standard':
     case 'tall':
     case 'fixed':

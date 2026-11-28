@@ -20,7 +20,7 @@ import { hasCollisions } from '../lib/geometry';
 import { groundsFromSceneKey, groundsSceneKey } from '../lib/grounds';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
-import { hangsOnWallFace, openingOutsideSide } from '../lib/opening-walls';
+import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
@@ -137,6 +137,8 @@ interface PlannedFurniture {
   revealSetback: number;
   /** A barn door's or shuttered window's outdoor side (#1034); absent for everything else. */
   outsideSide?: -1 | 0 | 1;
+  /** A shuttered window's shutters that fold back, when one is left off by the porch (#1034). */
+  shutters?: readonly [boolean, boolean];
   /** In an outer wall the storey hides through Wall visibility (#965). */
   ownerHidden: boolean;
 }
@@ -699,7 +701,8 @@ export function useSceneEffects({
         noWalls: index === 0 && planDrawn,
       };
       const setbacks = revealSetbacks(items, owners, revealContext, storeyH);
-      const revealBuilding = { width: layout.width, height: layout.height, cutout: layout.cutout };
+      // The footprint and this storey's porch gap: where wall-face parts go (#1034).
+      const revealBuilding = openingWallContext(layout, index);
       items.forEach((item, i) => {
         const collision = collisions[i] === true;
         // Stairs climb to the floor above and openings are fitted into the
@@ -711,13 +714,14 @@ export function useSceneEffects({
         const revealSetback = setbacks.get(item.id) ?? 0;
         // Where a barn door's leaf or a window's shutters hang (#1034).
         const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, revealBuilding) : undefined;
+        const shutters = droppedShutters(item, revealBuilding);
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
         const standY = (item.position ? gardenGroundY(item, index, item.position, site) : null) ?? floorY;
-        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}) });
+        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}) })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) })
         );
       });
     }
@@ -735,7 +739,7 @@ export function useSceneEffects({
       if (!spec || buildKey === undefined) continue;
       const stale = meshes.get(key);
       if (stale) removeAndDispose(scene, stale.group);
-      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide);
+      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters);
       // Covers builder parts that bypass the shared material() helper (#167).
       if (spec.collision) applyCollisionTint(group);
       if (ghostOtherFloors && !spec.isActive) ghostifyGroup(group);

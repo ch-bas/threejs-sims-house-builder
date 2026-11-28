@@ -6,9 +6,9 @@ import { openingSetback, revealBoxes, WALL_FACE_PARTS } from '../three/reveals';
 import { computeWallOpenings } from '../three/wall-openings';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { FURNITURE_CATALOG } from './constants';
-import { doorSwingBlockedBy, doorSweeps, swingClearanceNote } from './door-clearance';
+import { doorSwingBlockedBy, doorSweeps, swingBlockerIds, swingClearanceNote } from './door-clearance';
 import { openingStyleEntry, opensToASide } from './opening-style';
-import { openingOutsideSide, doorTrackRefusal, BARN_SHELL_TRIM } from './opening-walls';
+import { BARN_SHELL_TRIM, doorTrackRefusal, doorTrackRefusalIn, droppedShutters, openingOutsideSide, openingWallContext, shutterSides } from './opening-walls';
 import { openingPlanMarks, type PlacedItem } from './plan-export/plan-geometry';
 import { buildWalkColliders } from './walk-collision';
 import type { CatalogItem, DoorStyle, FurnitureItem, InteriorWall, WindowStyle } from './types';
@@ -237,5 +237,73 @@ describe('catalogue placement of the hearth (#1034)', () => {
     expect(collider!.top).toBeLessThanOrEqual(2.4);
     const [tall] = buildWalkColliders([column], [], { storeyHeight: 3, baseY: 0 });
     expect(tall!.top).toBeCloseTo(2.8);
+  });
+});
+
+describe('fix round 2: the porch, other openings in a track, copies, room scores (#1034)', () => {
+  const porchLayout = (items: FurnitureItem[], interiorWalls: InteriorWall[] = []) =>
+    makeLayout({ ...HOUSE, entrance: { width: 1.4, depth: 1.2 }, floors: [makeFloor({ items, interiorWalls })] });
+
+  it('knows the storey\'s porch gap in the front wall', () => {
+    expect(openingWallContext(porchLayout([]), 0).porch).toEqual({ x0: -0.7, x1: 0.7 });
+    expect(openingWallContext(makeLayout({ ...HOUSE }), 0).porch).toBeUndefined();
+  });
+
+  it('refuses a barn door whose rail would run across the porch', () => {
+    const barn = door('barn', { id: 'barn', position: { x: -1.25, z: -4 } });
+    const layout = porchLayout([barn]);
+    expect(doorTrackRefusal(barn, [barn], openingWallContext(layout, 0))).toBe('The barn door’s rail would run across the porch.');
+    expect(doorTrackRefusalIn(barn, layout)).toMatch(/across the porch/);
+    // Without the porch, the same door is fine; mirrored, its rail runs away from it.
+    expect(doorTrackRefusal(barn, [barn], HOUSE)).toBeNull();
+    expect(doorTrackRefusal({ ...barn, mirrored: true }, [barn], openingWallContext(layout, 0))).toBeNull();
+    // The reducer refuses moving one there.
+    const state: LayoutState = { layout: porchLayout([{ ...barn, position: { x: -2.6, z: -4 }, locked: false }]), activeFloorIndex: 0 };
+    expect(layoutReducer(state, { type: 'moveItem', id: 'barn', x: -1.25, z: -4 })).toBe(state);
+  });
+
+  it('leaves off a shutter that would lie across the porch, in 3D and on the plan', () => {
+    const shuttered = windowOf('shuttered', { position: { x: -1.5, z: -4 } });
+    const context = openingWallContext(porchLayout([shuttered]), 0);
+    // Facing in (rotation 0), local +X is world +X: towards the porch.
+    expect(shutterSides(shuttered, context)).toEqual([true, false]);
+    expect(droppedShutters(shuttered, context)).toEqual([true, false]);
+    expect(droppedShutters(shuttered, HOUSE)).toBeUndefined();
+    const group = createFurnitureModel(THREE, shuttered, false, 3, 0, -1, droppedShutters(shuttered, context));
+    const shutters = faceParts(group, 'shutters')[0]!.children;
+    expect(shutters.map((s) => s.visible)).toEqual([true, false]);
+    const lines = openingPlanMarks(shuttered, 0.12, context).solid;
+    expect(lines).toHaveLength(1);
+    expect(Math.max(lines[0]!.from.x, lines[0]!.to.x)).toBeLessThan(-1.5);
+  });
+
+  it('refuses a door or window standing in another door\'s rail or pocket, on the same wall', () => {
+    const barn = door('barn', { id: 'barn', position: { x: -1.5, z: -4 } });
+    const inRail = windowOf('standard', { id: 'w', name: 'Window', position: { x: -0.1, z: -4 } });
+    expect(doorTrackRefusal(inRail, [barn], HOUSE)).toBe('The Window would stand in the barn door’s rail.');
+    expect(doorTrackRefusal({ ...inRail, position: { x: 1.4, z: -4 } }, [barn], HOUSE)).toBeNull();
+    const pocket = door('pocket', { id: 'pocket', position: { x: 0, z: 0 } });
+    expect(doorTrackRefusal(door('single', { id: 'd', name: 'Door', position: { x: -1.0, z: 0 } }), [pocket], HOUSE, [PARTITION])).toBe('The Door would stand in the pocket door’s pocket.');
+    // The reducer refuses a window moved in.
+    const state: LayoutState = { layout: makeLayout({ ...HOUSE, floors: [makeFloor({ items: [barn, { ...inRail, position: { x: 2.5, z: -4 }, locked: false }] })] }), activeFloorIndex: 0 };
+    expect(layoutReducer(state, { type: 'moveItem', id: 'w', x: -0.1, z: -4 })).toBe(state);
+    expect(layoutReducer(state, { type: 'moveItem', id: 'w', x: 1.6, z: -4 })).not.toBe(state);
+  });
+
+  it('gives a barn door\'s copy the same reason when there is no room for it', () => {
+    const barn = door('barn', { id: 'barn', position: { x: 0, z: -4 } });
+    const layout = makeLayout({ ...HOUSE, floors: [makeFloor({ items: [barn] })] });
+    // The copy lands half a metre along, its rail across its source.
+    expect(doorTrackRefusalIn({ ...barn, id: 'barn-copy', position: { x: 0.5, z: -4 } }, layout, layout.floors[0])).toMatch(/would run across the Barn Door|would stand in the barn door’s rail/);
+    const state: LayoutState = { layout, activeFloorIndex: 0 };
+    expect(layoutReducer(state, { type: 'duplicateItem', sourceId: 'barn', newId: 'barn-copy' })).toBe(state);
+  });
+
+  it('scores the room space check with the barn door sliding along an outer wall\'s inside', () => {
+    const barn = door('barn', { id: 'barn', position: { x: -2, z: -4 }, rotation: Math.PI });
+    // Turned to face out, the leaf still slides indoors: the chair there is in its way.
+    const chair = makeItem({ id: 'chair', type: 'chair', name: 'Chair', width: 0.45, depth: 0.45, height: 0.9, position: { x: -2.8, z: -3.76 } });
+    expect([...swingBlockerIds([barn, chair], HOUSE)]).toEqual(['chair']);
+    expect([...swingBlockerIds([barn, chair])]).toEqual([]);
   });
 });

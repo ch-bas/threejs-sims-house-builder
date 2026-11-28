@@ -5,7 +5,7 @@ import { BARN_LEAF, BARN_RAIL_RISE, BARN_STANDOFF, SHUTTER_GAP, barnLeafFace, ba
 import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
-import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, WALL_FACE_PARTS } from '../reveals';
+import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
 import type * as ThreeNS from 'three';
 
 /**
@@ -795,6 +795,7 @@ function addWindowDetails(
     }
     const shutter = mesh(THREE, mergeParts(THREE, parts), shutterMat);
     shutter.position.set(0, midY, z);
+    SHUTTER_SIDE.set(shutter, dx < 0 ? -1 : 1);
     shutters.add(shutter);
   }
   group.add(shutters);

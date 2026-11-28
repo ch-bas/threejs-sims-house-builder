@@ -3,7 +3,7 @@ import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, planIsDrawing } from '../lib/floor-plan-fit';
 import { shownGrounds } from '../lib/grounds';
-import { hangsOnWallFace, openingOutsideSide } from '../lib/opening-walls';
+import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { gardenGroundY, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -159,6 +159,7 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
     const owners = classifyOpeningOwners(floor.items, width, depth, floor.interiorWalls ?? [], cutout);
     const revealContext = { width, depth, cutout, hiddenWalls: floor.hiddenWalls, noWalls: tracedGround };
     const setbacks = revealSetbacks(floor.items, owners, revealContext, storeyH);
+    const wallContext = openingWallContext(layout, index);
     for (const item of floor.items) {
       const position = item.position;
       if (!position) continue;
@@ -166,8 +167,8 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
       if (openingOnHiddenWall(owners.get(item.id), revealContext)) continue;
       const setback = setbacks.get(item.id) ?? 0;
       // A barn door's leaf and a window's shutters by the wall they are in (#1034).
-      const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, { width, height: depth, cutout }) : undefined;
-      const group = createFurnitureModel(THREE, itemForStorey(item, floor, underRoof(layout, index)), false, storeyH, setback, outsideSide);
+      const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, wallContext) : undefined;
+      const group = createFurnitureModel(THREE, itemForStorey(item, floor, underRoof(layout, index)), false, storeyH, setback, outsideSide, droppedShutters(item, wallContext));
       stripDetailMaps(group);
       group.name = item.name;
       group.userData.type = ROOM_OBJECT_TAGS.Furniture;

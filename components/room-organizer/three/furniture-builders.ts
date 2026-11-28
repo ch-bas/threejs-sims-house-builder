@@ -214,7 +214,9 @@ export function createFurnitureModel(
    * outdoors (`openingOutsideSide`): where its wall-face parts go. Absent, they
    * stay as built: a barn door as on a partition, shutters on its local −z.
    */
-  outsideSide?: -1 | 0 | 1
+  outsideSide?: -1 | 0 | 1,
+  /** A shuttered window's two shutters, local −X and +X: which fold back (`shutterSides`); both when absent. */
+  shutters?: readonly [boolean, boolean]
 ): ReturnType<FurnitureBuilder> {
   const ctx: BuilderContext = {
     THREE,
@@ -229,6 +231,6 @@ export function createFurnitureModel(
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
   setBackOpening(group, revealSetback);
-  if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth);
+  if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
   return group;
 }

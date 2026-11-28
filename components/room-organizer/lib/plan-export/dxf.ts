@@ -34,11 +34,13 @@
  *   on the same layers at the same 1:1 scale, each with its own title (#405).
  */
 
-import { footprintOutline, type FootprintBuilding } from '../footprint';
+import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
 import { doorLeafSpans } from '../opening-style';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
+import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { planDrawOrder } from '../plan-order';
 import { stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
@@ -602,7 +604,8 @@ function emitFloor(
 
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
-  for (const item of openings) emitOpening(doc, item, cad, layout);
+  const walls = openingWallContext(layout, floorIndex);
+  for (const item of openings) emitOpening(doc, item, cad, walls);
   for (const item of furniture) {
     // An overhead unit (#1033): dashed edges and no label, as on the canvas and in the SVG.
     if (isOverheadUnit(item.type)) {
@@ -693,7 +696,7 @@ function swingArcDegrees(thetaDeg: number, hingeOnPlusX: boolean, swingOut: bool
   return hingeOnPlusX ? [thetaDeg + 90, thetaDeg + 180] : [thetaDeg, thetaDeg + 90];
 }
 
-function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint, building?: FootprintBuilding): void {
+function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint, building?: OpeningWallContext): void {
   const { along, into } = openingAxes(item);
   const half = item.width / 2;
   const tick = OPENING_TICK_M / 2;

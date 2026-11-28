@@ -6,7 +6,7 @@ import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, remove
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
-import { doorTrackRefusalIn } from '../lib/opening-walls';
+import { doorTrackRefusalIn, hasDoorTrack } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
 import { useEvent } from './use-event';
@@ -307,6 +307,18 @@ export function useItemCommands({
           ? activeFloor.items.filter((item) => allSelectedIds.has(item.id))
           : activeFloor.items.filter((item) => item.id === primaryId);
       if (refuseOverBudget(purchasePrice(copying))) return;
+      // A barn or pocket door's copy lands half a metre along: it needs room
+      // for its track there, as the reducer checks (#1034). All or none, with the reason.
+      for (const source of copying) {
+        if (!hasDoorTrack(source) || !source.position) continue;
+        const offset = { x: source.position.x + 0.5, z: source.position.z + 0.5 };
+        const settled = settleWallMountedItem(source, offset, layout.width, layout.height, activeFloor.interiorWalls ?? [], frontGap, layout.cutout);
+        const refusal = doorTrackRefusalIn({ ...source, id: `${source.id}-copy`, ...(settled ?? { position: offset }) }, layout, activeFloor);
+        if (refusal !== null) {
+          notifyRefused(refusal, playCue);
+          return;
+        }
+      }
       commitHistoryNow();
       const multi = allSelectedIds.size > 1 && allSelectedIds.has(primaryId);
       // Duplicate the primary first so it becomes the new primary, then the
@@ -323,7 +335,7 @@ export function useItemCommands({
       // A single copy clears stale extras, so the selection is only the copy.
       setExtraSelectedIds(new Set(newExtras));
     },
-    [actions, commitHistoryNow, allSelectedIds, activeFloor.items, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
+    [actions, commitHistoryNow, allSelectedIds, activeFloor, layout, frontGap, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
   );
 
   // Every catalog add chimes once (#460): 'place' for an item that landed,

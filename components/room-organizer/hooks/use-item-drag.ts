@@ -1,7 +1,7 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
-import { doorTrackRefusal, hasDoorTrack } from '../lib/opening-walls';
+import { doorTrackRefusal } from '../lib/opening-walls';
 import { gardenGroundY } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
@@ -235,7 +235,7 @@ export function useItemDrag({
     [allSelectedIds, activeFloor.items, setPatchesLifted]
   );
 
-  /** Why the barn or pocket doors in a drag can't land where it leaves them, settled on their walls (#1034); null when they can. */
+  /** Why the doors and windows in a drag can't land where it leaves them, settled on their walls: a barn or pocket door's track (#1034); null when they can. */
   const trackRefusalOnDrop = useCallback(
     (latest: ReadonlyMap<string, { x: number; z: number }>): string | null => {
       const moved = activeFloor.items.map((item) => {
@@ -245,8 +245,8 @@ export function useItemDrag({
         return { ...item, position: at, ...settled };
       });
       for (const item of moved) {
-        if (!latest.has(item.id) || !hasDoorTrack(item)) continue;
-        const refusal = doorTrackRefusal(item, moved, { width: roomWidth, height: roomDepth, cutout }, activeFloor.interiorWalls ?? []);
+        if (!latest.has(item.id) || (item.type !== 'door' && item.type !== 'window')) continue;
+        const refusal = doorTrackRefusal(item, moved, { width: roomWidth, height: roomDepth, cutout, porch: frontGap }, activeFloor.interiorWalls ?? []);
         if (refusal !== null) return refusal;
       }
       return null;
@@ -292,7 +292,7 @@ export function useItemDrag({
         // Red too where a barn or pocket door would have no room for its track (#1034).
         const blocked =
           hasCollisions(dragged, candidateItems, roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }) ||
-          (hasDoorTrack(dragged) && trackRefusalOnDrop(session.latest) !== null);
+          ((dragged.type === 'door' || dragged.type === 'window') && trackRefusalOnDrop(session.latest) !== null);
         setDragCollisionTint(primary, blocked);
       }
       invalidateBoxRef.current();

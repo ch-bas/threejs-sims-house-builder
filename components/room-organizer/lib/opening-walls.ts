@@ -1,6 +1,7 @@
 import { isInsideBuilding, shellWalls, type FootprintBuilding } from './footprint';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { DOOR_FRAME, doorStyle, windowStyle } from './opening-style';
+import { entrancePlanOutline, type EntranceBuilding } from './street';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout } from './types';
 
 /**
@@ -128,94 +129,200 @@ function ownerOf(item: FurnitureItem, walls: readonly WallSegment[]): WallSegmen
 const TRACK_SLACK = 0.01;
 /** How close another wall's end must come to count as meeting this one: its half-thickness and a little. */
 const JUNCTION_REACH = INTERIOR_WALL_THICKNESS / 2 + 0.02;
+/** How near the front wall's line the recessed entrance's gap must lie to count as cut out of it. */
+const PORCH_REACH = 0.05;
 
 /**
- * Why a barn or pocket door can't stand where `item` puts it (#1034), or
- * null when it can (and for every other item). A pocket door slides into a
- * partition, so an outer wall has none to give; a barn door's rail and a
- * pocket door's pocket must stay on the wall it is in, clear of its ends,
- * of every other door and window in it, and of a wall that meets it on the
- * side the track runs (either side for a pocket, which is in the wall).
+ * Where openings stand, for the checks that need more than the footprint:
+ * the storey's recessed entrance, whose gap in the front wall (`x0`..`x1`
+ * along it, `entrancePlanOutline`) no rail, pocket or shutter may cross.
  */
-export function doorTrackRefusal(
-  item: FurnitureItem,
-  items: readonly FurnitureItem[],
-  building: FootprintBuilding,
-  interiorWalls: readonly InteriorWall[] = []
-): string | null {
-  const span = doorTrackSpan(item);
-  if (!span || !item.position) return null;
-  const pocket = doorStyle(item) === 'pocket';
-  const walls = wallsOf(building, interiorWalls);
-  const owner = ownerOf(item, walls);
-  if (!owner) return null;
-  if (pocket && owner.shell) return 'A pocket door slides into a partition: put it in an inside wall.';
-  const what = pocket ? 'pocket door’s pocket' : 'barn door’s rail';
+export interface OpeningWallContext extends FootprintBuilding {
+  porch?: { x0: number; x1: number } | null | undefined;
+}
+
+/** The context of storey `floorIndex`: the footprint and that storey's porch gap. */
+export function openingWallContext(layout: EntranceBuilding & FootprintBuilding, floorIndex: number): OpeningWallContext {
+  const porch = entrancePlanOutline(layout, floorIndex);
+  return { width: layout.width, height: layout.height, ...(layout.cutout ? { cutout: layout.cutout } : {}), ...(porch ? { porch: { x0: porch.x0, x1: porch.x1 } } : {}) };
+}
+
+/** A wall line in the frame of `owner`: positions along it, and the porch gap's stretch of it if it is cut there. */
+interface WallFrame {
+  owner: WallSegment;
+  length: number;
+  along(x: number, z: number): number;
+  across(x: number, z: number): number;
+  porch: [number, number] | null;
+}
+
+function frameOf(owner: WallSegment, context: OpeningWallContext): WallFrame | null {
   const length = Math.hypot(owner.x2 - owner.x1, owner.z2 - owner.z1);
   if (length < 1e-9) return null;
   const ux = (owner.x2 - owner.x1) / length;
   const uz = (owner.z2 - owner.z1) / length;
-  const alongOf = (x: number, z: number) => (x - owner.x1) * ux + (z - owner.z1) * uz;
+  const along = (x: number, z: number) => (x - owner.x1) * ux + (z - owner.z1) * uz;
+  const across = (x: number, z: number) => (x - owner.x1) * -uz + (z - owner.z1) * ux;
+  let porch: [number, number] | null = null;
+  const gap = context.porch;
+  if (owner.shell && gap) {
+    // The recess cuts the front (north) wall's line, z = −depth/2.
+    const z = -context.height / 2;
+    if (Math.abs(across(gap.x0, z)) <= PORCH_REACH && Math.abs(across(gap.x1, z)) <= PORCH_REACH) {
+      const a = along(gap.x0, z);
+      const b = along(gap.x1, z);
+      porch = [Math.min(a, b), Math.max(a, b)];
+    }
+  }
+  return { owner, length, along, across, porch };
+}
+
+/** The stretch of its wall a door's track takes, low to high along the wall, with the wall's frame. */
+function trackOnWall(item: FurnitureItem, walls: readonly WallSegment[], context: OpeningWallContext): { frame: WallFrame; lo: number; hi: number } | null {
+  const span = doorTrackSpan(item);
+  if (!span || !item.position) return null;
+  const owner = ownerOf(item, walls);
+  const frame = owner ? frameOf(owner, context) : null;
+  if (!frame) return null;
   // The door's local +X in plan is (cos r, −sin r); a mirrored door's track runs the other way.
   const r = item.rotation ?? 0;
-  const runs = (Math.cos(r) * ux - Math.sin(r) * uz >= 0 ? 1 : -1) * (item.mirrored ? -1 : 1);
-  const centre = alongOf(item.position.x, item.position.z);
+  const u = frame.along(frame.owner.x1 + Math.cos(r), frame.owner.z1 - Math.sin(r));
+  const runs = (u >= 0 ? 1 : -1) * (item.mirrored ? -1 : 1);
+  const centre = frame.along(item.position.x, item.position.z);
   const a = centre + runs * span[0];
   const b = centre + runs * span[1];
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-  if (lo < -TRACK_SLACK || hi > length + TRACK_SLACK) return `The ${what} would run past the end of the wall.`;
+  return { frame, lo: Math.min(a, b), hi: Math.max(a, b) };
+}
+
+const overlaps = (lo: number, hi: number, from: number, to: number): boolean => to > lo + TRACK_SLACK && from < hi - TRACK_SLACK;
+
+/** The name of a door's track for a reason: its rail or its pocket. */
+function trackName(door: FurnitureItem): string {
+  return doorStyle(door) === 'pocket' ? 'pocket door’s pocket' : 'barn door’s rail';
+}
+
+/**
+ * Why a door or window can't stand where `item` puts it (#1034), or null
+ * when it can (and for every other item). A pocket door slides into a
+ * partition, so an outer wall has none to give; a barn door's rail and a
+ * pocket door's pocket must stay on the wall it is in, clear of its ends,
+ * of the porch's gap in the front wall, of every other door and window in
+ * it, and of a wall that meets it on the side the track runs (either side
+ * for a pocket, which is in the wall). And no door or window may stand in
+ * another barn or pocket door's track.
+ */
+export function doorTrackRefusal(
+  item: FurnitureItem,
+  items: readonly FurnitureItem[],
+  context: OpeningWallContext,
+  interiorWalls: readonly InteriorWall[] = []
+): string | null {
+  if (!item.position || (item.type !== 'door' && item.type !== 'window')) return null;
+  const walls = wallsOf(context, interiorWalls);
+  return ownTrackRefusal(item, items, walls, context) ?? othersTrackRefusal(item, items, walls, context);
+}
+
+function ownTrackRefusal(item: FurnitureItem, items: readonly FurnitureItem[], walls: readonly WallSegment[], context: OpeningWallContext): string | null {
+  if (!hasDoorTrack(item)) return null;
+  const pocket = doorStyle(item) === 'pocket';
+  const owner = ownerOf(item, walls);
+  if (!owner) return null;
+  if (pocket && owner.shell) return 'A pocket door slides into a partition: put it in an inside wall.';
+  const track = trackOnWall(item, walls, context);
+  if (!track) return null;
+  const { frame, lo, hi } = track;
+  const what = trackName(item);
+  if (lo < -TRACK_SLACK || hi > frame.length + TRACK_SLACK) return `The ${what} would run past the end of the wall.`;
+  if (frame.porch && overlaps(lo, hi, frame.porch[0], frame.porch[1])) return `The ${what} would run across the porch.`;
 
   // Another door or window in the same wall, across the track.
   for (const other of items) {
     if (other.id === item.id || !other.position || (other.type !== 'door' && other.type !== 'window')) continue;
     if (ownerOf(other, walls)?.id !== owner.id) continue;
-    const at = alongOf(other.position.x, other.position.z);
-    if (at + other.width / 2 > lo + TRACK_SLACK && at - other.width / 2 < hi - TRACK_SLACK) {
-      return `The ${what} would run across the ${other.name}.`;
-    }
+    const at = frame.along(other.position.x, other.position.z);
+    if (overlaps(lo, hi, at - other.width / 2, at + other.width / 2)) return `The ${what} would run across the ${other.name}.`;
   }
 
   // A wall meeting this one along the track: on the leaf's side for a barn
   // door (its local +Z), on either side for a pocket in the wall.
-  const nx = -uz;
-  const nz = ux;
-  const leafSide = Math.sin(r) * nx + Math.cos(r) * nz >= 0 ? 1 : -1;
+  const r = item.rotation ?? 0;
+  const leafSide = frame.across(owner.x1 + Math.sin(r), owner.z1 + Math.cos(r)) >= 0 ? 1 : -1;
   for (const wall of walls) {
     if (wall.id === owner.id) continue;
     for (const [x, z, fx, fz] of [
       [wall.x1, wall.z1, wall.x2, wall.z2],
       [wall.x2, wall.z2, wall.x1, wall.z1],
     ] as const) {
-      const across = (x - owner.x1) * nx + (z - owner.z1) * nz;
-      if (Math.abs(across) > JUNCTION_REACH) continue;
-      const at = alongOf(x, z);
+      if (Math.abs(frame.across(x, z)) > JUNCTION_REACH) continue;
+      const at = frame.along(x, z);
       if (at <= lo + TRACK_SLACK || at >= hi - TRACK_SLACK) continue;
       // Which side of this wall the other one runs off to.
-      const away = (fx - owner.x1) * nx + (fz - owner.z1) * nz;
-      if (pocket || Math.sign(away) === leafSide) return `The ${what} would run into a wall.`;
+      if (pocket || Math.sign(frame.across(fx, fz)) === leafSide) return `The ${what} would run into a wall.`;
     }
     // A wall running right across this one, inside the track.
-    const dx = wall.x2 - wall.x1;
-    const dz = wall.z2 - wall.z1;
-    const s1 = (wall.x1 - owner.x1) * nx + (wall.z1 - owner.z1) * nz;
-    const s2 = (wall.x2 - owner.x1) * nx + (wall.z2 - owner.z1) * nz;
+    const s1 = frame.across(wall.x1, wall.z1);
+    const s2 = frame.across(wall.x2, wall.z2);
     if (s1 * s2 < 0 && Math.abs(s1) > JUNCTION_REACH && Math.abs(s2) > JUNCTION_REACH) {
       const t = s1 / (s1 - s2);
-      const at = alongOf(wall.x1 + dx * t, wall.z1 + dz * t);
+      const at = frame.along(wall.x1 + (wall.x2 - wall.x1) * t, wall.z1 + (wall.z2 - wall.z1) * t);
       if (at > lo + TRACK_SLACK && at < hi - TRACK_SLACK) return `The ${what} would run into a wall.`;
     }
   }
   return null;
 }
 
+/** A door or window standing in another barn or pocket door's track, on the same wall. */
+function othersTrackRefusal(item: FurnitureItem, items: readonly FurnitureItem[], walls: readonly WallSegment[], context: OpeningWallContext): string | null {
+  const owner = ownerOf(item, walls);
+  if (!owner || !item.position) return null;
+  for (const door of items) {
+    if (door.id === item.id || !hasDoorTrack(door)) continue;
+    const track = trackOnWall(door, walls, context);
+    if (!track || track.frame.owner.id !== owner.id) continue;
+    const at = track.frame.along(item.position.x, item.position.z);
+    if (overlaps(track.lo, track.hi, at - item.width / 2, at + item.width / 2)) return `The ${item.name} would stand in the ${trackName(door)}.`;
+  }
+  return null;
+}
+
 /**
  * `doorTrackRefusal` for an item as it would be after an edit, on the storey
- * that has it (or `floor`, for an item not placed yet).
+ * that has it (or `floor`, for an item not placed yet): with that storey's
+ * porch gap.
  */
-export function doorTrackRefusalIn(next: FurnitureItem, layout: Pick<RoomLayout, 'width' | 'height' | 'cutout' | 'floors'>, floor?: FloorLayout): string | null {
-  if (!hasDoorTrack(next)) return null;
-  const storey = floor ?? layout.floors.find((candidate) => candidate.items.some((entry) => entry.id === next.id));
+export function doorTrackRefusalIn(next: FurnitureItem, layout: Pick<RoomLayout, 'width' | 'height' | 'cutout' | 'floors' | 'entrance' | 'terrain'>, floor?: FloorLayout): string | null {
+  if (next.type !== 'door' && next.type !== 'window') return null;
+  const index = floor ? layout.floors.indexOf(floor) : layout.floors.findIndex((candidate) => candidate.items.some((entry) => entry.id === next.id));
+  const storey = floor ?? layout.floors[index];
   if (!storey) return null;
-  return doorTrackRefusal(next, storey.items, layout, storey.interiorWalls ?? []);
+  return doorTrackRefusal(next, storey.items, openingWallContext(layout, index), storey.interiorWalls ?? []);
+}
+
+/**
+ * Which of a shuttered window's two shutters can fold back (#1034), its
+ * local −X and +X: one that would lie across the porch's gap in the front
+ * wall is left off. Both elsewhere.
+ */
+export function shutterSides(item: FurnitureItem, context: OpeningWallContext): [boolean, boolean] {
+  if (!item.position || !context.porch) return [true, true];
+  const owner = ownerOf(item, wallsOf(context, []));
+  const frame = owner ? frameOf(owner, context) : null;
+  if (!frame?.porch) return [true, true];
+  const r = item.rotation ?? 0;
+  const runs = frame.along(frame.owner.x1 + Math.cos(r), frame.owner.z1 - Math.sin(r)) >= 0 ? 1 : -1;
+  const centre = frame.along(item.position.x, item.position.z);
+  const half = item.width / 2;
+  const clear = (sign: -1 | 1): boolean => {
+    const a = centre + runs * sign * (half + SHUTTER_GAP);
+    const b = centre + runs * sign * (half + SHUTTER_GAP + half);
+    return !overlaps(Math.min(a, b), Math.max(a, b), frame.porch![0], frame.porch![1]);
+  };
+  return [clear(-1), clear(1)];
+}
+
+/** `shutterSides` for the builders and the build key: undefined unless a shuttered window leaves a shutter off. */
+export function droppedShutters(item: FurnitureItem, context: OpeningWallContext): readonly [boolean, boolean] | undefined {
+  if (item.type !== 'window' || windowStyle(item) !== 'shuttered') return undefined;
+  const sides = shutterSides(item, context);
+  return sides[0] && sides[1] ? undefined : sides;
 }
