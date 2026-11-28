@@ -7,4 +7,5 @@ export const common: Translation<typeof en> = {
   cancel: 'キャンセル',
   ok: 'OK',
   labelled: '{label}：',
+  labelledValue: '{label}：{value}',
 };

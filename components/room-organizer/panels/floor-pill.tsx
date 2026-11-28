@@ -75,7 +75,7 @@ export function FloorPill(): JSX.Element {
               type="button"
               onClick={() => actions.setActiveFloorIndex(index)}
               title={t('aHeader.floorHint', { name: floor.name, count: floor.items.length })}
-              aria-label={`${index + 1}: ${floor.name}`}
+              aria-label={t('common.labelledValue', { label: index + 1, value: floor.name })}
               aria-current={isActive ? 'true' : undefined}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{
