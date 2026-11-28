@@ -1,4 +1,5 @@
 import { fitHungDecor, mountBand } from '../../lib/mount-band';
+import { arcLampBase, arcLampShade } from '../../lib/night-lights';
 import { FLOOR_HEIGHT_METERS } from '../../lib/types';
 import { type BuilderContext, type ThreeModule, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
@@ -169,7 +170,7 @@ function rodsAlong(THREE: ThreeModule, points: readonly Point[], radius: number)
 /**
  * An arc floor lamp (#1035): a marble base at one end of the box, a steel
  * arc over to a dome shade hanging at the other. The bulb is 90 % up, where
- * night-lights puts the pooled light (over the box's centre).
+ * night-lights puts the pooled light (under the shade, `arcLampShade`).
  */
 export function buildArcFloorLamp(ctx: BuilderContext): ThreeNS.Group {
   const { THREE, item, hasCollision, baseColor, opacity } = ctx;
@@ -185,11 +186,9 @@ export function buildArcFloorLamp(ctx: BuilderContext): ThreeNS.Group {
   });
   const bulbMat = material(THREE, 0xfff8c0, hasCollision, opacity, { roughness: 0.1, emissive: 0xfff066, emissiveIntensity: 0.6 });
 
-  const half = item.width / 2;
-  const baseR = Math.min(item.depth / 2, 0.17);
-  const shadeR = Math.min(item.depth / 2, 0.2) - 0.005;
-  const baseX = -half + baseR;
-  const shadeX = half - shadeR;
+  // Shared with lib/night-lights, which puts the pooled light under the shade.
+  const { radius: baseR, x: baseX } = arcLampBase(item);
+  const { radius: shadeR, x: shadeX } = arcLampShade(item);
   const baseH = item.height * 0.03;
   const top = item.height - 0.02;
   const shadeH = item.height * 0.09;
