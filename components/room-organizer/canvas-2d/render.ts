@@ -9,7 +9,7 @@ import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanFitOf, floorPlanPlacement, planIsDrawing } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
-import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { t } from '../lib/i18n';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
@@ -1357,7 +1357,7 @@ function drawHeatmapLegend(
   ctx.fillText('0', x, y + barHeight + 12);
   ctx.textAlign = 'right';
   ctx.fillText(
-    `${CURRENCY_SYMBOL}${Math.round(maxPricePerSqM / areaInUnit(1, unit)).toLocaleString()}`,
+    `${CURRENCY_SYMBOL}${formatNumber(Math.round(maxPricePerSqM / areaInUnit(1, unit)))}`,
     x + barWidth,
     y + barHeight + 12
   );

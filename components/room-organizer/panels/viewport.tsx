@@ -9,7 +9,7 @@ import { announce, withdrawAnnouncement } from '../lib/announce';
 import { CATALOG_DRAG_MIME } from '../lib/catalog-drag';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { MAX_CUSTOM_SET_NAME_LENGTH } from '../lib/custom-sets';
-import { formatMetres, formatSize } from '../lib/format';
+import { formatMetres, formatNumber, formatSize } from '../lib/format';
 import { COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { itemLabel } from '../lib/i18n/names';
 import { cycleItem, selectionAnnouncement } from '../lib/item-cycle';
@@ -463,7 +463,7 @@ function HoverTooltip({ hover, containerRef }: HoverTooltipProps): JSX.Element |
           }}
         >
           {CURRENCY_SYMBOL}
-          {hover.item.price.toLocaleString()}
+          {formatNumber(hover.item.price)}
         </p>
       )}
       <p

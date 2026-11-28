@@ -13,7 +13,7 @@ import { queryPersistence, readStorageCare, setBackupReminders, subscribeStorage
 import { askConfirm } from '../lib/confirm-dialog';
 import { subscribeCustomSets } from '../lib/custom-sets';
 import { notify } from '../lib/editor-notices';
-import { formatAge } from '../lib/format';
+import { formatAge, formatDateTime } from '../lib/format';
 import { deleteNamedLayout, listSavedLayouts, subscribeLibrary } from '../lib/library';
 import { localStorageOrNull } from '../lib/persistence';
 import {
@@ -257,7 +257,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                 {kept ? t('panelsBHouse.keptByBrowser') : t('panelsBHouse.mayBeCleared')}
               </p>
             )}
-            <p title={care.lastBackupAt === null ? undefined : new Date(care.lastBackupAt).toLocaleString()}>
+            <p title={care.lastBackupAt === null ? undefined : formatDateTime(care.lastBackupAt)}>
               {care.lastBackupAt === null
                 ? t('panelsBHouse.noBackup')
                 : t('panelsBHouse.lastBackup', { age: formatAge(Math.max(0, Date.now() - care.lastBackupAt)) })}

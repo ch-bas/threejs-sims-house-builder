@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
+import { formatDateTime } from '../lib/format';
 import {
   discardRecoveryCopy,
   downloadStoredHouse,
@@ -145,7 +146,7 @@ function RecoveryCopyRow({ copy, onRestore, onDiscard, onDownloaded }: RecoveryC
         <div className="text-muted-foreground/80">
           {copy.savedAt === null
             ? t('panelsBHouse.keptEarlierWhen')
-            : t('panelsBHouse.keptAtWhen', { date: new Date(copy.savedAt).toLocaleString() })}
+            : t('panelsBHouse.keptAtWhen', { date: formatDateTime(copy.savedAt) })}
         </div>
         <div className="flex flex-wrap gap-1 mt-1">
           {layout && (
