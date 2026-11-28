@@ -20,6 +20,7 @@ import { printInPopup } from '../lib/plan-export/print-popup';
 import { storeyHeight } from '../lib/storeys';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { runSurprise } from '../lib/surprise';
+import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { PrintPlanControl } from './print-options';
 import type { FurnitureItem } from '../lib/types';
@@ -378,6 +379,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 rel="ar"
                 href={usdz.state.url}
                 download={usdz.state.fileName}
+                // Counted only (#1037): Quick Look opens from the tap itself.
+                onClick={() => countEvent('ar-view')}
                 // Only iPhone and iPad show it: as tall as the drawer's touch buttons (44px).
                 className={buttonVariants({ variant: 'outline', size: null, className: 'col-span-2 h-11 gap-2 px-3 text-xs' })}
               >

@@ -17,6 +17,7 @@ import {
   fileActionLabel,
   houseFile,
 } from '../lib/share-delivery';
+import { countEvent } from '../lib/visit-count';
 import { markLayoutLoaded } from './use-achievements';
 import { markFirstStep } from './use-first-steps';
 import { layoutStore } from './use-layout-store';
@@ -103,7 +104,10 @@ export function useImportExport({
       sharing.current = false;
     });
     // The link left the page, or is there to copy: shared, as First steps count it (#721).
-    if (outcome.kind !== 'cancelled' && outcome.kind !== 'too-large') markFirstStep('share');
+    if (outcome.kind !== 'cancelled' && outcome.kind !== 'too-large') {
+      markFirstStep('share');
+      countEvent('share-link');
+    }
     // When the link can't carry the whole house, the notice offers the file
     // that does (#934): the share sheet where it takes files, else a download.
     const channels = browserFileChannels();

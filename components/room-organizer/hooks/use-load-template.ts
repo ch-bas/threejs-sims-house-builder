@@ -3,6 +3,7 @@ import { HARD_BUDGET_SELL_BACK_NOTE, isHardBudgetOn, loadTemplateUnderBudget, SE
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
+import { countEvent } from '../lib/visit-count';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
 import { layoutStore } from './use-layout-store';
@@ -46,6 +47,7 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
       floors: load.layout.floors.map((floor) => ({ ...floor, items: [...floor.items] })),
     });
     markLayoutLoaded();
+    countEvent('template');
     if (load.writtenOff > 0) {
       notify(`The furniture it replaced sold back at ${Math.round(SELL_BACK_RATE * 100)}%: ${CURRENCY_SYMBOL}${load.writtenOff.toLocaleString()} written off.`, 'info');
     }
