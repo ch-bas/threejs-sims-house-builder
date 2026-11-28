@@ -40,7 +40,7 @@ export const refusals: Translation<typeof en> = {
   fundsUpTo: 'Das Budget reicht bis höchstens {amount}',
   fundsStartAt: 'Das Budget beginnt bei {amount}',
   floorCloneOverBudget: 'Das Kopieren von „{floor}“ kauft Möbel für {amount}. {reason}',
-  templateOverBudget: 'Budget überschritten: „{template}“ kostet {price}, und nach dem Verkauf dieses Hauses bleiben {left}',
+  templateOverBudget: 'Budget überschritten: {template} kostet {price}, und nach dem Verkauf dieses Hauses bleiben {left}',
   overBudget: 'Budget überschritten: noch {left} übrig',
 
   doorSwingBlocked: (p: MessageParams) =>

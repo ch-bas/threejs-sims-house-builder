@@ -31,10 +31,10 @@ export const storage: Translation<typeof en> = {
 
   // lib/backup.ts
   planImagesNotInBackup:
-    'Das Backup wurde heruntergeladen, aber ein Grundrissbild konnte nicht aus dem Speicher dieses Browsers gelesen werden: Die Datei nennt es, enthält es aber nicht. Lade neu und sichere noch einmal; bis dahin zählt dieses Backup nicht.',
-  backupNotJson: 'Diese Datei ist kein Backup – sie ist kein JSON.',
-  backupNotOurs: 'Diese Datei ist kein Backup aus diesem Editor. Um ein einzelnes Haus zu öffnen, nutze Importieren unter Layout-Aktionen.',
-  backupNewerVersion: 'Dieses Backup stammt aus einer neueren Version des Editors. Lade neu, um zu aktualisieren, und versuch es dann noch einmal.',
+    'Die Sicherung wurde heruntergeladen, aber ein Grundrissbild konnte nicht aus dem Speicher dieses Browsers gelesen werden: Die Datei nennt es, enthält es aber nicht. Lade neu und sichere noch einmal; bis dahin zählt diese Sicherung nicht.',
+  backupNotJson: 'Diese Datei ist keine Sicherung – sie ist kein JSON.',
+  backupNotOurs: 'Diese Datei ist keine Sicherung aus diesem Editor. Um ein einzelnes Haus zu öffnen, nutze Importieren unter Layout-Aktionen.',
+  backupNewerVersion: 'Diese Sicherung stammt aus einer neueren Version des Editors. Lade neu, um zu aktualisieren, und versuch es dann noch einmal.',
   failedReceivedHouses: 'empfangene Häuser',
   failedCustomSets: 'eigene Sets',
   failedSavedLayout: 'gespeichertes Layout „{name}“',
@@ -47,7 +47,7 @@ export const storage: Translation<typeof en> = {
   skippedKeptVersions: (p) => `${keptVersions(n(p))}: kein Platz neben deinen`,
   skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}: kein Platz neben deinen`,
   restoreAdded: 'Hinzugefügt: {list}.',
-  restoreNothingNew: 'Nichts Neues hinzuzufügen – dieser Browser hat schon alles aus dem Backup.',
+  restoreNothingNew: 'Nichts Neues hinzuzufügen – dieser Browser hat schon alles aus der Sicherung.',
   restoreNothingAdded: 'Es wurde nichts hinzugefügt.',
   restoreNotAdded: 'Nicht hinzugefügt: {list}.',
   restoreDidntFit: 'Passte nicht in den Browserspeicher: {list}.',
@@ -57,8 +57,8 @@ export const storage: Translation<typeof en> = {
   restoreNothingReplaced: 'Hier wurde nichts ersetzt oder gelöscht.',
 
   // lib/backup-reminder.ts
-  reminderNever: 'Deine Häuser gibt es nur in diesem Browser. Eine Backup-Datei behält eine Kopie, falls er seine Daten löscht.',
-  reminderLast: 'Dein letztes Backup: {age}. Sichere, um deine neuesten Änderungen zu behalten.',
+  reminderNever: 'Deine Häuser gibt es nur in diesem Browser. Eine Sicherungsdatei behält eine Kopie, falls er seine Daten löscht.',
+  reminderLast: 'Deine letzte Sicherung: {age}. Sichere, um deine neuesten Änderungen zu behalten.',
   reminderHomeScreen: '„Zum Home-Bildschirm“ schützt deine Häuser davor, gelöscht zu werden.',
 
   // lib/library.ts
@@ -71,7 +71,7 @@ export const storage: Translation<typeof en> = {
     const listed = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} oder ${ways[ways.length - 1]}` : ways[0];
     return listed
       ? `${listed.charAt(0).toUpperCase()}${listed.slice(1)} und versuch es noch einmal.`
-      : 'Schaff etwas Platz unter Speicher & Backup und versuch es noch einmal.';
+      : 'Schaff etwas Platz unter Speicher & Sicherung und versuch es noch einmal.';
   },
   librarySaveAutosaveRoom:
     'Diese Kopie wurde nicht gespeichert: Sie ließe keinen Platz für das automatische Speichern, und das Haus, das du bearbeitest, würde nicht mehr gespeichert. {remedy}',
@@ -109,7 +109,7 @@ export const storage: Translation<typeof en> = {
   keepUnreadable: 'Dieser Wiederherstellungspunkt ist nicht lesbar und kann deshalb nicht behalten werden.',
   keepFull: 'Es werden schon {limit} Versionen behalten. Hör zuerst auf, eine davon zu behalten.',
   keepTooBig: 'Neben den anderen ist kein Platz, um diese Version zu behalten. Hör zuerst auf, eine davon zu behalten.',
-  keepAutosaveRoom: 'Wenn du diese Version behältst, bleibt deinem Haus kein Platz zum Speichern. Schaff zuerst etwas Platz unter Speicher & Backup.',
+  keepAutosaveRoom: 'Wenn du diese Version behältst, bleibt deinem Haus kein Platz zum Speichern. Schaff zuerst etwas Platz unter Speicher & Sicherung.',
   keepStorage: 'Diese Version konnte nicht behalten werden: Der Browserspeicher ist voll oder blockiert.',
   keepAlready: 'Diese Version wird schon behalten.',
 
@@ -126,7 +126,7 @@ export const storage: Translation<typeof en> = {
 
   // lib/plan-image-ref.ts
   planImageGone:
-    'Das Grundrissbild ist nicht mehr im Speicher dieses Browsers (der Browser hat es vielleicht gelöscht). Stell ein Backup wieder her, das es enthält, oder lade es erneut hoch.',
+    'Das Grundrissbild ist nicht mehr im Speicher dieses Browsers (der Browser hat es vielleicht gelöscht). Stell eine Sicherung wieder her, die es enthält, oder lade es erneut hoch.',
   planImageUnreadable:
     'Das Grundrissbild konnte gerade nicht aus dem Speicher dieses Browsers gelesen werden. Es bleibt mit dem Haus gespeichert: Lade neu, um es noch einmal zu versuchen.',
 

@@ -25,6 +25,12 @@ export const notices: Translation<typeof en> = {
 
   // lib/restore-point.ts (confirmReplace)
   replaceTitle: 'Dein aktuelles Haus ersetzen durch {incoming}?',
+  templateLabel: 'Vorlage „{name}“',
+  sellBackNote: ' Mit festem Budget wird die Einrichtung zu {rate} % zurückverkauft.',
+  replaceTitleNamed: 'Dein aktuelles Haus durch „{name}“ ersetzen?',
+  replaceTitleNamedFrom: 'Dein aktuelles Haus durch „{name}“ von {time} ersetzen?',
+  replaceTitleRestorePoint: 'Dein aktuelles Haus durch den Wiederherstellungspunkt von {time} ersetzen?',
+  replaceTitleRecovered: 'Dein aktuelles Haus durch die gerettete Kopie ersetzen?',
   replaceTitleImported: 'Dein aktuelles Haus durch das importierte Haus „{name}“ ersetzen?',
   replaceTitleTemplate: 'Dein aktuelles Haus durch die Vorlage „{template}“ ersetzen?',
   replaceTitleChallenge: 'Dein aktuelles Haus durch die Herausforderung „{challenge}“ ersetzen?',

@@ -1,5 +1,5 @@
 import { useRoomEditor, useSelection } from '../contexts';
-import { HARD_BUDGET_SELL_BACK_NOTE, isHardBudgetOn, loadTemplateUnderBudget, SELL_BACK_RATE } from '../lib/budget';
+import { hardBudgetSellBackNote, isHardBudgetOn, loadTemplateUnderBudget, SELL_BACK_RATE } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
@@ -24,14 +24,14 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
   return useEvent(async (template: RoomTemplate) => {
     // The hard budget and its write-off stay the player's; under it
     // a template is a purchase, refused before asking (#691).
-    const label = `${template.name} template`;
+    const label = t('notices.templateLabel', { name: template.name });
     const house = layoutStore.getState().layout;
     const asked = loadTemplateUnderBudget(house, template, label);
     if (asked.refusal !== null) {
       notifyRefused(asked.refusal, playCue);
       return false;
     }
-    const note = isHardBudgetOn(house) ? HARD_BUDGET_SELL_BACK_NOTE : '';
+    const note = isHardBudgetOn(house) ? hardBudgetSellBackNote() : '';
     if (!(await confirmReplace(house, { title: t('notices.replaceTitleTemplate', { template: template.name }) }, { note }))) return false;
     // Read again after the answer: another tab's version may have
     // been adopted while it asked, and its budget is what counts.

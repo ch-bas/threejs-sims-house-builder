@@ -77,4 +77,17 @@ export const editor = {
   redone: 'Redone.',
   undoneStep: 'Undone: {label}.',
   redoneStep: 'Redone: {label}.',
+  // lib/item-cycle.ts: Tab selects an item
+  selectedOf: '{item} selected, {index} of {count}.',
+  selectedOfLocked: '{item} selected, {index} of {count}. Locked.',
+
+  // three/roof.ts and lib/dormers.ts: roof styles and dormer fronts
+  roofNone: 'No roof',
+  roofFlat: 'Flat',
+  roofGable: 'Gable',
+  roofHipped: 'Hipped',
+  dormerRibbon: 'Ribbon window',
+  dormerCasements: 'Casement pair',
+  dormerFrench: 'French doors + side lights',
+  dormerJuliet: 'French doors + Juliet balcony',
 } as const;

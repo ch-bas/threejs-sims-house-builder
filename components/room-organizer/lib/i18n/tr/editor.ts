@@ -1,10 +1,10 @@
 import type { MessageParams, Translation } from '../core';
 import type { editor as en } from '../en/editor';
 
-/** Accusative object: “Kanepe” öğesini, or 3 öğeyi. */
-const whatAcc = (p: MessageParams): string => (p.item !== undefined ? `“${p.item}” öğesini` : `${p.count} öğeyi`);
-/** Genitive: “Kanepe” öğesinin, or 3 öğenin. */
-const whatGen = (p: MessageParams): string => (p.item !== undefined ? `“${p.item}” öğesinin` : `${p.count} öğenin`);
+/** Accusative object: “Kanepe” eşyasını, or 3 eşyayı. */
+const whatAcc = (p: MessageParams): string => (p.item !== undefined ? `“${p.item}” eşyasını` : `${p.count} eşyayı`);
+/** Genitive: “Kanepe” eşyasının, or 3 eşyanın. */
+const whatGen = (p: MessageParams): string => (p.item !== undefined ? `“${p.item}” eşyasının` : `${p.count} eşyanın`);
 const on = (p: MessageParams): string => (p.floor !== undefined ? ` (${p.floor})` : '');
 const SIDES: Readonly<Record<string, string>> = { north: 'kuzey', east: 'doğu', south: 'güney', west: 'batı' };
 const side = (p: MessageParams): string => `${p.inner ? 'iç ' : ''}${SIDES[String(p.side)] ?? String(p.side)}`;
@@ -14,13 +14,13 @@ export const editor: Translation<typeof en> = {
   lockedNotePointer: 'Yerine sabitlendi. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a bas.',
   lockedOneTouch: '“{item}” kilitli. Taşımak ya da döndürmek için Kilidi aç’a dokun.',
   lockedOnePointer: '“{item}” kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a bas.',
-  lockedManyTouch: 'Bu {count} öğe kilitli. Taşımak ya da döndürmek için Kilidi aç’a dokun.',
-  lockedManyPointer: 'Bu {count} öğe kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a bas.',
+  lockedManyTouch: 'Bu {count} eşya kilitli. Taşımak ya da döndürmek için Kilidi aç’a dokun.',
+  lockedManyPointer: 'Bu {count} eşya kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a bas.',
   removedOne: '“{item}” kaldırıldı',
-  removedMany: '{count} öğe kaldırıldı',
+  removedMany: '{count} eşya kaldırıldı',
   removedOneFrom: '“{item}” kaldırıldı ({floor})',
-  removedManyFrom: '{count} öğe kaldırıldı ({floor})',
-  removedUnnamed: 'öğe',
+  removedManyFrom: '{count} eşya kaldırıldı ({floor})',
+  removedUnnamed: 'eşya',
   undoStale: 'Ev o zamandan beri değişti. Geri gitmek için araç çubuğundaki Geri al’ı (Ctrl+Z) kullan.',
   undoButton: 'Geri al',
 
@@ -65,13 +65,24 @@ export const editor: Translation<typeof en> = {
   placeGardenFromWall: (p) => `bahçede, ${side(p)} duvarına ${p.distance}`,
   placeOutsideFromWall: (p) => `dışarıda, ${side(p)} duvarına ${p.distance}`,
   placeTurned: '{degrees}° döndürüldü',
-  groupTurned: (p) => `${p.count} öğe ${p.degrees}° döndürüldü${Number(p.locked) > 0 ? `; kilitli ${p.locked} öğe yerinde kaldı` : ''}.`,
+  groupTurned: (p) => `${p.count} eşya ${p.degrees}° döndürüldü${Number(p.locked) > 0 ? `; kilitli ${p.locked} eşya yerinde kaldı` : ''}.`,
   lockedOne: '“{item}” kilitlendi.',
   unlockedOne: '“{item}” kilidi açıldı.',
-  lockedMany: '{count} öğe kilitlendi.',
-  unlockedMany: '{count} öğenin kilidi açıldı.',
+  lockedMany: '{count} eşya kilitlendi.',
+  unlockedMany: '{count} eşyanın kilidi açıldı.',
   undone: 'Geri alındı.',
   redone: 'Yinelendi.',
   undoneStep: 'Geri alındı: {label}.',
   redoneStep: 'Yinelendi: {label}.',
+  selectedOf: '“{item}” seçildi, {index}/{count}.',
+  selectedOfLocked: '“{item}” seçildi, {index}/{count}. Kilitli.',
+
+  roofNone: 'Çatı yok',
+  roofFlat: 'Düz',
+  roofGable: 'Beşik',
+  roofHipped: 'Kırma',
+  dormerRibbon: 'Şerit pencere',
+  dormerCasements: 'Çift kanatlı pencere',
+  dormerFrench: 'Balkon kapısı + yan camlar',
+  dormerJuliet: 'Balkon kapısı + Fransız balkon',
 };

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import {
   ROOF_EAVE_OVERHANG,
   TURNED_SIDE,
@@ -54,11 +55,20 @@ export type DormerInput = Pick<DormerSpec, 'id' | 'side' | 'width'> & {
 /** Fields `updateDormer` may change; `undefined` clears an optional one. */
 export type DormerPatch = Partial<Omit<DormerInput, 'id'>>;
 
-export const DORMER_PRESET_LABELS: Record<DormerPreset, string> = {
-  window: 'Ribbon window',
-  casements: 'Casement pair',
-  french: 'French doors + side lights',
-  juliet: 'French doors + Juliet balcony',
+/** Each dormer front's name in the language shown, read when shown (#1040). */
+export const DORMER_PRESET_LABELS: Readonly<Record<DormerPreset, string>> = {
+  get window() {
+    return t('editor.dormerRibbon');
+  },
+  get casements() {
+    return t('editor.dormerCasements');
+  },
+  get french() {
+    return t('editor.dormerFrench');
+  },
+  get juliet() {
+    return t('editor.dormerJuliet');
+  },
 };
 
 const FRENCH_WITH_SIDELIGHTS: DormerOpening[] = [

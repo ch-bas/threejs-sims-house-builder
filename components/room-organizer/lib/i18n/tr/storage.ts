@@ -76,7 +76,7 @@ export const storage: Translation<typeof en> = {
     const walls = n(p, 'walls');
     const zones = n(p, 'zones');
     const capped = [
-      items > 0 ? `${items} öğe` : null,
+      items > 0 ? `${items} eşya` : null,
       walls > 0 ? `${walls} duvar` : null,
       zones > 0 ? `${zones} bölge` : null,
     ].filter((part): part is string => part !== null);
@@ -134,7 +134,7 @@ export const storage: Translation<typeof en> = {
   blueprintFailed: 'Mavi kopya çizilemedi. Birkaç sekmeyi kapatıp tekrar dene.',
 
   // lib/custom-sets.ts
-  customSetDescription: (p) => `${n(p)} öğe · kayıtlı set`,
+  customSetDescription: (p) => `${n(p)} eşya · kayıtlı set`,
 
   // lib/view-options.ts
   soundEnable: 'Sesleri aç',

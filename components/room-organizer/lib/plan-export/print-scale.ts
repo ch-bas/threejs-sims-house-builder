@@ -5,6 +5,7 @@
  * document (print.ts), which loads only when Print is pressed (#589).
  */
 
+import { t } from '../i18n';
 import { isWallMounted } from '../opening-snap';
 import { dimensionOutsideWalls } from '../plan-dimensions';
 import { DEFAULT_SVG_MARGIN, planFrameBounds, unionBounds } from './plan-geometry';
@@ -158,8 +159,9 @@ export function pickPrintScale(contentWidthM: number, contentHeightM: number, op
 
 /** Human-readable scale for the title block. */
 export function printScaleLabel(scale: PrintScale): string {
-  if (!scale.fits) return `Not to scale — exceeds ${scale.paper} at 1:${scale.denominator}, shrunk to fit`;
-  return `1:${scale.denominator} (${scale.paper} ${scale.orientation})`;
+  if (!scale.fits) return t('plan.printScaleShrunk', { paper: scale.paper, denominator: scale.denominator });
+  const orientation = t(scale.orientation === 'portrait' ? 'plan.orientationPortrait' : 'plan.orientationLandscape');
+  return t('plan.printScaleFits', { denominator: scale.denominator, paper: scale.paper, orientation });
 }
 
 /**

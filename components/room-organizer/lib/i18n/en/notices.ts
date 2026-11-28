@@ -24,6 +24,12 @@ export const notices = {
 
   // lib/restore-point.ts (confirmReplace)
   replaceTitle: 'Replace your current house with {incoming}?',
+  templateLabel: '{name} template',
+  sellBackNote: ' With the hard budget on, the furniture sells back at {rate}%.',
+  replaceTitleNamed: 'Replace your current house with “{name}”?',
+  replaceTitleNamedFrom: 'Replace your current house with “{name}” from {time}?',
+  replaceTitleRestorePoint: 'Replace your current house with the restore point from {time}?',
+  replaceTitleRecovered: 'Replace your current house with the recovered copy?',
   replaceTitleImported: 'Replace your current house with the imported “{name}”?',
   replaceTitleTemplate: 'Replace your current house with the {template} template?',
   replaceTitleChallenge: 'Replace your current house with the {challenge} challenge?',

@@ -6,4 +6,9 @@ export const plan = {
   densityLegend: '{unit} density',
   // canvas-2d/stairs-symbol.ts
   openBelow: 'open below',
+  // lib/plan-export/print-scale.ts: the print scale, in the options and the title block
+  printScaleFits: '1:{denominator} ({paper} {orientation})',
+  printScaleShrunk: 'Not to scale — exceeds {paper} at 1:{denominator}, shrunk to fit',
+  orientationPortrait: 'portrait',
+  orientationLandscape: 'landscape',
 } as const;

@@ -23,7 +23,13 @@ export const notices: Translation<typeof en> = {
   importFailed: 'Plan içe aktarılamadı. Lütfen dosya biçimini kontrol et.',
 
   // lib/restore-point.ts (confirmReplace)
-  replaceTitle: 'Şu anki evin yerine şu gelsin mi: {incoming}?',
+  replaceTitle: 'Şu anki evinin yerine şu gelsin mi: {incoming}?',
+  templateLabel: '“{name}” şablonu',
+  sellBackNote: ' Kesin bütçe açıkken mobilyalar %{rate} fiyatla geri satılır.',
+  replaceTitleNamed: 'Şu anki evinin yerine “{name}” adlı ev gelsin mi?',
+  replaceTitleNamedFrom: 'Şu anki evinin yerine {time} tarihli “{name}” adlı ev gelsin mi?',
+  replaceTitleRestorePoint: 'Şu anki evinin yerine {time} tarihli geri yükleme noktası gelsin mi?',
+  replaceTitleRecovered: 'Şu anki evinin yerine kurtarılan kopya gelsin mi?',
   replaceTitleImported: 'Şu anki evinin yerine içe aktarılan “{name}” adlı ev gelsin mi?',
   replaceTitleTemplate: 'Şu anki evinin yerine “{template}” şablonu gelsin mi?',
   replaceTitleChallenge: 'Şu anki evinin yerine “{challenge}” görevi gelsin mi?',

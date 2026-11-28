@@ -77,8 +77,8 @@ export const game: Translation<typeof en> = {
   goalLitRooms: '{count} Räume, jeder mit einer Lampe',
   goalNeedsMet: 'Jedes Bedürfnis auf jeder Etage erfüllt',
   termsBudgetOff: 'das feste Budget ist aus',
-  termsFundsRaised: 'das Guthaben wurde über {amount} erhöht',
-  termsOverspent: '{amount} mehr als das Guthaben ausgegeben',
+  termsFundsRaised: 'die Mittel wurden über {amount} erhöht',
+  termsOverspent: '{amount} mehr als die Mittel ausgegeben',
   termsLotResized: 'die Größe des Grundstücks wurde geändert',
 
   stepRoomTitle: 'Zeichne einen Raum',
