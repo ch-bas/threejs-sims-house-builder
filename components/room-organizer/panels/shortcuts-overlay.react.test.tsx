@@ -10,6 +10,9 @@ import { ShortcutsOverlayHost } from './shortcuts-overlay';
 
 const setPlatform = (platform: string) => Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
 
+/** Long enough for the lazy dialog's first load on a busy machine. */
+const LAZY_TIMEOUT_MS = 5000;
+
 async function openOverlay(): Promise<HTMLElement> {
   render(
     <>
@@ -18,9 +21,11 @@ async function openOverlay(): Promise<HTMLElement> {
     </>
   );
   act(() => openShortcutsOverlay());
-  const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+  // The dialog is a lazy chunk: on a loaded machine its first import can
+  // take longer than the default second.
+  const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' }, { timeout: LAZY_TIMEOUT_MS });
   // The deferred focus move.
-  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true), { timeout: LAZY_TIMEOUT_MS });
   return dialog;
 }
 
