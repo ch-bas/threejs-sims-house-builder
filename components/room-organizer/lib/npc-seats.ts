@@ -45,7 +45,6 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
   'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed',
   // Catalogue II (#1031). Not the corner sofa (no single front, like the L-shaped sofa) nor the high chair (a child's).
   'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
-]);
   // Catalogue II (#1032)
   'single-bed', 'day-bed',
 ]);

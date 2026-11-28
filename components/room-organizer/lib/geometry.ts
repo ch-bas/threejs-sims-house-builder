@@ -130,13 +130,6 @@ const SURFACE_TYPES = new Set([
   'farmhouse-table',
   'glass-coffee-table',
   'bar-table',
-]);
-const TABLETOP_TYPES = new Set(['computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi']);
-/** Surfaces with open legroom a seat can slide under (#606); a dresser or counter has none. */
-const TUCK_UNDER_TYPES = new Set([
-  'desk', 'dining-table', 'table', 'picnic-table',
-  // Catalogue II (#1031): their tops' undersides sit above 0.9 h, like the table's.
-  'round-dining-table', 'bistro-table', 'farmhouse-table', 'bar-table',
   // Catalogue II (#1032)
   'vanity-table',
   'chest-of-drawers',
@@ -145,7 +138,10 @@ const TUCK_UNDER_TYPES = new Set([
 ]);
 const TABLETOP_TYPES = new Set(['computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi']);
 /** Surfaces with open legroom a seat can slide under (#606); a dresser or counter has none. */
-const TUCK_UNDER_TYPES = new Set(['desk', 'dining-table', 'table', 'picnic-table',
+const TUCK_UNDER_TYPES = new Set([
+  'desk', 'dining-table', 'table', 'picnic-table',
+  // Catalogue II (#1031): their tops' undersides sit above 0.9 h, like the table's.
+  'round-dining-table', 'bistro-table', 'farmhouse-table', 'bar-table',
   // Catalogue II (#1032): knee space under the vanity top.
   'vanity-table',
 ]);

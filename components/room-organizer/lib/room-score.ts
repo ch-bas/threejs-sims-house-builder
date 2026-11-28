@@ -34,14 +34,11 @@ export const ROOM_TYPE_LABELS: Readonly<Record<RoomType, string>> = {
 const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly string[]> }> = [
   { type: 'bathroom', needs: [['toilet'], ['bathroom-sink']] },
   { type: 'kitchen', needs: [['fridge'], ['stove'], ['counter', 'kitchen-sink']] },
-  { type: 'bedroom', needs: [['bed']] },
-  { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
-  { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
   { type: 'bedroom', needs: [['bed',
     // Catalogue II (#1032)
     'single-bed', 'bunk-bed', 'cot', 'day-bed']] },
-  { type: 'living', needs: [['sofa']] },
-  { type: 'dining', needs: [['dining-table']] },
+  { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
+  { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
   { type: 'study', needs: [['desk']] },
 ];
 

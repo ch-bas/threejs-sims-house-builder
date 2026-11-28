@@ -69,8 +69,6 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   'single-bed': 'energy',
   'day-bed': 'energy',
 };
-/** Catalogue II (#1031): seats that meet a need only from the seat, like the sofa: no standing spot. */
-const SEAT_ONLY_NEED_TYPES: ReadonlySet<string> = new Set(['loveseat', 'recliner', 'chaise-longue']);
 
 /** Between mealtimes, the chance that a walker takes what it got from the fridge to the table. */
 export const SNACK_AT_TABLE_CHANCE = 0.4;
@@ -153,7 +151,6 @@ export function findNeedSpots(items: readonly FurnitureItem[], seats: readonly N
   }
   for (const item of items) {
     const need = needOfType(item.type);
-    if (!item.position || need === null || item.type === 'bed' || item.type === 'sofa' || SEAT_ONLY_NEED_TYPES.has(item.type)) continue;
     // A seat's need is met sitting on it, never standing by it: only from its seat spots (#1032).
     if (!item.position || need === null || isNpcSeatType(item.type)) continue;
     const range = Object.hasOwn(SCREEN_RANGE, item.type) ? SCREEN_RANGE[item.type]! : 0;
