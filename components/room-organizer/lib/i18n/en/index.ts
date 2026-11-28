@@ -9,15 +9,21 @@ import { aItem } from './a-item';
 import { aTools } from './a-tools';
 import { catalogue } from './catalogue';
 import { common } from './common';
+import { editor } from './editor';
 import { format } from './format';
+import { game } from './game';
 import { keys } from './keys';
+import { notices } from './notices';
 import { panelsB } from './panels-b';
 import { panelsBBuild } from './panels-b-build';
 import { panelsBEdit } from './panels-b-edit';
 import { panelsBHouse } from './panels-b-house';
 import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
+import { plan } from './plan';
+import { refusals } from './refusals';
 import { settings } from './settings';
+import { storage } from './storage';
 
 export const EN = {
   aCatalogue,
@@ -27,13 +33,19 @@ export const EN = {
   aTools,
   catalogue,
   common,
+  editor,
   format,
+  game,
   keys,
+  notices,
   panelsBBuild,
   panelsBEdit,
   panelsBHouse,
   panelsBView,
   panelsBWalk,
   panelsB,
+  plan,
+  refusals,
   settings,
+  storage,
 } as const;
