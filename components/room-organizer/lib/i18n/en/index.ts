@@ -22,4 +22,19 @@ export const EN = {
   aCatalogue,
   aHeader,
   aItem,
+import { panelsB } from './panels-b';
+import { panelsBBuild } from './panels-b-build';
+import { panelsBEdit } from './panels-b-edit';
+import { panelsBHouse } from './panels-b-house';
+import { panelsBView } from './panels-b-view';
+import { panelsBWalk } from './panels-b-walk';
+
+export const EN = {
+  common,
+  panelsB,
+  panelsBBuild,
+  panelsBEdit,
+  panelsBHouse,
+  panelsBView,
+  panelsBWalk,
 } as const;

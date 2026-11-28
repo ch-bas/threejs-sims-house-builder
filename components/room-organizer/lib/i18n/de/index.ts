@@ -8,6 +8,12 @@ import { common } from './common';
 import { format } from './format';
 import { keys } from './keys';
 import { settings } from './settings';
+import { panelsB } from './panels-b';
+import { panelsBBuild } from './panels-b-build';
+import { panelsBEdit } from './panels-b-edit';
+import { panelsBHouse } from './panels-b-house';
+import { panelsBView } from './panels-b-view';
+import { panelsBWalk } from './panels-b-walk';
 import type { LanguageCatalogue } from '../index';
 
 const DE: LanguageCatalogue = {
@@ -20,6 +26,12 @@ const DE: LanguageCatalogue = {
   aCatalogue,
   aHeader,
   aItem,
+  panelsB,
+  panelsBBuild,
+  panelsBEdit,
+  panelsBHouse,
+  panelsBView,
+  panelsBWalk,
 };
 
 export default DE;

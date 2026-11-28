@@ -210,6 +210,12 @@ components/
     │   │   ├── a-catalogue.ts           Panels A (#1039): catalogue strip and panel, camera menu, garden surfaces
     │   │   ├── a-header.ts              Panels A (#1039): floor pill and switcher, header stats and save status
     │   │   ├── a-item.ts                Panels A (#1039): the item popover / phone item sheet
+    │   │   ├── panels-b.ts              Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-build.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-edit.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-house.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041)
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)
