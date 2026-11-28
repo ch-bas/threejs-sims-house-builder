@@ -1,6 +1,7 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
+import { doorTrackRefusal, hasDoorTrack } from '../lib/opening-walls';
 import { gardenGroundY } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
@@ -23,6 +24,8 @@ export interface UseItemDragParams {
   terrain?: TerrainSpec | undefined;
   actions: LayoutActions;
   allSelectedIds: ReadonlySet<string>;
+  /** Say why a drop was refused (#1034: a barn or pocket door with no room for its track); the drag is undone. */
+  onRefused?(message: string): void;
 }
 
 const NO_ITEMS: ReadonlySet<string> = new Set();
@@ -102,6 +105,7 @@ export function useItemDrag({
   terrain,
   actions,
   allSelectedIds,
+  onRefused,
 }: UseItemDragParams): UseItemDragResult {
   const sceneBoxRef = useRef<MutableRefObject<ThreeNS.Scene | null> | null>(null);
   const invalidateBoxRef = useRef<() => void>(() => {});
@@ -231,6 +235,25 @@ export function useItemDrag({
     [allSelectedIds, activeFloor.items, setPatchesLifted]
   );
 
+  /** Why the barn or pocket doors in a drag can't land where it leaves them, settled on their walls (#1034); null when they can. */
+  const trackRefusalOnDrop = useCallback(
+    (latest: ReadonlyMap<string, { x: number; z: number }>): string | null => {
+      const moved = activeFloor.items.map((item) => {
+        const at = latest.get(item.id);
+        if (!at) return item;
+        const settled = settleWallMountedItem(item, at, roomWidth, roomDepth, activeFloor.interiorWalls ?? [], frontGap, cutout);
+        return { ...item, position: at, ...settled };
+      });
+      for (const item of moved) {
+        if (!latest.has(item.id) || !hasDoorTrack(item)) continue;
+        const refusal = doorTrackRefusal(item, moved, { width: roomWidth, height: roomDepth, cutout }, activeFloor.interiorWalls ?? []);
+        if (refusal !== null) return refusal;
+      }
+      return null;
+    },
+    [activeFloor.items, activeFloor.interiorWalls, roomWidth, roomDepth, frontGap, cutout]
+  );
+
   const handleDrag = useCallback(
     (id: string, x: number, z: number) => {
       const session = dragSessionRef.current;
@@ -266,11 +289,15 @@ export function useItemDrag({
       });
       const dragged = candidateItems.find((item) => item.id === id);
       if (dragged && primary) {
-        setDragCollisionTint(primary, hasCollisions(dragged, candidateItems, roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }));
+        // Red too where a barn or pocket door would have no room for its track (#1034).
+        const blocked =
+          hasCollisions(dragged, candidateItems, roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }) ||
+          (hasDoorTrack(dragged) && trackRefusalOnDrop(session.latest) !== null);
+        setDragCollisionTint(primary, blocked);
       }
       invalidateBoxRef.current();
     },
-    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, keepOut, findFurnitureGroup, placeGroup, standGroup, setDragCollisionTint, voidIfViewportTurned]
+    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, keepOut, findFurnitureGroup, placeGroup, standGroup, setDragCollisionTint, voidIfViewportTurned, trackRefusalOnDrop]
   );
 
   const handleDragEnd = useCallback(
@@ -284,6 +311,21 @@ export function useItemDrag({
       // the item — otherwise a click silently blocks the next nudge/delete
       // (see #65). A real drag always leaves at least one position changed.
       const moved = session ? sessionMoved(session.origins, session.latest) : false;
+      // A barn or pocket door needs room along the wall it lands on (#1034):
+      // a drop that leaves none is undone, with the reason.
+      if (session && finalPos && moved) {
+        const refusal = trackRefusalOnDrop(session.latest);
+        if (refusal !== null) {
+          for (const [memberId, origin] of session.origins) {
+            const group = findFurnitureGroup(memberId);
+            if (group) placeGroup(group, memberId, origin);
+            if (memberId === id && group) setDragCollisionTint(group, false);
+          }
+          setPatchesLifted(NO_ITEMS);
+          onRefused?.(refusal);
+          return;
+        }
+      }
       if (session && finalPos && moved) {
         const primaryGroup = findFurnitureGroup(id);
         if (primaryGroup) setDragCollisionTint(primaryGroup, false);
@@ -322,7 +364,7 @@ export function useItemDrag({
         if (settled) actions.updateItem(movedId, settled);
       }
     },
-    [activeFloor.items, activeFloor.interiorWalls, roomWidth, roomDepth, frontGap, cutout, actions, findFurnitureGroup, setDragCollisionTint, setPatchesLifted, voidIfViewportTurned]
+    [activeFloor.items, activeFloor.interiorWalls, roomWidth, roomDepth, frontGap, cutout, actions, findFurnitureGroup, placeGroup, setDragCollisionTint, setPatchesLifted, voidIfViewportTurned, onRefused, trackRefusalOnDrop]
   );
 
   const handleDragCancel = useCallback(

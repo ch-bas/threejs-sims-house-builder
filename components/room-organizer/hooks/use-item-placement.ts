@@ -9,6 +9,7 @@ import {
 import { NO_WALLS, wallContact, wallLineKey, type WallContact } from '../lib/haptics';
 import { runPrice } from '../lib/item-run';
 import { isOpening, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
+import { doorTrackRefusal } from '../lib/opening-walls';
 import { ghostItem } from '../lib/placement-ghost';
 import type { LayoutActions } from './use-layout-state';
 import type { CatalogItem, FloorLayout, FootprintCutout, FurnitureItem, ViewSettings } from '../lib/types';
@@ -28,6 +29,8 @@ export interface UseItemPlacementParams {
    * `price` is over what's left. It is refused before the soft confirm.
    */
   refusePurchase?(price: number): boolean;
+  /** Say why an opening can't go where it was dropped (#1034, `doorTrackRefusal`); nothing is placed. */
+  refuseOpening?(message: string): void;
   actions: LayoutActions;
   view: Pick<ViewSettings, 'snapToGrid' | 'snapToWall' | 'snapToItems'>;
   /**
@@ -108,6 +111,7 @@ export function useItemPlacement({
   frontGap,
   cutout,
   refusePurchase,
+  refuseOpening,
   onPlacedAfterConfirm,
   onRunPlacedAfterConfirm,
 }: UseItemPlacementParams): UseItemPlacementResult {
@@ -244,6 +248,17 @@ export function useItemPlacement({
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
         });
+        // A barn or pocket door needs room along its wall (#1034).
+        const refusal = doorTrackRefusal(
+          { ...catalogItem, id: '', position: snapped.position, rotation: snapped.rotation } as FurnitureItem,
+          activeFloor.items,
+          { width: roomWidth, height: roomDepth, cutout },
+          activeFloor.interiorWalls ?? []
+        );
+        if (refusal !== null) {
+          refuseOpening?.(refusal);
+          return '';
+        }
         const id = actions.addCatalogItem(catalogItem, snapped.position);
         // updateItem, not setRotation: catalog items are born locked (#11)
         // and the reducer refuses setRotation on locked items (#209).
@@ -285,7 +300,7 @@ export function useItemPlacement({
       if (rotation) actions.updateItem(id, { rotation });
       return id;
     },
-    [actions, activeFloor.interiorWalls, activeFloorY, roomWidth, roomDepth, gap]
+    [actions, activeFloor.items, activeFloor.interiorWalls, activeFloorY, roomWidth, roomDepth, gap, cutout, refuseOpening]
   );
 
   // The answer comes back after later renders: place with what is current then.

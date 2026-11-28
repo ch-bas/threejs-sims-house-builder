@@ -67,6 +67,7 @@ import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
+import { doorTrackRefusalIn, hangsOnWallFace, openingOutsideSide } from './lib/opening-walls';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
@@ -196,6 +197,8 @@ export function RoomOrganizer(): JSX.Element {
     },
     [view.soundsEnabled, view.hapticsEnabled]
   );
+  // A barn or pocket door dropped where its track has no room (#1034): one reason, one cue.
+  const refuseOpeningPlace = useCallback((message: string) => void notifyRefused(message, playCue), [playCue]);
   const {
     selectedItemId,
     setSelectedItemId,
@@ -340,6 +343,7 @@ export function RoomOrganizer(): JSX.Element {
     terrain: layout.terrain,
     actions,
     allSelectedIds,
+    onRefused: refuseOpeningPlace,
   });
 
   const history = useHistory(layout, useCallback(
@@ -461,6 +465,7 @@ export function RoomOrganizer(): JSX.Element {
     frontGap,
     cutout: layout.cutout,
     refusePurchase: refuseOverBudget,
+    refuseOpening: refuseOpeningPlace,
     // A soft-budget buy agreed to in the in-app question lands after the
     // place call returned '' (#649).
     onPlacedAfterConfirm: (id: string, catalogItem: CatalogItem) => placedAfterConfirmRef.current(id, catalogItem),
@@ -737,7 +742,9 @@ export function RoomOrganizer(): JSX.Element {
         keepOut,
         interiorWalls: activeFloor.interiorWalls,
         storeyHeight: activeStoreyHeight,
-      }),
+      }) ||
+      // Red where a barn or pocket door would have no room for its track (#1034).
+      doorTrackRefusalIn(item, layout, activeFloor) !== null,
     // Where it will stand: a door or window back in its reveal, curtains out in front of one (#758).
     revealSetback: (item: FurnitureItem) => {
       const items = [...activeFloor.items, item];
@@ -751,6 +758,8 @@ export function RoomOrganizer(): JSX.Element {
       };
       return revealSetbacks(items, owners, context, activeStoreyHeight).get(item.id) ?? 0;
     },
+    // A barn door's leaf and a window's shutters by the wall they will be in (#1034).
+    outsideSide: (item: FurnitureItem) => (hangsOnWallFace(item) ? openingOutsideSide(item, layout) : undefined),
     // placeDiscrete plays the place cue, or `refused` (hard budget, full floor).
     place: (catalogItem, position, rotation, keep) => {
       const id = placeDiscrete(catalogItem, position, rotation);
@@ -1402,7 +1411,7 @@ export function RoomOrganizer(): JSX.Element {
             layout.height,
             { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }
           )}
-          swingNote={swingClearanceNote(selectedItem, activeFloor.items)}
+          swingNote={swingClearanceNote(selectedItem, activeFloor.items, layout)}
           onRotate={rotateItemHandler}
           onToggleCameraBracket={toggleCameraBracket}
           onDuplicate={duplicateSelected}

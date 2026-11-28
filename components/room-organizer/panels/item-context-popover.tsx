@@ -16,7 +16,8 @@ import { lockedNote } from '../lib/editor-notices';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { isOpening, isWallMounted } from '../lib/opening-snap';
-import { doorStyle, hasDoorSwing, openingStylePatch, windowStyle } from '../lib/opening-style';
+import { doorStyle, opensToASide, openingStylePatch, windowStyle } from '../lib/opening-style';
+import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
@@ -121,8 +122,10 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
   const variants = placedItemVariants(FURNITURE_CATALOG, item);
   // A dearer door or window type is a purchase (#922): the hard budget can refuse it, and says why.
   const changeStyle = (style: OpeningStyle): void => {
-    const extra = (openingStylePatch(item, style)?.price ?? item.price ?? 0) - (item.price ?? 0);
-    const refusal = extra > 0 ? purchaseRefusal(layout, extra) : null;
+    const patch = openingStylePatch(item, style);
+    const extra = (patch?.price ?? item.price ?? 0) - (item.price ?? 0);
+    // A barn or pocket door needs room along its wall (#1034).
+    const refusal = (patch ? doorTrackRefusalIn({ ...item, ...patch } as FurnitureItem, layout) : null) ?? (extra > 0 ? purchaseRefusal(layout, extra) : null);
     if (refusal !== null) refuse(refusal);
     else actions.setOpeningStyle(item.id, style);
   };
@@ -398,7 +401,12 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             active={item.mirrored}
             disabled={lockedOff}
             title={offHint('Locked — unlock to mirror')}
-            onClick={() => actions.toggleMirror(item.id)}
+            onClick={() => {
+              // A mirrored barn or pocket door runs its track the other way (#1034).
+              const refusal = doorTrackRefusalIn({ ...item, mirrored: !item.mirrored }, layout);
+              if (refusal !== null) refuse(refusal);
+              else actions.toggleMirror(item.id);
+            }}
           />
           <ActionTile
             icon={item.locked ? 'lock' : 'unlock'}
@@ -509,7 +517,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               label="Type"
               compact
               value={doorStyle(item)}
-              options={DOOR_STYLE_OPTIONS}
+              // A pocket door needs a partition to slide into (#1034).
+              options={openingOutsideSide(item, layout) === 0 || doorStyle(item) === 'pocket' ? DOOR_STYLE_OPTIONS : DOOR_STYLE_OPTIONS.filter((option) => option.key !== 'pocket')}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
               title={offHint('Locked — unlock to change the door')}
@@ -530,7 +539,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             />
           )}
 
-          {hasDoorSwing(item) && (
+          {opensToASide(item) && (
             <SegmentedRow
               label="Opens"
               compact
@@ -746,7 +755,7 @@ const DOOR_STYLE_OPTIONS: ReadonlyArray<SegmentOption<DoorStyle>> = [
   { key: 'glazed', label: 'Glazed' },
   { key: 'barn', label: 'Barn' },
   { key: 'pocket', label: 'Pocket' },
-  { key: 'bifold', label: 'Folding' },
+  { key: 'bifold', label: 'Bi-fold' },
   { key: 'garage', label: 'Garage' },
   { key: 'sidelights', label: 'Front' },
 ];
@@ -756,10 +765,10 @@ const WINDOW_STYLE_OPTIONS: ReadonlyArray<SegmentOption<WindowStyle>> = [
   { key: 'fixed', label: 'Fixed' },
   // Catalogue II (#1034)
   { key: 'round', label: 'Round' },
-  { key: 'casement', label: 'Hinged' },
+  { key: 'casement', label: 'Casement' },
   { key: 'arched', label: 'Arched' },
   { key: 'strip', label: 'Strip' },
-  { key: 'shuttered', label: 'Shutter' },
+  { key: 'shuttered', label: 'Shutters' },
 ];
 
 /** Which side of its wall a door opens to (#917): into the room it faces, or out of it. */
@@ -774,8 +783,8 @@ function SofaShapeSegmented({ value, onChange, disabled, title }: SofaShapeSegme
   );
 }
 
-/** The most choices a compact row puts side by side before it wraps (#1034). */
-const COMPACT_ROW_COLUMNS = 4;
+/** A compact row of more than four choices wraps onto rows of this many, so every label fits (#1034). */
+const COMPACT_ROW_COLUMNS = 3;
 
 interface SegmentOption<T extends string> {
   key: T;
@@ -795,7 +804,7 @@ interface SegmentedRowProps<T extends string> {
   /**
    * Door and window rows (#922): the label keeps its width and the choices
    * share what is left, untracked, so a row of four lines up with a row of two.
-   * Past four choices they wrap onto rows of four (#1034).
+   * Past four choices they wrap onto rows of three (#1034).
    */
   compact?: boolean;
 }
@@ -820,7 +829,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
       <div
         role="group"
         aria-label={label}
-        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${Math.min(options.length, COMPACT_ROW_COLUMNS)}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
+        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${options.length > 4 ? COMPACT_ROW_COLUMNS : options.length}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
       >
         {options.map((option) => (
           <button
@@ -839,6 +848,8 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
                 ? { borderStyle: 'dashed', boxShadow: 'none', background: 'transparent', color: 'rgba(255, 255, 255, 0.62)' }
                 : {}),
               padding: compact ? '4px 2px' : '4px 6px',
+              // One line per choice (#1034): a hyphen must not break "Bi-fold".
+              ...(compact ? { whiteSpace: 'nowrap' as const } : {}),
               borderRadius: 8,
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 700,

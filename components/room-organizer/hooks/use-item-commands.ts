@@ -6,6 +6,7 @@ import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, remove
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
+import { doorTrackRefusalIn } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
 import { useEvent } from './use-event';
@@ -141,11 +142,17 @@ export function useItemCommands({
         return true;
       }
       const next = ((item.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+      // A barn or pocket door turned round runs its track the other way (#1034).
+      const refusal = doorTrackRefusalIn({ ...item, rotation: next }, layout);
+      if (refusal !== null) {
+        notifyRefused(refusal, playCue);
+        return false;
+      }
       actions.setRotation(id, next);
       playCue('rotate');
       return true;
     },
-    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked]
+    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked, layout]
   );
 
   // Shift+R's 15° turn and each step of a two-finger twist (#689), which
@@ -389,10 +396,16 @@ export function useItemCommands({
             layout.cutout
           )
         : null;
+      // A barn or pocket door keeps room for its track (#1034); a held key repeats, so one notice.
+      const refusal = item ? doorTrackRefusalIn({ ...item, position: { x, z }, ...settled }, layout) : null;
+      if (refusal !== null) {
+        notifyRefusedOnce(refusal, playCue);
+        return;
+      }
       if (settled) actions.updateItem(id, settled);
       else actions.moveItem(id, x, z);
     },
-    [activeFloor.items, activeFloor.interiorWalls, layout.width, layout.height, layout.cutout, frontGap, actions]
+    [activeFloor.items, activeFloor.interiorWalls, layout, frontGap, actions, playCue]
   );
 
   const toggleLock = useCallback(

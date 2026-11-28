@@ -78,6 +78,14 @@ export function hasDoorSwing(item: Pick<FurnitureItem, 'type' | 'openingStyle'>)
   return SWINGING_DOORS.has(doorStyle(item));
 }
 
+/**
+ * Whether a door opens to one side of its wall, which its `swingOut` picks:
+ * the hinged doors, and a bi-fold, which folds out to that side (#1034).
+ */
+export function opensToASide(item: Pick<FurnitureItem, 'type' | 'openingStyle'>): boolean {
+  return hasDoorSwing(item) || (item.type === 'door' && doorStyle(item) === 'bifold');
+}
+
 /** Whether a door has two leaves meeting in the middle: a double or a French door. */
 export function hasDoubleLeaves(item: Pick<FurnitureItem, 'type' | 'openingStyle'>): boolean {
   const style = doorStyle(item);
