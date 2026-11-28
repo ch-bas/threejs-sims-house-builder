@@ -37,6 +37,11 @@ const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly 
   { type: 'bedroom', needs: [['bed']] },
   { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
   { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
+  { type: 'bedroom', needs: [['bed',
+    // Catalogue II (#1032)
+    'single-bed', 'bunk-bed', 'cot', 'day-bed']] },
+  { type: 'living', needs: [['sofa']] },
+  { type: 'dining', needs: [['dining-table']] },
   { type: 'study', needs: [['desk']] },
 ];
 

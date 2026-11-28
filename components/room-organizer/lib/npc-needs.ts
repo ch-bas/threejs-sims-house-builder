@@ -64,6 +64,8 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   loveseat: 'energy',
   recliner: 'energy',
   'chaise-longue': 'energy',
+  // Catalogue II (#1032)
+  'toy-box': 'fun',
 };
 /** Catalogue II (#1031): seats that meet a need only from the seat, like the sofa: no standing spot. */
 const SEAT_ONLY_NEED_TYPES: ReadonlySet<string> = new Set(['loveseat', 'recliner', 'chaise-longue']);

@@ -59,6 +59,9 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'flowerpot', 'lamp', 'floor-lamp', 'stairs', 'microwave', 'washer',
   // Catalogue II (#1031)
   'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag',
+  // Catalogue II (#1032)
+  'single-bed', 'bunk-bed', 'day-bed', 'chest-of-drawers', 'blanket-box', 'coat-stand', 'shoe-cabinet',
+  'display-cabinet', 'filing-cabinet', 'cube-shelving', 'wine-rack', 'toy-box',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
@@ -68,6 +71,8 @@ const RAISED_TYPES: ReadonlySet<string> = new Set([
   // bigger than the L standing in it.
   'office-chair', 'rocking-chair', 'high-chair', 'dining-bench', 'corner-sofa', 'round-dining-table', 'bistro-table',
   'console-table', 'farmhouse-table', 'glass-coffee-table', 'bar-table',
+  // Catalogue II (#1032)
+  'cot', 'vanity-table', 'sideboard', 'ladder-shelf',
 ]);
 
 /** How far a doorway's clearing reaches either side of its wall. */
