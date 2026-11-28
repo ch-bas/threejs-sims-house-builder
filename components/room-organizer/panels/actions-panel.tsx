@@ -5,7 +5,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
-import { notWhileExploring, useExploring } from '../hooks/use-exploring';
+import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
@@ -74,7 +74,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   // EXPLORE never edits the house (#643): the edits here are off, the
   // exports stay.
   const exploring = useExploring();
-  const editHint = exploring ? notWhileExploring() : undefined;
+  const exploreHint = useNotWhileExploring();
+  const editHint = exploring ? exploreHint : undefined;
 
   // Doors/windows/cameras must stay on their walls and outdoor items must stay
   // outside the building — organizing them into the room grid tears openings
