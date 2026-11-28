@@ -198,6 +198,8 @@ components/
     │   ├── file-io.ts                   JSON / image / PNG / CSV + schedule / GLB I/O
     │   ├── file-drop.ts                 A file dropped on the page: files in the drag, JSON or not, backup or house, why a drop is refused (#934)
     │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609)
+    │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr), index.ts (typed `ns.key` ids); en/, de/, tr/ hold one file per namespace with the same keys
+    │   │   └── common.ts                Words shared across the interface (one per language folder)
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)
     │       ├── svg.ts                   Vector SVG plan emitter, one floor or the whole building (pure)
@@ -336,6 +338,7 @@ components/
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
