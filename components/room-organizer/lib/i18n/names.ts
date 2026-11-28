@@ -3,17 +3,164 @@
  * keeps its English `name`; only what is shown is translated. An item the
  * player renamed keeps the player's name.
  *
- * Stub until the catalogue track fills it: every function returns the
- * English name it is given, so callers can switch to it now.
+ * English shows exactly what it showed before: every function returns the
+ * English text it would have shown (the stored name, the list's label). In
+ * another language a name is translated only when it is one the catalogue
+ * knows for that type: the catalogue's own, a door or window style's, or one
+ * placed items carried before the catalogue had it (`NAME_ALIASES`).
  */
-import type { FurnitureItem } from '../types';
+import { FURNITURE_CATALOG } from '../constants';
+import { catalogue } from './en/catalogue';
+import { getLanguage, t, type MessageId } from './index';
+import type { RoomTemplateKey } from '../constants';
+import type { QualityChoice } from '../render-quality';
+import type { RoomShapeId } from '../room-shapes';
+import type { CatalogItem, FurnitureItem, GroundKind, ThemeKey } from '../types';
 
-/** The catalogue name for a type (and door/window style), given its English name. */
-export function catalogueName(_type: string, englishName: string, _style?: string): string {
-  return englishName;
+type CatalogueKey = keyof typeof catalogue;
+
+function isKey(key: string): key is CatalogueKey {
+  return Object.hasOwn(catalogue, key);
 }
 
-/** The name to show for a placed item. */
+/** `key` in the current language; `english` in English or when the key is unknown. */
+function shown(key: string, english: string): string {
+  if (getLanguage() === 'en' || !isKey(key)) return english;
+  return t(`catalogue.${key}` as MessageId);
+}
+
+/** `key` in the current language, its English text in English; `fallback` when unknown. */
+function byId(key: string, fallback: string): string {
+  return isKey(key) ? shown(key, catalogue[key]) : fallback;
+}
+
+/** The catalogue key of an entry: its type, with its door or window style or stairs shape. */
+export function catalogueEntryKey(entry: Pick<CatalogItem, 'type' | 'openingStyle' | 'stairsShape'>): string {
+  if (entry.openingStyle !== undefined) return `${entry.type}:${entry.openingStyle}`;
+  if (entry.stairsShape !== undefined) return `${entry.type}:${entry.stairsShape}`;
+  return entry.type;
+}
+
+/**
+ * Names placed items carry that no catalogue entry has: the templates' own
+ * (an office chair before there was one, a desk lamp, a sink), the old pool
+ * name, and the camera menu's form factors (`panels/cctv-menu.tsx`).
+ */
+export const NAME_ALIASES: ReadonlyArray<{ type: string; name: string; key: CatalogueKey }> = [
+  { type: 'chair', name: 'Office Chair', key: 'office-chair' },
+  { type: 'lamp', name: 'Desk Lamp', key: 'lamp:desk' },
+  { type: 'plant', name: 'Plant', key: 'plant' },
+  { type: 'bathroom-sink', name: 'Sink', key: 'bathroom-sink' },
+  { type: 'kitchen-sink', name: 'Sink', key: 'kitchen-sink' },
+  { type: 'pool', name: 'Pool', key: 'pool' },
+  { type: 'security-camera', name: 'Dome Camera', key: 'security-camera:dome' },
+  { type: 'security-camera', name: 'Bullet Camera', key: 'security-camera:bullet' },
+  { type: 'security-camera', name: 'PTZ Camera', key: 'security-camera:ptz' },
+  { type: 'security-camera', name: 'Indoor Camera', key: 'security-camera:indoor' },
+  { type: 'security-camera', name: 'Battery Camera', key: 'security-camera:battery' },
+];
+
+let names: Map<string, string> | null = null;
+
+/** Type + English name → catalogue key, built on first use. */
+function knownNames(): Map<string, string> {
+  if (names) return names;
+  const map = new Map<string, string>();
+  for (const entry of FURNITURE_CATALOG as readonly CatalogItem[]) map.set(`${entry.type}\n${entry.name}`, catalogueEntryKey(entry));
+  for (const alias of NAME_ALIASES) map.set(`${alias.type}\n${alias.name}`, alias.key);
+  names = map;
+  return map;
+}
+
+/**
+ * The catalogue name for a type, given its English name. The name decides:
+ * one the catalogue knows for that type (any of its styles) is translated,
+ * anything else is shown as it is. `style` is accepted so a caller holding
+ * an item's style can pass it; it never translates a name it doesn't match.
+ */
+export function catalogueName(type: string, englishName: string, _style?: string): string {
+  const key = knownNames().get(`${type}\n${englishName}`);
+  return key === undefined ? englishName : shown(key, englishName);
+}
+
+/** The name to show for a placed item: translated when it still has a catalogue name, the player's own otherwise. */
 export function itemLabel(item: Pick<FurnitureItem, 'type' | 'name'> & { openingStyle?: string | undefined }): string {
-  return item.name;
+  return catalogueName(item.type, item.name, item.openingStyle);
+}
+
+/** The catalogue key of a colour variant name ("Dove grey" → `variant:dove-grey`). */
+function variantKey(name: string): string {
+  return `variant:${name.toLowerCase().replace(/\s+/g, '-')}`;
+}
+
+/** A colour variant's shown name (the stored name when the catalogue doesn't know it). */
+export function variantLabel(name: string): string {
+  return shown(variantKey(name), name);
+}
+
+/** A catalogue category's label (`CATEGORIES`). */
+export function categoryLabel(key: string): string {
+  return byId(`category:${key}`, key);
+}
+
+/** The item popover's short label for a door or window type ("Sliding", "Panes"). */
+export function openingStyleLabel(type: 'door' | 'window', style: string): string {
+  return byId(`style:${type}:${style}`, style);
+}
+
+/** A theme's name (`THEME_LIST`). */
+export function themeLabel(key: ThemeKey): string {
+  return byId(`theme:${key}`, key);
+}
+
+/** A theme's one-line description. */
+export function themeDescription(key: ThemeKey): string {
+  return byId(`theme:${key}:description`, '');
+}
+
+/** A furniture set's name: a built-in set's in the current language, a custom set's as the player named it. */
+export function setLabel(set: { key: string; label: string }): string {
+  const key = `set:${set.key}`;
+  return isKey(key) && catalogue[key] === set.label ? shown(key, set.label) : set.label;
+}
+
+/** A furniture set's description, the same way as `setLabel`. */
+export function setDescription(set: { key: string; description: string }): string {
+  const key = `set:${set.key}:description`;
+  return isKey(key) && catalogue[key] === set.description ? shown(key, set.description) : set.description;
+}
+
+/** A room template's name, without the picker's emoji ("Living Room"). */
+export function templateLabel(key: RoomTemplateKey): string {
+  return byId(`template:${key}`, key);
+}
+
+/** A room shape's name (`ROOM_SHAPES`). */
+export function roomShapeLabel(id: RoomShapeId): string {
+  return byId(`shape:${id}`, id);
+}
+
+/** A garden surface's name (`GROUND_LABELS`), capitalised as a label. */
+export function groundLabel(kind: GroundKind): string {
+  return byId(`ground:${kind}`, kind);
+}
+
+/** A photo shot preset's name (`SHOT_PRESETS`). */
+export function shotPresetLabel(id: string): string {
+  return byId(`preset:${id}`, id);
+}
+
+/** A render quality choice's name. */
+export function qualityLabel(choice: QualityChoice): string {
+  return byId(`quality:${choice}`, choice);
+}
+
+/** A weather's name; anything unknown reads Clear. */
+export function weatherLabel(weather: string): string {
+  return byId(`weather:${weather}`, byId('weather:clear', 'Clear'));
+}
+
+/** A time-of-day preset's name (`TIME_PRESETS` keys: dawn, noon, dusk, midnight). */
+export function timePresetLabel(key: string): string {
+  return byId(`time:${key}`, key);
 }

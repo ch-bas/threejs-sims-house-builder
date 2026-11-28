@@ -4,6 +4,7 @@ import { aGame } from './a-game';
 import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
+import { catalogue } from './catalogue';
 import { common } from './common';
 import { format } from './format';
 import { keys } from './keys';
@@ -32,6 +33,7 @@ const DE: LanguageCatalogue = {
   panelsBHouse,
   panelsBView,
   panelsBWalk,
+  catalogue,
 };
 
 export default DE;
