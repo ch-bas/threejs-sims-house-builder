@@ -11,7 +11,7 @@
  * language on screen and remembers nothing.
  */
 import { asLang, getLanguage, pickLanguage, setLanguage, type Lang } from './i18n';
-import { LANGUAGE_KEY } from './language-boot';
+import { LANGUAGE_KEY, OPTIONAL_CHUNK_ATTRIBUTE } from './language-boot';
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { isTourSession, subscribeTourPhase } from './tour-session';
 
@@ -34,6 +34,22 @@ export function initialLanguage(languages: readonly string[] = browserLanguages(
   return storedLanguage(storage) ?? pickLanguage(languages);
 }
 
+/**
+ * `setLanguage`, with the dictionary chunk's <script> marked optional, so a
+ * failed load (offline) never sets off the page's chunk recovery reload.
+ * Webpack adds the script while `import()` runs, before the first await, so
+ * the scripts that appear during the synchronous call are the dictionary's.
+ */
+function loadLanguage(lang: Lang): Promise<boolean> {
+  if (typeof document === 'undefined') return setLanguage(lang);
+  const before = new Set(document.getElementsByTagName('script'));
+  const loading = setLanguage(lang);
+  for (const script of document.getElementsByTagName('script')) {
+    if (!before.has(script)) script.setAttribute(OPTIONAL_CHUNK_ATTRIBUTE, '');
+  }
+  return loading;
+}
+
 /** The shown language on the page itself, for screen readers and hyphenation. */
 function markDocument(): void {
   if (typeof document !== 'undefined') document.documentElement.lang = getLanguage();
@@ -53,7 +69,7 @@ export function startLanguage(languages?: readonly string[], storage?: Storage):
     markDocument();
     return Promise.resolve();
   }
-  const loaded = setLanguage(lang).then(
+  const loaded = loadLanguage(lang).then(
     () => markDocument(),
     () => markDocument()
   );
@@ -82,7 +98,7 @@ function writeWhenTourEnds(lang: Lang, storage: Storage | undefined): void {
  * stays and nothing is stored.
  */
 export async function chooseLanguage(lang: Lang, storage?: Storage): Promise<boolean> {
-  if (!(await setLanguage(lang))) {
+  if (!(await loadLanguage(lang))) {
     markDocument();
     return false;
   }

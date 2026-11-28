@@ -8,6 +8,13 @@ import { LANGS } from './i18n/core';
 
 export const LANGUAGE_KEY = 'standalone-room-organizer-language';
 
+/**
+ * Marks the <script> of a dictionary chunk (lib/language): app/chunk-recovery
+ * leaves a failed one to the language's own handling (the shown language
+ * stays, a notice says why) instead of reloading the page.
+ */
+export const OPTIONAL_CHUNK_ATTRIBUTE = 'data-pc-optional-chunk';
+
 /** For app/layout.tsx; allowed by hash under the CSP. */
 export const LANGUAGE_BOOT_SCRIPT = `(function(){try{var L=${JSON.stringify(LANGS)},v=null;
 try{v=localStorage.getItem(${JSON.stringify(LANGUAGE_KEY)});}catch(e){}
