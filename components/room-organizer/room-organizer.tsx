@@ -67,6 +67,8 @@ import { isInsideBuilding } from './lib/footprint';
 import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
+import { t } from './lib/i18n';
+import { itemLabel } from './lib/i18n/names';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
 import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from './lib/opening-walls';
 import { dimensionLength } from './lib/plan-dimensions';
@@ -787,10 +789,10 @@ export function RoomOrganizer(): JSX.Element {
       refuse: (blocker, roundLot) =>
         notifyRefused(
           roundLot && blocker.type === ghost?.type
-            ? `A ${blocker.name} already stands on the lot's edge. Remove it to run a new one round the lot.`
+            ? t('panelsB.runRoundLotTaken', { item: itemLabel(blocker) })
             : roundLot
-            ? `The ${blocker.name} stands on the lot's edge, where the run round the lot would go. Move or remove it first.`
-            : `The run would stand in the ${blocker.name}. Draw it clear of it.`,
+            ? t('panelsB.runRoundLotBlocked', { item: itemLabel(blocker) })
+            : t('panelsB.runBlocked', { item: itemLabel(blocker) }),
           playCue
         ),
     },
@@ -1209,7 +1211,7 @@ export function RoomOrganizer(): JSX.Element {
     : exploring
       ? NOT_WHILE_EXPLORING
       : photoActive
-        ? 'Leave photo mode first, then try the file again.'
+        ? t('panelsB.fileInPhotoMode')
         : null;
   const fileOpening = { lockedReason: fileDropLock, openHouse: stableImport, refuse: (message: string) => notifyRefused(message, playCue) };
   const { dragging: fileDragging, blockedReason: fileDropBlocked } = useFileDrop(fileOpening);
