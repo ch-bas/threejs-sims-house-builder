@@ -1,6 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage } from './i18n';
-import { KEY_CONTEXT_TITLES, KEYMAP, formatBinding, formatChord, isPlanKey, keyBinding, timeKeyStep, withShortcut } from './keymap';
+import {
+  KEY_CONTEXT_TITLES,
+  KEYMAP,
+  formatBinding,
+  formatChord,
+  isPlanKey,
+  keyBinding,
+  learnKeyboardLayout,
+  resetKeyboardLayout,
+  timeKeyStep,
+  walkKeysName,
+  withShortcut,
+} from './keymap';
 import { startsWalking } from './walk-input';
 
 // Shortcuts on German QWERTZ and Turkish Q keyboards, and key names per
@@ -130,5 +142,28 @@ describe('in French, on AZERTY', () => {
     expect(isPlanKey({ ...bare, key: '2', code: 'Numpad2' })).toBe(true);
     expect(isPlanKey({ ...bare, key: 'é', code: 'Digit2', ctrlKey: true })).toBe(false);
     expect(isPlanKey({ ...bare, key: 'z', code: 'KeyW' })).toBe(false);
+  });
+});
+
+describe('the walk keys as the keyboard labels them', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetKeyboardLayout();
+  });
+
+  it('names the language default until the browser says, then the keyboard’s letters', async () => {
+    const azerty: Record<string, string> = { KeyW: 'z', KeyA: 'q', KeyS: 's', KeyD: 'd' };
+    vi.stubGlobal('navigator', { keyboard: { getLayoutMap: () => Promise.resolve({ get: (code: string) => azerty[code] }) } });
+    expect(walkKeysName('en')).toBe('WASD');
+    expect(walkKeysName('fr')).toBe('ZQSD/WASD');
+    await learnKeyboardLayout();
+    expect(walkKeysName('en')).toBe('ZQSD');
+    expect(formatBinding(keyBinding('walk')!, false)).toBe('ZQSD / Arrows');
+  });
+
+  it('keeps the language default where the browser has no layout map', async () => {
+    vi.stubGlobal('navigator', {});
+    await learnKeyboardLayout();
+    expect(walkKeysName('de')).toBe('WASD');
   });
 });

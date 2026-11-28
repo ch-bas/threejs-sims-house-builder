@@ -1,11 +1,12 @@
 'use client';
 
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useViewSettings } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t as translate } from '../lib/i18n';
+import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
 
@@ -61,6 +62,20 @@ function interactPrompt({ seatName, seated, lamp }: Pick<WalkHudProps, 'seatName
 function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, floorName, multiFloor }: WalkHudProps): JSX.Element {
   const t = useT();
   const prompt = interactPrompt({ seatName, seated, lamp });
+  // The walk keys as this keyboard labels them (ZQSD on AZERTY), once the
+  // browser says; until then (or never, outside Chromium) as the language
+  // names them (lib/keymap).
+  const [, setLayoutKnown] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void learnKeyboardLayout().then(() => {
+      if (live) setLayoutKnown(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const walkKeys = walkKeysName();
   return (
     <>
       <StatusBar floorName={floorName} />
@@ -82,7 +97,7 @@ function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, fl
             </>
           ) : (
             <>
-              <Hint label={t('panelsBWalk.hintWalk')}>WASD</Hint>
+              <Hint label={t('panelsBWalk.hintWalk')}>{walkKeys}</Hint>
               <Dot />
               <Hint label={t('panelsBWalk.hintSprint')}>Shift</Hint>
               {multiFloor && (
