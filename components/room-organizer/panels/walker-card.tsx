@@ -5,6 +5,7 @@ import { useViewSettings } from '../contexts';
 import { sceneOccluderRects } from '../hooks/scene-occluders';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
 import { usePhotoModeActive } from '../hooks/use-photo-mode';
+import { useT } from '../hooks/use-t';
 import { EDIT_KEYS } from '../lib/keymap';
 import { NEED_KINDS } from '../lib/npc-needs';
 import { isTypingTarget } from '../lib/walk-input';
@@ -33,6 +34,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
   const boxRef = useRef<HTMLElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const anchor = cards.anchor();
+  const t = useT();
 
   useBackDismiss(shown, WALKER_CARD_BACK_LAYER, cards.close);
 
@@ -79,12 +81,12 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
     <section
       ref={boxRef}
       className="pc-glass pc-glass--dark"
-      aria-label={`${name}, a walker`}
+      aria-label={t('panelsBWalk.walkerCardLabel', { name })}
       style={{ ...CARD, ...(place ?? { left: CARD_EDGE, top: CARD_EDGE, visibility: 'hidden' }) }}
     >
       <div style={HEADER}>
         <span style={{ flex: 1, fontWeight: 700, fontSize: 13 }}>{name}</span>
-        <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={`Close ${name}’s card`} title="Close">
+        <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={t('panelsBWalk.walkerCardClose', { name })} title={t('panelsBWalk.close')}>
           <span aria-hidden="true">×</span>
         </button>
       </div>

@@ -4,12 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { announce, withdrawAnnouncement } from '../lib/announce';
 import { CATALOG_DRAG_MIME } from '../lib/catalog-drag';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { MAX_CUSTOM_SET_NAME_LENGTH } from '../lib/custom-sets';
 import { formatMetres, formatSize } from '../lib/format';
 import { COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
+import { itemLabel } from '../lib/i18n/names';
 import { cycleItem, selectionAnnouncement } from '../lib/item-cycle';
 import { EDIT_KEYS, formatBinding, keyBinding, withShortcut } from '../lib/keymap';
 import { Icon, iconForItem } from '../plotcraft/icon';
@@ -84,7 +86,8 @@ export function Viewport(props: ViewportProps): JSX.Element {
   const showLoading = !props.error && (!props.isReady || (props.shadersWarming === true && !props.view2D));
   const showError = Boolean(props.error);
   // Named images for assistive technology (#436); the lot badge's fallback name.
-  const houseName = props.layout.name || 'Untitled Home';
+  const t = useT();
+  const houseName = props.layout.name || t('panelsBWalk.untitledHome');
 
   // Foreign-drag guard (#166): only the app's own catalog payload is accepted.
   // Without the types check, dragover preventDefault advertised a drop target
@@ -231,7 +234,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
          */}
         <canvas
           ref={props.canvas2DRef}
-          aria-label={`Floor plan of ${houseName}, ${props.activeFloor.name}`}
+          aria-label={t('panelsBWalk.planCanvasLabel', { house: houseName, floor: props.activeFloor.name })}
           // pc-plan-canvas: no text selection from a plan drag (#442).
           className={props.view2D ? 'pc-plan-canvas' : 'pc-plan-canvas hidden'}
           style={{
@@ -247,7 +250,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
         />
         <canvas
           ref={props.canvasRef}
-          aria-label={`3D view of ${houseName}`}
+          aria-label={t('panelsBWalk.sceneCanvasLabel', { house: houseName })}
           // pc-scene-canvas: what photo mode keeps on screen (#626).
           className={props.view2D ? 'pc-scene-canvas hidden' : 'pc-scene-canvas'}
           style={{
@@ -262,7 +265,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
         />
         {props.onKeyboardSelect && (
           <p id={SCENE_KEYS_HINT_ID} className="sr-only">
-            Tab and Shift+Tab step through the items on this floor. Enter opens the selected one.
+            {t('panelsBWalk.sceneKeysHint')}
           </p>
         )}
 
@@ -276,6 +279,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
 }
 
 function LoadingOverlay(): JSX.Element {
+  const t = useT();
   return (
     <div
       className="absolute inset-0 flex items-center justify-center pc-world"
@@ -289,10 +293,10 @@ function LoadingOverlay(): JSX.Element {
           className="pc-hud-header"
           style={{ fontSize: 13, marginBottom: 4 }}
         >
-          Loading the lot…
+          {t('panelsBWalk.loadingTitle')}
         </p>
         <p className="pc-blurb" style={{ fontSize: 11, margin: 0 }}>
-          Fetching Three.js and waking up WebGL.
+          {t('panelsBWalk.loadingBody')}
         </p>
       </div>
     </div>
@@ -300,6 +304,7 @@ function LoadingOverlay(): JSX.Element {
 }
 
 function ErrorOverlay({ message }: { message: string }): JSX.Element {
+  const t = useT();
   return (
     <div
       className="absolute inset-0 flex items-center justify-center"
@@ -333,7 +338,7 @@ function ErrorOverlay({ message }: { message: string }): JSX.Element {
           className="pc-hud-header"
           style={{ fontSize: 16, marginBottom: 8 }}
         >
-          WebGL Not Available
+          {t('panelsBWalk.webglTitle')}
         </p>
         <p
           className="pc-blurb"
@@ -353,9 +358,9 @@ function ErrorOverlay({ message }: { message: string }): JSX.Element {
           }}
         >
           {[
-            'Enable hardware acceleration in your browser settings.',
-            'Update your graphics drivers.',
-            'Try Chrome, Firefox, or Edge.',
+            t('panelsBWalk.webglTipAcceleration'),
+            t('panelsBWalk.webglTipDrivers'),
+            t('panelsBWalk.webglTipBrowser'),
           ].map((tip) => (
             <li
               key={tip}
@@ -399,7 +404,7 @@ function ErrorOverlay({ message }: { message: string }): JSX.Element {
             textTransform: 'uppercase',
           }}
         >
-          Reload Page
+          {t('panelsBWalk.reloadPage')}
         </button>
       </div>
     </div>
@@ -444,7 +449,7 @@ function HoverTooltip({ hover, containerRef }: HoverTooltipProps): JSX.Element |
         }}
       >
         <Icon name={iconForItem(hover.item.type, hover.item.category, hover.item.openingStyle)} size={14} />
-        {hover.item.name}
+        {itemLabel(hover.item)}
       </p>
       {hover.item.price !== undefined && (
         <p
@@ -513,6 +518,7 @@ function ViewportOverlays(props: ViewportProps): JSX.Element {
   // A finger taps and there is no Escape key on a phone.
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const unit = useLengthUnit();
+  const t = useT();
   return (
     <>
       {!props.view2D && props.showMinimap && (
@@ -536,27 +542,27 @@ function ViewportOverlays(props: ViewportProps): JSX.Element {
             <StatusChip intent="info">
               <Icon name="ruler" size={14} />
               {props.measurePin
-                ? `Pinned: ${props.measurePin.label}`
+                ? t('panelsBWalk.measurePinned', { label: props.measurePin.label })
                 : props.measurementPointsPlaced === 0
                 ? touch
-                  ? 'Tap a floor point to measure from'
-                  : 'Click a floor point to measure from · Esc to stop'
+                  ? t('panelsBWalk.measureFirstTouch')
+                  : t('panelsBWalk.measureFirstMouse')
                 : props.measurementPointsPlaced === 1
                 ? touch
-                  ? 'Tap a second point…'
-                  : 'Click a second point…'
-                : `Distance: ${formatMetres(props.measurementDistance ?? 0, 2, unit)}`}
+                  ? t('panelsBWalk.measureSecondTouch')
+                  : t('panelsBWalk.measureSecondMouse')
+                : t('panelsBWalk.measureDistance', { distance: formatMetres(props.measurementDistance ?? 0, 2, unit) })}
               {/* Pin and unpin (#921): reducer edits, so undo takes them back. */}
               {props.measurePin?.onUnpin ? (
                 <span className="pointer-events-auto">
-                  <ChipButton title="Take this dimension off the plan" onClick={props.measurePin.onUnpin}>
-                    Unpin
+                  <ChipButton title={t('panelsBWalk.unpinTitle')} onClick={props.measurePin.onUnpin}>
+                    {t('panelsBWalk.unpin')}
                   </ChipButton>
                 </span>
               ) : !props.measurePin && props.measurementPointsPlaced === 2 && props.onPinMeasurement ? (
                 <span className="pointer-events-auto">
-                  <ChipButton title="Keep this measurement on the plan, in prints and exports" onClick={props.onPinMeasurement}>
-                    Pin
+                  <ChipButton title={t('panelsBWalk.pinTitle')} onClick={props.onPinMeasurement}>
+                    {t('panelsBWalk.pin')}
                   </ChipButton>
                 </span>
               ) : null}
@@ -587,8 +593,12 @@ function SelectionChip(props: ViewportProps & { selectionCount: number }): JSX.E
   const [namingSet, setNamingSet] = useState(false);
   const onSaveSet = props.onSaveSelectionAsSet;
   const mac = useAppleKeys();
+  const t = useT();
   const paste = keyBinding('paste');
-  const copyTitle = `${withShortcut('Copy the selection', 'copy', mac)} — ${paste ? formatBinding(paste, mac) : 'Paste'} pastes, here or on another floor`;
+  const copyTitle = t('panelsBWalk.copyTitle', {
+    copy: withShortcut(t('panelsBWalk.copySelection'), 'copy', mac),
+    paste: paste ? formatBinding(paste, mac) : t('panelsBWalk.pasteFallback'),
+  });
   // On a phone the count alone, on one line: a whole fenced lot is 40-odd items (#915).
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   return (
@@ -602,11 +612,11 @@ function SelectionChip(props: ViewportProps & { selectionCount: number }): JSX.E
         <Icon name="copy" size={14} />
         {namingSet && onSaveSet ? (
           <>
-            Save {props.selectionCount} items as a set
+            {t('panelsBWalk.saveSetHeading', { count: props.selectionCount })}
             <ChipNameField
-              label="Set name"
-              initialValue={`${props.selectedItem?.name ?? 'My'} set`}
-              submitLabel="Save"
+              label={t('panelsBWalk.setNameLabel')}
+              initialValue={props.selectedItem ? t('panelsBWalk.setNameFrom', { item: itemLabel(props.selectedItem) }) : t('panelsBWalk.setNameDefault')}
+              submitLabel={t('panelsBWalk.save')}
               maxLength={MAX_CUSTOM_SET_NAME_LENGTH}
               onSubmit={(name) => {
                 // A failed save (storage full) keeps the field open; the
@@ -620,12 +630,15 @@ function SelectionChip(props: ViewportProps & { selectionCount: number }): JSX.E
           <>
             {compact ? (
               <span style={{ whiteSpace: 'nowrap' }}>
-                {props.selectionCount} {props.selectionGrouped ? 'grouped' : 'selected'}
+                {props.selectionGrouped
+                  ? t('panelsBWalk.countGrouped', { count: props.selectionCount })
+                  : t('panelsBWalk.countSelected', { count: props.selectionCount })}
               </span>
             ) : (
               <>
-                {props.selectionCount} items
-                {props.selectionGrouped ? ' · grouped · click any to select all' : ' selected · drag to move together'}
+                {props.selectionGrouped
+                  ? t('panelsBWalk.itemsGrouped', { count: props.selectionCount })
+                  : t('panelsBWalk.itemsSelected', { count: props.selectionCount })}
               </>
             )}
             {props.onCopySelection && (
@@ -633,28 +646,28 @@ function SelectionChip(props: ViewportProps & { selectionCount: number }): JSX.E
                 onClick={props.onCopySelection}
                 title={copyTitle}
               >
-                Copy
+                {t('panelsBWalk.copy')}
               </ChipButton>
             )}
             {props.onGroupSelection && (
               <ChipButton
                 onClick={props.onGroupSelection}
-                title="Group these items — clicking any one selects them all; Alt+click picks a single member"
+                title={t('panelsBWalk.groupTitle')}
               >
-                Group
+                {t('panelsBWalk.group')}
               </ChipButton>
             )}
             {props.onUngroupSelection && (
-              <ChipButton onClick={props.onUngroupSelection} title="Ungroup the selected items">
-                Ungroup
+              <ChipButton onClick={props.onUngroupSelection} title={t('panelsBWalk.ungroupTitle')}>
+                {t('panelsBWalk.ungroup')}
               </ChipButton>
             )}
             {onSaveSet && (
               <ChipButton
                 onClick={() => setNamingSet(true)}
-                title="Save this arrangement as a reusable set in the Furniture Sets panel"
+                title={t('panelsBWalk.saveAsSetTitle')}
               >
-                Save as set
+                {t('panelsBWalk.saveAsSet')}
               </ChipButton>
             )}
           </>

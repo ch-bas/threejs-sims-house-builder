@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { formatMetres, formatSize, lengthUnitSymbol } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
@@ -10,6 +11,7 @@ import { isTypingTarget } from '../lib/walk-input';
 import { parseWallLength, type WallSnapKind } from '../lib/wall-snap';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton } from './chip-controls';
+import type { MessageId } from '../lib/i18n';
 import type { Vec2 } from '../lib/types';
 
 export interface WallDrawStatus {
@@ -27,19 +29,19 @@ export interface WallDrawStatus {
 /** Tall enough that a row with nothing to say keeps the rows under it where they are. */
 const ROW_HEIGHT = 15;
 
-const SNAP_HINTS: Partial<Record<WallSnapKind, { text: string; color: string }>> = {
-  vertex: { text: '⊙ Snapping to vertex', color: 'var(--pc-confirm-green)' },
-  'on-wall': { text: '⊥ Snapping onto wall', color: 'var(--pc-confirm-green)' },
-  'right-angle': { text: '⟂ Right-angle snap', color: 'var(--pc-cyan-glow)' },
-  angle: { text: '∠ 15° step', color: 'var(--pc-cyan-glow)' },
+const SNAP_HINTS: Partial<Record<WallSnapKind, { text: MessageId; color: string }>> = {
+  vertex: { text: 'panelsBWalk.snapVertex', color: 'var(--pc-confirm-green)' },
+  'on-wall': { text: 'panelsBWalk.snapOnWall', color: 'var(--pc-confirm-green)' },
+  'right-angle': { text: 'panelsBWalk.snapRightAngle', color: 'var(--pc-cyan-glow)' },
+  angle: { text: 'panelsBWalk.snapAngle', color: 'var(--pc-cyan-glow)' },
 };
 
 /** A press on one of these points the typed wall when the pointer hasn't. */
-const AIM_BUTTONS: ReadonlyArray<{ label: string; glyph: string; direction: Vec2 }> = [
-  { label: 'Left', glyph: '←', direction: { x: -1, z: 0 } },
-  { label: 'Up', glyph: '↑', direction: { x: 0, z: -1 } },
-  { label: 'Down', glyph: '↓', direction: { x: 0, z: 1 } },
-  { label: 'Right', glyph: '→', direction: { x: 1, z: 0 } },
+const AIM_BUTTONS: ReadonlyArray<{ label: string; name: MessageId; glyph: string; direction: Vec2 }> = [
+  { label: 'Left', name: 'panelsBWalk.placeLeft', glyph: '←', direction: { x: -1, z: 0 } },
+  { label: 'Up', name: 'panelsBWalk.placeUp', glyph: '↑', direction: { x: 0, z: -1 } },
+  { label: 'Down', name: 'panelsBWalk.placeDown', glyph: '↓', direction: { x: 0, z: 1 } },
+  { label: 'Right', name: 'panelsBWalk.placeRight', glyph: '→', direction: { x: 1, z: 0 } },
 ];
 
 /** What a key adds to the length field, or null when the view keeps the key. */
@@ -69,6 +71,7 @@ export interface WallDrawChipProps {
 export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProps): JSX.Element {
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const unit = useLengthUnit();
+  const t = useT();
   const [text, setText] = useState<string | null>(null);
   const { hasAnchor } = status;
   const open = text !== null;
@@ -137,7 +140,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
         <>
           <div style={row}>
             <Icon name="brick" size={14} />
-            {touch ? 'Tap to place · drag to size' : 'Click to place · drag to size · Esc to cancel'}
+            {touch ? t('panelsBWalk.stampTouch') : t('panelsBWalk.stampMouse')}
           </div>
           {status.stamp.size && (
             <div className="pc-blurb" style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', paddingLeft: 20 }}>
@@ -154,7 +157,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
         <>
           <div style={row}>
             <Icon name="brick" size={14} />
-            {touch ? 'Tap to extend · tap Walls to stop' : 'Click to extend · Esc to stop'}
+            {touch ? t('panelsBWalk.extendTouch') : t('panelsBWalk.extendMouse')}
           </div>
           <div className="pc-blurb" style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', paddingLeft: 20, minHeight: ROW_HEIGHT }}>
             {status.currentLength !== undefined && status.currentLength !== null && (
@@ -174,13 +177,13 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
               minHeight: ROW_HEIGHT,
             }}
           >
-            {hint?.text}
-            {status.snapKind === 'angle' && !touch ? ' · Shift for free' : ''}
+            {hint ? t(hint.text) : undefined}
+            {status.snapKind === 'angle' && !touch ? t('panelsBWalk.shiftForFree') : ''}
           </div>
           {onLength && !open && (
             <div className="pointer-events-auto" style={{ paddingLeft: 20, paddingTop: 2, color: 'var(--pc-paper)', alignSelf: 'flex-start' }}>
-              <ChipButton title="Type the wall's length: digits open this too" onClick={() => setText('')}>
-                Type length
+              <ChipButton title={t('panelsBWalk.typeLengthTitle')} onClick={() => setText('')}>
+                {t('panelsBWalk.typeLength')}
               </ChipButton>
             </div>
           )}
@@ -201,7 +204,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
                 // Opened by a key or a tap: the next key belongs here.
                 autoFocus
                 className="pc-chip-name"
-                aria-label={`Wall length in ${unit === 'imperial' ? 'feet and inches' : 'metres'}`}
+                aria-label={unit === 'imperial' ? t('panelsBWalk.lengthLabelImperial') : t('panelsBWalk.lengthLabelMetric')}
                 // Feet and inches need the ' and " keys a decimal pad hasn't got (#725).
                 inputMode={unit === 'imperial' ? 'text' : 'decimal'}
                 autoComplete="off"
@@ -235,12 +238,12 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
               />
               <span aria-hidden>{lengthUnitSymbol(unit)}</span>
               {aimedRef.current && (
-                <ChipButton type="submit" title="Place the wall at this length, the way the preview points" disabled={length === null}>
-                  Place
+                <ChipButton type="submit" title={t('panelsBWalk.placeTitle')} disabled={length === null}>
+                  {t('panelsBWalk.place')}
                 </ChipButton>
               )}
-              {AIM_BUTTONS.map(({ label, glyph, direction }) => {
-                const name = `Place the wall going ${label.toLowerCase()}`;
+              {AIM_BUTTONS.map(({ label, name: nameId, glyph, direction }) => {
+                const name = t(nameId);
                 return (
                   <ChipButton key={label} title={name} ariaLabel={name} disabled={length === null} onClick={() => place(direction)}>
                     {glyph}
@@ -253,7 +256,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
       ) : (
         <div style={row}>
           <Icon name="brick" size={14} />
-          {touch ? 'Tap to place the first wall point' : 'Click to place the first wall point'}
+          {touch ? t('panelsBWalk.firstPointTouch') : t('panelsBWalk.firstPointMouse')}
         </div>
       )}
     </div>
