@@ -93,7 +93,7 @@ export const catalogue: Translation<typeof en> = {
   window: 'Fenster',
   'door:double': 'Doppeltür',
   'door:sliding': 'Schiebetür',
-  'door:arch': 'Bogendurchgang',
+  'door:arch': 'Torbogen',
   'window:tall': 'Hohes Fenster',
   'window:fixed': 'Panoramafenster',
   'office-chair': 'Bürostuhl',
