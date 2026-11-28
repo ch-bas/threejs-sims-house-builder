@@ -1,5 +1,6 @@
 import { MAX_ROOM_DIMENSION } from './constants';
 import { cutoutRect, trimRectToCutout, type FootprintRect } from './footprint';
+import { t } from './i18n';
 import { LOT_MARGIN, hasNeighbourOn } from './site';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
 import type { Frontage, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, Vec2 } from './types';
@@ -225,14 +226,26 @@ export function groundMisfit(rect: GroundRect, site: GroundSite): Exclude<Ground
   return on?.reason ?? 'off-lot';
 }
 
-/** `groundMisfit`'s reasons, as the Garden panel lists a surface it doesn't draw. */
-export const GROUND_MISFIT_NOTES: Record<NonNullable<ReturnType<typeof groundMisfit>>, string> = {
-  'too-small': 'too little of it is left clear',
-  'on-house': 'the house covers it',
-  'on-steps': 'the porch steps cover it',
-  'by-neighbour': 'the house next door stands there',
-  'off-lot': `it reaches past the lot, ${LOT_MARGIN} m round the house`,
-  'on-pavement': 'it lies on the pavement',
+/** `groundMisfit`'s reasons, as the Garden panel lists a surface it doesn't draw; read in the language shown (#1040). */
+export const GROUND_MISFIT_NOTES: Readonly<Record<NonNullable<ReturnType<typeof groundMisfit>>, string>> = {
+  get 'too-small'() {
+    return t('refusals.groundNoteTooSmall');
+  },
+  get 'on-house'() {
+    return t('refusals.groundNoteOnHouse');
+  },
+  get 'on-steps'() {
+    return t('refusals.groundNoteOnSteps');
+  },
+  get 'by-neighbour'() {
+    return t('refusals.groundNoteByNeighbour');
+  },
+  get 'off-lot'() {
+    return t('refusals.groundNoteOffLot', { margin: LOT_MARGIN });
+  },
+  get 'on-pavement'() {
+    return t('refusals.groundNoteOnPavement');
+  },
 };
 
 /** Whether two rectangles share any area (touching edges don't). */
@@ -286,15 +299,32 @@ function snappedCorners(a: Vec2, b: Vec2, site: GroundSite): GroundRect | null {
 /** Why a drawn rectangle adds nothing, for the plan to say. */
 export type GroundRefusal = 'too-small' | 'on-house' | 'on-steps' | 'by-neighbour' | 'off-lot' | 'on-pavement' | 'on-surface' | 'too-many';
 
-export const GROUND_REFUSAL_MESSAGES: Record<GroundRefusal, string> = {
-  'too-small': 'Too small for a garden surface: drag out at least 30 cm each way.',
-  'on-house': 'Garden surfaces go on the lot around the house, not on it.',
-  'on-steps': 'That’s the porch steps: lay the surface beside them.',
-  'by-neighbour': 'The house next door stands there.',
-  'off-lot': `Garden surfaces stay on the lot, within ${LOT_MARGIN} m of the house.`,
-  'on-pavement': 'The pavement runs up to the front wall: there is no front garden to lay it on.',
-  'on-surface': 'That overlaps another garden surface.',
-  'too-many': `A lot holds at most ${MAX_GROUNDS} garden surfaces: remove one first.`,
+/** Why a drawn surface isn't laid, in the language shown (#1040). */
+export const GROUND_REFUSAL_MESSAGES: Readonly<Record<GroundRefusal, string>> = {
+  get 'too-small'() {
+    return t('refusals.groundTooSmall');
+  },
+  get 'on-house'() {
+    return t('refusals.groundOnHouse');
+  },
+  get 'on-steps'() {
+    return t('refusals.groundOnSteps');
+  },
+  get 'by-neighbour'() {
+    return t('refusals.groundByNeighbour');
+  },
+  get 'off-lot'() {
+    return t('refusals.groundOffLot', { margin: LOT_MARGIN });
+  },
+  get 'on-pavement'() {
+    return t('refusals.groundOnPavement');
+  },
+  get 'on-surface'() {
+    return t('refusals.groundOnSurface');
+  },
+  get 'too-many'() {
+    return t('refusals.groundTooMany', { max: MAX_GROUNDS });
+  },
 };
 
 /**

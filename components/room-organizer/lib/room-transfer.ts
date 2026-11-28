@@ -2,6 +2,8 @@ import { floorKeepOut } from './floor-keep-out';
 import { footprintOutline, isInsideBuilding } from './footprint';
 import { hasCollisions, openingUnderDecor, snapToWall, type KeepOutRect } from './geometry';
 import { remapGroupIds } from './groups';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
 import { isOpening, isWallMounted, settleWallMountedItem, INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { floorRooms, onRing, pointInRing, type DetectedRoom } from './room-detect';
@@ -94,8 +96,6 @@ function hangsOnWall(item: FurnitureItem): boolean {
 
 const round = (value: number): number => Math.round(value * PRECISION) / PRECISION;
 
-export const NO_ROOM_HERE = 'There is no closed room there.';
-
 // ---------------------------------------------------------------------------
 // Picking the room
 // ---------------------------------------------------------------------------
@@ -132,11 +132,11 @@ export function roomArrangement(layout: RoomLayout, floorIndex: number, at: Vec2
   const floor = layout.floors[floorIndex];
   const rooms = floorRooms(layout, floorIndex);
   const room = rooms.find((entry) => insideRoom(entry, at));
-  if (!floor || !room) return { refusal: NO_ROOM_HERE };
-  if (room.holes?.length) return { refusal: "A room with a stairwell or another room inside it can't move yet." };
+  if (!floor || !room) return { refusal: t('refusals.noRoomHere') };
+  if (room.holes?.length) return { refusal: t('refusals.roomWithHoles') };
   const keepOut = floorKeepOut(layout, floorIndex).filter((rect) => !rect.cutout);
   if (keepOut.some((rect) => ringsMeet(room.outline, keepOutRing(rect)))) {
-    return { refusal: 'A room against the porch or a stairwell stays where it is.' };
+    return { refusal: t('refusals.roomAgainstPorch') };
   }
 
   const zones = floor.zones ?? [];
@@ -169,7 +169,7 @@ export function roomArrangement(layout: RoomLayout, floorIndex: number, at: Vec2
     return hangsOnWall(item) && onOwnWall(item.position, INTERIOR_WALL_THICKNESS / 2 + item.depth / 2 + FACE_SLOP);
   });
   const stairs = items.find((item) => item.type === 'stairs');
-  if (stairs) return { refusal: `${stairs.name} can't move with a room: move the stairs on their own.` };
+  if (stairs) return { refusal: t('refusals.stairsStayWithRoom', { item: itemLabel(stairs) }) };
 
   return { floorId: floor.id, outline: room.outline, anchor: room.anchor, walls: own, sides, items, zones: ownZones };
 }
@@ -290,7 +290,7 @@ export function planRoomTransfer(layout: RoomLayout, floorIndex: number, transfe
   const moves = transfer.kind === 'move' || transfer.kind === 'mirror';
   if (moves) {
     const locked = room.items.find((item) => item.locked);
-    if (locked) return { refusal: `${locked.name} is locked: unlock it to move the room.` };
+    if (locked) return { refusal: t('refusals.lockedInRoom', { item: itemLabel(locked) }) };
   }
   // A copy must not land on the room it copies.
   const source = !moves && room.floorId === floor.id ? room.outline : null;
@@ -313,22 +313,22 @@ function layDown(
 ): RoomTransferPlan {
   const footprint = footprintOutline(layout);
   const outline = room.outline.map((point) => place(point, placement));
-  if (!zoneShapeFits(regionShape({ outline }), footprint)) return { refusal: "The room wouldn't fit inside the house there." };
+  if (!zoneShapeFits(regionShape({ outline }), footprint)) return { refusal: t('refusals.roomWontFit') };
   const keepOut = floorKeepOut(layout, floorIndex);
   if (keepOut.some((rect) => !rect.cutout && ringsOverlap(outline, keepOutRing(rect)))) {
-    return { refusal: "A room can't stand on the porch or over a stairwell." };
+    return { refusal: t('refusals.roomOnPorch') };
   }
   const moving = new Set(idTag === null ? room.zones.map((zone) => zone.id) : []);
   const named = (floor.zones ?? []).find((zone) => !moving.has(zone.id) && ringsOverlap(outline, zoneRings(zone)[0]!));
-  if (named) return { refusal: `The room would land on ${named.name}.` };
-  if (source && ringsOverlap(outline, source)) return { refusal: 'The copy would land on the room itself.' };
+  if (named) return { refusal: t('refusals.roomOnZone', { zone: named.name }) };
+  if (source && ringsOverlap(outline, source)) return { refusal: t('refusals.copyOnItself') };
 
   // The walls: what stays, then the room's own walls and sides, less what
   // the outer wall or a staying wall already covers there.
   const leaving = new Set(idTag === null ? room.walls.map((wall) => wall.id) : []);
   const staying = (floor.interiorWalls ?? []).filter((wall) => !leaving.has(wall.id));
   const through = staying.find((wall) => entersRing(wall, outline));
-  if (through) return { refusal: 'Another wall would run through the room there.' };
+  if (through) return { refusal: t('refusals.wallThroughRoom') };
   const covering = [...ringEdges(footprint), ...staying];
   const taken = new Set([...staying, ...room.walls].map((wall) => wall.id));
   const freshWallId = freshIds(taken, `wall-room-${idTag ?? 'move'}`);
@@ -369,7 +369,7 @@ function layDown(
   }
   const walls = [...staying, ...laid];
   if (walls.filter((wall) => wall.id !== ENTRANCE_WALL_ID).length > MAX_INTERIOR_WALLS_PER_FLOOR - 1) {
-    return { refusal: 'This storey has as many walls as it can hold.' };
+    return { refusal: t('refusals.storeyWallsFull') };
   }
 
   // The furniture: wall-mounted pieces settle onto the walls as they now stand.
@@ -385,15 +385,15 @@ function layDown(
       // A door rides its wall: one the settle would carry off it (the wall
       // trimmed away under it) or into the outer wall leaves its room.
       const slid = Math.hypot(settled.position.x - placed.position!.x, settled.position.z - placed.position!.z);
-      if (slid > ON_RING || settled.rotation !== undefined) strayed ??= `${item.name} would leave its wall there.`;
-      else if (isOpening(item.type) && onEdges(shellEdges, settled.position)) strayed ??= `${item.name} would end up in an outer wall there.`;
+      if (slid > ON_RING || settled.rotation !== undefined) strayed ??= t('refusals.itemLeavesWall', { item: itemLabel(item) });
+      else if (isOpening(item.type) && onEdges(shellEdges, settled.position)) strayed ??= t('refusals.itemInOuterWall', { item: itemLabel(item) });
       placed = { ...placed, ...settled };
     } else if (isWallHung(item.type) && !isCeilingHung(item.type)) {
       // Decor re-hangs on the face it lands by: a partition's is half its
       // thickness off the line, the outer wall's on it.
       placed = { ...placed, position: rehang(placed, layout, walls) };
     }
-    if (!isInsideBuilding(layout, placed.position!.x, placed.position!.z)) strayed ??= `${item.name} would end up outside the house there.`;
+    if (!isInsideBuilding(layout, placed.position!.x, placed.position!.z)) strayed ??= t('refusals.itemOutsideHouse', { item: itemLabel(item) });
     if (idTag === null) return placed;
     const { locked: _locked, ...copy } = placed;
     let id = `${item.type}-room-${idTag}-${index}`;
@@ -407,7 +407,7 @@ function layDown(
   const items =
     idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...placedItems];
   if (items.filter((item) => item.id !== ENTRANCE_DOOR_ID).length > MAX_ITEMS_PER_FLOOR - 1) {
-    return { refusal: 'This storey has as many items as it can hold.' };
+    return { refusal: t('refusals.storeyItemsFull') };
   }
 
   const next: FloorLayout = { ...floor, interiorWalls: walls, items };
@@ -428,7 +428,7 @@ function layDown(
       takenZones.add(id);
     }
     const kept = { ...placed, id };
-    if (!zoneKeeps(kept, layout, footprint, recess)) return { refusal: `${zone.name} wouldn't fit there as a zone.` };
+    if (!zoneKeeps(kept, layout, footprint, recess)) return { refusal: t('refusals.zoneWontFit', { zone: zone.name }) };
     placedZones.push(kept);
   }
   let nextZones = zones;
@@ -438,7 +438,7 @@ function layDown(
       nextZones = zones.map((zone) => byZone.get(zone.id) ?? zone);
     } else {
       nextZones = [...zones, ...placedZones];
-      if (nextZones.length > MAX_ZONES) return { refusal: 'This storey has as many zones as it can hold.' };
+      if (nextZones.length > MAX_ZONES) return { refusal: t('refusals.storeyZonesFull') };
     }
   }
 
@@ -491,7 +491,7 @@ function newOverlap(
     // What overlapped already may go on doing so; a copy starts clean.
     const old = beforeIds.get(item.id);
     if (old && hasCollisions(old, before.items, layout.width, layout.height, contextBefore)) continue;
-    return `${item.name} would overlap something there.`;
+    return t('refusals.itemWouldOverlap', { item: itemLabel(item) });
   }
   // Wall decor newly over a door or window (#778).
   for (const decor of after.items) {
@@ -501,7 +501,7 @@ function newOverlap(
     const oldDecor = beforeIds.get(decor.id);
     const oldOpening = beforeIds.get(opening.id);
     if (oldDecor && oldOpening && openingUnderDecor(oldDecor, [oldOpening], storeyHeight(before))) continue;
-    return `${decor.name} would end up over ${opening.name}.`;
+    return t('refusals.decorOverOpening', { decor: itemLabel(decor), opening: itemLabel(opening) });
   }
   return null;
 }
@@ -701,5 +701,5 @@ export function pasteSpot(layout: RoomLayout, floorIndex: number, room: RoomArra
     if (plan && !('refusal' in plan)) return offset;
     first ??= plan && 'refusal' in plan ? plan.refusal : null;
   }
-  return { refusal: `There's no free spot for the copy here or beside it. ${first ?? ''}`.trim() };
+  return { refusal: first ? t('refusals.noFreeSpotBecause', { reason: first }) : t('refusals.noFreeSpot') };
 }

@@ -4,6 +4,8 @@ import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
 import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage } from '../lib/editor-notices';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { t } from '../lib/i18n';
+import { itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
 import { doorTrackRefusalIn, hasDoorTrack } from '../lib/opening-walls';
@@ -128,7 +130,7 @@ export function useItemCommands({
       const item = activeFloor.items.find((entry) => entry.id === id);
       if (!item) return false;
       if (item.locked) {
-        refuseLocked(item.name);
+        refuseLocked(itemLabel(item));
         return false;
       }
       if (item.type === 'security-camera') {
@@ -176,7 +178,7 @@ export function useItemCommands({
       const item = activeFloor.items.find((entry) => entry.id === id);
       if (!item) return;
       if (item.locked) {
-        refuseLocked(item.name);
+        refuseLocked(itemLabel(item));
         return;
       }
       // In [0, 2π): a twist turns both ways.
@@ -357,7 +359,7 @@ export function useItemCommands({
   // is here. In 3D the same press orbits the camera, which is no refusal.
   const handleLockedDrag = useEvent((id: string) => {
     const item = activeFloor.items.find((entry) => entry.id === id);
-    if (item?.locked && !exploring) refuseLocked(item.name);
+    if (item?.locked && !exploring) refuseLocked(itemLabel(item));
   });
 
   const refuseZone = useCallback((message: string) => notifyRefused(message, playCue), [playCue]);
@@ -434,7 +436,7 @@ export function useItemCommands({
   const refuseLockedItem = useCallback(
     (id: string) => {
       const item = activeFloor.items.find((entry) => entry.id === id);
-      if (item) refuseLocked(item.name);
+      if (item) refuseLocked(itemLabel(item));
     },
     [activeFloor.items, refuseLocked]
   );
@@ -442,7 +444,7 @@ export function useItemCommands({
   const removeInteriorWall = useCallback(
     (id: string) => {
       if (id === ENTRANCE_WALL_ID) {
-        notifyRefusedOnce("The porch's back wall goes with the entrance: remove the entrance instead.", playCue);
+        notifyRefusedOnce(t('refusals.porchWallGoes'), playCue);
         return;
       }
       actions.removeInteriorWall(id);

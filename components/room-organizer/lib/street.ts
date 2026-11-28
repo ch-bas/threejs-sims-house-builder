@@ -1,6 +1,7 @@
 import { WINDOW_SILL_HEIGHT } from './constants';
 import { toCentimetre } from './dormers';
 import { cutoutRect } from './footprint';
+import { t } from './i18n';
 import { groundHeightAt } from './site';
 import { floorElevation, storeyHeight } from './storeys';
 import type { KeepOutRect } from './geometry';
@@ -169,12 +170,23 @@ export interface EntranceContext {
 /** Why a recess can't be built; the Site panel shows the label (#274, #281). */
 export type EntranceProblem = 'facade-too-narrow' | 'house-too-shallow' | 'no-street-storey' | 'too-low' | 'cutout-clash';
 
-export const ENTRANCE_PROBLEM_LABELS: Record<EntranceProblem, string> = {
-  'facade-too-narrow': "The recess doesn't fit on this front wall — widen the house.",
-  'house-too-shallow': "The recess doesn't fit in this house — deepen the house.",
-  'no-street-storey': 'No storey at street level — lower the street or add a floor above it.',
-  'too-low': 'The storey at street level is too low for a porch.',
-  'cutout-clash': 'The recess runs into the corner cut out of the house — move it along the wall.',
+/** Read in the language shown (#1040). */
+export const ENTRANCE_PROBLEM_LABELS: Readonly<Record<EntranceProblem, string>> = {
+  get 'facade-too-narrow'() {
+    return t('refusals.entranceTooNarrow');
+  },
+  get 'house-too-shallow'() {
+    return t('refusals.entranceTooShallow');
+  },
+  get 'no-street-storey'() {
+    return t('refusals.entranceNoStreetStorey');
+  },
+  get 'too-low'() {
+    return t('refusals.entranceTooLow');
+  },
+  get 'cutout-clash'() {
+    return t('refusals.entranceCutoutClash');
+  },
 };
 
 /** The recess width the front wall can take: the spec's, trimmed to leave a pier either side. */

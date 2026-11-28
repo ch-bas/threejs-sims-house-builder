@@ -1,5 +1,6 @@
 import { BACKUP_FORMAT } from './backup';
 import { confirmOpen } from './confirm-dialog';
+import { ENGLISH, t } from './i18n';
 
 /**
  * A house file dropped anywhere on the page (#934). Without a page-wide drop
@@ -38,7 +39,8 @@ export function droppedFileKind(text: string): DroppedFileKind {
   }
 }
 
-export const MODAL_OPEN_MESSAGE = 'Close the open dialog first, then try the file again.';
+/** The English text, for tests comparing it; shown text is `t('refusals.closeDialogFirst')` (#1040). */
+export const MODAL_OPEN_MESSAGE: string = ENGLISH.refusals.closeDialogFirst;
 
 /**
  * Dialogs that hold the page. The drawer (an aside) is not one, and a dialog
@@ -50,8 +52,8 @@ const BLOCKING_DIALOGS =
 
 /** Why no file can open now: a question waiting or a blocking dialog on the page. */
 export function modalBlocksFiles(doc: Pick<Document, 'querySelector'> | null): string | null {
-  if (confirmOpen()) return MODAL_OPEN_MESSAGE;
-  return doc?.querySelector(BLOCKING_DIALOGS) ? MODAL_OPEN_MESSAGE : null;
+  if (confirmOpen()) return t('refusals.closeDialogFirst');
+  return doc?.querySelector(BLOCKING_DIALOGS) ? t('refusals.closeDialogFirst') : null;
 }
 
 /**
@@ -65,9 +67,9 @@ export function dropRefusal(
 ): string | null {
   if (lockedReason) return lockedReason;
   if (files.length === 0) return null;
-  const verb = how === 'drop' ? 'Drop' : 'Open';
-  if (files.length > 1) return `${verb} one file at a time.`;
+  const drop = how === 'drop';
+  if (files.length > 1) return t(drop ? 'refusals.dropOneFile' : 'refusals.openOneFile');
   const [file] = files;
-  if (file && !isJsonFile(file)) return `“${file.name}” isn’t a house file. ${verb} a .json house or backup.`;
+  if (file && !isJsonFile(file)) return t(drop ? 'refusals.dropNotHouseFile' : 'refusals.openNotHouseFile', { file: file.name });
   return null;
 }

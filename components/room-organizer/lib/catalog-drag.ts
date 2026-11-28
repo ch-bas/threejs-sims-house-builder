@@ -1,3 +1,4 @@
+import { t } from './i18n';
 export const CATALOG_DRAG_MIME = 'application/x-room-organizer-catalog-item';
 
 /**
@@ -22,5 +23,5 @@ export function findCatalogEntry<T extends { type: string; name: string }>(
  * instead of silently doing nothing (#347).
  */
 export function catalogTileBlockedReason(item: { category: string }, activeFloorIndex: number): string | null {
-  return item.category === 'outdoor' && activeFloorIndex > 0 ? 'Garden items go on the ground floor' : null;
+  return item.category === 'outdoor' && activeFloorIndex > 0 ? t('refusals.gardenOnGround') : null;
 }
