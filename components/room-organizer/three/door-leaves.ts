@@ -10,10 +10,12 @@ interface DoorLeaf {
   group: ThreeNS.Object3D;
   pivot: ThreeNS.Object3D;
   state: DoorSwingState;
-  /** −1 on a leaf hung on the +X jamb, which turns the other way (#922). */
+  /** −1 on a leaf hung on the +X jamb, which turns the other way (#922); a bi-fold's second panel −2 or so (#1034). */
   sign: number;
   /** A sliding pane's full travel along local X, and where it rests shut; null for a turning leaf. */
   slide: { travel: number; shutX: number } | null;
+  /** A garage door's full turn about its head, local X (#1034); null for any other leaf. */
+  tilt: number | null;
   /** The side a door set to open out always opens to (#917); absent, away from the walker. */
   side?: 1 | -1;
 }
@@ -21,6 +23,7 @@ interface DoorLeaf {
 /** Turn or slide a leaf to a swing state. */
 function poseLeaf(leaf: DoorLeaf): void {
   if (leaf.slide) leaf.pivot.position.x = leaf.slide.shutX + leaf.slide.travel * doorLeafOpenness(leaf.state);
+  else if (leaf.tilt !== null) leaf.pivot.rotation.x = leaf.tilt * doorLeafOpenness(leaf.state);
   else leaf.pivot.rotation.y = leaf.state.open > 0 ? leaf.sign * doorLeafAngle(leaf.state) : 0;
 }
 
@@ -62,7 +65,7 @@ export interface DoorSwinger {
   /**
    * One frame: swing every door toward what the nearest person on its
    * storey asks (#908), away from that person's side. Touches only the
-   * leaves' `rotation.y` (the furniture groups are kept, #404). True when
+   * leaves' pose (a turn, a slide or a garage door's tilt; the furniture groups are kept, #404). True when
    * a leaf moved. A leaf in motion gets a new small swing state each frame;
    * the leaves are re-collected only when the furniture is rebuilt.
    */
@@ -109,7 +112,7 @@ export function createDoorSwinger(
         // A rebuilt pane is new and shut; a kept one stays where its state put it, so read the rest from that.
         const state = previous.get(pivot) ?? DOOR_SHUT;
         const slide = travel !== undefined ? { travel, shutX: pivot.position.x - travel * doorLeafOpenness(state) } : null;
-        leaves.push({ group, pivot, state, sign, slide, ...(part?.side ? { side: part.side } : {}) });
+        leaves.push({ group, pivot, state, sign, slide, tilt: part?.tilt ?? null, ...(part?.side ? { side: part.side } : {}) });
       });
     }
     return leaves;
@@ -144,7 +147,7 @@ export function createDoorSwinger(
         if (next === leaf.state) continue;
         // #911: a creak as a hinged leaf starts to open, a knock as any shuts.
         const sound = onSound && !heard.has(group) ? doorSoundOf(leaf.state.open, next.open) : null;
-        if (sound && !(sound === 'open' && leaf.slide)) {
+        if (sound && !(sound === 'open' && (leaf.slide || leaf.tilt !== null))) {
           heard.add(group);
           onSound?.(sound, group.position.x, group.position.z, group.userData.floorIndex as number);
         }

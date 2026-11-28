@@ -1,5 +1,6 @@
 import { shellWalls } from '../lib/footprint';
 import { isCeilingHung, isWallHung, mountBand } from '../lib/mount-band';
+import { INTERIOR_WALL_THICKNESS } from '../lib/opening-snap';
 import { revealsEnabled } from './texture-settings';
 import { mergeHoleRects, type OpeningOwner, type WallOpening } from './wall-openings';
 import type { FootprintCutout, FurnitureItem, WallId } from '../lib/types';
@@ -37,6 +38,14 @@ export const EXTERIOR_SILL_KEY = 'exteriorSill';
  * from just behind the wall plane to that frame, only while the opening is set back.
  */
 export const REVEAL_FILL_KEY = 'revealFill';
+/**
+ * userData on a part that stands on a wall's face rather than in the opening
+ * (a window's shutters, #1034): its z as built, off a partition's face.
+ * When the opening is set back into an outer wall, which is a plane with no
+ * thickness, it comes back to the facade by the partition's half-thickness,
+ * and, like the outside sill, takes no part in the set-back.
+ */
+export const WALL_FACE_KEY = 'wallFace';
 /** Clearance between hung decor and the set-back frame or lining behind it. */
 export const REVEAL_DECOR_GAP = 0.01;
 
@@ -171,6 +180,9 @@ export function setBackOpening(group: ThreeNS.Object3D, setback: number): void {
       const sign = setback < 0 ? -1 : 1;
       child.position.z = sign * REVEAL_WALL_GAP;
       child.scale.z = child.visible ? sign * (reach - REVEAL_WALL_GAP) : 1;
+    } else if (typeof child.userData[WALL_FACE_KEY] === 'number') {
+      const built = child.userData[WALL_FACE_KEY] as number;
+      child.position.z = setback === 0 ? built : built - Math.sign(built) * (INTERIOR_WALL_THICKNESS / 2);
     } else if (child.userData[EXTERIOR_SILL_KEY] !== true) child.position.z += setback - current;
   }
   group.userData.revealSetback = setback;
