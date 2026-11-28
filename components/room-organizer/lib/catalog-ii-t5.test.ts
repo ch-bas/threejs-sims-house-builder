@@ -8,10 +8,13 @@ import { contactBlob } from './contact-shadow';
 import { collisionReason } from './geometry';
 import { isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
 import { arcLampShade, collectLampLights, isNightLit } from './night-lights';
+import { seatTakenByPlayer } from './npc-bodies';
 import { findGardenSpots, reachableGardenSpots } from './npc-garden';
 import { findNeedSpots, householdLacks, needOfType } from './npc-needs';
 import { findNpcSeats } from './npc-seats';
 import { hasSeatSurface, seatSurfaceHeight } from './seat-surface';
+import { buildWalkColliders } from './walk-collision';
+import { seatPose } from './walk-interact';
 import type { FloorLayout, FurnitureItem } from './types';
 
 /** Catalogue II, track 5 (#1035): decor, lighting and garden. */
@@ -177,8 +180,12 @@ describe('Catalogue II follow-ups (#1035)', () => {
       const seats = findNpcSeats([placed(type)]);
       expect(seats.every((seat) => seat.places === 1), type).toBe(true);
     }
-    // The 2.5 m hammock still has a slot per 0.65 m to sit in.
-    expect(findNpcSeats([placed('hammock')])).toHaveLength(3);
+    // One slot, in the middle of the sag (a hair forward of the centre, as every seat's hips).
+    for (const type of ['hammock', 'sun-lounger']) {
+      const seats = findNpcSeats([placed(type, 2, 3)]);
+      expect(seats, type).toHaveLength(1);
+      expect(seats[0]!.x, type).toBeCloseTo(2);
+    }
     const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: 0 } });
     const bench = makeItem({ id: 'bench', type: 'garden-bench', category: 'outdoor', width: 1.5, depth: 0.5, height: 0.85, position: { x: 0, z: 0 } });
     const double = makeItem({ id: 'bed', type: 'bed', width: 1.6, depth: 2, height: 0.6, position: { x: 0, z: 0 } });
@@ -240,5 +247,128 @@ describe('Catalogue II follow-ups (#1035)', () => {
     expect(light!.x).toBeCloseTo(centre.x, 3);
     expect(light!.z).toBeCloseTo(centre.z, 3);
     expect(Math.hypot(light!.x - 1, light!.z + 1)).toBeCloseTo(arcLampShade(item).x, 6);
+  });
+});
+
+describe('Catalogue II review fixes (#1035)', () => {
+  const floorOf = (items: FurnitureItem[], height?: number): FloorLayout => ({
+    id: 'f', name: 'G', floorColor: '#fff', items, ...(height !== undefined ? { height } : {}),
+  });
+  const lightOf = (item: FurnitureItem, storey?: number) =>
+    collectLampLights([floorOf([item], storey)], { activeFloorIndex: 0, showAllFloors: false })[0]!;
+  /** The centre of the builder's bulb (the sphere in the 0.6-emissive material), placed as the scene places the item. */
+  const bulbCentre = (item: FurnitureItem, storey?: number) => {
+    const group = createFurnitureModel(THREE, item, false, storey);
+    group.position.set(item.position!.x, 0, item.position!.z);
+    group.rotation.y = item.rotation ?? 0;
+    group.scale.x = item.mirrored ? -1 : 1;
+    group.updateMatrixWorld(true);
+    const found: THREE.Vector3[] = [];
+    group.traverse((node) => {
+      const mesh = node as THREE.Mesh;
+      const material = mesh.material as THREE.MeshStandardMaterial | undefined;
+      if (mesh.isMesh && material?.emissiveIntensity === 0.6 && mesh.geometry.type === 'SphereGeometry') {
+        found.push(new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()));
+      }
+    });
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+
+  it.each([false, true].flatMap((mirrored) => [0, Math.PI / 2, Math.PI, 2.2, -0.7].map((rotation) => [mirrored, rotation] as const)))(
+    'the arc lamp lights from under its shade, mirrored %s, turned %s',
+    (mirrored, rotation) => {
+      const item = { ...placed('arc-floor-lamp', 1, -1, rotation), ...(mirrored ? { mirrored: true } : {}) };
+      const light = lightOf(item);
+      const bulb = bulbCentre(item);
+      expect(light.x).toBeCloseTo(bulb.x, 6);
+      expect(light.z).toBeCloseTo(bulb.z, 6);
+      expect(light.y).toBeCloseTo(bulb.y, 6);
+    }
+  );
+
+  it('a mirrored lamp without an offset lights exactly as before', () => {
+    const lamp = makeItem({ id: 'l', type: 'floor-lamp', width: 0.35, depth: 0.35, height: 1.7, position: { x: 2, z: -2 }, rotation: 0.7, mirrored: true });
+    expect(lightOf(lamp)).toEqual({ x: 2, y: 1.7 * 0.9, z: -2, candela: 12, range: 8 });
+  });
+
+  it.each([1.0, 1.2, 1.6, 3])('the wall light lights from its drawn bulb on a %s m storey, under the ceiling', (storey) => {
+    const item = placed('wall-light', -2, 0, Math.PI / 2);
+    const light = lightOf(item, storey);
+    expect(light.y).toBeCloseTo(bulbCentre(item, storey).y, 6);
+    expect(light.y).toBeLessThan(storey);
+  });
+
+  it('the hammock and the sun lounger: the player sitting there leaves no room for a walker', () => {
+    for (const type of ['hammock', 'sun-lounger']) {
+      const item = placed(type, 1, 6, 0.4);
+      const pose = seatPose(item, [item], 0)!;
+      const [seat] = findNpcSeats([item]);
+      const player = { present: true, x: pose.x, z: pose.z, y: 0, floorIndex: 0, seatX: pose.x, seatZ: pose.z, bedId: null };
+      expect(seatTakenByPlayer(player, 0, seat!.x, seat!.z), type).toBe(true);
+    }
+  });
+
+  it.each([0.25, 0.4, 0.6, 0.9])('a chandelier %s m tall stays inside its band on a 3 m and a 2.4 m storey', (height) => {
+    for (const storey of [3, 2.4]) {
+      const item = { ...placed('chandelier'), height };
+      const box = new THREE.Box3().setFromObject(createFurnitureModel(THREE, item, false, storey));
+      const band = mountBand(item, storey);
+      expect(box.min.y, `${height} @ ${storey}`).toBeGreaterThanOrEqual(band.bottom - 1e-6);
+      expect(box.max.y, `${height} @ ${storey}`).toBeLessThanOrEqual(band.top + 1e-6);
+      // Its flames, where the light is.
+      expect(lightOf(item, storey).y).toBeCloseTo(band.bottom + (band.top - band.bottom) * 0.3, 6);
+    }
+  });
+});
+
+describe('Catalogue II parasol shade (#1035)', () => {
+  const parasol = { ...placed('parasol', 0, 8), id: 'parasol' };
+  const at = (type: string, x: number, z: number, id = type) => ({ ...placed(type, x, z), id });
+  const extra = (overrides: Partial<FurnitureItem>) => makeItem({ category: 'outdoor', position: { x: 0.8, z: 8.6 }, ...overrides });
+  const collides = (a: FurnitureItem, b: FurnitureItem) => collisionReason(a, [a, b], 10, 8) !== null;
+
+  it('low things stand under the canopy, clear of the pole', () => {
+    const shaded = [
+      at('sun-lounger', 0.6, 8),
+      at('fire-pit', -0.8, 8.6),
+      extra({ id: 'bench', type: 'garden-bench', width: 1.5, depth: 0.5, height: 0.85, position: { x: 0, z: 8.7 } }),
+      extra({ id: 'picnic', type: 'picnic-table', width: 1.8, depth: 1.4, height: 0.75, position: { x: 0, z: 9.05 } }),
+      extra({ id: 'chair', type: 'chair', width: 0.5, depth: 0.5, height: 0.8, position: { x: -0.7, z: 7.3 } }),
+    ];
+    for (const item of shaded) {
+      expect(collides(parasol, item), item.type).toBe(false);
+      expect(collides(item, parasol), item.type).toBe(false);
+    }
+  });
+
+  it('the pole and base still collide, and so does anything as tall as the canopy, or another parasol', () => {
+    const onPole = at('sun-lounger', 0.2, 8);
+    expect(collides(parasol, onPole)).toBe(true);
+    expect(collides(onPole, parasol)).toBe(true);
+    const tree = extra({ id: 'tree', type: 'tree', width: 1.4, depth: 1.4, height: 3.8, position: { x: 1.2, z: 8 } });
+    expect(collides(parasol, tree)).toBe(true);
+    expect(collides(tree, parasol)).toBe(true);
+    expect(collides(parasol, at('parasol', 2, 8, 'other'))).toBe(true);
+  });
+
+  it('existing pairs are unchanged', () => {
+    const bench = extra({ id: 'bench', type: 'garden-bench', width: 1.5, depth: 0.5, height: 0.85, position: { x: 0, z: 8 } });
+    const picnic = extra({ id: 'picnic', type: 'picnic-table', width: 1.8, depth: 1.4, height: 0.75, position: { x: 0.5, z: 8.3 } });
+    const tree = extra({ id: 'tree', type: 'tree', width: 1.4, depth: 1.4, height: 3.8, position: { x: 0.9, z: 8.2 } });
+    const far = extra({ id: 'far', type: 'bush', width: 0.8, depth: 0.8, height: 0.7, position: { x: 4, z: 8 } });
+    const bench2 = extra({ id: 'bench2', type: 'garden-bench', width: 1.5, depth: 0.5, height: 0.85, position: { x: 0.6, z: 8.2 } });
+    expect(collides(bench, bench2)).toBe(true);
+    // A bench tucks under a picnic table (#606).
+    expect(collides(bench, picnic)).toBe(false);
+    expect(collides(tree, bench)).toBe(true);
+    expect(collides(far, bench)).toBe(false);
+  });
+
+  it('the walker walks under it: only the base is a walk collider', () => {
+    const [collider] = buildWalkColliders([parasol], []);
+    const [lounger] = buildWalkColliders([at('sun-lounger', 0.6, 8)], []);
+    expect([collider!.hw, collider!.hd]).toEqual([0.25, 0.25]);
+    expect([lounger!.hw, lounger!.hd]).toEqual([0.35, 0.975]);
   });
 });
