@@ -169,8 +169,9 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
             </div>
           ) : (
             // The language (#1038) shares the second heading's row, so the
-            // menu keeps its height.
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            // menu keeps its height; with more languages than fit beside the
+            // heading, the picker wraps to a row of its own (#1048).
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 4 }}>
               <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
                 {t(group.title)}
               </div>
@@ -268,12 +269,13 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
 };
 
 /** "EN", "DE", "TR": the picker's short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR' };
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR' };
 
 /**
  * The language (#1038), remembered on this browser, never in the house; a
  * share-link tour shows it at once and remembers it after (lib/language).
- * Three small radios in the Snapping heading's row, each named in its own
+ * Small radios in the Snapping heading's row (or under it, when there are
+ * more than fit beside it), each named in its own
  * language: one tab stop, the arrows move and choose (hooks/roving-keys).
  * A dictionary that can't load (offline) leaves the language as it was.
  */
@@ -288,7 +290,11 @@ function LanguagePicker(): JSX.Element {
     });
   };
   return (
-    <div role="radiogroup" aria-label={t('settings.language')} style={{ display: 'flex', gap: 6 }}>
+    <div
+      role="radiogroup"
+      aria-label={t('settings.language')}
+      style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, marginLeft: 'auto' }}
+    >
       {LANGS.map((option) => (
         <button
           key={option}

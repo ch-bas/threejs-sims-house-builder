@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fill } from './core';
 import DE from './de';
 import { EN } from './en';
+import FR from './fr';
 import TR from './tr';
 import { LANGS, type Lang, asLang, pickLanguage, plural, setLanguage, t } from './index';
 
-const CATALOGUES = { de: DE, tr: TR } as const;
+const CATALOGUES = { de: DE, tr: TR, fr: FR } as const;
 
 /** The `{name}` slots a string message uses. */
 function slots(message: unknown): string[] {
@@ -45,15 +46,20 @@ describe('translations (#1038)', () => {
     expect(t('common.close')).toBe('Schließen');
     await setLanguage('tr');
     expect(t('common.close')).toBe('Kapat');
+    await setLanguage('fr');
+    expect(t('common.close')).toBe('Fermer');
   });
 
   it('picks the browser language, else English', () => {
     expect(pickLanguage(['de-AT', 'en'])).toBe('de');
     expect(pickLanguage(['tr'])).toBe('tr');
-    expect(pickLanguage(['fr-FR'])).toBe('en');
+    expect(pickLanguage(['fr-FR'])).toBe('fr');
+    expect(pickLanguage(['fr-CA', 'en'])).toBe('fr');
+    expect(pickLanguage(['FR-be'])).toBe('fr');
+    expect(pickLanguage(['pt-BR'])).toBe('en');
     expect(pickLanguage(undefined)).toBe('en');
     expect(asLang('xx')).toBeNull();
-    expect(LANGS).toEqual(['en', 'de', 'tr'] satisfies Lang[]);
+    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr'] satisfies Lang[]);
   });
 
   it('fills parameters and plurals', () => {
@@ -61,5 +67,11 @@ describe('translations (#1038)', () => {
     expect(plural(1, { one: '{count} item', other: '{count} items' }, 'en')).toBe('1 item');
     expect(plural(3, { one: '{count} item', other: '{count} items' }, 'en')).toBe('3 items');
     expect(plural(3, { other: '{count} öğe' }, 'tr')).toBe('3 öğe');
+    // French counts 0 and 1 as singular (#1048).
+    const objets = { one: '{count} objet', other: '{count} objets' };
+    expect(plural(0, objets, 'fr')).toBe('0 objet');
+    expect(plural(1, objets, 'fr')).toBe('1 objet');
+    expect(plural(2, objets, 'fr')).toBe('2 objets');
+    expect(plural(0, { one: '{count} item', other: '{count} items' }, 'en')).toBe('0 items');
   });
 });
