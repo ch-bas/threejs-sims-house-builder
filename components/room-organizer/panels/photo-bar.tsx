@@ -127,7 +127,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const albumButtonRef = useRef<HTMLButtonElement>(null);
   const presetsButtonRef = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<(() => string) | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -200,7 +200,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     setSaving(true);
     setMessage(null);
     void onKeep()
-      .then((result) => setMessage(albumSaveMessage(result) || null))
+      .then((result) => setMessage(albumSaveMessage(result) ? () => () => albumSaveMessage(result) : null))
       .finally(() => {
         setSaving(false);
         setRefocusKeep(true);
@@ -210,7 +210,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     if (!onShoot) return;
     onShoot(presetConditions(preset), preset.camera);
     setChosen(preset.id);
-    setMessage(shotPresetLabel(preset.id));
+    setMessage(() => () => shotPresetLabel(preset.id));
   };
   const toggle = (which: Exclude<Panel, null>) => setPanel((open) => (open === which ? null : which));
   const count = album.photos?.length ?? 0;
@@ -234,7 +234,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             photos={album.photos}
             state={album.state}
             houseName={houseName}
-            onShared={(outcome) => setMessage(albumShareMessage(outcome) || null)}
+            onShared={(outcome) => setMessage(albumShareMessage(outcome) ? () => () => albumShareMessage(outcome) : null)}
           />
         </Suspense>
       )}
@@ -251,7 +251,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
         }}
       >
         <span className="pc-photo-bar-hint" role="status">
-          {saving ? t('panelsBView.saving') : message ?? t('panelsBView.frameTheShot')}
+          {saving ? t('panelsBView.saving') : message?.() ?? t('panelsBView.frameTheShot')}
         </span>
         {onShoot && (
           <button

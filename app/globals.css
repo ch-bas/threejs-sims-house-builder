@@ -493,6 +493,9 @@
   .pc-mode-panel .pc-funds-field__of {
     display: none;
   }
+  .pc-mode-panel[data-more-open][data-hard-budget] .pc-funds-left-short {
+    display: inline;
+  }
   .pc-mode-panel > div:first-child .pc-funds-field {
     display: inline-flex;
     vertical-align: middle;
@@ -2493,4 +2496,9 @@ html:has(.pc-mode-panel[data-more-open]) .pc-whats-new--compact {
     line-height: 44px;
     margin: -10px -10px -10px 0;
   }
+}
+
+/* The funds label's compact form (#1039): shown only where the full one folds away. */
+.pc-funds-left-short {
+  display: none;
 }

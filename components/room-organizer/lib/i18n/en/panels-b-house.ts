@@ -71,6 +71,7 @@ export const panelsBHouse = {
   alreadyOnBoard: '“{name}” is already on your paste-board.',
   added: 'Added “{name}”.',
   addedDropped: 'Added “{name}”. The board keeps {max} houses, so the oldest, “{dropped}”, was removed.',
+  quotedListSeparator: '”, “',
   removeReceivedTitle: 'Remove “{name}” from the paste-board?',
   removeReceivedBody: 'The link it came from still opens it.',
 

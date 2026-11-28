@@ -73,6 +73,7 @@ export const panelsBWalk: Translation<typeof en> = {
   leaveWalkthrough: 'Gezintiden çık',
   // walker-card.tsx
   walkerCardLabel: '{name}, ev sakini',
+  percent: '%{value}',
   walkerCardClose: 'Kartı kapat: {name}',
   close: 'Kapat',
   // wall-display-pill.tsx

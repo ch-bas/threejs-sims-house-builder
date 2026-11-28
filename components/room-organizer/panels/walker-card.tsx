@@ -103,7 +103,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}
-                aria-valuetext={`${percent}%`}
+                aria-valuetext={t('panelsBWalk.percent', { value: percent })}
                 style={TRACK}
               >
                 <span style={{ ...FILL, width: `${percent}%`, background: wants === need ? LOW : FULL }} />

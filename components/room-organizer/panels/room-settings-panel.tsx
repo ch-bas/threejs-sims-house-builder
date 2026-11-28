@@ -12,7 +12,7 @@ import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from 
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
-import { type MessageId, useT } from '../hooks/use-t';
+import { type MessageId, useLanguage, useT } from '../hooks/use-t';
 import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ROOM_DIMENSION } from '../lib/constants';
 import { cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, zonesInCorner } from '../lib/cutout';
 import { notifyWithUndo } from '../lib/editor-notices';
@@ -238,6 +238,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const refuse = useRefusal();
   const unit = useLengthUnit();
   const t = useT();
+  const lang = useLanguage();
   const view = useViewSettings('floorPlan3DEffect');
   const { setView } = useEditorViewActions();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -327,8 +328,9 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           <p className="mt-1 text-xs text-muted-foreground">
             {t('panelsBBuild.storeyHint', {
               floor: activeFloor.name,
-              basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : '2.5',
-              loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : '1.1',
+              // Bare numbers in metres: the field's label names the unit.
+              basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : new Intl.NumberFormat(lang).format(2.5),
+              loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : new Intl.NumberFormat(lang).format(1.1),
             })}
           </p>
         </div>

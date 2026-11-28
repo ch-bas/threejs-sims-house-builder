@@ -139,7 +139,7 @@ function layoutCost(layout: RoomLayout): number {
 
 interface PasteStatus {
   kind: 'error' | 'info';
-  text: string;
+  text: () => string;
 }
 
 type LoadSection = 'saved' | 'received' | 'history';
@@ -150,7 +150,7 @@ type LoadSection = 'saved' | 'received' | 'history';
  */
 interface LoadedNote {
   section: LoadSection;
-  text: string;
+  text: () => string;
   error?: true;
 }
 
@@ -158,7 +158,7 @@ function LoadedStatus({ note, section }: { note: LoadedNote | null; section: Loa
   if (note?.section !== section) return null;
   return (
     <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-destructive' : 'text-muted-foreground'}`}>
-      {note.text}
+      {note.text()}
     </p>
   );
 }
@@ -258,7 +258,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setLoaded({ section: 'saved', text: t('panelsBHouse.enterName'), error: true });
+      setLoaded({ section: 'saved', text: () => t('panelsBHouse.enterName'), error: true });
       return;
     }
     if (
@@ -274,7 +274,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     }
     const result = saveNamedLayout(currentLayout, trimmed);
     if (!result.ok) {
-      setLoaded({ section: 'saved', text: librarySaveFailureMessage(result.reason, currentLayout), error: true });
+      setLoaded({ section: 'saved', text: () => librarySaveFailureMessage(result.reason, currentLayout), error: true });
       return;
     }
     // A save that worked clears the reason an earlier one failed.
@@ -297,7 +297,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   const handleLoad = async (entry: SavedLayoutEntry) => {
     const loaded = loadNamedLayout(entry.id);
     if (!loaded) {
-      setLoaded({ section: 'saved', text: t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
+      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
       refresh();
       return;
     }
@@ -305,7 +305,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     // Read again: another tab may have saved over it while it asked.
     const read = loadNamedLayout(entry.id);
     if (!read) {
-      setLoaded({ section: 'saved', text: t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
+      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
       refresh();
       return;
     }
@@ -313,9 +313,15 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     const fresh = await resolvePlanImage(read);
     onLoad(fresh);
     // Written by a newer version (#933): say what may be missing.
-    const newer = newerLibraryNote(entry.savedBy);
-    const noImage = planImagePending(fresh) ? ` ${planImageProblemText(planImageProblem(fresh.floorPlanImageRef))}` : '';
-    setLoaded({ section: 'saved', text: `${t('panelsBHouse.loadedNamed', { name: entry.name })}${newer ? ` ${newer}` : ''}${noImage} ${t('panelsBHouse.undoBringsBack')}` });
+    const imageProblem = planImagePending(fresh) ? planImageProblem(fresh.floorPlanImageRef) : null;
+    setLoaded({
+      section: 'saved',
+      text: () => {
+        const newer = newerLibraryNote(entry.savedBy);
+        const noImage = imageProblem === null ? '' : ` ${planImageProblemText(imageProblem)}`;
+        return `${t('panelsBHouse.loadedNamed', { name: entry.name })}${newer ? ` ${newer}` : ''}${noImage} ${t('panelsBHouse.undoBringsBack')}`;
+      },
+    });
   };
 
   const handleRestore = async (summary: VersionSummary, read: (id: string) => RoomLayout | null = getSnapshot) => {
@@ -329,7 +335,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     if (!snapshot) {
       setLoaded({
         section: 'history',
-        text: t('panelsBHouse.cantRestore'),
+        text: () => t('panelsBHouse.cantRestore'),
         error: true,
       });
       refresh();
@@ -361,7 +367,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     onLoad(restored);
     setLoaded({
       section: 'history',
-      text: `${
+      text: () => `${
         summary.name === null
           ? t('panelsBHouse.restoredHouse', { age: formatAge(Date.now() - summary.savedAt) })
           : t('panelsBHouse.restoredNamed', { name: summary.name, age: formatAge(Date.now() - summary.savedAt) })
@@ -373,25 +379,25 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   // is refused when it would leave the open house no room to save.
   const roomCheck = (chars: number) => keepRoomShortfall(layoutStore.getState().layout, chars);
 
-  const afterKeep = (result: KeepResult, note: string) => {
+  const afterKeep = (result: KeepResult, note: () => string) => {
     refresh();
     if (result.ok) {
       setLoaded({ section: 'history', text: note });
       setFocusTarget({ kept: result.id });
     } else {
-      setLoaded({ section: 'history', text: KEEP_REFUSAL_TEXT[result.reason], error: true });
+      setLoaded({ section: 'history', text: () => KEEP_REFUSAL_TEXT[result.reason], error: true });
       // The row stays; the button keeps focus.
     }
   };
 
   const handleKeep = (summary: VersionSummary) => {
-    afterKeep(keepSnapshot(summary.id, { roomCheck }), t('panelsBHouse.keptNote'));
+    afterKeep(keepSnapshot(summary.id, { roomCheck }), () => t('panelsBHouse.keptNote'));
   };
 
   const handleKeepCurrent = () => {
     afterKeep(
       keepLayout(layoutStore.getState().layout, { roomCheck }),
-      t('panelsBHouse.keptCurrentNote')
+      () => t('panelsBHouse.keptCurrentNote')
     );
   };
 
@@ -410,7 +416,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       setLoaded({
         section: 'history',
-        text: t('panelsBHouse.historyChanged', { label: version.label }),
+        text: () => t('panelsBHouse.historyChanged', { label: version.label }),
         error: true,
       });
       return;
@@ -419,12 +425,12 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     refresh();
     setFocusTarget('heading');
     if (result.removed) {
-      setLoaded({ section: 'history', text: unkeptNote(version.label, result) });
+      setLoaded({ section: 'history', text: () => unkeptNote(version.label, result) });
       return;
     }
     setLoaded({
       section: 'history',
-      text:
+      text: () =>
         result.reason === 'missing'
           ? t('panelsBHouse.noLongerKept', { label: version.label })
           : result.reason === 'no-room'
@@ -436,7 +442,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 
   const handleRenameKept = (version: KeptVersionSummary, label: string): boolean => {
     const ok = renameKeptVersion(version.id, label);
-    if (!ok) setLoaded({ section: 'history', text: t('panelsBHouse.enterVersionName'), error: true });
+    if (!ok) setLoaded({ section: 'history', text: () => t('panelsBHouse.enterVersionName'), error: true });
     else setLoaded((note) => (note?.error ? null : note));
     refresh();
     return ok;
@@ -447,7 +453,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     if (!hash) {
       setPasteStatus({
         kind: 'error',
-        text: t('panelsBHouse.notShareLink'),
+        text: () => t('panelsBHouse.notShareLink'),
       });
       return;
     }
@@ -456,7 +462,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     if (!isShareHashWithinBudget(hash)) {
       setPasteStatus({
         kind: 'error',
-        text: t('panelsBHouse.linkTooLarge'),
+        text: () => t('panelsBHouse.linkTooLarge'),
       });
       return;
     }
@@ -466,7 +472,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       const decoded = await readShareHash(hash);
       if (!decoded.ok) {
         // Says which: cut off, or from a newer app (#607).
-        setPasteStatus({ kind: 'error', text: shareFailureMessage(decoded.reason) });
+        setPasteStatus({ kind: 'error', text: () => shareFailureMessage(decoded.reason) });
         return;
       }
       const layout = decoded.layout;
@@ -474,21 +480,21 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       if (!result) {
         setPasteStatus({
           kind: 'error',
-          text: t('panelsBHouse.cantKeepFull'),
+          text: () => t('panelsBHouse.cantKeepFull'),
         });
         return;
       }
       setPasteStatus(
         result.duplicate
-          ? { kind: 'info', text: t('panelsBHouse.alreadyOnBoard', { name: result.entry.name }) }
+          ? { kind: 'info', text: () => t('panelsBHouse.alreadyOnBoard', { name: result.entry.name }) }
           : {
               kind: 'info',
-              text:
+              text: () =>
                 result.dropped.length > 0
                   ? t('panelsBHouse.addedDropped', {
                       name: result.entry.name,
                       max: MAX_RECEIVED_LAYOUTS,
-                      dropped: result.dropped.join('”, “'),
+                      dropped: result.dropped.join(t('panelsBHouse.quotedListSeparator')),
                     })
                   : t('panelsBHouse.added', { name: result.entry.name }),
             }
@@ -507,7 +513,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     onLoad(entry.layout);
     setLoaded({
       section: 'received',
-      text: `${t('panelsBHouse.loadedNamed', { name: entry.name })} ${t('panelsBHouse.undoBringsBack')}`,
+      text: () => `${t('panelsBHouse.loadedNamed', { name: entry.name })} ${t('panelsBHouse.undoBringsBack')}`,
     });
   };
 
@@ -594,7 +600,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
               role={pasteStatus.kind === 'error' ? 'alert' : 'status'}
               className={`text-xs ${pasteStatus.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
             >
-              {pasteStatus.text}
+              {pasteStatus.text()}
             </p>
           )}
           <LoadedStatus note={loaded} section="received" />

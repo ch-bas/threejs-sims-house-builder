@@ -66,6 +66,7 @@ export const panelsBHouse: Translation<typeof en> = {
   alreadyOnBoard: '“{name}” zaten panonda.',
   added: '“{name}” eklendi.',
   addedDropped: '“{name}” eklendi. Pano en fazla {max} ev tutar, bu yüzden en eskisi, “{dropped}”, kaldırıldı.',
+  quotedListSeparator: '”, “',
   removeReceivedTitle: '“{name}” panodan kaldırılsın mı?',
   removeReceivedBody: 'Geldiği bağlantı onu hâlâ açar.',
 
