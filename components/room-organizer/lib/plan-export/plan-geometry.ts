@@ -12,8 +12,10 @@
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from '../constants';
 import { floorHoleOutlines } from '../floor-holes';
 import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
-import { formatMetres, getDisplayUnit, type LengthUnit } from '../format';
+import { formatMetres, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { shownGrounds } from '../grounds';
+import { t } from '../i18n';
+import { itemLabel } from '../i18n/names';
 import { isOpening, isWallMounted } from '../opening-snap';
 import { BIFOLD_PLAN_ANGLE, DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle, sidelightLeafWidth, windowStyle } from '../opening-style';
 import { SHUTTER_GAP, openingOutsideSide, shutterSides, type OpeningWallContext } from '../opening-walls';
@@ -700,12 +702,13 @@ const MIN_DIMENSIONED_WALL_M = 0.3;
 
 /**
  * "4.00 m": two decimals, the precision the wall tools snap to; in feet and
- * inches (#725) "13' 1"", to the inch.
+ * inches (#725) "13' 1"", to the inch. A decimal comma in German and
+ * Turkish (#1047).
  */
 export function formatDimension(metres: number, unit: LengthUnit = getDisplayUnit()): string {
   if (unit === 'imperial') return formatMetres(metres, 2, unit);
   const value = Math.round(metres * 100) / 100;
-  return `${(Object.is(value, -0) ? 0 : value).toFixed(2)} m`;
+  return `${localiseDecimal((Object.is(value, -0) ? 0 : value).toFixed(2))} m`;
 }
 
 /**
@@ -1178,12 +1181,23 @@ export interface ScheduleRow {
  */
 export function scheduleSizeText(row: Pick<ScheduleRow, 'width' | 'depth' | 'height'>, unit: LengthUnit = getDisplayUnit()): string {
   if (unit === 'imperial') return [row.width, row.depth, row.height].map((value) => formatMetres(value, 2, unit).replace(' ', '')).join(' × ');
-  return [row.width, row.depth, row.height].map((value) => value.toFixed(2)).join(' × ');
+  return [row.width, row.depth, row.height].map((value) => localiseDecimal(value.toFixed(2))).join(' × ');
 }
 
-/** The schedule's size heading: the metric figures are bare, so it names the unit. */
+/** The schedule's size heading: the metric figures are bare, so it names the unit. In the current language (#1047). */
 export function scheduleSizeHeading(unit: LengthUnit = getDisplayUnit()): string {
-  return unit === 'imperial' ? 'W × D × H' : 'W × D × H (m)';
+  return unit === 'imperial' ? t('exports.scheduleSizeImperial') : t('exports.scheduleSizeMetric');
+}
+
+/**
+ * The schedule as a sheet shows it (#1047): catalogue names in the current
+ * language (a player's own name as it is), sorted by the name shown. In
+ * English, `rows` unchanged.
+ */
+export function shownSchedule(rows: readonly ScheduleRow[]): ScheduleRow[] {
+  return rows
+    .map((row) => ({ ...row, name: itemLabel(row) }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type));
 }
 
 /**

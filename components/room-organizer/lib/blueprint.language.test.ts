@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { writeBlueprint } from './blueprint';
 import { setLanguage } from './i18n';
@@ -40,6 +40,12 @@ async function sheet(): Promise<string> {
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 describe('the blueprint and the language (#1047)', () => {
+  // The German and Turkish dictionaries load on demand: once, up front.
+  beforeAll(async () => {
+    await setLanguage('de');
+    await setLanguage('en');
+  }, 30_000);
+
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,STUB');
   });
@@ -56,6 +62,19 @@ describe('the blueprint and the language (#1047)', () => {
     await sheet();
     await setLanguage('en');
     expect(await sheet()).toBe(english);
+  });
+
+  it('writes the sheet in German, with names as stored and the shown catalogue names', async () => {
+    await setLanguage('de');
+    const html = await sheet();
+    expect(html).toContain('<html lang="de">');
+    expect(html).toContain('<title>Test house — Ground floor — Bauplan</title>');
+    expect(html).toContain('<strong>Statistik</strong>');
+    expect(html).toContain('<li>Bodenfläche: 64,0 m²</li>');
+    expect(html).toContain('<li><span>🪑</span> Sitzmöbel: 2</li>');
+    expect(html).toContain('<li>Bed &amp; Bath: 0 Objekte · $0 · 6,0 m²</li>');
+    expect(html).toContain('🪑 Stuhl: 56,0 m außerhalb der Wände');
+    expect(html).toContain('8 m × 8 m · 3 Objekte · $1.570');
   });
 });
 

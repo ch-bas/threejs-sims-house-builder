@@ -7,6 +7,7 @@ import { aTools } from './a-tools';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
+import { exports } from './exports';
 import { format } from './format';
 import { game } from './game';
 import { keys } from './keys';
@@ -33,6 +34,7 @@ const DE: LanguageCatalogue = {
   catalogue,
   common,
   editor,
+  exports,
   format,
   game,
   keys,

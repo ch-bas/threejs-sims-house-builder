@@ -3,11 +3,12 @@ import { furnitureSpend } from './budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from './constants';
 import { floorKeepOut } from './floor-keep-out';
 import { buildingArea } from './footprint';
-import { formatArea, formatMetres, formatSize, getDisplayUnit } from './format';
+import { formatAmount, formatArea, formatMetres, formatSize, getDisplayUnit, localiseDecimal } from './format';
 import { footprintArea, hasCollisions, itemCountByCategory } from './geometry';
 import { escapeHtml } from './html-escape';
 import { COARSE_POINTER_QUERY } from './hud-layout';
-import { t } from './i18n';
+import { getLanguage, t } from './i18n';
+import { categoryLabel, itemLabel } from './i18n/names';
 import { onLotRun } from './item-run';
 import { planContentBounds, type PlanBounds } from './plan-export/plan-geometry';
 import { abandonPrintPopup, openPrintPopup, printWhenLoaded } from './plan-export/print-popup';
@@ -247,16 +248,21 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
   const dataUrl = planImage(draw, size, currentPixelRatio()) ?? planImage(draw, size, 1);
   if (!dataUrl) throw new Error('The blueprint canvas is unavailable');
 
+  // English keeps the browser's grouping it always had; German and Turkish group as the editor does (#1047).
+  const amount = (value: number): string => (getLanguage() === 'en' ? value.toLocaleString() : formatAmount(value));
   const stats = {
     items: floor.items.length,
     area: formatArea(floorArea(layout, floorIndex), unit),
     footprint: formatArea(footprintArea(floor.items), unit),
     // The porch door is structure, as in the header (#693).
-    cost: `${CURRENCY_SYMBOL}${furnitureSpend({ floors: [floor] }).toLocaleString()}`,
+    cost: `${CURRENCY_SYMBOL}${amount(furnitureSpend({ floors: [floor] }))}`,
   };
   const counts = itemCountByCategory(floor.items);
   const legend = CATEGORIES.filter((category) => counts.has(category.key))
-    .map((category) => `<li><span>${category.icon}</span> ${category.label}: ${counts.get(category.key) ?? 0}</li>`)
+    .map(
+      (category) =>
+        `<li><span>${category.icon}</span> ${escapeHtml(t('exports.categoryCount', { category: categoryLabel(category.key), count: counts.get(category.key) ?? 0 }))}</li>`
+    )
     .join('');
   // Per-room cost and area from the floor's zones (#155) — the printout is
   // where "what does the bedroom cost" gets asked.
@@ -264,19 +270,24 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
   const zonesHtml = (floor.zones ?? [])
     .map((zone) => {
       const zs = zoneStats(zone, floor.items, recess);
-      return `<li>${escapeHtml(zone.name)}: ${zs.itemCount} items · ${CURRENCY_SYMBOL}${zs.cost.toLocaleString()} · ${formatArea(zs.area, unit)}</li>`;
+      const line = t('exports.zoneLine', { zone: zone.name, count: zs.itemCount, cost: `${CURRENCY_SYMBOL}${amount(zs.cost)}`, area: formatArea(zs.area, unit) });
+      return `<li>${escapeHtml(line)}</li>`;
     })
     .join('');
 
   // Far items the plan leaves off are still listed, so the sheet never
   // counts an item it doesn't account for.
   const omittedHtml = plan.omitted
-    .map(({ item, distance }) => `<li>${escapeHtml(item.icon)} ${escapeHtml(item.name)}: ${escapeHtml(formatMetres(distance, 1, unit))} outside the walls</li>`)
+    .map(({ item, distance }) => `<li>${escapeHtml(t('exports.outsideTheWalls', { icon: item.icon, item: itemLabel(item), distance: formatMetres(distance, 1, unit) }))}</li>`)
     .join('');
 
   return renderBlueprintHtml({
     title: `${layout.name} — ${floor.name}`,
-    subtitle: `${unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${layout.width} m × ${layout.height} m`} · ${stats.items} items · ${stats.cost}`,
+    subtitle: t('exports.blueprintSubtitle', {
+      size: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
+      count: stats.items,
+      cost: stats.cost,
+    }),
     imageUrl: dataUrl,
     imageSize: size,
     legendHtml: legend,
@@ -300,12 +311,18 @@ interface BlueprintHtmlInput {
   stats: { items: number; area: string; footprint: string; cost: string };
 }
 
+/** The document's language outside English (#1047); an English sheet stays as it was. */
+function htmlLang(): string {
+  const lang = getLanguage();
+  return lang === 'en' ? '' : ` lang="${lang}"`;
+}
+
 function renderBlueprintHtml({ title, subtitle, imageUrl, imageSize, legendHtml, zonesHtml, omittedHtml, stats }: BlueprintHtmlInput): string {
   return `<!doctype html>
-<html>
+<html${htmlLang()}>
   <head>
     <meta charset="utf-8" />
-    <title>${escapeHtml(title)} — Blueprint</title>
+    <title>${escapeHtml(t('exports.blueprintTitle', { title }))}</title>
     <style>
       :root { color-scheme: light; }
       body { margin: 0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1a1a1a; }
@@ -327,23 +344,23 @@ function renderBlueprintHtml({ title, subtitle, imageUrl, imageSize, legendHtml,
         <p class="subtitle">${escapeHtml(subtitle)}</p>
       </div>
     </header>
-    <img class="plan" src="${imageUrl}" width="${imageSize.width}" height="${imageSize.height}" alt="Floor plan" />
+    <img class="plan" src="${imageUrl}" width="${imageSize.width}" height="${imageSize.height}" alt="${escapeHtml(t('exports.planImage'))}" />
     <div class="meta">
       <section>
-        <strong>Statistics</strong>
+        <strong>${escapeHtml(t('exports.statistics'))}</strong>
         <ul>
-          <li>Items: ${stats.items}</li>
-          <li>Floor area: ${escapeHtml(stats.area)}</li>
-          <li>Furniture footprint: ${escapeHtml(stats.footprint)}</li>
-          <li>Cost: ${escapeHtml(stats.cost)}</li>
+          <li>${escapeHtml(t('exports.statItems', { count: stats.items }))}</li>
+          <li>${escapeHtml(t('exports.statFloorArea', { area: stats.area }))}</li>
+          <li>${escapeHtml(t('exports.statFootprint', { area: stats.footprint }))}</li>
+          <li>${escapeHtml(t('exports.statCost', { cost: stats.cost }))}</li>
         </ul>
       </section>
       <section>
-        <strong>By category</strong>
+        <strong>${escapeHtml(t('exports.byCategory'))}</strong>
         <ul>${legendHtml || '<li>—</li>'}</ul>
       </section>
-      ${zonesHtml ? `<section><strong>By zone</strong><ul>${zonesHtml}</ul></section>` : ''}
-      ${omittedHtml ? `<section><strong>Off the plan (too far out to draw)</strong><ul>${omittedHtml}</ul></section>` : ''}
+      ${zonesHtml ? `<section><strong>${escapeHtml(t('exports.byZone'))}</strong><ul>${zonesHtml}</ul></section>` : ''}
+      ${omittedHtml ? `<section><strong>${escapeHtml(t('exports.offThePlan'))}</strong><ul>${omittedHtml}</ul></section>` : ''}
     </div>
     <footer>Generated by Three.js Sims-like House Builder</footer>
   </body>

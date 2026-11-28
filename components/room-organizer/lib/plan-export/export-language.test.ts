@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../__testfixtures__/fixtures';
 import { setLanguage } from '../i18n';
 import { buildingToDxf, layoutToDxf } from './dxf';
@@ -54,6 +54,13 @@ function outputs(): Record<string, string> {
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
 
+// The German and Turkish dictionaries load on demand: once, up front.
+beforeAll(async () => {
+  await setLanguage('de');
+  await setLanguage('tr');
+  await setLanguage('en');
+}, 30_000);
+
 afterEach(async () => {
   await setLanguage('en');
 });
@@ -72,6 +79,32 @@ describe('exports and the language (#1047)', () => {
     outputs();
     await setLanguage('en');
     expect(outputs()).toEqual(before);
+  });
+
+  it('writes the SVG and print labels in German and Turkish', async () => {
+    await setLanguage('de');
+    const de = outputs();
+    expect(de.svg).toContain('>Objektliste</text>');
+    expect(de.svg).toContain('>Stuhl</text>');
+    // A player's own name is shown as it is.
+    expect(de.svg).toContain('>Grandma’s sofa</text>');
+    expect(de.svg).toContain('>Pflaster</text>');
+    expect(de.svg).toContain('>8,00 m</text>');
+    expect(de.print).toContain('<html lang="de">');
+    expect(de.print).toContain('<td class="k">Maßstab</td>');
+    expect(de.print).toContain('<title>Test house — Ground floor — Grundriss</title>');
+    expect(de.printAll).toContain('Ground floor (1 von 2)');
+    expect(de.printAll).toContain('6 Objekte (1 außerhalb der Wände weggelassen)');
+    expect(de.printHuge).toBe('Nicht maßstäblich — größer als A4 bei 1:1000, verkleinert');
+    await setLanguage('tr');
+    const tr = outputs();
+    expect(tr.svg).toContain('>Eşya listesi</text>');
+    expect(tr.svg).toContain('>Sandalye</text>');
+    expect(tr.svg).toContain('>K</text>');
+    expect(tr.print).toContain('<td class="k">Ölçek</td>');
+    expect(tr.print).toContain('$1.690');
+    // The house and storey names stay as stored.
+    expect(tr.print).toContain('<td>Test house</td>');
   });
 
   it('keeps the DXF English in every language', async () => {
