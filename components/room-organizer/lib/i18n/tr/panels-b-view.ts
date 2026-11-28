@@ -66,7 +66,7 @@ export const panelsBView: Translation<typeof en> = {
   zoomOut: 'Uzaklaştır',
   zoomOutShort: 'Uzak',
   fit: 'Sığdır',
-  untitledHome: 'Adsız Ev',
+  untitledHome: 'Adsız ev',
   opening: 'Açılıyor…',
   sharedLookAround: 'Paylaşılan ev · etrafa bakın',
   sharedHouse: 'Paylaşılan ev',

@@ -3,7 +3,7 @@ import type { panelsBWalk as en } from '../en/panels-b-walk';
 
 export const panelsBWalk: Translation<typeof en> = {
   // viewport.tsx
-  untitledHome: 'Adsız Ev',
+  untitledHome: 'Adsız ev',
   planCanvasLabel: 'Kat planı: {house}, {floor}',
   sceneCanvasLabel: '3D görünüm: {house}',
   sceneKeysHint: 'Tab ve Shift+Tab ile bu kattaki eşyalar arasında gezinebilirsiniz. Enter seçili olanı açar.',
@@ -12,7 +12,7 @@ export const panelsBWalk: Translation<typeof en> = {
   webglTitle: 'WebGL Kullanılamıyor',
   webglTipAcceleration: 'Tarayıcı ayarlarınızda donanım hızlandırmayı etkinleştirin.',
   webglTipDrivers: 'Grafik sürücülerinizi güncelleyin.',
-  webglTipBrowser: 'Chrome, Firefox veya Edge deneyin.',
+  webglTipBrowser: 'Chrome, Firefox veya Edge’i deneyin.',
   reloadPage: 'Sayfayı Yenile',
   measurePinned: 'Sabitlendi: {label}',
   measureFirstTouch: 'Ölçmeye başlamak için bir zemin noktasına dokunun',
@@ -41,7 +41,7 @@ export const panelsBWalk: Translation<typeof en> = {
   group: 'Grupla',
   ungroupTitle: 'Seçili eşyaların grubunu çözün',
   ungroup: 'Grubu çöz',
-  saveAsSetTitle: 'Bu yerleşimi Mobilya Setleri panelinde yeniden kullanılabilir bir set olarak kaydedin',
+  saveAsSetTitle: 'Bu yerleşimi Mobilya setleri panelinde yeniden kullanılabilir bir set olarak kaydedin',
   saveAsSet: 'Set olarak kaydet',
   // walk-hud.tsx
   standUp: 'Ayağa kalkın',

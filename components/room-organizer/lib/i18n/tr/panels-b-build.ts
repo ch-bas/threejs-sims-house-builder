@@ -56,7 +56,7 @@ export const panelsBBuild: Translation<typeof en> = {
   cutWidth: 'Kesik genişliği',
   cutDepth: 'Kesik derinliği',
   cutoutNote: 'Her katta. İki yeni duvar baktıkları tarafın rengini alır. Düz çatı veya çatısız.',
-  cutoutHint: 'L şekli için binadan bir köşe kesin, her katta.',
+  cutoutHint: 'Her katta L şekli için binadan bir köşe kesin.',
 
   fitStretchHint: '↔️ Görseli tüm odayı dolduracak şekilde uzatır',
   fitCoverHint: '📐 Odayı kaplar, görsel kırpılabilir',

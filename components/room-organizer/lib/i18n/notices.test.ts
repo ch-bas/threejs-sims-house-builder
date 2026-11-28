@@ -29,7 +29,7 @@ describe('notices in German and Turkish (#1040)', () => {
 
   it('says them in Turkish, with no suffix on a name', async () => {
     await setLanguage('tr');
-    expect(t('notices.setSaved', { name: 'Okuma köşesi' })).toBe('“Okuma köşesi” Mobilya Setlerine kaydedildi.');
+    expect(t('notices.setSaved', { name: 'Okuma köşesi' })).toBe('“Okuma köşesi” Mobilya setlerine kaydedildi.');
     expect(t('notices.keptTourCopy', { name: 'Kulübe' })).toBe('“Kulübe” için bir kopya tutuldu: artık buraya kaydediliyor.');
     expect(t('notices.backupLeftOut', { count: 1 })).toBe('1 kayıtlı düzen okunamadı ve yedekte yok. Bu tarayıcıda kalıyor.');
     expect(t('notices.updateReload')).toBe('Yenile');

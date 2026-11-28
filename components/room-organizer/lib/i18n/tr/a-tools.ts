@@ -3,7 +3,7 @@ import type { aTools as en } from '../en/a-tools';
 
 export const aTools: Translation<typeof en> = {
   exportFailed: 'Plan dışa aktarılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
-  imported: '“{file}” içe aktarıldı. Geri Al, yerine geçtiği evi geri getirir.',
+  imported: '“{file}” içe aktarıldı. Geri alarak yerine geçtiği evi geri getirebilirsiniz.',
   layoutActions: '⚙️ Düzen işlemleri',
   arrange: 'Düzenle',
   pack: '🎯 Sıkıştır',
@@ -14,7 +14,7 @@ export const aTools: Translation<typeof en> = {
   unlockAll: '🔓 Tümünün kilidini aç',
   lockAll: '🔒 Tümünü kilitle',
   clearFloorQuestion: 'Bu kattaki tüm eşyalar kaldırılsın mı?',
-  undoBringsThemBack: 'Geri Al onları geri getirir.{note}',
+  undoBringsThemBack: 'Geri alarak onları geri getirebilirsiniz.{note}',
   clearFloorConfirm: 'Katı temizle',
   clearFloor: '🗑 Katı temizle',
   clearWallsQuestion: 'Bu kattaki tüm iç duvarlar kaldırılsın mı?',
@@ -38,7 +38,7 @@ export const aTools: Translation<typeof en> = {
   dxfAllHint: 'Tüm katlar yan yana, metre cinsinden',
   dxfAllHintImperial: 'Tüm katlar yan yana, metre cinsinden: CAD dosyaları metrik kalır',
   dxfAll: '📐 DXF · tüm katlar',
-  openInAr: 'AR ile açın',
+  openInAr: 'AR ile aç',
   usdzHint: 'Tüm bina masa boyutunda (1:50), AR için',
   preparing: 'Hazırlanıyor…',
   viewInAr: '📱 AR ile görüntüle',
