@@ -53,7 +53,7 @@ export const aItem: Translation<typeof en> = {
   doorFrench: '法式',
   doorGlazed: '玻璃',
   doorBarn: '谷仓',
-  doorPocket: '隐藏推拉',
+  doorPocket: '内藏推拉',
   doorBifold: '折叠',
   doorGarage: '车库',
   doorSidelights: '入户',

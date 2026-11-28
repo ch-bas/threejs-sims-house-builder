@@ -2,8 +2,8 @@ import type { Translation } from '../core';
 import type { wallPaint as en } from '../en/wall-paint';
 
 export const wallPaint: Translation<typeof en> = {
-  title: '涂装',
-  surfaceAria: '涂装表面',
+  title: '粉刷',
+  surfaceAria: '粉刷表面',
   surfaceWalls: '墙面',
   surfaceFloor: '地面',
 
@@ -12,16 +12,16 @@ export const wallPaint: Translation<typeof en> = {
   applyTo: '应用到',
   interiorWallSelected: '· 已选中内墙',
   wallSelected: '· 已选中墙',
-  wallVisibility: '墙体显示',
+  wallVisibility: '墙体可见性',
   wallColour: '墙面颜色 · {palette}',
   floorColour: '地面颜色 · {palette}',
   demolishWall: '拆除墙',
 
   wallSolid: '纯色',
-  wallSiding: '壁板',
+  wallSiding: '挂板',
   wallBrick: '砖',
   wallPanel: '护墙板',
-  wallPaper: '墙纸',
+  wallPaper: '壁纸',
   wallPlaster: '灰泥',
   wallTile: '瓷砖',
 
@@ -41,7 +41,7 @@ export const wallPaint: Translation<typeof en> = {
   paletteStone: '石色',
   paletteBold: '鲜艳',
 
-  applyAria: '涂装应用到',
+  applyAria: '粉刷应用到',
   applyAll: '全部',
   applyAllTitle: '应用到所有外墙',
   applyNorthTitle: '仅应用到北墙',

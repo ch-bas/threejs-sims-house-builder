@@ -41,5 +41,5 @@ export const aCatalogue: Translation<typeof en> = {
   groundsOnLot: '地块上的花园地面',
   groundKind: '{label}：类型',
   groundNotShown: ' · 未显示：{reason}',
-  removeGround: '移除{label}',
+  removeGround: '移除“{label}”',
 };

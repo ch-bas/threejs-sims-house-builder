@@ -66,7 +66,7 @@ export const panelsBWalk: Translation<typeof en> = {
   switchOn: '打开',
   sit: '坐下',
   stickLabel: '行走：拖动移动，推到边缘奔跑',
-  clockLater: '推后一小时，现在是 {clock}',
+  clockLater: '快进一小时，现在是 {clock}',
   timePrefix: '时间 ',
   leaveWalkthrough: '退出漫游',
   walkerCardLabel: '{name}，住户',

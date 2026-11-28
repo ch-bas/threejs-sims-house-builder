@@ -12,7 +12,7 @@ export const settings: Translation<typeof en> = {
   itemLabelsHint: '在 3D 物品上方显示名称',
   heatmapLabel: '价格热力图',
   heatmapHint: '按价格为 2D 平面图着色',
-  floorBelowLabel: '下层楼层',
+  floorBelowLabel: '下方楼层',
   floorBelowHint: '在 2D 中淡显楼下作参考',
   outdoorLabel: '户外景观',
   outdoorHint: '花园、树木和街道',

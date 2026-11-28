@@ -100,7 +100,7 @@ export const panelsBHouse: Translation<typeof en> = {
   rename: '✏️ 重命名',
   unpinHint: '取消保留：它会回到恢复点中',
   stopKeepingNamed: '取消保留“{label}”',
-  unpin: '取消固定',
+  unpin: '取消保留',
   saveName: '保存',
 
   copyGone: '该恢复的副本已不存在或无法再读取。',
@@ -186,11 +186,11 @@ export const panelsBHouse: Translation<typeof en> = {
   unreadableSets: '有 {count} 个已保存的套装无法读取——仍保留在存储中，未删除。',
   setsHelp: '选择两件或更多物品，然后在选择条上使用“保存为套装”即可添加你自己的套装。',
 
-  roomStamp: '房间印章',
+  roomStamp: '房间形状',
   widthLetter: '宽',
   width: '宽度',
   depthLetter: '深',
   depth: '深度',
-  cancelStamp: '取消印章',
+  cancelStamp: '取消套用',
   stampRoom: '套用房间',
 };
