@@ -371,4 +371,9 @@ describe('Catalogue II parasol shade (#1035)', () => {
     expect([collider!.hw, collider!.hd]).toEqual([0.25, 0.25]);
     expect([lounger!.hw, lounger!.hd]).toEqual([0.35, 0.975]);
   });
+
+  it('is in the way whole once it is cut lower than a walker can pass under', () => {
+    const [low] = buildWalkColliders([{ ...parasol, height: 1.5 }], []);
+    expect([low!.hw, low!.hd]).toEqual([parasol.width / 2, parasol.depth / 2]);
+  });
 });
