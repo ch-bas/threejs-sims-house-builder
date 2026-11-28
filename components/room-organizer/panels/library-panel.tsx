@@ -12,6 +12,7 @@ import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAge, formatClock, formatDate, formatDateTime, formatNumber } from '../lib/format';
 import { t } from '../lib/i18n';
+import { houseLabel } from '../lib/i18n/names';
 import {
   countUnreadableSavedLayouts,
   deleteNamedLayout,
@@ -624,8 +625,8 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                     label={t('panelsBHouse.planOf', { name: entry.name })}
                   />
                   <div className="flex-1 min-w-0 space-y-1">
-                    <div className="font-medium truncate" title={entry.name}>
-                      {entry.name}
+                    <div className="font-medium truncate" title={houseLabel(entry.name)}>
+                      {houseLabel(entry.name)}
                     </div>
                     <div className="text-muted-foreground truncate">
                       {t('panelsBHouse.countFloors', { count: entry.layout.floors.length })} · {CURRENCY_SYMBOL}
@@ -740,7 +741,7 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
         className="flex-1 min-w-0 text-left hover:underline"
         title={t('panelsBHouse.savedAt', { date: formatDateTime(entry.savedAt) })}
       >
-        <div className="font-medium truncate">{entry.name}</div>
+        <div className="font-medium truncate">{houseLabel(entry.name)}</div>
         <div className="text-muted-foreground">
           {t('panelsBHouse.countItems', { count: entry.itemCount })} · {formatDate(entry.savedAt)}
         </div>

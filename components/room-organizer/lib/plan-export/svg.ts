@@ -19,7 +19,7 @@ import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, 
 import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
-import { groundLabel, itemLabel } from '../i18n/names';
+import { floorLabel, groundLabel, houseLabel, itemLabel } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
@@ -235,7 +235,7 @@ export function layoutToSvg(layout: RoomLayout, shown: FloorLayout, options: Svg
   const sheet = renderSheet(layout, floor, options, options.idPrefix ?? '');
   return [
     svgOpen(sheet.widthPx, sheet.heightPx),
-    `<title>${escapeHtml(`${layout.name} — ${floor.name}`)}</title>`,
+    `<title>${escapeHtml(`${houseLabel(layout.name)} — ${floorLabel(floor)}`)}</title>`,
     ...sheet.body,
     `</svg>`,
   ].join('\n');
@@ -258,7 +258,7 @@ export function buildingToSvg(building: RoomLayout, options: SvgExportOptions = 
   const heightPx = sheets.reduce((sum, { sheet }) => sum + sheet.heightPx, 0);
   const parts: string[] = [
     svgOpen(widthPx, heightPx),
-    `<title>${escapeHtml(layout.name)}</title>`,
+    `<title>${escapeHtml(houseLabel(layout.name))}</title>`,
     `<rect width="${fmt(widthPx)}" height="${fmt(heightPx)}" fill="${theme.background}"/>`,
   ];
   let top = 0;
@@ -381,7 +381,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
   const wallContext = openingWallContext(layout, planFloorIndex(layout.floors, floor));
-  const title = `${layout.name} — ${floor.name}`;
+  const title = `${houseLabel(layout.name)} — ${floorLabel(floor)}`;
 
   const body: string[] = [
     `<rect width="${fmt(sheet.widthPx)}" height="${fmt(sheet.heightPx)}" fill="${theme.background}"/>`,

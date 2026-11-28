@@ -67,4 +67,8 @@ export const aHeader: Translation<typeof en> = {
   hide: 'Masquer',
   whatToDo: 'Que faire',
   saveHereAnyway: 'Enregistrer ici quand même',
+  floorGround: 'Rez-de-chaussée',
+  floorUpper: (p: MessageParams): string => (Number(p.level) === 1 ? '1er étage' : `${Number(p.level)}e étage`),
+  houseDefault: 'Ma maison',
+  houseUntitled: 'Sans titre',
 };

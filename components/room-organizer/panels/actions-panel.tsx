@@ -16,6 +16,7 @@ import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from 
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { type AutoOrganizeStrategy } from '../lib/geometry';
 import { t as translate } from '../lib/i18n';
+import { floorLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { buildingExportFileName, downloadTextFile, planExportFileName } from '../lib/plan-export/download';
 import { printInPopup } from '../lib/plan-export/print-popup';
@@ -204,7 +205,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   const cleared = layoutStore.getState();
                   const gone = removedNames(floor?.items ?? [], cleared.layout.floors[cleared.activeFloorIndex]?.items ?? []);
                   if (gone.length > 0) {
-                    notifyWithUndo(removedMessage(gone, floor?.name), { current: () => layoutStore.getState().layout, undo: history.undo });
+                    notifyWithUndo(removedMessage(gone, floor ? floorLabel(floor) : undefined), { current: () => layoutStore.getState().layout, undo: history.undo });
                   }
                   playCue('remove');
                   selectOnly(null);

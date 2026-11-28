@@ -1,4 +1,4 @@
-import type { Translation } from '../core';
+import type { MessageParams, Translation } from '../core';
 import type { aHeader as en } from '../en/a-header';
 
 export const aHeader: Translation<typeof en> = {
@@ -58,4 +58,8 @@ export const aHeader: Translation<typeof en> = {
   hide: '隐藏',
   whatToDo: '解决方法',
   saveHereAnyway: '仍然保存到这里',
+  floorGround: '一楼',
+  floorUpper: (p: MessageParams): string => `${'一二三四五六七八九十'.charAt(Number(p.number) - 1) || Number(p.number)}楼`,
+  houseDefault: '我的家',
+  houseUntitled: '未命名',
 };

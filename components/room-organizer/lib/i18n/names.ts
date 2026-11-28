@@ -164,3 +164,39 @@ export function weatherLabel(weather: string): string {
 export function timePresetLabel(key: string): string {
   return byId(`time:${key}`, key);
 }
+
+const UPPER_FLOOR_NAMES: readonly string[] = ['First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'];
+
+/**
+ * The storey a default floor name stands for (0 = ground), or null for a
+ * name the player gave: "Ground Floor" / "Ground", "First Floor" …
+ * "Fourth Floor", "Floor N" (N counts the ground floor as 1, as the reducer
+ * names a fifth storey and up).
+ */
+export function defaultFloorLevel(name: string): number | null {
+  if (name === 'Ground Floor' || name === 'Ground') return 0;
+  const upper = UPPER_FLOOR_NAMES.indexOf(name);
+  if (upper >= 0) return upper + 1;
+  const numbered = /^Floor ([1-9]\d?)$/.exec(name);
+  return numbered ? Number(numbered[1]) - 1 : null;
+}
+
+/**
+ * The name to show for a floor: a default name ("Ground Floor", "First
+ * Floor", "Floor 5") in the current language, a renamed floor as typed. The
+ * stored name stays English; English shows it unchanged.
+ */
+export function floorLabel(floor: { name: string }): string {
+  if (getLanguage() === 'en') return floor.name;
+  const level = defaultFloorLevel(floor.name);
+  if (level === null) return floor.name;
+  return level === 0 ? t('aHeader.floorGround') : t('aHeader.floorUpper', { level, number: level + 1 });
+}
+
+/** The name to show for a house: the default "My Home" or "Untitled" in the current language, any other as typed. */
+export function houseLabel(name: string): string {
+  if (getLanguage() === 'en') return name;
+  if (name === 'My Home') return t('aHeader.houseDefault');
+  if (name === 'Untitled') return t('aHeader.houseUntitled');
+  return name;
+}

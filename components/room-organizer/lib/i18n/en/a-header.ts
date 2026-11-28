@@ -64,4 +64,11 @@ export const aHeader = {
   hide: 'Hide',
   whatToDo: 'What to do',
   saveHereAnyway: 'Save here anyway',
+  // Default storey and house names, shown translated in other languages (#1041). English shows the stored name.
+  floorGround: 'Ground Floor',
+  /** `level`: storeys above the ground floor (1 = First Floor); `number` counts the ground floor as 1. */
+  floorUpper: (p: MessageParams): string =>
+    ['First Floor', 'Second Floor', 'Third Floor', 'Fourth Floor'][Number(p.level) - 1] ?? `Floor ${Number(p.level) + 1}`,
+  houseDefault: 'My Home',
+  houseUntitled: 'Untitled',
 } as const;

@@ -4,6 +4,7 @@ import { useEditorViewActions, useRoomEditor, useViewSettings } from '../context
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { MAX_FLOORS } from '../lib/constants';
+import { floorLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import { DISABLED_TILE } from './wall-display-pill';
 
@@ -74,8 +75,8 @@ export function FloorPill(): JSX.Element {
               key={floor.id}
               type="button"
               onClick={() => actions.setActiveFloorIndex(index)}
-              title={t('aHeader.floorHint', { name: floor.name, count: floor.items.length })}
-              aria-label={t('common.labelledValue', { label: index + 1, value: floor.name })}
+              title={t('aHeader.floorHint', { name: floorLabel(floor), count: floor.items.length })}
+              aria-label={t('common.labelledValue', { label: index + 1, value: floorLabel(floor) })}
               aria-current={isActive ? 'true' : undefined}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{

@@ -64,4 +64,8 @@ export const aHeader: Translation<typeof en> = {
   hide: 'Ausblenden',
   whatToDo: 'Was tun?',
   saveHereAnyway: 'Trotzdem hier speichern',
+  floorGround: 'Erdgeschoss',
+  floorUpper: '{level}. Obergeschoss',
+  houseDefault: 'Mein Zuhause',
+  houseUntitled: 'Unbenannt',
 };

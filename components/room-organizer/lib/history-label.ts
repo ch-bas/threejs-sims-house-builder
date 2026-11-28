@@ -1,6 +1,6 @@
 import { sameFloor } from './history-floor';
 import { t, type MessageId } from './i18n';
-import { itemLabel } from './i18n/names';
+import { floorLabel, itemLabel } from './i18n/names';
 import type { FloorLayout, FurnitureItem, RoomLayout } from './types';
 
 // What an undo or redo step does, for the toolbar's tooltip (#625). Worked out
@@ -119,7 +119,7 @@ export function describeLayoutChange(before: RoomLayout, after: RoomLayout): str
   });
   const [only] = changed;
   if (only && changed.length === 1) {
-    const where = after.floors.length > 1 ? only.floor.name : undefined;
+    const where = after.floors.length > 1 ? floorLabel(only.floor) : undefined;
     const items = describeItems(only.old, only.floor, where);
     if (items) return items;
     if (only.old.name !== only.floor.name) return t('editor.stepRenameFloor', { name: only.floor.name });

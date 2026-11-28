@@ -2,6 +2,7 @@
 
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
+import { floorLabel, houseLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
 
@@ -73,7 +74,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
               whiteSpace: 'nowrap',
             }}
           >
-            {name || t('panelsBEdit.untitledHome')}
+            {name ? houseLabel(name) : t('panelsBEdit.untitledHome')}
           </p>
           <p
             className="pc-hud-header"
@@ -81,7 +82,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
           >
             {t('panelsBEdit.floorCount', { count: floorCount })}
             {' · '}
-            {activeFloor.name}
+            {floorLabel(activeFloor)}
           </p>
         </div>
       </div>

@@ -13,6 +13,7 @@ import { askConfirm } from '../lib/confirm-dialog';
 import { MAX_FLOORS } from '../lib/constants';
 import { formatMetres } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { floorLabel } from '../lib/i18n/names';
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { buildingHeight, storeyHeight } from '../lib/storeys';
 import { isComposingKey } from '../lib/walk-input';
@@ -90,7 +91,7 @@ export function FloorSwitcher(): JSX.Element {
               // Hard budget: say why instead of the reducer's silent
               // refusal (#588).
               const source = floors[activeFloorIndex];
-              const refusal = source ? floorCloneRefusal(layoutStore.getState().layout, source.name, source.items) : null;
+              const refusal = source ? floorCloneRefusal(layoutStore.getState().layout, floorLabel(source), source.items) : null;
               if (refusal !== null) {
                 refuse(refusal);
                 return;
@@ -225,7 +226,7 @@ export function FloorSwitcher(): JSX.Element {
                         fontSize: 12,
                       }}
                     >
-                      {floor.name}
+                      {floorLabel(floor)}
                     </span>
                     {/* Stacked so the storey height (#289) doesn't crowd the
                         name off its line in the 320px drawer. */}
@@ -257,7 +258,7 @@ export function FloorSwitcher(): JSX.Element {
                   setRenaming(index);
                   setDraft(floor.name);
                 }}
-                aria-label={t('aHeader.renameFloor', { name: floor.name })}
+                aria-label={t('aHeader.renameFloor', { name: floorLabel(floor) })}
                 className="h-7 w-7 p-0 text-slate-200 hover:text-white hover:bg-white/10"
                 title={t('aHeader.rename')}
               >
@@ -273,7 +274,7 @@ export function FloorSwitcher(): JSX.Element {
                     return;
                   }
                   void askConfirm({
-                    title: t('aHeader.removeFloorQuestion', { name: floor.name, count: floor.items.length }),
+                    title: t('aHeader.removeFloorQuestion', { name: floorLabel(floor), count: floor.items.length }),
                     body: t('aHeader.undoBringsFloorBack', { note: hardBudget ? hardBudgetSellBackNote() : '' }),
                     confirmLabel: t('aHeader.removeFloor'),
                     danger: true,
@@ -285,7 +286,7 @@ export function FloorSwitcher(): JSX.Element {
                   });
                 }}
                 disabled={!canRemove}
-                aria-label={t('aHeader.removeNamed', { name: floor.name })}
+                aria-label={t('aHeader.removeNamed', { name: floorLabel(floor) })}
                 className="h-7 w-7 p-0 text-slate-200 hover:text-white hover:bg-white/10"
                 title={t('aHeader.removeFloor')}
               >
@@ -297,7 +298,7 @@ export function FloorSwitcher(): JSX.Element {
                   variant="ghost"
                   onClick={() => actions.reorderFloor(index, index + 1)}
                   disabled={index >= floors.length - 1}
-                  aria-label={t('aHeader.moveNamedUp', { name: floor.name })}
+                  aria-label={t('aHeader.moveNamedUp', { name: floorLabel(floor) })}
                   className="h-3.5 w-5 p-0 leading-none text-slate-200 hover:bg-white/10"
                   title={t('aHeader.moveUp')}
                 >
@@ -308,7 +309,7 @@ export function FloorSwitcher(): JSX.Element {
                   variant="ghost"
                   onClick={() => actions.reorderFloor(index, index - 1)}
                   disabled={index <= 0}
-                  aria-label={t('aHeader.moveNamedDown', { name: floor.name })}
+                  aria-label={t('aHeader.moveNamedDown', { name: floorLabel(floor) })}
                   className="h-3.5 w-5 p-0 leading-none text-slate-200 hover:bg-white/10"
                   title={t('aHeader.moveDown')}
                 >

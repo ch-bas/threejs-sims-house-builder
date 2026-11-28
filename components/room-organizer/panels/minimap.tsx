@@ -1,5 +1,6 @@
 'use client';
 
+import { floorLabel } from '../lib/i18n/names';
 import { PlanThumb } from './plan-thumb';
 import type { FloorLayout, RoomLayout } from '../lib/types';
 
@@ -25,7 +26,7 @@ export function Minimap({ layout, floor, selectedItemId }: MinimapProps): JSX.El
       style={{ top: 128, zIndex: 20 }}
       data-beside-popover={selectedItemId !== null ? '' : undefined}
     >
-      <p className="text-[10px] text-muted-foreground mb-1">{floor.name}</p>
+      <p className="text-[10px] text-muted-foreground mb-1">{floorLabel(floor)}</p>
       {/* Eager: always on screen. The tracing image is painted here and
           repainted when its async decode lands (#118) — the live house is the
           one the renderer's image cache belongs to. */}

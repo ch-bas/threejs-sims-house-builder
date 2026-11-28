@@ -61,4 +61,8 @@ export const aHeader: Translation<typeof en> = {
   hide: 'Gizle',
   whatToDo: 'Ne yapılmalı',
   saveHereAnyway: 'Yine de buraya kaydet',
+  floorGround: 'Zemin kat',
+  floorUpper: '{level}. kat',
+  houseDefault: 'Evim',
+  houseUntitled: 'Adsız',
 };

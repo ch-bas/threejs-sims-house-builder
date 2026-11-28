@@ -10,12 +10,17 @@ import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
 import { buildingArea } from '../lib/footprint';
 import { formatArea, formatNumber } from '../lib/format';
 import { footprintArea, itemCountByCategory } from '../lib/geometry';
-import { categoryLabel } from '../lib/i18n/names';
+import { categoryLabel, floorLabel } from '../lib/i18n/names';
 import { householdLacks, NEED_KINDS, NEED_LACK_LABELS } from '../lib/npc-needs';
 import { floorRooms, hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { houseRoomScores, ROOM_CHECKS, ROOM_TYPE_LABELS, roomCheckLabel, type RoomType } from '../lib/room-score';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entrancePlanOutline } from '../lib/street';
 import { zoneContains, zoneStats } from '../lib/zones';
+
+/** A row's name with its storey's once the house has several (the storey in the current language). */
+function withStorey(name: string, storey: string | null): string {
+  return storey === null ? name : `${name} · ${floorLabel({ name: storey })}`;
+}
 
 export function StatisticsPanel(): JSX.Element {
   // `layout` from the store selector; `collidingIds` stays on the context.
@@ -30,7 +35,8 @@ export function StatisticsPanel(): JSX.Element {
   // covers the whole house, and the labels say which is which (#438).
   const collisionsOnActiveFloor = collidingIds.size;
   const activeFloorIndex = useActiveFloorIndex();
-  const activeFloorName = layout.floors[activeFloorIndex]?.name;
+  const activeFloor = layout.floors[activeFloorIndex];
+  const activeFloorName = activeFloor ? floorLabel(activeFloor) : undefined;
 
   // The porch door is structure, not furniture (#382).
   const allItems = useMemo(
@@ -59,7 +65,8 @@ export function StatisticsPanel(): JSX.Element {
       layout.floors.flatMap((floor, index) =>
         (floor.zones ?? []).map((zone) => ({
           key: `${floor.id}:${zone.id}`,
-          label: layout.floors.length > 1 ? `${zone.name} · ${floor.name}` : zone.name,
+          label: zone.name,
+          storeyName: layout.floors.length > 1 ? floor.name : null,
           color: zone.color,
           ...zoneStats(zone, floor.items, entrancePlanOutline(layout, index)),
         }))
@@ -74,7 +81,8 @@ export function StatisticsPanel(): JSX.Element {
     () =>
       houseRoomScores(heldLayout, { floorIndex: heldFloorIndex, ids: collidingIds }).map((score) => ({
         key: `${heldLayout.floors[score.floorIndex]?.id ?? score.floorIndex}:${score.zone.id}`,
-        label: heldLayout.floors.length > 1 ? `${score.zone.name} · ${heldLayout.floors[score.floorIndex]?.name ?? ''}` : score.zone.name,
+        label: score.zone.name,
+        storeyName: heldLayout.floors.length > 1 ? (heldLayout.floors[score.floorIndex]?.name ?? '') : null,
         ...score,
       })),
     [heldLayout, heldFloorIndex, collidingIds]
@@ -93,7 +101,7 @@ export function StatisticsPanel(): JSX.Element {
         return {
           key: floor?.id ?? String(storey.floorIndex),
           text: several
-            ? t('panelsBBuild.storeyLacks', { floor: floor?.name ?? '', needs: text })
+            ? t('panelsBBuild.storeyLacks', { floor: floor ? floorLabel(floor) : '', needs: text })
             : `${text.charAt(0).toLocaleUpperCase(lang)}${text.slice(1)}`,
         };
       });
@@ -121,7 +129,7 @@ export function StatisticsPanel(): JSX.Element {
   );
   const roomLabel = (row: (typeof roomRows)[number]): string => {
     const name = row.name ?? t('panelsBBuild.roomNumber', { number: row.number });
-    return row.floorName === null ? name : `${name} · ${row.floorName}`;
+    return withStorey(name, row.floorName);
   };
 
   return (
@@ -198,7 +206,7 @@ export function StatisticsPanel(): JSX.Element {
                     className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
                     style={{ backgroundColor: row.color }}
                   />
-                  <span className="truncate">{row.label}</span>
+                  <span className="truncate">{withStorey(row.label, row.storeyName)}</span>
                 </span>
                 <span className="shrink-0 font-medium">
                   {row.itemCount} · {CURRENCY_SYMBOL}
@@ -216,7 +224,7 @@ export function StatisticsPanel(): JSX.Element {
               <div key={row.key}>
                 <div className="flex justify-between items-baseline gap-2">
                   <span className="truncate text-muted-foreground">
-                    {row.label} · {ROOM_TYPE_LABELS[row.type]}
+                    {withStorey(row.label, row.storeyName)} · {ROOM_TYPE_LABELS[row.type]}
                   </span>
                   <Stars count={row.stars} of={ROOM_CHECKS.length} />
                 </div>
@@ -264,7 +272,7 @@ export function StatisticsPanel(): JSX.Element {
               // The porch door is free here too, so the floors add up (#693).
               const floorCost = furnitureSpend({ floors: [floor] });
               return (
-                <StatRow key={floor.id} label={floor.name}>
+                <StatRow key={floor.id} label={floorLabel(floor)}>
                   {floor.items.length} · {CURRENCY_SYMBOL}
                   {formatNumber(floorCost)}
                 </StatRow>
