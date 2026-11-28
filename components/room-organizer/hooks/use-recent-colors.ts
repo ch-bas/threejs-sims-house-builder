@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTourPhase } from './use-tour-phase';
 
 const STORAGE_KEY = 'standalone-room-organizer-recent-colors';
 
@@ -19,15 +20,18 @@ export interface UseRecentColorsResult {
  */
 export function useRecentColors({ max = 8 }: UseRecentColorsOptions = {}): UseRecentColorsResult {
   const [recent, setRecent] = useState<readonly string[]>(() => loadInitial(max));
+  // A shared-link tour writes nothing to storage (#722); the list is stored
+  // once the tour ends.
+  const touring = useTourPhase() === 'touring';
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || touring) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
     } catch {
       /* ignore quota errors */
     }
-  }, [recent]);
+  }, [recent, touring]);
 
   const pushColor = useCallback(
     (color: string) => {
