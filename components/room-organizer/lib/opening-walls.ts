@@ -320,9 +320,15 @@ export function shutterSides(item: FurnitureItem, context: OpeningWallContext): 
   return [clear(-1), clear(1)];
 }
 
-/** `shutterSides` for the builders and the build key: undefined unless a shuttered window leaves a shutter off. */
+/**
+ * `shutterSides` for the builders and the build key, in the mesh's built
+ * frame: a mirrored window's group is flipped (scale.x −1), so what it built
+ * at local −X stands at +X and the pair swaps. Undefined unless a shuttered
+ * window leaves a shutter off.
+ */
 export function droppedShutters(item: FurnitureItem, context: OpeningWallContext): readonly [boolean, boolean] | undefined {
   if (item.type !== 'window' || windowStyle(item) !== 'shuttered') return undefined;
-  const sides = shutterSides(item, context);
-  return sides[0] && sides[1] ? undefined : sides;
+  const [minus, plus] = shutterSides(item, context);
+  if (minus && plus) return undefined;
+  return item.mirrored ? [plus, minus] : [minus, plus];
 }

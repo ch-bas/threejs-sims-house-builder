@@ -307,3 +307,31 @@ describe('fix round 2: the porch, other openings in a track, copies, room scores
     expect([...swingBlockerIds([barn, chair])]).toEqual([]);
   });
 });
+
+describe('fix round 3: a mirrored shuttered window by the porch leaves off the same shutter in 3D as on the plan (#1034)', () => {
+  const layout = makeLayout({ ...HOUSE, entrance: { width: 1.4, depth: 1.2 }, floors: [makeFloor({ items: [] })] });
+  const context = openingWallContext(layout, 0);
+
+  it.each([
+    [0, false],
+    [0, true],
+    [Math.PI, false],
+    [Math.PI, true],
+  ])('rotation %s, mirrored %s', (rotation, mirrored) => {
+    for (const x of [-1.5, 1.5]) {
+      const item = windowOf('shuttered', { position: { x, z: -4 }, rotation, ...(mirrored ? { mirrored: true } : {}) });
+      const group = createFurnitureModel(THREE, item, false, 3, 0, openingOutsideSide(item, HOUSE), droppedShutters(item, context));
+      group.position.set(x, 0, -4);
+      group.rotation.y = rotation;
+      group.scale.x = mirrored ? -1 : 1;
+      const kept = faceParts(group, 'shutters')[0]!.children.filter((shutter) => shutter.visible);
+      expect(kept).toHaveLength(1);
+      const keptX = worldBox(kept[0]!).getCenter(new THREE.Vector3()).x;
+      const [line] = openingPlanMarks(item, 0.12, context).solid;
+      const planX = (line!.from.x + line!.to.x) / 2;
+      // The same side of the window, away from the porch.
+      expect(Math.sign(keptX - x)).toBe(Math.sign(planX - x));
+      expect(Math.sign(keptX - x)).toBe(Math.sign(x));
+    }
+  });
+});

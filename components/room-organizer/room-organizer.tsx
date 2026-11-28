@@ -67,7 +67,7 @@ import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
-import { doorTrackRefusalIn, hangsOnWallFace, openingOutsideSide } from './lib/opening-walls';
+import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from './lib/opening-walls';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
@@ -760,6 +760,7 @@ export function RoomOrganizer(): JSX.Element {
     },
     // A barn door's leaf and a window's shutters by the wall they will be in (#1034).
     outsideSide: (item: FurnitureItem) => (hangsOnWallFace(item) ? openingOutsideSide(item, layout) : undefined),
+    shutters: (item: FurnitureItem) => droppedShutters(item, openingWallContext(layout, activeFloorIndex)),
     // placeDiscrete plays the place cue, or `refused` (hard budget, full floor).
     place: (catalogItem, position, rotation, keep) => {
       const id = placeDiscrete(catalogItem, position, rotation);

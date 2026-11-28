@@ -215,7 +215,7 @@ export function createFurnitureModel(
    * stay as built: a barn door as on a partition, shutters on its local −z.
    */
   outsideSide?: -1 | 0 | 1,
-  /** A shuttered window's two shutters, local −X and +X: which fold back (`shutterSides`); both when absent. */
+  /** A shuttered window's two shutters as built, local −X and +X before mirroring: which fold back (`droppedShutters`); both when absent. */
   shutters?: readonly [boolean, boolean]
 ): ReturnType<FurnitureBuilder> {
   const ctx: BuilderContext = {
