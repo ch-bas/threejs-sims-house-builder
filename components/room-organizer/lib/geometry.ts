@@ -152,8 +152,16 @@ const TUCK_SEAT_SURFACE: Readonly<Record<string, number>> = {
   // Catalogue II (#1031)
   'office-chair': 0.48,
   'dining-bench': 1,
-  // The round seat is the stool's top: it clears only a bar table's underside.
-  'bar-stool': 1,
+  // The high chair's seat; its tray, at 0.79 h, goes over the table top.
+  'high-chair': 0.57,
+};
+/**
+ * Catalogue II (#1031): seats that tuck under some tables only, with their
+ * sitting surface as above. A bar stool goes under the bar table and
+ * nothing else, so every older seat and table pair is left as it was.
+ */
+const TUCK_ONLY_UNDER: Readonly<Record<string, { surface: number; tables: ReadonlySet<string> }>> = {
+  'bar-stool': { surface: 1, tables: new Set(['bar-table']) },
 };
 /** A table's top is this share of its height (three/builders/builders-tables.ts); its underside sits below it. */
 const TABLE_TOP_FRACTION = 0.1;
@@ -165,6 +173,8 @@ export function isTabletopType(type: string): boolean {
 
 /** Whether `seat` slides under `table`: a table with legroom and a seat lower than its underside (#606). */
 function tucksUnder(seat: FurnitureItem, table: FurnitureItem): boolean {
+  const only = Object.hasOwn(TUCK_ONLY_UNDER, seat.type) ? TUCK_ONLY_UNDER[seat.type] : undefined;
+  if (only) return only.tables.has(table.type) && seat.height * only.surface < table.height * (1 - TABLE_TOP_FRACTION);
   const surface = TUCK_SEAT_SURFACE[seat.type];
   if (surface === undefined || !TUCK_UNDER_TYPES.has(table.type)) return false;
   return seat.height * surface < table.height * (1 - TABLE_TOP_FRACTION);
