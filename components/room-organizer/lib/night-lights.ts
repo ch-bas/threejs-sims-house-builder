@@ -23,6 +23,9 @@ const NIGHT_LIGHTS = {
   chandelier: { bulb: 0.3, candela: 16, range: 9 },
   'wall-light': { bulb: 0.6, candela: 8, range: 6 },
   'arc-floor-lamp': { bulb: 0.9, candela: 12, range: 8 },
+  // Catalogue II (#1034): the fire in the grate and in the stove's firebox.
+  fireplace: { bulb: 0.25, candela: 9, range: 6 },
+  'wood-stove': { bulb: 0.25, candela: 6, range: 5 },
 } as const satisfies Record<string, { bulb: number; candela: number; range: number }>;
 
 export type NightLitType = keyof typeof NIGHT_LIGHTS;

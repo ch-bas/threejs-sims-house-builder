@@ -741,11 +741,25 @@ const DOOR_STYLE_OPTIONS: ReadonlyArray<SegmentOption<DoorStyle>> = [
   { key: 'double', label: 'Double' },
   { key: 'sliding', label: 'Sliding' },
   { key: 'arch', label: 'Arch' },
+  // Catalogue II (#1034)
+  { key: 'french', label: 'French' },
+  { key: 'glazed', label: 'Glazed' },
+  { key: 'barn', label: 'Barn' },
+  { key: 'pocket', label: 'Pocket' },
+  { key: 'bifold', label: 'Folding' },
+  { key: 'garage', label: 'Garage' },
+  { key: 'sidelights', label: 'Front' },
 ];
 const WINDOW_STYLE_OPTIONS: ReadonlyArray<SegmentOption<WindowStyle>> = [
   { key: 'standard', label: 'Panes' },
   { key: 'tall', label: 'Tall' },
   { key: 'fixed', label: 'Fixed' },
+  // Catalogue II (#1034)
+  { key: 'round', label: 'Round' },
+  { key: 'casement', label: 'Hinged' },
+  { key: 'arched', label: 'Arched' },
+  { key: 'strip', label: 'Strip' },
+  { key: 'shuttered', label: 'Shutter' },
 ];
 
 /** Which side of its wall a door opens to (#917): into the room it faces, or out of it. */
@@ -759,6 +773,9 @@ function SofaShapeSegmented({ value, onChange, disabled, title }: SofaShapeSegme
     <SegmentedRow label="Sofa" value={value} options={SOFA_SHAPES} onChange={onChange} disabled={disabled} title={title} />
   );
 }
+
+/** The most choices a compact row puts side by side before it wraps (#1034). */
+const COMPACT_ROW_COLUMNS = 4;
 
 interface SegmentOption<T extends string> {
   key: T;
@@ -778,6 +795,7 @@ interface SegmentedRowProps<T extends string> {
   /**
    * Door and window rows (#922): the label keeps its width and the choices
    * share what is left, untracked, so a row of four lines up with a row of two.
+   * Past four choices they wrap onto rows of four (#1034).
    */
   compact?: boolean;
 }
@@ -802,7 +820,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
       <div
         role="group"
         aria-label={label}
-        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${options.length}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
+        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${Math.min(options.length, COMPACT_ROW_COLUMNS)}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
       >
         {options.map((option) => (
           <button

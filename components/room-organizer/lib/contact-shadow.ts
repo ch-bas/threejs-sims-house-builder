@@ -67,6 +67,8 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'tumble-dryer', 'laundry-basket',
   // Catalogue II (#1035)
   'upright-piano', 'aquarium', 'hifi-speakers', 'cactus', 'indoor-palm',
+  // Catalogue II (#1034)
+  'fireplace', 'column', 'room-divider',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
@@ -80,6 +82,8 @@ const RAISED_TYPES: ReadonlySet<string> = new Set([
   'cot', 'vanity-table', 'sideboard', 'ladder-shelf',
   // Catalogue II (#1033): the bath stands on feet, the ironing board on its legs.
   'freestanding-bath', 'ironing-board',
+  // Catalogue II (#1034): the stove stands on short legs.
+  'wood-stove',
 ]);
 
 /** How far a doorway's clearing reaches either side of its wall. */

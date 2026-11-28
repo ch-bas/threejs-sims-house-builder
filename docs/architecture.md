@@ -231,6 +231,7 @@ components/
     │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
     │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
+    │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
     │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone

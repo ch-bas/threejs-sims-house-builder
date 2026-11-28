@@ -19,6 +19,7 @@ import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
 } from './builders/builders-garden-ii';
+import { buildFireplace, buildWoodStove, buildColumn, buildRoomDivider } from './builders/builders-hearth';
 import { buildFridge, buildStove, buildSink, buildCounter, buildMicrowave } from './builders/builders-kitchen';
 // Catalogue II (#1033)
 import {
@@ -190,6 +191,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'garden-shed': buildGardenShed,
   'vegetable-patch': buildVegetablePatch,
   'fire-pit': buildFirePit,
+  // Catalogue II (#1034)
+  fireplace: buildFireplace,
+  'wood-stove': buildWoodStove,
+  column: buildColumn,
+  'room-divider': buildRoomDivider,
 };
 
 /**
