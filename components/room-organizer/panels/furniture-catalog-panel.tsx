@@ -7,11 +7,14 @@ import { useEditorView, useEditorViewActions } from '../contexts';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
+import { useLanguage, useT } from '../hooks/use-t';
 import { budgetBlockedReason } from '../lib/budget';
 import { CATALOG_DRAG_MIME, catalogKey, catalogTileBlockedReason } from '../lib/catalog-drag';
 import { catalogDragKey, withVariant } from '../lib/catalog-variants';
 import { CCTV_MODELS } from '../lib/cctv-models';
-import { CATEGORIES, CURRENCY_SYMBOL, FURNITURE_CATALOG } from '../lib/constants';
+import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
+import { formatMoney } from '../lib/format';
+import { catalogueName } from '../lib/i18n/names';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { CatalogItem, CategoryMeta, FurnitureCategory } from '../lib/types';
@@ -33,6 +36,8 @@ export interface FurnitureCatalogPanelProps {
 }
 
 export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JSX.Element {
+  const t = useT();
+  const language = useLanguage();
   const activeFloorIndex = useActiveFloorIndex();
   // Hard budget (#463e): tiles over what's left grey out; null when off.
   const remaining = useBudgetRemaining();
@@ -46,12 +51,19 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return FURNITURE_CATALOG.filter((item) => {
+    return FURNITURE_CATALOG.filter((item: CatalogItem) => {
       if (filter !== 'all' && item.category !== filter) return false;
       if (!normalizedQuery) return true;
-      return item.name.toLowerCase().includes(normalizedQuery) || item.type.toLowerCase().includes(normalizedQuery);
+      // The shown name matches too, in the language shown (#1039).
+      return (
+        item.name.toLowerCase().includes(normalizedQuery) ||
+        item.type.toLowerCase().includes(normalizedQuery) ||
+        catalogueName(item.type, item.name, item.openingStyle).toLowerCase().includes(normalizedQuery)
+      );
     });
-  }, [filter, query]);
+    // The shown names change with the language, which `catalogueName` reads itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, query, language]);
 
   // Keyboard placement (#168): one tile in the Tab order, arrows rove the grid.
   const { gridRef, tileProps } = useRovingTiles(filtered.length, COLUMNS);
@@ -62,12 +74,12 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
     <Card className="shrink-0 overflow-hidden">
       <CardHeader className="space-y-3">
         <CardTitle className="flex items-center justify-between">
-          <span>Catalogue</span>
-          <span className="text-[10px] font-normal text-muted-foreground">{filtered.length} items</span>
+          <span>{t('aCatalogue.catalogue')}</span>
+          <span className="text-[10px] font-normal text-muted-foreground">{t('aCatalogue.itemCount', { count: filtered.length })}</span>
         </CardTitle>
         <Input
-          aria-label="Search furniture"
-          placeholder="🔍 Search furniture…"
+          aria-label={t('aCatalogue.searchFurniture')}
+          placeholder={t('aCatalogue.searchPlaceholder')}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="text-xs"
@@ -79,9 +91,9 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
           <CctvMenu variant="panel" onAdd={onAdd} />
         ) : filtered.length === 0 ? (
           <p className="text-xs text-muted-foreground py-8 text-center">
-            No items match this filter.
+            {t('aCatalogue.noMatch')}
             <br />
-            Try a broader category or clear the search.
+            {t('aCatalogue.tryBroader')}
           </p>
         ) : (
           <div ref={gridRef} className="grid grid-cols-3 gap-2 max-h-[460px] overflow-y-auto pr-1">
@@ -112,7 +124,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
           </div>
         )}
         <p className="text-[10px] text-muted-foreground mt-3 text-center">
-          Click to pick up, then click to place · drag onto the view · Enter to place with the keyboard
+          {t('aCatalogue.panelHint')}
         </p>
       </CardContent>
     </Card>
@@ -125,12 +137,13 @@ interface CategoryRailProps {
 }
 
 function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
+  const t = useT();
   return (
     <div className="grid grid-cols-6 gap-1">
       <CategoryButton
         active={filter === 'all'}
         icon="✨"
-        label="All"
+        label={t('aCatalogue.all')}
         count={FURNITURE_CATALOG.length}
         onClick={() => onSelect('all')}
       />
@@ -193,7 +206,10 @@ interface CatalogTileProps {
 }
 
 function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, overBudget }: CatalogTileProps): JSX.Element {
+  const t = useT();
   const blocked = blockedReason !== null;
+  const name = catalogueName(item.type, item.name, item.openingStyle);
+  const price = overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
   const colour = entry.variants?.[picked]?.name;
   const tile = (
@@ -210,11 +226,11 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         onAdd();
       }}
       aria-disabled={blocked || undefined}
-      {...(colour ? { 'aria-label': `${item.name}, ${colour}, ${overBudget ? 'Over budget' : `${CURRENCY_SYMBOL}${item.price.toLocaleString()}`}` } : {})}
+      {...(colour ? { 'aria-label': `${name}, ${colour}, ${price}` } : {})}
       title={
         blocked
-          ? `${item.name} — ${blockedReason}`
-          : `${item.name} — click to pick it up and click again to place it, drag it onto the view, or press Enter to place and position it with the keyboard`
+          ? `${name} — ${blockedReason}`
+          : t('aCatalogue.panelTileHint', { item: name })
       }
       {...roving}
       draggable={!blocked}
@@ -234,9 +250,9 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         <span aria-hidden>{item.icon}</span>
       </div>
       <div className="px-1.5 py-1 text-center">
-        <p className="text-[10px] leading-tight font-medium truncate">{item.name}</p>
+        <p className="text-[10px] leading-tight font-medium truncate">{name}</p>
         <p className="text-[9px] text-amber-400 font-semibold">
-          {overBudget ? 'Over budget' : `${CURRENCY_SYMBOL}${item.price.toLocaleString()}`}
+          {price}
         </p>
       </div>
     </button>

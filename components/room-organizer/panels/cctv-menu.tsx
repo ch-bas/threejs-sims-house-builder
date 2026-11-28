@@ -1,6 +1,7 @@
 'use client';
 
 import { useBudgetRemaining } from '../hooks/use-layout-store';
+import { useT } from '../hooks/use-t';
 import { budgetBlockedReason } from '../lib/budget';
 import {
   CCTV_TYPE_ORDER,
@@ -11,10 +12,24 @@ import {
   type CctvModelType,
 } from '../lib/cctv-models';
 import { FURNITURE_CATALOG } from '../lib/constants';
+import { type MessageId, t } from '../lib/i18n';
 import { Icon } from '../plotcraft/icon';
 import type { CatalogItem } from '../lib/types';
 
 const BASE_CAMERA = FURNITURE_CATALOG.find((entry) => entry.type === 'security-camera');
+
+const CCTV_TYPE_LABELS: Readonly<Record<CctvModelType, MessageId>> = {
+  Dome: 'aCatalogue.cctvDome',
+  Bullet: 'aCatalogue.cctvBullet',
+  PTZ: 'aCatalogue.cctvPTZ',
+  Indoor: 'aCatalogue.cctvIndoor',
+  Battery: 'aCatalogue.cctvBattery',
+};
+
+/** A camera form factor's name in the language shown ("Indoor"); a component calling it re-renders through `useT`. */
+export function cctvTypeLabel(type: CctvModelType): string {
+  return Object.hasOwn(CCTV_TYPE_LABELS, type) ? t(CCTV_TYPE_LABELS[type]) : type;
+}
 
 /** Build the catalog item placed when a camera type is chosen — the base camera
  *  carrying that type's representative model so the cone + silhouette are right. */
@@ -42,6 +57,7 @@ export function CctvMenu({ variant, onAdd }: CctvMenuProps): JSX.Element {
 
 /** Dark, horizontal row of five type tiles for the bottom catalog strip. */
 function StripMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
+  const t = useT();
   const remaining = useBudgetRemaining();
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
@@ -57,7 +73,14 @@ function StripMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
             type="button"
             onClick={() => onAdd(item)}
             disabled={overBudget !== null}
-            title={overBudget ?? `${type} camera — ${CCTV_TYPE_BLURB[type]} (${count} model${count > 1 ? 's' : ''})`}
+            title={
+              overBudget ??
+              t('aCatalogue.cameraTypeHint', {
+                type: cctvTypeLabel(type),
+                blurb: CCTV_TYPE_BLURB[type],
+                models: t('aCatalogue.modelCount', { count }),
+              })
+            }
             className="pc-tile"
             style={{
               ...(overBudget ? { opacity: 0.35, cursor: 'not-allowed' } : {}),
@@ -81,10 +104,10 @@ function StripMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
                 lineHeight: 1,
               }}
             >
-              {type}
+              {cctvTypeLabel(type)}
             </span>
             <span style={{ fontSize: 8, opacity: 0.85, lineHeight: 1 }}>
-              {overBudget ? 'Over budget' : `${count} model${count > 1 ? 's' : ''}`}
+              {overBudget ? t('aCatalogue.overBudget') : t('aCatalogue.modelCount', { count })}
             </span>
           </button>
         );
@@ -95,6 +118,7 @@ function StripMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
 
 /** Light, vertical list of five type rows for the sidebar Buy tab. */
 function PanelMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
+  const t = useT();
   const remaining = useBudgetRemaining();
   return (
     <div className="flex flex-col gap-2">
@@ -117,20 +141,20 @@ function PanelMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
               <Icon name="vision" size={18} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold leading-tight">{type} Camera</span>
+              <span className="block text-xs font-semibold leading-tight">{t('aCatalogue.typeCamera', { type: cctvTypeLabel(type) })}</span>
               <span className="block truncate text-[10px] text-muted-foreground">
                 {CCTV_TYPE_BLURB[type]}
-                {rep ? ` · e.g. ${rep.brand} ${rep.model}` : ''}
+                {rep ? t('aCatalogue.example', { model: `${rep.brand} ${rep.model}` }) : ''}
               </span>
             </span>
             <span className="shrink-0 text-[10px] font-medium text-amber-700">
-              {overBudget ? 'Over budget' : `${models.length} model${models.length > 1 ? 's' : ''}`}
+              {overBudget ? t('aCatalogue.overBudget') : t('aCatalogue.modelCount', { count: models.length })}
             </span>
           </button>
         );
       })}
       <p className="mt-1 text-center text-[10px] text-muted-foreground">
-        Drops on the nearest wall · switch the exact model in its panel
+        {t('aCatalogue.dropsOnWall')}
       </p>
     </div>
   );
