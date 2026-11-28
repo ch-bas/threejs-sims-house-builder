@@ -6,4 +6,5 @@ export const common: Translation<typeof en> = {
   close: 'Schließen',
   cancel: 'Abbrechen',
   ok: 'OK',
+  labelled: '{label}:',
 };

@@ -38,7 +38,7 @@ export function ShortcutsPanel(): JSX.Element {
             <div className="text-xs space-y-1">
               {KEYMAP.filter((binding) => binding.context === context).map((binding) => (
                 <div key={binding.id} className="flex justify-between gap-2">
-                  <span className="text-muted-foreground">{shortcutLabel(binding, unit)}:</span>
+                  <span className="text-muted-foreground">{t('common.labelled', { label: shortcutLabel(binding, unit) })}</span>
                   <code className="bg-muted px-1 rounded text-right">{formatBinding(binding, mac)}</code>
                 </div>
               ))}

@@ -204,7 +204,7 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
                 <ul className="pc-first-steps__tips">
                   {firstStepTips(step.id, touch).map((tip) => (
                     <li key={tip.title}>
-                      <strong>{tip.title}:</strong> {tip.body}
+                      <strong>{t('common.labelled', { label: tip.title })}</strong> {tip.body}
                     </li>
                   ))}
                 </ul>
