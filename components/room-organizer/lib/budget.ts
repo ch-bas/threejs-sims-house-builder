@@ -71,15 +71,16 @@ export function clampFunds(amount: number): number | null {
 export type FundsEntry = { readonly funds: number; readonly note: string | null } | { readonly refusal: string };
 
 // German and Turkish group with a point (as the app shows funds, "25.000")
-// or a space, in whole groups of three; their comma is the decimal mark,
-// which a whole amount never has (#1042).
+// or a space, French with a narrow no-break space ("25 000", #1048), any
+// space matching `\s`, in whole groups of three; their comma is the decimal
+// mark, which a whole amount never has (#1042).
 const POINT_GROUPED = /^\d{1,3}(?:[.\s]\d{3})*$/;
 
 /**
  * Typed funds (#609): a plain whole amount, optionally after the currency
  * sign, grouped with commas or spaces ("8,000", "$8 000"); in German and
  * Turkish with points or spaces ("8.000"), the way the app writes it there
- * (#1042). Anything else ("1e20", "5k", "-300", "8000.5", and "8,5" or
+ * (#1042), and in French with a space ("8 000", #1048). Anything else ("1e20", "5k", "-300", "8000.5", and "8,5" or
  * "8.000,5" in German and Turkish) is refused rather than guessed at, and an
  * amount outside MIN_FUNDS..MAX_FUNDS is clamped and says so. Null for an
  * empty field: nothing to set.
