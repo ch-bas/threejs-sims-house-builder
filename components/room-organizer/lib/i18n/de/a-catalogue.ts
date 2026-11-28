@@ -44,5 +44,5 @@ export const aCatalogue: Translation<typeof en> = {
   groundsOnLot: 'Gartenflächen auf dem Grundstück',
   groundKind: '{label}: Art',
   groundNotShown: ' · nicht angezeigt: {reason}',
-  removeGround: '{label} entfernen',
+  removeGround: '„{label}“ entfernen',
 };

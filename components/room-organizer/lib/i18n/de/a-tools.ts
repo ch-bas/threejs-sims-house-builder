@@ -93,7 +93,7 @@ export const aTools: Translation<typeof en> = {
   fitToRoom: '🔍 Raum einpassen',
   screenshot: '📸 Screenshot (PNG)',
   colour: 'Farbe',
-  useNamed: '{name} verwenden',
+  useNamed: '„{name}“ verwenden',
   useColour: 'Farbe {colour} verwenden',
   reuseColour: 'Farbe {colour} wiederverwenden',
   recent: 'Zuletzt',

@@ -2,7 +2,7 @@ import type { Translation } from '../core';
 import type { aItem as en } from '../en/a-item';
 
 export const aItem: Translation<typeof en> = {
-  editItem: '{item} bearbeiten',
+  editItem: '„{item}“ bearbeiten',
   customCamera: 'Eigene Kamera',
   lockedMount: 'Gesperrt — entsperren, um die Halterung zu ändern',
   bracket: 'Wandarm',

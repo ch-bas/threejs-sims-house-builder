@@ -11,11 +11,11 @@ export const aHeader: Translation<typeof en> = {
   addFloor: 'Kat ekle',
   all: 'Tümü',
   showAllPill: 'Tüm katları aynı anda göster (alt katlar yarı saydam görünür)',
-  showAllPill2D: 'Tüm katları aynı anda göster (alt katlar yarı saydam görünür) — 3D görünüme geri dön',
+  showAllPill2D: 'Tüm katları aynı anda göster (alt katlar yarı saydam görünür) — 3B görünüme geri dön',
   allFloors: 'Tüm katlar',
   showAllSwitcher: 'Tüm katları aynı anda göster (diğer katlar yarı saydam, tüm duvarlar yukarıdayken dolu görünür)',
   showAllSwitcher2D:
-    'Tüm katları aynı anda göster (diğer katlar yarı saydam, tüm duvarlar yukarıdayken dolu görünür) — 3D görünüme geri dön',
+    'Tüm katları aynı anda göster (diğer katlar yarı saydam, tüm duvarlar yukarıdayken dolu görünür) — 3B görünüme geri dön',
   duplicateFloor: 'Etkin katı çoğalt',
   clone: 'Çoğalt',
   addEmptyFloor: 'Yeni boş kat ekle',

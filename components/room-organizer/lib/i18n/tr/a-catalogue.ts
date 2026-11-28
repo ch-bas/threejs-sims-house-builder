@@ -36,7 +36,7 @@ export const aCatalogue: Translation<typeof en> = {
   done: 'Bitti',
   gardenSurfaces: '🌿 Bahçe yüzeyleri',
   layGround: 'Bahçe yüzeyi döşe',
-  dragRectangle: '2D planda, evin dışında bir dikdörtgen sürükle.',
+  dragRectangle: '2B planda, evin dışında bir dikdörtgen sürükle.',
   groundsFull: 'Bir arsada en fazla {max} bahçe yüzeyi olabilir.',
   groundsIntro: 'Evin çevresindeki arsaya bir teras, çakıl yol, ahşap deck ya da çim döşe.',
   groundsOnLot: 'Arsadaki bahçe yüzeyleri',
