@@ -73,4 +73,5 @@ export const aItem: Translation<typeof en> = {
   cameraModel: '摄像头型号',
   custom: '自定义',
   customSpec: '自定义——在下方调整视场角和范围',
+  position: '({x}, {z})',
 };

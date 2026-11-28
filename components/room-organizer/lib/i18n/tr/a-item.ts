@@ -73,4 +73,5 @@ export const aItem: Translation<typeof en> = {
   cameraModel: 'Kamera modeli',
   custom: 'Özel',
   customSpec: 'Özel — FOV ve menzili aşağıdan ayarlayın',
+  position: '({x}; {z})',
 };

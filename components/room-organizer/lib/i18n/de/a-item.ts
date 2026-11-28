@@ -73,4 +73,5 @@ export const aItem: Translation<typeof en> = {
   cameraModel: 'Kameramodell',
   custom: 'Eigene',
   customSpec: 'Eigene — FOV und Reichweite unten einstellen',
+  position: '({x}; {z})',
 };
