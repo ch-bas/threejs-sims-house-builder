@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { ViewSettings } from './types';
 
 /** The view and snapping switches of the HUD's View menu (#341). */
@@ -68,7 +69,7 @@ export function nextSoundSetting(view: ViewSettings): ViewSettings {
 
 /** What a press on the sound tile does next, for its label. */
 export function soundTileLabel(view: Pick<ViewSettings, 'soundsEnabled' | 'ambienceEnabled'>): string {
-  if (!view.soundsEnabled) return 'Enable sounds';
-  if (!view.ambienceEnabled) return 'Add ambience: rain, footsteps, birds and doors in EXPLORE';
-  return 'Mute sounds and ambience';
+  if (!view.soundsEnabled) return t('storage.soundEnable');
+  if (!view.ambienceEnabled) return t('storage.soundAddAmbience');
+  return t('storage.soundMute');
 }

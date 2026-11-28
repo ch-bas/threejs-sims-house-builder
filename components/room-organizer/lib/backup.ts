@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
+import { t } from './i18n';
 import {
   LIBRARY_KEY_PREFIX,
   batchLibraryChanges,
@@ -201,7 +202,12 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
   return { ...bundle, main, library, received, recoveryCopies };
 }
 
-/** Said when a backup went out with a floor-plan image it couldn't read (#936). */
+/** Said when a backup went out with a floor-plan image it couldn't read (#936), in the language shown. */
+export function planImagesNotInBackupText(): string {
+  return t('storage.planImagesNotInBackup');
+}
+
+/** The English sentence of `planImagesNotInBackupText`, for callers not yet moved to it. */
 export const PLAN_IMAGES_NOT_IN_BACKUP =
   'The backup was downloaded, but a floor-plan image couldn’t be read from this browser’s storage, so the file names it without holding it. Reload and back up again; until then this backup isn’t counted.';
 
@@ -249,10 +255,16 @@ export type BackupParseFailure = 'not-json' | 'not-backup' | 'newer-version';
 export type BackupParseResult = { ok: true; bundle: ParsedBackup } | { ok: false; reason: BackupParseFailure };
 
 /** Why a file isn't a backup this version can restore, in words. */
-export const BACKUP_FAILURE_TEXT: Record<BackupParseFailure, string> = {
-  'not-json': 'This file isn’t a backup — it isn’t JSON.',
-  'not-backup': 'This file isn’t a backup made by this editor. To open a single house, use Import in Layout actions.',
-  'newer-version': 'This backup was made by a newer version of the editor. Reload to update, then try again.',
+export const BACKUP_FAILURE_TEXT: Readonly<Record<BackupParseFailure, string>> = {
+  get 'not-json'() {
+    return t('storage.backupNotJson');
+  },
+  get 'not-backup'() {
+    return t('storage.backupNotOurs');
+  },
+  get 'newer-version'() {
+    return t('storage.backupNewerVersion');
+  },
 };
 
 /** Read a backup file's text and validate all of it. */
@@ -476,14 +488,14 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   restoreLibrary(backup, current, report);
 
   const received = importReceivedLayouts(backup.received);
-  if (received === null) report.failed.push('received houses');
+  if (received === null) report.failed.push(t('storage.failedReceivedHouses'));
   else {
     report.received = received.added;
     report.skipped.received = received.skipped;
   }
 
   const sets = importCustomSets(backup.customSets);
-  if (sets === null) report.failed.push('custom sets');
+  if (sets === null) report.failed.push(t('storage.failedCustomSets'));
   else {
     report.customSets = sets.added;
     report.skipped.customSets = sets.skipped;
@@ -519,7 +531,7 @@ function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report:
   const save = (stored: RoomLayout, name: string, savedAt?: number): void => {
     const outcome = saveNamedLayout(stored, name, savedAt === undefined ? {} : { savedAt });
     if (outcome.ok) report.library += 1;
-    else report.failed.push(`saved layout “${name}”`);
+    else report.failed.push(t('storage.failedSavedLayout', { name }));
   };
   for (const entry of backup.library) {
     if (libraryHolds(entry.layout)) continue;
@@ -560,7 +572,7 @@ function restoreRecoveryCopies(copies: readonly BackupRecoveryCopy[], report: Re
       chars += copy.raw.length;
       report.recoveryCopies += 1;
     } catch {
-      report.failed.push('a recovery copy');
+      report.failed.push(t('storage.failedRecoveryCopy'));
     }
   }
 }
@@ -576,58 +588,45 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
       storage.setItem(key, value);
       report.settings += 1;
     } catch {
-      report.failed.push('a setting');
+      report.failed.push(t('storage.failedSetting'));
     }
   }
 }
 
-function plural(count: number, noun: string, nouns = `${noun}s`): string {
-  return `${count} ${count === 1 ? noun : nouns}`;
-}
-
 function quoted(names: readonly string[]): string {
-  return names.map((name) => `“${name}”`).join(', ');
+  return names.map((name) => t('storage.quotedName', { name })).join(', ');
 }
 
 /** What a restore did, in words, for the notice after it. Says only what happened. */
 export function describeRestore(report: RestoreReport): string {
   const added: string[] = [];
-  if (report.library > 0) added.push(plural(report.library, 'saved layout'));
-  if (report.restorePoints > 0) added.push(plural(report.restorePoints, 'restore point'));
-  if (report.keptVersions > 0) added.push(plural(report.keptVersions, 'kept version'));
-  if (report.recoveryCopies > 0) added.push(plural(report.recoveryCopies, 'recovery copy', 'recovery copies'));
-  if (report.received > 0) added.push(plural(report.received, 'received house'));
-  if (report.customSets > 0) added.push(plural(report.customSets, 'custom set'));
-  if (report.settings > 0) added.push(plural(report.settings, 'setting'));
+  if (report.library > 0) added.push(t('storage.countSavedLayouts', { count: report.library }));
+  if (report.restorePoints > 0) added.push(t('storage.countRestorePoints', { count: report.restorePoints }));
+  if (report.keptVersions > 0) added.push(t('storage.countKeptVersions', { count: report.keptVersions }));
+  if (report.recoveryCopies > 0) added.push(t('storage.countRecoveryCopies', { count: report.recoveryCopies }));
+  if (report.received > 0) added.push(t('storage.countReceivedHouses', { count: report.received }));
+  if (report.customSets > 0) added.push(t('storage.countCustomSets', { count: report.customSets }));
+  if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
 
   const { skipped } = report;
   const left: string[] = [];
   if (skipped.received.length > 0) {
-    left.push(`${plural(skipped.received.length, 'received house')} (${quoted(skipped.received)}): the board is full`);
+    left.push(t('storage.skippedReceived', { count: skipped.received.length, names: quoted(skipped.received) }));
   }
-  if (skipped.customSets > 0) left.push(`${plural(skipped.customSets, 'custom set')}: the sets are full`);
-  if (skipped.restorePoints > 0) left.push(`${plural(skipped.restorePoints, 'restore point')}: no room beside yours`);
-  if (skipped.keptVersions > 0) left.push(`${plural(skipped.keptVersions, 'kept version')}: no room beside yours`);
-  if (skipped.recoveryCopies > 0) {
-    left.push(`${plural(skipped.recoveryCopies, 'recovery copy', 'recovery copies')}: no room beside yours`);
-  }
+  if (skipped.customSets > 0) left.push(t('storage.skippedCustomSets', { count: skipped.customSets }));
+  if (skipped.restorePoints > 0) left.push(t('storage.skippedRestorePoints', { count: skipped.restorePoints }));
+  if (skipped.keptVersions > 0) left.push(t('storage.skippedKeptVersions', { count: skipped.keptVersions }));
+  if (skipped.recoveryCopies > 0) left.push(t('storage.skippedRecoveryCopies', { count: skipped.recoveryCopies }));
   const nothingMissed = left.length === 0 && report.failed.length === 0 && report.invalid === 0;
 
   const lines: string[] = [];
-  if (added.length > 0) lines.push(`Added ${added.join(', ')}.`);
-  else if (nothingMissed) lines.push('Nothing new to add — this browser already holds everything in the backup.');
-  else lines.push('Nothing was added.');
-  if (left.length > 0) lines.push(`Not added: ${left.join('; ')}.`);
-  if (report.failed.length > 0) lines.push(`Didn’t fit in browser storage: ${report.failed.join(', ')}.`);
-  if (report.invalid > 0) {
-    lines.push(`${plural(report.invalid, 'part')} of the file couldn’t be read and ${report.invalid === 1 ? 'was' : 'were'} left out.`);
-  }
-  if (report.restorePointsDropped > 0) {
-    lines.push(
-      `To make room, ${plural(report.restorePointsDropped, 'older restore point')} ${report.restorePointsDropped === 1 ? 'was' : 'were'} dropped; nothing else here was replaced or deleted.`
-    );
-  } else {
-    lines.push('Nothing here was replaced or deleted.');
-  }
+  if (added.length > 0) lines.push(t('storage.restoreAdded', { list: added.join(', ') }));
+  else if (nothingMissed) lines.push(t('storage.restoreNothingNew'));
+  else lines.push(t('storage.restoreNothingAdded'));
+  if (left.length > 0) lines.push(t('storage.restoreNotAdded', { list: left.join('; ') }));
+  if (report.failed.length > 0) lines.push(t('storage.restoreDidntFit', { list: report.failed.join(', ') }));
+  if (report.invalid > 0) lines.push(t('storage.restoreInvalid', { count: report.invalid }));
+  if (report.restorePointsDropped > 0) lines.push(t('storage.restoreDropped', { count: report.restorePointsDropped }));
+  else lines.push(t('storage.restoreNothingReplaced'));
   return lines.join(' ');
 }

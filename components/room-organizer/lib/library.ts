@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { compactPlanImage } from './plan-image-ref';
 import { safeGetItem, safeRemoveItem } from './safe-storage';
 import { BUILD_VERSION } from './saved-by';
@@ -331,24 +332,21 @@ export type LibrarySaveOutcome = ({ ok: true } & SaveResult) | { ok: false; reas
  * removing the floor-plan image when `layout` has one.
  */
 export function librarySaveFailureMessage(reason: LibrarySaveFailure, layout?: RoomLayout): string {
-  const ways = [
-    listKeptVersions().length > 0 ? 'unpin a kept version in History' : null,
-    readIndex().entries.length > 0 ? 'delete some saved layouts' : null,
-    layout?.floorPlanImage ? 'remove the floor-plan image' : null,
-  ].filter((way): way is string => way !== null);
-  const listed = ways.length > 1 ? `${ways.slice(0, -1).join(', ')} or ${ways[ways.length - 1]}` : ways[0];
-  const remedy = listed
-    ? `${listed.charAt(0).toUpperCase()}${listed.slice(1)}, and try again.`
-    : 'Free some space in Storage & backup and try again.';
+  const remedy = (): string =>
+    t('storage.libraryRemedy', {
+      kept: listKeptVersions().length > 0 ? 1 : 0,
+      layouts: readIndex().entries.length > 0 ? 1 : 0,
+      image: layout?.floorPlanImage ? 1 : 0,
+    });
   switch (reason) {
     case 'autosave-room':
-      return `This copy was not saved: it would leave no room for autosave, so the house you are editing would stop saving. ${remedy}`;
+      return t('storage.librarySaveAutosaveRoom', { remedy: remedy() });
     case 'quota':
-      return `Could not save the layout — browser storage is full. ${remedy}`;
+      return t('storage.librarySaveQuota', { remedy: remedy() });
     case 'blocked':
-      return 'Could not save the layout — this browser is blocking site storage.';
+      return t('storage.librarySaveBlocked');
     case 'unknown':
-      return 'Could not save the layout — browser storage refused it.';
+      return t('storage.librarySaveUnknown');
   }
 }
 

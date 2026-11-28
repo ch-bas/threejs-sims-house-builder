@@ -9,6 +9,7 @@
  */
 
 import { arrangeAroundCentroid } from './clipboard';
+import { t } from './i18n';
 import { isFurnitureItem, repairItem } from './schema';
 import { setItemEvictingSnapshots, type VersionHistoryStore } from './version-history';
 import type { FurnitureSet } from './furniture-sets';
@@ -313,7 +314,7 @@ export function customSetToFurnitureSet(set: CustomFurnitureSet): FurnitureSet {
     key: customSetKey(set.id),
     label: set.name,
     icon: '⭐',
-    description: `${set.items.length} item${set.items.length === 1 ? '' : 's'} · saved set`,
+    description: t('storage.customSetDescription', { count: set.items.length }),
     items: set.items.map((item) => {
       const { id: _id, position, rotation, locked: _locked, ...snapshot } = item;
       return {

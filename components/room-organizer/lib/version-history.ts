@@ -1,4 +1,5 @@
 import { STORAGE_KEY } from './constants';
+import { t } from './i18n';
 import { randomId } from './ids';
 import { isPlanImageRef, storedPlanImageRef } from './plan-image-ref';
 import { parseStoredLayout } from './schema';
@@ -908,14 +909,29 @@ export type KeepRefusal = 'missing' | 'unreadable' | 'full' | 'too-big' | 'autos
 
 export type KeepResult = { ok: true; id: string } | { ok: false; reason: KeepRefusal };
 
-export const KEEP_REFUSAL_TEXT: Record<KeepRefusal, string> = {
-  missing: 'That restore point is gone: it was cleared to make room.',
-  unreadable: 'That restore point can’t be read, so it can’t be kept.',
-  full: `${VERSION_KEPT_LIMIT} versions are kept already. Stop keeping one first.`,
-  'too-big': 'There’s no room to keep this version beside the others. Stop keeping one first.',
-  'autosave-room': 'Keeping this version would leave your house no room to save. Free some space in Storage & backup first.',
-  storage: 'Couldn’t keep this version: the browser’s storage is full or blocked.',
-  already: 'This version is kept already.',
+/** Why a version couldn't be kept, in the language shown (read at call time). */
+export const KEEP_REFUSAL_TEXT: Readonly<Record<KeepRefusal, string>> = {
+  get missing() {
+    return t('storage.keepMissing');
+  },
+  get unreadable() {
+    return t('storage.keepUnreadable');
+  },
+  get full() {
+    return t('storage.keepFull', { limit: VERSION_KEPT_LIMIT });
+  },
+  get 'too-big'() {
+    return t('storage.keepTooBig');
+  },
+  get 'autosave-room'() {
+    return t('storage.keepAutosaveRoom');
+  },
+  get storage() {
+    return t('storage.keepStorage');
+  },
+  get already() {
+    return t('storage.keepAlready');
+  },
 };
 
 /**
