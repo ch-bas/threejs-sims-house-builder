@@ -60,4 +60,5 @@ export const tail: Translation<typeof en> = {
   zoneFloorColour: '「{zone}」の床の色',
   storeyFloor: '階の床',
   reset: 'リセット',
+  zoneDefaultName: 'ゾーン {number}',
 };

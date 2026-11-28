@@ -61,4 +61,5 @@ export const tail: Translation<typeof en> = {
   zoneFloorColour: '“{zone}” zemin rengi',
   storeyFloor: 'Kat zemini',
   reset: 'Sıfırla',
+  zoneDefaultName: 'Bölge {number}',
 };

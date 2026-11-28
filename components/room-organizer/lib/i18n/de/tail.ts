@@ -63,4 +63,5 @@ export const tail: Translation<typeof en> = {
   zoneFloorColour: 'Bodenfarbe von „{zone}“',
   storeyFloor: 'Boden der Etage',
   reset: 'Zurücksetzen',
+  zoneDefaultName: 'Zone {number}',
 };

@@ -60,4 +60,5 @@ export const tail: Translation<typeof en> = {
   zoneFloorColour: '“{zone}”的地面颜色',
   storeyFloor: '楼层地面',
   reset: '重置',
+  zoneDefaultName: '区域 {number}',
 };

@@ -67,4 +67,6 @@ export const tail = {
   zoneFloorColour: '{zone} floor colour',
   storeyFloor: 'Storey floor',
   reset: 'Reset',
+  /** A new zone's name until it is renamed, saved as shown (lib/zones defaultZoneName). */
+  zoneDefaultName: 'Zone {number}',
 } as const;
