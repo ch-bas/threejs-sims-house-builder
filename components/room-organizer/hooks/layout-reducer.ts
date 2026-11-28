@@ -20,7 +20,7 @@ import { t } from '../lib/i18n';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
-import { doorTrackRefusal, hasDoorTrack, openingWallContext } from '../lib/opening-walls';
+import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage } from '../lib/plan-image-ref';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
@@ -643,8 +643,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         // about to be moved, so it starts unlocked, as a pasted copy does (#353).
         delete copy.groupId;
         delete copy.locked;
-        // A barn or pocket door's copy needs room for its track too (#1034).
-        if (hasDoorTrack(copy) && doorTrackRefusal(copy, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) !== null) return floor;
+        // A door or window's copy needs room for its own track and must not
+        // land in another's barn rail or pocket (#1034).
+        if ((copy.type === 'door' || copy.type === 'window') && doorTrackRefusal(copy, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) !== null) return floor;
         return { ...floor, items: [...floor.items, copy] };
       });
 

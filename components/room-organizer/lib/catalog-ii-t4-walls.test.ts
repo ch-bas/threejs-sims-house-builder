@@ -299,6 +299,19 @@ describe('fix round 2: the porch, other openings in a track, copies, room scores
     expect(layoutReducer(state, { type: 'duplicateItem', sourceId: 'barn', newId: 'barn-copy' })).toBe(state);
   });
 
+  it('refuses an ordinary door\'s copy that would land in a barn door\'s rail', () => {
+    const barn = door('barn', { id: 'barn', position: { x: -1.5, z: -4 } });
+    const near = door('single', { id: 'd', name: 'Door', position: { x: -0.6, z: -4 }, locked: false });
+    const far = door('single', { id: 'f', name: 'Door', position: { x: 3, z: -4 }, locked: false });
+    const layout = makeLayout({ ...HOUSE, floors: [makeFloor({ items: [barn, near, far] })] });
+    const state: LayoutState = { layout, activeFloorIndex: 0 };
+    const copied = layoutReducer(state, { type: 'duplicateItem', sourceId: 'd', newId: 'd-copy' });
+    const copy = copied.layout.floors[0]!.items.find((item) => item.id === 'd-copy');
+    // Wherever the copy would land, it never stands in the rail.
+    if (copy) expect(doorTrackRefusal(copy, copied.layout.floors[0]!.items.filter((item) => item.id !== 'd-copy'), HOUSE)).toBeNull();
+    expect(layoutReducer(state, { type: 'duplicateItem', sourceId: 'f', newId: 'f-copy' })).not.toBe(state);
+  });
+
   it('scores the room space check with the barn door sliding along an outer wall\'s inside', () => {
     const barn = door('barn', { id: 'barn', position: { x: -2, z: -4 }, rotation: Math.PI });
     // Turned to face out, the leaf still slides indoors: the chair there is in its way.

@@ -8,7 +8,7 @@ import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
-import { doorTrackRefusalIn, hasDoorTrack } from '../lib/opening-walls';
+import { doorTrackRefusalIn } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
 import { useEvent } from './use-event';
@@ -312,7 +312,7 @@ export function useItemCommands({
       // A barn or pocket door's copy lands half a metre along: it needs room
       // for its track there, as the reducer checks (#1034). All or none, with the reason.
       for (const source of copying) {
-        if (!hasDoorTrack(source) || !source.position) continue;
+        if ((source.type !== 'door' && source.type !== 'window') || !source.position) continue;
         const offset = { x: source.position.x + 0.5, z: source.position.z + 0.5 };
         const settled = settleWallMountedItem(source, offset, layout.width, layout.height, activeFloor.interiorWalls ?? [], frontGap, layout.cutout);
         const refusal = doorTrackRefusalIn({ ...source, id: `${source.id}-copy`, ...(settled ?? { position: offset }) }, layout, activeFloor);
