@@ -44,7 +44,7 @@ describe('the language picker', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Türkçe' }));
     await waitFor(() => expect(screen.getByRole('switch', { name: /Duvarlara hizala/ })).toBeTruthy());
-    expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimi' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimleri' })).toBeTruthy();
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('tr');
   });
 });

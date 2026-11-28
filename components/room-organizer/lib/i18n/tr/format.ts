@@ -10,6 +10,6 @@ export const format: Translation<typeof en> = {
   millions: '{amount} Mn',
   unitNameMetric: 'metre',
   unitNameImperial: 'fit',
-  lengthRefusalMetric: '“{text}” bu alanda bir uzunluk olarak okunamıyor: 3,8 m, 380 cm ya da 12\' 6" gibi yaz.',
-  lengthRefusalImperial: '“{text}” bu alanda bir uzunluk olarak okunamıyor: 12\' 6", 12,5 ft ya da 3,8 m gibi yaz.',
+  lengthRefusalMetric: '“{text}” bu alanda bir uzunluk olarak okunamıyor: 3,8 m, 380 cm ya da 12\' 6" gibi yazın.',
+  lengthRefusalImperial: '“{text}” bu alanda bir uzunluk olarak okunamıyor: 12\' 6", 12,5 ft ya da 3,8 m gibi yazın.',
 };

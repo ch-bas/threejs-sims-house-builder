@@ -38,7 +38,7 @@ describe('key names and labels follow the language', () => {
     expect(keyBinding('undo')!.label).toBe('Rückgängig');
     expect(KEY_CONTEXT_TITLES.plan).toBe('Wände zeichnen');
     await setLanguage('tr');
-    expect(keyBinding('undo')!.label).toBe('Geri al');
+    expect(keyBinding('undo')!.label).toBe('Geri Al');
     expect(KEY_CONTEXT_TITLES.edit).toBe('Düzenleme');
     for (const binding of KEYMAP) expect(binding.label).not.toMatch(/^keys\./);
     // A spread copy still has its label (the sheet's tests spread rows).
