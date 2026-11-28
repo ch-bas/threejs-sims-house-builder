@@ -1,0 +1,98 @@
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { makeFloor, makeItem, makeLayout } from '../__testfixtures__/fixtures';
+import { setLanguage } from '../i18n';
+import { buildingToDxf, layoutToDxf } from './dxf';
+import { buildPrintDocument, printScaleLabel } from './print';
+import { buildingToSvg, layoutToSvg } from './svg';
+
+/**
+ * Exports and the language (#1047): an English export is byte for byte what
+ * it was before the exports were translated (the hashes were taken from the
+ * code before the change), a language switch and back changes nothing, and
+ * the DXF, being CAD, is English whatever the language.
+ */
+function fixture() {
+  const ground = makeFloor({
+    id: 'g',
+    name: 'Ground floor',
+    items: [
+      makeItem({ id: 'chair-1', name: 'Chair', position: { x: 1, z: 1 }, rotation: Math.PI / 4, price: 120 }),
+      makeItem({ id: 'chair-2', name: 'Chair', position: { x: 2, z: 1 }, price: 120 }),
+      makeItem({ id: 'sofa-1', type: 'sofa', name: 'Sofa', icon: '🛋', width: 2, depth: 0.9, position: { x: -2, z: 0 }, price: 1450 }),
+      makeItem({ id: 'my-sofa', type: 'sofa', name: 'Grandma’s sofa', icon: '🛋', width: 2, depth: 0.9, position: { x: -2, z: 2 } }),
+      makeItem({ id: 'door-1', type: 'door', name: 'Door', icon: '🚪', width: 0.9, depth: 0.1, position: { x: 0, z: -4 }, rotation: 0 }),
+      makeItem({ id: 'win-1', type: 'window', name: 'Window', icon: '🪟', width: 0.9, depth: 0.1, position: { x: 4, z: 0 }, rotation: -Math.PI / 2 }),
+      makeItem({ id: 'far-1', name: 'Chair', position: { x: 30, z: 30 } }),
+    ],
+    interiorWalls: [{ id: 'iw-1', x1: -2, z1: -4, x2: -2, z2: 0 }],
+    zones: [{ id: 'z1', name: 'Bed & Bath', color: '#3b82f6', x: -4, z: -4, w: 3, d: 2 }],
+    dimensions: [{ id: 'd1', a: { x: -4, z: 3 }, b: { x: 4, z: 3 } }],
+  });
+  const upper = makeFloor({ id: 'u', name: 'Upper floor', items: [makeItem({ id: 'bed-1', type: 'bed', name: 'Bed', width: 1.6, depth: 2, position: { x: 1, z: 1 } })] });
+  const layout = makeLayout({
+    name: 'Test house',
+    floors: [ground, upper],
+    grounds: [{ id: 'p1', kind: 'paving', x: -4, z: 4.5, w: 3, d: 2 }],
+  });
+  return { layout, ground };
+}
+
+function outputs(): Record<string, string> {
+  const { layout, ground } = fixture();
+  return {
+    svg: layoutToSvg(layout, ground, { schedule: true, openingDimensions: true, unit: 'metric' }),
+    svgImperial: layoutToSvg(layout, ground, { schedule: true, unit: 'imperial' }),
+    building: buildingToSvg(layout, { unit: 'metric' }),
+    print: buildPrintDocument(layout, ground, { schedule: true, unit: 'metric' }, '28/11/2026'),
+    printAll: buildPrintDocument(layout, ground, { allFloors: true, schedule: true, includeOutdoor: false, unit: 'metric' }, '28/11/2026'),
+    printHuge: printScaleLabel({ denominator: 1000, orientation: 'portrait', paper: 'A4', fits: false }),
+    dxf: layoutToDxf(layout, ground),
+    dxfBuilding: buildingToDxf(layout),
+  };
+}
+
+const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
+
+afterEach(async () => {
+  await setLanguage('en');
+});
+
+describe('exports and the language (#1047)', () => {
+  it('writes English exports exactly as before', () => {
+    const hashes = Object.fromEntries(Object.entries(outputs()).map(([name, text]) => [name, sha(text)]));
+    expect(hashes).toEqual(ENGLISH_HASHES);
+  });
+
+  it('writes the same English bytes after a switch to German and back', async () => {
+    const before = outputs();
+    await setLanguage('de');
+    outputs();
+    await setLanguage('tr');
+    outputs();
+    await setLanguage('en');
+    expect(outputs()).toEqual(before);
+  });
+
+  it('keeps the DXF English in every language', async () => {
+    const english = outputs();
+    for (const lang of ['de', 'tr'] as const) {
+      await setLanguage(lang);
+      const shown = outputs();
+      expect(shown.dxf).toBe(english.dxf);
+      expect(shown.dxfBuilding).toBe(english.dxfBuilding);
+    }
+  });
+});
+
+/** The English exports before they were translated. */
+const ENGLISH_HASHES: Record<string, string> = {
+  building: '7fd907fcfd3ecd136726a856545eb06e3e66c191bb5944745c9fc57ca46cdbaa',
+  dxf: '48ff6aef22aec5c601cc3f8419abb9c3980b5aa0197195b922305278467381b9',
+  dxfBuilding: '484657e4393353f5230554b0c04209882078c851dbaecc2f1b2a5b0cb2a2efec',
+  print: 'c840874e1903d528660cb7d58e2e5291232a224d9135a9b67375dd8b583f8b6c',
+  printAll: 'c583f21647a4881370e1acefed4b12eb030105248edd81f003613dc674946656',
+  printHuge: 'ad6df988eed277f2b5c4934c20ab02c73f13f83730a67675e99362589c69c9f0',
+  svg: '53ac16ed8ea53c3d97e0c90f58290d319dcc5abcb12630ad31c07ec6c0edfa4b',
+  svgImperial: 'e5ab319293637141c07765155ad1de5686cf97ccca984b6e20999885337b6154',
+};
