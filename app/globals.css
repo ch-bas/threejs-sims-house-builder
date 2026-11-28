@@ -2502,3 +2502,14 @@ html:has(.pc-mode-panel[data-more-open]) .pc-whats-new--compact {
 .pc-funds-left-short {
   display: none;
 }
+
+/* Japanese (#1050): no small kana, prolonged sound mark or closing
+   punctuation at the start of a line, where the text wraps without spaces. */
+html:lang(ja) {
+  line-break: strict;
+}
+
+/* A short Japanese tab label ("スタイル") stays on one line. */
+html:lang(ja) [role="tab"] {
+  word-break: keep-all;
+}
