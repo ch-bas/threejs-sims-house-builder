@@ -8,6 +8,7 @@ import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
+import { useT } from '../hooks/use-t';
 import { purchaseRefusal } from '../lib/budget';
 import { placedItemVariants } from '../lib/catalog-variants';
 import { CCTV_MODELS, getCctvModel } from '../lib/cctv-models';
@@ -15,6 +16,8 @@ import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, FURNITURE_CATALOG } fro
 import { lockedNote } from '../lib/editor-notices';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { type MessageId } from '../lib/i18n';
+import { itemLabel } from '../lib/i18n/names';
 import { isOpening, isWallMounted } from '../lib/opening-snap';
 import { doorStyle, opensToASide, openingStylePatch, windowStyle } from '../lib/opening-style';
 import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
@@ -22,6 +25,7 @@ import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
+import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
@@ -31,16 +35,16 @@ import type { DoorStyle, FurnitureItem, OpeningStyle, SofaShape, StairsShape, Wi
 type ResizableDimension = 'width' | 'depth' | 'height';
 
 interface DimensionConfig {
-  label: string;
+  label: MessageId;
   key: ResizableDimension;
   min: number;
   max: number;
 }
 
 const DIMENSIONS: readonly DimensionConfig[] = [
-  { label: 'W', key: 'width',  min: 0.1, max: 5 },
-  { label: 'D', key: 'depth',  min: 0.1, max: 5 },
-  { label: 'H', key: 'height', min: 0.1, max: 3 },
+  { label: 'aItem.dimWidth', key: 'width',  min: 0.1, max: 5 },
+  { label: 'aItem.dimDepth', key: 'depth',  min: 0.1, max: 5 },
+  { label: 'aItem.dimHeight', key: 'height', min: 0.1, max: 3 },
 ];
 
 /**
@@ -68,6 +72,7 @@ export interface ItemContextPopoverProps {
 }
 
 export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element {
+  const t = useT();
   const { actions, recentColors, pushColor, layout } = useRoomEditor();
   const refuse = useRefusal();
   const { selectedItem: item } = useSelection();
@@ -154,7 +159,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
       tabIndex={-1}
       className="pc-glass pc-glass--dark pc-item-popover"
       role="dialog"
-      aria-label={`Edit ${item.name}`}
+      aria-label={t('aItem.editItem', { item: itemLabel(item) })}
       data-sheet={expanded ? 'expanded' : 'collapsed'}
       data-focus-companion={underDrawer ? undefined : ''}
       style={{
@@ -210,7 +215,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                 whiteSpace: 'nowrap',
               }}
             >
-              {item.name}
+              {itemLabel(item)}
             </p>
             {sheet && lockedHere ? (
               // On the sheet the note takes this line, so a locked item
@@ -225,7 +230,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               >
                 {(() => {
                   const model = getCctvModel(item.cctvModelId);
-                  return model ? `${model.brand} ${model.model}` : 'Custom camera';
+                  return model ? `${model.brand} ${model.model}` : t('aItem.customCamera');
                 })()}
               </p>
             ) : (
@@ -247,8 +252,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
-          title="Close"
+          aria-label={t('common.close')}
+          title={t('common.close')}
           className="pc-tile"
           style={{
             width: 28,
@@ -354,7 +359,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               onClick={() => props.onToggleCameraBracket(item.id)}
               aria-pressed={item.cameraBracket === true}
               disabled={lockedOff}
-              title={offHint('Locked — unlock to change the mount')}
+              title={offHint(t('aItem.lockedMount'))}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -372,15 +377,15 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               }}
             >
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontSize: 12, fontWeight: 600 }}>Stand-off bracket</span>
+                <span style={{ fontSize: 12, fontWeight: 600 }}>{t('aItem.bracket')}</span>
                 <span style={{ fontSize: 10.5, opacity: 0.85 }}>
                   {item.cameraBracket
-                    ? 'On its arm — pan left/right freely'
-                    : 'Flush mount — Rotate flips in/out only'}
+                    ? t('aItem.bracketOn')
+                    : t('aItem.bracketOff')}
                 </span>
               </span>
               <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.9 }}>
-                {item.cameraBracket ? 'ON' : 'OFF'}
+                {item.cameraBracket ? t('aItem.on') : t('aItem.off')}
               </span>
             </button>
           )}
@@ -390,17 +395,17 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
         <div className="pc-item-actions" style={{ display: 'grid', gridTemplateColumns: `repeat(${sheet ? 6 : 5}, 1fr)`, gap: 4 }}>
           <ActionTile
             icon="rotate"
-            label="Rotate"
+            label={t('aItem.rotate')}
             disabled={lockedOff}
-            title={offHint('Locked — unlock to rotate')}
+            title={offHint(t('aItem.lockedRotate'))}
             onClick={() => props.onRotate(item.id)}
           />
           <ActionTile
             icon="mirror"
-            label="Mirror"
+            label={t('aItem.mirror')}
             active={item.mirrored}
             disabled={lockedOff}
-            title={offHint('Locked — unlock to mirror')}
+            title={offHint(t('aItem.lockedMirror'))}
             onClick={() => {
               // A mirrored barn or pocket door runs its track the other way (#1034).
               const refusal = doorTrackRefusalIn({ ...item, mirrored: !item.mirrored }, layout);
@@ -410,7 +415,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
           />
           <ActionTile
             icon={item.locked ? 'lock' : 'unlock'}
-            label={item.locked ? 'Unlock' : 'Lock'}
+            label={item.locked ? t('aItem.unlock') : t('aItem.lock')}
             active={item.locked}
             disabled={exploring}
             title={exploreHint}
@@ -418,22 +423,22 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
           />
           <ActionTile
             icon="copy"
-            label="Copy"
+            label={t('aItem.copy')}
             disabled={exploring}
             title={exploreHint}
             onClick={() => props.onDuplicate(item.id)}
           />
           <ActionTile
             icon="target"
-            label="Centre"
+            label={t('aItem.centre')}
             disabled={isWallMounted(item.type) || lockedOff}
             title={
               exploring
                 ? notWhileExploring
                 : isWallMounted(item.type)
-                  ? 'Wall-mounted — drag along the wall instead'
+                  ? t('aItem.wallMounted')
                   : item.locked
-                    ? 'Locked — unlock to move'
+                    ? t('aItem.lockedMove')
                     : undefined
             }
             onClick={() => actions.moveItem(item.id, 0, 0)}
@@ -443,7 +448,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
           {sheet && (
             <ActionTile
               icon="demolish"
-              label="Demolish"
+              label={t('aItem.demolish')}
               className="pc-sheet-demolish"
               disabled={exploring}
               title={exploreHint}
@@ -457,7 +462,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             {DIMENSIONS.map((dimension) => (
               <SliderRow
                 key={dimension.key}
-                label={dimension.label}
+                label={t(dimension.label)}
                 min={dimension.min}
                 max={sliderMax(dimension, item)}
                 step={lengthSliderStep(0.1, unit)}
@@ -467,7 +472,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                 labelWidth={14}
                 uppercaseLabel={false}
                 disabled={lockedOff}
-                title={offHint('Locked — unlock to resize')}
+                title={offHint(t('aItem.lockedResize'))}
               />
             ))}
           </div>
@@ -487,7 +492,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             <>
               <StairHeadroomNote item={item} />
               <SegmentedRow
-                label="Stairs"
+                label={t('aItem.stairs')}
                 value={item.stairsShape ?? 'straight'}
                 options={STAIRS_SHAPES}
                 labelWidth={TYPE_LABEL_WIDTH}
@@ -497,12 +502,12 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               />
               {item.stairsShape === 'winder' && (
                 <SliderRow
-                  label="Lead-in"
+                  label={t('aItem.leadIn')}
                   min={0}
                   max={MAX_STAIRS_LEAD_IN}
                   step={1}
                   value={item.stairsLeadIn ?? 0}
-                  format={(v) => `${v} ${v === 1 ? 'step' : 'steps'}`}
+                  format={(v) => t('aItem.steps', { count: v })}
                   onChange={(value) => actions.setStairsShape(item.id, 'winder', value)}
                   labelWidth={TYPE_LABEL_WIDTH}
                   disabled={lockedOff}
@@ -514,40 +519,40 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
 
           {item.type === 'door' && (
             <SegmentedRow
-              label="Type"
+              label={t('aItem.type')}
               compact
               value={doorStyle(item)}
               // A pocket door needs a partition to slide into (#1034).
               options={openingOutsideSide(item, layout) === 0 || doorStyle(item) === 'pocket' ? DOOR_STYLE_OPTIONS : DOOR_STYLE_OPTIONS.filter((option) => option.key !== 'pocket')}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
-              title={offHint('Locked — unlock to change the door')}
+              title={offHint(t('aItem.lockedDoor'))}
               onChange={(style) => changeStyle(style)}
             />
           )}
 
           {item.type === 'window' && (
             <SegmentedRow
-              label="Type"
+              label={t('aItem.type')}
               compact
               value={windowStyle(item)}
               options={WINDOW_STYLE_OPTIONS}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
-              title={offHint('Locked — unlock to change the window')}
+              title={offHint(t('aItem.lockedWindow'))}
               onChange={(style) => changeStyle(style)}
             />
           )}
 
           {opensToASide(item) && (
             <SegmentedRow
-              label="Opens"
+              label={t('aItem.opens')}
               compact
               value={item.swingOut ? 'out' : 'in'}
               options={DOOR_SWING_SIDES}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
-              title={offHint('Locked — unlock to flip the swing')}
+              title={offHint(t('aItem.lockedSwing'))}
               onChange={(side) => {
                 if ((side === 'out') !== (item.swingOut === true)) actions.toggleSwingOut(item.id);
               }}
@@ -556,7 +561,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
 
           {item.type === 'window' && (
             <SliderRow
-              label="Sill"
+              label={t('aItem.sill')}
               min={MIN_SILL_HEIGHT}
               max={MAX_SILL_HEIGHT}
               step={lengthSliderStep(0.05, unit)}
@@ -565,13 +570,13 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               onChange={(value) => actions.setSillHeight(item.id, value)}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
-              title={offHint('Locked — unlock to move the sill')}
+              title={offHint(t('aItem.lockedSill'))}
             />
           )}
 
           {(item.isWiFiAccessPoint || item.isCCTV) && (
             <SliderRow
-              label={item.isWiFiAccessPoint ? 'Signal' : 'Coverage'}
+              label={item.isWiFiAccessPoint ? t('aItem.signal') : t('aItem.coverage')}
               value={item.signalRange ?? (item.isWiFiAccessPoint ? 10 : 8)}
               min={2}
               max={item.isWiFiAccessPoint ? 20 : 15}
@@ -619,7 +624,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             }}
           >
             <Icon name="demolish" size={16} />
-            Demolish
+            {t('aItem.demolish')}
           </button>
         </div>
       </div>
@@ -641,8 +646,9 @@ function SheetHandle({
   expanded: boolean;
   onExpandedChange(next: boolean): void;
 }): JSX.Element {
+  const t = useT();
   const swipe = useRef<{ y: number; handled: boolean } | null>(null);
-  const label = expanded ? 'Show fewer options' : 'Show all options';
+  const label = expanded ? t('aItem.fewerOptions') : t('aItem.allOptions');
   return (
     <button
       type="button"
@@ -728,9 +734,9 @@ interface SofaShapeSegmentedProps {
 }
 
 const SOFA_SHAPES: ReadonlyArray<SegmentOption<SofaShape>> = [
-  { key: 'standard', label: 'Std' },
-  { key: 'L-shape', label: 'L' },
-  { key: 'U-shape', label: 'U' },
+  { key: 'standard', label: 'aItem.sofaStandard' },
+  { key: 'L-shape', label: 'aItem.sofaL' },
+  { key: 'U-shape', label: 'aItem.sofaU' },
 ];
 
 /** Label column of the stairs and window rows: wide enough for "Lead-in" on one line. */
@@ -740,46 +746,47 @@ const TYPE_LABEL_WIDTH = 58;
 const OPENING_BODY_MAX_HEIGHT = 'max(220px, calc(100vh - 480px))';
 
 const STAIRS_SHAPES: ReadonlyArray<SegmentOption<StairsShape>> = [
-  { key: 'straight', label: 'Straight' },
-  { key: 'winder', label: 'Winder' },
+  { key: 'straight', label: 'aItem.stairsStraight' },
+  { key: 'winder', label: 'aItem.stairsWinder' },
 ];
 
 /** Door and window types (#922). */
 const DOOR_STYLE_OPTIONS: ReadonlyArray<SegmentOption<DoorStyle>> = [
-  { key: 'single', label: 'Single' },
-  { key: 'double', label: 'Double' },
-  { key: 'sliding', label: 'Sliding' },
-  { key: 'arch', label: 'Arch' },
+  { key: 'single', label: 'aItem.doorSingle' },
+  { key: 'double', label: 'aItem.doorDouble' },
+  { key: 'sliding', label: 'aItem.doorSliding' },
+  { key: 'arch', label: 'aItem.doorArch' },
   // Catalogue II (#1034)
-  { key: 'french', label: 'French' },
-  { key: 'glazed', label: 'Glazed' },
-  { key: 'barn', label: 'Barn' },
-  { key: 'pocket', label: 'Pocket' },
-  { key: 'bifold', label: 'Bi-fold' },
-  { key: 'garage', label: 'Garage' },
-  { key: 'sidelights', label: 'Front' },
+  { key: 'french', label: 'aItem.doorFrench' },
+  { key: 'glazed', label: 'aItem.doorGlazed' },
+  { key: 'barn', label: 'aItem.doorBarn' },
+  { key: 'pocket', label: 'aItem.doorPocket' },
+  { key: 'bifold', label: 'aItem.doorBifold' },
+  { key: 'garage', label: 'aItem.doorGarage' },
+  { key: 'sidelights', label: 'aItem.doorSidelights' },
 ];
 const WINDOW_STYLE_OPTIONS: ReadonlyArray<SegmentOption<WindowStyle>> = [
-  { key: 'standard', label: 'Panes' },
-  { key: 'tall', label: 'Tall' },
-  { key: 'fixed', label: 'Fixed' },
+  { key: 'standard', label: 'aItem.windowPanes' },
+  { key: 'tall', label: 'aItem.windowTall' },
+  { key: 'fixed', label: 'aItem.windowFixed' },
   // Catalogue II (#1034)
-  { key: 'round', label: 'Round' },
-  { key: 'casement', label: 'Casement' },
-  { key: 'arched', label: 'Arched' },
-  { key: 'strip', label: 'Strip' },
-  { key: 'shuttered', label: 'Shutters' },
+  { key: 'round', label: 'aItem.windowRound' },
+  { key: 'casement', label: 'aItem.windowCasement' },
+  { key: 'arched', label: 'aItem.windowArched' },
+  { key: 'strip', label: 'aItem.windowStrip' },
+  { key: 'shuttered', label: 'aItem.windowShutters' },
 ];
 
 /** Which side of its wall a door opens to (#917): into the room it faces, or out of it. */
 const DOOR_SWING_SIDES: ReadonlyArray<SegmentOption<'in' | 'out'>> = [
-  { key: 'in', label: 'Inward' },
-  { key: 'out', label: 'Outward' },
+  { key: 'in', label: 'aItem.swingIn' },
+  { key: 'out', label: 'aItem.swingOut' },
 ];
 
 function SofaShapeSegmented({ value, onChange, disabled, title }: SofaShapeSegmentedProps): JSX.Element {
+  const t = useT();
   return (
-    <SegmentedRow label="Sofa" value={value} options={SOFA_SHAPES} onChange={onChange} disabled={disabled} title={title} />
+    <SegmentedRow label={t('aItem.sofa')} value={value} options={SOFA_SHAPES} onChange={onChange} disabled={disabled} title={title} />
   );
 }
 
@@ -788,7 +795,7 @@ const COMPACT_ROW_COLUMNS = 3;
 
 interface SegmentOption<T extends string> {
   key: T;
-  label: string;
+  label: MessageId;
 }
 
 interface SegmentedRowProps<T extends string> {
@@ -810,6 +817,7 @@ interface SegmentedRowProps<T extends string> {
 }
 
 function SegmentedRow<T extends string>({ label, value, options, onChange, labelWidth = 48, disabled, title, compact = false }: SegmentedRowProps<T>): JSX.Element {
+  const t = useT();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span
@@ -858,7 +866,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
               textTransform: 'uppercase',
             }}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
       </div>
@@ -878,6 +886,7 @@ interface CameraModelCardProps {
 }
 
 function CameraModelCard({ disabled, modelId, fov, range, onPickModel, onSetFov, onSetRange }: CameraModelCardProps): JSX.Element {
+  const t = useT();
   const notWhileExploring = useNotWhileExploring();
   const hint = disabled ? notWhileExploring : undefined;
   const unit = useLengthUnit();
@@ -906,12 +915,12 @@ function CameraModelCard({ disabled, modelId, fov, range, onPickModel, onSetFov,
             color: 'var(--pc-cyan-glow)',
           }}
         >
-          Choose a real camera
+          {t('aItem.chooseCamera')}
         </span>
       </div>
       <CctvModelRow value={modelId} onChange={onPickModel} disabled={disabled} />
       <SliderRow
-        label="FOV"
+        label={t('aItem.fov')}
         value={fov}
         min={20}
         max={140}
@@ -922,7 +931,7 @@ function CameraModelCard({ disabled, modelId, fov, range, onPickModel, onSetFov,
         title={hint}
       />
       <SliderRow
-        label="Range"
+        label={t('aItem.range')}
         value={range}
         min={2}
         max={100}
@@ -945,6 +954,7 @@ interface CctvModelRowProps {
 }
 
 function CctvModelRow({ value, onChange, disabled }: CctvModelRowProps): JSX.Element {
+  const t = useT();
   const notWhileExploring = useNotWhileExploring();
   const id = useId();
   const unit = useLengthUnit();
@@ -952,8 +962,8 @@ function CctvModelRow({ value, onChange, disabled }: CctvModelRowProps): JSX.Ele
   // The IR range in the unit shown (#725), to the foot; the maker's note stays as written.
   const range = unit === 'imperial' ? formatMetres(selected?.range ?? 0, 0, unit) : `${selected?.range ?? 0} m`;
   const spec = selected
-    ? `${selected.type} · ${selected.resolution} · ${selected.fov}° · ${range} IR${selected.note ? ` · ${selected.note}` : ''}`
-    : 'Custom — tune FOV and range below';
+    ? `${cctvTypeLabel(selected.type)} · ${selected.resolution} · ${selected.fov}° · ${range} IR${selected.note ? ` · ${selected.note}` : ''}`
+    : t('aItem.customSpec');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <label
@@ -967,7 +977,7 @@ function CctvModelRow({ value, onChange, disabled }: CctvModelRowProps): JSX.Ele
           color: 'var(--pc-paper-soft)',
         }}
       >
-        Camera model
+        {t('aItem.cameraModel')}
       </label>
       <select
         id={id}
@@ -987,12 +997,12 @@ function CctvModelRow({ value, onChange, disabled }: CctvModelRowProps): JSX.Ele
           fontSize: 11,
         }}
       >
-        <option value="">Custom</option>
+        <option value="">{t('aItem.custom')}</option>
         {CCTV_TYPES.map((type) => {
           const models = CCTV_MODELS.filter((entry) => entry.type === type);
           if (models.length === 0) return null;
           return (
-            <optgroup key={type} label={type}>
+            <optgroup key={type} label={cctvTypeLabel(type)}>
               {models.map((entry) => (
                 <option key={entry.id} value={entry.id}>
                   {entry.brand} {entry.model}
