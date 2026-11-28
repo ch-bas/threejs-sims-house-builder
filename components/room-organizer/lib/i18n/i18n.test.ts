@@ -63,6 +63,8 @@ describe('translations (#1038)', () => {
     }
     expect(htmlLang('zh')).toBe('zh-Hans');
     expect(htmlLang('de')).toBe('de');
+    expect(htmlLang('fr')).toBe('fr');
+    expect(htmlLang('ja')).toBe('ja');
   });
 
   it('writes Chinese without plurals and with full-width punctuation (#1049)', async () => {
