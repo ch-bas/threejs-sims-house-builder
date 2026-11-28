@@ -108,7 +108,7 @@ export const game: Translation<typeof en> = {
   tipThemesPointer: 'Vorlagen bauen den Raum mit einem Klick neu. In der Bibliothek speicherst du benannte Layouts.',
   tipThemesTouch: 'Über die Panel-Taste erreichst du Vorlagen mit einem Tipp; in der Bibliothek speicherst du benannte Layouts.',
   tipWalkTitle: 'Rundgang',
-  tipWalkBody: 'Wechsle zu ERKUNDEN, um mit WASD durch dein Zuhause zu gehen, mit Umschalt rennst du.',
+  tipWalkBody: 'Wechsle zu ERKUNDEN, um mit {keys} durch dein Zuhause zu gehen, mit Umschalt rennst du.',
   tipMultiTitle: 'Mehrfachauswahl',
   tipMultiBody: 'Strg/⌘-Klick fügt Objekte zur Auswahl hinzu. Entf entfernt sie alle.',
   tipTapTitle: 'Tippen zum Hinzufügen',

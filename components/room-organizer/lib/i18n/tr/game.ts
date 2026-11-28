@@ -105,7 +105,7 @@ export const game: Translation<typeof en> = {
   tipThemesPointer: 'Şablonlar odayı tek tıkla yeniden kurar. Kitaplık, adlandırılmış düzenleri kaydeder.',
   tipThemesTouch: 'Tek dokunuşla uygulanan şablonlar için paneller düğmesini, adlandırılmış düzenleri kaydetmek için Kitaplık’ı açın.',
   tipWalkTitle: 'İçinde Gezinti',
-  tipWalkBody: 'Evinizde WASD ile dolaşmak için KEŞFET’e geçin; koşmak için Shift.',
+  tipWalkBody: 'Evinizde {keys} ile dolaşmak için KEŞFET’e geçin; koşmak için Shift.',
   tipMultiTitle: 'Çoklu seçim',
   tipMultiBody: 'Seçime eşya eklemek için Ctrl/⌘ ile tıklayın. Delete hepsini kaldırır.',
   tipTapTitle: 'Eklemek için dokunun',

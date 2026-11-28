@@ -7,6 +7,7 @@
 import { GRID_SIZE_METERS } from './constants';
 import { formatMetres, getDisplayUnit, type LengthUnit } from './format';
 import { t } from './i18n';
+import { walkKeysName } from './keymap';
 
 /** Portrait phones and small tablets: the HUD docks as a bottom bar. */
 const PHONE_DOCK_QUERY = '(max-width: 768px)';
@@ -66,7 +67,7 @@ const pointerTips = (unit: LengthUnit): ReadonlyArray<readonly [WelcomeTipId, We
   ['move', { title: t('game.tipMoveTitle'), body: t('game.tipMoveBody', { step: formatMetres(1, undefined, unit) }) }],
   ['grid', { title: t('game.tipGridTitle'), body: t('game.tipGridPointer', { grid: formatMetres(GRID_SIZE_METERS, undefined, unit) }) }],
   ['themes', { title: t('game.tipThemesTitle'), body: t('game.tipThemesPointer') }],
-  ['walk', { title: t('game.tipWalkTitle'), body: t('game.tipWalkBody') }],
+  ['walk', { title: t('game.tipWalkTitle'), body: t('game.tipWalkBody', { keys: walkKeysName() }) }],
   ['multi', { title: t('game.tipMultiTitle'), body: t('game.tipMultiBody') }],
 ];
 

@@ -106,7 +106,7 @@ export const game: Translation<typeof en> = {
   tipThemesPointer: '一键模板可重建房间。资料库可保存命名的布局。',
   tipThemesTouch: '打开面板按钮使用一键模板，在资料库中保存命名的布局。',
   tipWalkTitle: '漫游',
-  tipWalkBody: '切换到“探索”，用 WASD 在家中漫游，按住 Shift 可奔跑。',
+  tipWalkBody: '切换到“探索”，用 {keys} 在家中漫游，按住 Shift 可奔跑。',
   tipMultiTitle: '多选',
   tipMultiBody: 'Ctrl/⌘ + 点击可将物品加入选择。Delete 会将它们全部移除。',
   tipTapTitle: '点按添加',
