@@ -18,6 +18,7 @@ import {
 } from '../lib/furniture-scene';
 import { hasCollisions } from '../lib/geometry';
 import { groundsFromSceneKey, groundsSceneKey } from '../lib/grounds';
+import { subscribeLanguage } from '../lib/i18n';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
@@ -66,6 +67,7 @@ import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type 
 import { usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
+import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
 import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
@@ -371,6 +373,8 @@ export function useSceneEffects({
   // rebuild every ring, cone and label sprite (#409).
   const overlaysKey = useMemo(() => signalOverlaysKey(furniturePlan), [furniturePlan]);
   const labelsKey = useMemo(() => itemLabelsKey(activeFloor.items), [activeFloor.items]);
+  // Labels show names in the language shown (#1040): a change rebuilds them.
+  const language = useLanguage();
 
   // Every night light on a rendered storey, bulb in world space (#215). The
   // string is the lamp effect's key, so a non-lamp item edit doesn't touch the
@@ -1429,7 +1433,7 @@ export function useSceneEffects({
     // activeFloor.items is read through labelsKey only (#409); the storey
     // height, which places a hung item's label (#657), through its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, layout.width, layout.height, layout.cutout]);
+  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, language, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, layout.width, layout.height, layout.cutout]);
 
   // Roof (#283). Which storey is active only shows or hides it: the roof is
   // built while it is on screen and kept, hidden, below the top storey, so a
@@ -1652,6 +1656,13 @@ export function useSceneEffects({
   useEffect(() => {
     if (!view.view2D) return undefined;
     return observeSceneOccluders(() => paint2DRef.current?.());
+  }, [view.view2D]);
+
+  // A language change rewrites the plan's own words ("Name this room",
+  // "open below", the room scores): repaint (#1040).
+  useEffect(() => {
+    if (!view.view2D) return undefined;
+    return subscribeLanguage(() => paint2DRef.current?.());
   }, [view.view2D]);
 }
 
