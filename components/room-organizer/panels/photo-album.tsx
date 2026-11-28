@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import { formatAge } from '../lib/format';
 import {
@@ -14,12 +15,13 @@ import {
 } from '../lib/photo-album';
 import { sceneLabel } from '../lib/photo-presets';
 import { downloadBlob } from '../lib/plan-export/download';
+import type { MessageId } from '../lib/i18n';
 import type { FileChannels, FileOutcome } from '../lib/share-delivery';
 
-const STATE_NOTES: Record<Exclude<AlbumState, 'persistent'>, string> = {
-  session: 'This browser won’t store the album: these photos go when the tab closes.',
-  blocked: 'A newer version of this page holds the album in another tab: close the other tabs and reload to see it. Photos kept now go when this tab closes.',
-};
+const STATE_NOTES = {
+  session: 'panelsBView.albumStateSession',
+  blocked: 'panelsBView.albumStateBlocked',
+} as const satisfies Record<Exclude<AlbumState, 'persistent'>, MessageId>;
 
 interface AlbumRowProps {
   photo: AlbumPhoto;
@@ -32,12 +34,13 @@ interface AlbumRowProps {
 }
 
 function AlbumRow({ photo, houseName, now, onDeleting, onShare }: AlbumRowProps): JSX.Element {
+  const t = useT();
   const age = formatAge(Math.max(0, now - photo.takenAt));
   const remove = async () => {
     const yes = await askConfirm({
-      title: 'Delete this photo?',
-      body: `Taken ${age}. A deleted photo can’t be brought back.`,
-      confirmLabel: 'Delete',
+      title: t('panelsBView.deletePhotoTitle'),
+      body: t('panelsBView.deletePhotoBody', { age }),
+      confirmLabel: t('panelsBView.delete'),
       danger: true,
     });
     if (!yes) return;
@@ -65,20 +68,20 @@ function AlbumRow({ photo, houseName, now, onDeleting, onShare }: AlbumRowProps)
         </span>
       </span>
       {onShare && (
-        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-album-share" aria-label={`Share photo taken ${age}`} onClick={onShare}>
-          Share
+        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-album-share" aria-label={t('panelsBView.sharePhotoAria', { age })} onClick={onShare}>
+          {t('panelsBView.share')}
         </button>
       )}
-      <button type="button" className="pc-tile pc-photo-bar-button pc-photo-album-download" aria-label={`Download the album copy of the photo taken ${age}`} onClick={download}>
-        Download
+      <button type="button" className="pc-tile pc-photo-bar-button pc-photo-album-download" aria-label={t('panelsBView.downloadPhotoAria', { age })} onClick={download}>
+        {t('panelsBView.download')}
       </button>
       <button
         type="button"
         className="pc-tile pc-photo-bar-button pc-photo-album-delete"
-        aria-label={`Delete photo taken ${age}`}
+        aria-label={t('panelsBView.deletePhotoAria', { age })}
         onClick={() => void remove()}
       >
-        Delete
+        {t('panelsBView.delete')}
       </button>
     </li>
   );
@@ -103,6 +106,7 @@ export interface PhotoAlbumProps {
  * place, or to the album itself.
  */
 export function PhotoAlbum({ id, photos, state, houseName, onShared, channels: given }: PhotoAlbumProps): JSX.Element {
+  const t = useT();
   const now = Date.now();
   // Asked once: whether the sheet takes an image doesn't change in a session.
   const [channels] = useState<FileChannels>(() => given ?? browserImageChannels());
@@ -130,11 +134,11 @@ export function PhotoAlbum({ id, photos, state, houseName, onShared, channels: g
     (row?.querySelector<HTMLElement>('button') ?? region).focus({ preventScroll: true });
   }, [photos]);
   return (
-    <div ref={regionRef} id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-album" role="region" aria-label="Album">
+    <div ref={regionRef} id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-album" role="region" aria-label={t('panelsBView.album')}>
       {photos === null ? (
-        <p className="pc-photo-album-note">Opening the album…</p>
+        <p className="pc-photo-album-note">{t('panelsBView.albumOpening')}</p>
       ) : photos.length === 0 ? (
-        <p className="pc-photo-album-note">No photos of this house yet. “Save to album” keeps the next one here.</p>
+        <p className="pc-photo-album-note">{t('panelsBView.albumEmpty')}</p>
       ) : (
         <ul className="pc-photo-album-list">
           {photos.map((photo, index) => (
@@ -153,9 +157,9 @@ export function PhotoAlbum({ id, photos, state, houseName, onShared, channels: g
         </ul>
       )}
       {photos !== null && photos.length > 0 && (
-        <p className="pc-photo-album-note">The album keeps a JPEG copy, up to {ALBUM_MAX_EDGE} px. “Take photo” saves the full-size PNG.</p>
+        <p className="pc-photo-album-note">{t('panelsBView.albumCopyNote', { edge: ALBUM_MAX_EDGE })}</p>
       )}
-      {state !== 'persistent' && <p className="pc-photo-album-note">{STATE_NOTES[state]}</p>}
+      {state !== 'persistent' && <p className="pc-photo-album-note">{t(STATE_NOTES[state])}</p>}
     </div>
   );
 }

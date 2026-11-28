@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { usePausableTimeout } from '../hooks/use-pausable-timeout';
+import { useT } from '../hooks/use-t';
 import { noticeActionName, noticeDuration, subscribeNotices, type Notice, type NoticeAction, type NoticeTone } from '../lib/editor-notices';
 import {
   COMPACT_OVERLAY_QUERY,
@@ -121,6 +122,7 @@ function StatusToast({
   notice: Notice;
   onDismiss(id: number): void;
 }): JSX.Element {
+  const t = useT();
   const tone = TONES[notice.tone];
   const duration = noticeDuration(notice);
 
@@ -240,8 +242,8 @@ function StatusToast({
         )}
         <button
           type="button"
-          aria-label="Dismiss"
-          title="Dismiss"
+          aria-label={t('panelsBView.dismiss')}
+          title={t('panelsBView.dismiss')}
           onClick={() => onDismiss(notice.id)}
           style={{
             display: 'inline-flex',
@@ -260,7 +262,7 @@ function StatusToast({
         <input
           ref={copyFieldRef}
           readOnly
-          aria-label="Link to copy"
+          aria-label={t('panelsBView.linkToCopy')}
           value={notice.copyText}
           onFocus={(event) => event.target.select()}
           style={{
