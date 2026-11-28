@@ -90,4 +90,28 @@ export const editor = {
   dormerCasements: 'Casement pair',
   dormerFrench: 'French doors + side lights',
   dormerJuliet: 'French doors + Juliet balcony',
+  // lib/modes.ts: Build Tools tiles and the strip's title
+  toolStructure: 'Openings',
+  toolWalls: 'Walls',
+  toolSeating: 'Seating',
+  toolTables: 'Tables',
+  toolBedroom: 'Bedroom',
+  toolStorage: 'Storage',
+  toolKitchen: 'Kitchen',
+  toolBathroom: 'Bathroom',
+  toolDecor: 'Decor',
+  toolElectronics: 'Tech',
+  toolSecurity: 'Security',
+  toolOutdoor: 'Outdoor',
+  toolPeople: 'People',
+  toolsFurniture: 'Furniture',
+  toolsBuild: 'Build Tools',
+
+  // lib/cctv-models.ts: the camera menu
+  cctvDome: 'Wide-angle dome',
+  cctvBullet: 'Long-range barrel',
+  cctvPtz: 'Pan-tilt-zoom dome',
+  cctvIndoor: 'Compact indoor pod',
+  cctvBattery: 'Wireless spotlight cam',
+  cctvExample: 'e.g. {brand} {model}',
 } as const;

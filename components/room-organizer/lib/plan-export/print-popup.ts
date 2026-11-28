@@ -6,15 +6,23 @@
  */
 
 import { notify } from '../editor-notices';
+import { t } from '../i18n';
+
+/** Which sheet a popup prints (#1040). The English phrases are still taken from callers not yet moved. */
+export type PrintSheet = 'plan' | 'blueprint';
+
+function sheetOf(what: PrintSheet | 'the plan' | 'the blueprint'): PrintSheet {
+  return what === 'blueprint' || what === 'the blueprint' ? 'blueprint' : 'plan';
+}
 
 /**
  * Open an empty popup for a print sheet, or say pop-ups are blocked and
- * return null. `what` names the sheet: "the plan", "the blueprint".
+ * return null. `what` names the sheet: 'plan' or 'blueprint'.
  */
-export function openPrintPopup(what: string): Window | null {
+export function openPrintPopup(what: PrintSheet | 'the plan' | 'the blueprint'): Window | null {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    notify(`Pop-ups are blocked — allow pop-ups for this site to print ${what}.`, 'error');
+    notify(t(sheetOf(what) === 'blueprint' ? 'plan.popupBlockedBlueprint' : 'plan.popupBlockedPlan'), 'error');
     return null;
   }
   // The popup only needs the opener's handle on it, not the reverse (#455).
@@ -56,21 +64,22 @@ export type PrintPopupFill = (printWindow: Window) => void | Promise<void>;
  * (a dropped connection, a redeploy) and a fill that throws each close the
  * popup and say which went wrong.
  */
-export function printInPopup(what: string, load: () => Promise<PrintPopupFill>): void {
-  const printWindow = openPrintPopup(what);
+export function printInPopup(what: PrintSheet | 'the plan' | 'the blueprint', load: () => Promise<PrintPopupFill>): void {
+  const sheet = sheetOf(what);
+  const printWindow = openPrintPopup(sheet);
   if (!printWindow) return;
   void load().then(
     async (fill) => {
       try {
         await fill(printWindow);
       } catch (error) {
-        console.error(`Printing ${what} failed`, error);
-        abandonPrintPopup(printWindow, `Couldn’t print ${what}. Close some tabs and try again.`);
+        console.error(`Printing the ${sheet} failed`, error);
+        abandonPrintPopup(printWindow, t(sheet === 'blueprint' ? 'plan.printFailedBlueprint' : 'plan.printFailedPlan'));
       }
     },
     (error: unknown) => {
-      console.error(`Loading the code to print ${what} failed`, error);
-      abandonPrintPopup(printWindow, `Couldn’t load what printing ${what} needs. Check your connection and try again.`);
+      console.error(`Loading the code to print the ${sheet} failed`, error);
+      abandonPrintPopup(printWindow, t(sheet === 'blueprint' ? 'plan.printLoadFailedBlueprint' : 'plan.printLoadFailedPlan'));
     }
   );
 }

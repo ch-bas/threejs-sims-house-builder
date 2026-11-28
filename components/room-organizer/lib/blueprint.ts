@@ -157,7 +157,7 @@ export function floorArea(layout: EntranceBuilding, floorIndex: number): number 
 export async function openBlueprintPrintWindow(layout: RoomLayout, floor: FloorLayout): Promise<void> {
   // Open the popup first, synchronously inside the click: browsers only
   // allow window.open() during the user gesture, and the decode below yields.
-  const printWindow = openPrintPopup('the blueprint');
+  const printWindow = openPrintPopup('blueprint');
   if (printWindow) await writeBlueprint(printWindow, layout, floor);
 }
 
