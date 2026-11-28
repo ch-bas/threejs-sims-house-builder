@@ -47,7 +47,7 @@ export const panelsBView: Translation<typeof en> = {
   tabBuild: 'Bauen',
   tabBuildHint: 'Etagen, Wände, Dach, Maße',
   tabBuy: 'Kaufen',
-  tabBuyHint: 'Katalog, Sets, platzierte Möbel',
+  tabBuyHint: 'Katalog, Sets, platzierte Objekte',
   tabStyle: 'Stil',
   tabStyleHint: 'Themen, Tageszeit, Oberflächen',
   tabManage: 'Verwalten',
