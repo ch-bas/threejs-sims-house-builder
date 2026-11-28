@@ -2,7 +2,7 @@ import type { Translation } from '../core';
 import type { keys as en } from '../en/keys';
 
 export const keys: Translation<typeof en> = {
-  undo: 'Geri Al',
+  undo: 'Geri al',
   redo: 'Yinele',
   delete: 'Eşyayı veya duvarı sil',
   duplicate: 'Çoğalt',
