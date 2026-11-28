@@ -1,5 +1,5 @@
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET } from './constants';
-import { formatMoney, usesDecimalComma } from './format';
+import { formatMoney, formatNumber, usesDecimalComma } from './format';
 import { t } from './i18n';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem, HardBudget, RoomLayout } from './types';
@@ -179,7 +179,7 @@ export function floorCloneRefusal(
   const refusal = purchaseRefusal(layout, price);
   return refusal === null
     ? null
-    : t('refusals.floorCloneOverBudget', { floor: floorName, amount: `${CURRENCY_SYMBOL}${price.toLocaleString()}`, reason: refusal });
+    : t('refusals.floorCloneOverBudget', { floor: floorName, amount: `${CURRENCY_SYMBOL}${formatNumber(price)}`, reason: refusal });
 }
 
 /** What Demolish pays back for an item: whole currency units. */
@@ -252,8 +252,8 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
       layout: null,
       refusal: t('refusals.templateOverBudget', {
         template: label,
-        price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
-        left: `${CURRENCY_SYMBOL}${Math.max(0, left).toLocaleString()}`,
+        price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+        left: `${CURRENCY_SYMBOL}${formatNumber(Math.max(0, left))}`,
       }),
       writtenOff: 0,
     };
@@ -267,7 +267,7 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
  */
 export function budgetBlockedReason(price: number, remaining: number | null): string | null {
   if (remaining === null || price <= 0 || price <= remaining) return null;
-  return t('refusals.overBudget', { left: `${CURRENCY_SYMBOL}${Math.max(0, remaining).toLocaleString()}` });
+  return t('refusals.overBudget', { left: `${CURRENCY_SYMBOL}${formatNumber(Math.max(0, remaining))}` });
 }
 
 /** A stored write-off the schema accepts. */
