@@ -4,6 +4,7 @@ import type { aCatalogue as en } from '../en/a-catalogue';
 export const aCatalogue: Translation<typeof en> = {
   securityCameras: 'Güvenlik Kameraları',
   catalogue: 'Katalog',
+  catalogueSelection: 'Katalog seçimi',
   all: 'Tümü',
   previous: 'Önceki',
   next: 'Sonraki',

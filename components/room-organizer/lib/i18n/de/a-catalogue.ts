@@ -6,6 +6,7 @@ const count = (p: MessageParams): number => Number(p.count);
 export const aCatalogue: Translation<typeof en> = {
   securityCameras: 'Überwachungskameras',
   catalogue: 'Katalog',
+  catalogueSelection: 'Katalogauswahl',
   all: 'Alle',
   previous: 'Zurück',
   next: 'Weiter',

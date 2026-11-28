@@ -6,6 +6,7 @@ const count = (p: MessageParams): number => Number(p.count);
 export const aCatalogue = {
   securityCameras: 'Security Cameras',
   catalogue: 'Catalogue',
+  catalogueSelection: 'Catalogue Selection',
   all: 'All',
   previous: 'Previous',
   next: 'Next',

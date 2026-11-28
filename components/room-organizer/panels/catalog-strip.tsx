@@ -216,7 +216,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
               paddingLeft: 2,
             }}
           >
-            Catalogue Selection
+            {t('aCatalogue.catalogueSelection')}
           </div>
           <div
             ref={gridRef}
