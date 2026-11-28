@@ -1,5 +1,5 @@
 import { cutoutRect, isInsideBuilding, type FootprintBuilding, type FootprintRect } from './footprint';
-import { isCeilingHung, mountBand, pendantBulbY } from './mount-band';
+import { fitHungDecor, isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
 import { gardenGroundY } from './site';
 import { floorElevation, storeyHeight } from './storeys';
 import type { FloorLayout, InteriorWall, TerrainSpec, Vec2 } from './types';
@@ -50,13 +50,24 @@ const BULB_OFFSETS: Readonly<Record<string, (item: { width: number; depth: numbe
   'arc-floor-lamp': (item) => arcLampShade(item).x,
 };
 
-/** Where a lamp's bulb is in plan: its position, moved along its turned local x by the type's offset. */
-function bulbPlan(item: { type: string; width: number; depth: number; rotation?: number }, position: Vec2): Vec2 {
-  const offset = Object.hasOwn(BULB_OFFSETS, item.type) ? BULB_OFFSETS[item.type]!(item) : 0;
-  if (offset === 0) return position;
+/**
+ * Where a lamp's bulb is in plan: its position, moved along its turned local
+ * x by the type's offset. A mirrored item is drawn with its local x flipped
+ * (scale.x −1), so its offset is too.
+ */
+function bulbPlan(item: { type: string; width: number; depth: number; rotation?: number; mirrored?: boolean }, position: Vec2): Vec2 {
+  const local = Object.hasOwn(BULB_OFFSETS, item.type) ? BULB_OFFSETS[item.type]!(item) : 0;
+  if (local === 0) return position;
+  const offset = item.mirrored ? -local : local;
   // Local +x in world space, as lib/npc-seats turns it.
   const rotation = item.rotation ?? 0;
   return { x: position.x + Math.cos(rotation) * offset, z: position.z - Math.sin(rotation) * offset };
+}
+
+/** Height of a wall-hung lamp's bulb: `bulb` up the piece as `fitHungDecor` hangs it on this storey (#1035). */
+function wallBulbY(item: FloorLayout['items'][number], storey: number, bulb: number): number {
+  const fitted = fitHungDecor(item, storey);
+  return fitted.mount + fitted.height * bulb;
 }
 
 /**
@@ -135,7 +146,9 @@ export function collectLampLights(
       // upper-floor glows sink 0.3 m per storey (#146).
       const bulbY = isCeilingHung(item.type)
         ? ceilingBulbY(item, storey, spec.bulb)
-        : mountBand(item).bottom + item.height * spec.bulb;
+        : isWallHung(item.type)
+          ? wallBulbY(item, storey, spec.bulb)
+          : mountBand(item).bottom + item.height * spec.bulb;
       const standY = (building ? gardenGroundY(item, index, item.position, building) : null) ?? floorY;
       const bulb = bulbPlan(item, item.position);
       return [
