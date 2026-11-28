@@ -14,7 +14,7 @@
  */
 
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
-import { isWallHung } from './mount-band';
+import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorStyle, doorWalkSpan } from './opening-style';
 import { gardenGroundY, hasNeighbours } from './site';
@@ -122,7 +122,8 @@ const RESOLVE_PASSES = 2;
  * Skipped: unplaced items, low-profile items (rugs), wall-plane items
  * (doors, windows, cameras — they live in the wall, and a door is a gap),
  * wall-hung decor (a painting or clock hangs on the wall above the walker's
- * path, #376).
+ * path, #376), except the solid hung pieces (`isSolidHung`, #1033) hanging
+ * lower than a head: those get a box over their mount band.
  * Outdoor items are kept but flagged so the resolver can ignore them while
  * the walker is inside the room.
  */
@@ -136,6 +137,16 @@ export function buildWalkColliders(
   const wallTop = baseY + interiorWallHeight({ height: options.storeyHeight ?? FLOOR_HEIGHT_METERS });
   for (const item of items) {
     if (!item.position) continue;
+    // Catalogue II (#1033): a wall cupboard, hood or boiler hanging lower than a head is bumped into.
+    if (isSolidHung(item.type)) {
+      const band = mountBand(item, options.storeyHeight ?? FLOOR_HEIGHT_METERS);
+      if (band.bottom < WALKER_HEIGHT && band.top > band.bottom) {
+        colliders.push(
+          boxCollider(item.position.x, item.position.z, item.width, item.depth, item.rotation ?? 0, false, baseY + band.bottom, baseY + band.top)
+        );
+      }
+      continue;
+    }
     if (isWallMounted(item.type) || isWallHung(item.type)) continue;
     if (item.height <= LOW_PROFILE_MAX_HEIGHT) continue;
     if (options.stairsAsRamps && item.type === 'stairs') continue;

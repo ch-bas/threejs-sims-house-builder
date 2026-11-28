@@ -23,6 +23,16 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   ...CATALOG_II_KITCHEN_HUNG,
 ]);
 
+// Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
+// and the walkers bump into where they hang lower than a head. Wall decor,
+// the towel rail, the radiator and the mirror cabinet stay walk-through.
+const SOLID_HUNG_TYPES: ReadonlySet<string> = new Set(['wall-cupboard', 'cooker-hood', 'boiler']);
+
+/** Whether a hung item is a solid box someone walking can bump into (#1033). */
+export function isSolidHung(type: string): boolean {
+  return SOLID_HUNG_TYPES.has(type);
+}
+
 /** Whether an item hangs above the floor (on a wall or from the ceiling). */
 export function isWallHung(type: string): boolean {
   return HUNG_TYPES.has(type);
@@ -53,6 +63,8 @@ export const WALL_SHELF_ORNAMENT_RISE = 0.22;
 // wall cupboard 55 cm over a worktop, the mirror cabinet clear of a vanity's
 // taps; the radiator's valves and the boiler's pipes drop below the body.
 export const COOKER_HOOD_MOUNT_Y = 1.55;
+/** The hood's canopy: under a low ceiling the chimney shortens first, then the canopy drops. */
+export const COOKER_HOOD_CANOPY = 0.24;
 export const WALL_CUPBOARD_MOUNT_Y = 1.45;
 export const TOWEL_RAIL_MOUNT_Y = 0.6;
 export const MIRROR_CABINET_MOUNT_Y = 1.2;
@@ -123,11 +135,23 @@ export function fitHungDecor(
   item: Pick<FurnitureItem, 'type' | 'height'>,
   storeyHeight: number = FLOOR_HEIGHT_METERS
 ): FittedDecor {
+  // Catalogue II (#1033): the hood keeps its canopy over the hob and loses
+  // chimney first; only a ceiling too low for the canopy brings it down.
+  if (item.type === 'cooker-hood') return fitCookerHood(item.height, storeyHeight);
   const spec = DECOR_MOUNTS[item.type];
   if (!spec) return { mount: 0, height: item.height };
   const ceiling = storeyHeight - HUNG_CEILING_CLEARANCE;
   const mount = Math.max(spec.below, Math.min(spec.mount, ceiling - item.height - spec.above));
   const height = Math.max(0, Math.min(item.height, ceiling - mount - spec.above));
+  return { mount, height };
+}
+
+/** The cooker hood's fit (#1033): canopy at its mount, chimney up to the ceiling clearance. */
+function fitCookerHood(itemHeight: number, storeyHeight: number): FittedDecor {
+  const ceiling = storeyHeight - HUNG_CEILING_CLEARANCE;
+  const canopy = Math.min(COOKER_HOOD_CANOPY, itemHeight);
+  const mount = Math.max(0, Math.min(COOKER_HOOD_MOUNT_Y, ceiling - canopy));
+  const height = Math.max(0, Math.min(itemHeight, ceiling - mount));
   return { mount, height };
 }
 

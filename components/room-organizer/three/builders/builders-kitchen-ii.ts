@@ -1,4 +1,4 @@
-import { fitHungDecor, BOILER_PIPE_DROP, RADIATOR_VALVE_DROP } from '../../lib/mount-band';
+import { fitHungDecor, BOILER_PIPE_DROP, COOKER_HOOD_CANOPY, RADIATOR_VALVE_DROP } from '../../lib/mount-band';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
 import type * as ThreeNS from 'three';
@@ -135,8 +135,9 @@ export function buildCookerHood(ctx: BuilderContext): ThreeNS.Group {
   const group = new THREE.Group();
   const back = -item.depth / 2 + HUNG_WALL_GAP;
   const depth = item.depth - HUNG_WALL_GAP;
-  const lip = Math.min(0.05, height * 0.2);
-  const canopy = Math.min(0.24, height * 0.35);
+  // The canopy keeps its size; a low ceiling shortens the chimney above it (`fitHungDecor`).
+  const canopy = Math.min(COOKER_HOOD_CANOPY, height);
+  const lip = Math.min(0.05, canopy * 0.2);
   const chimneyWidth = Math.min(0.3, item.width * 0.5);
   const chimneyDepth = Math.min(0.26, depth * 0.6);
   const bodyMat = surfaceMaterial(ctx, baseColor, 'painted');

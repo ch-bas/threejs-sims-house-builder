@@ -19,7 +19,7 @@ import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../form
 import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
-import { planDrawOrder } from '../plan-order';
+import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
@@ -728,6 +728,10 @@ function renderFurniture(
   // Three's rotateY is CCW, so the plan matches the 3D orientation.
   const degrees = -((item.rotation ?? 0) * 180) / Math.PI;
   const transform = `translate(${px(item.position.x)} ${py(item.position.z)}) rotate(${fmt(degrees)})`;
+  // An overhead unit (#1033): a dashed outline with no fill or label, as on the canvas.
+  if (isOverheadUnit(item.type)) {
+    return `<g transform="${transform}"><rect class="furniture overhead" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="none" stroke="${theme.furnitureStroke}" stroke-width="1" stroke-dasharray="6 4"/></g>`;
+  }
   const rect = `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
   // Tiny footprints (cameras, vases) can't carry a legible in-rect label.
   const label =

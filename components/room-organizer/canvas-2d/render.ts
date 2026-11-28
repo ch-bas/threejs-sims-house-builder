@@ -13,7 +13,7 @@ import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatSize, getDi
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
 import { floorBelowUnderlay, type PlanSegment } from '../lib/plan-export/plan-geometry';
-import { planDrawOrder } from '../lib/plan-order';
+import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, offPlanMarkers, PLAN_PADDING_PX, planLegendSpot, regionFitScale, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -1091,7 +1091,9 @@ function drawFurniture(
     // 2D footprint matches the 3D scene's orientation.
     ctx.rotate(-(item.rotation ?? 0));
 
-    if (!opening || collision) {
+    // An overhead unit (#1033) is a dashed outline over what stands under it.
+    const overhead = isOverheadUnit(item.type);
+    if ((!opening && !overhead) || collision) {
       ctx.fillStyle = collision ? 'rgba(255, 0, 0, 0.7)' : item.color;
       ctx.fillRect(-w / 2, -d / 2, w, d);
     }
@@ -1111,7 +1113,9 @@ function drawFurniture(
       ctx.lineWidth = 1;
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
+    if (overhead && !marked) ctx.setLineDash([6, 4]);
     if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
+    ctx.setLineDash([]);
 
     ctx.font = `${Math.min(w, d) * 0.6}px Arial`;
     ctx.fillStyle = '#fff';
@@ -1119,7 +1123,7 @@ function drawFurniture(
     ctx.textBaseline = 'middle';
     // Stairs draw their treads and climb arrow in place of the icon (#290),
     // in world space once the item's rotated frame is restored.
-    if (item.type !== 'stairs' && !opening) ctx.fillText(item.icon, 0, 0);
+    if (item.type !== 'stairs' && !opening && !overhead) ctx.fillText(item.icon, 0, 0);
     ctx.restore();
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 

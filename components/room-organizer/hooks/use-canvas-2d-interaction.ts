@@ -11,7 +11,7 @@ import { GROUND_REFUSAL_MESSAGES, drawnGround, groundFromCorners } from '../lib/
 import { snapMeasurePoint, type MeasureSnap } from '../lib/measure-snap';
 import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
-import { planDrawOrder } from '../lib/plan-order';
+import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -76,6 +76,8 @@ export function hitTest2DItems(
   slop = 0
 ): FurnitureItem | null {
   const ordered = planDrawOrder(items);
+  // An overhead unit (#1033) is drawn see-through: the piece under it takes the click first.
+  let overhead: FurnitureItem | null = null;
   for (let i = ordered.length - 1; i >= 0; i--) {
     const item = ordered[i]!;
     if (!item.position) continue;
@@ -92,9 +94,11 @@ export function hitTest2DItems(
     const margin =
       isWallMounted(item.type) || Math.min(item.width, item.depth) < SMALL_ITEM_MAX_SIDE_M ? slop : 0;
     if (Math.abs(alongWidth) <= item.width / 2 + margin && Math.abs(alongDepth) <= item.depth / 2 + margin) {
-      return item;
+      if (!isOverheadUnit(item.type)) return item;
+      overhead ??= item;
     }
   }
+  if (overhead) return overhead;
   // Nothing's footprint is there: a door's open leaf, drawn out into the room
   // (#576). After every footprint, so it never takes a click from what it
   // swings over.

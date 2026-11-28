@@ -1,15 +1,21 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { hitTest2DItems } from '../hooks/use-canvas-2d-interaction';
 import { iconForItem } from '../plotcraft/icon';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { makeItem } from './__testfixtures__/fixtures';
 import { FURNITURE_CATALOG } from './constants';
 import { contactBlob } from './contact-shadow';
 import { hasCollisions, openingUnderDecor } from './geometry';
-import { HUNG_CEILING_CLEARANCE, isCeilingHung, isWallHung, mountBand } from './mount-band';
+import { COOKER_HOOD_CANOPY, COOKER_HOOD_MOUNT_Y, HUNG_CEILING_CLEARANCE, isCeilingHung, isSolidHung, isWallHung, mountBand } from './mount-band';
 import { findNeedSpots, needOfType } from './npc-needs';
+import { buildNpcNav } from './npc-path';
+import { layoutToDxf } from './plan-export/dxf';
+import { layoutToSvg } from './plan-export/svg';
+import { isOverheadUnit } from './plan-order';
 import { classifyRoom } from './room-score';
-import type { CatalogItem, FurnitureItem } from './types';
+import { buildWalkColliders, resolveWalkerPosition } from './walk-collision';
+import type { CatalogItem, FurnitureItem, RoomLayout } from './types';
 
 // Catalogue II (#1033): kitchen, bathroom and utility.
 const KITCHEN = ['kitchen-island', 'cooker-hood', 'wall-cupboard', 'oven-tower', 'american-fridge', 'corner-counter'];
@@ -178,5 +184,112 @@ describe('what the new pieces are for (#1033)', () => {
       const lamp = makeItem({ id: 'lamp', type: 'lamp', width: 0.3, depth: 0.3, height: 1.5, position: { x: 0, z: 0 } });
       expect(hasCollisions(lamp, [surface, lamp], 4, 4), type).toBe(false);
     }
+  });
+});
+
+describe('the cooker hood under a low ceiling (review #1033)', () => {
+  it.each([3.0, 2.6, 2.4, 2.2, 1.2])('keeps its canopy over the hob and shortens the chimney at %s m', (storey) => {
+    const item = placed('cooker-hood');
+    const band = mountBand(item, storey);
+    const ceiling = storey - HUNG_CEILING_CLEARANCE;
+    expect(band.top).toBeLessThanOrEqual(ceiling + 1e-9);
+    if (ceiling - COOKER_HOOD_MOUNT_Y >= COOKER_HOOD_CANOPY) {
+      expect(band.bottom).toBeCloseTo(COOKER_HOOD_MOUNT_Y, 9);
+      expect(band.top).toBeCloseTo(Math.min(COOKER_HOOD_MOUNT_Y + item.height, ceiling), 9);
+    } else {
+      // Too low for the canopy at its mount: the canopy alone, up against the ceiling.
+      expect(band.top - band.bottom).toBeCloseTo(COOKER_HOOD_CANOPY, 9);
+      expect(band.top).toBeCloseTo(ceiling, 9);
+    }
+    const box = new THREE.Box3().setFromObject(build(item, storey));
+    expect(box.min.y).toBeCloseTo(band.bottom, 2);
+    expect(Math.abs(box.max.y - band.top)).toBeLessThan(0.01);
+    expect(Math.abs(box.max.x)).toBeLessThanOrEqual(item.width / 2 + 1e-6);
+  });
+
+  it('hangs at 1.55 m with a 0.6 m chimney part under a 2.2 m ceiling', () => {
+    expect(mountBand(placed('cooker-hood'), 2.2)).toEqual({ bottom: COOKER_HOOD_MOUNT_Y, top: expect.closeTo(2.15, 9) as number });
+  });
+});
+
+describe('walking into the solid hung pieces (review #1033)', () => {
+  const ROOM = { roomWidth: 10, roomDepth: 10 };
+  const at = (type: string) => placed(type, { position: { x: 0, z: -1.5 }, rotation: 0 });
+
+  it('makes the wall cupboard, cooker hood and boiler solid, and nothing else that hangs', () => {
+    expect(TYPES.filter(isSolidHung)).toEqual(['cooker-hood', 'wall-cupboard', 'boiler']);
+    for (const type of ['painting', 'mirror', 'wall-shelf', 'wall-clock', 'curtains', 'pendant-light', 'ceiling-fan']) expect(isSolidHung(type)).toBe(false);
+  });
+
+  it.each(['wall-cupboard', 'cooker-hood', 'boiler'])('%s: a collider over its mount band, which stops the walker', (type) => {
+    const item = at(type);
+    const band = mountBand(item);
+    const [collider, ...rest] = buildWalkColliders([item], [], ROOM);
+    expect(rest).toHaveLength(0);
+    expect(collider?.bottom).toBeCloseTo(band.bottom, 9);
+    expect(collider?.top).toBeCloseTo(band.top, 9);
+    const end = resolveWalkerPosition({ x: 0, z: 0 }, { x: 0, z: -1.5 }, 0.25, [item], [], ROOM);
+    expect(end.z).toBeGreaterThan(-1.5 + item.depth / 2);
+  });
+
+  it('lifts the collider with the storey floor', () => {
+    const [collider] = buildWalkColliders([at('boiler')], [], { ...ROOM, baseY: 3 });
+    expect(collider?.bottom).toBeCloseTo(3 + mountBand(at('boiler')).bottom, 9);
+  });
+
+  it.each(['towel-rail', 'radiator', 'mirror-cabinet', 'painting', 'mirror', 'curtains'])('%s: still walked past, as before', (type) => {
+    const item = makeItem({ ...(catalog.find((c) => c.type === type) ?? {}), id: type, position: { x: 0, z: -1.5 }, rotation: 0 });
+    expect(buildWalkColliders([item], [], ROOM)).toEqual([]);
+  });
+
+  it('blocks the walkers\' path cells under a wall cupboard, not under a painting', () => {
+    const cellUnder = (items: FurnitureItem[]): number => {
+      const nav = buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 8, roomDepth: 6 })!;
+      const col = Math.floor((0 - nav.x0) / nav.cellW);
+      const row = Math.floor((-1 - nav.z0) / nav.cellD);
+      return nav.walkable[row * nav.cols + col]!;
+    };
+    const cupboard = placed('wall-cupboard', { position: { x: 0, z: -1 } });
+    const painting = makeItem({ id: 'p', type: 'painting', width: 0.8, depth: 0.05, height: 0.6, position: { x: 0, z: -1 } });
+    expect(cellUnder([])).toBe(1);
+    expect(cellUnder([painting])).toBe(1);
+    expect(cellUnder([cupboard])).toBe(0);
+  });
+});
+
+describe('overhead units on the plan (review #1033)', () => {
+  const stove = makeItem({ id: 'stove', type: 'stove', width: 0.7, depth: 0.65, height: 0.9, position: { x: 0, z: -1.675 } });
+  const hood = placed('cooker-hood', { position: { x: 0, z: -1.75 } });
+
+  it('draws the hood, wall cupboard, boiler and mirror cabinet as overhead units, nothing else', () => {
+    expect(TYPES.filter(isOverheadUnit)).toEqual(['cooker-hood', 'wall-cupboard', 'mirror-cabinet', 'boiler']);
+    for (const type of ['painting', 'mirror', 'wall-shelf', 'curtains', 'towel-rail', 'radiator']) expect(isOverheadUnit(type)).toBe(false);
+  });
+
+  it('gives a click to the stove under the hood, and the hood where nothing is under it', () => {
+    expect(hitTest2DItems([stove, hood], 0, -1.7)?.id).toBe('stove');
+    expect(hitTest2DItems([hood, stove], 0, -1.7)?.id).toBe('stove');
+    expect(hitTest2DItems([stove, hood], 0.42, -1.7)?.id).toBe('cooker-hood');
+  });
+
+  it('still gives a click to a painting over a sofa', () => {
+    const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: -1.5 } });
+    const painting = makeItem({ id: 'painting', type: 'painting', width: 0.8, depth: 0.05, height: 0.6, position: { x: 0, z: -1.97 } });
+    expect(hitTest2DItems([sofa, painting], 0, -1.97)?.id).toBe('painting');
+  });
+
+  const layout: RoomLayout = { id: 'h', name: 'Kitchen', width: 4, height: 4, floors: [{ id: 'f', name: 'Ground', floorColor: '#c9a57d', items: [stove, hood] }] };
+
+  it('exports the hood as a dashed outline with no fill in the SVG', () => {
+    const svg = layoutToSvg(layout, layout.floors[0]!);
+    expect(svg).toContain('class="furniture overhead"');
+    expect(svg).toMatch(/class="furniture overhead"[^>]*fill="none"[^>]*stroke-dasharray/);
+    expect((svg.match(/class="furniture"/g) ?? []).length).toBe(1);
+  });
+
+  it('exports the hood as dashed lines in the DXF', () => {
+    const dxf = layoutToDxf(layout, layout.floors[0]!);
+    expect(dxf).toContain('DASHED');
+    expect(dxf).not.toContain('Cooker Hood');
   });
 });

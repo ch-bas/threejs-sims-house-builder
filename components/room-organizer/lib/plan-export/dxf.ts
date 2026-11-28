@@ -38,7 +38,7 @@ import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
 import { doorLeafSpans } from '../opening-style';
-import { planDrawOrder } from '../plan-order';
+import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
@@ -604,6 +604,12 @@ function emitFloor(
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
   for (const item of openings) emitOpening(doc, item, cad);
   for (const item of furniture) {
+    // An overhead unit (#1033): dashed edges and no label, as on the canvas and in the SVG.
+    if (isOverheadUnit(item.type)) {
+      const corners = itemWorldCorners(item).map((corner) => cad(corner.x, corner.z));
+      corners.forEach((corner, i) => doc.line('FURNITURE', corner, corners[(i + 1) % corners.length]!, true));
+      continue;
+    }
     doc.polyline(
       'FURNITURE',
       itemWorldCorners(item).map((corner) => cad(corner.x, corner.z)),
