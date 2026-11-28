@@ -55,7 +55,7 @@ describe('storage messages in German and Turkish (#1040)', () => {
       'Eklenenler: 2 kayıtlı düzen, 1 geri yükleme noktası. Dosyanın 2 bölümü okunamadı ve dışarıda bırakıldı. Burada hiçbir şey değiştirilmedi ya da silinmedi.'
     );
     expect(backupReminderMessage({ lastBackupAt: null } as Parameters<typeof backupReminderMessage>[0], 0, true)).toBe(
-      'Evlerin yalnızca bu tarayıcıda. Tarayıcı verilerini silerse bir yedek dosyası kopyasını saklar. “Ana Ekrana Ekle” evlerinin silinmesini önler.'
+      'Evleriniz yalnızca bu tarayıcıda. Tarayıcı verilerini silerse bir yedek dosyası kopyasını saklar. “Ana Ekrana Ekle” evlerinizin silinmesini önler.'
     );
     expect(TENANT_LABELS.main).toBe('Açık ev');
   });

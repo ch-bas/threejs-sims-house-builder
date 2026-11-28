@@ -37,7 +37,7 @@ describe('editor, game and plan messages in German and Turkish (#1040)', () => {
     await setLanguage('tr');
     expect(describeLayoutChange(house, moved)).toBe('“Sofa” eşyasını taşı');
     expect(removedMessage(['Sofa'])).toBe('“Sofa” kaldırıldı');
-    expect(lockedMessage(2, false)).toBe('Bu 2 eşya kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a bas.');
+    expect(lockedMessage(2, false)).toBe('Bu 2 eşya kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a basın.');
   });
 
   it('names achievements, briefs, goals and first steps in the language shown', async () => {
@@ -52,9 +52,9 @@ describe('editor, game and plan messages in German and Turkish (#1040)', () => {
     expect(FIRST_STEPS[0]!.title).toBe('Zeichne einen Raum');
     expect(firstStepTips('door', false).map((tip) => tip.title)).toEqual(['Aus dem Katalog ziehen', 'Am Raster ausrichten']);
     await setLanguage('tr');
-    expect(first.description).toBe('İlk mobilyanı yerleştirdin.');
-    expect(goalLabel({ kind: 'room', type: 'bedroom', count: 2, minStars: 3 })).toBe('3★ ya da üstü 2 yatak odası');
-    expect(zoneHint()).toBe('Puan alması için her odanın çevresine bir bölge çiz.');
+    expect(first.description).toBe('İlk mobilyanızı yerleştirdiniz.');
+    expect(goalLabel({ kind: 'room', type: 'bedroom', count: 2, minStars: 3 })).toBe('3★ veya üzeri 2 yatak odası');
+    expect(zoneHint()).toBe('Puanlamak için her odanın etrafına bir bölge çizin.');
   });
 
   it('keeps a brief house’s saved name English', async () => {
