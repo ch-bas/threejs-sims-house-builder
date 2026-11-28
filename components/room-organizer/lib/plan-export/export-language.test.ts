@@ -95,7 +95,7 @@ describe('exports and the language (#1047)', () => {
     expect(de.print).toContain('<title>Test house — Ground floor — Grundriss</title>');
     expect(de.printAll).toContain('Ground floor (1 von 2)');
     expect(de.printAll).toContain('6 Objekte (1 außerhalb der Wände weggelassen)');
-    expect(de.printHuge).toBe('Nicht maßstäblich — größer als A4 bei 1:1000, verkleinert');
+    expect(de.printHuge).toBe('Nicht maßstäblich – größer als A4 bei 1:1000, passend verkleinert');
     await setLanguage('tr');
     const tr = outputs();
     expect(tr.svg).toContain('>Eşya listesi</text>');
