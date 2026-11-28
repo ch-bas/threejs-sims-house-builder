@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { addPolicy, scriptSource, siteOrigin, workerSource } from '../scripts/add-csp.mjs';
+import { addPolicy, countOrigin, scriptSource, siteOrigin, workerSource } from '../scripts/add-csp.mjs';
 
 // The post-build step that writes the Content-Security-Policy meta (#445).
 
@@ -138,5 +138,32 @@ describe('script sources on a basePath build', () => {
     expect(siteOrigin({ GITHUB_REPOSITORY_OWNER: 'Some-Fork' }, homepage)).toBe('https://some-fork.github.io');
     expect(siteOrigin({}, homepage)).toBe('https://ch-bas.github.io');
     expect(siteOrigin({}, undefined)).toBeNull();
+  });
+});
+
+// #1037: the anonymous visit count's beacons, only when the build has a site code.
+describe('the visit count origin', () => {
+  it('adds exactly the site code origin to connect-src, and nothing else', () => {
+    const counter = countOrigin({ NEXT_PUBLIC_GOATCOUNTER: 'housebuilder' });
+    expect(counter).toBe('https://housebuilder.goatcounter.com');
+    const html = addPolicy(page(''), 'index.html', null, counter).html;
+    expect(directive(html, 'connect-src')).toBe("connect-src 'self' https://housebuilder.goatcounter.com");
+    const without = policyOf(addPolicy(page(''), 'index.html').html);
+    // Only connect-src changes.
+    expect(policyOf(html).replace(' https://housebuilder.goatcounter.com', '')).toBe(without);
+  });
+
+  it('adds nothing without a site code', () => {
+    expect(countOrigin({})).toBeNull();
+    expect(countOrigin({ NEXT_PUBLIC_GOATCOUNTER: '' })).toBeNull();
+    expect(countOrigin({ NEXT_PUBLIC_GOATCOUNTER: '  ' })).toBeNull();
+    expect(directive(addPolicy(page(''), 'index.html', null, null).html, 'connect-src')).toBe("connect-src 'self'");
+  });
+
+  it('normalises the code and refuses one that is not a DNS label', () => {
+    expect(countOrigin({ NEXT_PUBLIC_GOATCOUNTER: ' HouseBuilder ' })).toBe('https://housebuilder.goatcounter.com');
+    for (const bad of ['house.builder', 'evil.com/x', '-x', 'a b', 'x;script-src *']) {
+      expect(() => countOrigin({ NEXT_PUBLIC_GOATCOUNTER: bad })).toThrow(/site code/);
+    }
   });
 });

@@ -22,6 +22,11 @@
 // (local `npm run build`) keeps 'self'. A page that served this build from
 // another origin would load no scripts: test a Pages build at its real URL.
 //
+// The anonymous visit count (#1037): when the build has a GoatCounter site
+// code (NEXT_PUBLIC_GOATCOUNTER), connect-src gains exactly that site's
+// origin, where the app sends its beacons; without one, nothing is added.
+// The variable must be set when this runs, also on a re-run.
+//
 // Re-running is safe: a policy the script added before is replaced.
 //
 // What a meta policy cannot do: `frame-ancestors`, `report-uri` and
@@ -36,7 +41,7 @@ import { pathToFileURL } from 'node:url';
  * The policy for one page, given the hash sources of its inline scripts and
  * the source that allows its script files ('self' unless narrowed).
  */
-export function policy(scriptHashes, scriptSource = "'self'") {
+export function policy(scriptHashes, scriptSource = "'self'", countSource = null) {
   return [
     "default-src 'self'",
     `script-src ${scriptSource} ${scriptHashes.join(' ')}`.trimEnd(),
@@ -53,12 +58,27 @@ export function policy(scriptHashes, scriptSource = "'self'") {
     // governs.
     "img-src 'self' data:",
     "font-src 'self'",
-    // The people GLB, fetched by GLTFLoader.
-    "connect-src 'self'",
+    // The people GLB, fetched by GLTFLoader, and the visit count's beacons
+    // when the build has a site code.
+    `connect-src 'self'${countSource ? ` ${countSource}` : ''}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'none'",
   ].join('; ');
+}
+
+/** A GoatCounter site code: one DNS label (lib/visit-count.ts reads it the same way). */
+const SITE_CODE_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The visit count's origin for this build, or null when it has no site
+ * code. Throws on a code that isn't one DNS label: the app would ignore it.
+ */
+export function countOrigin(env) {
+  const code = (env.NEXT_PUBLIC_GOATCOUNTER ?? '').trim().toLowerCase();
+  if (!code) return null;
+  if (!SITE_CODE_RE.test(code)) throw new Error(`NEXT_PUBLIC_GOATCOUNTER is not a GoatCounter site code: ${JSON.stringify(code)}`);
+  return `https://${code}.goatcounter.com`;
 }
 
 /** The worker source for a page whose script files come from `scriptSource`. */
@@ -118,7 +138,7 @@ function sha256Source(text) {
  * ahead of the charset, or a script file the policy would block. Returns
  * the new HTML, the number of hashes and the script-file source.
  */
-export function addPolicy(html, file, origin = null) {
+export function addPolicy(html, file, origin = null, counter = null) {
   const page = html.replace(CSP_META_RE, '');
   const source = scriptSource(page, origin, file);
   const hashes = [];
@@ -135,7 +155,7 @@ export function addPolicy(html, file, origin = null) {
   const handler = (markup.match(TAG_RE) ?? []).find((tag) => HANDLER_RE.test(tag));
   if (handler) throw new Error(`${file}: inline event handler blocked by the CSP: ${handler.slice(0, 120)}`);
 
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy(hashes, source)}"/>`;
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${policy(hashes, source, counter)}"/>`;
   // Right after the charset (which must stay in the first 1024 bytes) and
   // ahead of every script: a meta policy only governs what follows it.
   const charset = /<meta charset="[^"]*"\s*\/?>/i.exec(page);
@@ -154,8 +174,10 @@ async function main() {
   if (files.length === 0) throw new Error(`No HTML files under ${outDir}; run next build first.`);
   const { homepage } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
   const origin = siteOrigin(process.env, homepage);
+  const counter = countOrigin(process.env);
+  if (counter) process.stdout.write(`CSP: visit count to ${counter}\n`);
   for (const file of files) {
-    const { html, hashes, source } = addPolicy(await readFile(file, 'utf8'), path.relative(outDir, file), origin);
+    const { html, hashes, source } = addPolicy(await readFile(file, 'utf8'), path.relative(outDir, file), origin, counter);
     await writeFile(file, html);
     process.stdout.write(
       `CSP: ${path.relative(process.cwd(), file)} (scripts from ${source}, ${hashes} inline script hash${hashes === 1 ? '' : 'es'})\n`,
