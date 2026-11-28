@@ -32,6 +32,25 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   bed: { fraction: 0.62 },
   // builders-bathroom.ts: a 0.07 h seat ring at 0.5 h.
   toilet: { fraction: 0.535 },
+  // Catalogue II (#1031), three/builders/builders-seating-ii.ts:
+  // the padded seat's top at 0.48 h.
+  'office-chair': { fraction: 0.48 },
+  // the seat cushion's top at 0.44 h.
+  'rocking-chair': { fraction: 0.44 },
+  // the seat cushion, its top at 0.6 h plus 2 cm, gives under the sitter.
+  recliner: { fraction: 0.6 },
+  // two seat cushions on the base, their top at 0.58 h.
+  loveseat: { fraction: 0.58 },
+  // the seat cushions' top, 0.8 h.
+  'corner-sofa': { fraction: 0.8 },
+  // the mattress top at 0.6 h.
+  'chaise-longue': { fraction: 0.6 },
+  // the padded top is the item's top.
+  ottoman: { fraction: 1 },
+  // the seat pressed into the front, about 0.6 h where the hips land.
+  'bean-bag': { fraction: 0.6 },
+  // the plank top is the item's top.
+  'dining-bench': { fraction: 1 },
 };
 
 /** The type's sitting surface; undefined for anything else, a prototype key such as "constructor" included. */

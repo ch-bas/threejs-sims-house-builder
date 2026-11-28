@@ -216,6 +216,47 @@ export const FURNITURE_CATALOG = [
   { type: 'door', category: 'structure', name: 'Archway', width: 1.2, depth: 0.12, height: 2.2, color: '#EFE8DA', icon: '🚪', price: 180, openingStyle: 'arch' },
   { type: 'window', category: 'structure', name: 'Tall Window', width: 0.8, depth: 0.12, height: 2.0, color: '#90CAF9', icon: '🪟', price: 360, sillHeight: 0.3, openingStyle: 'tall' },
   { type: 'window', category: 'structure', name: 'Picture Window', width: 1.8, depth: 0.12, height: 1.4, color: '#90CAF9', icon: '🪟', price: 420, openingStyle: 'fixed' },
+
+  // Catalogue II (#1031): seating
+  {
+    type: 'office-chair', category: 'seating', name: 'Office Chair', width: 0.65, depth: 0.65, height: 1.05, color: '#37474F', icon: '🪑', price: 180,
+    variants: [{ name: 'Charcoal', color: '#37474F' }, { name: 'Navy', color: '#2C3E66' }, { name: 'Red', color: '#A83232' }],
+  },
+  { type: 'rocking-chair', category: 'seating', name: 'Rocking Chair', width: 0.65, depth: 0.9, height: 1.05, color: '#8D6E63', icon: '🪑', price: 240 },
+  {
+    type: 'recliner', category: 'seating', name: 'Recliner', width: 0.95, depth: 1.0, height: 1.0, color: '#5D4037', icon: '💺', price: 590,
+    variants: [{ name: 'Chestnut', color: '#5D4037' }, { name: 'Black', color: '#2B2B2B' }, { name: 'Cream', color: '#D8CBB5' }],
+  },
+  {
+    type: 'loveseat', category: 'seating', name: 'Loveseat', width: 1.5, depth: 0.88, height: 0.8, color: '#7B8FA1', icon: '🛋️', price: 480,
+    variants: [{ name: 'Dusk blue', color: '#7B8FA1' }, { name: 'Oatmeal', color: '#CBBBA0' }, { name: 'Teal', color: '#2F6F73' }],
+  },
+  {
+    type: 'corner-sofa', category: 'seating', name: 'Corner Sofa', width: 2.6, depth: 1.7, height: 0.8, color: '#4A5568', icon: '🛋️', price: 1150,
+    variants: [{ name: 'Slate', color: '#4A5568' }, { name: 'Sand', color: '#C8B49A' }, { name: 'Forest', color: '#2E5E4E' }],
+  },
+  { type: 'chaise-longue', category: 'seating', name: 'Chaise Longue', width: 1.7, depth: 0.75, height: 0.8, color: '#B0846A', icon: '🛋️', price: 540 },
+  { type: 'ottoman', category: 'seating', name: 'Ottoman', width: 0.6, depth: 0.6, height: 0.42, color: '#8D6E63', icon: '🟫', price: 120 },
+  {
+    type: 'bean-bag', category: 'seating', name: 'Bean Bag', width: 0.85, depth: 0.85, height: 0.7, color: '#D9534F', icon: '🪑', price: 90,
+    variants: [{ name: 'Tomato', color: '#D9534F' }, { name: 'Mustard', color: '#D4A72C' }, { name: 'Grey', color: '#8A8F98' }],
+  },
+  { type: 'high-chair', category: 'seating', name: 'High Chair', width: 0.55, depth: 0.6, height: 1.0, color: '#E8DCC8', icon: '🪑', price: 110 },
+  { type: 'dining-bench', category: 'seating', name: 'Dining Bench', width: 1.6, depth: 0.36, height: 0.46, color: '#6D4C41', icon: '🪵', price: 170 },
+
+  // Catalogue II (#1031): tables
+  { type: 'round-dining-table', category: 'tables', name: 'Round Dining Table', width: 1.2, depth: 1.2, height: 0.75, color: '#A0522D', icon: '🟤', price: 380 },
+  {
+    type: 'bistro-table', category: 'tables', name: 'Bistro Table', width: 0.7, depth: 0.7, height: 0.74, color: '#ECE7DF', icon: '🟤', price: 140,
+    variants: [{ name: 'Cream', color: '#ECE7DF' }, { name: 'Sage', color: '#9DB39A' }, { name: 'Black', color: '#2E2E2E' }],
+  },
+  { type: 'console-table', category: 'tables', name: 'Console Table', width: 1.2, depth: 0.35, height: 0.8, color: '#6D4C41', icon: '🟫', price: 230 },
+  {
+    type: 'farmhouse-table', category: 'tables', name: 'Farmhouse Table', width: 2.4, depth: 1.0, height: 0.76, color: '#A47551', icon: '🟫', price: 780,
+    variants: [{ name: 'Oak', color: '#A47551' }, { name: 'Walnut', color: '#5D4037' }, { name: 'Grey wash', color: '#9E9A92' }],
+  },
+  { type: 'glass-coffee-table', category: 'tables', name: 'Glass Coffee Table', width: 1.1, depth: 0.6, height: 0.4, color: '#B0BEC5', icon: '🟦', price: 260 },
+  { type: 'bar-table', category: 'tables', name: 'Bar Table', width: 0.7, depth: 0.7, height: 1.05, color: '#5D4037', icon: '🟫', price: 190 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

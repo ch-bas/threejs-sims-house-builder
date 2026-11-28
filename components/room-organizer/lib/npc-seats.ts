@@ -41,7 +41,11 @@ export interface NpcSeat {
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
-const NPC_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed']);
+const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed',
+  // Catalogue II (#1031). Not the corner sofa (no single front, like the L-shaped sofa) nor the high chair (a child's).
+  'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
+]);
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -57,16 +61,34 @@ export const DOUBLE_BED_WIDTH = 1.35;
  * Chairs that stand pushed in at a desk or a table: when their front isn't
  * free floor, the walker comes in from the side, or else from behind (#904).
  */
-const PULLED_IN_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+const PULLED_IN_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031): the desk chair, and a short dining bench (one slot).
+  'office-chair', 'dining-bench',
+]);
 /**
  * Where a sitter's feet stand in front of its hips: three/people-model's
  * SIT_HIP_BACK (0.23 m) at the tallest walker. The walk into a seat ends there.
  */
 const SIT_FEET_FORWARD = 0.24;
+/**
+ * Catalogue II (#1031): backless benches pulled in at a table with a slot
+ * per sitter. When a slot's front isn't free floor, the walker steps over
+ * from behind, or comes in from the open end for an end slot.
+ */
+const PULLED_IN_BENCH_TYPES: ReadonlySet<string> = new Set(['dining-bench']);
 /** Chairs a meal is eaten in, pulled up to one of `MEAL_TABLE_TYPES` (#904). */
-export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031)
+  'dining-bench',
+]);
 /** Tables a meal is eaten at (#904). */
-const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set(['dining-table', 'table']);
+const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set([
+  'dining-table', 'table',
+  // Catalogue II (#1031)
+  'round-dining-table', 'farmhouse-table', 'bistro-table',
+]);
 /** A chair is at a table when the point this far in front of its hips (m) is over the table top. */
 const MEAL_REACH = 0.6;
 /** The walk from a side or rear approach to the feet keeps this clear of everything else (m). */
@@ -122,12 +144,15 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
       let approachX = cx + fx * approach;
       let approachZ = cz + fz * approach;
       let mealOnly = false;
-      if (ground && slots === 1 && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
+      const benchSlot = slots > 1 && PULLED_IN_BENCH_TYPES.has(item.type);
+      if (ground && (slots === 1 || benchSlot) && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
         const side = item.width / 2 + APPROACH_GAP;
         const feetX = cx + fx * (forward + SIT_FEET_FORWARD);
         const feetZ = cz + fz * (forward + SIT_FEET_FORWARD);
         // Right, left, then behind: the first a walker can stand on and walk in from.
-        const candidates = [cx + wx * side, cz + wz * side, cx - wx * side, cz - wz * side, cx - fx * approach, cz - fz * approach];
+        const candidates = benchSlot
+          ? benchWaysIn(item, slot, slots, { cx, cz, fx, fz, wx, wz, approach, side })
+          : [cx + wx * side, cz + wz * side, cx - wx * side, cz - wz * side, cx - fx * approach, cz - fz * approach];
         const wayIn = (table: FurnitureItem | null): boolean => {
           for (let i = 0; i < candidates.length; i += 2) {
             const x = candidates[i]!;
@@ -161,6 +186,25 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     }
   }
   return seats;
+}
+
+/**
+ * A bench slot's ways in, as x, z pairs (#1031): from behind it, then for
+ * an end slot from that open end, level with the slot.
+ */
+function benchWaysIn(
+  item: FurnitureItem,
+  slot: number,
+  slots: number,
+  at: { cx: number; cz: number; fx: number; fz: number; wx: number; wz: number; approach: number; side: number }
+): number[] {
+  const { cx, cz, fx, fz, wx, wz, approach, side } = at;
+  const x0 = item.position!.x;
+  const z0 = item.position!.z;
+  const ways = [cx - fx * approach, cz - fz * approach];
+  if (slot === 0) ways.push(x0 - wx * side, z0 - wz * side);
+  if (slot === slots - 1) ways.push(x0 + wx * side, z0 + wz * side);
+  return ways;
 }
 
 /**

@@ -18,6 +18,12 @@ import {
   buildHedge, buildFlowerBed, buildTulips, buildSunflower, buildRoseBush,
 } from './builders/builders-plants';
 import { buildChair, buildArmchair, buildBench, buildSofa, buildBarStool } from './builders/builders-seating';
+// Catalogue II (#1031)
+import {
+  buildOfficeChair, buildRockingChair, buildRecliner, buildLoveseat, buildCornerSofa, buildChaiseLongue,
+  buildOttoman, buildBeanBag, buildHighChair, buildDiningBench, buildRoundDiningTable, buildBistroTable,
+  buildConsoleTable, buildFarmhouseTable, buildGlassCoffeeTable, buildBarTable,
+} from './builders/builders-seating-ii';
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
 import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
@@ -97,6 +103,23 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   stairs: buildStairs,
   door: buildDoor,
   window: buildWindow,
+  // Catalogue II (#1031)
+  'office-chair': buildOfficeChair,
+  'rocking-chair': buildRockingChair,
+  recliner: buildRecliner,
+  loveseat: buildLoveseat,
+  'corner-sofa': buildCornerSofa,
+  'chaise-longue': buildChaiseLongue,
+  ottoman: buildOttoman,
+  'bean-bag': buildBeanBag,
+  'high-chair': buildHighChair,
+  'dining-bench': buildDiningBench,
+  'round-dining-table': buildRoundDiningTable,
+  'bistro-table': buildBistroTable,
+  'console-table': buildConsoleTable,
+  'farmhouse-table': buildFarmhouseTable,
+  'glass-coffee-table': buildGlassCoffeeTable,
+  'bar-table': buildBarTable,
 };
 
 /**

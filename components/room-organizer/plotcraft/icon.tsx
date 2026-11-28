@@ -757,6 +757,12 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   person: 'person', pet: 'live',
   // structure
   door: 'door', window: 'window', stairs: 'stairs',
+  // Catalogue II (#1031)
+  'office-chair': 'chair', 'rocking-chair': 'chair', recliner: 'armchair', loveseat: 'sofa',
+  'corner-sofa': 'sofa', 'chaise-longue': 'sofa', ottoman: 'stool', 'bean-bag': 'armchair',
+  'high-chair': 'chair', 'dining-bench': 'bench',
+  'round-dining-table': 'table', 'bistro-table': 'table', 'console-table': 'table',
+  'farmhouse-table': 'table', 'glass-coffee-table': 'table', 'bar-table': 'table',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {
