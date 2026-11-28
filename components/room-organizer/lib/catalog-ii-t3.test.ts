@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { hitTest2DItems } from '../hooks/use-canvas-2d-interaction';
+import { hitTest2DItems, stackPartnerAt } from '../hooks/use-canvas-2d-interaction';
 import { iconForItem } from '../plotcraft/icon';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { makeItem } from './__testfixtures__/fixtures';
@@ -270,6 +270,21 @@ describe('overhead units on the plan (review #1033)', () => {
     expect(hitTest2DItems([stove, hood], 0, -1.7)?.id).toBe('stove');
     expect(hitTest2DItems([hood, stove], 0, -1.7)?.id).toBe('stove');
     expect(hitTest2DItems([stove, hood], 0.42, -1.7)?.id).toBe('cooker-hood');
+  });
+
+  it('gives the press to the hood itself while the hood is selected, so it drags', () => {
+    expect(hitTest2DItems([stove, hood], 0, -1.7, 0, 'cooker-hood')?.id).toBe('cooker-hood');
+    expect(hitTest2DItems([stove, hood], 0, -1.7, 0, 'stove')?.id).toBe('stove');
+  });
+
+  it('pairs the hood and the stove under it for the tap that switches between them', () => {
+    expect(stackPartnerAt([stove, hood], stove, 0, -1.7)?.id).toBe('cooker-hood');
+    expect(stackPartnerAt([stove, hood], hood, 0, -1.7)?.id).toBe('stove');
+    expect(stackPartnerAt([stove, hood], hood, 0.42, -1.7)).toBeNull();
+    const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: -1.5 } });
+    const painting = makeItem({ id: 'painting', type: 'painting', width: 0.8, depth: 0.05, height: 0.6, position: { x: 0, z: -1.97 } });
+    expect(stackPartnerAt([sofa, painting], sofa, 0, -1.97)).toBeNull();
+    expect(stackPartnerAt([sofa, painting], painting, 0, -1.97)).toBeNull();
   });
 
   it('still gives a click to a painting over a sofa', () => {
