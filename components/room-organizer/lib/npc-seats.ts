@@ -82,8 +82,12 @@ export function isNpcSeatType(type: string): boolean {
   'sun-lounger', 'hammock',
 ]);
 
-/** Catalogue II (#1035): seats that take this many people however wide they are. */
-const SEAT_PLACES: Readonly<Record<string, number>> = { hammock: 1, 'sun-lounger': 1 };
+/**
+ * Catalogue II (#1035): seats with this many slots however wide they are,
+ * centred along the width: one sits in the middle of a hammock's sag, not
+ * at its ends, and one lies on a sun lounger.
+ */
+const SEAT_SLOTS: Readonly<Record<string, number>> = { hammock: 1, 'sun-lounger': 1 };
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -170,12 +174,13 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const fz = Math.cos(rotation);
     const wx = Math.cos(rotation);
     const wz = -Math.sin(rotation);
-    const slots = Math.max(1, Math.floor(item.width / SLOT_WIDTH));
+    const slots = Object.hasOwn(SEAT_SLOTS, item.type) ? SEAT_SLOTS[item.type]! : Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
     const places = isBedType(item.type) ? bedPlaces(item) : slots;
     const places = Object.hasOwn(SEAT_PLACES, item.type)
       ? SEAT_PLACES[item.type]!
       : item.type === 'bed' ? (item.width >= DOUBLE_BED_WIDTH ? 2 : 1) : slots;
+    const places = item.type === 'bed' ? (item.width >= DOUBLE_BED_WIDTH ? 2 : 1) : slots;
     for (let slot = 0; slot < slots; slot++) {
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
