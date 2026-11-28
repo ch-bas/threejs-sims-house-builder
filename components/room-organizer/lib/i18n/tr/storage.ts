@@ -84,7 +84,7 @@ export const storage: Translation<typeof en> = {
     return `Bu evde düzenleyicinin bir katta tuttuğundan fazlası vardı, bu yüzden şunlar dışarıda bırakıldı: ${what}.`;
   },
   trimmedPorchDoors: (p) =>
-    n(p) === 1 ? 'Giriş girintisindeki ikinci kapı dışarıda bırakıldı.' : `Giriş girintisindeki ${n(p)} fazla kapı dışarıda bırakıldı.`,
+    n(p) === 1 ? 'Giriş sahanlığındaki ikinci kapı dışarıda bırakıldı.' : `Giriş sahanlığındaki ${n(p)} fazla kapı dışarıda bırakıldı.`,
   trimmedWalls: (p) =>
     n(p) === 1
       ? 'Uzunluğu olmayan bir duvar ya da girişin ikinci arka duvarı dışarıda bırakıldı.'

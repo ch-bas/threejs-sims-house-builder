@@ -5,6 +5,8 @@ export const notices = {
   // hooks/use-import-export.ts
   screenshotFailed: 'Could not export the screenshot — the image failed to encode.',
   glbFailed: 'GLB export failed.',
+  shareFileButton: 'Share file',
+  downloadFileButton: 'Download file',
   shareFileName: 'Share the house as a file',
   downloadFileName: 'Download the house as a file',
   houseFileSent: 'House file sent.',

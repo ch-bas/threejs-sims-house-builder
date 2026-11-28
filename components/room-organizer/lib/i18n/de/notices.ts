@@ -5,6 +5,8 @@ export const notices: Translation<typeof en> = {
   // hooks/use-import-export.ts
   screenshotFailed: 'Der Screenshot konnte nicht exportiert werden – das Bild ließ sich nicht kodieren.',
   glbFailed: 'GLB-Export fehlgeschlagen.',
+  shareFileButton: 'Datei teilen',
+  downloadFileButton: 'Datei herunterladen',
   shareFileName: 'Das Haus als Datei teilen',
   downloadFileName: 'Das Haus als Datei herunterladen',
   houseFileSent: 'Hausdatei gesendet.',

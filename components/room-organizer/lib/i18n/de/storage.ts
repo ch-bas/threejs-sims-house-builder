@@ -93,11 +93,11 @@ export const storage: Translation<typeof en> = {
     return `Dieses Haus hatte mehr, als der Editor auf einem Stockwerk behält, deshalb ${items + walls + zones === 1 ? 'wurde' : 'wurden'} ${what} ausgelassen.`;
   },
   trimmedPorchDoors: (p) =>
-    n(p) === 1 ? 'Eine zweite Tür der Eingangsnische wurde ausgelassen.' : `${n(p)} zusätzliche Türen der Eingangsnische wurden ausgelassen.`,
+    n(p) === 1 ? 'Eine zweite Tür des Eingangsbereichs wurde ausgelassen.' : `${n(p)} zusätzliche Türen des Eingangsbereichs wurden ausgelassen.`,
   trimmedWalls: (p) =>
     n(p) === 1
-      ? 'Eine Wand ohne Länge oder eine zweite Rückwand der Eingangsnische wurde ausgelassen.'
-      : `${n(p)} Wände ohne Länge oder Wiederholungen der Rückwand der Eingangsnische wurden ausgelassen.`,
+      ? 'Eine Wand ohne Länge oder eine zweite Rückwand des Eingangsbereichs wurde ausgelassen.'
+      : `${n(p)} Wände ohne Länge oder Wiederholungen der Rückwand des Eingangsbereichs wurden ausgelassen.`,
   trimmedOriginalKept: 'Das Original liegt unter Verwalten → Gespeicherte Layouts → Verlauf.',
   keptVersionEvicted: 'Eine behaltene Version, „{label}“, wurde entfernt, damit dein Haus gespeichert werden konnte.',
   keptVersionsUnreadableEvicted: 'Unlesbare behaltene Versionen wurden entfernt, damit dein Haus gespeichert werden konnte.',

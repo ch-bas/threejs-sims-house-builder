@@ -5,6 +5,8 @@ export const notices: Translation<typeof en> = {
   // hooks/use-import-export.ts
   screenshotFailed: 'Ekran görüntüsü dışa aktarılamadı — görüntü kodlanamadı.',
   glbFailed: 'GLB dışa aktarma başarısız oldu.',
+  shareFileButton: 'Dosyayı paylaş',
+  downloadFileButton: 'Dosyayı indir',
   shareFileName: 'Evi dosya olarak paylaş',
   downloadFileName: 'Evi dosya olarak indir',
   houseFileSent: 'Ev dosyası gönderildi.',

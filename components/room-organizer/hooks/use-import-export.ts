@@ -15,7 +15,6 @@ import {
   browserShareChannels,
   deliverHouseFile,
   deliverShareLink,
-  fileActionLabel,
   houseFile,
 } from '../lib/share-delivery';
 import { countEvent } from '../lib/visit-count';
@@ -112,10 +111,9 @@ export function useImportExport({
     // When the link can't carry the whole house, the notice offers the file
     // that does (#934): the share sheet where it takes files, else a download.
     const channels = browserFileChannels();
-    const label = fileActionLabel(channels);
     const fileAction = {
       action: {
-        label,
+        label: t(channels.shareFile ? 'notices.shareFileButton' : 'notices.downloadFileButton'),
         name: channels.shareFile ? t('notices.shareFileName') : t('notices.downloadFileName'),
         run: () => {
           // Called in the click: the sheet opens inside the tap.

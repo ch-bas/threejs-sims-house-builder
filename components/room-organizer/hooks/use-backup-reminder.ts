@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { PLAN_IMAGES_NOT_IN_BACKUP, backupFileName, backupNamesPlanImages, createBackup, inlineBackupPlanImages, libraryHousesLeftOut } from '../lib/backup';
+import { backupFileName, backupNamesPlanImages, createBackup, inlineBackupPlanImages, libraryHousesLeftOut, planImagesNotInBackupText } from '../lib/backup';
 import {
   backupReminderDueFor,
   backupReminderMessage,
@@ -45,7 +45,7 @@ export async function downloadBackup(layout: RoomLayout): Promise<boolean> {
   // and the backup isn't counted as done. The file did reach the browser,
   // so this isn't reported as a failed backup on top.
   if (partial) {
-    notify(PLAN_IMAGES_NOT_IN_BACKUP, 'error');
+    notify(planImagesNotInBackupText(), 'error');
     return true;
   }
   // Recorded once the download has been handed to the browser: a page
