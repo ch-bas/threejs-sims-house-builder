@@ -15,7 +15,7 @@ import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, type LengthUnit } from '../format';
 import { shownGrounds } from '../grounds';
 import { isOpening, isWallMounted } from '../opening-snap';
-import { DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle } from '../opening-style';
+import { BIFOLD_PLAN_ANGLE, DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle, sidelightLeafWidth, windowStyle } from '../opening-style';
 import { computeFloorOpenings, floorOpeningOutline, floorStairHeadroom, stairPlanSymbol, stairTreadLines } from '../stairs';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import type { FloorLayout, FurnitureItem, RoomLayout, WallId } from '../types';
@@ -142,8 +142,10 @@ export function doorSwings(item: PlacedItem): DoorSwing[] {
   const { along } = openingAxes(item);
   const opens = doorSwingDirection(item);
   const half = item.width / 2;
-  return leaves.map(({ hinge: side, width }) => {
-    const hinge = { x: item.position.x + side * along.x * half, z: item.position.z + side * along.z * half };
+  return leaves.map(({ hinge: side, width, inset = 0 }) => {
+    // A front door's leaf hangs inside its side light (#1034).
+    const at = half - inset;
+    const hinge = { x: item.position.x + side * along.x * at, z: item.position.z + side * along.z * at };
     return {
       hinge,
       strike: { x: hinge.x - side * along.x * width, z: hinge.z - side * along.z * width },
@@ -157,39 +159,144 @@ export function doorSwings(item: PlacedItem): DoorSwing[] {
  * the DXF: a sliding door's two panes, each a little over half the opening,
  * one either side of the wall's centre line where they overlap; an archway's
  * head as two overhead lines along the wall faces (drawn dashed where the
- * format can). Empty for any other opening.
+ * format can). Catalogue II (#1034) adds: a barn door's leaf on the wall's
+ * face with its rail running on past the opening (overhead); a pocket door's
+ * leaf with the pocket it slides into (overhead); a bi-fold's two panels as a
+ * zig-zag; a garage door shut across the opening, with where it lies open
+ * under the ceiling (overhead); a front door's side lights; and on windows,
+ * casement sashes swung out (overhead) and shutters folded back on the
+ * outside face. Empty for any other opening.
  */
 export function openingPlanMarks(item: PlacedItem, wallThickness: number): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+  const none = { solid: [], overhead: [] };
+  if (item.type === 'window') return windowPlanMarks(item, wallThickness);
+  if (item.type !== 'door') return none;
   const style = doorStyle(item);
-  if (item.type !== 'door' || (style !== 'sliding' && style !== 'arch')) return { solid: [], overhead: [] };
+  const { along, into } = openingAxes(item);
+  const at = (a: number, i: number): PlanPoint => ({
+    x: item.position.x + along.x * a + into.x * i,
+    z: item.position.z + along.z * a + into.z * i,
+  });
+  const line = (a0: number, i0: number, a1: number, i1: number): PlanSegment => ({ from: at(a0, i0), to: at(a1, i1) });
+  const half = item.width / 2;
+  const inner = Math.max(0, item.width / 2 - DOOR_FRAME);
+  // A mirrored door's group is flipped: what the mesh builds at local −X stands at +X.
+  const flip = item.mirrored ? -1 : 1;
+  const face = wallThickness / 2;
+  switch (style) {
+    case 'arch':
+      return {
+        solid: [],
+        overhead: [-face, face].map((i) => ({ from: at(-half, i), to: at(half, i) })),
+      };
+    case 'sliding': {
+      // As the mesh builds them: inside the casings, the fixed pane (local −X,
+      // +X on a mirrored door, whose group is flipped) on the −Z side.
+      const offset = wallThickness / 6;
+      const pane = inner * 2 * SLIDING_PANE_SHARE;
+      return {
+        solid: [
+          { from: at(flip * -inner, -offset), to: at(flip * (-inner + pane), -offset) },
+          { from: at(flip * (inner - pane), offset), to: at(flip * inner, offset) },
+        ],
+        overhead: [],
+      };
+    }
+    case 'barn': {
+      // The leaf on the room face, a little wider than the opening; its rail
+      // runs on over the wall to where it slides open (local +X).
+      const leafFace = face + BARN_PLAN_STANDOFF;
+      return {
+        solid: [line(-half, leafFace, half, leafFace)],
+        overhead: [line(flip * -half, leafFace, flip * (half + item.width), leafFace)],
+      };
+    }
+    case 'pocket':
+      // The leaf shut in the middle of the wall; the pocket it slides into (local −X).
+      return {
+        solid: [line(-inner, 0, inner, 0)],
+        overhead: [line(flip * -half, 0, flip * (-half - 2 * inner), 0)],
+      };
+    case 'bifold': {
+      // Two panels from the hinge jamb (local −X), folded part-way into the
+      // room (out of it when the door opens out): out to the fold and back to the wall line.
+      const panel = inner;
+      const side = item.swingOut ? -1 : 1;
+      const foldA = -inner + panel * Math.cos(BIFOLD_PLAN_ANGLE);
+      const foldI = side * panel * Math.sin(BIFOLD_PLAN_ANGLE);
+      const tip = -inner + 2 * panel * Math.cos(BIFOLD_PLAN_ANGLE);
+      return {
+        solid: [line(flip * -inner, 0, flip * foldA, foldI), line(flip * foldA, foldI, flip * tip, 0)],
+        overhead: [],
+      };
+    }
+    case 'garage': {
+      // Shut across the opening; open, it lies under the ceiling as deep as it is tall.
+      const reach = face + item.height;
+      return {
+        solid: [line(-inner, 0, inner, 0)],
+        overhead: [line(-inner, face, -inner, reach), line(-inner, reach, inner, reach), line(inner, reach, inner, face)],
+      };
+    }
+    case 'sidelights': {
+      // The fixed glass either side of the leaf, as a window's glass line.
+      const leaf = sidelightLeafWidth(item.width) / 2;
+      return { solid: [line(-inner, 0, -leaf, 0), line(leaf, 0, inner, 0)], overhead: [] };
+    }
+    case 'single':
+    case 'double':
+    case 'french':
+    case 'glazed':
+      return none;
+  }
+}
+
+/** How far a barn door's leaf stands off the wall's face on the plan, metres. */
+const BARN_PLAN_STANDOFF = 0.03;
+/** The angle casement sashes are drawn swung out at on the plan (#1034). */
+const CASEMENT_PLAN_ANGLE = Math.PI / 4;
+
+/** A window's own marks (#1034): casement sashes swung out, shutters folded back; none for the rest. */
+function windowPlanMarks(item: PlacedItem, wallThickness: number): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+  const style = windowStyle(item);
   const { along, into } = openingAxes(item);
   const at = (a: number, i: number): PlanPoint => ({
     x: item.position.x + along.x * a + into.x * i,
     z: item.position.z + along.z * a + into.z * i,
   });
   const half = item.width / 2;
-  if (style === 'arch') {
-    const face = wallThickness / 2;
-    return {
-      solid: [],
-      overhead: [-face, face].map((i) => ({ from: at(-half, i), to: at(half, i) })),
-    };
+  // Outside is the window's local −Z: casements open out, shutters fold back there.
+  const outside = -(wallThickness / 2);
+  switch (style) {
+    case 'casement': {
+      const sash = half;
+      const da = sash * Math.cos(CASEMENT_PLAN_ANGLE);
+      const di = sash * Math.sin(CASEMENT_PLAN_ANGLE);
+      return {
+        solid: [],
+        overhead: [
+          { from: at(-half, outside), to: at(-half + da, outside - di) },
+          { from: at(half, outside), to: at(half - da, outside - di) },
+        ],
+      };
+    }
+    case 'shuttered':
+      return {
+        solid: [
+          { from: at(-half, outside), to: at(-half - half, outside) },
+          { from: at(half, outside), to: at(half + half, outside) },
+        ],
+        overhead: [],
+      };
+    case 'standard':
+    case 'tall':
+    case 'fixed':
+    case 'round':
+    case 'arched':
+    case 'strip':
+      return { solid: [], overhead: [] };
   }
-  // As the mesh builds them: inside the casings, the fixed pane (local −X,
-  // +X on a mirrored door, whose group is flipped) on the −Z side.
-  const offset = wallThickness / 6;
-  const inner = Math.max(0, item.width / 2 - DOOR_FRAME);
-  const pane = inner * 2 * SLIDING_PANE_SHARE;
-  const flip = item.mirrored ? -1 : 1;
-  return {
-    solid: [
-      { from: at(flip * -inner, -offset), to: at(flip * (-inner + pane), -offset) },
-      { from: at(flip * (inner - pane), offset), to: at(flip * inner, offset) },
-    ],
-    overhead: [],
-  };
 }
-
 
 /**
  * True when (x, z) is within `reach` of an open door's leaf (#576): the line

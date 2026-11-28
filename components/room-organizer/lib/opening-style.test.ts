@@ -55,7 +55,12 @@ describe('opening styles (#922)', () => {
 
   it('ships each type in the catalogue at its own size', () => {
     const styled = FURNITURE_CATALOG.filter((entry) => 'openingStyle' in entry);
-    expect(styled.map((entry) => entry.name)).toEqual(['Double Door', 'Sliding Door', 'Archway', 'Tall Window', 'Picture Window']);
+    expect(styled.map((entry) => entry.name)).toEqual([
+      'Double Door', 'Sliding Door', 'Archway', 'Tall Window', 'Picture Window',
+      // Catalogue II (#1034)
+      'French Doors', 'Glazed Door', 'Barn Door', 'Pocket Door', 'Bi-fold Door', 'Garage Door', 'Front Door with Side Lights',
+      'Round Window', 'Casement Window', 'Arched Window', 'High Strip Window', 'Shuttered Window',
+    ]);
     for (const entry of styled) expect(openingStyleFits(entry.type, (entry as { openingStyle?: unknown }).openingStyle)).toBe(true);
   });
 });

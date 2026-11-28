@@ -8,8 +8,31 @@ import type { CatalogItem, DoorStyle, FurnitureItem, OpeningStyle, WindowStyle }
  * every door and window had before: a single swinging leaf, a four-pane window.
  */
 
-export const DOOR_STYLES: readonly DoorStyle[] = ['single', 'double', 'sliding', 'arch'];
-export const WINDOW_STYLES: readonly WindowStyle[] = ['standard', 'tall', 'fixed'];
+export const DOOR_STYLES: readonly DoorStyle[] = [
+  'single',
+  'double',
+  'sliding',
+  'arch',
+  // Catalogue II (#1034)
+  'french',
+  'glazed',
+  'barn',
+  'pocket',
+  'bifold',
+  'garage',
+  'sidelights',
+];
+export const WINDOW_STYLES: readonly WindowStyle[] = [
+  'standard',
+  'tall',
+  'fixed',
+  // Catalogue II (#1034)
+  'round',
+  'casement',
+  'arched',
+  'strip',
+  'shuttered',
+];
 
 const DOOR_STYLE_SET: ReadonlySet<string> = new Set(DOOR_STYLES);
 const WINDOW_STYLE_SET: ReadonlySet<string> = new Set(WINDOW_STYLES);
@@ -41,28 +64,70 @@ export function windowStyle(item: Pick<FurnitureItem, 'type' | 'openingStyle'>):
     : 'standard';
 }
 
+/**
+ * Door styles whose leaves swing on hinges, sweeping the quarter the plan
+ * draws (#1034): single and double, French and glazed, a front door's leaf
+ * between its side lights. Sliding, pocket, barn and garage doors, a bi-fold
+ * and an archway sweep none.
+ */
+const SWINGING_DOORS: ReadonlySet<DoorStyle> = new Set<DoorStyle>(['single', 'double', 'french', 'glazed', 'sidelights']);
+
 /** Whether a door has leaves that swing: sliding doors and archways don't. */
 export function hasDoorSwing(item: Pick<FurnitureItem, 'type' | 'openingStyle'>): boolean {
   if (item.type !== 'door') return false;
+  return SWINGING_DOORS.has(doorStyle(item));
+}
+
+/** Whether a door has two leaves meeting in the middle: a double or a French door. */
+export function hasDoubleLeaves(item: Pick<FurnitureItem, 'type' | 'openingStyle'>): boolean {
   const style = doorStyle(item);
-  return style === 'single' || style === 'double';
+  return item.type === 'door' && (style === 'double' || style === 'french');
 }
 
 /** A door frame's casing width, metres: the jambs and the head (`three/builders`). */
 export const DOOR_FRAME = 0.06;
 /** How much of a sliding door's opening, inside its frame, each of its two panes covers: they overlap in the middle. */
 export const SLIDING_PANE_SHARE = 0.55;
+/** A front door's leaf, as a share of the whole width: the side lights either side share the rest (#1034). */
+export const SIDELIGHT_LEAF_SHARE = 0.58;
+/** How much of a bi-fold's opening its folded pair takes up beside the hinge jamb, metres (#1034). */
+export const BIFOLD_STACK = 0.12;
+/** The angle a bi-fold is drawn folded at on the plan (#1034): its two panels a zig-zag into the room. */
+export const BIFOLD_PLAN_ANGLE = Math.PI / 6;
+
+/** The width of a front door's swinging leaf between its side lights (#1034). */
+export function sidelightLeafWidth(width: number): number {
+  return width * SIDELIGHT_LEAF_SHARE;
+}
+
+/**
+ * Whether a door leaves only part of its opening clear to walk through
+ * (#1034): a sliding door's fixed pane, a bi-fold's folded stack, a front
+ * door's side lights. Every other door opens its whole width: a pocket door
+ * into the wall, a barn door along it, a garage door up under the ceiling.
+ */
+export function doorWalkNarrowed(item: Pick<FurnitureItem, 'type' | 'openingStyle'>): boolean {
+  const style = doorStyle(item);
+  return item.type === 'door' && (style === 'sliding' || style === 'bifold' || style === 'sidelights');
+}
 
 /**
  * The stretch of a door's opening a walker can pass, in its local X:
  * the whole width, except on a sliding door, where the fixed pane (local
- * −X, +X when mirrored) stays shut and only the slid-open part is clear.
+ * −X, +X when mirrored) stays shut and only the slid-open part is clear;
+ * on a bi-fold, whose folded pair stands at its hinge jamb (local −X, +X
+ * when mirrored); and on a front door, through its leaf between the side lights.
  */
 export function doorWalkSpan(item: Pick<FurnitureItem, 'type' | 'openingStyle' | 'width' | 'mirrored'>): [number, number] {
   const half = item.width / 2;
-  if (doorStyle(item) !== 'sliding') return [-half, half];
+  if (!doorWalkNarrowed(item)) return [-half, half];
+  const style = doorStyle(item);
+  if (style === 'sidelights') {
+    const leaf = sidelightLeafWidth(item.width) / 2;
+    return [-leaf, leaf];
+  }
   const inner = Math.max(0, item.width - 2 * DOOR_FRAME);
-  const from = -inner / 2 + inner * SLIDING_PANE_SHARE;
+  const from = style === 'bifold' ? Math.min(inner / 2, -inner / 2 + BIFOLD_STACK) : -inner / 2 + inner * SLIDING_PANE_SHARE;
   const to = inner / 2;
   return item.mirrored ? [-to, -from] : [from, to];
 }
@@ -71,16 +136,24 @@ export function doorWalkSpan(item: Pick<FurnitureItem, 'type' | 'openingStyle' |
 export interface DoorLeafSpan {
   hinge: -1 | 1;
   width: number;
+  /** How far in from that jamb its hinge stands, metres: a front door's leaf hangs inside its side light (#1034). */
+  inset?: number;
 }
 
 /**
  * The swinging leaves of a door, each as wide as its share of the opening:
  * one on a single door (on the +X jamb when mirrored, #386), two meeting in
- * the middle on a double door, none on a sliding door or an archway.
+ * the middle on a double door, none on a sliding door or an archway. A
+ * French door has a double door's leaves, a glazed one a single door's, and
+ * a front door one leaf between its side lights (#1034).
  */
 export function doorLeafSpans(item: Pick<FurnitureItem, 'type' | 'openingStyle' | 'width' | 'mirrored'>): DoorLeafSpan[] {
   if (!hasDoorSwing(item)) return [];
-  if (doorStyle(item) === 'double') {
+  if (doorStyle(item) === 'sidelights') {
+    const width = sidelightLeafWidth(item.width);
+    return [{ hinge: item.mirrored ? 1 : -1, width, inset: (item.width - width) / 2 }];
+  }
+  if (hasDoubleLeaves(item)) {
     return [
       { hinge: -1, width: item.width / 2 },
       { hinge: 1, width: item.width / 2 },

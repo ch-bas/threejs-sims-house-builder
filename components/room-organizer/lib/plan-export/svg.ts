@@ -693,15 +693,6 @@ function renderOpening(
         `<path d="M ${px(strike.x)} ${py(strike.z)} A ${fmt(r)} ${fmt(r)} 0 0 ${sweep} ${px(leafTip.x)} ${py(leafTip.z)}" stroke="${theme.opening}" stroke-width="1" fill="none"/>`
       );
     }
-    const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M);
-    for (const { from, to } of solid) {
-      parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
-    }
-    for (const { from, to } of overhead) {
-      parts.push(
-        `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
-      );
-    }
   } else {
     const { along } = openingAxes(item);
     const half = item.width / 2;
@@ -709,6 +700,16 @@ function renderOpening(
     parts.push(
       `<polygon points="${gapPoints}" fill="none" stroke="${theme.opening}" stroke-width="1"/>`,
       `<line x1="${px(x - along.x * half)}" y1="${py(z - along.z * half)}" x2="${px(x + along.x * half)}" y2="${py(z + along.z * half)}" stroke="${theme.opening}" stroke-width="1"/>`
+    );
+  }
+  // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
+  const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M);
+  for (const { from, to } of solid) {
+    parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
+  }
+  for (const { from, to } of overhead) {
+    parts.push(
+      `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
     );
   }
   parts.push(`</g>`);

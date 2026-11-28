@@ -167,7 +167,7 @@ export function drawOpeningSymbol(
       ctx.arc(hx, hy, radius, from, to, counterClockwise);
       ctx.stroke();
     }
-    // A sliding door's panes, an archway's head overhead (#922).
+    // A sliding door's panes, an archway's head overhead (#922), and the marks of the doors of #1034.
     const { solid, overhead } = openingPlanMarks(placed, Math.max(GAP_M, MIN_GAP_PX / view.scale));
     strokeSegments(ctx, solid, 1.5, [], layout, view);
     strokeSegments(ctx, overhead, 1, OVERHEAD_DASH, layout, view);
@@ -183,6 +183,10 @@ export function drawOpeningSymbol(
     ctx.moveTo(...toCanvas({ x: x - along.x * half, z: z - along.z * half }, layout, view));
     ctx.lineTo(...toCanvas({ x: x + along.x * half, z: z + along.z * half }, layout, view));
     ctx.stroke();
+    // Casement sashes swung out, shutters folded back (#1034).
+    const { solid, overhead } = openingPlanMarks(placed, Math.max(item.depth, MIN_FRAME_PX / view.scale));
+    strokeSegments(ctx, solid, 1.5, [], layout, view);
+    strokeSegments(ctx, overhead, 1, OVERHEAD_DASH, layout, view);
   }
   ctx.restore();
 }
