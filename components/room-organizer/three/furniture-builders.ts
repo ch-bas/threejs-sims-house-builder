@@ -12,6 +12,12 @@ import {
 } from './builders/builders-decor';
 import { buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera } from './builders/builders-electronics';
 import { buildFridge, buildStove, buildSink, buildCounter, buildMicrowave } from './builders/builders-kitchen';
+// Catalogue II (#1033)
+import {
+  buildKitchenIsland, buildCookerHood, buildWallCupboard, buildOvenTower, buildAmericanFridge, buildCornerCounter,
+  buildDoubleVanity, buildFreestandingBath, buildCornerShower, buildTowelRail, buildMirrorCabinet,
+  buildTumbleDryer, buildLaundryBasket, buildRadiator, buildBoiler, buildIroningBoard,
+} from './builders/builders-kitchen-ii';
 import { buildLamp, buildPendantLight, buildLamppost, buildCeilingFan } from './builders/builders-lighting';
 import {
   buildFence, buildPool, buildBbq, buildMailbox, buildBirdbath,
@@ -142,6 +148,23 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'ladder-shelf': buildLadderShelf,
   'wine-rack': buildWineRack,
   'toy-box': buildToyBox,
+  // Catalogue II (#1033)
+  'kitchen-island': buildKitchenIsland,
+  'cooker-hood': buildCookerHood,
+  'wall-cupboard': buildWallCupboard,
+  'oven-tower': buildOvenTower,
+  'american-fridge': buildAmericanFridge,
+  'corner-counter': buildCornerCounter,
+  'double-vanity': buildDoubleVanity,
+  'freestanding-bath': buildFreestandingBath,
+  'corner-shower': buildCornerShower,
+  'towel-rail': buildTowelRail,
+  'mirror-cabinet': buildMirrorCabinet,
+  'tumble-dryer': buildTumbleDryer,
+  'laundry-basket': buildLaundryBasket,
+  radiator: buildRadiator,
+  boiler: buildBoiler,
+  'ironing-board': buildIroningBoard,
 };
 
 /**

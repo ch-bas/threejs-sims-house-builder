@@ -219,6 +219,7 @@ components/
     │   │   ├── builders-tables.ts       Table, desk, coffee/side/dining
     │   │   ├── builders-storage.ts      Bookshelf, cabinet
     │   │   ├── builders-kitchen.ts      Fridge, stove, sink, counter
+    │   │   ├── builders-kitchen-ii.ts   Catalogue II (#1033): island, cooker hood, wall cupboard, oven tower, American fridge, corner counter, double vanity, freestanding bath, corner shower, towel rail, mirror cabinet, tumble dryer, laundry basket, radiator, boiler, ironing board
     │   │   ├── builders-bathroom.ts     Toilet, bathtub, shower
     │   │   ├── builders-electronics.ts  TV, computer, WiFi, router, CCTV
     │   │   ├── builders-lighting.ts     Lamp, pendant, lamppost
