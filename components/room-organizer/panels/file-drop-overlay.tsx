@@ -1,11 +1,14 @@
 'use client';
 
+import { useT } from '../hooks/use-t';
+
 /**
  * Shown while a file is dragged over the page (#934): where it goes and what
  * it does. It takes no pointer events, so the drag still reaches the page
  * underneath, and it is static (no motion to reduce).
  */
 export function FileDropOverlay({ lockedReason }: { lockedReason: string | null }): JSX.Element {
+  const t = useT();
   return (
     <div
       role="status"
@@ -41,10 +44,10 @@ export function FileDropOverlay({ lockedReason }: { lockedReason: string | null 
             fontSize: 14,
           }}
         >
-          {lockedReason ? 'Can’t open a file now' : 'Drop to open the house file'}
+          {lockedReason ? t('aTools.cantOpenNow') : t('aTools.dropToOpen')}
         </p>
         <p style={{ margin: '6px 0 0', fontFamily: 'var(--pc-font-body)', color: 'var(--pc-paper)', fontSize: 13, lineHeight: 1.45 }}>
-          {lockedReason ?? 'A house replaces the open one once you confirm; a backup only adds what this browser lacks.'}
+          {lockedReason ?? t('aTools.dropExplain')}
         </p>
       </div>
     </div>

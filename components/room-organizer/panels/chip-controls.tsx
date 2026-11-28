@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { useT } from '../hooks/use-t';
 import { Icon } from '../plotcraft/icon';
 
 /** Pill action inside a status chip — the multi-select chip's Copy / Group / Save row. */
@@ -69,6 +70,7 @@ export function ChipNameField({
   onSubmit,
   onCancel,
 }: ChipNameFieldProps): JSX.Element {
+  const t = useT();
   const [draft, setDraft] = useState(initialValue);
   const trimmed = draft.trim();
   return (
@@ -114,8 +116,8 @@ export function ChipNameField({
       </ChipButton>
       <button
         type="button"
-        aria-label="Cancel"
-        title="Cancel"
+        aria-label={t('common.cancel')}
+        title={t('common.cancel')}
         onClick={onCancel}
         style={{
           display: 'inline-flex',
