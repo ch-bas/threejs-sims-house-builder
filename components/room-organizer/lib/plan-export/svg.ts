@@ -19,9 +19,8 @@ import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../form
 import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
-import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
-import { planDrawOrder } from '../plan-order';
+import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
