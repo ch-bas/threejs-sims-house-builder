@@ -140,7 +140,7 @@ components/
     │   ├── ambience.ts                  EXPLORE ambience (#911): rain gain by weather and indoors, footsteps by distance walked, birds and crickets by the hour, door creaks and knocks by distance: the pure mappings
     │   ├── ambience-engine.ts           The ambience's Web Audio graph on the shared context: rain loop, footsteps, calls, door creak and knock; loaded on demand (#911)
     │   ├── haptics.ts                   Touch buzz beside the cues (place, wall snap, refused): coarse pointer, reduced motion, per-device switch
-    │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; no code, off-host, webdriver, DNT/GPC or the per-device switch send nothing; sendBeacon, else a credential-free keepalive fetch
+    │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; referrer origin only; no code, off-host, webdriver, DNT/GPC, offline or the per-device switch (held for the page even when storage can't keep it; a tour's choice stored when the tour ends) send nothing; a credential-free keepalive fetch, never sendBeacon (it sends cookies)
     │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718)
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house

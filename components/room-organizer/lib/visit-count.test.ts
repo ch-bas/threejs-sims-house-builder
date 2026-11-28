@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetTourPhaseForTests } from './tour-session';
+import { resetTourPhaseForTests, setTourPhase, tourPhase } from './tour-session';
 import {
   USAGE_COUNT_STORAGE_KEY,
   VISIT_COUNT_EVENTS,
@@ -41,6 +41,7 @@ const OK: CountContext = {
   webdriver: false,
   doNotTrack: null,
   globalPrivacyControl: false,
+  online: true,
   enabled: true,
 };
 
@@ -72,15 +73,16 @@ describe('the count URL', () => {
     expect(query(url).p).toBe('/tour');
   });
 
-  it('keeps only another site’s origin and path as the referrer', () => {
+  it('keeps only another site’s origin as the referrer', () => {
     const page = 'https://ch-bas.github.io';
-    expect(countedReferrer('https://news.example.com/item?id=4#c', page)).toBe('https://news.example.com/item');
+    expect(countedReferrer('https://news.example.com/item?id=4#c', page)).toBe('https://news.example.com');
+    expect(countedReferrer('https://user:pw@news.example.com:8443/a/b', page)).toBe('https://news.example.com:8443');
     expect(countedReferrer('https://ch-bas.github.io/threejs-sims-house-builder/#layout=2.x', page)).toBeUndefined();
     expect(countedReferrer('', page)).toBeUndefined();
     expect(countedReferrer('not a url', page)).toBeUndefined();
     expect(countedReferrer('android-app://com.x/', page)).toBeUndefined();
-    const url = countUrl('housebuilder', { path: '/', title: 't', referrer: 'https://news.example.com/item', rnd: 'r' });
-    expect(query(url).r).toBe('https://news.example.com/item');
+    const url = countUrl('housebuilder', { path: '/', title: 't', referrer: 'https://news.example.com', rnd: 'r' });
+    expect(query(url).r).toBe('https://news.example.com');
   });
 
   it('reads the site code as one DNS label, else no counter', () => {
@@ -104,60 +106,66 @@ describe('the guards', () => {
     expect(countRefusal({ ...OK, doNotTrack: '1' })).toBe('dnt');
     expect(countRefusal({ ...OK, doNotTrack: '0' })).toBeNull();
     expect(countRefusal({ ...OK, globalPrivacyControl: true })).toBe('gpc');
+    expect(countRefusal({ ...OK, online: false })).toBe('offline');
     expect(countRefusal({ ...OK, enabled: false })).toBe('off');
   });
 });
 
 describe('sending', () => {
-  it('uses sendBeacon when it takes the hit', () => {
-    const sendBeacon = vi.fn(() => true);
-    const fetcher = vi.fn();
-    sendCount('https://x.goatcounter.com/count?p=%2F', { sendBeacon }, fetcher as unknown as typeof fetch);
-    expect(sendBeacon).toHaveBeenCalledWith('https://x.goatcounter.com/count?p=%2F');
-    expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it('falls back to a credential-free keepalive fetch, and drops a failure silently', async () => {
+  it('posts a credential-free keepalive fetch, and drops a failure silently', async () => {
     const fetcher = vi.fn(() => Promise.reject(new Error('offline')));
     const error = vi.spyOn(console, 'error');
-    sendCount('https://x.goatcounter.com/count', { sendBeacon: () => false }, fetcher as unknown as typeof fetch);
-    sendCount('https://x.goatcounter.com/count', undefined, fetcher as unknown as typeof fetch);
+    sendCount('https://x.goatcounter.com/count', fetcher as unknown as typeof fetch);
     await Promise.resolve();
-    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(fetcher).toHaveBeenCalledWith('https://x.goatcounter.com/count', { method: 'POST', keepalive: true, mode: 'no-cors', credentials: 'omit' });
     const throwing = (): never => {
       throw new Error('blocked');
     };
-    expect(() => sendCount('u', { sendBeacon: throwing }, throwing as unknown as typeof fetch)).not.toThrow();
+    expect(() => sendCount('u', throwing as unknown as typeof fetch)).not.toThrow();
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+
+  it('sends nothing without fetch', () => {
+    expect(() => sendCount('u', undefined)).not.toThrow();
   });
 });
 
 describe('a visit', () => {
   let storage: MemoryStorage;
   let beacons: string[];
-  let nav: { webdriver: boolean; doNotTrack: string | null; globalPrivacyControl?: boolean; sendBeacon(url: string): boolean };
+  let sendBeacon: ReturnType<typeof vi.fn>;
+  let nav: {
+    webdriver: boolean;
+    doNotTrack: string | null;
+    msDoNotTrack?: string;
+    globalPrivacyControl?: boolean;
+    onLine: boolean;
+    sendBeacon(url: string): boolean;
+  };
+  let win: { location: Record<string, string>; localStorage: unknown; doNotTrack?: string };
 
   beforeEach(() => {
     resetVisitCountForTests();
     resetTourPhaseForTests();
     storage = new MemoryStorage();
     beacons = [];
-    nav = {
-      webdriver: false,
-      doNotTrack: null,
-      sendBeacon: (url: string) => {
+    sendBeacon = vi.fn(() => true);
+    nav = { webdriver: false, doNotTrack: null, onLine: true, sendBeacon: sendBeacon as unknown as (url: string) => boolean };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
         beacons.push(url);
-        return true;
-      },
-    };
+        return Promise.resolve(new Response(null, { status: 204 }));
+      })
+    );
     vi.stubEnv('NEXT_PUBLIC_GOATCOUNTER', 'housebuilder');
     vi.stubEnv('NEXT_PUBLIC_GOATCOUNTER_HOST', 'ch-bas.github.io');
-    vi.stubGlobal('window', {
+    win = {
       location: { protocol: 'https:', hostname: 'ch-bas.github.io', origin: 'https://ch-bas.github.io', hash: '' },
       localStorage: storage,
-    });
+    };
+    vi.stubGlobal('window', win);
     vi.stubGlobal('navigator', nav);
     vi.stubGlobal('document', { referrer: 'https://search.example/?q=house' });
     vi.stubGlobal('screen', { width: 390 });
@@ -175,9 +183,24 @@ describe('a visit', () => {
     expect(countPageView('/')).toBe(false);
     expect(beacons).toHaveLength(1);
     const params = query(beacons[0] ?? '');
-    expect(params).toMatchObject({ p: '/', r: 'https://search.example/', s: '390' });
+    expect(params).toMatchObject({ p: '/', r: 'https://search.example', s: '390' });
     expect(params.e).toBeUndefined();
     expect(params.rnd).toMatch(/^[a-z0-9]{1,5}$/);
+  });
+
+  it('never uses sendBeacon, which sends the counter’s cookies, while fetch exists', () => {
+    countPageView('/');
+    countEvent('photo');
+    expect(beacons).toHaveLength(2);
+    expect(sendBeacon).not.toHaveBeenCalled();
+    const fetcher = vi.mocked(fetch);
+    for (const [, init] of fetcher.mock.calls) expect(init).toEqual({ method: 'POST', keepalive: true, mode: 'no-cors', credentials: 'omit' });
+  });
+
+  it('sends nothing, not even a beacon, without fetch', () => {
+    vi.stubGlobal('fetch', undefined);
+    countEvent('photo');
+    expect(sendBeacon).not.toHaveBeenCalled();
   });
 
   it('counts each event at most once per visit, with e=true and its fixed name', () => {
@@ -196,16 +219,25 @@ describe('a visit', () => {
     expect(beacons).toEqual([]);
   });
 
-  it('sends nothing off the target host, in an automated browser, or under DNT or GPC', () => {
+  it('sends nothing off the target host, in an automated browser, under any DNT flag or GPC, or offline', () => {
     vi.stubGlobal('window', { location: { protocol: 'http:', hostname: 'localhost', origin: 'http://localhost:3000', hash: '' }, localStorage: storage });
     expect(countEvent('photo')).toBe(false);
-    vi.stubGlobal('window', { location: { protocol: 'https:', hostname: 'ch-bas.github.io', origin: 'https://ch-bas.github.io', hash: '' }, localStorage: storage });
+    vi.stubGlobal('window', win);
     nav.webdriver = true;
     expect(countEvent('photo')).toBe(false);
     nav.webdriver = false;
     nav.doNotTrack = '1';
     expect(countEvent('photo')).toBe(false);
     nav.doNotTrack = null;
+    win.doNotTrack = '1';
+    expect(countEvent('photo')).toBe(false);
+    delete win.doNotTrack;
+    nav.msDoNotTrack = '1';
+    expect(countEvent('photo')).toBe(false);
+    delete nav.msDoNotTrack;
+    nav.onLine = false;
+    expect(countEvent('photo')).toBe(false);
+    nav.onLine = true;
     nav.globalPrivacyControl = true;
     expect(countEvent('photo')).toBe(false);
     expect(countPageView('/')).toBe(false);
@@ -218,6 +250,23 @@ describe('a visit', () => {
   it('stops counting as soon as the switch is turned off', () => {
     expect(countEvent('explore')).toBe(true);
     saveUsageCountChoice(false);
+    expect(countEvent('photo')).toBe(false);
+    expect(countPageView('/')).toBe(false);
+    expect(beacons).toHaveLength(1);
+  });
+
+  it('stops counting when turned off even if storage can’t keep the choice (a full quota)', () => {
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('quota', 'QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+    win.localStorage = full;
+    expect(countEvent('explore')).toBe(true);
+    saveUsageCountChoice(false);
+    expect(loadUsageCountChoice()).toBe(false);
     expect(countEvent('photo')).toBe(false);
     expect(countPageView('/')).toBe(false);
     expect(beacons).toHaveLength(1);
@@ -242,6 +291,8 @@ describe('the switch', () => {
     expect(set).not.toHaveBeenCalled();
     storage.setItem(USAGE_COUNT_STORAGE_KEY, 'garbage');
     expect(loadUsageCountChoice(storage as unknown as Storage)).toBe(true);
+    storage.setItem(USAGE_COUNT_STORAGE_KEY, 'off');
+    expect(loadUsageCountChoice(storage as unknown as Storage)).toBe(false);
     saveUsageCountChoice(false, storage as unknown as Storage);
     expect(storage.getItem(USAGE_COUNT_STORAGE_KEY)).toBe('off');
     expect(loadUsageCountChoice(storage as unknown as Storage)).toBe(false);
@@ -273,5 +324,21 @@ describe('the switch', () => {
     expect(loadUsageCountChoice(storage as unknown as Storage)).toBe(false);
     expect(listener).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it('stores a choice made during a tour once the visitor keeps a copy, so switch and storage agree', () => {
+    vi.stubGlobal('window', { location: { hash: '#layout=2.abc' } });
+    expect(tourPhase()).toBe('touring');
+    const storage = new MemoryStorage();
+    saveUsageCountChoice(true, storage as unknown as Storage);
+    saveUsageCountChoice(false, storage as unknown as Storage);
+    expect(storage.getItem(USAGE_COUNT_STORAGE_KEY)).toBeNull();
+    setTourPhase('kept');
+    expect(storage.getItem(USAGE_COUNT_STORAGE_KEY)).toBe('off');
+    expect(loadUsageCountChoice(storage as unknown as Storage)).toBe(false);
+    // Stored once: a later phase change writes nothing more.
+    storage.removeItem(USAGE_COUNT_STORAGE_KEY);
+    setTourPhase('none');
+    expect(storage.getItem(USAGE_COUNT_STORAGE_KEY)).toBeNull();
   });
 });

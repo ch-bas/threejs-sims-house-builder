@@ -3,22 +3,26 @@
  * rather than GoatCounter's count.js, so no third-party script loads. One
  * page view per page load and each of a few actions at most once per
  * visit, to `https://<code>.goatcounter.com/count` with the parameters
- * count.js sends (p, t, r, s, e, rnd). No cookies, no stored id, and never
- * the URL, its query or its hash: a share link's hash is the whole house,
- * so a share-link visit counts as the fixed path `/tour`.
+ * count.js sends (p, t, r, s, e, rnd). No cookies are set or sent (a
+ * keepalive fetch with `credentials: 'omit'`; never sendBeacon, which sends
+ * the counter's cookies, nor an image), no stored id, and never the URL, its
+ * query or its hash: a share link's hash is the whole house, so a share-link
+ * visit counts as the fixed path `/tour`. A referrer is the other site's
+ * origin only.
  *
  * Nothing is sent when the build has no site code (NEXT_PUBLIC_GOATCOUNTER
  * unset: the kill switch), off the host the build targets (local
  * development), in an automated browser (navigator.webdriver, which covers
- * the CI smoke test), under Do Not Track or Global Privacy Control, or after
- * the player turned "Anonymous usage count" off on this device. The guards
- * are read on every send, so turning it off stops counting at once. A
- * failed send is dropped: no retry, no console line.
+ * the CI smoke test), under Do Not Track or Global Privacy Control, while
+ * offline, or after the player turned "Anonymous usage count" off on this
+ * device. The guards are read on every send, so turning it off stops
+ * counting at once, even when storage can't keep the choice. A failed send
+ * is dropped: no retry, no console line.
  */
 
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { isShareHash } from './share';
-import { isTourSession } from './tour-session';
+import { isTourSession, subscribeTourPhase } from './tour-session';
 
 /** The actions counted, each at most once per visit, by these fixed names. */
 export const VISIT_COUNT_EVENTS = ['explore', 'photo', 'ar-view', 'usdz', 'backup', 'share-link', 'template'] as const;
@@ -75,8 +79,8 @@ export function visitPath(hash: string): VisitPath {
 }
 
 /**
- * The referrer as counted: origin and path only (no query, no hash), and
- * only when it is another site. Undefined otherwise.
+ * The referrer as counted: the other site's origin only (no path, query or
+ * hash), and only when it is another site. Undefined otherwise.
  */
 export function countedReferrer(referrer: string, pageOrigin: string): string | undefined {
   if (!referrer) return undefined;
@@ -88,7 +92,7 @@ export function countedReferrer(referrer: string, pageOrigin: string): string | 
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined;
   if (url.origin === pageOrigin) return undefined;
-  return `${url.origin}${url.pathname}`;
+  return url.origin;
 }
 
 /** What the guards look at. */
@@ -102,26 +106,44 @@ export interface CountContext {
   webdriver: boolean;
   doNotTrack: string | null;
   globalPrivacyControl: boolean;
+  /** False only when the browser says it is offline. */
+  online: boolean;
   /** The player's switch. */
   enabled: boolean;
 }
 
 /** Why nothing is counted, or null when counting may go ahead. */
-export function countRefusal(context: CountContext): 'no-code' | 'host' | 'automation' | 'dnt' | 'gpc' | 'off' | null {
+export function countRefusal(context: CountContext): 'no-code' | 'host' | 'automation' | 'dnt' | 'gpc' | 'offline' | 'off' | null {
   if (!context.code) return 'no-code';
   if (context.protocol !== 'https:' || !context.targetHost || context.hostname.toLowerCase() !== context.targetHost.toLowerCase()) return 'host';
   if (context.webdriver) return 'automation';
   if (context.doNotTrack === '1') return 'dnt';
   if (context.globalPrivacyControl) return 'gpc';
+  if (!context.online) return 'offline';
   if (!context.enabled) return 'off';
   return null;
 }
 
 // --- The switch -------------------------------------------------------------
 
-/** Set for this page only while a share link is toured (#722): a tour writes nothing. */
+/**
+ * The choice made on this page, which counts over what storage holds: a
+ * write can fail (a full quota) and a tour writes nothing (#722), and
+ * either way turning it off must stop counting at once.
+ */
 let pageChoice: boolean | null = null;
+/** Made during a tour and not stored yet: stored once the tour ends (kept, or back to their own house). */
+let unstored: { enabled: boolean; storage: Storage | undefined } | null = null;
+let stopWatchingTour: (() => void) | null = null;
 const listeners = new Set<() => void>();
+
+function storeTourChoice(): void {
+  if (!unstored || isTourSession()) return;
+  safeSetItem(USAGE_COUNT_STORAGE_KEY, unstored.enabled ? 'on' : 'off', unstored.storage);
+  unstored = null;
+  stopWatchingTour?.();
+  stopWatchingTour = null;
+}
 
 /** Whether counting is on for this device. Only reads: a tour stays write-free. */
 export function loadUsageCountChoice(storage?: Storage): boolean {
@@ -130,13 +152,17 @@ export function loadUsageCountChoice(storage?: Storage): boolean {
 }
 
 /**
- * Turn counting on or off for this device. During a tour the choice holds
- * for this page and isn't stored, as a tour writes nothing to storage.
+ * Turn counting on or off for this device. The choice holds for this page
+ * whether or not storage keeps it. During a tour nothing is written; the
+ * choice is stored when the tour ends, so the switch and storage agree.
  */
 export function saveUsageCountChoice(enabled: boolean, storage?: Storage): void {
-  if (isTourSession()) pageChoice = enabled;
-  else {
-    pageChoice = null;
+  pageChoice = enabled;
+  if (isTourSession()) {
+    unstored = { enabled, storage };
+    stopWatchingTour ??= subscribeTourPhase(storeTourChoice);
+  } else {
+    unstored = null;
     safeSetItem(USAGE_COUNT_STORAGE_KEY, enabled ? 'on' : 'off', storage);
   }
   for (const listener of [...listeners]) listener();
@@ -167,15 +193,18 @@ function buildTargetHost(): string | null {
 
 function browserContext(): CountContext | null {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return null;
-  const nav = navigator as Navigator & { globalPrivacyControl?: unknown };
+  const nav = navigator as Navigator & { globalPrivacyControl?: unknown; msDoNotTrack?: unknown };
+  const win = window as Window & { doNotTrack?: unknown };
+  const dnt = [nav.doNotTrack, win.doNotTrack, nav.msDoNotTrack].some((value) => value === '1');
   return {
     code: buildSiteCode(),
     targetHost: buildTargetHost(),
     protocol: window.location.protocol,
     hostname: window.location.hostname,
     webdriver: nav.webdriver === true,
-    doNotTrack: typeof nav.doNotTrack === 'string' ? nav.doNotTrack : null,
+    doNotTrack: dnt ? '1' : null,
     globalPrivacyControl: nav.globalPrivacyControl === true,
+    online: nav.onLine !== false,
     enabled: loadUsageCountChoice(),
   };
 }
@@ -184,16 +213,12 @@ function randomToken(): string {
   return Math.random().toString(36).slice(2, 7);
 }
 
-type Beacon = (url: string) => boolean;
-
-/** sendBeacon, else a keepalive fetch that carries no credentials; never an image. Silent on failure. */
-export function sendCount(url: string, nav: Pick<Navigator, 'sendBeacon'> | undefined, fetcher: typeof fetch | undefined): void {
-  try {
-    const beacon = nav && typeof nav.sendBeacon === 'function' ? (nav.sendBeacon.bind(nav) as Beacon) : null;
-    if (beacon?.(url)) return;
-  } catch {
-    // Fall through to fetch.
-  }
+/**
+ * A keepalive POST that carries no credentials, so no cookie of the
+ * counter's is sent. Never sendBeacon (it always sends cookies) and never an
+ * image: without fetch, nothing is sent. Silent on failure.
+ */
+export function sendCount(url: string, fetcher: typeof fetch | undefined): void {
   if (typeof fetcher !== 'function') return;
   try {
     void fetcher(url, { method: 'POST', keepalive: true, mode: 'no-cors', credentials: 'omit' }).catch(() => undefined);
@@ -209,7 +234,8 @@ function send(hit: Omit<CountHit, 'rnd'>): boolean {
   const context = browserContext();
   if (!context || countRefusal(context) !== null || !context.code) return false;
   const url = countUrl(context.code, { ...hit, rnd: randomToken() });
-  sendCount(url, navigator, typeof fetch === 'function' ? fetch : undefined);
+  // Called as the global's own, never detached from it.
+  sendCount(url, typeof fetch === 'function' ? (input, init) => fetch(input, init) : undefined);
   return true;
 }
 
@@ -240,5 +266,8 @@ export function resetVisitCountForTests(): void {
   pageViewSent = false;
   eventsSent.clear();
   pageChoice = null;
+  unstored = null;
+  stopWatchingTour?.();
+  stopWatchingTour = null;
   listeners.clear();
 }
