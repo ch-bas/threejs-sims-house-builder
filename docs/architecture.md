@@ -213,6 +213,7 @@ components/
     │   ├── door-leaves.ts               Finds the door leaves in the scene and swings each for the nearest person on its storey, the player or a walker (#605, #908), telling the ambience when one starts to open or shuts (#911); shuts them all
     │   ├── builders/                    Per-category builder functions
     │   │   ├── builders-seating.ts      Chair, armchair, bench, sofa
+    │   │   ├── builders-seating-ii.ts   Catalogue II (#1031): office/rocking/high chair, recliner, loveseat, corner sofa, chaise longue, ottoman, bean bag, dining bench; round, bistro, console, farmhouse, glass coffee and bar tables
     │   │   ├── builders-bedroom.ts      Bed, nightstand, dresser
     │   │   ├── builders-tables.ts       Table, desk, coffee/side/dining
     │   │   ├── builders-storage.ts      Bookshelf, cabinet

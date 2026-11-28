@@ -76,6 +76,23 @@ export type FurnitureType =
   | 'stairs'
   | 'door'
   | 'window'
+  // Catalogue II (#1031)
+  | 'office-chair'
+  | 'rocking-chair'
+  | 'recliner'
+  | 'loveseat'
+  | 'corner-sofa'
+  | 'chaise-longue'
+  | 'ottoman'
+  | 'bean-bag'
+  | 'high-chair'
+  | 'dining-bench'
+  | 'round-dining-table'
+  | 'bistro-table'
+  | 'console-table'
+  | 'farmhouse-table'
+  | 'glass-coffee-table'
+  | 'bar-table'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
