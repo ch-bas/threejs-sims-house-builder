@@ -1,5 +1,6 @@
 import { mergeHoleRects } from '../lib/floor-holes';
 import { alongSide, shellWalls, shellWallSpan, type ShellWall, type ShellWallId } from '../lib/footprint';
+import { doorStyle } from '../lib/opening-style';
 import { fitOpeningToStorey } from '../lib/storeys';
 import type { FootprintCutout, FurnitureItem, InteriorWall, WallId } from '../lib/types';
 
@@ -27,6 +28,8 @@ export interface WallOpening {
   width: number;
   /** Height of the opening, in metres. */
   height: number;
+  /** No reveal lining round it: a barn door, which hangs on the wall's face instead (#1034). */
+  unlined?: true;
 }
 
 export interface OpeningClassification {
@@ -212,5 +215,6 @@ function buildOpening(
     bottomFromFloor: classification.groundLevel ? 0 : fitted.sill,
     width,
     height: fitted.height,
+    ...(item.type === 'door' && doorStyle(item) === 'barn' ? { unlined: true as const } : {}),
   };
 }

@@ -1,10 +1,11 @@
 import { DOOR_LEAF_NAME, DOOR_LEAF_PARTS } from '../../lib/door-swing';
 import { INTERIOR_WALL_THICKNESS } from '../../lib/opening-snap';
 import { BIFOLD_STACK, DOOR_FRAME, SLIDING_PANE_SHARE, archHead, doorStyle, sidelightLeafWidth, windowStyle } from '../../lib/opening-style';
+import { BARN_LEAF, BARN_RAIL_RISE, BARN_STANDOFF, SHUTTER_GAP, barnLeafFace, barnLeafTop } from '../../lib/opening-walls';
 import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
-import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, WALL_FACE_KEY } from '../reveals';
+import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, WALL_FACE_PARTS } from '../reveals';
 import type * as ThreeNS from 'three';
 
 /**
@@ -342,13 +343,8 @@ function buildSingleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
 // Catalogue II doors (#1034)
 // ---------------------------------------------------------------------------
 
-/** How far a barn door's leaf stands off the wall's face (a partition's, or the frame's when deeper). */
-const BARN_STANDOFF = 0.012;
-/** A barn door's plank leaf, metres thick. */
-const BARN_LEAF = 0.04;
-/** A barn door's rail over the opening: this tall, its top this far over the opening's head. */
+/** A barn door's rail over the opening, metres tall. */
 const BARN_RAIL = 0.05;
-const BARN_RAIL_RISE = 0.09;
 
 /** A box geometry `w` × `h` × `d` with soft edges, moved to (x, y, z): one part for `mergeParts`. */
 function placedBox(THREE: BuilderContext['THREE'], w: number, h: number, d: number, x: number, y: number, z: number, edge: number = EDGE.wood): ThreeNS.BufferGeometry {
@@ -358,31 +354,41 @@ function placedBox(THREE: BuilderContext['THREE'], w: number, h: number, d: numb
 }
 
 /**
- * A barn door (#1034): a plank leaf with a Z brace hung on the room face
- * from a black rail, which runs on over the wall to where the leaf slides
- * open (local +X). The leaf is the door's `DOOR_LEAF_NAME` part with a slide,
- * so EXPLORE runs it along the rail; the opening is then clear its whole width.
+ * A barn door (#1034): a plank leaf with a Z brace hung from a black rail,
+ * which runs on over the wall to where the leaf slides open (local +X). The
+ * leaf is the door's `DOOR_LEAF_NAME` part with a slide, so EXPLORE runs it
+ * along the rail; the opening is then clear its whole width. Leaf, rail and
+ * fittings are one wall-face part (`barn`, built with +z away from the
+ * wall) and the casings another (`barn-trim`): `placeWallFaceParts` hangs
+ * them on a partition's +z face, or on the inside of an outer wall, close
+ * along its plane past a thin trim. As built they stand as on a partition.
  */
 function buildBarnDoor({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
   const group = new THREE.Group();
   const woodMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.8 });
   const ironMat = material(THREE, 0x2b2b2b, hasCollision, opacity, { roughness: 0.4, metalness: 1 });
-  addDoorFrame(THREE, group, item, woodMat);
-  const face = Math.max(item.depth, INTERIOR_WALL_THICKNESS) / 2 + BARN_STANDOFF;
-  const leafZ = face + BARN_LEAF / 2;
+  const trim = new THREE.Group();
+  addDoorFrame(THREE, trim, item, woodMat);
+  WALL_FACE_PARTS.set(trim, 'barn-trim');
+  group.add(trim);
+  const hung = new THREE.Group();
+  WALL_FACE_PARTS.set(hung, 'barn');
+  hung.position.z = barnLeafFace(false, item.depth);
+  group.add(hung);
+  const leafZ = BARN_STANDOFF + BARN_LEAF / 2;
   const railTop = item.height + BARN_RAIL_RISE;
-  const leafTop = railTop - BARN_RAIL * 0.6;
+  const leafTop = barnLeafTop(item.height);
   const leafHeight = leafTop - 0.01;
-  // The rail and its brackets, over the opening and the wall it parks on.
+  // The rail, over the opening and the wall the leaf parks on.
   const railLength = item.width * 2;
   const rail = mesh(THREE, new THREE.BoxGeometry(railLength, BARN_RAIL * 0.5, 0.012), ironMat);
-  rail.position.set(item.width / 2, railTop - BARN_RAIL * 0.25, face + 0.006);
-  group.add(rail);
+  rail.position.set(item.width / 2, railTop - BARN_RAIL * 0.25, 0.006);
+  hung.add(rail);
 
   const leaf = new THREE.Group();
   leaf.name = DOOR_LEAF_NAME;
   DOOR_LEAF_PARTS.set(leaf, { slide: item.width - DOOR_FRAME });
-  group.add(leaf);
+  hung.add(leaf);
   // Vertical boards with a hair between them, then the Z brace on the room face.
   const boards = 5;
   const boardW = item.width / boards;
@@ -404,10 +410,10 @@ function buildBarnDoor({ THREE, item, hasCollision, baseColor, opacity }: Builde
   // Two hangers over the rail and a long pull on the room face.
   const fittings: ThreeNS.BufferGeometry[] = [];
   for (const x of [-item.width * 0.32, item.width * 0.32]) {
-    fittings.push(placedBox(THREE, 0.05, 0.2, 0.01, x, leafTop - 0.04, face + 0.012, 0.002));
+    fittings.push(placedBox(THREE, 0.05, 0.2, 0.01, x, leafTop - 0.04, 0.012, 0.002));
     const wheel = new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12);
     wheel.rotateX(Math.PI / 2);
-    wheel.translate(x, railTop - 0.005, face + 0.02);
+    wheel.translate(x, railTop - 0.005, 0.02);
     fittings.push(wheel);
   }
   const pull = new THREE.CylinderGeometry(0.012, 0.012, 0.36, 8);
@@ -758,17 +764,21 @@ function addWindowDetails(
     return;
   }
   if (style !== 'shuttered') return;
-  // Louvred shutters folded back against the outside face either side
-  // (local −Z), each half the window wide. On a partition they stand off
-  // its face; in an outer wall `WALL_FACE_KEY` brings them back to the
-  // facade, which stays put when the window is set into its reveal.
+  // Louvred shutters folded back on the outside of the wall either side,
+  // each half the window wide, on the wall plane: one wall-face part
+  // (`shutters`, +z away from the wall) that `placeWallFaceParts` turns to
+  // an outer wall's outdoor side and hides in a partition. They take no
+  // part in the set-back into a reveal. As built they are on local −z.
   const shutterMat = material(THREE, hasCollision ? 0xff0000 : SHUTTER_COLOR, hasCollision, opacity, { roughness: 0.7 });
   const shutterW = item.width / 2;
-  const z = -(INTERIOR_WALL_THICKNESS / 2 + SHUTTER_STANDOFF + SHUTTER_THICKNESS / 2);
+  const z = SHUTTER_STANDOFF + SHUTTER_THICKNESS / 2;
   const rail = 0.05;
   const slats = Math.max(4, Math.round((item.height - 2 * rail) / 0.09));
+  const shutters = new THREE.Group();
+  WALL_FACE_PARTS.set(shutters, 'shutters');
+  shutters.scale.z = -1;
   for (const dx of [-1, 1]) {
-    const cx = dx * (item.width / 2 + shutterW / 2 + 0.01);
+    const cx = dx * (item.width / 2 + SHUTTER_GAP + shutterW / 2);
     const parts: ThreeNS.BufferGeometry[] = [
       placedBox(THREE, rail, item.height, SHUTTER_THICKNESS, cx - shutterW / 2 + rail / 2, 0, 0),
       placedBox(THREE, rail, item.height, SHUTTER_THICKNESS, cx + shutterW / 2 - rail / 2, 0, 0),
@@ -785,9 +795,9 @@ function addWindowDetails(
     }
     const shutter = mesh(THREE, mergeParts(THREE, parts), shutterMat);
     shutter.position.set(0, midY, z);
-    shutter.userData[WALL_FACE_KEY] = z;
-    group.add(shutter);
+    shutters.add(shutter);
   }
+  group.add(shutters);
 }
 
 /** The surround of a round or arched window round its glass, as a frame-coloured shape filling the wall's square hole. */

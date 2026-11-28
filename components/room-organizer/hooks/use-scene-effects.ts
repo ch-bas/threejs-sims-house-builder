@@ -20,6 +20,7 @@ import { hasCollisions } from '../lib/geometry';
 import { groundsFromSceneKey, groundsSceneKey } from '../lib/grounds';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
+import { hangsOnWallFace, openingOutsideSide } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
@@ -134,6 +135,8 @@ interface PlannedFurniture {
   owner?: OpeningOwner;
   /** How far a door or window stands back in its reveal (#758). */
   revealSetback: number;
+  /** A barn door's or shuttered window's outdoor side (#1034); absent for everything else. */
+  outsideSide?: -1 | 0 | 1;
   /** In an outer wall the storey hides through Wall visibility (#965). */
   ownerHidden: boolean;
 }
@@ -696,6 +699,7 @@ export function useSceneEffects({
         noWalls: index === 0 && planDrawn,
       };
       const setbacks = revealSetbacks(items, owners, revealContext, storeyH);
+      const revealBuilding = { width: layout.width, height: layout.height, cutout: layout.cutout };
       items.forEach((item, i) => {
         const collision = collisions[i] === true;
         // Stairs climb to the floor above and openings are fitted into the
@@ -705,13 +709,15 @@ export function useSceneEffects({
         const key = furnitureMeshKey(index, item.id);
         const owner = owners.get(item.id);
         const revealSetback = setbacks.get(item.id) ?? 0;
+        // Where a barn door's leaf or a window's shutters hang (#1034).
+        const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, revealBuilding) : undefined;
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
         const standY = (item.position ? gardenGroundY(item, index, item.position, site) : null) ?? floorY;
-        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}) });
+        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}) })
         );
       });
     }
@@ -729,7 +735,7 @@ export function useSceneEffects({
       if (!spec || buildKey === undefined) continue;
       const stale = meshes.get(key);
       if (stale) removeAndDispose(scene, stale.group);
-      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback);
+      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide);
       // Covers builder parts that bypass the shared material() helper (#167).
       if (spec.collision) applyCollisionTint(group);
       if (ghostOtherFloors && !spec.isActive) ghostifyGroup(group);

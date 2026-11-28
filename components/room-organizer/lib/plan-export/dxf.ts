@@ -34,7 +34,7 @@
  *   on the same layers at the same 1:1 scale, each with its own title (#405).
  */
 
-import { footprintOutline } from '../footprint';
+import { footprintOutline, type FootprintBuilding } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
 import { doorLeafSpans } from '../opening-style';
@@ -602,7 +602,7 @@ function emitFloor(
 
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
-  for (const item of openings) emitOpening(doc, item, cad);
+  for (const item of openings) emitOpening(doc, item, cad, layout);
   for (const item of furniture) {
     // An overhead unit (#1033): dashed edges and no label, as on the canvas and in the SVG.
     if (isOverheadUnit(item.type)) {
@@ -693,7 +693,7 @@ function swingArcDegrees(thetaDeg: number, hingeOnPlusX: boolean, swingOut: bool
   return hingeOnPlusX ? [thetaDeg + 90, thetaDeg + 180] : [thetaDeg, thetaDeg + 90];
 }
 
-function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint): void {
+function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint, building?: FootprintBuilding): void {
   const { along, into } = openingAxes(item);
   const half = item.width / 2;
   const tick = OPENING_TICK_M / 2;
@@ -726,7 +726,7 @@ function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: num
     doc.line('OPENINGS', cad(endA.x, endA.z), cad(endB.x, endB.z));
   }
   // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
-  const { solid, overhead } = openingPlanMarks(item, OPENING_TICK_M);
+  const { solid, overhead } = openingPlanMarks(item, OPENING_TICK_M, building);
   for (const { from, to } of solid) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z));
   for (const { from, to } of overhead) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z), true);
 }

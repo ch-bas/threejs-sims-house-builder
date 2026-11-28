@@ -11,11 +11,12 @@
 
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from '../constants';
 import { floorHoleOutlines } from '../floor-holes';
-import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
+import { shellWalls, shellWallSpan, type FootprintBuilding, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, type LengthUnit } from '../format';
 import { shownGrounds } from '../grounds';
 import { isOpening, isWallMounted } from '../opening-snap';
 import { BIFOLD_PLAN_ANGLE, DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle, sidelightLeafWidth, windowStyle } from '../opening-style';
+import { SHUTTER_GAP, openingOutsideSide } from '../opening-walls';
 import { computeFloorOpenings, floorOpeningOutline, floorStairHeadroom, stairPlanSymbol, stairTreadLines } from '../stairs';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import type { FloorLayout, FurnitureItem, RoomLayout, WallId } from '../types';
@@ -165,11 +166,14 @@ export function doorSwings(item: PlacedItem): DoorSwing[] {
  * zig-zag; a garage door shut across the opening, with where it lies open
  * under the ceiling (overhead); a front door's side lights; and on windows,
  * casement sashes swung out (overhead) and shutters folded back on the
- * outside face. Empty for any other opening.
+ * outside face. Empty for any other opening. With the `building`, a barn
+ * door hangs on the inside of an outer wall and shutters on its outside,
+ * whichever way the opening is turned, and a partition window has no
+ * shutters (`openingOutsideSide`); without it the door's +Z is the room.
  */
-export function openingPlanMarks(item: PlacedItem, wallThickness: number): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+export function openingPlanMarks(item: PlacedItem, wallThickness: number, building?: FootprintBuilding): { solid: PlanSegment[]; overhead: PlanSegment[] } {
   const none = { solid: [], overhead: [] };
-  if (item.type === 'window') return windowPlanMarks(item, wallThickness);
+  if (item.type === 'window') return windowPlanMarks(item, wallThickness, building);
   if (item.type !== 'door') return none;
   const style = doorStyle(item);
   const { along, into } = openingAxes(item);
@@ -203,9 +207,10 @@ export function openingPlanMarks(item: PlacedItem, wallThickness: number): { sol
       };
     }
     case 'barn': {
-      // The leaf on the room face, a little wider than the opening; its rail
-      // runs on over the wall to where it slides open (local +X).
-      const leafFace = face + BARN_PLAN_STANDOFF;
+      // The leaf on the room face (an outer wall's inside), as wide as the
+      // opening; its rail runs on over the wall to where it slides open (local +X).
+      const outside = building ? openingOutsideSide(item, building) : 0;
+      const leafFace = (outside === 0 ? 1 : -outside) * (face + BARN_PLAN_STANDOFF);
       return {
         solid: [line(-half, leafFace, half, leafFace)],
         overhead: [line(flip * -half, leafFace, flip * (half + item.width), leafFace)],
@@ -257,7 +262,7 @@ const BARN_PLAN_STANDOFF = 0.03;
 const CASEMENT_PLAN_ANGLE = Math.PI / 4;
 
 /** A window's own marks (#1034): casement sashes swung out, shutters folded back; none for the rest. */
-function windowPlanMarks(item: PlacedItem, wallThickness: number): { solid: PlanSegment[]; overhead: PlanSegment[] } {
+function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: FootprintBuilding): { solid: PlanSegment[]; overhead: PlanSegment[] } {
   const style = windowStyle(item);
   const { along, into } = openingAxes(item);
   const at = (a: number, i: number): PlanPoint => ({
@@ -265,8 +270,11 @@ function windowPlanMarks(item: PlacedItem, wallThickness: number): { solid: Plan
     z: item.position.z + along.z * a + into.z * i,
   });
   const half = item.width / 2;
-  // Outside is the window's local −Z: casements open out, shutters fold back there.
-  const outside = -(wallThickness / 2);
+  // Casements open out, shutters fold back there: the outdoor side of an outer
+  // wall, else the window's local −Z. A partition window has no shutters.
+  const side = building ? openingOutsideSide(item, building) : -1;
+  const sign = side === 0 ? -1 : side;
+  const outside = sign * (wallThickness / 2);
   switch (style) {
     case 'casement': {
       const sash = half;
@@ -275,16 +283,17 @@ function windowPlanMarks(item: PlacedItem, wallThickness: number): { solid: Plan
       return {
         solid: [],
         overhead: [
-          { from: at(-half, outside), to: at(-half + da, outside - di) },
-          { from: at(half, outside), to: at(half - da, outside - di) },
+          { from: at(-half, outside), to: at(-half + da, outside + sign * di) },
+          { from: at(half, outside), to: at(half - da, outside + sign * di) },
         ],
       };
     }
     case 'shuttered':
+      if (side === 0) return { solid: [], overhead: [] };
       return {
         solid: [
-          { from: at(-half, outside), to: at(-half - half, outside) },
-          { from: at(half, outside), to: at(half + half, outside) },
+          { from: at(-half - SHUTTER_GAP, outside), to: at(-half - SHUTTER_GAP - half, outside) },
+          { from: at(half + SHUTTER_GAP, outside), to: at(half + SHUTTER_GAP + half, outside) },
         ],
         overhead: [],
       };

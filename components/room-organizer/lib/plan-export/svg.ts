@@ -14,7 +14,7 @@
 
 import { CURRENCY_SYMBOL } from '../constants';
 import { floorKeepOut } from '../floor-keep-out';
-import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
+import { cutoutRect, footprintOutline, shellWalls, type FootprintBuilding } from '../footprint';
 import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../format';
 import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
@@ -390,7 +390,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
-    ...openings.map((item) => renderOpening(item, px, py, scale, theme)),
+    ...openings.map((item) => renderOpening(item, px, py, scale, theme, layout)),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
@@ -675,7 +675,8 @@ function renderOpening(
   px: (x: number) => string,
   py: (z: number) => string,
   scale: number,
-  theme: SvgPlanTheme
+  theme: SvgPlanTheme,
+  building?: FootprintBuilding
 ): string {
   const gapPoints = openingGap(item, OPENING_GAP_M)
     .map((p) => `${px(p.x)},${py(p.z)}`)
@@ -703,7 +704,7 @@ function renderOpening(
     );
   }
   // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
-  const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M);
+  const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M, building);
   for (const { from, to } of solid) {
     parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
   }

@@ -1070,7 +1070,7 @@ function drawFurniture(
   // Layer order (#286): rugs first, then floor furniture, tabletop items,
   // wall-mounted — so a rug listed after its sofa still paints beneath it.
   // Doors with something standing in their swing (#917): a warning wash, not a collision.
-  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items) : NO_IDS;
+  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items, options.layout) : NO_IDS;
   // A run on the lot (#915) reads as a line: no size under each section.
   const runLabelled = options.showMeasurements ? lotRunTypes(options.layout, options.floor.items) : NO_IDS;
   for (const item of planDrawOrder(options.floor.items)) {

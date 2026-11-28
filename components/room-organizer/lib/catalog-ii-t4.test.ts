@@ -5,7 +5,7 @@ import { iconForItem } from '../plotcraft/icon';
 import { createDoorSwinger } from '../three/door-leaves';
 import { FURNITURE_REVISION_KEY } from '../three/drag-handlers';
 import { createFurnitureModel } from '../three/furniture-builders';
-import { REVEAL_FILL_KEY, setBackOpening, WALL_FACE_KEY } from '../three/reveals';
+import { REVEAL_FILL_KEY, setBackOpening } from '../three/reveals';
 import { ROOM_OBJECT_TAGS } from '../three/room-builder';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { FURNITURE_CATALOG } from './constants';
@@ -13,7 +13,6 @@ import { contactBlob } from './contact-shadow';
 import { doorSwingBlockedBy } from './door-clearance';
 import { DOOR_LEAF_NAME, DOOR_LEAF_PARTS } from './door-swing';
 import { isNightLit } from './night-lights';
-import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import {
   DOOR_FRAME,
   DOOR_STYLES,
@@ -165,10 +164,10 @@ describe('how the new doors open (#1034)', () => {
     expect(mirrored!.hinge.x).toBeCloseTo(leaf / 2);
   });
 
-  it('warns about what stands in a French door\'s or front door\'s swing, never a barn, pocket, bi-fold or garage door\'s', () => {
+  it('warns about what stands in a French door\'s or front door\'s swing, never a pocket door\'s', () => {
     const stool = makeItem({ id: 'stool', name: 'Stool', width: 0.3, depth: 0.3, height: 0.5, position: { x: 0.3, z: -1.7 } });
     for (const style of ['french', 'sidelights'] as const) expect(doorSwingBlockedBy(door(style), [stool]).map((i) => i.id), style).toEqual(['stool']);
-    for (const style of ['barn', 'pocket', 'bifold', 'garage'] as const) expect(doorSwingBlockedBy(door(style), [stool]), style).toEqual([]);
+    expect(doorSwingBlockedBy(door('pocket'), [stool])).toEqual([]);
   });
 
   it('leaves the whole opening to walk through, but for a bi-fold\'s stack and a front door\'s side lights', () => {
@@ -369,19 +368,7 @@ describe('the new door and window meshes (#1034)', () => {
     expect(garagePivot.rotation.x).toBeCloseTo(0);
   });
 
-  it('sets the shutters back on the facade in an outer wall, and shapes the reveal of a round or arched window', () => {
-    const group = build(windowOf('shuttered'));
-    const shutters = group.children.filter((child) => typeof child.userData[WALL_FACE_KEY] === 'number');
-    expect(shutters).toHaveLength(2);
-    const built = shutters[0]!.position.z;
-    expect(built).toBeLessThan(-INTERIOR_WALL_THICKNESS / 2);
-    setBackOpening(group, 0.12);
-    expect(shutters[0]!.position.z).toBeCloseTo(built + INTERIOR_WALL_THICKNESS / 2);
-    // Idempotent, and back again.
-    setBackOpening(group, 0.12);
-    expect(shutters[0]!.position.z).toBeCloseTo(built + INTERIOR_WALL_THICKNESS / 2);
-    setBackOpening(group, 0);
-    expect(shutters[0]!.position.z).toBeCloseTo(built);
+  it('shapes the reveal of a round or arched window', () => {
     for (const style of ['round', 'arched'] as const) {
       const shaped = build(windowOf(style));
       const fills = shaped.children.filter((child) => typeof child.userData[REVEAL_FILL_KEY] === 'number');

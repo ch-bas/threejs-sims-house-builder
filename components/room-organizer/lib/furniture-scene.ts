@@ -85,6 +85,8 @@ export interface FurnitureBuildInputs {
   peopleModelReady: boolean;
   /** A door or window's set-back into its reveal (#758); it moves with the item's wall and facing. */
   revealSetback?: number;
+  /** A barn door's or shuttered window's outdoor side (#1034, `openingOutsideSide`); absent for everything else. */
+  outsideSide?: -1 | 0 | 1;
 }
 
 /**
@@ -93,13 +95,15 @@ export interface FurnitureBuildInputs {
  * collision tint and the ghost fade mutate the materials, so they are part of
  * it (#404).
  */
-export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelReady, revealSetback = 0 }: FurnitureBuildInputs): string {
+export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelReady, revealSetback = 0, outsideSide }: FurnitureBuildInputs): string {
   const built: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(item)) {
     if (PLACEMENT_FIELDS.has(field) && !(field === 'rotation' && ROTATION_BUILT_TYPES.has(item.type))) continue;
     built[field] = value;
   }
-  return JSON.stringify([built, collision, storeyHeight, ghosted, item.type === 'person' && peopleModelReady, revealSetback]);
+  const key: unknown[] = [built, collision, storeyHeight, ghosted, item.type === 'person' && peopleModelReady, revealSetback];
+  if (outsideSide !== undefined) key.push(outsideSide);
+  return JSON.stringify(key);
 }
 
 export interface FurnitureDiff {

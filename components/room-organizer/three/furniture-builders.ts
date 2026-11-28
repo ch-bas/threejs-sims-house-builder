@@ -47,7 +47,7 @@ import {
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
 import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
-import { setBackOpening } from './reveals';
+import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
 
 const BUILDERS: Record<string, FurnitureBuilder> = {
@@ -208,7 +208,13 @@ export function createFurnitureModel(
   hasCollision: boolean,
   storeyHeight?: number,
   /** A door or window's set-back into its reveal (`openingSetback`, #758); 0 elsewhere. */
-  revealSetback = 0
+  revealSetback = 0,
+  /**
+   * For a barn door or a shuttered window (#1034), the side of its wall that is
+   * outdoors (`openingOutsideSide`): where its wall-face parts go. Absent, they
+   * stay as built: a barn door as on a partition, shutters on its local −z.
+   */
+  outsideSide?: -1 | 0 | 1
 ): ReturnType<FurnitureBuilder> {
   const ctx: BuilderContext = {
     THREE,
@@ -223,5 +229,6 @@ export function createFurnitureModel(
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
   setBackOpening(group, revealSetback);
+  if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth);
   return group;
 }
