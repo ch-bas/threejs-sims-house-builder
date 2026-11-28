@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useT } from '../hooks/use-t';
 import { THEME_LIST, type ThemeMeta } from '../lib/themes';
 import type { ThemeKey } from '../lib/types';
 
@@ -9,10 +10,11 @@ export interface ThemesPanelProps {
 }
 
 export function ThemesPanel({ onApply }: ThemesPanelProps): JSX.Element {
+  const t = useT();
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">🎭 Themes</CardTitle>
+        <CardTitle className="text-base">{t('panelsBHouse.themes')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2">
@@ -20,9 +22,7 @@ export function ThemesPanel({ onApply }: ThemesPanelProps): JSX.Element {
             <ThemeButton key={theme.key} theme={theme} onApply={onApply} />
           ))}
         </div>
-        <p className="text-[10px] text-muted-foreground mt-2">
-          Applies new walls, floor, and category-based colours. Use Undo to revert.
-        </p>
+        <p className="text-[10px] text-muted-foreground mt-2">{t('panelsBHouse.themesHelp')}</p>
       </CardContent>
     </Card>
   );

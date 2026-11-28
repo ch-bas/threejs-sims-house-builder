@@ -7,6 +7,7 @@ import { backUpFromClick } from '../hooks/use-backup-reminder';
 import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { browserStorageManager } from '../hooks/use-storage-persist';
+import { useT } from '../hooks/use-t';
 import { offerBackupRestore, subscribeBackupRestored } from '../lib/backup-file';
 import { queryPersistence, readStorageCare, setBackupReminders, subscribeStorageCare, type StorageCare } from '../lib/backup-reminder';
 import { askConfirm } from '../lib/confirm-dialog';
@@ -54,6 +55,7 @@ const countOnByDefault = (): boolean => true;
 const REMEASURE_AFTER_EDIT_MS = 2_000;
 
 export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelProps): JSX.Element {
+  const t = useT();
   const exploring = useExploring();
   const editHint = exploring ? NOT_WHILE_EXPLORING : undefined;
   const [usage, setUsage] = useState<StorageUsage>(() => measureStorage(null));
@@ -117,28 +119,28 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
 
   const handleClearRestorePoints = async (): Promise<void> => {
     const ok = await askConfirm({
-      title: 'Delete every restore point?',
-      body: 'Saved layouts and the open house are kept.',
-      confirmLabel: 'Delete',
+      title: t('panelsBHouse.deleteAllPointsTitle'),
+      body: t('panelsBHouse.deleteAllPointsBody'),
+      confirmLabel: t('panelsBHouse.delete'),
       danger: true,
     });
     if (!ok) return;
     clearSnapshots();
     changed();
-    notify('Restore points deleted.', 'success');
+    notify(t('panelsBHouse.restorePointsDeleted'), 'success');
   };
 
   const handleDeleteLibraryHouse = async (slot: string): Promise<void> => {
     const name = names.get(slot) ?? slot;
     const ok = await askConfirm({
-      title: `Delete the saved layout “${name}”?`,
-      body: 'This can’t be undone.',
-      confirmLabel: 'Delete',
+      title: t('panelsBHouse.deleteSavedTitle', { name }),
+      body: t('panelsBHouse.cantUndo'),
+      confirmLabel: t('panelsBHouse.delete'),
       danger: true,
     });
     if (!ok) return;
-    if (deleteNamedLayout(slot)) notify(`Deleted “${name}”.`, 'success');
-    else notify(`Couldn’t delete “${name}”.`, 'error');
+    if (deleteNamedLayout(slot)) notify(t('panelsBHouse.deletedNamed', { name }), 'success');
+    else notify(t('panelsBHouse.cantDeleteNamed', { name }), 'error');
     changed();
   };
 
@@ -154,7 +156,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
         // The house on screen after the answer, not when it asked.
         if (await offerBackupRestore(text, file.name, () => layoutStore.getState().layout)) changed();
       },
-      () => notify('Couldn’t read that file.', 'error')
+      () => notify(t('panelsBHouse.cantReadFile'), 'error')
     );
   };
 
@@ -165,20 +167,20 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">💽 Storage &amp; backup</CardTitle>
+        <CardTitle className="text-base">{t('panelsBHouse.storageTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">
-            {formatStorageSize(used)} of about {formatStorageSize(STORAGE_QUOTA_CHARS)} used in this browser
+            {t('panelsBHouse.usedInBrowser', { used: formatStorageSize(used), quota: formatStorageSize(STORAGE_QUOTA_CHARS) })}
           </p>
           <div
             role="meter"
-            aria-label="Browser storage used"
+            aria-label={t('panelsBHouse.storageUsed')}
             aria-valuemin={0}
             aria-valuemax={STORAGE_QUOTA_CHARS}
             aria-valuenow={used}
-            aria-valuetext={`${formatStorageSize(used)} of about ${formatStorageSize(STORAGE_QUOTA_CHARS)}`}
+            aria-valuetext={t('panelsBHouse.usedOf', { used: formatStorageSize(used), quota: formatStorageSize(STORAGE_QUOTA_CHARS) })}
             className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
           >
             {STORAGE_TENANTS.map((tenant) =>
@@ -193,11 +195,11 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             )}
           </div>
           {fill > 0.85 && (
-            <p className="text-xs text-red-600">Storage is nearly full — saves may start failing. Free some space below.</p>
+            <p className="text-xs text-red-600">{t('panelsBHouse.nearlyFull')}</p>
           )}
         </div>
 
-        <ul className="space-y-1 text-xs" aria-label="Storage by part">
+        <ul className="space-y-1 text-xs" aria-label={t('panelsBHouse.byPart')}>
           {STORAGE_TENANTS.filter((tenant) => usage.byTenant[tenant] > 0).map((tenant) => (
             <li key={tenant} className="flex items-center gap-2">
               <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${TENANT_COLOURS[tenant]}`} />
@@ -209,7 +211,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
 
         {usage.libraryHouses.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Saved layouts</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t('panelsBHouse.savedLayoutsHeading')}</p>
             <ul className="space-y-1 text-xs">
               {usage.libraryHouses.map(({ slot, chars }) => (
                 <li key={slot} className="flex items-center gap-2">
@@ -221,9 +223,9 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                     variant="outline"
                     size="sm"
                     className="h-8 min-w-8 px-2 text-xs"
-                    aria-label={`Delete saved layout ${names.get(slot) ?? slot}`}
+                    aria-label={t('panelsBHouse.deleteSavedNamed', { name: names.get(slot) ?? slot })}
                     disabled={exploring}
-                    title={editHint ?? 'Delete this saved layout…'}
+                    title={editHint ?? t('panelsBHouse.deleteSavedHint')}
                     onClick={() => void handleDeleteLibraryHouse(slot)}
                   >
                     🗑
@@ -242,24 +244,28 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
           title={editHint}
           onClick={() => void handleClearRestorePoints()}
         >
-          🧹 Delete all restore points{restorePointChars > 0 ? ` (${formatStorageSize(restorePointChars)})` : ''}
+          {restorePointChars > 0
+            ? t('panelsBHouse.deleteAllPointsSize', { size: formatStorageSize(restorePointChars) })
+            : t('panelsBHouse.deleteAllPoints')}
         </Button>
 
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Backup</p>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t('panelsBHouse.backup')}</p>
           <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="storage-care">
             {kept !== null && (
-              <p title={kept ? undefined : 'The browser may clear this site’s data when space runs low, or after weeks without a visit. A backup file keeps a copy.'}>
-                {kept ? 'Kept by the browser' : 'May be cleared by the browser'}
+              <p title={kept ? undefined : t('panelsBHouse.mayClearHint')}>
+                {kept ? t('panelsBHouse.keptByBrowser') : t('panelsBHouse.mayBeCleared')}
               </p>
             )}
             <p title={care.lastBackupAt === null ? undefined : new Date(care.lastBackupAt).toLocaleString()}>
-              {care.lastBackupAt === null ? 'No backup yet' : `Last backup ${formatAge(Math.max(0, Date.now() - care.lastBackupAt))}`}
+              {care.lastBackupAt === null
+                ? t('panelsBHouse.noBackup')
+                : t('panelsBHouse.lastBackup', { age: formatAge(Math.max(0, Date.now() - care.lastBackupAt)) })}
             </p>
             {/* #928: the reminder can be turned off for good. */}
-            <label className="flex items-center gap-2" title="At most once a week, after edits on three days with no backup, or two weeks after the last one">
+            <label className="flex items-center gap-2" title={t('panelsBHouse.remindHint')}>
               <input type="checkbox" checked={!care.remindersOff} onChange={(event) => setBackupReminders(event.target.checked)} />
-              Remind me to back up
+              {t('panelsBHouse.remind')}
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -267,20 +273,20 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
               variant="outline"
               size="sm"
               className="text-xs"
-              title="Download the house, saved layouts, restore points, sets and settings as one file"
+              title={t('panelsBHouse.backupAllHint')}
               onClick={handleBackup}
             >
-              ⬇ Back up all
+              {t('panelsBHouse.backupAll')}
             </Button>
             <Button
               variant="outline"
               size="sm"
               className="text-xs"
               disabled={exploring}
-              title={editHint ?? 'Add what this browser lacks from a backup file'}
+              title={editHint ?? t('panelsBHouse.restoreFileHint')}
               onClick={() => fileInputRef.current?.click()}
             >
-              ⬆ Restore…
+              {t('panelsBHouse.restoreFile')}
             </Button>
           </div>
         </div>
@@ -289,9 +295,9 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
           <div className="space-y-1 text-xs">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={counted} onChange={(event) => saveUsageCountChoice(event.target.checked)} />
-              Anonymous usage count
+              {t('panelsBHouse.usageCount')}
             </label>
-            <p className="text-muted-foreground">Counts visits and a few actions, anonymously: no cookies, no house data.</p>
+            <p className="text-muted-foreground">{t('panelsBHouse.usageCountHelp')}</p>
           </div>
         )}
 

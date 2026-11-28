@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
 import { useStartChallenge } from '../hooks/use-start-challenge';
+import { useT } from '../hooks/use-t';
 import { CHALLENGES, challengeAchievementId, goalLabel, ZONE_HINT } from '../lib/challenges';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
 import { formatMoney } from '../lib/format';
@@ -45,6 +46,7 @@ export interface TemplatesPanelProps {
 }
 
 export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps): JSX.Element {
+  const t = useT();
   const [status, setStatus] = useState<string | null>(null);
   // A template replaces the house: not while exploring (#643).
   const exploring = useExploring();
@@ -55,18 +57,18 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
     const challenge = CHALLENGES[index];
     if (!challenge) return;
     void startChallenge(challenge).then((started) => {
-      if (started) setStatus(`Started the ${challenge.name} challenge. Undo brings back the house it replaced.`);
+      if (started) setStatus(`${t('panelsBHouse.startedChallenge', { name: challenge.name })} ${t('panelsBHouse.undoBringsBack')}`);
     });
   };
   const load = (key: RoomTemplateKey) => {
     void onLoadTemplate(ROOM_TEMPLATES[key]).then((loaded) => {
-      if (loaded) setStatus(`Loaded the ${templateName(key)} template. Undo brings back the house it replaced.`);
+      if (loaded) setStatus(`${t('panelsBHouse.loadedTemplate', { name: templateName(key) })} ${t('panelsBHouse.undoBringsBack')}`);
     });
   };
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Templates</CardTitle>
+        <CardTitle className="text-base">{t('panelsBHouse.templates')}</CardTitle>
       </CardHeader>
       <CardContent>
         {/* Controlled with an always-empty value so choosing the SAME template
@@ -76,8 +78,8 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
         <Select
           value=""
           onValueChange={(key) => load(key as RoomTemplateKey)}
-          placeholder="Load a template..."
-          aria-label="Load a template"
+          placeholder={t('panelsBHouse.loadTemplatePlaceholder')}
+          aria-label={t('panelsBHouse.loadTemplate')}
           disabled={exploring}
           {...(exploring ? { title: NOT_WHILE_EXPLORING } : {})}
         >
@@ -88,9 +90,11 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
           ))}
         </Select>
         {/* Challenge briefs (#909): an empty lot, funds and goals to meet. */}
-        <h3 className="mt-3 text-sm font-semibold">Challenges</h3>
-        <p className="text-xs text-muted-foreground">An empty lot, funds and goals to meet. {ZONE_HINT}</p>
-        <ul className="mt-1 space-y-1.5" aria-label="Challenges">
+        <h3 className="mt-3 text-sm font-semibold">{t('panelsBHouse.challenges')}</h3>
+        <p className="text-xs text-muted-foreground">
+          {t('panelsBHouse.challengesHelp')} {ZONE_HINT}
+        </p>
+        <ul className="mt-1 space-y-1.5" aria-label={t('panelsBHouse.challenges')}>
           {CHALLENGES.map((challenge, index) => (
             <li key={challenge.id}>
               <Button
@@ -108,7 +112,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
                       <span aria-hidden="true" className="mr-1">
                         {challenge.badge}
                       </span>{' '}
-                      Done
+                      {t('panelsBHouse.challengeDone')}
                     </>
                   )}
                 </span>
