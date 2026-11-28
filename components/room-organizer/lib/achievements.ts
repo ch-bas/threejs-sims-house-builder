@@ -1,6 +1,7 @@
 import { CHALLENGES, challengeAchievementId, challengeProgress, type Challenge } from './challenges';
 import { CURRENCY_SYMBOL, DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
 import { totalCost } from './geometry';
+import { t } from './i18n';
 import { furnishedRooms, ROOM_CHECKS, type HouseRoomScore, type KnownCollisions, type RoomType } from './room-score';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from './street';
 import type { RoomLayout } from './types';
@@ -45,32 +46,48 @@ export interface Achievement {
 export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: 'first-steps',
-    name: 'First Steps',
-    description: 'Placed your first piece of furniture.',
+    get name() {
+      return t('game.achFirstStepsName');
+    },
+    get description() {
+      return t('game.achFirstStepsDesc');
+    },
     icon: '👟',
     isMet: (layout) => allItems(layout).length >= 1,
     progress: (layout) => allItems(layout).length,
   },
   {
     id: 'furnished',
-    name: 'Furnished',
-    description: 'Placed 10 or more items in the building.',
+    get name() {
+      return t('game.achFurnishedName');
+    },
+    get description() {
+      return t('game.achFurnishedDesc');
+    },
     icon: '🪑',
     isMet: (layout) => allItems(layout).length >= 10,
     progress: (layout) => allItems(layout).length,
   },
   {
     id: 'overstuffed',
-    name: 'Overstuffed',
-    description: 'Placed 25 or more items in the building.',
+    get name() {
+      return t('game.achOverstuffedName');
+    },
+    get description() {
+      return t('game.achOverstuffedDesc');
+    },
     icon: '📦',
     isMet: (layout) => allItems(layout).length >= 25,
     progress: (layout) => allItems(layout).length,
   },
   {
     id: 'big-spender',
-    name: 'Big Spender',
-    description: `Own over ${CURRENCY_SYMBOL}10,000 of furniture.`,
+    get name() {
+      return t('game.achBigSpenderName');
+    },
+    get description() {
+      return t('game.achBigSpenderDesc', { amount: `${CURRENCY_SYMBOL}10,000` });
+    },
     icon: '💸',
     // "over" means strictly greater than — exactly 10,000 doesn't count.
     isMet: (layout) => totalCost(allItems(layout)) > 10_000,
@@ -78,40 +95,60 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'wifi-everywhere',
-    name: 'Wi-Fi Everywhere',
-    description: 'Placed at least one Wi-Fi access point.',
+    get name() {
+      return t('game.achWifiName');
+    },
+    get description() {
+      return t('game.achWifiDesc');
+    },
     icon: '📶',
     isMet: (layout) => allItems(layout).some((item) => item.isWiFiAccessPoint === true),
     progress: (layout) => allItems(layout).filter((item) => item.isWiFiAccessPoint === true).length,
   },
   {
     id: 'sky-high',
-    name: 'Sky High',
-    description: 'Added a second floor to your building.',
+    get name() {
+      return t('game.achSkyHighName');
+    },
+    get description() {
+      return t('game.achSkyHighDesc');
+    },
     icon: '🌤',
     isMet: (layout) => layout.floors.length >= 2,
     progress: (layout) => layout.floors.length,
   },
   {
     id: 'penthouse',
-    name: 'Penthouse',
-    description: 'Stacked four floors tall.',
+    get name() {
+      return t('game.achPenthouseName');
+    },
+    get description() {
+      return t('game.achPenthouseDesc');
+    },
     icon: '🏙',
     isMet: (layout) => layout.floors.length >= 4,
     progress: (layout) => layout.floors.length,
   },
   {
     id: 'going-up',
-    name: 'Going Up',
-    description: 'Placed your first staircase.',
+    get name() {
+      return t('game.achGoingUpName');
+    },
+    get description() {
+      return t('game.achGoingUpDesc');
+    },
     icon: '🪜',
     isMet: (layout) => allItems(layout).some((item) => item.type === 'stairs'),
     progress: (layout) => countType(layout, 'stairs'),
   },
   {
     id: 'roof-it',
-    name: 'Roof It',
-    description: 'Gave your building a roof of your own — a new style or colour.',
+    get name() {
+      return t('game.achRoofItName');
+    },
+    get description() {
+      return t('game.achRoofItDesc');
+    },
     icon: '🏠',
     // Every layout starts with the default roof, so "has a roof" was met before
     // the first click and could never actually be earned (#165).
@@ -126,8 +163,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'green-thumb',
-    name: 'Green Thumb',
-    description: 'Placed three or more plants, trees, or flowers.',
+    get name() {
+      return t('game.achGreenThumbName');
+    },
+    get description() {
+      return t('game.achGreenThumbDesc');
+    },
     icon: '🌿',
     isMet: (layout) =>
       allItems(layout).filter((item) => PLANTED_TYPES.has(item.type)).length >= 3,
@@ -135,24 +176,36 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'door-installer',
-    name: 'Door Installer',
-    description: 'Placed your first door.',
+    get name() {
+      return t('game.achDoorName');
+    },
+    get description() {
+      return t('game.achDoorDesc');
+    },
     icon: '🚪',
     isMet: (layout) => allItems(layout).some((item) => item.type === 'door'),
     progress: (layout) => countType(layout, 'door'),
   },
   {
     id: 'window-watcher',
-    name: 'Window Watcher',
-    description: 'Placed three or more windows.',
+    get name() {
+      return t('game.achWindowName');
+    },
+    get description() {
+      return t('game.achWindowDesc');
+    },
     icon: '🪟',
     isMet: (layout) => allItems(layout).filter((item) => item.type === 'window').length >= 3,
     progress: (layout) => countType(layout, 'window'),
   },
   {
     id: 'wall-whisperer',
-    name: 'Wall Whisperer',
-    description: 'Drew at least one interior wall.',
+    get name() {
+      return t('game.achWallName');
+    },
+    get description() {
+      return t('game.achWallDesc');
+    },
     icon: '🧱',
     isMet: (layout) =>
       layout.floors.some((floor) => (floor.interiorWalls ?? []).some((wall) => wall.id !== ENTRANCE_WALL_ID)),
@@ -164,16 +217,24 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'decorator',
-    name: 'Decorator',
-    description: 'Mixed at least six unique furniture types in one building.',
+    get name() {
+      return t('game.achDecoratorName');
+    },
+    get description() {
+      return t('game.achDecoratorDesc');
+    },
     icon: '🎨',
     isMet: (layout) => new Set(allItems(layout).map((item) => item.type)).size >= 6,
     progress: (layout) => new Set(allItems(layout).map((item) => item.type)).size,
   },
   {
     id: 'open-plan',
-    name: 'Open Plan',
-    description: `Built a layout under ${CURRENCY_SYMBOL}3,000 with at least 5 items.`,
+    get name() {
+      return t('game.achOpenPlanName');
+    },
+    get description() {
+      return t('game.achOpenPlanDesc', { amount: `${CURRENCY_SYMBOL}3,000` });
+    },
     icon: '🏷️',
     isMet: (layout) => {
       const items = allItems(layout);
@@ -182,16 +243,24 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'real-kitchen',
-    name: 'A Real Kitchen',
-    description: 'Furnished a zone as a kitchen: a fridge, a stove and a counter or sink.',
+    get name() {
+      return t('game.achKitchenName');
+    },
+    get description() {
+      return t('game.achKitchenDesc');
+    },
     icon: '🍳',
     isMet: (layout) => roomsOfType(layout, 'kitchen') >= 1,
     progress: (layout) => roomsOfType(layout, 'kitchen'),
   },
   {
     id: 'five-stars',
-    name: 'Five Stars',
-    description: `Made a room that meets every check: ${ROOM_CHECKS.length} stars.`,
+    get name() {
+      return t('game.achFiveStarsName');
+    },
+    get description() {
+      return t('game.achFiveStarsDesc', { count: ROOM_CHECKS.length });
+    },
     icon: '⭐',
     isMet: (layout) => fiveStarRooms(layout) >= 1,
     // Another five-star room is doing the thing (#450). Before the first,
@@ -200,8 +269,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'home-sweet-home',
-    name: 'Home Sweet Home',
-    description: `A bedroom, kitchen, bathroom and living room, each with ${HOME_MIN_STARS} stars or more.`,
+    get name() {
+      return t('game.achHomeName');
+    },
+    get description() {
+      return t('game.achHomeDesc', { stars: HOME_MIN_STARS });
+    },
     icon: '🏡',
     isMet: (layout) => homeRoomsMet(layout) === HOME_ROOMS.length,
     // Every room of the four kinds at three stars counts: a second good bedroom too.
@@ -209,8 +282,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: 'night-owl',
-    name: 'Night Owl',
-    description: 'Gave every furnished room a lamp for the night.',
+    get name() {
+      return t('game.achNightOwlName');
+    },
+    get description() {
+      return t('game.achNightOwlDesc');
+    },
     icon: '🦉',
     isMet: (layout) => {
       const rooms = furnishedRooms(layout);
@@ -227,8 +304,12 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
 function challengeAchievement(challenge: Challenge): Achievement {
   return {
     id: challengeAchievementId(challenge.id),
-    name: challenge.name,
-    description: `Met every goal of the ${challenge.name} challenge.`,
+    get name() {
+      return challenge.name;
+    },
+    get description() {
+      return t('game.achChallengeDesc', { name: challenge.name });
+    },
     icon: challenge.badge,
     challengeId: challenge.id,
     // Only within the brief's terms: raising the funds, switching the hard

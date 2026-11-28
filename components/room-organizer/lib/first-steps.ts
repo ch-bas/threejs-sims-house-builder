@@ -1,4 +1,5 @@
-import { welcomeTips, type WelcomeTip } from './hud-layout';
+import { welcomeTipsById, type WelcomeTip, type WelcomeTipId } from './hud-layout';
+import { t } from './i18n';
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from './street';
 import type { LayoutChange } from './achievements';
@@ -28,8 +29,12 @@ export interface FirstStep {
 export const FIRST_STEPS: readonly FirstStep[] = [
   {
     id: 'room',
-    title: 'Draw a room',
-    action: 'Walls',
+    get title() {
+      return t('game.stepRoomTitle');
+    },
+    get action() {
+      return t('game.stepRoomAction');
+    },
     // The porch's back wall comes with the recessed entrance: structure.
     progress: (layout) =>
       layout.floors.reduce(
@@ -40,18 +45,42 @@ export const FIRST_STEPS: readonly FirstStep[] = [
   },
   {
     id: 'door',
-    title: 'Add a door',
-    action: 'Door',
+    get title() {
+      return t('game.stepDoorTitle');
+    },
+    get action() {
+      return t('game.stepDoorAction');
+    },
     progress: (layout) => placed(layout).filter((item) => item.type === 'door').length,
   },
   {
     id: 'furnish',
-    title: 'Furnish it',
-    action: 'Furnish',
+    get title() {
+      return t('game.stepFurnishTitle');
+    },
+    get action() {
+      return t('game.stepFurnishAction');
+    },
     progress: (layout) => placed(layout).filter((item) => !NOT_FURNITURE.has(item.category ?? '')).length,
   },
-  { id: 'walk', title: 'Walk through it', action: 'Explore' },
-  { id: 'share', title: 'Share it', action: 'Share' },
+  {
+    id: 'walk',
+    get title() {
+      return t('game.stepWalkTitle');
+    },
+    get action() {
+      return t('game.stepWalkAction');
+    },
+  },
+  {
+    id: 'share',
+    get title() {
+      return t('game.stepShareTitle');
+    },
+    get action() {
+      return t('game.stepShareAction');
+    },
+  },
 ];
 
 /** Openings, stairs, garden and people: placed, but not furnishing. */
@@ -85,28 +114,24 @@ export function nextFirstStep(done: ReadonlySet<FirstStepId>): FirstStep | null 
 
 /** The step's own tip, then the welcome tips it makes relevant. */
 export function firstStepTips(id: FirstStepId, touch: boolean): readonly WelcomeTip[] {
-  const own = OWN_TIPS[id];
-  const titles = new Set(WELCOME_TIPS_FOR[id]);
-  return [...(own ? [touch ? own.touch : own.pointer] : []), ...welcomeTips(touch).filter((tip) => titles.has(tip.title))];
+  const own = ownTip(id, touch);
+  const ids = new Set(WELCOME_TIPS_FOR[id]);
+  return [...(own ? [own] : []), ...welcomeTipsById(touch).filter(([tip]) => ids.has(tip)).map(([, tip]) => tip)];
 }
 
-const OWN_TIPS: Partial<Record<FirstStepId, { pointer: WelcomeTip; touch: WelcomeTip }>> = {
-  room: {
-    pointer: { title: 'Walls', body: 'Click corner to corner to draw walls, or stamp a ready-made room shape.' },
-    touch: { title: 'Walls', body: 'Tap corner to corner to draw walls, or stamp a ready-made room shape.' },
-  },
-  share: {
-    pointer: { title: 'Share', body: 'The link carries the whole house: whoever opens it can look around.' },
-    touch: { title: 'Share', body: 'The link carries the whole house: whoever opens it can look around.' },
-  },
-};
+/** A step's own tip, in the language shown. */
+function ownTip(id: FirstStepId, touch: boolean): WelcomeTip | null {
+  if (id === 'room') return { title: t('game.tipWallsTitle'), body: t(touch ? 'game.tipWallsTouch' : 'game.tipWallsPointer') };
+  if (id === 'share') return { title: t('game.tipShareTitle'), body: t('game.tipShareBody') };
+  return null;
+}
 
-/** Titles from `welcomeTips`, per step: the old tips, shown when they matter. */
-const WELCOME_TIPS_FOR: Readonly<Record<FirstStepId, readonly string[]>> = {
-  room: ['Themes & sets'],
-  door: ['Drag from the catalogue', 'Tap to add', 'Grid snap'],
-  furnish: ['Move in 3D', 'Drag to move', 'Multi-select'],
-  walk: ['Walkthrough', 'Look around'],
+/** Tips from `welcomeTips`, per step: the old tips, shown when they matter. */
+const WELCOME_TIPS_FOR: Readonly<Record<FirstStepId, readonly WelcomeTipId[]>> = {
+  room: ['themes'],
+  door: ['drag', 'tap', 'grid'],
+  furnish: ['move', 'dragMove', 'multi'],
+  walk: ['walk', 'look'],
   share: [],
 };
 
