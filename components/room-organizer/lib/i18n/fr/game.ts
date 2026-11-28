@@ -19,7 +19,7 @@ export const game: Translation<typeof en> = {
   achFurnishedDesc: 'Vous avez placé 10 objets ou plus dans le bâtiment.',
   achOverstuffedName: 'Plein à craquer',
   achOverstuffedDesc: 'Vous avez placé 25 objets ou plus dans le bâtiment.',
-  achBigSpenderName: 'Grand dépensier',
+  achBigSpenderName: 'Flambeur',
   achBigSpenderDesc: 'Vous possédez plus de {amount} de meubles.',
   achWifiName: 'Wi-Fi partout',
   achWifiDesc: 'Vous avez placé au moins un point d’accès Wi-Fi.',
@@ -38,7 +38,7 @@ export const game: Translation<typeof en> = {
   achWindowName: 'Vue sur l’extérieur',
   achWindowDesc: 'Vous avez placé au moins trois fenêtres.',
   achWallName: 'Bâtisseur de cloisons',
-  achWallDesc: 'Vous avez tracé au moins un mur intérieur.',
+  achWallDesc: 'Vous avez tracé au moins une cloison.',
   achDecoratorName: 'Décorateur',
   achDecoratorDesc: 'Vous avez réuni au moins six types de meubles différents dans un même bâtiment.',
   achOpenPlanName: 'Espace ouvert',
@@ -80,8 +80,8 @@ export const game: Translation<typeof en> = {
   goalLitRooms: '{count} pièces, chacune avec une lampe',
   goalNeedsMet: 'Tous les besoins satisfaits à chaque étage',
   termsBudgetOff: 'le budget strict est désactivé',
-  termsFundsRaised: 'les fonds ont été portés au-delà de {amount}',
-  termsOverspent: '{amount} dépensés au-delà des fonds',
+  termsFundsRaised: 'le budget a été porté au-delà de {amount}',
+  termsOverspent: '{amount} dépensés au-delà du budget',
   termsLotResized: 'le terrain a été redimensionné',
 
   // lib/first-steps.ts
@@ -108,9 +108,9 @@ export const game: Translation<typeof en> = {
   tipMoveBody:
     'Les objets se verrouillent une fois placés : appuyez sur U, puis faites-les glisser ou décalez-les avec les flèches — maintenez Maj pour des pas de {step}.',
   tipGridTitle: 'Grille magnétique',
-  tipGridPointer: 'Appuyez sur G pour aligner les objets que vous déplacez sur une grille de {grid}. Les portes et fenêtres s’alignent seules sur les murs.',
+  tipGridPointer: 'Appuyez sur G pour aimanter à une grille de {grid} les objets que vous déplacez. Les portes et fenêtres s’aimantent seules aux murs.',
   tipGridTouch:
-    'Le bouton de grille (sous ⋯ sur un téléphone, à côté du bouton Plan 2D) aligne les objets sur {grid}. Les portes et fenêtres s’alignent seules sur les murs.',
+    'Le bouton de grille (sous ⋯ sur un téléphone, à côté du bouton Plan 2D) aimante les objets à une grille de {grid}. Les portes et fenêtres s’aimantent seules aux murs.',
   tipThemesTitle: 'Thèmes et ensembles',
   tipThemesPointer: 'Les modèles en un clic refont la pièce. La bibliothèque enregistre des agencements nommés.',
   tipThemesTouch: 'Ouvrez le bouton des panneaux pour les modèles en un clic, et la bibliothèque pour enregistrer des agencements nommés.',
@@ -125,7 +125,7 @@ export const game: Translation<typeof en> = {
     'Les objets se verrouillent une fois placés : touchez-en un, touchez Déverrouiller, puis faites-le glisser. Le même panneau le tourne, le copie et le supprime.',
   tipLookTitle: 'Regarder autour',
   tipLookBody:
-    'Un doigt pour tourner, pincer pour zoomer, deux doigts pour déplacer la vue. Déplacer fait déplacer la vue à un doigt ; Ajuster cadre la maison.',
+    'Un doigt pour tourner, pincer pour zoomer, deux doigts pour déplacer la vue. Avec Dépl., un doigt déplace la vue ; Cadrer recadre la maison.',
 
   // lib/room-score.ts
   roomBathroom: 'Salle de bain',

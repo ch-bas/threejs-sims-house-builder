@@ -99,5 +99,5 @@ export const aTools: Translation<typeof en> = {
   recent: 'Récentes',
   cantOpenNow: 'Impossible d’ouvrir un fichier maintenant',
   dropToOpen: 'Déposez pour ouvrir le fichier de la maison',
-  dropExplain: 'Une maison remplace celle qui est ouverte une fois confirmé ; une sauvegarde n’ajoute que ce qui manque à ce navigateur.',
+  dropExplain: 'Une maison remplace celle qui est ouverte après votre confirmation ; une sauvegarde n’ajoute que ce qui manque à ce navigateur.',
 };

@@ -29,7 +29,7 @@ export const panelsBView: Translation<typeof en> = {
   presets: 'Préréglages',
   presetAria: '{preset}, {scene}',
   presetNoteWalking:
-    'En marchant, un préréglage fixe l’heure et la météo ; la vue reste la vôtre. Terminé rétablit l’heure et la météo.',
+    'Pendant la visite, un préréglage fixe l’heure et la météo ; la vue reste la vôtre. Terminé rétablit l’heure et la météo.',
   presetNote: 'Un préréglage fixe la caméra, l’heure et la météo. Terminé rétablit l’heure et la météo.',
   photoMode: 'Mode photo',
   saving: 'Enregistrement…',
@@ -45,7 +45,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsCard: '⌨️ Raccourcis',
   panelSections: 'Sections du panneau',
   tabBuild: 'Construire',
-  tabBuildHint: 'Étages, murs, toit, dimensions',
+  tabBuildHint: 'Étages, murs, toit, cotes',
   tabBuy: 'Acheter',
   tabBuyHint: 'Catalogue, ensembles, objets placés',
   tabStyle: 'Style',
@@ -79,6 +79,6 @@ export const panelsBView: Translation<typeof en> = {
   keepCopy: 'Garder une copie',
   buildOwnTitle: 'Quitter cette maison pour la vôtre',
   buildOwn: 'Construire la vôtre',
-  variantCycleAria: 'Couleur de « {item} » : {colour}. Touchez pour {next}',
+  variantCycleAria: 'Couleur de « {item} » : {colour}. Touchez pour passer à {next}',
   variantGroupAria: 'Couleur de « {item} »',
 };

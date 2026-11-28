@@ -42,7 +42,7 @@ export const notices: Translation<typeof en> = {
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Les meubles remplacés ont été revendus à {rate} % : {amount} passés en perte.',
   challengeFundsNote:
-    ' Le défi apporte ses propres fonds, {funds}, avec le budget strict activé ; les fonds de cette maison reviennent avec elle.',
+    ' Le défi apporte son propre budget, {funds}, avec le budget strict activé ; le budget de cette maison revient avec lui.',
 
   // hooks/use-house-loading.ts
   sharedHouseName: 'la maison partagée',
@@ -55,9 +55,9 @@ export const notices: Translation<typeof en> = {
     'Votre maison enregistrée était encore en cours d’ouverture : une copie en est donc gardée dans Gérer → Agencements enregistrés → Historique.',
   editsWhileOpening: 'Votre maison enregistrée a fini de s’ouvrir : les modifications faites pendant le chargement n’ont donc pas été gardées.',
   noRoomToKeepYours:
-    'Pas assez de place pour garder d’abord une copie de votre propre maison : rien n’a donc été modifié. Libérez de l’espace dans Gérer → Stockage (Construire la vôtre ouvre votre maison), puis rouvrez le lien.',
+    'Pas assez de place pour garder d’abord une copie de votre propre maison : rien n’a donc été modifié. Libérez de l’espace dans Gérer → Stockage et sauvegarde (Construire la vôtre ouvre votre maison), puis rouvrez le lien.',
   copyNotSavedQuota:
-    'Stockage plein : la copie n’a pas pu être enregistrée, rien n’a donc été modifié. Libérez de l’espace dans Gérer → Stockage, puis rouvrez le lien.',
+    'Stockage plein : la copie n’a pas pu être enregistrée, rien n’a donc été modifié. Libérez de l’espace dans Gérer → Stockage et sauvegarde, puis rouvrez le lien.',
   copyNotSavedBlocked: 'Ce navigateur bloque le stockage des sites : aucune copie ne peut être gardée ici. Rien n’a été modifié.',
   copyNotSavedUnknown: 'La copie n’a pas pu être enregistrée, rien n’a donc été modifié. Réessayez dans un instant.',
   copyNotSavedNewer:
@@ -82,8 +82,8 @@ export const notices: Translation<typeof en> = {
   updateNotNow: 'Terminez d’abord ce que vous faites, puis rechargez pour mettre à jour.',
 
   // hooks/use-usdz-export.ts
-  arMakerNotLoaded: 'Impossible de charger le créateur de modèle AR. Vérifiez votre connexion et réessayez.',
-  arModelFailed: 'Impossible de créer le modèle AR de cette maison.',
+  arMakerNotLoaded: 'Impossible de charger le créateur de modèle RA. Vérifiez votre connexion et réessayez.',
+  arModelFailed: 'Impossible de créer le modèle RA de cette maison.',
 
   // hooks/use-photo-mode.ts
   photoFailed: 'Impossible d’enregistrer la photo — l’image n’a pas pu être encodée.',
@@ -97,13 +97,13 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Impossible d’enregistrer l’ensemble — le stockage du navigateur est plein.',
-  setSaved: 'Ensemble « {name} » enregistré dans Ensembles de meubles.',
+  setSaved: 'Ensemble « {name} » enregistré dans le panneau Ensembles de meubles.',
 
   // hooks/use-room-transfer.ts
   roomCopied: 'Pièce « {name} » copiée : Coller la pièce la pose sur n’importe quel étage.',
 
   // hooks/use-backup-reminder.ts
-  backupFailed: 'Impossible d’écrire le fichier de sauvegarde. Aucune sauvegarde n’a été enregistrée.',
+  backupFailed: 'Impossible d’écrire le fichier de sauvegarde. Aucune sauvegarde n’a été comptée.',
   backupLeftOut: (p: MessageParams): string =>
     plural(Number(p.count), {
       one: '{count} agencement enregistré n’a pas pu être lu et n’est pas dans la sauvegarde. Il reste dans ce navigateur.',
