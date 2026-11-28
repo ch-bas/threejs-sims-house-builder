@@ -61,7 +61,11 @@ const THRESHOLD_BLEND = 0.5;
 /** Garden things that line the lot rather than draw anyone to them. */
 const BOUNDARY_TYPES: ReadonlySet<string> = new Set(['fence', 'hedge']);
 /** Garden seats where a walker rests: a bench is somewhere to sit down (#913). */
-const GARDEN_REST_TYPES: ReadonlySet<string> = new Set(['garden-bench']);
+const GARDEN_REST_TYPES: ReadonlySet<string> = new Set([
+  'garden-bench',
+  // Catalogue II (#1035)
+  'sun-lounger', 'hammock',
+]);
 
 /** The ground storey's garden things: placed outdoor items standing off the house. */
 function gardenItems(building: GardenBuilding, items: readonly FurnitureItem[]): FurnitureItem[] {

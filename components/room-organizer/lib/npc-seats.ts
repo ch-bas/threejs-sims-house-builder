@@ -78,6 +78,9 @@ export function isBedType(type: string): boolean {
 export function isNpcSeatType(type: string): boolean {
   return NPC_SEAT_TYPES.has(type);
 }
+  // Catalogue II (#1035)
+  'sun-lounger', 'hammock',
+]);
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;

@@ -65,6 +65,8 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1033)
   'kitchen-island', 'oven-tower', 'american-fridge', 'corner-counter', 'double-vanity', 'corner-shower',
   'tumble-dryer', 'laundry-basket',
+  // Catalogue II (#1035)
+  'upright-piano', 'aquarium', 'hifi-speakers', 'cactus', 'indoor-palm',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */

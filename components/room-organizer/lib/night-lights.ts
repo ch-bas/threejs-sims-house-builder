@@ -19,6 +19,10 @@ const NIGHT_LIGHTS = {
   // Placed by `pendantBulbY` instead.
   'pendant-light': { bulb: 0, candela: 12, range: 8 },
   lamppost: { bulb: 0.93, candela: 32, range: 12 },
+  // Catalogue II (#1035): where builders-decor-ii.ts puts each bulb.
+  chandelier: { bulb: 0.3, candela: 16, range: 9 },
+  'wall-light': { bulb: 0.6, candela: 8, range: 6 },
+  'arc-floor-lamp': { bulb: 0.9, candela: 12, range: 8 },
 } as const satisfies Record<string, { bulb: number; candela: number; range: number }>;
 
 export type NightLitType = keyof typeof NIGHT_LIGHTS;

@@ -74,6 +74,10 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   'freestanding-bath': 'hygiene',
   'corner-shower': 'hygiene',
   'double-vanity': 'hygiene',
+  // Catalogue II (#1035)
+  'upright-piano': 'fun',
+  trampoline: 'fun',
+  'swing-set': 'fun',
 };
 
 /** Between mealtimes, the chance that a walker takes what it got from the fridge to the table. */
