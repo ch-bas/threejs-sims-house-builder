@@ -5,6 +5,7 @@ import {
   downloadLayoutAsGlb,
   readLayoutFromFile,
 } from '../lib/file-io';
+import { t } from '../lib/i18n';
 import { exportFileName } from '../lib/plan-export/download';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
@@ -80,7 +81,7 @@ export function useImportExport({
     const fileName = view2D ? exportFileName(layout.name, 'png', activeFloorName) : exportFileName(layout.name, 'png');
     const background = view2D ? getComputedStyle(canvas).backgroundColor : undefined;
     void downloadCanvasAsPng(canvas, fileName, background).then((ok) => {
-      if (!ok) notify('Could not export the screenshot — the image failed to encode.', 'error');
+      if (!ok) notify(t('notices.screenshotFailed'), 'error');
     });
   }, [view2D, layout.name, activeFloorName, canvasRef, canvas2DRef, rendererRef, sceneRef, cameraRef]);
 
@@ -89,7 +90,7 @@ export function useImportExport({
     try {
       await downloadLayoutAsGlb(layout);
     } catch (exportError) {
-      notify(exportError instanceof Error ? exportError.message : 'GLB export failed.', 'error');
+      notify(exportError instanceof Error ? exportError.message : t('notices.glbFailed'), 'error');
     }
   }, [layout]);
 
@@ -115,50 +116,49 @@ export function useImportExport({
     const fileAction = {
       action: {
         label,
-        name: label === 'Share file' ? 'Share the house as a file' : 'Download the house as a file',
+        name: channels.shareFile ? t('notices.shareFileName') : t('notices.downloadFileName'),
         run: () => {
           // Called in the click: the sheet opens inside the tap.
           void deliverHouseFile(houseFile(layout), channels).then((sent) => {
-            if (sent === 'shared') notify('House file sent.', 'success');
+            if (sent === 'shared') notify(t('notices.houseFileSent'), 'success');
           });
         },
       },
     };
-    const leftOut = 'The floor-plan image was left out to keep it short; the file keeps it.';
     switch (outcome.kind) {
       case 'cancelled':
         return;
       case 'too-large':
         notify(
-          `This layout is too large to fit in a share link. ${label === 'Share file' ? 'Share it as a file instead.' : 'Download it as a file and send that instead.'}`,
+          channels.shareFile ? t('notices.tooLargeShareFile') : t('notices.tooLargeDownloadFile'),
           'error',
           fileAction
         );
         return;
       case 'shared':
-        if (outcome.strippedFloorPlan) notify(`Share link sent. ${leftOut}`, 'success', fileAction);
-        else notify('Share link sent.', 'success');
+        if (outcome.strippedFloorPlan) notify(t('notices.linkSentPlanLeftOut'), 'success', fileAction);
+        else notify(t('notices.linkSent'), 'success');
         return;
       case 'copied':
-        if (outcome.strippedFloorPlan) notify(`Share link copied to clipboard. ${leftOut}`, 'success', fileAction);
-        else notify('Share link copied to clipboard.', 'success');
+        if (outcome.strippedFloorPlan) notify(t('notices.linkCopiedPlanLeftOut'), 'success', fileAction);
+        else notify(t('notices.linkCopied'), 'success');
         return;
       case 'manual': {
         // Nothing took it: hand the link over to copy by hand.
         // The notice and its link stay until the sheet has really taken it.
         const { url, share } = outcome;
-        notify('Copy this share link:', 'info', {
+        notify(t('notices.copyLink'), 'info', {
           copyText: url,
           ...(share
             ? {
                 action: {
-                  label: 'Share',
-                  name: 'Share this link',
+                  label: t('notices.shareAction'),
+                  name: t('notices.shareActionName'),
                   keepOpen: true as const,
                   run: () =>
                     share().then(
                       () => {
-                        notify('Share link sent.', 'success');
+                        notify(t('notices.linkSent'), 'success');
                         return true;
                       },
                       () => false
@@ -177,7 +177,7 @@ export function useImportExport({
         // A file naming its floor-plan image by ref (a stored house's raw
         // download) gets it from this browser's image store, if it is there (#936).
         const next = await resolvePlanImage(await readLayoutFromFile(file));
-        if (!(await confirmReplace(layout, `the imported “${next.name}”`))) return false;
+        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: next.name }) }))) return false;
         // The house on screen after the answer, not when it asked.
         snapshotBeforeReplace(layoutStore.getState().layout);
         commitHistoryNow();
@@ -188,8 +188,8 @@ export function useImportExport({
       } catch (importError) {
         const message =
           importError instanceof Error
-            ? `Import failed: ${importError.message}`
-            : 'Failed to import layout. Please check the file format.';
+            ? t('notices.importFailedBecause', { reason: importError.message })
+            : t('notices.importFailed');
         notify(message, 'error');
         return false;
       }

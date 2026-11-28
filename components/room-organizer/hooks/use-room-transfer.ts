@@ -3,6 +3,7 @@ import { useRoomEditor } from '../contexts';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
 import { copyRoomToClipboard, roomOnClipboard, subscribeClipboard } from '../lib/clipboard';
 import { notify, notifyRefusedOnce } from '../lib/editor-notices';
+import { t } from '../lib/i18n';
 import { randomSuffix } from '../lib/ids';
 import { pasteSpot, planRoomTransfer, type RoomArrangement, type RoomTransfer, type RoomTransferResult } from '../lib/room-transfer';
 
@@ -68,7 +69,7 @@ export function useRoomTransfer(): RoomTransferCommands {
 
   const copyRoom = useCallback((room: RoomArrangement, name: string) => {
     copyRoomToClipboard(room);
-    notify(`Copied ${name}: Paste room puts it on any storey.`, 'success');
+    notify(t('notices.roomCopied', { name }), 'success');
   }, []);
 
   return { copiedRoom, transferRoom, pasteRoom, copyRoom, refuse };

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { saveCustomSet } from '../lib/custom-sets';
 import { notify } from '../lib/editor-notices';
 import { expandSelection, groupIdsIn, isWholeGroup } from '../lib/groups';
+import { t } from '../lib/i18n';
 import { randomSuffix } from '../lib/ids';
 import type { LayoutActions } from './use-layout-state';
 import type { SelectionContextValue } from '../contexts/selection-context';
@@ -205,10 +206,10 @@ export function useSelectionActions({ activeFloor, activeFloorIndex, actions, pl
     if (items.length < 2 || !name.trim()) return false;
     const saved = saveCustomSet(items, name, { idTag: randomSuffix() });
     if (!saved) {
-      notify('Could not save the set — browser storage is full.', 'error');
+      notify(t('notices.setStorageFull'), 'error');
       return false;
     }
-    notify(`Saved “${saved.name}” to Furniture Sets.`, 'success');
+    notify(t('notices.setSaved', { name: saved.name }), 'success');
     playCue('success');
     return true;
   }, [activeFloor.items, allSelectedIds, playCue]);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { confirmOpen } from '../lib/confirm-dialog';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
+import { ENGLISH, t } from '../lib/i18n';
 import { isPhotoMode } from '../lib/photo-mode';
 import { applyUpdate, subscribeUpdateReady, updateKind, type SaveFlush, type UpdateKind } from '../lib/service-worker';
 import { isTypingTarget } from '../lib/walk-input';
@@ -17,16 +18,16 @@ export const REOFFER_MS = 30 * 60 * 1000;
 /** Offers per update, the first included: a reminder, never a nag. */
 export const MAX_OFFERS = 3;
 
+// The English words, for tests; the notices say them in the language shown (#1040).
 export const UPDATE_MESSAGES: Record<UpdateKind, string> = {
-  newer: 'A new version is ready',
-  stale: 'This tab is on an older version',
+  newer: ENGLISH.notices.updateNewer,
+  stale: ENGLISH.notices.updateStale,
 };
-export const UPDATE_ACTION_NAME = 'Reload to open the new version';
-export const UPDATE_NOT_SAVED = 'Your latest change isn’t saved yet, so the page wasn’t reloaded. Check the save status, then try again.';
-export const UPDATE_NEWER_SAVED =
-  'Another tab saved a newer version of your house, so the page wasn’t reloaded. Choose Save here anyway, or reload that tab first.';
-export const UPDATE_STUCK = 'The new version didn’t start, so nothing was changed. Try Reload again in a moment.';
-export const UPDATE_NOT_NOW = 'Finish what you’re doing first, then reload to update.';
+export const UPDATE_ACTION_NAME = ENGLISH.notices.updateActionName;
+export const UPDATE_NOT_SAVED = ENGLISH.notices.updateNotSaved;
+export const UPDATE_NEWER_SAVED = ENGLISH.notices.updateNewerSaved;
+export const UPDATE_STUCK = ENGLISH.notices.updateStuck;
+export const UPDATE_NOT_NOW = ENGLISH.notices.updateNotNow;
 
 export interface UseUpdatePromptOptions {
   /**
@@ -73,22 +74,22 @@ export function useUpdatePrompt({ calm, isHoldActive, flushSave, playCue }: UseU
       if (seen.count >= MAX_OFFERS || (seen.count > 0 && Date.now() - seen.at < REOFFER_MS)) return;
       if (document.visibilityState !== 'visible' || busy()) return;
       offers.current = { kind, count: seen.count + 1, at: Date.now() };
-      notify(UPDATE_MESSAGES[kind], 'info', {
+      notify(kind === 'newer' ? t('notices.updateNewer') : t('notices.updateStale'), 'info', {
         slot: 'update',
         action: {
-          label: 'Reload',
-          name: UPDATE_ACTION_NAME,
+          label: t('notices.updateReload'),
+          name: t('notices.updateActionName'),
           keepOpen: true,
           run: async () => {
             const { flushSave: flush, playCue: cue } = latest.current;
             if (busy()) {
-              notifyRefused(UPDATE_NOT_NOW, cue);
+              notifyRefused(t('notices.updateNotNow'), cue);
               return false;
             }
             const outcome = await applyUpdate({ flushSave: flush, reload: () => window.location.reload(), container: navigator.serviceWorker });
-            if (outcome === 'not-saved') notifyRefused(UPDATE_NOT_SAVED, cue);
-            if (outcome === 'newer-saved') notifyRefused(UPDATE_NEWER_SAVED, cue);
-            if (outcome === 'stuck') notifyRefused(UPDATE_STUCK, cue);
+            if (outcome === 'not-saved') notifyRefused(t('notices.updateNotSaved'), cue);
+            if (outcome === 'newer-saved') notifyRefused(t('notices.updateNewerSaved'), cue);
+            if (outcome === 'stuck') notifyRefused(t('notices.updateStuck'), cue);
             return outcome === 'reloading' || outcome === 'gone';
           },
         },

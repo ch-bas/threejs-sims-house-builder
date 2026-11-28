@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { offerBackupRestore } from '../lib/backup-file';
 import { notify } from '../lib/editor-notices';
 import { dragHasFiles, droppedFileKind, dropRefusal, MAX_SNIFFED_FILE_BYTES, modalBlocksFiles } from '../lib/file-drop';
+import { t } from '../lib/i18n';
 import { layoutStore } from './use-layout-store';
 
 export interface UseFileDropParams {
@@ -63,7 +64,7 @@ export function useFileDrop({ lockedReason, openHouse, refuse }: UseFileDropPara
       event.preventDefault();
       const files = [...event.dataTransfer.files];
       const { openHouse: open, refuse: say } = latest.current;
-      const refusal = busy ? 'A file is still opening.' : dropRefusal(files, blocked());
+      const refusal = busy ? t('notices.fileStillOpening') : dropRefusal(files, blocked());
       if (refusal) {
         say(refusal);
         return;
@@ -128,7 +129,7 @@ export function useLaunchedFiles({ lockedReason, openHouse, refuse }: UseFileDro
           const [file] = opened;
           if (file) void openDropped(file, open);
         },
-        () => notify('Couldn’t read that file.', 'error')
+        () => notify(t('notices.fileUnreadable'), 'error')
       );
     });
     // A consumer can't be removed; it only ever opens files the user chose.
@@ -141,7 +142,7 @@ async function openDropped(file: File, openHouse: (file: File) => Promise<boolea
     try {
       text = await file.text();
     } catch {
-      notify('Couldn’t read that file.', 'error');
+      notify(t('notices.fileUnreadable'), 'error');
       return;
     }
     if (droppedFileKind(text) === 'backup') {

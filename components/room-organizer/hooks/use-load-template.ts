@@ -2,6 +2,7 @@ import { useRoomEditor, useSelection } from '../contexts';
 import { HARD_BUDGET_SELL_BACK_NOTE, isHardBudgetOn, loadTemplateUnderBudget, SELL_BACK_RATE } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { notify, notifyRefused } from '../lib/editor-notices';
+import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
 import { countEvent } from '../lib/visit-count';
 import { markLayoutLoaded } from './use-achievements';
@@ -31,7 +32,7 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
       return false;
     }
     const note = isHardBudgetOn(house) ? HARD_BUDGET_SELL_BACK_NOTE : '';
-    if (!(await confirmReplace(house, `the ${label}`, { note }))) return false;
+    if (!(await confirmReplace(house, { title: t('notices.replaceTitleTemplate', { template: template.name }) }, { note }))) return false;
     // Read again after the answer: another tab's version may have
     // been adopted while it asked, and its budget is what counts.
     const current = layoutStore.getState().layout;
@@ -49,7 +50,7 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
     markLayoutLoaded();
     countEvent('template');
     if (load.writtenOff > 0) {
-      notify(`The furniture it replaced sold back at ${Math.round(SELL_BACK_RATE * 100)}%: ${CURRENCY_SYMBOL}${load.writtenOff.toLocaleString()} written off.`, 'info');
+      notify(t('notices.templateSoldBack', { rate: Math.round(SELL_BACK_RATE * 100), amount: `${CURRENCY_SYMBOL}${load.writtenOff.toLocaleString()}` }), 'info');
     }
     selectOnly(null);
     return true;

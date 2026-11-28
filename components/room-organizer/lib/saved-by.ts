@@ -1,5 +1,6 @@
 import { askConfirm } from './confirm-dialog';
 import { createChannel } from './editor-notices';
+import { t } from './i18n';
 
 /**
  * Which version of the app last saved the house (#933). With the offline
@@ -96,10 +97,8 @@ export function resetSavedByChoice(): void {
 /** The question's words; the reload hint only when a newer worker really waits. */
 export function newerSaveQuestion(stamp: string, current: string, updateWaiting: boolean): { title: string; body: string } {
   return {
-    title: `This house was last saved by version ${stamp}, newer than this one (${current}).`,
-    body:
-      'Saving here can drop details only the newer version knows.' +
-      (updateWaiting ? ' A newer version is ready: reloading the page opens it.' : ''),
+    title: t('notices.newerSaveTitle', { stamp, current }),
+    body: updateWaiting ? t('notices.newerSaveBodyReload') : t('notices.newerSaveBody'),
   };
 }
 
@@ -116,7 +115,7 @@ export async function askToSaveHere(
   if (asked || saveHereChosen) return saveHereChosen;
   asked = true;
   const { title, body } = newerSaveQuestion(stamp, current, await updateWaiting().catch(() => false));
-  const yes = await askConfirm({ title, body, confirmLabel: 'Save here anyway', cancelLabel: 'Not now' });
+  const yes = await askConfirm({ title, body, confirmLabel: t('notices.saveHereAnyway'), cancelLabel: t('notices.notNow') });
   if (yes) chooseSaveHere();
   return yes;
 }
@@ -124,5 +123,5 @@ export async function askToSaveHere(
 /** A note for a saved layout written by a newer version, or null (#933). */
 export function newerLibraryNote(savedBy: string | undefined, current: string | null = BUILD_VERSION): string | null {
   if (!isNewerVersion(savedBy, current) || !savedBy || !current) return null;
-  return `It was saved by a newer version (${savedBy}) than this one (${current}), so details only that version knows may be missing.`;
+  return t('notices.newerLibraryNote', { savedBy, current });
 }
