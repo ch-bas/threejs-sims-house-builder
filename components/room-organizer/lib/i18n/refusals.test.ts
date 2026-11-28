@@ -33,7 +33,7 @@ describe('refusals in German and Turkish (#1040)', () => {
 
   it('says them in Turkish', async () => {
     await setLanguage('tr');
-    expect(describeCollision({ kind: 'item', id: 'sofa-1' }, [sofa])).toBe('“Sofa” eşyasıyla çakışıyor.');
+    expect(describeCollision({ kind: 'item', id: 'sofa-1' }, [sofa])).toBe('“Kanepe” eşyasıyla çakışıyor.');
     expect(ENTRANCE_PROBLEM_LABELS['too-low']).toBe('Sokak seviyesindeki kat sundurma için çok alçak.');
     expect(budgetBlockedReason(500, 120)).toBe('Bütçe aşıldı: kalan $120');
   });
