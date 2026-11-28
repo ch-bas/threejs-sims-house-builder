@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useLanguage, useT } from '../hooks/use-t';
 import { closeWhatsNew, useWhatsNewState, whatsNewSeenBefore, whatsNewShown } from '../hooks/use-whats-new';
 import { whatsNewIsNews } from '../lib/app-version';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { HudCard, focusModePanel } from './hud-card';
+import type { Lang } from '../lib/i18n';
 import type { WhatsNew } from '../lib/whats-new';
 
 let loading: Promise<WhatsNew | null> | null = null;
@@ -28,6 +30,22 @@ function loadWhatsNew(): Promise<WhatsNew | null> {
 }
 
 /**
+ * The card in `lang` (#1047): the translation of the English lines'
+ * version, from a chunk of its own that loads only in a language other than
+ * English; the English lines when there is none or it fails to load.
+ */
+async function loadFor(lang: Lang): Promise<WhatsNew | null> {
+  const english = await loadWhatsNew();
+  if (lang === 'en' || !english) return english;
+  try {
+    const { WHATS_NEW_TRANSLATED, translatedFor } = await import('../lib/whats-new-translated');
+    return translatedFor(WHATS_NEW_TRANSLATED, lang, english) ?? english;
+  } catch {
+    return english;
+  }
+}
+
+/**
  * What's new (#931): up to five lines about the release, once after an
  * update (or from Help), in the Getting started card's place and frame. The
  * editor mounts it only outside a tour, EXPLORE and photo mode
@@ -35,19 +53,21 @@ function loadWhatsNew(): Promise<WhatsNew | null> {
  */
 export function WhatsNewCard(): JSX.Element | null {
   const state = useWhatsNewState();
+  const t = useT();
+  const lang = useLanguage();
   const cardRef = useRef<HTMLElement>(null);
-  // undefined while the lines load.
+  // undefined while the lines load. A language switch keeps the lines shown until the new ones arrive.
   const [content, setContent] = useState<WhatsNew | null | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
-    void loadWhatsNew().then((loaded) => {
+    void loadFor(lang).then((loaded) => {
       if (live) setContent(loaded);
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [lang]);
 
   const news = whatsNewIsNews(content?.version ?? null, state === 'asked', whatsNewSeenBefore());
 
@@ -79,7 +99,11 @@ export function WhatsNewCard(): JSX.Element | null {
     <HudCard
       ref={cardRef}
       {...(compact ? { className: 'pc-whats-new--compact' } : {})}
-      titleId="pc-whats-new-title" title="What’s new" aside={`Version ${content.version}`} label="Dismiss what’s new" onClick={dismiss}>
+      titleId="pc-whats-new-title"
+      title={t('whatsNew.title')}
+      aside={t('whatsNew.version', { version: content.version })}
+      label={t('whatsNew.dismiss')}
+      onClick={dismiss}>
       <ul className="pc-first-steps__tips" style={{ margin: 0, paddingLeft: 16, listStyle: 'disc' }}>
         {content.items.map((item) => (
           <li key={item}>{item}</li>
@@ -87,7 +111,7 @@ export function WhatsNewCard(): JSX.Element | null {
       </ul>
       {state === 'update' && (
         <p className="pc-blurb" style={{ fontSize: 11, margin: '8px 0 0' }}>
-          View options → Help brings this back.
+          {t('whatsNew.bringBack')}
         </p>
       )}
     </HudCard>

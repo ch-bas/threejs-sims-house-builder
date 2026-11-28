@@ -33,6 +33,7 @@ app/                                     Next.js shell
                                          Icons and link-preview image, served by Next under the basePath; rasters from scripts/build-icons.mjs
 public/                                  icon-192.png, icon-512.png: the manifest's install icons (scripts/build-icons.mjs), copied to the site root
 docs/                                    This file, the design notes, and the README screenshot
+└── changelog/<lang>.md                  What's new in other languages (#1047): each version's `### Added` bullets translated, CHANGELOG.md's format, one per English bullet in its order; a version not there shows English (de.md, tr.md)
 scripts/
 ├── add-preloads.d.mts                   Types for add-preloads.mjs, for the TypeScript test that imports it
 ├── add-preloads.mjs                     Post-build: preloads app/page.tsx's editor and engine chunks from out/index.html, read from the loadable manifest (#731)
@@ -40,7 +41,7 @@ scripts/
 ├── add-csp.d.mts                        Types of add-csp.mjs's exports, for its test
 ├── build-sw.mjs                         Post-build: out/sw.js, the offline service worker: precaches the page, the shell and _next/static/ with a SHA-256 per file, hashed files cache first, the page network first; answers 'is-mine'; counts only windows under its scope; NEXT_PUBLIC_SERVICE_WORKER=off writes a worker that removes itself (#933)
 ├── build-sw.d.mts                       Types of build-sw.mjs's exports, for its test
-├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931)
+├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931); the same picks from docs/changelog/<lang>.md per language (#1047)
 ├── whats-new.d.mts                      Types of whats-new.mjs's exports, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
@@ -82,6 +83,7 @@ components/
     │   ├── overlay-keys.ts              Label and Wi-Fi/vision-overlay effect keys: rebuild only when an overlay would change (#409)
     │   ├── app-version.ts               The build's version (stamped from package.json), the stored last-seen version (stamped once What's new has shown, or when there is nothing to tell), who is offered it and whether it is news (#931)
     │   ├── whats-new.ts                 What's new lines (#931): the build-stamped string read and checked; imports nothing, loaded on demand in a chunk of its own
+    │   ├── whats-new-translated.ts      What's new in other languages (#1047): the stamped lines by language, shown only for the English lines' version; a chunk the card loads only outside English
     │   ├── alignment.ts                 Align/distribute pure functions
     │   ├── announce.ts                  The one screen-reader status line: `announce` (de-duped), `announceSettled` (held keys), the nudge/lock/undo wording (#929)
     │   ├── ar-view.ts                   AR view (#937): Quick Look detection (`relList.supports('ar')`), the USDZ blob (exporter loaded on the click), file name, failure wording, the AR link's image
@@ -218,6 +220,7 @@ components/
     │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels, print-popup messages (one per language folder)
+    │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)

@@ -22,6 +22,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 import type { LanguageCatalogue } from '../index';
 
@@ -49,6 +50,7 @@ const TR: LanguageCatalogue = {
   refusals,
   settings,
   storage,
+  whatsNew,
   wiring,
 };
 
