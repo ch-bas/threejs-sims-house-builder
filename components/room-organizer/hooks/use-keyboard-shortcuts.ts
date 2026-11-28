@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { EDIT_KEYS as K, timeKeyStep } from '../lib/keymap';
+import { EDIT_KEYS as K, isPlanKey, timeKeyStep } from '../lib/keymap';
 import { isPhotoMode } from '../lib/photo-mode';
 import { isTypingTarget } from '../lib/walk-input';
 import type { FurnitureItem } from '../lib/types';
@@ -96,7 +96,7 @@ const DRAG_INTERRUPTING_KEYS = new Set<string>([
  */
 function interruptsDrag(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey) return DRAG_INTERRUPTING_CHORDS.has(event.key.toLowerCase());
-  return DRAG_INTERRUPTING_KEYS.has(event.key);
+  return DRAG_INTERRUPTING_KEYS.has(event.key) || isPlanKey(event);
 }
 
 export function useKeyboardShortcuts({
@@ -279,7 +279,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (event.key === K.plan) {
+      if (isPlanKey(event)) {
         event.preventDefault();
         handlers.toggle2D();
         return;

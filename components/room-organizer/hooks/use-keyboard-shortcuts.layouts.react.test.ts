@@ -76,3 +76,48 @@ describe('on a Turkish Q keyboard', () => {
     expect(handlers.toggleShortcuts).toHaveBeenCalledTimes(1);
   });
 });
+
+// French AZERTY (#1048): Z and W, A and Q swap places; the digits take Shift.
+describe('on a French AZERTY keyboard', () => {
+  it('undoes and redoes with the keys marked Z and Y, wherever they sit', () => {
+    const handlers = setup();
+    press('z', 'KeyW', { ctrlKey: true });
+    press('y', 'KeyY', { ctrlKey: true });
+    press('Z', 'KeyW', { ctrlKey: true, shiftKey: true });
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    expect(handlers.redo).toHaveBeenCalledTimes(2);
+  });
+
+  it('matches the letters by letter: W at Z’s place, Q never rotates', () => {
+    const handlers = setup();
+    press('w', 'KeyZ');
+    press('g', 'KeyG');
+    press('r', 'KeyR');
+    press('a', 'KeyQ');
+    expect(handlers.toggleSignals).toHaveBeenCalledTimes(1);
+    expect(handlers.toggleSnap).toHaveBeenCalledTimes(1);
+    expect(handlers.rotateItem).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the shortcuts with ?, Shift+,', () => {
+    const handlers = setup();
+    expect(press('?', 'KeyM', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(handlers.toggleShortcuts).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles the 2D plan with the key marked 2, bare (é) or with Shift', () => {
+    const handlers = setup();
+    press('é', 'Digit2');
+    press('2', 'Digit2', { shiftKey: true });
+    // Ctrl+é is not the plan's.
+    press('é', 'Digit2', { ctrlKey: true });
+    expect(handlers.toggle2D).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves the clock with ^ (a dead key) and $, right of P', () => {
+    const handlers = setup(true);
+    press('Dead', 'BracketLeft');
+    press('$', 'BracketRight');
+    expect(handlers.advanceTime!.mock.calls).toEqual([[-1], [1]]);
+  });
+});

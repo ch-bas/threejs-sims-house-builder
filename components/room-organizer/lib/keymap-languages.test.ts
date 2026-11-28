@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from './i18n';
-import { KEY_CONTEXT_TITLES, KEYMAP, formatBinding, formatChord, keyBinding, timeKeyStep, withShortcut } from './keymap';
+import { KEY_CONTEXT_TITLES, KEYMAP, formatBinding, formatChord, isPlanKey, keyBinding, timeKeyStep, withShortcut } from './keymap';
 import { startsWalking } from './walk-input';
 
 // Shortcuts on German QWERTZ and Turkish Q keyboards, and key names per
@@ -88,5 +88,47 @@ describe('keys by place', () => {
     for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) expect(startsWalking({ ...chord, code })).toBe(true);
     // QWERTZ's Z sits where a US Y is: never a walk key.
     expect(startsWalking({ ...chord, code: 'KeyY' })).toBe(false);
+  });
+});
+
+// French key names and the AZERTY keyboard (#1048).
+describe('in French, on AZERTY', () => {
+  it('says Maj, Suppr, Entrée and Espace off a Mac, and keeps ⌘ on one', async () => {
+    await setLanguage('fr');
+    expect(formatChord(['Mod', 'Shift', 'Z'], false)).toBe('Ctrl+Maj+Z');
+    expect(formatChord(['Mod', 'Shift', 'Z'], true)).toBe('⇧⌘Z');
+    expect(formatChord(['Mod', 'click'], false)).toBe('Ctrl+clic');
+    expect(formatBinding(keyBinding('delete')!, false)).toBe('Suppr / Retour arrière');
+    expect(formatBinding(keyBinding('place-ghost')!, false)).toBe('Entrée / Espace');
+    expect(formatBinding(keyBinding('nudge')!, false)).toBe('Flèches / Maj+Flèches');
+    expect(keyBinding('undo')!.label).toBe('Annuler');
+    expect(KEY_CONTEXT_TITLES.walk).toBe('Visite à pied');
+  });
+
+  it('names the walk keys by place, Z Q S D on AZERTY beside WASD', async () => {
+    expect(formatBinding(keyBinding('walk')!, false)).toBe('WASD / Arrows');
+    await setLanguage('fr');
+    expect(formatBinding(keyBinding('walk')!, false)).toBe('ZQSD/WASD / Flèches');
+    // AZERTY's Z Q S D are the keys at W A S D's places: `code` says KeyW, KeyA.
+    const chord = { ...bare, repeat: false };
+    for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) expect(startsWalking({ ...chord, code })).toBe(true);
+    // The key marked W on AZERTY sits at Z's place: never a walk key.
+    expect(startsWalking({ ...chord, code: 'KeyZ' })).toBe(false);
+  });
+
+  it('moves the clock with ^ and $, the two keys right of P', () => {
+    // ^ is a dead key on AZERTY: its `key` is "Dead", its place still counts.
+    expect(timeKeyStep({ ...bare, key: 'Dead', code: 'BracketLeft' })).toBe(-1);
+    expect(timeKeyStep({ ...bare, key: '$', code: 'BracketRight' })).toBe(1);
+    // AltGr+5 / AltGr+° type [ and ] on Windows AZERTY.
+    expect(timeKeyStep({ key: '[', code: 'Digit5', ctrlKey: true, metaKey: false, altKey: true, altGraph: true })).toBe(-1);
+  });
+
+  it('opens the 2D plan from the key marked 2, which types é unshifted', () => {
+    expect(isPlanKey({ ...bare, key: 'é', code: 'Digit2' })).toBe(true);
+    expect(isPlanKey({ ...bare, key: '2', code: 'Digit2' })).toBe(true);
+    expect(isPlanKey({ ...bare, key: '2', code: 'Numpad2' })).toBe(true);
+    expect(isPlanKey({ ...bare, key: 'é', code: 'Digit2', ctrlKey: true })).toBe(false);
+    expect(isPlanKey({ ...bare, key: 'z', code: 'KeyW' })).toBe(false);
   });
 });
