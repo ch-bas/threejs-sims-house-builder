@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { backUpFromClick } from '../hooks/use-backup-reminder';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { browserStorageManager } from '../hooks/use-storage-persist';
 import { useT } from '../hooks/use-t';
@@ -57,7 +57,7 @@ const REMEASURE_AFTER_EDIT_MS = 2_000;
 export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelProps): JSX.Element {
   const t = useT();
   const exploring = useExploring();
-  const editHint = exploring ? NOT_WHILE_EXPLORING : undefined;
+  const editHint = exploring ? notWhileExploring() : undefined;
   const [usage, setUsage] = useState<StorageUsage>(() => measureStorage(null));
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);

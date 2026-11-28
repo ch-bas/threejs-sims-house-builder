@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/button';
 import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import {
-  DOWNLOAD_WITHOUT_PLAN_IMAGE,
   discardRecoveryCopy,
   downloadStoredHouse,
+  downloadWithoutPlanImageText,
   isRecoveryKey,
   readRecoveryCopies,
   readRecoveryCopy,
@@ -71,7 +71,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
 
   const handleRestore = async (shown: RecoveryCopy) => {
     if (!readShown(shown)) return;
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingRecovered')))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleRecovered') }))) return;
     // Read once more: the question gave another tab time to change it.
     const layout = readShown(shown);
     if (!layout) return;
@@ -109,7 +109,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
           copy={copy}
           onRestore={() => void handleRestore(copy)}
           onDiscard={() => void handleDiscard(copy)}
-          onDownloaded={(whole) => setStatus(whole ? null : DOWNLOAD_WITHOUT_PLAN_IMAGE)}
+          onDownloaded={(whole) => setStatus(whole ? null : downloadWithoutPlanImageText())}
         />
       ))}
     </div>

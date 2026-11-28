@@ -5,11 +5,11 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
-import { HARD_BUDGET_SELL_BACK_NOTE, budgetOf, isHardBudgetOn } from '../lib/budget';
+import { budgetOf, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
@@ -74,7 +74,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   // EXPLORE never edits the house (#643): the edits here are off, the
   // exports stay.
   const exploring = useExploring();
-  const editHint = exploring ? NOT_WHILE_EXPLORING : undefined;
+  const editHint = exploring ? notWhileExploring() : undefined;
 
   // Doors/windows/cameras must stay on their walls and outdoor items must stay
   // outside the building — organizing them into the room grid tears openings
@@ -187,7 +187,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 // asking (#105, #223).
                 void askConfirm({
                   title: t('aTools.clearFloorQuestion'),
-                  body: t('aTools.undoBringsThemBack', { note: isHardBudgetOn(layout) ? HARD_BUDGET_SELL_BACK_NOTE : '' }),
+                  body: t('aTools.undoBringsThemBack', { note: isHardBudgetOn(layout) ? hardBudgetSellBackNote() : '' }),
                   confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {
@@ -291,7 +291,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 floor's items under the plan (#424). */}
             <Button
               onClick={() =>
-                printInPopup('the blueprint', async () => {
+                printInPopup('blueprint', async () => {
                   const { writeBlueprint } = await import('../lib/blueprint');
                   return (popup) => writeBlueprint(popup, layout, activeFloor);
                 })

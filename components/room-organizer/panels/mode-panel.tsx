@@ -3,7 +3,7 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useEditorView, useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
 import { useEdgeVar } from '../hooks/use-edge-var';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useBudgetRemaining, useFunds, useLayoutActions } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
@@ -144,7 +144,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           // Switching it writes `layout.budget`: a house edit, so not while
           // exploring (#700).
           disabled={exploring}
-          title={exploring ? NOT_WHILE_EXPLORING : t('panelsBEdit.hardBudgetHint')}
+          title={exploring ? notWhileExploring() : t('panelsBEdit.hardBudgetHint')}
           className="pc-budget-switch"
           onClick={() => setHardBudget(remaining === null)}
           {...(exploring ? { style: DISABLED_TILE } : {})}
@@ -385,7 +385,7 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
   const shown = draft ?? formatAmount(funds);
   const hint = t('panelsBEdit.fundsHint', { min: formatMoney(MIN_FUNDS), max: formatMoney(MAX_FUNDS) });
   return (
-    <label className="pc-funds-field" title={disabled ? NOT_WHILE_EXPLORING : hint}>
+    <label className="pc-funds-field" title={disabled ? notWhileExploring() : hint}>
       <span aria-hidden className="pc-funds-field__currency">
         <span className="pc-funds-field__of">{t('panelsBEdit.fundsOf')}</span>
         {CURRENCY_SYMBOL}

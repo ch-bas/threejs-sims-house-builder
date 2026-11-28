@@ -8,7 +8,7 @@ import { layoutStore, useActiveFloorIndex, useLayoutActions, useLayoutStore } fr
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { floorCloneRefusal, HARD_BUDGET_SELL_BACK_NOTE, isHardBudgetOn } from '../lib/budget';
+import { floorCloneRefusal, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { MAX_FLOORS } from '../lib/constants';
 import { formatMetres } from '../lib/format';
@@ -272,7 +272,7 @@ export function FloorSwitcher(): JSX.Element {
                   }
                   void askConfirm({
                     title: t('aHeader.removeFloorQuestion', { name: floor.name, count: floor.items.length }),
-                    body: t('aHeader.undoBringsFloorBack', { note: hardBudget ? HARD_BUDGET_SELL_BACK_NOTE : '' }),
+                    body: t('aHeader.undoBringsFloorBack', { note: hardBudget ? hardBudgetSellBackNote() : '' }),
                     confirmLabel: t('aHeader.removeFloor'),
                     danger: true,
                   }).then((ok) => {

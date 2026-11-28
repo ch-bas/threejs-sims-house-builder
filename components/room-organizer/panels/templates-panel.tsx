@@ -4,10 +4,10 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useStartChallenge } from '../hooks/use-start-challenge';
 import { useT } from '../hooks/use-t';
-import { CHALLENGES, challengeAchievementId, goalLabel, ZONE_HINT } from '../lib/challenges';
+import { CHALLENGES, challengeAchievementId, goalLabel, zoneHint } from '../lib/challenges';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { subscribeHouseReplaced } from '../lib/restore-point';
@@ -81,7 +81,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
           placeholder={t('panelsBHouse.loadTemplatePlaceholder')}
           aria-label={t('panelsBHouse.loadTemplate')}
           disabled={exploring}
-          {...(exploring ? { title: NOT_WHILE_EXPLORING } : {})}
+          {...(exploring ? { title: notWhileExploring() } : {})}
         >
           {TEMPLATE_OPTIONS.map((option) => (
             <option key={option.key} value={option.key}>
@@ -92,7 +92,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
         {/* Challenge briefs (#909): an empty lot, funds and goals to meet. */}
         <h3 className="mt-3 text-sm font-semibold">{t('panelsBHouse.challenges')}</h3>
         <p className="text-xs text-muted-foreground">
-          {t('panelsBHouse.challengesHelp')} {ZONE_HINT}
+          {t('panelsBHouse.challengesHelp')} {zoneHint()}
         </p>
         <ul className="mt-1 space-y-1.5" aria-label={t('panelsBHouse.challenges')}>
           {CHALLENGES.map((challenge, index) => (
@@ -101,7 +101,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
                 variant="outline"
                 className="h-auto w-full flex-col items-start gap-0.5 whitespace-normal py-1.5 text-left"
                 disabled={exploring}
-                title={exploring ? NOT_WHILE_EXPLORING : challenge.goals.map(goalLabel).join(' · ')}
+                title={exploring ? notWhileExploring() : challenge.goals.map(goalLabel).join(' · ')}
                 onClick={() => start(index)}
               >
                 <span className="text-xs font-semibold">

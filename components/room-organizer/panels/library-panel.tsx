@@ -301,7 +301,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       return;
     }
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
     // Read again: another tab may have saved over it while it asked.
     const read = loadNamedLayout(entry.id);
     if (!read) {
@@ -320,11 +320,11 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 
   const handleRestore = async (summary: VersionSummary, read: (id: string) => RoomLayout | null = getSnapshot) => {
     const time = formatClock(summary.savedAt);
-    const incoming =
+    const title =
       summary.name === null
-        ? t('panelsBHouse.incomingRestorePoint', { time })
-        : t('panelsBHouse.incomingNamedFrom', { name: summary.name, time });
-    if (!(await confirmReplace(currentLayout, incoming))) return;
+        ? t('notices.replaceTitleRestorePoint', { time })
+        : t('notices.replaceTitleNamedFrom', { name: summary.name, time });
+    if (!(await confirmReplace(currentLayout, { title }))) return;
     const snapshot = read(summary.id);
     if (!snapshot) {
       setLoaded({
@@ -501,7 +501,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   };
 
   const handleLoadReceived = async (entry: PasteboardEntry) => {
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
     // Same undoable path as a library load; `onLoad` takes the restore point
     // (#298, #352). The board keeps its copy, so this can be tried freely.
     onLoad(entry.layout);

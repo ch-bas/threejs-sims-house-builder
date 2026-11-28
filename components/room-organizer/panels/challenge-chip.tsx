@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { useT } from '../hooks/use-t';
-import { challengeProgress, isRoomGoal, ZONE_HINT } from '../lib/challenges';
+import { useLanguage, useT } from '../hooks/use-t';
+import { challengeProgress, isRoomGoal, zoneHint } from '../lib/challenges';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
 
@@ -18,16 +18,18 @@ import { Icon } from '../plotcraft/icon';
  */
 export function ChallengeChip(): JSX.Element | null {
   const t = useT();
+  const language = useLanguage();
   const { layout, activeFloorIndex, collidingIds } = useRoomEditor();
   const view = useViewSettings('walkthroughMode', 'view2D');
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   // null: the default for the viewport (open on desktop, folded on phones).
   const [open, setOpen] = useState<boolean | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  // The room goals score the active storey with the editor's own collisions.
+  // The room goals score the active storey with the editor's own collisions;
+  // the goal labels are text in the language shown, so a switch re-reads them.
   const progress = useMemo(
-    () => challengeProgress(layout, { floorIndex: activeFloorIndex, ids: collidingIds }),
-    [layout, activeFloorIndex, collidingIds]
+    () => (language ? challengeProgress(layout, { floorIndex: activeFloorIndex, ids: collidingIds }) : null),
+    [layout, activeFloorIndex, collidingIds, language]
   );
   const walking = view.walkthroughMode && !view.view2D;
   const shown = progress !== null && !walking;
@@ -75,7 +77,7 @@ export function ChallengeChip(): JSX.Element | null {
               </li>
             ))}
           </ul>
-          {needsZones && <p style={HINT}>{ZONE_HINT}</p>}
+          {needsZones && <p style={HINT}>{zoneHint()}</p>}
           {termsBroken !== null && <p style={HINT}>{t('aGame.outsideTerms', { terms: termsBroken })}</p>}
         </div>
       )}

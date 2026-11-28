@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { requestZoneName } from '../lib/editor-notices';
 import { formatArea } from '../lib/format';
@@ -157,7 +157,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                   size="sm"
                   className="h-7 px-2 text-xs"
                   disabled={exploring || zones.length >= MAX_ZONES}
-                  title={exploring ? NOT_WHILE_EXPLORING : undefined}
+                  title={exploring ? notWhileExploring() : undefined}
                   onClick={() => nameRoom(room)}
                 >
                   Name this room
