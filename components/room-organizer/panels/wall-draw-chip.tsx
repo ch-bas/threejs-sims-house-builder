@@ -7,7 +7,7 @@ import { useT } from '../hooks/use-t';
 import { formatMetres, formatSize, lengthUnitSymbol } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
-import { isTypingTarget } from '../lib/walk-input';
+import { ignoresKey } from '../lib/walk-input';
 import { parseWallLength, type WallSnapKind } from '../lib/wall-snap';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton } from './chip-controls';
@@ -94,7 +94,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
     const onKeyDown = (event: KeyboardEvent): void => {
       const key = lengthKey(event);
       // The `?` overlay (#932) holds the keys while it is open.
-      if (key === null || isTypingTarget(event.target) || isShortcutsOverlayOpen()) return;
+      if (key === null || ignoresKey(event) || isShortcutsOverlayOpen()) return;
       // Ahead of the shortcuts' own window listener.
       event.preventDefault();
       event.stopPropagation();
