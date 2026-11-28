@@ -9,7 +9,7 @@ export const settings: Translation<typeof en> = {
   measurementLabel: '测距工具',
   measurementHint: '在 3D 或平面图上点击两点',
   itemLabelsLabel: '物品标签',
-  itemLabelsHint: '在 3D 中于物品上方显示名称',
+  itemLabelsHint: '在 3D 物品上方显示名称',
   heatmapLabel: '价格热力图',
   heatmapHint: '按价格为 2D 平面图着色',
   floorBelowLabel: '下层楼层',
