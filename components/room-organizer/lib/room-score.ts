@@ -39,6 +39,12 @@ const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly 
     'single-bed', 'bunk-bed', 'cot', 'day-bed']] },
   { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
   { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
+  // Catalogue II (#1033): the double vanity is a basin; the American fridge, oven tower, island and corner counter count as their kind.
+  { type: 'bathroom', needs: [['toilet'], ['bathroom-sink', 'double-vanity']] },
+  { type: 'kitchen', needs: [['fridge', 'american-fridge'], ['stove', 'oven-tower'], ['counter', 'kitchen-sink', 'kitchen-island', 'corner-counter']] },
+  { type: 'bedroom', needs: [['bed']] },
+  { type: 'living', needs: [['sofa']] },
+  { type: 'dining', needs: [['dining-table']] },
   { type: 'study', needs: [['desk']] },
 ];
 

@@ -135,6 +135,9 @@ const SURFACE_TYPES = new Set([
   'chest-of-drawers',
   'sideboard',
   'shoe-cabinet',
+  // Catalogue II (#1033): worktops a lamp, plant or books may stand on.
+  'kitchen-island',
+  'corner-counter',
 ]);
 const TABLETOP_TYPES = new Set(['computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi']);
 /** Surfaces with open legroom a seat can slide under (#606); a dresser or counter has none. */
