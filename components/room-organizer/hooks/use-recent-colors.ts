@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTourPhase } from './use-tour-phase';
 
 const STORAGE_KEY = 'standalone-room-organizer-recent-colors';
@@ -20,12 +20,15 @@ export interface UseRecentColorsResult {
  */
 export function useRecentColors({ max = 8 }: UseRecentColorsOptions = {}): UseRecentColorsResult {
   const [recent, setRecent] = useState<readonly string[]>(() => loadInitial(max));
-  // A shared-link tour writes nothing to storage (#722); the list is stored
-  // once the tour ends.
+  // A shared-link tour writes nothing to storage (#722); a pick made during
+  // it is stored once the tour ends. Only a pick is ever written: the list
+  // read at mount is never written back over one another tab stored since.
   const touring = useTourPhase() === 'touring';
+  const picked = useRef(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || touring) return;
+    if (typeof window === 'undefined' || touring || !picked.current) return;
+    picked.current = false;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
     } catch {
@@ -36,6 +39,7 @@ export function useRecentColors({ max = 8 }: UseRecentColorsOptions = {}): UseRe
   const pushColor = useCallback(
     (color: string) => {
       const normalised = color.toLowerCase();
+      picked.current = true;
       setRecent((current) => {
         const filtered = current.filter((entry) => entry.toLowerCase() !== normalised);
         return [normalised, ...filtered].slice(0, max);

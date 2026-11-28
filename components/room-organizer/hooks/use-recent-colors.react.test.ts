@@ -29,6 +29,23 @@ describe('recent colours and the shared-link tour', () => {
     expect(localStorage.getItem(KEY)).toBe('["#aabbcc"]');
   });
 
+  it('never writes the list it loaded back over a pick another tab stored during the tour', () => {
+    localStorage.setItem(KEY, '["#123456"]');
+    window.location.hash = '#layout=2.abc';
+    renderHook(() => useRecentColors());
+    // Another tab picks a colour while this one shows the tour.
+    localStorage.setItem(KEY, '["#abcdef","#123456"]');
+    act(() => setTourPhase('kept'));
+    expect(localStorage.getItem(KEY)).toBe('["#abcdef","#123456"]');
+  });
+
+  it('writes nothing on an ordinary load', () => {
+    localStorage.setItem(KEY, '["#123456"]');
+    const set = vi.spyOn(Storage.prototype, 'setItem');
+    renderHook(() => useRecentColors());
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('stores picks outside a tour', () => {
     const { result } = renderHook(() => useRecentColors());
     act(() => result.current.pushColor('#112233'));
