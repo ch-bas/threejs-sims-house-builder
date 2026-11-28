@@ -45,7 +45,6 @@ export const refusals: Translation<typeof en> = {
   doorSwingBlocked: (p: MessageParams) => `Kapının ${opens(p.how)} alanda eşya duruyor: ${String(p.names)}.`,
   itemInDoorSwing: (p: MessageParams) =>
     `Bu eşya, ${Number(p.count) > 1 ? 'şu kapıların' : 'şu kapının'} ${opens(p.how)} alanda ${p.hung ? 'asılı' : 'duruyor'}: ${String(p.names)}.`,
-  namesAnd: '{first} ve {last}',
 
   pitchedRoofOnL: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce düz çatı ya da çatısız seçin.',
   pitchedOverCutout: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce köşe kesimini kaldırın.',

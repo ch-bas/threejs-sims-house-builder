@@ -89,7 +89,7 @@ export const storage: Translation<typeof en> = {
     n(p) === 1
       ? 'Uzunluğu olmayan bir duvar ya da ikinci bir sundurma arka duvarı dışarıda bırakıldı.'
       : `Uzunluğu olmayan ya da sundurma arka duvarını tekrarlayan ${n(p)} duvar dışarıda bırakıldı.`,
-  trimmedOriginalKept: 'Orijinali Yönet → Kayıtlı Düzenler → Geçmiş altında tutuluyor.',
+  trimmedOriginalKept: 'Orijinali Yönet → Kayıtlı düzenler → Geçmiş altında tutuluyor.',
   keptVersionEvicted: 'Evinizin kaydedilebilmesi için tutulan bir sürüm (“{label}”) kaldırıldı.',
   keptVersionsUnreadableEvicted: 'Evinizin kaydedilebilmesi için okunamayan tutulan sürümler kaldırıldı.',
   downloadWithoutPlanImage:
@@ -131,7 +131,7 @@ export const storage: Translation<typeof en> = {
     'Dosya kat planı görseli olmadan kaydedildi, çünkü görsel bu tarayıcının depolamasından okunamadı. Sayfayı yenileyip yeniden dışa aktarın.',
 
   // lib/blueprint.ts
-  blueprintFailed: 'Plan çizilemedi. Bazı sekmeleri kapatıp tekrar deneyin.',
+  blueprintFailed: 'Mavi baskı çizilemedi. Bazı sekmeleri kapatıp tekrar deneyin.',
 
   // lib/custom-sets.ts
   customSetDescription: (p) => `${n(p)} eşya · kayıtlı set`,
@@ -140,4 +140,6 @@ export const storage: Translation<typeof en> = {
   soundEnable: 'Sesleri aç',
   soundAddAmbience: 'Ortam sesi ekle: KEŞFET modunda yağmur, ayak sesleri, kuşlar ve kapılar',
   soundMute: 'Sesleri ve ortam sesini kapat',
+  fileTooLarge: 'Bu dosya {size} MB; hiçbir ev düzeni bu kadar büyük olmaz (sınır {limit} MB), bu yüzden açılmadı.',
+  fileNotLayout: 'Geçersiz düzen dosyası: yapı beklenen şemaya uymuyor.',
 };

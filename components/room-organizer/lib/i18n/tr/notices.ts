@@ -33,31 +33,31 @@ export const notices: Translation<typeof en> = {
   replaceTitleImported: 'Mevcut evinizi içe aktarılan “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleTemplate: 'Mevcut evinizi “{template}” şablonuyla değiştirmek istiyor musunuz?',
   replaceTitleChallenge: 'Mevcut evinizi “{challenge}” göreviyle değiştirmek istiyor musunuz?',
-  replaceBody: 'Geri al onu geri getirir; ayrıca Yönet → Kayıtlı Düzenler → Geçmiş altında tutulur.{note}',
-  replaceBodyOpening: 'Kayıtlı eviniz hâlâ açılıyor. Yönet → Kayıtlı Düzenler → Geçmiş altında tutulur.{note}',
+  replaceBody: 'Geri al onu geri getirir; ayrıca Yönet → Kayıtlı düzenler → Geçmiş altında tutulur.{note}',
+  replaceBodyOpening: 'Kayıtlı eviniz hâlâ açılıyor. Yönet → Kayıtlı düzenler → Geçmiş altında tutulur.{note}',
   replaceConfirm: 'Değiştir',
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
-  templateSoldBack: 'Yerine gelinen mobilyalar %{rate} değerle geri satıldı: {amount} zarar yazıldı.',
+  templateSoldBack: 'Yerine geçtiği mobilyalar %{rate} değerle geri satıldı: {amount} zarar yazıldı.',
   challengeFundsNote: ' Görev kendi bütçesini getirir: {funds}, katı bütçe açık; bu evin bütçesi onunla geri gelir.',
 
   // hooks/use-house-loading.ts
   sharedHouseName: 'paylaşılan ev',
   keptTourCopy: '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor.',
   keptTourCopyAside:
-    '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor. Önceki eviniz Yönet → Kayıtlı Düzenler → Geçmiş altında kurtarılmış kopya olarak duruyor.',
+    '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor. Önceki eviniz Yönet → Kayıtlı düzenler → Geçmiş altında kurtarılmış kopya olarak duruyor.',
 
   // hooks/use-layout-persistence.ts
-  openingHouseKept: 'Kayıtlı eviniz hâlâ açılıyordu, bu yüzden bir kopyası Yönet → Kayıtlı Düzenler → Geçmiş altında tutuluyor.',
+  openingHouseKept: 'Kayıtlı eviniz hâlâ açılıyordu, bu yüzden bir kopyası Yönet → Kayıtlı düzenler → Geçmiş altında tutuluyor.',
   editsWhileOpening: 'Kayıtlı eviniz açılmayı bitirdi, bu yüzden yüklenirken yapılan değişiklikler tutulmadı.',
   noRoomToKeepYours:
-    'Önce kendi evinizin bir kopyasını tutacak yer yok, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın (Kendiniz kurun evinizi açar), sonra bağlantıyı yeniden açın.',
+    'Önce kendi evinizin bir kopyasını tutacak yer yok, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın (“Kendi evini kur” evinizi açar), sonra bağlantıyı yeniden açın.',
   copyNotSavedQuota: 'Depolama dolu: kopya kaydedilemedi, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın, sonra bağlantıyı yeniden açın.',
   copyNotSavedBlocked: 'Bu tarayıcı site depolamasını engelliyor, bu yüzden burada kopya tutulamaz. Hiçbir şey değişmedi.',
   copyNotSavedUnknown: 'Kopya kaydedilemedi, bu yüzden hiçbir şey değişmedi. Birazdan tekrar deneyin.',
   copyNotSavedNewer:
     'Düzenleyicinin daha yeni bir sürümü evinizi kaydetti, bu yüzden bu sürüm onun yerine yazmadı. Sorulduğunda (ya da kayıt durumunun altında) Yine de buraya kaydet’i seçin, sonra kopyayı yeniden tutun.',
-  savedHouseUnreadable: 'Kayıtlı eviniz açılamadı, bu yüzden bir kopyası Yönet → Kayıtlı Düzenler → Geçmiş altında tutuldu.',
+  savedHouseUnreadable: 'Kayıtlı eviniz açılamadı, bu yüzden bir kopyası Yönet → Kayıtlı düzenler → Geçmiş altında tutuldu.',
   openedWithoutPlan: 'Ev, kat planı olmadan açıldı. {reason}',
   sharedHouseCrashed: 'Paylaşılan ev bir hatayla karşılaştı ve gösterilemedi, bu yüzden kendi eviniz açık.',
   sharedLinkTooLarge: 'Bu paylaşım bağlantısı herhangi bir evden çok daha büyük, bu yüzden açılmadı. Kendi eviniz değişmedi.',
