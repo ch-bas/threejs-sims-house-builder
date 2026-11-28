@@ -18,11 +18,16 @@ function prefetchEngine(): void {
 const RoomOrganizer = dynamic(
   () => {
     prefetchEngine();
-    return import('@/components/room-organizer')
+    // The opening language's dictionary loads beside the editor chunk, so the
+    // editor's first frame is already in it (#1038); it never fails the load.
+    const language = import('@/components/room-organizer/lib/language')
+      .then((module) => module.startLanguage())
+      .catch(() => undefined);
+    return Promise.all([import('@/components/room-organizer'), language])
       // No guard clearing or ready signal here: the engine chunk is still to
       // come, and clearing on the editor chunk alone looped forever when the
       // engine one kept failing (#499). use-three-scene signals ready.
-      .then((module) => module.RoomOrganizer)
+      .then(([module]) => module.RoomOrganizer)
       .catch((err) => {
         // A returning visitor after a redeploy can load cached HTML whose
         // hashed editor chunk now 404s; next/dynamic would otherwise show the
