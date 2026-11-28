@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { roomOnClipboard, subscribeClipboard } from '../lib/clipboard';
 import { subscribeZoneNameRequests } from '../lib/editor-notices';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
@@ -29,6 +30,7 @@ export function ZoneNameChip({
   /** The room row (#925) selects the zone a copy brings. */
   onZoneSelect(id: string | null): void;
 }): JSX.Element | null {
+  const t = useT();
   const { layout, activeFloor, activeFloorIndex, actions, collidingIds } = useRoomEditor();
   const view = useViewSettings('drawZoneMode', 'view2D');
   const { setView } = useEditorViewActions();
@@ -57,9 +59,9 @@ export function ZoneNameChip({
       <div className={scoreLine || roomRow ? 'pc-top-chip pc-top-chip--rows' : 'pc-top-chip'} style={CHIP_SLOT} role="status">
         <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)', ...(scoreLine || roomRow ? { borderRadius: 16, justifyContent: 'center' } : {}) }}>
           <Icon name="tag" size={14} />
-          {touch ? 'Drag to add, tap to adjust' : 'Drag to add a zone · click one to adjust · Esc to stop'}
-          <ChipButton title="Stop drawing zones" onClick={() => setView((v) => ({ ...v, drawZoneMode: false }))}>
-            Done
+          {touch ? t('tail.zoneDrawTouch') : t('tail.zoneDrawHint')}
+          <ChipButton title={t('tail.stopDrawingZones')} onClick={() => setView((v) => ({ ...v, drawZoneMode: false }))}>
+            {t('tail.done')}
           </ChipButton>
           {scoreLine && (
             <span style={SCORE_LINE}>
@@ -78,12 +80,12 @@ export function ZoneNameChip({
     <div className="pc-top-chip" style={CHIP_SLOT}>
       <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-cyan-glow)' }}>
         <Icon name="tag" size={14} />
-        Name this zone
+        {t('tail.nameThisZone')}
         <ChipNameField
           key={zone.id}
-          label="Zone name"
+          label={t('tail.zoneName')}
           initialValue={zone.name}
-          submitLabel="Save"
+          submitLabel={t('tail.save')}
           onSubmit={(name) => {
             if (name !== zone.name) actions.updateZone(zone.id, { name });
             setZoneId(null);
