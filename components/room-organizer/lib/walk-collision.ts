@@ -13,6 +13,7 @@
  * over the surfaces of `lib/walk-world`, climbing stairs as a ramp.
  */
 
+import { canopyOf } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
@@ -151,12 +152,14 @@ export function buildWalkColliders(
     if (item.height <= LOW_PROFILE_MAX_HEIGHT) continue;
     if (options.stairsAsRamps && item.type === 'stairs') continue;
     const bottom = options.groundUnder?.(item, item.position) ?? baseY;
+    // A parasol is walked under: only its base and pole are in the way (#1035).
+    const canopy = canopyOf(item);
     colliders.push(
       boxCollider(
         item.position.x,
         item.position.z,
-        item.width,
-        item.depth,
+        canopy ? canopy.footprint : item.width,
+        canopy ? canopy.footprint : item.depth,
         item.rotation ?? 0,
         item.category === 'outdoor',
         bottom,

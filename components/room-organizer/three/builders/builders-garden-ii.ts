@@ -1,3 +1,4 @@
+import { PARASOL_BASE_RADIUS, PARASOL_CANOPY_SHARE, PARASOL_FINIAL, PARASOL_VALANCE, parasolRim } from '../../lib/canopy';
 import { type BuilderContext, type ThreeModule, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
 import { ringGeometry, rodGeometry } from './builders-decor-ii';
@@ -83,13 +84,13 @@ export function buildParasol(ctx: BuilderContext): ThreeNS.Group {
 
   // An octagon's corners reach its radius: keep them inside the box.
   const radius = Math.min(w, d) / 2 - 0.02;
-  const canopyH = h * 0.17;
-  const finial = 0.05;
-  const apex = h - finial;
-  const rim = apex - canopyH;
-  const valance = 0.09;
+  // Proportions shared with lib/canopy, which lets low things stand under the canopy.
+  const canopyH = h * PARASOL_CANOPY_SHARE;
+  const apex = h - PARASOL_FINIAL;
+  const rim = parasolRim(h);
+  const valance = PARASOL_VALANCE;
 
-  group.add(mesh(THREE, new THREE.CylinderGeometry(0.22, 0.25, 0.08, 16).translate(0, 0.04, 0), baseMat));
+  group.add(mesh(THREE, new THREE.CylinderGeometry(PARASOL_BASE_RADIUS - 0.03, PARASOL_BASE_RADIUS, 0.08, 16).translate(0, 0.04, 0), baseMat));
   const metal: ThreeNS.BufferGeometry[] = [
     new THREE.CylinderGeometry(0.022, 0.022, apex, 10).translate(0, apex / 2, 0),
     new THREE.SphereGeometry(0.03, 10, 6).translate(0, h - 0.03, 0),

@@ -1,3 +1,4 @@
+import { canopyBaseAgainst } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
@@ -229,6 +230,11 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
   if (isLowProfile(a) || isLowProfile(b)) return false;
   if (isIntendedStack(a, b)) return false;
   if ((isWallHung(a.type) || isWallHung(b.type)) && !bandsOverlap(a, b, storeyHeight)) return false;
+  // Catalogue II (#1035): under a parasol's canopy only its base and pole are in the way.
+  const shadedA = canopyBaseAgainst(a, b);
+  if (shadedA) return itemsOverlap(shadedA, b);
+  const shadedB = canopyBaseAgainst(b, a);
+  if (shadedB) return itemsOverlap(a, shadedB);
   return itemsOverlap(a, b);
 }
 
