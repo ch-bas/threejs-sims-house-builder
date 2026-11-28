@@ -226,6 +226,8 @@ components/
     │   │   ├── builders-decor.ts        Rug, painting, vase, mirror, etc.
     │   │   ├── builders-plants.ts       Plant, tree, flowers, hedge, etc.
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
+    │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
+    │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
     │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
     │   │   └── builders-structure.ts    Door, window, stairs

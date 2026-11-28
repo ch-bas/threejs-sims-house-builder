@@ -793,6 +793,12 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'american-fridge': 'fridge', 'corner-counter': 'table', 'double-vanity': 'sink', 'freestanding-bath': 'bath',
   'corner-shower': 'shower', 'towel-rail': 'panels', 'mirror-cabinet': 'mirror', 'tumble-dryer': 'washer',
   'laundry-basket': 'box', radiator: 'panels', boiler: 'fireplace', 'ironing-board': 'table',
+  // Catalogue II (#1035)
+  chandelier: 'light', 'wall-light': 'lamp', 'arc-floor-lamp': 'lamp',
+  'upright-piano': 'sound', aquarium: 'pool', 'hifi-speakers': 'sound',
+  cactus: 'plant', 'indoor-palm': 'plant',
+  'sun-lounger': 'bench', parasol: 'roof', hammock: 'bench', 'swing-set': 'live',
+  trampoline: 'target', 'garden-shed': 'home', 'vegetable-patch': 'plant', 'fire-pit': 'fireplace',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {

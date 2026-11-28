@@ -336,6 +336,40 @@ export const FURNITURE_CATALOG = [
   },
   { type: 'boiler', category: 'bathroom', name: 'Combi Boiler', width: 0.42, depth: 0.3, height: 0.7, color: '#FAFAFA', icon: '🔥', price: 1600 },
   { type: 'ironing-board', category: 'bathroom', name: 'Ironing Board', width: 1.3, depth: 0.4, height: 0.92, color: '#90CAF9', icon: '👕', price: 45 },
+  // Catalogue II (#1035): decor, lighting and garden.
+  // Hangs from the ceiling like the pendant light (lib/mount-band); the colour is the frame's.
+  {
+    type: 'chandelier', category: 'decor', name: 'Chandelier', width: 0.8, depth: 0.8, height: 0.9, color: '#C9A227', icon: '💡', price: 450,
+    variants: [{ name: 'Brass', color: '#C9A227' }, { name: 'Chrome', color: '#B0BEC5' }, { name: 'Black', color: '#263238' }],
+  },
+  // Hangs on a wall like the painting (lib/mount-band).
+  { type: 'wall-light', category: 'decor', name: 'Wall Light', width: 0.2, depth: 0.22, height: 0.3, color: '#C9A227', icon: '💡', price: 70 },
+  { type: 'arc-floor-lamp', category: 'electronics', name: 'Arc Floor Lamp', width: 1.0, depth: 0.4, height: 2.0, color: '#B0BEC5', icon: '🪔', price: 240 },
+  {
+    type: 'upright-piano', category: 'decor', name: 'Upright Piano', width: 1.5, depth: 0.6, height: 1.25, color: '#1E1E1E', icon: '🎹', price: 2800,
+    variants: [{ name: 'Black', color: '#1E1E1E' }, { name: 'Walnut', color: '#5D4037' }, { name: 'White', color: '#F2F0EB' }],
+  },
+  { type: 'aquarium', category: 'decor', name: 'Aquarium', width: 1.0, depth: 0.4, height: 1.3, color: '#3E2723', icon: '🐠', price: 650 },
+  { type: 'hifi-speakers', category: 'electronics', name: 'Hi-Fi Speakers', width: 1.3, depth: 0.35, height: 1.0, color: '#2B2B2B', icon: '🔊', price: 900 },
+  // The colour is the pot's; the plants keep their greens under a theme.
+  { type: 'cactus', category: 'decor', name: 'Cactus', width: 0.35, depth: 0.35, height: 0.8, color: '#C1663B', icon: '🌵', price: 30 },
+  { type: 'indoor-palm', category: 'decor', name: 'Indoor Palm', width: 0.8, depth: 0.8, height: 1.8, color: '#ECEFF1', icon: '🌴', price: 120 },
+  {
+    type: 'sun-lounger', category: 'outdoor', name: 'Sun Lounger', width: 0.7, depth: 1.95, height: 0.85, color: '#F5F5F5', icon: '🏖️', price: 220,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Sand', color: '#D8C7A0' }, { name: 'Navy', color: '#34495E' }],
+  },
+  {
+    type: 'parasol', category: 'outdoor', name: 'Parasol', width: 2.4, depth: 2.4, height: 2.5, color: '#E8D9B5', icon: '⛱️', price: 180,
+    variants: [{ name: 'Canvas', color: '#E8D9B5' }, { name: 'Terracotta', color: '#C0623F' }, { name: 'Sea blue', color: '#2E86AB' }],
+  },
+  // Slung between two posts; the colour is the cloth's.
+  { type: 'hammock', category: 'outdoor', name: 'Hammock', width: 2.5, depth: 1.0, height: 1.3, color: '#D98E48', icon: '🌴', price: 160 },
+  { type: 'swing-set', category: 'outdoor', name: 'Swing Set', width: 2.4, depth: 1.6, height: 2.1, color: '#2E7D32', icon: '🛝', price: 350 },
+  { type: 'trampoline', category: 'outdoor', name: 'Trampoline', width: 3.0, depth: 3.0, height: 2.4, color: '#1565C0', icon: '🤸', price: 400 },
+  // A solid box: no interior to walk into.
+  { type: 'garden-shed', category: 'outdoor', name: 'Garden Shed', width: 2.4, depth: 1.8, height: 2.3, color: '#6B8E5A', icon: '🛖', price: 1400 },
+  { type: 'vegetable-patch', category: 'outdoor', name: 'Vegetable Patch', width: 2.0, depth: 1.2, height: 0.45, color: '#8D6E63', icon: '🥕', price: 160 },
+  { type: 'fire-pit', category: 'outdoor', name: 'Fire Pit', width: 1.0, depth: 1.0, height: 0.5, color: '#9E9E9E', icon: '🔥', price: 280 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

@@ -10,7 +10,15 @@ import {
   buildRug, buildPainting, buildVase, buildMirror, buildCurtains,
   buildWallShelf, buildWallClock, buildCandles, buildBooksStack,
 } from './builders/builders-decor';
+import {
+  buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
+  buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
+} from './builders/builders-decor-ii';
 import { buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera } from './builders/builders-electronics';
+import {
+  buildFirePit, buildGardenShed, buildHammock, buildParasol,
+  buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
+} from './builders/builders-garden-ii';
 import { buildFridge, buildStove, buildSink, buildCounter, buildMicrowave } from './builders/builders-kitchen';
 // Catalogue II (#1033)
 import {
@@ -165,6 +173,23 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   radiator: buildRadiator,
   boiler: buildBoiler,
   'ironing-board': buildIroningBoard,
+  // Catalogue II (#1035)
+  chandelier: buildChandelier,
+  'wall-light': buildWallLight,
+  'arc-floor-lamp': buildArcFloorLamp,
+  'upright-piano': buildUprightPiano,
+  aquarium: buildAquarium,
+  'hifi-speakers': buildHifiSpeakers,
+  cactus: buildCactus,
+  'indoor-palm': buildIndoorPalm,
+  'sun-lounger': buildSunLounger,
+  parasol: buildParasol,
+  hammock: buildHammock,
+  'swing-set': buildSwingSet,
+  trampoline: buildTrampoline,
+  'garden-shed': buildGardenShed,
+  'vegetable-patch': buildVegetablePatch,
+  'fire-pit': buildFirePit,
 };
 
 /**
