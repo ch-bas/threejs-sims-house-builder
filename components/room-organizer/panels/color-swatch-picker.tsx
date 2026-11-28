@@ -55,6 +55,8 @@ function isSelected(value: string, swatch: string): boolean {
 interface Preset {
   color: string;
   label: string;
+  /** A plain swatch, not one of the item's named colours: styled as a swatch chip (`data-swatch`). */
+  plain?: boolean;
   title?: string;
 }
 
@@ -62,7 +64,7 @@ interface Preset {
 function presets(swatches: readonly string[], named: readonly { name: string; color: string }[] = []): Preset[] {
   const list: Preset[] = named.map(({ name, color }) => ({ color, label: t('aTools.useNamed', { name }), title: name }));
   for (const swatch of swatches) {
-    if (!list.some((preset) => isSelected(preset.color, swatch))) list.push({ color: swatch, label: t('aTools.useColour', { colour: swatch }) });
+    if (!list.some((preset) => isSelected(preset.color, swatch))) list.push({ color: swatch, label: t('aTools.useColour', { colour: swatch }), plain: true });
   }
   return list;
 }
@@ -104,13 +106,14 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
           }}
         />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, flex: 1 }}>
-          {presets(swatches, named).map(({ color: swatch, label, title }) => {
+          {presets(swatches, named).map(({ color: swatch, label, title, plain }) => {
             const selected = isSelected(value, swatch);
             return (
               <button
                 key={swatch}
                 type="button"
                 aria-label={label}
+                {...(plain ? { 'data-swatch': '' } : {})}
                 title={title}
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
@@ -141,6 +144,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                 key={swatch}
                 type="button"
                 aria-label={t('aTools.reuseColour', { colour: swatch })}
+                data-swatch=""
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
                 style={{
@@ -181,11 +185,12 @@ function CardSkin({ value, swatches, named, recent, onChange, onCommit }: ColorS
           className="h-8 w-10 rounded border cursor-pointer"
         />
         <div className="flex flex-wrap gap-1">
-          {presets(swatches, named).map(({ color: swatch, label, title }) => (
+          {presets(swatches, named).map(({ color: swatch, label, title, plain }) => (
             <button
               key={swatch}
               type="button"
               aria-label={label}
+              {...(plain ? { 'data-swatch': '' } : {})}
               title={title}
               aria-pressed={isSelected(value, swatch)}
               onClick={() => onChange(swatch)}
@@ -206,6 +211,7 @@ function CardSkin({ value, swatches, named, recent, onChange, onCommit }: ColorS
                 key={swatch}
                 type="button"
                 aria-label={t('aTools.reuseColour', { colour: swatch })}
+                data-swatch=""
                 aria-pressed={isSelected(value, swatch)}
                 onClick={() => onChange(swatch)}
                 className={`h-5 w-5 rounded border ${
