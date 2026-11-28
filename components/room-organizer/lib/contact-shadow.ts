@@ -57,11 +57,17 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'armchair', 'sofa', 'bed', 'nightstand', 'wardrobe', 'dresser', 'bookshelf', 'cabinet', 'fridge', 'stove',
   'dishwasher', 'kitchen-sink', 'counter', 'toilet', 'bathtub', 'shower', 'bathroom-sink', 'tv', 'plant',
   'flowerpot', 'lamp', 'floor-lamp', 'stairs', 'microwave', 'washer',
+  // Catalogue II (#1031)
+  'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
 const RAISED_TYPES: ReadonlySet<string> = new Set([
   'table', 'dining-table', 'coffee-table', 'side-table', 'desk', 'chair', 'dining-chair', 'bench', 'bar-stool',
+  // Catalogue II (#1031). The corner sofa is here, the weaker patch: its box is
+  // bigger than the L standing in it.
+  'office-chair', 'rocking-chair', 'high-chair', 'dining-bench', 'corner-sofa', 'round-dining-table', 'bistro-table',
+  'console-table', 'farmhouse-table', 'glass-coffee-table', 'bar-table',
 ]);
 
 /** How far a doorway's clearing reaches either side of its wall. */

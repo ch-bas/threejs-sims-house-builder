@@ -38,6 +38,9 @@ const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly 
   { type: 'living', needs: [['sofa']] },
   { type: 'dining', needs: [['dining-table']] },
   { type: 'study', needs: [['desk']] },
+  // Catalogue II (#1031)
+  { type: 'living', needs: [['loveseat', 'corner-sofa']] },
+  { type: 'dining', needs: [['round-dining-table', 'farmhouse-table']] },
 ];
 
 /** The room the furniture makes, or null when it doesn't make one yet. */

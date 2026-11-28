@@ -123,10 +123,21 @@ const SURFACE_TYPES = new Set([
   'counter',
   'nightstand',
   'dresser',
+  // Catalogue II (#1031)
+  'round-dining-table',
+  'bistro-table',
+  'console-table',
+  'farmhouse-table',
+  'glass-coffee-table',
+  'bar-table',
 ]);
 const TABLETOP_TYPES = new Set(['computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi']);
 /** Surfaces with open legroom a seat can slide under (#606); a dresser or counter has none. */
-const TUCK_UNDER_TYPES = new Set(['desk', 'dining-table', 'table', 'picnic-table']);
+const TUCK_UNDER_TYPES = new Set([
+  'desk', 'dining-table', 'table', 'picnic-table',
+  // Catalogue II (#1031): their tops' undersides sit above 0.9 h, like the table's.
+  'round-dining-table', 'bistro-table', 'farmhouse-table', 'bar-table',
+]);
 /**
  * Seats that tuck under a table, with the height of their sitting surface
  * as a share of the item height (the seating builders' proportions). Only
@@ -138,6 +149,11 @@ const TUCK_SEAT_SURFACE: Readonly<Record<string, number>> = {
   armchair: 0.575,
   bench: 1,
   'garden-bench': 0.53,
+  // Catalogue II (#1031)
+  'office-chair': 0.48,
+  'dining-bench': 1,
+  // The round seat is the stool's top: it clears only a bar table's underside.
+  'bar-stool': 1,
 };
 /** A table's top is this share of its height (three/builders/builders-tables.ts); its underside sits below it. */
 const TABLE_TOP_FRACTION = 0.1;

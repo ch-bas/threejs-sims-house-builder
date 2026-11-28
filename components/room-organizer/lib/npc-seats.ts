@@ -41,7 +41,11 @@ export interface NpcSeat {
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
-const NPC_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed']);
+const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed',
+  // Catalogue II (#1031). Not the corner sofa (no single front, like the L-shaped sofa) nor the high chair (a child's).
+  'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
+]);
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -57,16 +61,28 @@ export const DOUBLE_BED_WIDTH = 1.35;
  * Chairs that stand pushed in at a desk or a table: when their front isn't
  * free floor, the walker comes in from the side, or else from behind (#904).
  */
-const PULLED_IN_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+const PULLED_IN_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031): the desk chair, and a short dining bench (one slot).
+  'office-chair', 'dining-bench',
+]);
 /**
  * Where a sitter's feet stand in front of its hips: three/people-model's
  * SIT_HIP_BACK (0.23 m) at the tallest walker. The walk into a seat ends there.
  */
 const SIT_FEET_FORWARD = 0.24;
 /** Chairs a meal is eaten in, pulled up to one of `MEAL_TABLE_TYPES` (#904). */
-export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031)
+  'dining-bench',
+]);
 /** Tables a meal is eaten at (#904). */
-const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set(['dining-table', 'table']);
+const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set([
+  'dining-table', 'table',
+  // Catalogue II (#1031)
+  'round-dining-table', 'farmhouse-table', 'bistro-table',
+]);
 /** A chair is at a table when the point this far in front of its hips (m) is over the table top. */
 const MEAL_REACH = 0.6;
 /** The walk from a side or rear approach to the feet keeps this clear of everything else (m). */
