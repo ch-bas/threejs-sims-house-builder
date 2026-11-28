@@ -56,6 +56,7 @@ import {
   unkeepOutcome,
   unkeepVersion,
 } from '../lib/version-history';
+import { isComposingKey } from '../lib/walk-input';
 import { PlanThumb } from './plan-thumb';
 import { RecoveryEntry } from './recovery-entry';
 import type { ConfirmOptions } from '../lib/confirm-dialog';
@@ -868,7 +869,7 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
             className="h-7 text-xs"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.repeat) return;
+              if (event.repeat || isComposingKey(event)) return;
               if (event.key === 'Enter') {
                 event.preventDefault();
                 save();

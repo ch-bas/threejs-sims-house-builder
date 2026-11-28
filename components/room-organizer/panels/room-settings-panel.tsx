@@ -22,6 +22,7 @@ import { planImagePending, planImageProblem, planImageProblemText } from '../lib
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FloorPlanFitMode, type FootprintCorner, type FootprintCutout } from '../lib/types';
+import { isComposingKey } from '../lib/walk-input';
 
 const ROOM_INPUT_MIN = 2;
 const ROOM_INPUT_MAX = 20;
@@ -550,7 +551,7 @@ function MetricDimensionInput({
       }}
       onBlur={finish}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key === 'Enter' && !isComposingKey(event)) event.currentTarget.blur();
       }}
     />
   );
@@ -594,6 +595,7 @@ function ImperialDimensionInput({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={finish}
       onKeyDown={(event) => {
+        if (isComposingKey(event)) return;
         if (event.key === 'Enter') {
           event.currentTarget.blur();
           return;

@@ -13,6 +13,7 @@ import { requestZoneName } from '../lib/editor-notices';
 import { formatArea, formatNumber } from '../lib/format';
 import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
+import { isComposingKey } from '../lib/walk-input';
 import { MAX_ZONES, defaultZoneName, hasFloorFinish, nextZoneColor, roomsToName, zoneFromRoom, zoneStats } from '../lib/zones';
 import { FLOOR_PATTERN_LABELS } from '../three/floor-patterns';
 import type { DetectedRoom } from '../lib/room-detect';
@@ -193,6 +194,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                         onChange={(event) => setDraft(event.target.value)}
                         onFocus={(event) => event.target.select()}
                         onKeyDown={(event) => {
+                          if (isComposingKey(event)) return;
                           if (event.key === 'Enter') {
                             endRename(zone, true);
                           } else if (event.key === 'Escape') {

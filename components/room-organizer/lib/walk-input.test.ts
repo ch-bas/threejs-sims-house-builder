@@ -151,4 +151,9 @@ describe('ignoresKey: input method composition (#1049)', () => {
     expect(ignoresKey({ target: input, isComposing: false, keyCode: 82 })).toBe(true);
     expect(ignoresKey({ target: null })).toBe(false);
   });
+
+  it('reads a React key event through its native event (#1050)', () => {
+    expect(isComposingKey({ keyCode: 13, nativeEvent: { isComposing: true } })).toBe(true);
+    expect(isComposingKey({ isComposing: false, keyCode: 13 })).toBe(false);
+  });
 });

@@ -57,6 +57,29 @@ export function releasesHeldKeys(event: { key: string }): boolean {
   return event.key === 'Meta';
 }
 
+/** The key code a browser gives a key press the IME takes. */
+const IME_KEY_CODE = 229;
+
+/** The fields `isComposingKey` reads, on a DOM or a React key event. */
+interface ComposingKey {
+  isComposing?: boolean;
+  keyCode?: number;
+  nativeEvent?: { isComposing?: boolean; keyCode?: number };
+}
+
+/**
+ * Whether a key press belongs to an input method's composition (#1049,
+ * #1050): Chinese pinyin or Japanese kana being converted, where each key
+ * picks a candidate, Space converts and Enter commits. Such a press is the
+ * IME's, never a shortcut or a field's commit. Safari (and some Android
+ * keyboards) send the Enter that ends a composition with key code 229 after
+ * `isComposing` is already false, hence both. Takes a DOM or a React event.
+ */
+export function isComposingKey(event: ComposingKey): boolean {
+  const key = event.nativeEvent ?? event;
+  return key.isComposing === true || key.keyCode === IME_KEY_CODE;
+}
+
 /**
  * Whether a key event's target takes typing: an input, a textarea, a select
  * or anything contentEditable (#558). The one guard every window key
@@ -71,21 +94,10 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether a keydown belongs to an input method's composition (#1049): while
- * Chinese or Japanese pinyin/kana is being composed, each key picks a
- * candidate, and Enter, Space, digits and letters must never reach a
- * shortcut. Browsers flag it with `isComposing`; Safari and some Android
- * keyboards only send the composition keyCode 229.
- */
-export function isComposingKey(event: { isComposing?: boolean; keyCode?: number }): boolean {
-  return event.isComposing === true || event.keyCode === 229;
-}
-
-/**
  * The one guard for window key handlers: a key typed into a field
  * (`isTypingTarget`) or into an input method's composition is not a shortcut.
  */
-export function ignoresKey(event: { target: EventTarget | null; isComposing?: boolean; keyCode?: number }): boolean {
+export function ignoresKey(event: ComposingKey & { target: EventTarget | null }): boolean {
   return isComposingKey(event) || isTypingTarget(event.target);
 }
 
