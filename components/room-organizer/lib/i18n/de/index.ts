@@ -1,4 +1,9 @@
 /** German, loaded on demand (#1045). Same namespaces as `en/index.ts`. */
+import { aCatalogue } from './a-catalogue';
+import { aGame } from './a-game';
+import { aHeader } from './a-header';
+import { aItem } from './a-item';
+import { aTools } from './a-tools';
 import { common } from './common';
 import { format } from './format';
 import { keys } from './keys';
@@ -10,6 +15,11 @@ const DE: LanguageCatalogue = {
   settings,
   format,
   keys,
+  aGame,
+  aTools,
+  aCatalogue,
+  aHeader,
+  aItem,
 };
 
 export default DE;

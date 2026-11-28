@@ -1,0 +1,28 @@
+/** Achievements, challenge checklist and the Getting started card (#1039). */
+export const aGame = {
+  achievementUnlocked: 'Achievement Unlocked',
+  challengeComplete: 'Challenge Complete',
+  /** After the heading of a toast with more waiting behind it. */
+  queuedMore: ' · {count} more',
+  dismiss: 'Dismiss',
+  achievementsTitle: '🏆 Achievements',
+  achievementsUnlocked: 'Achievements unlocked',
+  challenges: 'Challenges',
+  challengesCompleted: 'Challenges completed',
+  progressOf: '{done} of {total}',
+  unlocked: 'Unlocked',
+  locked: 'Locked',
+  foldChecklist: 'Fold the checklist',
+  showChecklist: 'Show the checklist',
+  goalsMet: '{met} of {total} goals met',
+  challengeDone: 'Done!',
+  goalsOf: '{name} goals',
+  goalMet: ' (met)',
+  goalNotYet: ' (not yet)',
+  outsideTerms: "Outside the brief's terms: {terms}. No badge until it keeps to them.",
+  stepsProgress: '{count} of {total} done',
+  dismissGettingStarted: 'Dismiss getting started',
+  gettingStarted: 'Getting started',
+  allDone: 'All done. Enjoy the house!',
+  stepDone: ' (done)',
+} as const;
