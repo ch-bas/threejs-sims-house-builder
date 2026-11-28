@@ -1,5 +1,6 @@
 import { notify } from './editor-notices';
 import { t } from './i18n';
+import { sentences as joinSentences } from './message-lists';
 import { comparablePlanImage, compactPlanImage, planStoragePersisted, storedPlanImageRef } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { askToSaveHere, BUILD_VERSION, newerSaver, savingHereChosen, stampSavedBy } from './saved-by';
@@ -76,7 +77,7 @@ export function trimmedHouseNotice(loss: StoredEntryLoss): string {
   if (loss.porchDoors > 0) sentences.push(t('storage.trimmedPorchDoors', { count: loss.porchDoors }));
   if (loss.unusableWalls > 0) sentences.push(t('storage.trimmedWalls', { count: loss.unusableWalls }));
   sentences.push(t('storage.trimmedOriginalKept'));
-  return sentences.join(' ');
+  return joinSentences(sentences);
 }
 
 /**

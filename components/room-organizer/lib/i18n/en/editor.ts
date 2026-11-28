@@ -114,4 +114,12 @@ export const editor = {
   cctvIndoor: 'Compact indoor pod',
   cctvBattery: 'Wireless spotlight cam',
   cctvExample: 'e.g. {brand} {model}',
+
+  // lib/message-lists.ts and lib/announce.ts: joints and ends (zh/ja: 、 ， 。 with no spaces)
+  listSeparator: ', ',
+  listSemicolon: '; ',
+  clauseSeparator: ', ',
+  sentenceSeparator: ' ',
+  sentenceEnd: '{text}.',
+  placeWithCollision: '{where} {collision}',
 } as const;

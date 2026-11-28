@@ -3,6 +3,7 @@ import { floorKeepOut } from './floor-keep-out';
 import { formatArea, getDisplayUnit, type LengthUnit } from './format';
 import { footprintArea, hasCollisions } from './geometry';
 import { t, type MessageId } from './i18n';
+import { listPlain } from './message-lists';
 import { isNightLit } from './night-lights';
 import { storeyHeight } from './storeys';
 import { entrancePlanOutline } from './street';
@@ -250,7 +251,7 @@ export function roomScoreLine(score: Pick<RoomScore, 'type' | 'stars'>): string 
 /** "For more stars: a lamp for the night, no collisions": what a room lacks, or null when it lacks nothing (#905). */
 export function moreStarsHint(missing: readonly RoomCheckKey[], unit: LengthUnit = getDisplayUnit(), space?: SpaceShortfall): string | null {
   const labels = ROOM_CHECKS.filter((check) => missing.includes(check.key)).map((check) => roomCheckLabel(check, unit, space));
-  return labels.length === 0 ? null : t('game.moreStars', { checks: labels.join(', ') });
+  return labels.length === 0 ? null : t('game.moreStars', { checks: listPlain(labels) });
 }
 
 /**

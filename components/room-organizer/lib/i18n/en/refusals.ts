@@ -51,8 +51,6 @@ export const refusals = {
     `The ${String(p.names)} ${Number(p.count) === 1 ? 'stands' : 'stand'} where it ${opens(p.how, false)}.`,
   itemInDoorSwing: (p: MessageParams) =>
     `It ${p.hung ? 'hangs' : 'stands'} where the ${String(p.names)} ${opens(p.how, Number(p.count) > 1)}.`,
-  /** The last joint of a list of names: "Sofa, Lamp and Desk". */
-  namesAnd: '{first} and {last}',
 
   // The corner cut-out (lib/cutout)
   pitchedRoofOnL: 'A gable or hipped roof can’t cover an L-shaped house yet. Choose a flat roof or no roof first.',

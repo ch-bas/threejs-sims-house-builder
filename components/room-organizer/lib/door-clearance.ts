@@ -2,6 +2,7 @@ import { rotatedHalfExtents, type FootprintBuilding } from './footprint';
 import { isLowProfile } from './geometry';
 import { t } from './i18n';
 import { itemLabel } from './i18n/names';
+import { listAnd } from './message-lists';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { isWallMounted } from './opening-snap';
 import { DOOR_FRAME, doorStyle } from './opening-style';
@@ -236,8 +237,7 @@ function howOpens(doors: readonly FurnitureItem[]): 'swing' | 'slide' | 'fold' |
 /** "Sofa", "Sofa and Lamp", "Sofa, Lamp and Desk": each name once. */
 function namesOf(items: readonly FurnitureItem[]): string {
   const names = [...new Set(items.map((item) => itemLabel(item)))];
-  if (names.length === 1) return names[0]!;
-  return t('refusals.namesAnd', { first: names.slice(0, -1).join(', '), last: names[names.length - 1]! });
+  return listAnd(names);
 }
 
 /** Whether an item's footprint, pulled in by `FLUSH_M`, overlaps the swing's quarter disc. */
