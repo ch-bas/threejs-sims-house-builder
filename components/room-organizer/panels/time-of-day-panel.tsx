@@ -5,14 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useEditorView, useEditorViewActions, useViewSettings } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { type MessageId, useT } from '../hooks/use-t';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
 import type { Weather } from '../lib/types';
 
-const PRESETS: ReadonlyArray<{ key: TimePresetKey; label: string; icon: string }> = [
-  { key: 'dawn', label: 'Dawn', icon: '🌅' },
-  { key: 'noon', label: 'Noon', icon: '☀️' },
-  { key: 'dusk', label: 'Dusk', icon: '🌇' },
-  { key: 'midnight', label: 'Night', icon: '🌙' },
+const PRESETS: ReadonlyArray<{ key: TimePresetKey; label: MessageId; icon: string }> = [
+  { key: 'dawn', label: 'panelsBBuild.dawn', icon: '🌅' },
+  { key: 'noon', label: 'panelsBBuild.noon', icon: '☀️' },
+  { key: 'dusk', label: 'panelsBBuild.dusk', icon: '🌇' },
+  { key: 'midnight', label: 'panelsBBuild.night', icon: '🌙' },
 ];
 
 /** Weather over the lot (#189); view-only, like the hour. */
@@ -24,6 +25,7 @@ const WEATHERS: ReadonlyArray<{ key: Weather; label: string; icon: string }> = [
 
 export function TimeOfDayPanel(): JSX.Element {
   const view = useViewSettings('timeOfDay', 'view2D', 'weather');
+  const t = useT();
   const { setView, setAutoCycleLighting } = useEditorViewActions();
   const autoCycleLighting = useEditorView((state) => state.autoCycleLighting);
   const timeOfDay = view.timeOfDay;
@@ -37,7 +39,7 @@ export function TimeOfDayPanel(): JSX.Element {
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center justify-between">
-          <span>🕒 Time of Day</span>
+          <span>{t('panelsBBuild.timeOfDayTitle')}</span>
           <span className="text-xs font-mono text-muted-foreground">{clockLabel}</span>
         </CardTitle>
       </CardHeader>
@@ -51,7 +53,7 @@ export function TimeOfDayPanel(): JSX.Element {
           onChange={(event) => setView((v) => ({ ...v, timeOfDay: parseFloat(event.target.value) }))}
           disabled={disabled}
           className="w-full"
-          aria-label="Time of day"
+          aria-label={t('panelsBBuild.timeOfDayAria')}
         />
         <div className="grid grid-cols-4 gap-1">
           {PRESETS.map((preset) => (
@@ -64,7 +66,7 @@ export function TimeOfDayPanel(): JSX.Element {
               className="text-[10px] h-8 px-1 flex flex-col"
             >
               <span>{preset.icon}</span>
-              <span>{preset.label}</span>
+              <span>{t(preset.label)}</span>
             </Button>
           ))}
         </div>
@@ -76,9 +78,9 @@ export function TimeOfDayPanel(): JSX.Element {
           disabled={disabled}
           className="w-full text-xs"
         >
-          {autoCycleLighting ? '⏸ Stop time' : '▶ Speed up time'}
+          {autoCycleLighting ? t('panelsBBuild.stopTime') : t('panelsBBuild.speedUpTime')}
         </Button>
-        <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Weather">
+        <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={t('panelsBBuild.weatherAria')}>
           {WEATHERS.map((option) => {
             const active = view.weather === option.key;
             return (
