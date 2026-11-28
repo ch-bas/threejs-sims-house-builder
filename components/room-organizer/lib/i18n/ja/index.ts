@@ -22,6 +22,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 import type { LanguageCatalogue } from '../index';
@@ -50,6 +51,7 @@ const JA: LanguageCatalogue = {
   refusals,
   settings,
   storage,
+  wallPaint,
   whatsNew,
   wiring,
 };

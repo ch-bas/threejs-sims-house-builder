@@ -219,8 +219,9 @@ components/
     │   │   ├── panels-b-house.ts        Panels B interface text (#1039), one per language folder
     │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
-    │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels, print-popup messages (one per language folder)
+    │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels (one per language folder; the print-popup messages live in plan.ts)
     │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
+    │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)

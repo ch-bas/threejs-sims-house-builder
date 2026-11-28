@@ -25,6 +25,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 
@@ -52,6 +53,7 @@ export const EN = {
   refusals,
   settings,
   storage,
+  wallPaint,
   whatsNew,
   wiring,
 } as const;
