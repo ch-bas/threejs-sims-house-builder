@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-28
+
+Two milestones make version 2. **Catalogue II** doubles the catalogue: 80 new items, 158 in all, from bunk beds and wall-hung kitchen units to barn doors, shuttered windows, a fireplace and a trampoline, and the residents sit, sleep, eat and play on them. **Languages** brings the app to German, Turkish, French, Simplified Chinese and Japanese, with each language's number, date and money formats, shortcuts that fit its keyboards, and What's new and the exported plans in the same language. The live site also counts visits now, anonymously and without cookies, and one switch turns it off. The wiki stays in English.
+
+Turkish wording builds on a translation by sacanhamit-sudo.
+
+### Added
+- 80 new catalogue items, 158 in all: seats and tables, beds and storage, kitchen, bathroom and utility pieces ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Wall-hung units: a cooker hood, wall cupboard, towel rail, mirror cabinet, radiator and boiler ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- New doors: French, glazed, barn, pocket, bi-fold, garage, and a front door with side lights ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- A fireplace, a wood-burning stove, a column, a room divider, and new decor, lamps and garden pieces ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Residents sit, sleep, eat and play on the new pieces: corner sofas, bunk beds, bar stools, a trampoline ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- New windows: round, casement, arched, strip and shuttered; barn and pocket doors need room for their track ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- The app in English, German, Turkish, French, Simplified Chinese and Japanese: View options → Language ([#1038](https://github.com/ch-bas/threejs-sims-house-builder/issues/1038), [#1039](https://github.com/ch-bas/threejs-sims-house-builder/issues/1039), [#1040](https://github.com/ch-bas/threejs-sims-house-builder/issues/1040), [#1041](https://github.com/ch-bas/threejs-sims-house-builder/issues/1041), [#1045](https://github.com/ch-bas/threejs-sims-house-builder/issues/1045), [#1046](https://github.com/ch-bas/threejs-sims-house-builder/issues/1046), [#1048](https://github.com/ch-bas/threejs-sims-house-builder/issues/1048), [#1049](https://github.com/ch-bas/threejs-sims-house-builder/issues/1049), [#1050](https://github.com/ch-bas/threejs-sims-house-builder/issues/1050))
+- A first visit opens in the browser's language, with that language's number, date and money formats ([#1042](https://github.com/ch-bas/threejs-sims-house-builder/issues/1042))
+- Shortcuts fit QWERTZ, Turkish and AZERTY keyboards, and keys an input method is using stay with it ([#1043](https://github.com/ch-bas/threejs-sims-house-builder/issues/1043))
+- What's new and the SVG and printed plans come in the language shown; DXF files stay in English ([#1047](https://github.com/ch-bas/threejs-sims-house-builder/issues/1047))
+
+### Changed
+- The door and window style picker offers the new styles, and the new doors and windows open in EXPLORE ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Overhead kitchen units are drawn dashed on the plan; tap a selected worktop again to select the unit above it ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- A room's space star counts a barn door's slide on the inside of the wall ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- The longer German and Turkish text fits the header, chips, catalogue tiles, popovers and toasts on desktop and phones ([#1044](https://github.com/ch-bas/threejs-sims-house-builder/issues/1044))
+- The README lists 158 items and has a Privacy section on the visit count
+
+### Fixed
+- The catalogue strip opens each category on its first page, so Seating no longer opens with its chairs out of sight ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031))
+- A share-link tour no longer writes recent colours to the visitor's storage before Keep a copy
+- Recent colours are stored only when one is picked, so they no longer overwrite a colour picked in another tab
+
+### Privacy
+- The live site counts visits anonymously with GoatCounter, sent by the app itself: no third-party script and no cookies. It counts one page view per visit and a few actions at most once each, never the house, the page address or a share link; it respects Do Not Track and Global Privacy Control and counts nothing offline. Untick Anonymous usage count in Storage & backup to turn it off ([#1037](https://github.com/ch-bas/threejs-sims-house-builder/issues/1037))
+
 ## [1.39.1] - 2026-11-28
 
 ### Changed
@@ -1098,7 +1131,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.1...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.1...v2.0.0
 [1.39.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.38.0...v1.39.0
 [1.38.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.37.0...v1.38.0

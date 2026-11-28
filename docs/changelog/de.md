@@ -2,6 +2,20 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.0.0] - 2026-11-28
+
+### Added
+- 80 neue Objekte, 158 insgesamt: Sitzmöbel, Tische, Betten, Stauraum und Stücke für Küche, Bad und Haushalt ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Für die Wand: Dunstabzugshaube, Hängeschrank, Handtuchheizkörper, Spiegelschrank, Heizkörper und Gastherme ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Neue Türen: Französische Tür, Glas-, Scheunen-, Wandschiebe- und Falttür, Garagentor, Haustür mit Seitenteilen ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Ein Kamin, ein Kaminofen, eine Säule, ein Raumteiler und neue Deko, Lampen und Gartenstücke ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Bewohner sitzen, schlafen, essen und spielen auf den neuen Stücken: Ecksofa, Etagenbett, Barhocker, Trampolin ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Neue Fenster: Rund-, Flügel- und Bogenfenster, Fensterband, Fenster mit Läden; Schiebetüren brauchen Platz ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Englisch, Deutsch, Türkisch, Französisch, vereinfachtes Chinesisch und Japanisch: Ansichtsoptionen → Sprache ([#1038](https://github.com/ch-bas/threejs-sims-house-builder/issues/1038), [#1039](https://github.com/ch-bas/threejs-sims-house-builder/issues/1039), [#1040](https://github.com/ch-bas/threejs-sims-house-builder/issues/1040), [#1041](https://github.com/ch-bas/threejs-sims-house-builder/issues/1041), [#1045](https://github.com/ch-bas/threejs-sims-house-builder/issues/1045), [#1046](https://github.com/ch-bas/threejs-sims-house-builder/issues/1046), [#1048](https://github.com/ch-bas/threejs-sims-house-builder/issues/1048), [#1049](https://github.com/ch-bas/threejs-sims-house-builder/issues/1049), [#1050](https://github.com/ch-bas/threejs-sims-house-builder/issues/1050))
+- Beim ersten Besuch öffnet sie in der Sprache des Browsers, mit deren Zahlen-, Datums- und Geldformat ([#1042](https://github.com/ch-bas/threejs-sims-house-builder/issues/1042))
+- Tastenkürzel passen zu QWERTZ-, türkischen und AZERTY-Tastaturen und lassen einer Eingabemethode ihre Tasten ([#1043](https://github.com/ch-bas/threejs-sims-house-builder/issues/1043))
+- „Was ist neu“ und die SVG- und Druckpläne erscheinen in der gezeigten Sprache; DXF-Dateien bleiben englisch ([#1047](https://github.com/ch-bas/threejs-sims-house-builder/issues/1047))
+
 ## [1.39.0] - 2026-11-28
 
 ### Added
