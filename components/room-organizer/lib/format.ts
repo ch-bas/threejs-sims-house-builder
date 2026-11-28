@@ -9,16 +9,23 @@ import { getLanguage, t, type Lang } from './i18n';
  * viewer's unit, `metric` or `imperial` (feet and inches, as in 8' 2").
  *
  * Languages (#1042): numbers follow the shown language (`getLanguage()`, the
- * translation core's own mirror), German and Turkish as `1.234,5`; English
- * is written exactly as before. Saved data, DXF, CSV and backups never come
+ * translation core's own mirror), German and Turkish as `1.234,5`, French
+ * as `1 234,5` (a narrow no-break space groups, #1048); English is written
+ * exactly as before. Saved data, DXF, CSV and backups never come
  * through here.
  */
 
-const DECIMAL_COMMA: ReadonlySet<Lang> = new Set<Lang>(['de', 'tr']);
+/** What groups thousands where a comma is the decimal mark: a point, or French's narrow no-break space. */
+const GROUP_MARK: Readonly<Partial<Record<Lang, string>>> = { de: '.', tr: '.', fr: '\u202f' };
 
-/** Whether the language writes a decimal comma and groups with a point. */
+/** Whether the language writes a decimal comma (and groups with a point, or a space in French). */
 export function usesDecimalComma(lang: Lang = getLanguage()): boolean {
-  return DECIMAL_COMMA.has(lang);
+  return Object.hasOwn(GROUP_MARK, lang);
+}
+
+/** The thousands mark of a decimal-comma language. */
+function groupMark(lang: Lang): string {
+  return GROUP_MARK[lang] ?? '.';
 }
 
 /** A number as `toFixed`/`String` wrote it ("-2.50"), in the language's decimal mark. */
@@ -26,7 +33,7 @@ export function localiseDecimal(text: string, lang: Lang = getLanguage()): strin
   return usesDecimalComma(lang) ? text.replace('.', ',') : text;
 }
 
-/** Digits grouped by threes with `separator`: "25000" → "25.000". */
+/** Digits grouped by threes with `separator`: "25000" → "25.000" (or "25 000"). */
 function groupDigits(digits: string, separator: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
@@ -170,6 +177,9 @@ const METRIC_SCALE: Record<string, number> = { cm: 0.01, mm: 0.001 };
 const THOUSANDS_COMMA = /(?<=\d),(?=\d{3}(?!\d))/g;
 // The same with a point, as German and Turkish group ("1.250,5").
 const THOUSANDS_POINT = /(?<=\d)\.(?=\d{3}(?!\d))/g;
+// A space that groups, as French writes it ("1 250,5", any of the three
+// spaces): never before a fraction ("6 1/2" keeps its space).
+const THOUSANDS_SPACE = /(?<=\d)[ \u00a0\u202f](?=\d{3}(?![\d/]))/g;
 
 /** "6 1/2" → 6.5, "1/2" → 0.5, "3.5" → 3.5; NaN for a zero denominator. */
 function amount(text: string): number {
@@ -223,10 +233,13 @@ function normaliseDecimalComma(text: string): string | null {
  * `150"`, `3.5 m`, `350 cm`. A bare number is in the viewer's unit: metres,
  * or feet. A leading minus is kept. Twelve inches or more after feet
  * (`12'13"`) is refused, not carried. In German and Turkish a comma is the
- * decimal mark (#1042): "3,5 m", "1.250,5 cm".
+ * decimal mark (#1042): "3,5 m", "1.250,5 cm"; in French too, grouped
+ * with a space (#1048): "1 250,5 cm".
  */
 export function parseLength(text: string, unit: LengthUnit = displayUnit, lang: Lang = getLanguage()): number | null {
-  let source = normaliseCommas(normaliseMarks(text.trim().toLowerCase()), unit, lang);
+  let marked = normaliseMarks(text.trim().toLowerCase());
+  if (groupMark(lang) !== '.') marked = marked.replace(THOUSANDS_SPACE, '');
+  let source = normaliseCommas(marked, unit, lang);
   if (source === null) return null;
   let sign = 1;
   if (source.startsWith('-') || source.startsWith('−')) {
@@ -260,7 +273,7 @@ export function lengthRefusal(text: string, unit: LengthUnit = displayUnit): str
 
 // The locale a date is written in: the browser's own in English (as ever),
 // else the shown language's.
-const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'] };
+const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'], fr: ['fr-FR'] };
 
 /**
  * "14:05" today, "28 Oct, 14:05" on another day, in the viewer's time zone
@@ -298,12 +311,12 @@ export function formatNumber(value: number, lang: Lang = getLanguage()): string 
   if (!usesDecimalComma(lang)) return value.toLocaleString();
   const sign = value < 0 ? '-' : '';
   const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');
-  return `${sign}${groupDigits(whole, '.')}${fraction ? `,${fraction}` : ''}`;
+  return `${sign}${groupDigits(whole, groupMark(lang))}${fraction ? `,${fraction}` : ''}`;
 }
 
 /**
  * "just now", "40 s ago", "3 min ago", "2 h ago", "4 days ago"; in the shown
- * language ("vor 3 Min.", "3 dk önce", #1042).
+ * language ("vor 3 Min.", "3 dk önce", "il y a 3 min", #1042).
  */
 export function formatAge(ms: number, options: { seconds?: boolean } = {}): string {
   const threshold = options.seconds ? 5_000 : 60_000;
@@ -316,13 +329,13 @@ export function formatAge(ms: number, options: { seconds?: boolean } = {}): stri
 
 /**
  * "25,000": a whole amount, grouped the same way whatever the browser's
- * locale (#609); "25.000" in German and Turkish (#1042).
+ * locale (#609); "25.000" in German and Turkish (#1042), "25 000" in French.
  */
 export function formatAmount(value: number, lang: Lang = getLanguage()): string {
   if (!usesDecimalComma(lang)) return Math.round(value).toLocaleString('en-GB');
   const whole = Math.round(value);
   const sign = whole < 0 ? '-' : '';
-  return `${sign}${groupDigits(String(Math.abs(whole)), '.')}`;
+  return `${sign}${groupDigits(String(Math.abs(whole)), groupMark(lang))}`;
 }
 
 /**
