@@ -2,6 +2,20 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.0.0] - 2026-11-28
+
+### Added
+- 80 yeni eşya, toplam 158: oturma yerleri ve masalar, yataklar ve depolama, mutfak, banyo ve hizmet eşyaları ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Duvara asılanlar: davlumbaz, üst dolap, havlupan, aynalı dolap, radyatör ve kombi ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Yeni kapılar: Fransız, camlı, ambar tipi, gömme sürgülü, katlanır, garaj ve yan camlı giriş kapısı ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Şömine, odun sobası, sütun, paravan ve yeni dekor, aydınlatma ve bahçe eşyaları ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Sakinler ikili kanepede oturur, tek kişilik yatakta uyur, yemek bankında yemek yer, trambolinde oynar ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Yeni pencereler: yuvarlak, kanatlı, kemerli, şerit ve panjurlu; ambar ve gömme kapılar ray için yer ister ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Uygulama İngilizce, Almanca, Türkçe, Fransızca, Basitleştirilmiş Çince ve Japonca: Görünüm seçenekleri → Dil ([#1038](https://github.com/ch-bas/threejs-sims-house-builder/issues/1038), [#1039](https://github.com/ch-bas/threejs-sims-house-builder/issues/1039), [#1040](https://github.com/ch-bas/threejs-sims-house-builder/issues/1040), [#1041](https://github.com/ch-bas/threejs-sims-house-builder/issues/1041), [#1045](https://github.com/ch-bas/threejs-sims-house-builder/issues/1045), [#1046](https://github.com/ch-bas/threejs-sims-house-builder/issues/1046), [#1048](https://github.com/ch-bas/threejs-sims-house-builder/issues/1048), [#1049](https://github.com/ch-bas/threejs-sims-house-builder/issues/1049), [#1050](https://github.com/ch-bas/threejs-sims-house-builder/issues/1050))
+- İlk ziyarette tarayıcının dilinde açılır, o dilin sayı, tarih ve para biçimleriyle ([#1042](https://github.com/ch-bas/threejs-sims-house-builder/issues/1042))
+- Kısayollar QWERTZ, Türkçe ve AZERTY klavyelere uyar; giriş yönteminin kullandığı tuşlar ona bırakılır ([#1043](https://github.com/ch-bas/threejs-sims-house-builder/issues/1043))
+- Yenilikler ile SVG ve basılı planlar gösterilen dilde gelir; DXF dosyaları İngilizce kalır ([#1047](https://github.com/ch-bas/threejs-sims-house-builder/issues/1047))
+
 ## [1.39.0] - 2026-11-28
 
 ### Added
