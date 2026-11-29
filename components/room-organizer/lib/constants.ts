@@ -118,6 +118,42 @@ export const FURNITURE_CATALOG = [
   { type: 'bookshelf', category: 'storage', name: 'Bookshelf', width: 1.0, depth: 0.3, height: 2.0, color: '#654321', icon: '📚', price: 260 },
   { type: 'cabinet', category: 'storage', name: 'Cabinet', width: 0.9, depth: 0.4, height: 1.6, color: '#5D4037', icon: '🗃️', price: 310 },
 
+  // Catalogue II (#1032): bedroom and storage
+  {
+    type: 'single-bed', category: 'bedroom', name: 'Single Bed', width: 0.95, depth: 2.0, height: 0.85, color: '#E8E8E8', icon: '🛏️', price: 420,
+    variants: [{ name: 'Linen', color: '#E8E8E8' }, { name: 'Sky', color: '#9EC5E0' }, { name: 'Rose', color: '#E2B4BD' }],
+  },
+  {
+    type: 'bunk-bed', category: 'bedroom', name: 'Bunk Bed', width: 1.0, depth: 2.0, height: 1.65, color: '#5B8DB8', icon: '🛏️', price: 690,
+    variants: [{ name: 'Denim', color: '#5B8DB8' }, { name: 'Leaf', color: '#7FB069' }, { name: 'Sunshine', color: '#E9C46A' }],
+  },
+  {
+    type: 'cot', category: 'bedroom', name: 'Cot', width: 0.68, depth: 1.28, height: 0.95, color: '#F3EFE6', icon: '👶', price: 240,
+    variants: [{ name: 'White', color: '#F3EFE6' }, { name: 'Oak', color: '#C9A27A' }, { name: 'Grey', color: '#9AA5AE' }],
+  },
+  {
+    type: 'day-bed', category: 'bedroom', name: 'Day Bed', width: 1.95, depth: 0.9, height: 0.8, color: '#B8A99A', icon: '🛋️', price: 560,
+    variants: [{ name: 'Oatmeal', color: '#B8A99A' }, { name: 'Teal', color: '#3E7C7B' }, { name: 'Blush', color: '#D8A7A0' }],
+  },
+  { type: 'vanity-table', category: 'bedroom', name: 'Vanity Table', width: 1.0, depth: 0.45, height: 1.45, color: '#F1ECE4', icon: '🪞', price: 340 },
+  { type: 'chest-of-drawers', category: 'bedroom', name: 'Chest of Drawers', width: 0.8, depth: 0.45, height: 1.1, color: '#A47551', icon: '🗄️', price: 290 },
+  { type: 'blanket-box', category: 'bedroom', name: 'Blanket Box', width: 0.9, depth: 0.45, height: 0.48, color: '#7A5230', icon: '🧺', price: 150 },
+  { type: 'coat-stand', category: 'storage', name: 'Coat Stand', width: 0.5, depth: 0.5, height: 1.8, color: '#5D4037', icon: '🧥', price: 70 },
+  { type: 'shoe-cabinet', category: 'storage', name: 'Shoe Cabinet', width: 0.8, depth: 0.3, height: 1.0, color: '#ECEFF1', icon: '👞', price: 160 },
+  {
+    type: 'sideboard', category: 'storage', name: 'Sideboard', width: 1.6, depth: 0.45, height: 0.8, color: '#8D5B3A', icon: '🗄️', price: 520,
+    variants: [{ name: 'Walnut', color: '#8D5B3A' }, { name: 'Oak', color: '#C49A6C' }, { name: 'White', color: '#EEEAE4' }],
+  },
+  { type: 'display-cabinet', category: 'storage', name: 'Display Cabinet', width: 0.9, depth: 0.4, height: 1.9, color: '#6D4C41', icon: '🗃️', price: 480 },
+  { type: 'filing-cabinet', category: 'storage', name: 'Filing Cabinet', width: 0.47, depth: 0.62, height: 1.32, color: '#8A959C', icon: '🗄️', price: 210 },
+  {
+    type: 'cube-shelving', category: 'storage', name: 'Cube Shelving', width: 1.12, depth: 0.39, height: 1.12, color: '#F2F2F2', icon: '🔲', price: 120,
+    variants: [{ name: 'White', color: '#F2F2F2' }, { name: 'Oak', color: '#C9A27A' }, { name: 'Black', color: '#3A3A3A' }],
+  },
+  { type: 'ladder-shelf', category: 'storage', name: 'Ladder Shelf', width: 0.6, depth: 0.4, height: 1.8, color: '#B98A5E', icon: '🪜', price: 110 },
+  { type: 'wine-rack', category: 'storage', name: 'Wine Rack', width: 0.6, depth: 0.3, height: 0.9, color: '#7B5B3E', icon: '🍷', price: 130 },
+  { type: 'toy-box', category: 'storage', name: 'Toy Box', width: 0.7, depth: 0.45, height: 0.5, color: '#E57373', icon: '🪀', price: 90 },
+
   // Kitchen
   {
     type: 'fridge', category: 'kitchen', name: 'Refrigerator', width: 0.7, depth: 0.7, height: 1.8, color: '#E0E0E0', icon: '🧊', price: 1200,

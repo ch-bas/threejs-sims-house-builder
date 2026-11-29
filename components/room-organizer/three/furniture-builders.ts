@@ -1,6 +1,11 @@
 import { type BuilderContext, type FurnitureBuilder, type ThreeModule, buildFallback } from './builder-utils';
 import { buildToilet, buildBathtub, buildShower, buildWasher } from './builders/builders-bathroom';
 import { buildBed, buildNightstand, buildDresser } from './builders/builders-bedroom';
+// Catalogue II (#1032)
+import {
+  buildBlanketBox, buildBunkBed, buildChestOfDrawers, buildCoatStand, buildCot, buildCubeShelving, buildDayBed, buildDisplayCabinet,
+  buildFilingCabinet, buildLadderShelf, buildShoeCabinet, buildSideboard, buildSingleBed, buildToyBox, buildVanityTable, buildWineRack,
+} from './builders/builders-bedroom-ii';
 import {
   buildRug, buildPainting, buildVase, buildMirror, buildCurtains,
   buildWallShelf, buildWallClock, buildCandles, buildBooksStack,
@@ -120,6 +125,23 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'farmhouse-table': buildFarmhouseTable,
   'glass-coffee-table': buildGlassCoffeeTable,
   'bar-table': buildBarTable,
+  // Catalogue II (#1032): bedroom and storage
+  'single-bed': buildSingleBed,
+  'bunk-bed': buildBunkBed,
+  cot: buildCot,
+  'day-bed': buildDayBed,
+  'vanity-table': buildVanityTable,
+  'chest-of-drawers': buildChestOfDrawers,
+  'blanket-box': buildBlanketBox,
+  'coat-stand': buildCoatStand,
+  'shoe-cabinet': buildShoeCabinet,
+  sideboard: buildSideboard,
+  'display-cabinet': buildDisplayCabinet,
+  'filing-cabinet': buildFilingCabinet,
+  'cube-shelving': buildCubeShelving,
+  'ladder-shelf': buildLadderShelf,
+  'wine-rack': buildWineRack,
+  'toy-box': buildToyBox,
 };
 
 /**

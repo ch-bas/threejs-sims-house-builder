@@ -45,7 +45,39 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
   'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed',
   // Catalogue II (#1031). Not the corner sofa (no single front, like the L-shaped sofa) nor the high chair (a child's).
   'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
+  // Catalogue II (#1032)
+  'single-bed', 'day-bed',
 ]);
+
+/**
+ * What a walker sleeps in (#907, #1032): one party per bed, two in one at
+ * least `DOUBLE_BED_WIDTH` wide. Sleepers sit up (there is no lying pose),
+ * so the bunk bed is furniture only: upright on the lower bunk, a head goes
+ * through the top one. The cot is a baby's, not a walker's.
+ */
+const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'day-bed']);
+
+/**
+ * Beds slept in along their width, the back against the wall: a day bed's
+ * width is its length, so its depth decides whether it sleeps two.
+ */
+const LENGTHWISE_BEDS: ReadonlySet<string> = new Set(['day-bed']);
+
+/** How many parties a bed sleeps: two when it is double width across the sleeper. */
+function bedPlaces(item: FurnitureItem): number {
+  const across = LENGTHWISE_BEDS.has(item.type) ? item.depth : item.width;
+  return across >= DOUBLE_BED_WIDTH ? 2 : 1;
+}
+
+/** Whether walkers and the player sleep in this type: a bed takes one party (`lib/npc-bodies`). */
+export function isBedType(type: string): boolean {
+  return BED_TYPES.has(type);
+}
+
+/** Whether walkers sit on this type, whatever its shape: a corner sofa counts, though `isNpcSeat` passes it over. */
+export function isNpcSeatType(type: string): boolean {
+  return NPC_SEAT_TYPES.has(type);
+}
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -134,12 +166,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const wz = -Math.sin(rotation);
     const slots = Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
-    const places = item.type === 'bed' ? (item.width >= DOUBLE_BED_WIDTH ? 2 : 1) : slots;
+    const places = isBedType(item.type) ? bedPlaces(item) : slots;
     for (let slot = 0; slot < slots; slot++) {
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
       const cz = item.position.z + wz * along;
-      const forward = item.type === 'bed' ? Math.max(0, item.depth / 2 - BED_EDGE) : item.depth * HIP_FORWARD;
+      const forward = isBedType(item.type) ? Math.max(0, item.depth / 2 - BED_EDGE) : item.depth * HIP_FORWARD;
       const approach = item.depth / 2 + APPROACH_GAP;
       let approachX = cx + fx * approach;
       let approachZ = cz + fz * approach;

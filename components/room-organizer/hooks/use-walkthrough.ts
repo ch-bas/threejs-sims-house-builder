@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EDIT_KEYS } from '../lib/keymap';
 import { type BodiesCache, type NpcBody, type NpcHandOff, seatTakenByWalker, withNpcBodies } from '../lib/npc-bodies';
+import { isBedType } from '../lib/npc-seats';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { WALK_FOV_DEG } from '../lib/scene-insets';
 import { groundHeightAt } from '../lib/site';
@@ -344,7 +345,7 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
     };
     // A bed seats one party: the player in the middle or walkers on its end (#617).
     const walkerSitsAt = (seat: FurnitureItem, x: number, z: number): boolean =>
-      seatTakenByWalker(npcsRef.current?.bodies ?? NO_BODIES, session.walker.floorIndex, x, z, seat.type === 'bed' ? seat.id : null);
+      seatTakenByWalker(npcsRef.current?.bodies ?? NO_BODIES, session.walker.floorIndex, x, z, isBedType(seat.type) ? seat.id : null);
     cleanup.push(() => {
       const player = npcsRef.current?.player;
       if (player) player.present = false;
@@ -471,7 +472,7 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
       session.seated = { x: walker.x, z: walker.z };
       seatSpot.x = pose.x;
       seatSpot.z = pose.z;
-      seatSpot.bedId = seat.type === 'bed' ? seat.id : null;
+      seatSpot.bedId = isBedType(seat.type) ? seat.id : null;
       publishPlayer();
       setSeated(true);
       startTransition(pose.x, pose.eyeY, pose.z, pose.lookX, pose.lookY, pose.lookZ);

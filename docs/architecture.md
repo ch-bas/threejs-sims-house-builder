@@ -215,6 +215,7 @@ components/
     │   │   ├── builders-seating.ts      Chair, armchair, bench, sofa
     │   │   ├── builders-seating-ii.ts   Catalogue II (#1031): office/rocking/high chair, recliner, loveseat, corner sofa, chaise longue, ottoman, bean bag, dining bench; round, bistro, console, farmhouse, glass coffee and bar tables
     │   │   ├── builders-bedroom.ts      Bed, nightstand, dresser
+    │   │   ├── builders-bedroom-ii.ts   Catalogue II (#1032): single, bunk and day beds, cot, vanity table, chest of drawers, blanket box; coat stand, shoe cabinet, sideboard, glazed display cabinet, filing cabinet, cube and ladder shelves, wine rack, toy box
     │   │   ├── builders-tables.ts       Table, desk, coffee/side/dining
     │   │   ├── builders-storage.ts      Bookshelf, cabinet
     │   │   ├── builders-kitchen.ts      Fridge, stove, sink, counter

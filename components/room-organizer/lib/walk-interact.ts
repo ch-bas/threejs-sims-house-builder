@@ -7,6 +7,7 @@
 
 import { isInsideBuilding } from './footprint';
 import { isNightLit } from './night-lights';
+import { isBedType } from './npc-seats';
 import { hasSeatSurface, seatSurfaceHeight } from './seat-surface';
 import { sightBlocked, type WalkCollider } from './walk-collision';
 import type { FootprintCutout, FurnitureItem } from './types';
@@ -91,7 +92,7 @@ export interface SeatSight {
 /** The point a walker sits on, for a seat standing at `at`: a little forward of the centre, clear of the back. */
 function sitPoint(seat: FurnitureItem, at: Point): Point {
   const rotation = seat.rotation ?? 0;
-  const inset = seat.type === 'bed' ? 0 : seat.depth * SEAT_FORWARD;
+  const inset = isBedType(seat.type) ? 0 : seat.depth * SEAT_FORWARD;
   return { x: at.x + Math.sin(rotation) * inset, z: at.z + Math.cos(rotation) * inset };
 }
 

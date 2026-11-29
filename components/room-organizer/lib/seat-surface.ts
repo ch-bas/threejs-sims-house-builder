@@ -51,6 +51,9 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   'bean-bag': { fraction: 0.6 },
   // the plank top is the item's top.
   'dining-bench': { fraction: 1 },
+  // Catalogue II (#1032), builders-bedroom-ii.ts: the mattress tops.
+  'single-bed': { fraction: 0.59 },
+  'day-bed': { fraction: 0.575 },
 };
 
 /** The type's sitting surface; undefined for anything else, a prototype key such as "constructor" included. */
