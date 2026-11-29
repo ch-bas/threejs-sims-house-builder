@@ -788,6 +788,11 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'coat-stand': 'coat-stand', 'shoe-cabinet': 'cabinet', sideboard: 'dresser',
   'display-cabinet': 'cabinet', 'filing-cabinet': 'nightstand', 'cube-shelving': 'grid',
   'ladder-shelf': 'bookshelf', 'wine-rack': 'grid', 'toy-box': 'box',
+  // Catalogue II (#1033): kitchen, bathroom and utility
+  'kitchen-island': 'table', 'cooker-hood': 'fan', 'wall-cupboard': 'cabinet', 'oven-tower': 'microwave',
+  'american-fridge': 'fridge', 'corner-counter': 'table', 'double-vanity': 'sink', 'freestanding-bath': 'bath',
+  'corner-shower': 'shower', 'towel-rail': 'panels', 'mirror-cabinet': 'mirror', 'tumble-dryer': 'washer',
+  'laundry-basket': 'box', radiator: 'panels', boiler: 'fireplace', 'ironing-board': 'table',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {

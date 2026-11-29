@@ -293,6 +293,49 @@ export const FURNITURE_CATALOG = [
   },
   { type: 'glass-coffee-table', category: 'tables', name: 'Glass Coffee Table', width: 1.1, depth: 0.6, height: 0.4, color: '#B0BEC5', icon: '🟦', price: 260 },
   { type: 'bar-table', category: 'tables', name: 'Bar Table', width: 0.7, depth: 0.7, height: 1.05, color: '#5D4037', icon: '🟫', price: 190 },
+  // Catalogue II (#1033): kitchen, bathroom and utility. The hung pieces
+  // (cooker hood, wall cupboard, towel rail, mirror cabinet, radiator,
+  // boiler) hang on a wall at the heights in lib/mount-band.
+  {
+    type: 'kitchen-island', category: 'kitchen', name: 'Kitchen Island', width: 1.8, depth: 0.9, height: 0.92, color: '#ECEFF1', icon: '🏝️', price: 1100,
+    variants: [{ name: 'White', color: '#ECEFF1' }, { name: 'Sage', color: '#9CAF88' }, { name: 'Navy', color: '#34495E' }],
+  },
+  { type: 'cooker-hood', category: 'kitchen', name: 'Cooker Hood', width: 0.9, depth: 0.5, height: 1.2, color: '#CFD8DC', icon: '💨', price: 380 },
+  {
+    type: 'wall-cupboard', category: 'kitchen', name: 'Wall Cupboard', width: 0.8, depth: 0.35, height: 0.7, color: '#F5F5F5', icon: '🗄️', price: 180,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Sage', color: '#9CAF88' }, { name: 'Navy', color: '#34495E' }],
+  },
+  { type: 'oven-tower', category: 'kitchen', name: 'Oven Tower', width: 0.6, depth: 0.6, height: 2.1, color: '#F5F5F5', icon: '♨️', price: 1400 },
+  {
+    type: 'american-fridge', category: 'kitchen', name: 'American Fridge Freezer', width: 0.91, depth: 0.75, height: 1.78, color: '#90A4AE', icon: '🧊', price: 1900,
+    variants: [{ name: 'Steel', color: '#90A4AE' }, { name: 'Black', color: '#263238' }, { name: 'White', color: '#E0E0E0' }],
+  },
+  { type: 'corner-counter', category: 'kitchen', name: 'Corner Counter', width: 1.0, depth: 1.0, height: 0.9, color: '#D7CCC8', icon: '📐', price: 420 },
+  {
+    type: 'double-vanity', category: 'bathroom', name: 'Double Vanity', width: 1.4, depth: 0.5, height: 0.95, color: '#B5895A', icon: '🚰', price: 780,
+    variants: [{ name: 'Oak', color: '#B5895A' }, { name: 'White', color: '#ECEFF1' }, { name: 'Charcoal', color: '#455A64' }],
+  },
+  {
+    type: 'freestanding-bath', category: 'bathroom', name: 'Freestanding Bath', width: 1.7, depth: 0.8, height: 0.62, color: '#FAFAFA', icon: '🛁', price: 1650,
+    variants: [{ name: 'White', color: '#FAFAFA' }, { name: 'Navy', color: '#34495E' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  { type: 'corner-shower', category: 'bathroom', name: 'Corner Shower', width: 0.9, depth: 0.9, height: 2.0, color: '#E1F5FE', icon: '🚿', price: 820 },
+  {
+    type: 'towel-rail', category: 'bathroom', name: 'Heated Towel Rail', width: 0.5, depth: 0.1, height: 0.8, color: '#F5F5F5', icon: '🧣', price: 140,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Anthracite', color: '#37474F' }, { name: 'Silver', color: '#B0BEC5' }],
+  },
+  { type: 'mirror-cabinet', category: 'bathroom', name: 'Mirror Cabinet', width: 0.6, depth: 0.14, height: 0.7, color: '#ECEFF1', icon: '🪞', price: 210 },
+  {
+    type: 'tumble-dryer', category: 'bathroom', name: 'Tumble Dryer', width: 0.6, depth: 0.6, height: 0.85, color: '#FAFAFA', icon: '🌀', price: 480,
+    variants: [{ name: 'White', color: '#FAFAFA' }, { name: 'Graphite', color: '#455A64' }],
+  },
+  { type: 'laundry-basket', category: 'bathroom', name: 'Laundry Basket', width: 0.45, depth: 0.35, height: 0.55, color: '#C8A26B', icon: '🧺', price: 30 },
+  {
+    type: 'radiator', category: 'bathroom', name: 'Radiator', width: 1.0, depth: 0.1, height: 0.6, color: '#F5F5F5', icon: '♨️', price: 160,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Anthracite', color: '#37474F' }],
+  },
+  { type: 'boiler', category: 'bathroom', name: 'Combi Boiler', width: 0.42, depth: 0.3, height: 0.7, color: '#FAFAFA', icon: '🔥', price: 1600 },
+  { type: 'ironing-board', category: 'bathroom', name: 'Ironing Board', width: 1.3, depth: 0.4, height: 0.92, color: '#90CAF9', icon: '👕', price: 45 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

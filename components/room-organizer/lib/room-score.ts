@@ -32,8 +32,9 @@ export const ROOM_TYPE_LABELS: Readonly<Record<RoomType, string>> = {
  * and any one type out of each group.
  */
 const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly string[]> }> = [
-  { type: 'bathroom', needs: [['toilet'], ['bathroom-sink']] },
-  { type: 'kitchen', needs: [['fridge'], ['stove'], ['counter', 'kitchen-sink']] },
+  // Catalogue II (#1033): the double vanity is a basin; the American fridge, oven tower, island and corner counter count as their kind.
+  { type: 'bathroom', needs: [['toilet'], ['bathroom-sink', 'double-vanity']] },
+  { type: 'kitchen', needs: [['fridge', 'american-fridge'], ['stove', 'oven-tower'], ['counter', 'kitchen-sink', 'kitchen-island', 'corner-counter']] },
   { type: 'bedroom', needs: [['bed',
     // Catalogue II (#1032)
     'single-bed', 'bunk-bed', 'cot', 'day-bed']] },

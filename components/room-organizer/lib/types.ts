@@ -110,6 +110,23 @@ export type FurnitureType =
   | 'farmhouse-table'
   | 'glass-coffee-table'
   | 'bar-table'
+  // Catalogue II (#1033): kitchen, bathroom and utility
+  | 'kitchen-island'
+  | 'cooker-hood'
+  | 'wall-cupboard'
+  | 'oven-tower'
+  | 'american-fridge'
+  | 'corner-counter'
+  | 'double-vanity'
+  | 'freestanding-bath'
+  | 'corner-shower'
+  | 'towel-rail'
+  | 'mirror-cabinet'
+  | 'tumble-dryer'
+  | 'laundry-basket'
+  | 'radiator'
+  | 'boiler'
+  | 'ironing-board'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});

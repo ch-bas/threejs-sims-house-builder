@@ -9,9 +9,10 @@ import { movedFloorPlan } from '../lib/floor-plan-fit';
 import { hasCollisions } from '../lib/geometry';
 import { GROUND_REFUSAL_MESSAGES, drawnGround, groundFromCorners } from '../lib/grounds';
 import { snapMeasurePoint, type MeasureSnap } from '../lib/measure-snap';
+import { isWallHung } from '../lib/mount-band';
 import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
-import { planDrawOrder } from '../lib/plan-order';
+import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -68,33 +69,30 @@ const MEASURE_SNAP_TOUCH_PX = 18;
  * the click, matching the 3D raycast. `slop` (world metres, typically
  * HIT_SLOP_PX / scale) widens the target of wall-mounted and sub-0.3 m
  * items only; large furniture keeps its exact footprint.
+ *
+ * An overhead unit (#1033: a wall cupboard, hood, boiler or mirror cabinet)
+ * is drawn see-through, so the piece standing under it takes the click
+ * first, unless the unit is `selectedId`: then the press holds the unit, so
+ * a selected cupboard drags. `stackPartnerAt` gives the tap that switches
+ * between the two.
  */
 export function hitTest2DItems(
   items: readonly FurnitureItem[],
   worldX: number,
   worldZ: number,
-  slop = 0
+  slop = 0,
+  selectedId: string | null = null
 ): FurnitureItem | null {
   const ordered = planDrawOrder(items);
+  let overhead: FurnitureItem | null = null;
   for (let i = ordered.length - 1; i >= 0; i--) {
     const item = ordered[i]!;
-    if (!item.position) continue;
-    const dx = worldX - item.position.x;
-    const dz = worldZ - item.position.z;
-    const rotation = item.rotation ?? 0;
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    // Project the delta onto the item's oriented axes. Three's rotateY maps
-    // local +X to (cos, −sin) in world XZ (see lib/geometry's OBB axes), so
-    // the width axis is (cos, −sin) and the depth axis is (sin, cos).
-    const alongWidth = dx * cos - dz * sin;
-    const alongDepth = dx * sin + dz * cos;
-    const margin =
-      isWallMounted(item.type) || Math.min(item.width, item.depth) < SMALL_ITEM_MAX_SIDE_M ? slop : 0;
-    if (Math.abs(alongWidth) <= item.width / 2 + margin && Math.abs(alongDepth) <= item.depth / 2 + margin) {
-      return item;
-    }
+    if (!footprintHit(item, worldX, worldZ, slop)) continue;
+    if (!isOverheadUnit(item.type)) return item;
+    if (item.id === selectedId) return item;
+    overhead ??= item;
   }
+  if (overhead) return overhead;
   // Nothing's footprint is there: a door's open leaf, drawn out into the room
   // (#576). After every footprint, so it never takes a click from what it
   // swings over.
@@ -103,6 +101,50 @@ export function hitTest2DItems(
     if (item.type === 'door' && item.position && isOnDoorLeaf(item as PlacedItem, worldX, worldZ, slop)) return item;
   }
   return null;
+}
+
+/**
+ * The other half of an overhead stack at a point (#1033): for an overhead
+ * unit, the topmost piece under it there; for anything else, the topmost
+ * overhead unit over it there. Null when there is no stack. A tap on the
+ * selected half of a stack selects this one.
+ */
+export function stackPartnerAt(
+  items: readonly FurnitureItem[],
+  item: FurnitureItem,
+  worldX: number,
+  worldZ: number,
+  slop = 0
+): FurnitureItem | null {
+  const wantOverhead = !isOverheadUnit(item.type);
+  // Hung decor and the wall layer are never half of a stack.
+  if (wantOverhead && (isWallHung(item.type) || isWallMounted(item.type))) return null;
+  const ordered = planDrawOrder(items);
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    const other = ordered[i]!;
+    if (other.id === item.id || isOverheadUnit(other.type) !== wantOverhead) continue;
+    if (!wantOverhead && (isWallHung(other.type) || isWallMounted(other.type))) continue;
+    if (footprintHit(other, worldX, worldZ, slop)) return other;
+  }
+  return null;
+}
+
+/** Whether a world point falls in an item's rotated footprint (small and wall items widened by `slop`). */
+function footprintHit(item: FurnitureItem, worldX: number, worldZ: number, slop: number): boolean {
+  if (!item.position) return false;
+  const dx = worldX - item.position.x;
+  const dz = worldZ - item.position.z;
+  const rotation = item.rotation ?? 0;
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  // Project the delta onto the item's oriented axes. Three's rotateY maps
+  // local +X to (cos, −sin) in world XZ (see lib/geometry's OBB axes), so
+  // the width axis is (cos, −sin) and the depth axis is (sin, cos).
+  const alongWidth = dx * cos - dz * sin;
+  const alongDepth = dx * sin + dz * cos;
+  const margin =
+    isWallMounted(item.type) || Math.min(item.width, item.depth) < SMALL_ITEM_MAX_SIDE_M ? slop : 0;
+  return Math.abs(alongWidth) <= item.width / 2 + margin && Math.abs(alongDepth) <= item.depth / 2 + margin;
 }
 
 /** Where a drag is holding an item: its rotation only when the wall turns it (#601). */
@@ -310,6 +352,8 @@ export function useCanvas2DInteraction(
       grabOffset: { x: number; z: number };
       /** The press kept a multi-selection; a release without a drag narrows it (#291). */
       selectOnRelease: boolean;
+      /** A press on the selected half of an overhead stack (#1033): a release without a drag selects this other half. */
+      cycleTo: string | null;
       /** True once the pointer crossed the threshold and the session opened. */
       started: boolean;
       /** Overlay members' start positions — mirrors use-item-drag's session. */
@@ -319,7 +363,7 @@ export function useCanvas2DInteraction(
     }
     let gesture: Gesture | null = null;
     /** A press on a locked item, watched only to explain the drag it can't start (#635). */
-    let lockedPress: { id: string; pointerId: number; x: number; y: number; threshold: number } | null = null;
+    let lockedPress: { id: string; pointerId: number; x: number; y: number; threshold: number; cycleTo: string | null } | null = null;
     let rafId: number | null = null;
     /**
      * Calibrating the traced plan (#726): the image follows the pointer and
@@ -831,7 +875,7 @@ export function useCanvas2DInteraction(
           return;
         }
       }
-      const hit = hitTest2DItems(p.activeFloor.items, world.x, world.z, hitSlopWorld(fit));
+      const hit = hitTest2DItems(p.activeFloor.items, world.x, world.z, hitSlopWorld(fit), p.selectedItemId);
       const wallSlop = hitSlopWorld(fit, event.pointerType === 'touch' ? WALL_HIT_SLOP_TOUCH_PX : WALL_HIT_SLOP_PX);
       const wall = hit || p.exploring ? null : hitInteriorWall(p.activeFloor.interiorWalls ?? [], world.x, world.z, wallSlop);
       if (!hit && !wall) {
@@ -867,12 +911,15 @@ export function useCanvas2DInteraction(
       // moves the whole set (#291) — mirrors the 3D canvas (drag-handlers).
       // In EXPLORE there is no drag to keep it for: the press selects.
       const keepSelection = !locked && !p.exploring && keepsSelectionOnPress(mode, hit.id, p.allSelectedIds);
+      // A tap on the selected half of a wall unit over a worktop selects the other half (#1033).
+      const stacked = mode === 'replace' && hit.id === p.selectedItemId && p.allSelectedIds.size <= 1;
+      const cycleTo = (stacked ? stackPartnerAt(p.activeFloor.items, hit, world.x, world.z, hitSlopWorld(fit)) : null)?.id ?? null;
       if (!keepSelection) p.onItemSelect(hit.id, mode);
       // Locked items select but never drag; a toggle click is selection
       // surgery, not a move — both mirror the 3D canvas (drag-handlers).
       // EXPLORE selects only (#699).
       if (locked && mode === 'replace' && !p.exploring) {
-        lockedPress = { id: hit.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, threshold: dragThresholdPx(event.pointerType) };
+        lockedPress = { id: hit.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, threshold: dragThresholdPx(event.pointerType), cycleTo };
       }
       if (locked || mode === 'toggle' || p.exploring) return;
       const position = hit.position ?? world;
@@ -884,6 +931,7 @@ export function useCanvas2DInteraction(
         threshold: dragThresholdPx(event.pointerType),
         grabOffset: { x: position.x - world.x, z: position.z - world.z },
         selectOnRelease: keepSelection,
+        cycleTo,
         started: false,
         origins: new Map(),
         latest: new Map(),
@@ -1155,7 +1203,13 @@ export function useCanvas2DInteraction(
         return;
       }
       if (endViewGesture(event)) return;
+      // A tap that never moved on a selected locked item over or under a wall unit (#1033).
+      const lockedTap = lockedPress?.pointerId === event.pointerId && event.type === 'pointerup' ? lockedPress.cycleTo : null;
       lockedPress = null;
+      if (lockedTap) {
+        paramsRef.current.onItemSelect(lockedTap, 'replace');
+        return;
+      }
       if (wallHold && event.pointerId === wallHold.pointerId) {
         const { gesture: wallGesture, started, select } = wallHold;
         wallHold = null;
@@ -1219,7 +1273,8 @@ export function useCanvas2DInteraction(
       // A release inside the threshold was a select-only click (#65); a
       // press that kept a multi-selection selects the item now (#291).
       if (!session.started) {
-        if (session.selectOnRelease) paramsRef.current.onItemSelect(session.itemId, 'replace');
+        if (session.cycleTo) paramsRef.current.onItemSelect(session.cycleTo, 'replace');
+        else if (session.selectOnRelease) paramsRef.current.onItemSelect(session.itemId, 'replace');
         return;
       }
       releaseCapture(session.pointerId);

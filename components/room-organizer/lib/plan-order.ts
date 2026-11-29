@@ -38,6 +38,16 @@ export function planLayer(item: Pick<FurnitureItem, 'type' | 'height'>): PlanLay
   return 'floor';
 }
 
+// Catalogue II (#1033): wall units over a worktop or hob. Plans draw them
+// as dashed see-through outlines, the architects' convention for what is
+// overhead, and a click goes to the floor piece under them first.
+const OVERHEAD_UNIT_TYPES: ReadonlySet<string> = new Set(['cooker-hood', 'wall-cupboard', 'boiler', 'mirror-cabinet']);
+
+/** Whether the plan draws an item as an overhead unit: a dashed outline, no fill (#1033). */
+export function isOverheadUnit(type: string): boolean {
+  return OVERHEAD_UNIT_TYPES.has(type);
+}
+
 /**
  * The order the 2D plan paints items in, bottom layer first, so a rug added
  * after the sofa it sits under is still drawn beneath it. Ties keep the array
