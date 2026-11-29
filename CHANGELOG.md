@@ -28,7 +28,6 @@ Turkish wording builds on a translation by sacanhamit-sudo.
 - The door and window style picker offers the new styles, and the new doors and windows open in EXPLORE ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
 - Overhead kitchen units are drawn dashed on the plan; tap a selected worktop again to select the unit above it ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
 - A room's space star counts a barn door's slide on the inside of the wall ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
-- The longer German and Turkish text fits the header, chips, catalogue tiles, popovers and toasts on desktop and phones ([#1044](https://github.com/ch-bas/threejs-sims-house-builder/issues/1044))
 - The README lists 158 items and has a Privacy section on the visit count
 
 ### Fixed
