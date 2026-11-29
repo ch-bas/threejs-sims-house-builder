@@ -106,7 +106,7 @@ export const game: Translation<typeof en> = {
   tipThemesPointer: 'ワンクリックのテンプレートで部屋を作り直せます。ライブラリーには名前を付けたレイアウトを保存できます。',
   tipThemesTouch: 'パネルボタンからワンクリックのテンプレートを、ライブラリーから名前を付けたレイアウトの保存を利用できます。',
   tipWalkTitle: 'ウォークスルー',
-  tipWalkBody: '「探索」に切り替えると、WASD で家の中を歩き回れます。Shift で走ります。',
+  tipWalkBody: '「探索」に切り替えると、{keys} で家の中を歩き回れます。Shift で走ります。',
   tipMultiTitle: '複数選択',
   tipMultiBody: 'Ctrl/⌘ を押しながらクリックすると、アイテムを選択に追加できます。Delete ですべて削除します。',
   tipTapTitle: 'タップで追加',

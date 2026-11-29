@@ -115,7 +115,7 @@ export const game: Translation<typeof en> = {
   tipThemesPointer: 'Les modèles en un clic refont la pièce. La bibliothèque enregistre des agencements nommés.',
   tipThemesTouch: 'Ouvrez le bouton des panneaux pour les modèles en un clic, et la bibliothèque pour enregistrer des agencements nommés.',
   tipWalkTitle: 'Visite',
-  tipWalkBody: 'Passez en EXPLORER pour parcourir votre maison avec WASD (ZQSD en AZERTY) + Maj pour courir.',
+  tipWalkBody: 'Passez en EXPLORER pour parcourir votre maison avec {keys} + Maj pour courir.',
   tipMultiTitle: 'Sélection multiple',
   tipMultiBody: 'Ctrl/⌘-clic pour ajouter des objets à la sélection. Suppr les retire tous.',
   tipTapTitle: 'Toucher pour ajouter',

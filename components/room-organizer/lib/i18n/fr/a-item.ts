@@ -73,4 +73,5 @@ export const aItem: Translation<typeof en> = {
   cameraModel: 'Modèle de caméra',
   custom: 'Perso',
   customSpec: 'Personnalisée — réglez le champ et la portée ci-dessous',
+  position: '({x} ; {z})',
 };

@@ -59,4 +59,8 @@ export const aHeader: Translation<typeof en> = {
   hide: '隠す',
   whatToDo: '対処方法',
   saveHereAnyway: 'それでもここに保存',
+  floorGround: '1 階',
+  floorUpper: '{number} 階',
+  houseDefault: 'マイホーム',
+  houseUntitled: '無題',
 };

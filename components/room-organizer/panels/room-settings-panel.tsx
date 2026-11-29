@@ -18,6 +18,7 @@ import { cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, zonesInCorner } from
 import { notifyWithUndo } from '../lib/editor-notices';
 import { MIN_CUTOUT_SIZE, MIN_WING_SIZE } from '../lib/footprint';
 import { formatMetres, formatNumber, imperialStep, lengthInputValue, lengthRefusal, lengthUnitName, parseLength } from '../lib/format';
+import { floorLabel } from '../lib/i18n/names';
 import { planImagePending, planImageProblem, planImageProblemText } from '../lib/plan-image-ref';
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
@@ -327,7 +328,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {t('panelsBBuild.storeyHint', {
-              floor: activeFloor.name,
+              floor: floorLabel(activeFloor),
               // Bare numbers in metres: the field's label names the unit.
               basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : formatNumber(2.5),
               loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : formatNumber(1.1),

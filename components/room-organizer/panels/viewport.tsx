@@ -11,7 +11,7 @@ import { CURRENCY_SYMBOL } from '../lib/constants';
 import { MAX_CUSTOM_SET_NAME_LENGTH } from '../lib/custom-sets';
 import { formatMetres, formatNumber, formatSize } from '../lib/format';
 import { COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
-import { itemLabel } from '../lib/i18n/names';
+import { floorLabel, houseLabel, itemLabel } from '../lib/i18n/names';
 import { cycleItem, selectionAnnouncement } from '../lib/item-cycle';
 import { EDIT_KEYS, formatBinding, keyBinding, withShortcut } from '../lib/keymap';
 import { Icon, iconForItem } from '../plotcraft/icon';
@@ -87,7 +87,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
   const showError = Boolean(props.error);
   // Named images for assistive technology (#436); the lot badge's fallback name.
   const t = useT();
-  const houseName = props.layout.name || t('panelsBWalk.untitledHome');
+  const houseName = props.layout.name ? houseLabel(props.layout.name) : t('panelsBWalk.untitledHome');
 
   // Foreign-drag guard (#166): only the app's own catalog payload is accepted.
   // Without the types check, dragover preventDefault advertised a drop target
@@ -234,7 +234,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
          */}
         <canvas
           ref={props.canvas2DRef}
-          aria-label={t('panelsBWalk.planCanvasLabel', { house: houseName, floor: props.activeFloor.name })}
+          aria-label={t('panelsBWalk.planCanvasLabel', { house: houseName, floor: floorLabel(props.activeFloor) })}
           // pc-plan-canvas: no text selection from a plan drag (#442).
           className={props.view2D ? 'pc-plan-canvas' : 'pc-plan-canvas hidden'}
           style={{

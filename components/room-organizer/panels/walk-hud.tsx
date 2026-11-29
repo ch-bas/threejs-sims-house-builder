@@ -6,6 +6,7 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t as translate } from '../lib/i18n';
+import { floorLabel } from '../lib/i18n/names';
 import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
@@ -314,7 +315,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
     >
       <HintChip>
         <Icon name="stairs" size={14} />
-        <span style={{ color: 'var(--pc-paper)' }}>{floorName}</span>
+        <span style={{ color: 'var(--pc-paper)' }}>{floorLabel({ name: floorName })}</span>
         <Dot />
         {onAdvanceTime ? (
           <button

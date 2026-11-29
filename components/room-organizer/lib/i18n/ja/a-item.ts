@@ -73,4 +73,5 @@ export const aItem: Translation<typeof en> = {
   cameraModel: 'カメラの機種',
   custom: 'カスタム',
   customSpec: 'カスタム — 下で画角と距離を調整します',
+  position: '({x}, {z})',
 };

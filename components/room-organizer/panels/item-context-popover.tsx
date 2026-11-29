@@ -243,7 +243,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                   }}
                 >
-                  ({formatMetres(item.position.x, 2, unit)}, {formatMetres(item.position.z, 2, unit)})
+                  {t('aItem.position', { x: formatMetres(item.position.x, 2, unit), z: formatMetres(item.position.z, 2, unit) })}
                 </p>
               )
             )}

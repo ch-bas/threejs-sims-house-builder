@@ -73,4 +73,6 @@ export const aItem = {
   cameraModel: 'Camera model',
   custom: 'Custom',
   customSpec: 'Custom — tune FOV and range below',
+  /** The position line under the name: x and z (a semicolon where the decimal mark is a comma). */
+  position: '({x}, {z})',
 } as const;

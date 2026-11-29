@@ -111,7 +111,7 @@ export const game = {
   tipThemesPointer: 'One-click templates rebuild the room. Library saves named layouts.',
   tipThemesTouch: 'Open the panels button for one-click templates, and the Library to save named layouts.',
   tipWalkTitle: 'Walkthrough',
-  tipWalkBody: 'Switch to EXPLORE to wander your home with WASD + Shift to sprint.',
+  tipWalkBody: 'Switch to EXPLORE to wander your home with {keys} + Shift to sprint.',
   tipMultiTitle: 'Multi-select',
   tipMultiBody: 'Ctrl/⌘-click to add items to a selection. Delete removes them all.',
   tipTapTitle: 'Tap to add',
