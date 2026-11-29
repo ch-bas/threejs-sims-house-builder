@@ -6,6 +6,7 @@ import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, remove
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
+import { doorTrackRefusalIn, hasDoorTrack } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
 import { useEvent } from './use-event';
@@ -141,11 +142,17 @@ export function useItemCommands({
         return true;
       }
       const next = ((item.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+      // A barn or pocket door turned round runs its track the other way (#1034).
+      const refusal = doorTrackRefusalIn({ ...item, rotation: next }, layout);
+      if (refusal !== null) {
+        notifyRefused(refusal, playCue);
+        return false;
+      }
       actions.setRotation(id, next);
       playCue('rotate');
       return true;
     },
-    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked]
+    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked, layout]
   );
 
   // Shift+R's 15° turn and each step of a two-finger twist (#689), which
@@ -300,6 +307,18 @@ export function useItemCommands({
           ? activeFloor.items.filter((item) => allSelectedIds.has(item.id))
           : activeFloor.items.filter((item) => item.id === primaryId);
       if (refuseOverBudget(purchasePrice(copying))) return;
+      // A barn or pocket door's copy lands half a metre along: it needs room
+      // for its track there, as the reducer checks (#1034). All or none, with the reason.
+      for (const source of copying) {
+        if (!hasDoorTrack(source) || !source.position) continue;
+        const offset = { x: source.position.x + 0.5, z: source.position.z + 0.5 };
+        const settled = settleWallMountedItem(source, offset, layout.width, layout.height, activeFloor.interiorWalls ?? [], frontGap, layout.cutout);
+        const refusal = doorTrackRefusalIn({ ...source, id: `${source.id}-copy`, ...(settled ?? { position: offset }) }, layout, activeFloor);
+        if (refusal !== null) {
+          notifyRefused(refusal, playCue);
+          return;
+        }
+      }
       commitHistoryNow();
       const multi = allSelectedIds.size > 1 && allSelectedIds.has(primaryId);
       // Duplicate the primary first so it becomes the new primary, then the
@@ -316,7 +335,7 @@ export function useItemCommands({
       // A single copy clears stale extras, so the selection is only the copy.
       setExtraSelectedIds(new Set(newExtras));
     },
-    [actions, commitHistoryNow, allSelectedIds, activeFloor.items, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
+    [actions, commitHistoryNow, allSelectedIds, activeFloor, layout, frontGap, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
   );
 
   // Every catalog add chimes once (#460): 'place' for an item that landed,
@@ -389,10 +408,16 @@ export function useItemCommands({
             layout.cutout
           )
         : null;
+      // A barn or pocket door keeps room for its track (#1034); a held key repeats, so one notice.
+      const refusal = item ? doorTrackRefusalIn({ ...item, position: { x, z }, ...settled }, layout) : null;
+      if (refusal !== null) {
+        notifyRefusedOnce(refusal, playCue);
+        return;
+      }
       if (settled) actions.updateItem(id, settled);
       else actions.moveItem(id, x, z);
     },
-    [activeFloor.items, activeFloor.interiorWalls, layout.width, layout.height, layout.cutout, frontGap, actions]
+    [activeFloor.items, activeFloor.interiorWalls, layout, frontGap, actions, playCue]
   );
 
   const toggleLock = useCallback(

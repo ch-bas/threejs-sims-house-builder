@@ -18,12 +18,17 @@ export const DOOR_LEAF_NAME = 'door-leaf';
  * the file's extras: `sign` −1 on a leaf hung on the +X jamb, which runs
  * back towards −X and so turns the other way; `slide`, a sliding pane's full
  * travel along local X, which slides instead of turning; `side`, the side a
- * door set to open out always opens to (−1, its local −Z).
+ * door set to open out always opens to (−1, its local −Z). Catalogue II
+ * (#1034): `sign` may also scale the turn, so a bi-fold's second panel,
+ * hung on the first, folds back twice as far the other way (−2 and the
+ * like); `tilt`, a garage door's turn about its head (local X), which lifts
+ * the leaf up and in under the ceiling, whichever side the walker comes from.
  */
 export interface DoorLeafPart {
-  sign?: -1;
+  sign?: number;
   slide?: number;
   side?: -1 | 1;
+  tilt?: number;
 }
 
 /** Leaf part → what it is (a WeakMap keyed by the part object, so nothing leaks). */

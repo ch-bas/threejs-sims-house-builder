@@ -24,6 +24,22 @@ export type PlotcraftIconName =
   | 'archway'
   | 'tall-window'
   | 'fixed-window'
+  // Catalogue II (#1034): doors, windows and the hearth
+  | 'french-door'
+  | 'glazed-door'
+  | 'barn-door'
+  | 'pocket-door'
+  | 'bifold-door'
+  | 'garage-door'
+  | 'sidelight-door'
+  | 'round-window'
+  | 'casement-window'
+  | 'arched-window'
+  | 'strip-window'
+  | 'shutter-window'
+  | 'wood-stove'
+  | 'column'
+  | 'screen'
   | 'floor'
   | 'stairs'
   | 'roof'
@@ -162,6 +178,112 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
     <>
       <rect x="3" y="5" width="18" height="14" rx="1.5" />
       <path d="M7 15l4-4M12 15l2-2" />
+    </>
+  ),
+  // Catalogue II (#1034)
+  'french-door': (
+    <>
+      <path d="M4 21V4a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v17" />
+      <path d="M12 3v18M2 21h20" />
+      <rect x="6.5" y="5.5" width="3.5" height="10" rx=".5" />
+      <rect x="14" y="5.5" width="3.5" height="10" rx=".5" />
+    </>
+  ),
+  'glazed-door': (
+    <>
+      <path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17" />
+      <path d="M3 21h18" />
+      <rect x="8.5" y="5.5" width="7" height="9" rx=".5" />
+      <path d="M8.5 10h7" />
+    </>
+  ),
+  'barn-door': (
+    <>
+      <path d="M2 4h20" />
+      <path d="M7 6v15M17 6v15M7 6h10M7 21h10" />
+      <path d="M7 8l10 11M7 19l10 -11" />
+    </>
+  ),
+  'pocket-door': (
+    <>
+      <path d="M3 21V4h18v17M2 21h20" />
+      <path d="M3 6h7v15" strokeDasharray="2 2" />
+      <path d="M8 6h9v15" />
+      <path d="M15 12v2" />
+    </>
+  ),
+  'bifold-door': (
+    <>
+      <path d="M3 21V4h18v17M2 21h20" />
+      <path d="M5 6l4 3v11l-4 -3zM9 9l4 -3v11l-4 3" />
+    </>
+  ),
+  'garage-door': (
+    <>
+      <path d="M3 21V9l9 -5l9 5v12" />
+      <path d="M6 21v-9h12v9M6 15h12M6 18h12" />
+    </>
+  ),
+  'sidelight-door': (
+    <>
+      <path d="M3 21V3h18v18M2 21h20" />
+      <path d="M8 3v18M16 3v18" />
+      <path d="M5.5 6v9M18.5 6v9" />
+      <circle cx="14" cy="13" r=".7" fill="currentColor" />
+    </>
+  ),
+  'round-window': (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="5.5" />
+      <path d="M12 6.5v11M6.5 12h11" />
+    </>
+  ),
+  'casement-window': (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M12 4v16" />
+      <path d="M4 4l5 8l-5 8M20 4l-5 8l5 8" strokeDasharray="2 2" />
+    </>
+  ),
+  'arched-window': (
+    <>
+      <path d="M6 21V10a6 6 0 0 1 12 0v11z" />
+      <path d="M12 4v17M6 12h12" />
+    </>
+  ),
+  'strip-window': (
+    <>
+      <rect x="2" y="8" width="20" height="7" rx="1" />
+      <path d="M8.5 8v7M15.5 8v7" />
+      <path d="M2 19h20" />
+    </>
+  ),
+  'shutter-window': (
+    <>
+      <rect x="8" y="5" width="8" height="14" rx="1" />
+      <path d="M12 5v14M8 12h8" />
+      <path d="M3 5h4v14H3zM17 5h4v14h-4z" />
+      <path d="M3 9h4M3 13h4M17 9h4M17 13h4" />
+    </>
+  ),
+  'wood-stove': (
+    <>
+      <path d="M14 3v6" />
+      <rect x="5" y="9" width="14" height="10" rx="1.5" />
+      <path d="M7 19v2M17 19v2" />
+      <path d="M9 17c0 -1.5 1 -2.5 1 -4c1 .8 1.5 1.5 1.5 2.5c.7 -.4 1.5 -1.2 1.5 -2.5c1 1 2 2 2 4" />
+    </>
+  ),
+  column: (
+    <>
+      <path d="M6 3h12M7 5h10M6 21h12M7 19h10" />
+      <path d="M9 5v14M15 5v14M12 5v14" />
+    </>
+  ),
+  screen: (
+    <>
+      <path d="M3 6l5 -2v15l-5 2zM8 4l4 2v15l-4 -2zM12 6l5 -2v15l-5 2zM17 4l4 2v15l-4 -2z" />
     </>
   ),
   floor: (
@@ -739,6 +861,10 @@ export function Icon({ name, size = 24, ...props }: IconProps): JSX.Element {
  */
 const STYLE_TO_ICON: Record<string, PlotcraftIconName> = {
   double: 'double-door', sliding: 'sliding-door', arch: 'archway', tall: 'tall-window', fixed: 'fixed-window',
+  // Catalogue II (#1034)
+  french: 'french-door', glazed: 'glazed-door', barn: 'barn-door', pocket: 'pocket-door', bifold: 'bifold-door',
+  garage: 'garage-door', sidelights: 'sidelight-door',
+  round: 'round-window', casement: 'casement-window', arched: 'arched-window', strip: 'strip-window', shuttered: 'shutter-window',
 };
 
 const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
@@ -799,6 +925,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   cactus: 'plant', 'indoor-palm': 'plant',
   'sun-lounger': 'bench', parasol: 'roof', hammock: 'bench', 'swing-set': 'live',
   trampoline: 'target', 'garden-shed': 'home', 'vegetable-patch': 'plant', 'fire-pit': 'fireplace',
+  // Catalogue II (#1034)
+  fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {

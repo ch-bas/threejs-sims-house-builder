@@ -19,6 +19,7 @@ import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
 } from './builders/builders-garden-ii';
+import { buildFireplace, buildWoodStove, buildColumn, buildRoomDivider } from './builders/builders-hearth';
 import { buildFridge, buildStove, buildSink, buildCounter, buildMicrowave } from './builders/builders-kitchen';
 // Catalogue II (#1033)
 import {
@@ -46,7 +47,7 @@ import {
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
 import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
-import { setBackOpening } from './reveals';
+import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
 
 const BUILDERS: Record<string, FurnitureBuilder> = {
@@ -190,6 +191,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'garden-shed': buildGardenShed,
   'vegetable-patch': buildVegetablePatch,
   'fire-pit': buildFirePit,
+  // Catalogue II (#1034)
+  fireplace: buildFireplace,
+  'wood-stove': buildWoodStove,
+  column: buildColumn,
+  'room-divider': buildRoomDivider,
 };
 
 /**
@@ -202,7 +208,15 @@ export function createFurnitureModel(
   hasCollision: boolean,
   storeyHeight?: number,
   /** A door or window's set-back into its reveal (`openingSetback`, #758); 0 elsewhere. */
-  revealSetback = 0
+  revealSetback = 0,
+  /**
+   * For a barn door or a shuttered window (#1034), the side of its wall that is
+   * outdoors (`openingOutsideSide`): where its wall-face parts go. Absent, they
+   * stay as built: a barn door as on a partition, shutters on its local −z.
+   */
+  outsideSide?: -1 | 0 | 1,
+  /** A shuttered window's two shutters as built, local −X and +X before mirroring: which fold back (`droppedShutters`); both when absent. */
+  shutters?: readonly [boolean, boolean]
 ): ReturnType<FurnitureBuilder> {
   const ctx: BuilderContext = {
     THREE,
@@ -217,5 +231,6 @@ export function createFurnitureModel(
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
   setBackOpening(group, revealSetback);
+  if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
   return group;
 }

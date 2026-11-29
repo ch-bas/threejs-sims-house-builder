@@ -6,6 +6,7 @@ import { isNightLit } from './night-lights';
 import { storeyHeight } from './storeys';
 import { entrancePlanOutline } from './street';
 import { itemsInZone, zoneArea, zoneRings, type ZoneShape } from './zones';
+import type { FootprintBuilding } from './footprint';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone, Vec2 } from './types';
 
 /*
@@ -110,6 +111,8 @@ export interface ScoreZoneInput {
   collides(item: FurnitureItem): boolean;
   /** Ids of the storey's items standing in a door's swing (`swingBlockerIds`); worked out from `floorItems` when absent. */
   swingBlockers?: ReadonlySet<string>;
+  /** The footprint, for those: which side of an outer wall a barn door slides along (#1034). */
+  building?: FootprintBuilding;
 }
 
 /**
@@ -133,7 +136,7 @@ export function onZoneEdge(zone: ZoneShape, p: Vec2, reach: number): boolean {
 }
 
 /** The type and score of one zone. A zone the furniture doesn't make a room of isn't scored. */
-export function scoreZone({ zone, floorItems, area, collides, swingBlockers }: ScoreZoneInput): RoomScore {
+export function scoreZone({ zone, floorItems, area, collides, swingBlockers, building }: ScoreZoneInput): RoomScore {
   const inside = itemsInZone(zone, floorItems);
   const type = classifyRoom(inside);
   if (type === null) return { type, stars: 0, missing: [] };
@@ -141,7 +144,7 @@ export function scoreZone({ zone, floorItems, area, collides, swingBlockers }: S
   // A rug lies under the furniture: it takes no room to move. Nor is there
   // room to move where a door can't open for the furniture in its swing (#917).
   const crowded = !(area > 0 && footprintArea(inside.filter((item) => item.type !== 'rug')) < area * MAX_ROOM_COVERAGE);
-  const swing = inSwing(inside, swingBlockers ?? swingBlockerIds(floorItems));
+  const swing = inSwing(inside, swingBlockers ?? swingBlockerIds(floorItems, building));
   const met: Record<RoomCheckKey, boolean> = {
     decor: decor >= Math.max(1, Math.ceil(area / DECOR_AREA_PER_PIECE)),
     window: floorItems.some(
@@ -229,15 +232,19 @@ export function moreStarsHint(missing: readonly RoomCheckKey[], unit: LengthUnit
   return labels.length === 0 ? null : `For more stars: ${labels.join(', ')}`;
 }
 
-/** A storey's swing blockers (#917), kept while its items are unchanged: the plan asks on every repaint. */
-const swingCache = new WeakMap<readonly FurnitureItem[], ReadonlySet<string>>();
+/**
+ * A storey's swing blockers (#917), kept while its items and the footprint
+ * are unchanged: the plan asks on every repaint. The footprint says which
+ * side of an outer wall a barn door slides along (#1034).
+ */
+const swingCache = new WeakMap<readonly FurnitureItem[], { building: string; blockers: ReadonlySet<string> }>();
 
-function storeySwingBlockers(items: readonly FurnitureItem[]): ReadonlySet<string> {
-  let blockers = swingCache.get(items);
-  if (!blockers) {
-    blockers = swingBlockerIds(items);
-    swingCache.set(items, blockers);
-  }
+function storeySwingBlockers(items: readonly FurnitureItem[], building: FootprintBuilding): ReadonlySet<string> {
+  const key = JSON.stringify([building.width, building.height, building.cutout ?? null]);
+  const cached = swingCache.get(items);
+  if (cached?.building === key) return cached.blockers;
+  const blockers = swingBlockerIds(items, building);
+  swingCache.set(items, { building: key, blockers });
   return blockers;
 }
 
@@ -247,7 +254,7 @@ function storeyScores(layout: RoomLayout, floorIndex: number, known: KnownCollis
   if (!floor || zones.length === 0) return [];
   const recess = entrancePlanOutline(layout, floorIndex);
   const score = (collides: (item: FurnitureItem) => boolean): HouseRoomScore[] => {
-    const swingBlockers = storeySwingBlockers(floor.items);
+    const swingBlockers = storeySwingBlockers(floor.items, { width: layout.width, height: layout.height, cutout: layout.cutout });
     return zones.map((zone) => ({
       floorIndex,
       zone,

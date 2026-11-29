@@ -1,7 +1,7 @@
 import { disposeObject, type ThreeModule } from './builder-utils';
 import { fadeGroup } from './collision-tint';
 import { createFurnitureModel } from './furniture-builders';
-import { setBackOpening } from './reveals';
+import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -26,8 +26,12 @@ export interface PlacementGhostMesh {
   group: ThreeNS.Group;
   /** Recolour for a colliding spot or a free one. Allocation-free. */
   setColliding(colliding: boolean): void;
-  /** Stand the item where it will be built: a door or window back in its reveal (#758). */
-  setSetback(setback: number): void;
+  /**
+   * Stand the item where it will be built: a door or window back in its
+   * reveal (#758), a barn door's leaf or a window's shutters on the face
+   * the wall gives them (`outsideSide`, #1034).
+   */
+  setSetback(setback: number, outsideSide?: -1 | 0 | 1, shutters?: readonly [boolean, boolean]): void;
   /** Detach and free it, all but the shared pad material. */
   dispose(): void;
 }
@@ -83,7 +87,10 @@ export function buildPlacementGhost(THREE: ThreeModule, item: FurnitureItem, sto
     pad.material.color.setHex(colliding ? PAD_BLOCKED : PAD_FREE);
   };
   setColliding(false);
-  const setSetback = (setback: number): void => setBackOpening(model, setback);
+  const setSetback = (setback: number, outsideSide?: -1 | 0 | 1, shutters?: readonly [boolean, boolean]): void => {
+    setBackOpening(model, setback);
+    if (outsideSide !== undefined) placeWallFaceParts(model, outsideSide, item.depth, shutters);
+  };
   const dispose = (): void => {
     group.removeFromParent();
     group.remove(pad);

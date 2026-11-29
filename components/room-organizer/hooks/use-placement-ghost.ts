@@ -54,6 +54,10 @@ export interface UsePlacementGhostParams {
   collides(item: FurnitureItem): boolean;
   /** Where the item's mesh stands in its group on the active floor (`revealSetbacks`, #758): 0 for most. */
   revealSetback(item: FurnitureItem): number;
+  /** A barn door's or shuttered window's outdoor side on the active floor (#1034); undefined for the rest. */
+  outsideSide?(item: FurnitureItem): -1 | 0 | 1 | undefined;
+  /** A shuttered window's shutters that fold back there, as built (`droppedShutters`); undefined when both do. */
+  shutters?(item: FurnitureItem): readonly [boolean, boolean] | undefined;
   /** Place the entry for real; false when declined. `keep` = the ghost stays in hand. */
   place(catalogItem: CatalogItem, position: Vec2, rotation: number, keep: boolean): boolean;
   /** Runs of a fence, hedge or stepping stone in hand (#915). Without it a drag places one. */
@@ -354,7 +358,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
       if (mesh) {
         mesh.group.position.set(live.position.x, current.groundY?.(item) ?? current.floorY, live.position.z);
         mesh.group.rotation.y = live.rotation;
-        mesh.setSetback(current.revealSetback(item));
+        mesh.setSetback(current.revealSetback(item), current.outsideSide?.(item), current.shutters?.(item));
         mesh.setColliding(colliding);
         mesh.group.visible = true;
         current.invalidate();

@@ -370,6 +370,23 @@ export const FURNITURE_CATALOG = [
   { type: 'garden-shed', category: 'outdoor', name: 'Garden Shed', width: 2.4, depth: 1.8, height: 2.3, color: '#6B8E5A', icon: '🛖', price: 1400 },
   { type: 'vegetable-patch', category: 'outdoor', name: 'Vegetable Patch', width: 2.0, depth: 1.2, height: 0.45, color: '#8D6E63', icon: '🥕', price: 160 },
   { type: 'fire-pit', category: 'outdoor', name: 'Fire Pit', width: 1.0, depth: 1.0, height: 0.5, color: '#9E9E9E', icon: '🔥', price: 280 },
+  // Catalogue II (#1034): doors, windows and the hearth.
+  { type: 'door', category: 'structure', name: 'French Doors', width: 1.5, depth: 0.12, height: 2.1, color: '#F4F1EA', icon: '🚪', price: 860, openingStyle: 'french' },
+  { type: 'door', category: 'structure', name: 'Glazed Door', width: 0.9, depth: 0.12, height: 2.05, color: '#8D6E63', icon: '🚪', price: 420, openingStyle: 'glazed' },
+  { type: 'door', category: 'structure', name: 'Barn Door', width: 1.0, depth: 0.12, height: 2.1, color: '#8A5A3B', icon: '🚪', price: 540, openingStyle: 'barn' },
+  { type: 'door', category: 'structure', name: 'Pocket Door', width: 0.9, depth: 0.12, height: 2.05, color: '#E0D7CC', icon: '🚪', price: 580, openingStyle: 'pocket' },
+  { type: 'door', category: 'structure', name: 'Bi-fold Door', width: 0.9, depth: 0.12, height: 2.05, color: '#D7C9B8', icon: '🚪', price: 380, openingStyle: 'bifold' },
+  { type: 'door', category: 'structure', name: 'Garage Door', width: 2.4, depth: 0.12, height: 2.2, color: '#CFD8DC', icon: '🚪', price: 1400, openingStyle: 'garage' },
+  { type: 'door', category: 'structure', name: 'Front Door with Side Lights', width: 1.6, depth: 0.12, height: 2.1, color: '#27415E', icon: '🚪', price: 1250, openingStyle: 'sidelights' },
+  { type: 'window', category: 'structure', name: 'Round Window', width: 0.7, depth: 0.12, height: 0.7, color: '#90CAF9', icon: '🪟', price: 300, sillHeight: 1.3, openingStyle: 'round' },
+  { type: 'window', category: 'structure', name: 'Casement Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 280, openingStyle: 'casement' },
+  { type: 'window', category: 'structure', name: 'Arched Window', width: 0.9, depth: 0.12, height: 1.6, color: '#90CAF9', icon: '🪟', price: 390, sillHeight: 0.6, openingStyle: 'arched' },
+  { type: 'window', category: 'structure', name: 'High Strip Window', width: 2.0, depth: 0.12, height: 0.4, color: '#90CAF9', icon: '🪟', price: 320, sillHeight: 1.7, openingStyle: 'strip' },
+  { type: 'window', category: 'structure', name: 'Shuttered Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 340, openingStyle: 'shuttered' },
+  { type: 'fireplace', category: 'decor', name: 'Fireplace', width: 1.5, depth: 0.45, height: 1.2, color: '#BDB3A6', icon: '🔥', price: 2400 },
+  { type: 'wood-stove', category: 'decor', name: 'Wood-burning Stove', width: 0.6, depth: 0.55, height: 1.6, color: '#2F2F2F', icon: '🔥', price: 1300 },
+  { type: 'column', category: 'structure', name: 'Column', width: 0.35, depth: 0.35, height: 2.8, color: '#EEE8DC', icon: '🏛️', price: 450 },
+  { type: 'room-divider', category: 'decor', name: 'Room Divider', width: 1.6, depth: 0.42, height: 1.75, color: '#8D6E4F', icon: '🪟', price: 260 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

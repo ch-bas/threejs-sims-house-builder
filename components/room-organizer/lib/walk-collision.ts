@@ -17,7 +17,7 @@ import { canopyOf } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
-import { doorStyle, doorWalkSpan } from './opening-style';
+import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
 import { gardenGroundY, hasNeighbours } from './site';
 import { STAIRWELL_RAIL_HEIGHT, STAIRWELL_RAIL_INSET, stairwellRailSegments } from './stairwell-rail';
 import { floorElevation, interiorWallHeight, storeyHeight } from './storeys';
@@ -156,6 +156,8 @@ export function buildWalkColliders(
     // while its canopy clears the tallest walker; a parasol cut lower is in the way whole.
     const shade = canopyOf(item);
     const canopy = shade && shade.underside >= WALK_UNDER_CLEARANCE ? shade : null;
+    // A column stops at its storey's ceiling, as its mesh does (#1034): never a post upstairs.
+    const height = item.type === 'column' && options.storeyHeight !== undefined ? Math.min(item.height, options.storeyHeight) : item.height;
     colliders.push(
       boxCollider(
         item.position.x,
@@ -165,7 +167,7 @@ export function buildWalkColliders(
         item.rotation ?? 0,
         item.category === 'outdoor',
         bottom,
-        bottom + item.height
+        bottom + height
       )
     );
   }
@@ -300,10 +302,11 @@ function solidRuns(
 /**
  * The part of a door's cut a walker can pass, along a wall running (ux, uz):
  * the whole cut `[from, to]`, or on a sliding door only the slid-open span
- * (`doorWalkSpan`, #922) of it, which may be too narrow to pass at all.
+ * (`doorWalkSpan`, #922) of it, which may be too narrow to pass at all; a
+ * bi-fold's stack and a front door's side lights narrow it too (#1034).
  */
 function walkGap(item: FurnitureItem, from: number, to: number, itemAlong: number, ux: number, uz: number): [number, number] | null {
-  if (doorStyle(item) !== 'sliding') return [from, to];
+  if (!doorWalkNarrowed(item)) return [from, to];
   // The door's local +X in plan is (cos r, −sin r): which way it runs along the wall.
   const r = item.rotation ?? 0;
   const sign = Math.cos(r) * ux - Math.sin(r) * uz >= 0 ? 1 : -1;

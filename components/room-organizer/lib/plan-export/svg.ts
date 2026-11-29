@@ -19,6 +19,7 @@ import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../form
 import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
+import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
@@ -390,7 +391,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
-    ...openings.map((item) => renderOpening(item, px, py, scale, theme)),
+    ...openings.map((item) => renderOpening(item, px, py, scale, theme, openingWallContext(layout, planFloorIndex(layout.floors, floor)))),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
@@ -675,7 +676,8 @@ function renderOpening(
   px: (x: number) => string,
   py: (z: number) => string,
   scale: number,
-  theme: SvgPlanTheme
+  theme: SvgPlanTheme,
+  building?: OpeningWallContext
 ): string {
   const gapPoints = openingGap(item, OPENING_GAP_M)
     .map((p) => `${px(p.x)},${py(p.z)}`)
@@ -693,15 +695,6 @@ function renderOpening(
         `<path d="M ${px(strike.x)} ${py(strike.z)} A ${fmt(r)} ${fmt(r)} 0 0 ${sweep} ${px(leafTip.x)} ${py(leafTip.z)}" stroke="${theme.opening}" stroke-width="1" fill="none"/>`
       );
     }
-    const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M);
-    for (const { from, to } of solid) {
-      parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
-    }
-    for (const { from, to } of overhead) {
-      parts.push(
-        `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
-      );
-    }
   } else {
     const { along } = openingAxes(item);
     const half = item.width / 2;
@@ -709,6 +702,16 @@ function renderOpening(
     parts.push(
       `<polygon points="${gapPoints}" fill="none" stroke="${theme.opening}" stroke-width="1"/>`,
       `<line x1="${px(x - along.x * half)}" y1="${py(z - along.z * half)}" x2="${px(x + along.x * half)}" y2="${py(z + along.z * half)}" stroke="${theme.opening}" stroke-width="1"/>`
+    );
+  }
+  // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
+  const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M, building);
+  for (const { from, to } of solid) {
+    parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
+  }
+  for (const { from, to } of overhead) {
+    parts.push(
+      `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
     );
   }
   parts.push(`</g>`);

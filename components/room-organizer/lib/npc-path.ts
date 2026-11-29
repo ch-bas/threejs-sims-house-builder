@@ -21,6 +21,7 @@
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding } from './footprint';
 import { isWallHung } from './mount-band';
 import { isWallMounted } from './opening-snap';
+import { doorWalkNarrowed } from './opening-style';
 import { type WalkCollider, type WalkCollisionOptions, boxCollider, buildWalkColliders } from './walk-collision';
 import type { KeepOutRect } from './geometry';
 import type { FurnitureItem, InteriorWall } from './types';
@@ -197,8 +198,9 @@ export function npcNavSignature(input: Omit<NpcNavInput, 'roomWidth' | 'roomDept
     parts.push(
       `${item.id}:${item.type}:${item.category === 'outdoor' ? 1 : 0}:${item.position.x}:${item.position.z}:` +
         `${item.width}:${item.depth}:${item.height}:${item.rotation ?? 0}` +
-        // A sliding door's fixed pane narrows its gap (#922); nothing else changes the walk.
-        (item.type === 'door' && item.openingStyle === 'sliding' ? `:sliding${item.mirrored ? '-m' : ''}` : '')
+        // A sliding door's fixed pane narrows its gap (#922), as a bi-fold's stack
+        // and a front door's side lights do (#1034); nothing else changes the walk.
+        (doorWalkNarrowed(item) ? `:${item.openingStyle ?? ''}${item.mirrored ? '-m' : ''}` : '')
     );
   }
   parts.push('|');

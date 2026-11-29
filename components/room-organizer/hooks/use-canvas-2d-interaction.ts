@@ -1279,8 +1279,11 @@ export function useCanvas2DInteraction(
       }
       releaseCapture(session.pointerId);
       // Commits once, locks, settles wall-mounted items; the state change
-      // re-runs the 2D paint effect for the final frame.
+      // re-runs the 2D paint effect for the final frame. A refused drop (a
+      // barn or pocket door with no room for its track, #1034) changes no
+      // state, so the plan is repainted from it here.
       paramsRef.current.onItemDragEnd(session.itemId);
+      schedulePaint();
     };
 
     const onPointerCancel = (event: PointerEvent): void => {

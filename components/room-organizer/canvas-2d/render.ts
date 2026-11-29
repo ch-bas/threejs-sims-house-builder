@@ -12,6 +12,7 @@ import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
+import { openingWallContext } from '../lib/opening-walls';
 import { floorBelowUnderlay, type PlanSegment } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, offPlanMarkers, PLAN_PADDING_PX, planLegendSpot, regionFitScale, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
@@ -1070,7 +1071,9 @@ function drawFurniture(
   // Layer order (#286): rugs first, then floor furniture, tabletop items,
   // wall-mounted — so a rug listed after its sofa still paints beneath it.
   // Doors with something standing in their swing (#917): a warning wash, not a collision.
-  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items) : NO_IDS;
+  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items, options.layout) : NO_IDS;
+  // Where shutters and barn doors hang, and the storey's porch gap (#1034).
+  const openingWalls = openingWallContext(options.layout, planFloorIndex(options.layout.floors, options.floor));
   // A run on the lot (#915) reads as a line: no size under each section.
   const runLabelled = options.showMeasurements ? lotRunTypes(options.layout, options.floor.items) : NO_IDS;
   for (const item of planDrawOrder(options.floor.items)) {
@@ -1083,7 +1086,7 @@ function drawFurniture(
     // Doors and windows are symbols in the wall (#576); their footprint is
     // painted only to mark a state, and stays the hit target either way.
     const opening = isOpening(item.type);
-    if (opening) drawOpeningSymbol(ctx, item, options.floor.floorColor, options.layout, { scale, offsetX, offsetY }, swingBlocked.has(item.id));
+    if (opening) drawOpeningSymbol(ctx, item, options.floor.floorColor, options.layout, { scale, offsetX, offsetY }, swingBlocked.has(item.id), openingWalls);
 
     ctx.save();
     ctx.translate(cx, cy);
