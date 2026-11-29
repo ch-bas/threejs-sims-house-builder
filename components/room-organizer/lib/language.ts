@@ -10,7 +10,7 @@
  * A failed dictionary load (offline before the chunk was cached) keeps the
  * language on screen and remembers nothing.
  */
-import { asLang, getLanguage, pickLanguage, setLanguage, type Lang } from './i18n';
+import { asLang, getLanguage, htmlLang, pickLanguage, setLanguage, type Lang } from './i18n';
 import { LANGUAGE_KEY, OPTIONAL_CHUNK_ATTRIBUTE } from './language-boot';
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { isTourSession, subscribeTourPhase } from './tour-session';
@@ -52,7 +52,7 @@ function loadLanguage(lang: Lang): Promise<boolean> {
 
 /** The shown language on the page itself, for screen readers and hyphenation. */
 function markDocument(): void {
-  if (typeof document !== 'undefined') document.documentElement.lang = getLanguage();
+  if (typeof document !== 'undefined') document.documentElement.lang = htmlLang(getLanguage());
 }
 
 /** Give up waiting for a slow dictionary after this; it still applies when it lands. */

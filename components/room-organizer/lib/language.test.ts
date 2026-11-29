@@ -109,4 +109,17 @@ describe('the boot script', () => {
     );
     expect(doc.documentElement.lang).toBe('de');
   });
+
+  it('marks Chinese as Simplified, so the browser picks Simplified glyph forms (#1049)', () => {
+    const doc = { documentElement: { lang: 'en' } };
+    const run = new Function('localStorage', 'navigator', 'document', LANGUAGE_BOOT_SCRIPT) as (
+      s: Pick<Storage, 'getItem'>,
+      n: { languages: string[]; language: string },
+      d: typeof doc
+    ) => void;
+    run({ getItem: () => null }, { languages: ['zh-TW', 'en'], language: 'zh-TW' }, doc);
+    expect(doc.documentElement.lang).toBe('zh-Hans');
+    run({ getItem: () => 'zh' }, { languages: ['de'], language: 'de' }, doc);
+    expect(doc.documentElement.lang).toBe('zh-Hans');
+  });
 });

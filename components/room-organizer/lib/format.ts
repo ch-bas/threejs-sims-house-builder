@@ -198,6 +198,25 @@ function normaliseMarks(text: string): string {
 }
 
 /**
+ * What a Chinese input method types, as ASCII (#1049): full-width digits,
+ * marks and letters ("３．８ｍ"), the ideographic full stop as the decimal
+ * point ("3。8"), and the Chinese unit names ("3.8米", "380厘米", "12英尺6英寸").
+ * Only in Chinese, so other languages read exactly what they read before.
+ */
+function normaliseChinese(text: string, lang: Lang): string {
+  if (lang !== 'zh') return text;
+  return text
+    .replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
+    .replace(/\u3000/g, ' ')
+    .replace(/。/g, '.')
+    .replace(/厘米|公分/g, 'cm')
+    .replace(/毫米/g, 'mm')
+    .replace(/米/g, 'm')
+    .replace(/英尺/g, 'ft')
+    .replace(/英寸/g, 'in');
+}
+
+/**
  * Commas, or null when one can't be read safely (#725). A comma before
  * exactly three digits groups thousands when there is no decimal point
  * ("1,000 ft", "12,500 cm"); any other single comma is a decimal comma in
@@ -237,7 +256,7 @@ function normaliseDecimalComma(text: string): string | null {
  * with a space (#1048): "1 250,5 cm".
  */
 export function parseLength(text: string, unit: LengthUnit = displayUnit, lang: Lang = getLanguage()): number | null {
-  let marked = normaliseMarks(text.trim().toLowerCase());
+  let marked = normaliseMarks(normaliseChinese(text, lang).trim().toLowerCase());
   if (groupMark(lang) !== '.') marked = marked.replace(THOUSANDS_SPACE, '');
   let source = normaliseCommas(marked, unit, lang);
   if (source === null) return null;
@@ -272,8 +291,8 @@ export function lengthRefusal(text: string, unit: LengthUnit = displayUnit): str
 }
 
 // The locale a date is written in: the browser's own in English (as ever),
-// else the shown language's.
-const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'], fr: ['fr-FR'] };
+// else the shown language's ("10月28日 14:05" in Chinese, #1049).
+const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'], fr: ['fr-FR'], zh: ['zh-CN'] };
 
 /**
  * "14:05" today, "28 Oct, 14:05" on another day, in the viewer's time zone
@@ -308,6 +327,8 @@ export function formatDate(at: number | Date, lang: Lang = getLanguage()): strin
  * must group the same everywhere goes through `formatAmount`/`formatMoney`.
  */
 export function formatNumber(value: number, lang: Lang = getLanguage()): string {
+  // Chinese writes "1,234.5" whatever the browser's locale (#1049).
+  if (lang === 'zh') return value.toLocaleString('zh-CN');
   if (!usesDecimalComma(lang)) return value.toLocaleString();
   const sign = value < 0 ? '-' : '';
   const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');

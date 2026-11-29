@@ -386,6 +386,7 @@ interface ChipProps {
 }
 
 function Chip({ icon, label, value, intent = 'normal', caption = true }: ChipProps): JSX.Element {
+  const t = useT();
   const intentStyles: Record<NonNullable<ChipProps['intent']>, React.CSSProperties> = {
     normal: {
       background: 'rgba(255,255,255,0.10)',
@@ -434,7 +435,7 @@ function Chip({ icon, label, value, intent = 'normal', caption = true }: ChipPro
           fontSize: 10,
         }}
       >
-        {label}:
+        {t('common.labelled', { label })}
       </span>
       <span style={{ fontWeight: 700 }}>{value}</span>
     </div>

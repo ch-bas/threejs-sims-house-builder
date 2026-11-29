@@ -138,3 +138,47 @@ describe('dates and plain numbers for the panels', () => {
     expect(formatNumber(999.125)).toBe('999,125');
   });
 });
+
+describe('in Chinese (#1049)', () => {
+  it('writes a decimal point, groups with commas and counts millions in 万', async () => {
+    await setLanguage('zh');
+    expect(formatMetres(2, 2)).toBe('2.00 m');
+    expect(formatNumber(1234.5)).toBe('1,234.5');
+    expect(formatAmount(25_000)).toBe('25,000');
+    expect(formatMoney(1200)).toBe('$1,200');
+    expect(formatMoney(1_250_000, { compact: true })).toBe('$125万');
+    expect(formatMoney(12_000_000, { compact: true })).toBe('$1200万');
+    expect(parseLength('3.8')).toBe(3.8);
+    expect(lengthUnitName('metric')).toBe('米');
+  });
+
+  it('reads lengths as a Chinese input method types them', async () => {
+    await setLanguage('zh');
+    expect(parseLength('３．８')).toBe(3.8);
+    expect(parseLength('3。8 米')).toBe(3.8);
+    expect(parseLength('380厘米')).toBeCloseTo(3.8);
+    expect(parseLength('１２’６”', 'imperial')).toBeCloseTo(3.81);
+    expect(parseLength('12英尺6英寸', 'imperial')).toBeCloseTo(3.81);
+    // Only in Chinese: elsewhere these stay refused, as before.
+    await setLanguage('en');
+    expect(parseLength('3.8米')).toBeNull();
+  });
+
+  it('writes ages with no plurals', async () => {
+    await setLanguage('zh');
+    expect(formatAge(10_000)).toBe('刚刚');
+    expect(formatAge(3 * 60_000)).toBe('3 分钟前');
+    expect(formatAge(2 * 3_600_000)).toBe('2 小时前');
+    expect(formatAge(86_400_000)).toBe('1 天前');
+    expect(formatAge(4 * 86_400_000)).toBe('4 天前');
+  });
+
+  it('writes dates the mainland way', () => {
+    const at = new Date(2026, 9, 28, 14, 5, 9).getTime();
+    const now = new Date(2026, 10, 2, 9, 0).getTime();
+    expect(formatClock(at, now, 'zh')).toBe('10月28日 14:05');
+    expect(formatClock(at, at, 'zh')).toBe('14:05');
+    expect(formatDate(at, 'zh')).toBe('2026/10/28');
+    expect(formatDateTime(at, 'zh')).toBe('2026/10/28 14:05:09');
+  });
+});

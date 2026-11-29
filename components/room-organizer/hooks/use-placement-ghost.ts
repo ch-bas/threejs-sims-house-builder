@@ -27,7 +27,7 @@ import {
   invertClientToWorld,
 } from '../lib/placement-ghost';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
-import { isTypingTarget } from '../lib/walk-input';
+import { ignoresKey } from '../lib/walk-input';
 import { pointerOnCanvas } from '../three/drag-handlers';
 import { buildPlacementGhost, type PlacementGhostMesh } from '../three/placement-ghost';
 import type { CatalogItem, FurnitureItem, Vec2 } from '../lib/types';
@@ -527,7 +527,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
     // The ghost owns R, Enter, Space and Escape while it is held, ahead of
     // a focused catalog tile's roving keys and the window shortcuts.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || ignoresKey(event)) return;
       // An open question (#649), or the `?` overlay (#932), owns the keys
       // until it closes: nothing is placed or turned behind it.
       if (confirmOpen() || isShortcutsOverlayOpen()) return;

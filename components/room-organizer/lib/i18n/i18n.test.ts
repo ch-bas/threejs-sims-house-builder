@@ -4,9 +4,10 @@ import DE from './de';
 import { EN } from './en';
 import FR from './fr';
 import TR from './tr';
-import { LANGS, type Lang, asLang, pickLanguage, plural, setLanguage, t } from './index';
+import ZH from './zh';
+import { LANGS, type Lang, asLang, htmlLang, pickLanguage, plural, setLanguage, t } from './index';
 
-const CATALOGUES = { de: DE, tr: TR, fr: FR } as const;
+const CATALOGUES = { de: DE, tr: TR, fr: FR, zh: ZH } as const;
 
 /** The `{name}` slots a string message uses. */
 function slots(message: unknown): string[] {
@@ -48,6 +49,31 @@ describe('translations (#1038)', () => {
     expect(t('common.close')).toBe('Kapat');
     await setLanguage('fr');
     expect(t('common.close')).toBe('Fermer');
+    await setLanguage('zh');
+    expect(t('common.close')).toBe('关闭');
+  });
+
+  it('opens every Chinese browser tag in Simplified Chinese (#1049)', () => {
+    for (const tag of ['zh', 'zh-CN', 'zh-Hans', 'zh-Hans-CN', 'zh-TW', 'zh-HK', 'ZH-hant']) {
+      expect(pickLanguage([tag, 'en']), tag).toBe('zh');
+    }
+    expect(htmlLang('zh')).toBe('zh-Hans');
+    expect(htmlLang('de')).toBe('de');
+  });
+
+  it('writes Chinese without plurals and with full-width punctuation (#1049)', async () => {
+    await setLanguage('zh');
+    expect(t('panelsBEdit.floorCount', { count: 1 })).toBe('1 层');
+    expect(t('panelsBEdit.floorCount', { count: 3 })).toBe('3 层');
+    expect(t('aHeader.removeFloorQuestion', { name: '二楼', count: 2 })).toBe('要移除“二楼”及其中的 2 件物品吗？');
+    expect(plural(1, { one: 'x', other: '{count} 张' }, 'zh')).toBe('1 张');
+    // No ASCII sentence punctuation after a Chinese character.
+    for (const [ns, space] of Object.entries(ZH)) {
+      for (const [key, message] of Object.entries(space as Record<string, unknown>)) {
+        if (typeof message !== 'string') continue;
+        expect(/[\u4e00-\u9fff][,.;!?:]/.test(message), `zh.${ns}.${key}: ${message}`).toBe(false);
+      }
+    }
   });
 
   it('picks the browser language, else English', () => {
@@ -59,7 +85,7 @@ describe('translations (#1038)', () => {
     expect(pickLanguage(['pt-BR'])).toBe('en');
     expect(pickLanguage(undefined)).toBe('en');
     expect(asLang('xx')).toBeNull();
-    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr'] satisfies Lang[]);
+    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr', 'zh'] satisfies Lang[]);
   });
 
   it('fills parameters and plurals', () => {

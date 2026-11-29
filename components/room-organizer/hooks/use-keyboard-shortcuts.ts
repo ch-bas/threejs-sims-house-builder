@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { EDIT_KEYS as K, isPlanKey, timeKeyStep } from '../lib/keymap';
 import { isPhotoMode } from '../lib/photo-mode';
-import { isTypingTarget } from '../lib/walk-input';
+import { isComposingKey, isTypingTarget } from '../lib/walk-input';
 import type { FurnitureItem } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
 
@@ -346,6 +346,8 @@ function focusedRowItemId(target: EventTarget | null): string | null {
  * and Ctrl/Cmd+Y still reach the editor (#415).
  */
 function ownsKey(event: KeyboardEvent): boolean {
+  // An input method's composition (#1049) keeps every key, wherever focus is.
+  if (isComposingKey(event)) return true;
   if (!isTypingTarget(event.target)) return false;
   if (!(event.target instanceof HTMLSelectElement)) return true;
   const key = event.key.toLowerCase();

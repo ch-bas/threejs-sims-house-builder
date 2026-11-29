@@ -4,4 +4,6 @@ export const common = {
   close: 'Close',
   cancel: 'Cancel',
   ok: 'OK',
+  /** A label before its value or text: "Items:" (full-width "：" in Chinese). */
+  labelled: '{label}:',
 } as const;

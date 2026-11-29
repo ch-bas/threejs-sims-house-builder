@@ -121,3 +121,19 @@ describe('on a French AZERTY keyboard', () => {
     expect(handlers.advanceTime!.mock.calls).toEqual([[-1], [1]]);
   });
 });
+
+describe('with a Chinese or Japanese input method (#1049)', () => {
+  it('leaves every key of a composition alone, then answers the next plain key', () => {
+    const handlers = setup();
+    // Typing "gw" in pinyin, then Enter and Space to pick a candidate.
+    press('g', 'KeyG', { isComposing: true });
+    press('w', 'KeyW', { isComposing: true });
+    press('Enter', 'Enter', { isComposing: true });
+    // Safari and Android keyboards flag a composition's key only by keyCode 229.
+    press('g', 'KeyG', { keyCode: 229 } as KeyboardEventInit);
+    expect(handlers.toggleSnap).not.toHaveBeenCalled();
+    expect(handlers.toggleSignals).not.toHaveBeenCalled();
+    press('g', 'KeyG');
+    expect(handlers.toggleSnap).toHaveBeenCalledTimes(1);
+  });
+});

@@ -10,7 +10,7 @@ import { useLanguage, useT } from '../hooks/use-t';
 import { closeWhatsNew, openWhatsNew } from '../hooks/use-whats-new';
 import { APP_VERSION } from '../lib/app-version';
 import { LENGTH_UNITS, type LengthUnit } from '../lib/format';
-import { LANG_NAMES, LANGS, type Lang, type MessageId } from '../lib/i18n';
+import { LANG_NAMES, LANGS, htmlLang, type Lang, type MessageId } from '../lib/i18n';
 import { qualityLabel } from '../lib/i18n/names';
 import { withShortcut } from '../lib/keymap';
 import { chooseLanguage } from '../lib/language';
@@ -268,8 +268,8 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
   imperial: { short: 'ft', name: 'settings.unitImperial', title: 'settings.unitImperialTitle' },
 };
 
-/** "EN", "DE", "TR": the picker's short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR' };
+/** "EN", "DE", "TR", "FR", "中文": the picker's short names; each says its full name in its own language. */
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文' };
 
 /**
  * The language (#1038), remembered on this browser, never in the house; a
@@ -300,7 +300,7 @@ function LanguagePicker(): JSX.Element {
           key={option}
           type="button"
           role="radio"
-          lang={option}
+          lang={htmlLang(option)}
           aria-checked={option === shown}
           aria-label={LANG_NAMES[option]}
           title={t('settings.languageTitle', { name: LANG_NAMES[option] })}

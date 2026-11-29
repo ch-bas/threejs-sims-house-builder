@@ -70,6 +70,25 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   return element.isContentEditable === true || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName);
 }
 
+/**
+ * Whether a keydown belongs to an input method's composition (#1049): while
+ * Chinese or Japanese pinyin/kana is being composed, each key picks a
+ * candidate, and Enter, Space, digits and letters must never reach a
+ * shortcut. Browsers flag it with `isComposing`; Safari and some Android
+ * keyboards only send the composition keyCode 229.
+ */
+export function isComposingKey(event: { isComposing?: boolean; keyCode?: number }): boolean {
+  return event.isComposing === true || event.keyCode === 229;
+}
+
+/**
+ * The one guard for window key handlers: a key typed into a field
+ * (`isTypingTarget`) or into an input method's composition is not a shortcut.
+ */
+export function ignoresKey(event: { target: EventTarget | null; isComposing?: boolean; keyCode?: number }): boolean {
+  return isComposingKey(event) || isTypingTarget(event.target);
+}
+
 /** A push under this share of the stick's throw is a resting thumb, not a step. */
 export const STICK_DEAD_ZONE = 0.12;
 /** The share of the throw that walks at full speed: the rest of the way is headroom before the sprint (#688). */

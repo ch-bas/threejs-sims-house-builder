@@ -8,7 +8,7 @@ import { usePhotoModeActive } from '../hooks/use-photo-mode';
 import { useT } from '../hooks/use-t';
 import { EDIT_KEYS } from '../lib/keymap';
 import { NEED_KINDS } from '../lib/npc-needs';
-import { isTypingTarget } from '../lib/walk-input';
+import { ignoresKey } from '../lib/walk-input';
 import { CARD_EDGE, placeWalkerCard, type WalkerCards } from '../lib/walker-card';
 import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerName } from '../lib/walker-card-text';
 
@@ -44,7 +44,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
   useEffect(() => {
     if (!shown) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== EDIT_KEYS.escape || isTypingTarget(event.target) || modalOpen()) return;
+      if (event.key !== EDIT_KEYS.escape || ignoresKey(event) || modalOpen()) return;
       event.stopPropagation();
       if (event.repeat) return;
       cards.close();

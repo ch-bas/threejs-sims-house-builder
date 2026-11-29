@@ -14,10 +14,21 @@
  * components re-render on a change through `hooks/use-t.ts`.
  */
 
-export type Lang = 'en' | 'de' | 'tr' | 'fr';
-export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr'];
+export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh'];
 /** The language's own name, for the picker. */
-export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe', fr: 'Français' };
+export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe', fr: 'Français', zh: '中文' };
+
+/**
+ * The `lang` attribute for a language. Chinese is Simplified (#1049): `zh-Hans`
+ * makes the browser pick Simplified Chinese glyph forms and fonts for the
+ * Han characters it shares with Japanese and Traditional Chinese.
+ */
+export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans' };
+
+export function htmlLang(lang: Lang): string {
+  return LANG_TAGS[lang];
+}
 
 export type MessageParams = Readonly<Record<string, string | number>>;
 export type Message = string | ((params: MessageParams) => string);
@@ -47,7 +58,11 @@ export function asLang(value: unknown): Lang | null {
   return typeof value === 'string' && (LANGS as readonly string[]).includes(value) ? (value as Lang) : null;
 }
 
-/** The best supported language for a list of browser language tags ("de-AT" → de). */
+/**
+ * The best supported language for a list of browser language tags ("de-AT" →
+ * de). Every Chinese tag (zh-CN, zh-Hans, zh-TW, zh-HK) opens in Simplified
+ * Chinese, the one Chinese the app has.
+ */
 export function pickLanguage(tags: readonly string[] | undefined): Lang {
   for (const tag of tags ?? []) {
     const lang = asLang(tag.toLowerCase().split('-')[0]);
@@ -60,6 +75,7 @@ const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Cat
   de: () => import('./de'),
   tr: () => import('./tr'),
   fr: () => import('./fr'),
+  zh: () => import('./zh'),
 };
 
 /**
@@ -77,7 +93,7 @@ export async function setLanguage(lang: Lang): Promise<boolean> {
   }
   if (current !== lang) {
     current = lang;
-    if (typeof document !== 'undefined') document.documentElement.lang = lang;
+    if (typeof document !== 'undefined') document.documentElement.lang = htmlLang(lang);
     emit();
   }
   return true;
