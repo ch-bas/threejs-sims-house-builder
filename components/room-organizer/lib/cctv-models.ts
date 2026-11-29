@@ -14,6 +14,8 @@
  * Arlo) — see the PR description for the citations.
  */
 
+import { t } from './i18n';
+
 export type CctvModelType = 'Dome' | 'Bullet' | 'PTZ' | 'Indoor' | 'Battery';
 
 export interface CctvModel {
@@ -63,13 +65,28 @@ export function getCctvModel(id: string | undefined): CctvModel | undefined {
 export const CCTV_TYPE_ORDER: readonly CctvModelType[] = ['Dome', 'Bullet', 'PTZ', 'Indoor', 'Battery'];
 
 /** One-line description of each form factor for the camera menu tiles. */
-export const CCTV_TYPE_BLURB: Record<CctvModelType, string> = {
-  Dome: 'Wide-angle dome',
-  Bullet: 'Long-range barrel',
-  PTZ: 'Pan-tilt-zoom dome',
-  Indoor: 'Compact indoor pod',
-  Battery: 'Wireless spotlight cam',
+export const CCTV_TYPE_BLURB: Readonly<Record<CctvModelType, string>> = {
+  get Dome() {
+    return t('editor.cctvDome');
+  },
+  get Bullet() {
+    return t('editor.cctvBullet');
+  },
+  get PTZ() {
+    return t('editor.cctvPtz');
+  },
+  get Indoor() {
+    return t('editor.cctvIndoor');
+  },
+  get Battery() {
+    return t('editor.cctvBattery');
+  },
 };
+
+/** "e.g. Hikvision DS-2CD2143G2-I": the model a type tile places, in the language shown (#1040). */
+export function cctvExample(model: Pick<CctvModel, 'brand' | 'model'>): string {
+  return t('editor.cctvExample', { brand: model.brand, model: model.model });
+}
 
 /** The model placed when a user picks a type tile (they can switch model after). */
 export const REPRESENTATIVE_MODEL_BY_TYPE: Record<CctvModelType, string> = {

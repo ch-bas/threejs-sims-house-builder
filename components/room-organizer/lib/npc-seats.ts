@@ -41,7 +41,52 @@ export interface NpcSeat {
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
-const NPC_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed']);
+const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'garden-bench', 'bed',
+  // Catalogue II (#1031). Not the corner sofa (no single front, like the L-shaped sofa) nor the high chair (a child's).
+  'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
+  // Catalogue II (#1032)
+  'single-bed', 'day-bed',
+  // Catalogue II (#1035)
+  'sun-lounger', 'hammock',
+]);
+
+/**
+ * What a walker sleeps in (#907, #1032): one party per bed, two in one at
+ * least `DOUBLE_BED_WIDTH` wide. Sleepers sit up (there is no lying pose),
+ * so the bunk bed is furniture only: upright on the lower bunk, a head goes
+ * through the top one. The cot is a baby's, not a walker's.
+ */
+const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'day-bed']);
+
+/**
+ * Beds slept in along their width, the back against the wall: a day bed's
+ * width is its length, so its depth decides whether it sleeps two.
+ */
+const LENGTHWISE_BEDS: ReadonlySet<string> = new Set(['day-bed']);
+
+/** How many parties a bed sleeps: two when it is double width across the sleeper. */
+function bedPlaces(item: FurnitureItem): number {
+  const across = LENGTHWISE_BEDS.has(item.type) ? item.depth : item.width;
+  return across >= DOUBLE_BED_WIDTH ? 2 : 1;
+}
+
+/** Whether walkers and the player sleep in this type: a bed takes one party (`lib/npc-bodies`). */
+export function isBedType(type: string): boolean {
+  return BED_TYPES.has(type);
+}
+
+/** Whether walkers sit on this type, whatever its shape: a corner sofa counts, though `isNpcSeat` passes it over. */
+export function isNpcSeatType(type: string): boolean {
+  return NPC_SEAT_TYPES.has(type);
+}
+
+/**
+ * Catalogue II (#1035): seats with this many slots however wide they are,
+ * centred along the width: one sits in the middle of a hammock's sag, not
+ * at its ends, and one lies on a sun lounger.
+ */
+const SEAT_SLOTS: Readonly<Record<string, number>> = { hammock: 1, 'sun-lounger': 1 };
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -57,16 +102,34 @@ export const DOUBLE_BED_WIDTH = 1.35;
  * Chairs that stand pushed in at a desk or a table: when their front isn't
  * free floor, the walker comes in from the side, or else from behind (#904).
  */
-const PULLED_IN_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+const PULLED_IN_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031): the desk chair, and a short dining bench (one slot).
+  'office-chair', 'dining-bench',
+]);
 /**
  * Where a sitter's feet stand in front of its hips: three/people-model's
  * SIT_HIP_BACK (0.23 m) at the tallest walker. The walk into a seat ends there.
  */
 const SIT_FEET_FORWARD = 0.24;
+/**
+ * Catalogue II (#1031): backless benches pulled in at a table with a slot
+ * per sitter. When a slot's front isn't free floor, the walker steps over
+ * from behind, or comes in from the open end for an end slot.
+ */
+const PULLED_IN_BENCH_TYPES: ReadonlySet<string> = new Set(['dining-bench']);
 /** Chairs a meal is eaten in, pulled up to one of `MEAL_TABLE_TYPES` (#904). */
-export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+export const MEAL_SEAT_TYPES: ReadonlySet<string> = new Set([
+  'chair', 'dining-chair',
+  // Catalogue II (#1031)
+  'dining-bench',
+]);
 /** Tables a meal is eaten at (#904). */
-const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set(['dining-table', 'table']);
+const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set([
+  'dining-table', 'table',
+  // Catalogue II (#1031)
+  'round-dining-table', 'farmhouse-table', 'bistro-table',
+]);
 /** A chair is at a table when the point this far in front of its hips (m) is over the table top. */
 const MEAL_REACH = 0.6;
 /** The walk from a side or rear approach to the feet keeps this clear of everything else (m). */
@@ -110,24 +173,27 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const fz = Math.cos(rotation);
     const wx = Math.cos(rotation);
     const wz = -Math.sin(rotation);
-    const slots = Math.max(1, Math.floor(item.width / SLOT_WIDTH));
+    const slots = Object.hasOwn(SEAT_SLOTS, item.type) ? SEAT_SLOTS[item.type]! : Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
-    const places = item.type === 'bed' ? (item.width >= DOUBLE_BED_WIDTH ? 2 : 1) : slots;
+    const places = isBedType(item.type) ? bedPlaces(item) : slots;
     for (let slot = 0; slot < slots; slot++) {
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
       const cz = item.position.z + wz * along;
-      const forward = item.type === 'bed' ? Math.max(0, item.depth / 2 - BED_EDGE) : item.depth * HIP_FORWARD;
+      const forward = isBedType(item.type) ? Math.max(0, item.depth / 2 - BED_EDGE) : item.depth * HIP_FORWARD;
       const approach = item.depth / 2 + APPROACH_GAP;
       let approachX = cx + fx * approach;
       let approachZ = cz + fz * approach;
       let mealOnly = false;
-      if (ground && slots === 1 && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
+      const benchSlot = slots > 1 && PULLED_IN_BENCH_TYPES.has(item.type);
+      if (ground && (slots === 1 || benchSlot) && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
         const side = item.width / 2 + APPROACH_GAP;
         const feetX = cx + fx * (forward + SIT_FEET_FORWARD);
         const feetZ = cz + fz * (forward + SIT_FEET_FORWARD);
         // Right, left, then behind: the first a walker can stand on and walk in from.
-        const candidates = [cx + wx * side, cz + wz * side, cx - wx * side, cz - wz * side, cx - fx * approach, cz - fz * approach];
+        const candidates = benchSlot
+          ? benchWaysIn(item, slot, slots, { cx, cz, fx, fz, wx, wz, approach, side })
+          : [cx + wx * side, cz + wz * side, cx - wx * side, cz - wz * side, cx - fx * approach, cz - fz * approach];
         const wayIn = (table: FurnitureItem | null): boolean => {
           for (let i = 0; i < candidates.length; i += 2) {
             const x = candidates[i]!;
@@ -161,6 +227,25 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     }
   }
   return seats;
+}
+
+/**
+ * A bench slot's ways in, as x, z pairs (#1031): from behind it, then for
+ * an end slot from that open end, level with the slot.
+ */
+function benchWaysIn(
+  item: FurnitureItem,
+  slot: number,
+  slots: number,
+  at: { cx: number; cz: number; fx: number; fz: number; wx: number; wz: number; approach: number; side: number }
+): number[] {
+  const { cx, cz, fx, fz, wx, wz, approach, side } = at;
+  const x0 = item.position!.x;
+  const z0 = item.position!.z;
+  const ways = [cx - fx * approach, cz - fz * approach];
+  if (slot === 0) ways.push(x0 - wx * side, z0 - wz * side);
+  if (slot === slots - 1) ways.push(x0 + wx * side, z0 + wz * side);
+  return ways;
 }
 
 /**

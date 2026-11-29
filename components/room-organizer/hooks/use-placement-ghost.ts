@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, type MutableRefObject, type Re
 import { onPlanZoom } from '../canvas-2d/plan-zoom';
 import { confirmOpen } from '../lib/confirm-dialog';
 import { formatMetres } from '../lib/format';
+import { t } from '../lib/i18n';
+import { catalogueName, itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
 import {
   cornerInset,
@@ -25,7 +27,7 @@ import {
   invertClientToWorld,
 } from '../lib/placement-ghost';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
-import { isTypingTarget } from '../lib/walk-input';
+import { ignoresKey } from '../lib/walk-input';
 import { pointerOnCanvas } from '../three/drag-handlers';
 import { buildPlacementGhost, type PlacementGhostMesh } from '../three/placement-ghost';
 import type { CatalogItem, FurnitureItem, Vec2 } from '../lib/types';
@@ -54,6 +56,10 @@ export interface UsePlacementGhostParams {
   collides(item: FurnitureItem): boolean;
   /** Where the item's mesh stands in its group on the active floor (`revealSetbacks`, #758): 0 for most. */
   revealSetback(item: FurnitureItem): number;
+  /** A barn door's or shuttered window's outdoor side on the active floor (#1034); undefined for the rest. */
+  outsideSide?(item: FurnitureItem): -1 | 0 | 1 | undefined;
+  /** A shuttered window's shutters that fold back there, as built (`droppedShutters`); undefined when both do. */
+  shutters?(item: FurnitureItem): readonly [boolean, boolean] | undefined;
   /** Place the entry for real; false when declined. `keep` = the ghost stays in hand. */
   place(catalogItem: CatalogItem, position: Vec2, rotation: number, keep: boolean): boolean;
   /** Runs of a fence, hedge or stepping stone in hand (#915). Without it a drag places one. */
@@ -326,9 +332,12 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
           runLabel.setAttribute('stroke-width', '3');
           const anchor = live.anchor.point;
           const blocker = live.run.blocker;
-          runLabel.textContent =
-            `${formatMetres(Math.hypot(tip.point.x - anchor.x, tip.point.z - anchor.z))} · ${sections.length} × ${ghost.name}` +
-            (blocker ? ` · ${blocker.name} in the way` : '');
+          const run = t('refusals.runLabel', {
+            length: formatMetres(Math.hypot(tip.point.x - anchor.x, tip.point.z - anchor.z)),
+            count: sections.length,
+            item: catalogueName(ghost.type, ghost.name),
+          });
+          runLabel.textContent = blocker ? `${run} · ${t('refusals.runBlocked', { item: itemLabel(blocker) })}` : run;
           runLabel.style.display = '';
         }
       }
@@ -354,7 +363,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
       if (mesh) {
         mesh.group.position.set(live.position.x, current.groundY?.(item) ?? current.floorY, live.position.z);
         mesh.group.rotation.y = live.rotation;
-        mesh.setSetback(current.revealSetback(item));
+        mesh.setSetback(current.revealSetback(item), current.outsideSide?.(item), current.shutters?.(item));
         mesh.setColliding(colliding);
         mesh.group.visible = true;
         current.invalidate();
@@ -518,7 +527,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
     // The ghost owns R, Enter, Space and Escape while it is held, ahead of
     // a focused catalog tile's roving keys and the window shortcuts.
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || ignoresKey(event)) return;
       // An open question (#649), or the `?` overlay (#932), owns the keys
       // until it closes: nothing is placed or turned behind it.
       if (confirmOpen() || isShortcutsOverlayOpen()) return;

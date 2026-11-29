@@ -16,9 +16,11 @@ import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutli
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
+import { t } from '../lib/i18n';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
+import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage } from '../lib/plan-image-ref';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
@@ -641,6 +643,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         // about to be moved, so it starts unlocked, as a pasted copy does (#353).
         delete copy.groupId;
         delete copy.locked;
+        // A door or window's copy needs room for its own track and must not
+        // land in another's barn rail or pocket (#1034).
+        if ((copy.type === 'door' || copy.type === 'window') && doorTrackRefusal(copy, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) !== null) return floor;
         return { ...floor, items: [...floor.items, copy] };
       });
 
@@ -652,7 +657,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // placement (drag settles, camera reseats) — but like every patch it is
     // range-checked and can't move the entrance door (see patchItem).
     case 'rotateItem':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
         // Flush cameras only face in or out along their wall's normal —
         // step π; everything else quarter-turns (same rule as the viewport
@@ -672,10 +677,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
             )
           : null;
         return { rotation, ...settled };
-      });
+      }));
 
     case 'moveItem':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
         const position = { x: action.x, z: action.z };
         const settled = settleWallMountedItem(
@@ -688,10 +693,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           state.layout.cutout
         );
         return settled ?? { position };
-      });
+      }));
 
     case 'resizeItem':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
         // Clamp like the room dimensions (#113): a non-finite or oversized
         // value that reached localStorage would fail schema validation on
         // the next load and cost the whole save.
@@ -713,7 +718,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
               )
             : null;
         return { [action.dimension]: value, ...settled };
-      });
+      }));
 
     // The shape changes the footprint: geometry, so refused while locked
     // like the stairs shape (#209, #636).
@@ -756,7 +761,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // Mirroring a winder moves its stairwell hole — geometry, so locked
     // items refuse it (#408).
     case 'toggleMirror':
-      return patchItem(state, action.id, (item) => (item.locked ? null : { mirrored: !item.mirrored }));
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => (item.locked ? null : { mirrored: !item.mirrored })));
 
     // Which side of the wall a door opens to (#917): locked like Mirror, beside which it sits.
     case 'toggleSwingOut':
@@ -770,7 +775,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // dearer type is refused over a hard budget like any purchase, and a new
     // width re-seats the opening on its wall like a resize (#408).
     case 'setOpeningStyle':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
         const patch = openingStylePatch(item, action.style);
         if (!patch) return null;
@@ -786,14 +791,14 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
             )
           : null;
         return { ...patch, ...settled };
-      });
+      }));
 
     case 'setRotation':
       // Raw on purpose apart from the lock: this is the channel the camera
       // handlers use to set an exact facing before reseating.
-      return patchItem(state, action.id, (item) =>
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) =>
         item.locked ? null : { rotation: action.rotation }
-      );
+      ));
 
     // -- bulk item operations -----------------------------------------------
     // Surprise and auto-arrange. Whatever leaves the floor (an id the new
@@ -1314,6 +1319,26 @@ function withActiveFloor(state: LayoutState, update: (floor: FloorLayout) => Flo
 type ItemPatch = { [K in keyof FurnitureItem]?: FurnitureItem[K] | undefined };
 
 /**
+ * A geometry patch a door or window must pass (#1034): refused (null) when
+ * it would leave a barn door's rail or a pocket door's pocket past its
+ * wall's end, across the porch, another opening or a wall, put a pocket
+ * door in an outer wall, or stand an opening in another door's track
+ * (`doorTrackRefusal`). The editor says why before it dispatches; this
+ * keeps every other caller to the same rule.
+ */
+function keepsDoorTrack(state: LayoutState, patch: (item: FurnitureItem) => ItemPatch | null): (item: FurnitureItem) => ItemPatch | null {
+  return (item) => {
+    const fields = patch(item);
+    if (fields === null) return null;
+    const next = { ...item, ...fields } as FurnitureItem;
+    if (next.type !== 'door' && next.type !== 'window') return fields;
+    const floor = state.layout.floors[state.activeFloorIndex];
+    if (!floor) return fields;
+    return doorTrackRefusal(next, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) === null ? fields : null;
+  };
+}
+
+/**
  * Patch one item on the active floor. A `null` patch means "refused" (e.g.
  * the item is locked): the state is returned with its identity intact, so a
  * refused mutation never registers as an edit in undo history or autosave.
@@ -1508,7 +1533,7 @@ export function resizeRefusal(layout: RoomLayout, width: number, depth: number):
  */
 function resizeWithCutout(layout: RoomLayout, width: number, depth: number): { layout: RoomLayout; refusal: string | null } {
   if (layout.cutout && !cutoutFits(layout.cutout, width, depth)) {
-    return { layout, refusal: `The house has to keep ${formatMetres(MIN_WING_SIZE)} on each wing beside its cut corner.` };
+    return { layout, refusal: t('refusals.resizeWings', { length: formatMetres(MIN_WING_SIZE) }) };
   }
   const next = refitFloors(layout, width, depth);
   return next.cutout ? fitNewShape(layout, next, { polygonsFollow: true }) : { layout: next, refusal: null };

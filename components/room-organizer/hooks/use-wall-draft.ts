@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { notifyRefused } from '../lib/editor-notices';
 import { formatMetres } from '../lib/format';
+import { t } from '../lib/i18n';
 import { entrancePlanOutline } from '../lib/street';
 import { MIN_WALL_LENGTH, snapWallEndpoint, wallAngleDegrees, wallEndAtLength, type WallSnapResult } from '../lib/wall-snap';
 import { useEvent } from './use-event';
@@ -152,7 +153,7 @@ export function useWallDraft({
     if (!wallDraft || !aim) return false;
     const end = wallEndAtLength(wallDraft, aim, length, layout.width, layout.height, layout.cutout);
     if (!end) {
-      notifyRefused(`A ${formatMetres(length)} wall from here runs past the outside wall.`, playCue);
+      notifyRefused(t('refusals.wallPastOutside', { length: formatMetres(length) }), playCue);
       return false;
     }
     placeWallPoint(end);

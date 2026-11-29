@@ -1,4 +1,5 @@
 import { CHUNK_RELOAD_KEY, CHUNK_RELOAD_WINDOW_MS } from '@/components/room-organizer/lib/chunk-reload';
+import { OPTIONAL_CHUNK_ATTRIBUTE } from '@/components/room-organizer/lib/language-boot';
 
 /** On a page that never starts the editor (the 404 page): the watchdog stays off. */
 export const NO_WATCHDOG_ATTRIBUTE = 'data-pc-no-watchdog';
@@ -22,7 +23,9 @@ export const NO_WATCHDOG_ATTRIBUTE = 'data-pc-no-watchdog';
 //      never signals ready: the watchdog leaves it alone, and the reload
 //      guard stays unspent.
 // The sessionStorage guard, shared with lib/chunk-reload, allows one
-// automatic reload per window (#499).
+// automatic reload per window (#499). A language dictionary's chunk is
+// marked optional (lib/language-boot): its failure is the language's to
+// handle, never a reload (#1038).
 export const CHUNK_RECOVERY_SCRIPT = `(function(){
   var K=${JSON.stringify(CHUNK_RELOAD_KEY)}, W=${CHUNK_RELOAD_WINDOW_MS};
   function reloadOnce(){
@@ -36,6 +39,7 @@ export const CHUNK_RECOVERY_SCRIPT = `(function(){
   window.addEventListener('error',function(e){
     var t=e&&e.target;
     if(t&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){
+      if(t.hasAttribute&&t.hasAttribute(${JSON.stringify(OPTIONAL_CHUNK_ATTRIBUTE)})) return;
       var u=t.src||t.href||'';
       if(u.indexOf('/_next/static/')!==-1) reloadOnce();
     }

@@ -1,6 +1,7 @@
 import { useRoomEditor, useSelection } from '../contexts';
 import { challengeLayout, isUntouchedChallengeLot, type Challenge } from '../lib/challenges';
 import { formatMoney } from '../lib/format';
+import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
@@ -21,8 +22,8 @@ export function useStartChallenge(): (challenge: Challenge) => Promise<boolean> 
     // A brief's lot nothing was done on is as good as the starting house.
     // Otherwise the question says the funds change with the house: nothing
     // is sold back, the old house and its funds come back on undo.
-    const note = ` The challenge brings its own funds, ${formatMoney(challenge.funds)}, with the hard budget on; this house's funds come back with it.`;
-    if (!isUntouchedChallengeLot(house) && !(await confirmReplace(house, `the ${challenge.name} challenge`, { note }))) return false;
+    const note = t('notices.challengeFundsNote', { funds: formatMoney(challenge.funds) });
+    if (!isUntouchedChallengeLot(house) && !(await confirmReplace(house, { title: t('notices.replaceTitleChallenge', { challenge: challenge.name }) }, { note }))) return false;
     // The house on screen now: asking takes time, and another tab's
     // version may have been adopted meanwhile.
     snapshotBeforeReplace(layoutStore.getState().layout);

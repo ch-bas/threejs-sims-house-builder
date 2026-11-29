@@ -9,28 +9,33 @@ import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { useRefusal } from '../hooks/use-refusal';
+import { useT } from '../hooks/use-t';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMetres, lengthInputValue, lengthRefusal, lengthSliderStep, lengthUnitSymbol, parseLength } from '../lib/format';
+import { itemLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
+import { isComposingKey } from '../lib/walk-input';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
+import type { MessageId } from '../lib/i18n';
 import type { FurnitureItem, SofaShape } from '../lib/types';
 
 type ResizableDimension = 'width' | 'depth' | 'height';
 
 interface DimensionConfig {
-  label: string;
+  /** The label with its `{value}`. */
+  label: MessageId;
   key: ResizableDimension;
   min: number;
   max: number;
 }
 
 const DIMENSIONS: readonly DimensionConfig[] = [
-  { label: 'Width', key: 'width', min: 0.1, max: 5 },
-  { label: 'Depth', key: 'depth', min: 0.1, max: 5 },
-  { label: 'Height', key: 'height', min: 0.1, max: 3 },
+  { label: 'panelsBEdit.widthValue', key: 'width', min: 0.1, max: 5 },
+  { label: 'panelsBEdit.depthValue', key: 'depth', min: 0.1, max: 5 },
+  { label: 'panelsBEdit.heightValue', key: 'height', min: 0.1, max: 3 },
 ];
 
 /**
@@ -69,6 +74,7 @@ export interface ItemResizePanelProps {
 export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
   const { actions, recentColors, pushColor } = useRoomEditor();
   const { selectedItem } = useSelection();
+  const t = useT();
   if (!selectedItem) return <></>;
   const item = selectedItem;
   // Stored rotations can be negative (the studio sofa is -π/2); the input is
@@ -77,13 +83,13 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
   // The reducer refuses geometry mutations on locked items (#209) — mirror
   // that here so the controls look inert instead of silently no-opping.
   const locked = item.locked === true;
-  const lockedTitle = locked ? 'Locked — unlock to edit' : undefined;
+  const lockedTitle = locked ? t('panelsBEdit.lockedToEdit') : undefined;
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
-          {item.locked && <span role="img" aria-label="Locked">🔒</span>}
-          Edit: {item.name}
+          {item.locked && <span role="img" aria-label={t('wiring.itemLocked')}>🔒</span>}
+          {t('panelsBEdit.editItem', { item: itemLabel(item) })}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -122,7 +128,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             title={lockedTitle}
             onClick={() => actions.toggleMirror(item.id)}
           >
-            🪞 {item.mirrored ? 'Unmirror' : 'Mirror'}
+            🪞 {item.mirrored ? t('panelsBEdit.unmirror') : t('panelsBEdit.mirror')}
           </Button>
           <Button
             variant={item.locked ? 'default' : 'outline'}
@@ -130,7 +136,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             className="flex-1 text-xs"
             onClick={() => actions.setLocked(item.id, !item.locked)}
           >
-            {item.locked ? '🔒 Unlock' : '🔓 Lock'}
+            {item.locked ? `🔒 ${t('panelsBEdit.unlock')}` : `🔓 ${t('panelsBEdit.lock')}`}
           </Button>
         </div>
         <Button
@@ -140,12 +146,12 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           disabled={locked || isWallMounted(item.type)}
           title={
             isWallMounted(item.type)
-              ? 'Wall-mounted — drag along the wall instead'
+              ? t('panelsBEdit.wallMountedDrag')
               : lockedTitle
           }
           onClick={() => actions.moveItem(item.id, 0, 0)}
         >
-          🎯 Centre in room
+          🎯 {t('panelsBEdit.centreInRoom')}
         </Button>
 
         <ColorSwatchPicker
@@ -162,7 +168,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           onClick={() => actions.setColor(item.id, randomHexColor())}
           className="text-xs w-full"
         >
-          🎲 Randomise colour
+          🎲 {t('panelsBEdit.randomiseColour')}
         </Button>
 
         {item.type === 'sofa' && (
@@ -177,7 +183,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
         {item.type === 'stairs' && (
           <div className="space-y-2">
             <StairHeadroomNote item={item} />
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Stairs shape">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('panelsBEdit.stairsShape')}>
               {(['straight', 'winder'] as const).map((shape) => {
                 const active = (item.stairsShape ?? 'straight') === shape;
                 return (
@@ -191,14 +197,14 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
                     title={lockedTitle}
                     onClick={() => actions.setStairsShape(item.id, shape)}
                   >
-                    {shape === 'straight' ? 'Straight' : 'Winder'}
+                    {shape === 'straight' ? t('panelsBEdit.stairsStraight') : t('panelsBEdit.stairsWinder')}
                   </Button>
                 );
               })}
             </div>
             {item.stairsShape === 'winder' && (
               <SignalRangeSlider
-                label="Up-flight lead-in (steps)"
+                label={(value) => t('panelsBEdit.leadInValue', { value })}
                 min={0}
                 max={MAX_STAIRS_LEAD_IN}
                 step={1}
@@ -214,7 +220,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
 
         {item.type === 'window' && (
           <SignalRangeSlider
-            label="Sill height"
+            label={(value) => t('panelsBEdit.sillHeightValue', { value })}
             min={MIN_SILL_HEIGHT}
             max={MAX_SILL_HEIGHT}
             step={0.05}
@@ -227,7 +233,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
 
         {item.isWiFiAccessPoint && (
           <SignalRangeSlider
-            label="Signal Range"
+            label={(value) => t('panelsBEdit.signalRangeValue', { value })}
             min={2}
             max={20}
             value={item.signalRange ?? 10}
@@ -237,7 +243,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
 
         {item.isCCTV && (
           <SignalRangeSlider
-            label="Coverage Range"
+            label={(value) => t('panelsBEdit.coverageRangeValue', { value })}
             min={2}
             max={15}
             value={item.signalRange ?? 8}
@@ -256,7 +262,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             className="w-full text-xs"
             size="sm"
           >
-            📋 Duplicate Item
+            📋 {t('panelsBEdit.duplicateItem')}
           </Button>
         </div>
       </CardContent>
@@ -276,6 +282,7 @@ function PositionInputs({ x, z, disabled, title, onChange }: PositionInputsProps
   const xId = useId();
   const zId = useId();
   const unit = useLengthUnit();
+  const t = useT();
   // While a field is being edited, show the raw draft instead of the
   // re-formatted value: feeding toFixed(2) back on every keystroke snapped
   // intermediate states like "-" or "1." away mid-typing (#122). Commit only
@@ -300,7 +307,7 @@ function PositionInputs({ x, z, disabled, title, onChange }: PositionInputsProps
     <div className={`grid grid-cols-2 gap-2${disabled ? ' opacity-50' : ''}`} title={title}>
       <div>
         <Label htmlFor={xId} className="text-xs">
-          X ({lengthUnitSymbol(unit)})
+          {t('panelsBEdit.positionX', { unit: lengthUnitSymbol(unit) })}
         </Label>
         <Input
           id={xId}
@@ -320,7 +327,7 @@ function PositionInputs({ x, z, disabled, title, onChange }: PositionInputsProps
       </div>
       <div>
         <Label htmlFor={zId} className="text-xs">
-          Z ({lengthUnitSymbol(unit)})
+          {t('panelsBEdit.positionZ', { unit: lengthUnitSymbol(unit) })}
         </Label>
         <Input
           id={zId}
@@ -364,10 +371,11 @@ function RotationInput({ value, disabled, title, onChange }: RotationInputProps)
   // 351 (#548). `sent` is the value this text gave the store, so a rotation
   // that comes from elsewhere replaces the draft instead of hiding behind it.
   const [draft, setDraft] = useState<{ text: string; sent: number } | null>(null);
+  const t = useT();
   return (
     <div title={title} className={disabled ? 'opacity-50' : undefined}>
       <Label htmlFor={id} className="text-xs">
-        Rotation (°)
+        {t('panelsBEdit.rotationDegrees')}
       </Label>
       <Input
         id={id}
@@ -386,7 +394,7 @@ function RotationInput({ value, disabled, title, onChange }: RotationInputProps)
         }}
         onBlur={() => setDraft(null)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') setDraft(null);
+          if (event.key === 'Enter' && !isComposingKey(event)) setDraft(null);
         }}
       />
     </div>
@@ -404,11 +412,12 @@ interface DimensionSliderProps {
 function DimensionSlider({ item, dimension, disabled, title, onChange }: DimensionSliderProps): JSX.Element {
   const inputId = useId();
   const unit = useLengthUnit();
+  const t = useT();
   const value = item[dimension.key];
   return (
     <div title={title} className={disabled ? 'opacity-50' : undefined}>
       <Label htmlFor={inputId} className="text-xs">
-        {dimension.label}: {formatMetres(value, 2, unit)}
+        {t(dimension.label, { value: formatMetres(value, 2, unit) })}
       </Label>
       <Input
         id={inputId}
@@ -435,10 +444,11 @@ interface SofaShapeSelectProps {
 
 function SofaShapeSelect({ value, onChange, disabled, title }: SofaShapeSelectProps): JSX.Element {
   const id = useId();
+  const t = useT();
   return (
     <div title={title}>
       <Label htmlFor={id} className="text-xs">
-        Sofa Shape
+        {t('panelsBEdit.sofaShape')}
       </Label>
       <Select
         id={id}
@@ -447,16 +457,17 @@ function SofaShapeSelect({ value, onChange, disabled, title }: SofaShapeSelectPr
         onValueChange={(next) => onChange(next as SofaShape)}
         className="w-full text-xs"
       >
-        <option value="standard">Standard Sofa</option>
-        <option value="L-shape">L-Shape Sofa</option>
-        <option value="U-shape">U-Shape Sofa</option>
+        <option value="standard">{t('panelsBEdit.sofaStandard')}</option>
+        <option value="L-shape">{t('panelsBEdit.sofaL')}</option>
+        <option value="U-shape">{t('panelsBEdit.sofaU')}</option>
       </Select>
     </div>
   );
 }
 
 interface SignalRangeSliderProps {
-  label: string;
+  /** The label for the shown value. */
+  label(value: string): string;
   min: number;
   max: number;
   step?: number;
@@ -484,7 +495,7 @@ function SignalRangeSlider({
   return (
     <div>
       <Label htmlFor={id} className="text-xs">
-        {label}: {format ? format(value) : formatMetres(value, 1, unit)}
+        {label(format ? format(value) : formatMetres(value, 1, unit))}
       </Label>
       <Input
         id={id}

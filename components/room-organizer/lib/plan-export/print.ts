@@ -12,9 +12,11 @@
  */
 
 import { CURRENCY_SYMBOL } from '../constants';
-import { formatSize, getDisplayUnit, type LengthUnit } from '../format';
+import { formatAmount, formatDate, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { escapeHtml } from '../html-escape';
-import { itemSchedule, scheduleSizeHeading, scheduleSizeText, type ScheduleRow } from './plan-geometry';
+import { getLanguage, t } from '../i18n';
+import { floorLabel, houseLabel } from '../i18n/names';
+import { itemSchedule, scheduleSizeHeading, scheduleSizeText, shownSchedule, type ScheduleRow } from './plan-geometry';
 import { openPrintPopup, printWhenLoaded } from './print-popup';
 import {
   DEFAULT_PRINT_OPTIONS,
@@ -63,7 +65,7 @@ export function buildPrintDocument(
   layout: RoomLayout,
   floor: FloorLayout,
   options: Partial<PrintOptions> & { unit?: LengthUnit } = {},
-  date: string = new Date().toLocaleDateString()
+  date: string = formatDate(new Date())
 ): string {
   const { floors, frame, contentWidthM, contentHeightM, scale } = resolvePrint(layout, floor, options);
   // The plan's lengths follow the unit shown (#725); the scale is a ratio either way.
@@ -83,20 +85,20 @@ export function buildPrintDocument(
     const drawn = printed.items.filter((item) => item.position).length;
     const omitted = source.items.filter((item) => item.position).length - drawn;
     return {
-      floorName: floors.length > 1 ? `${source.name} (${index + 1} of ${floors.length})` : source.name,
-      itemsLabel: `${drawn} item${drawn === 1 ? '' : 's'}${omitted > 0 ? ` (${omitted} outside the walls left off)` : ''}`,
+      floorName: floors.length > 1 ? t('exports.floorOfFloors', { floor: floorLabel(source), index: index + 1, count: floors.length }) : floorLabel(source),
+      itemsLabel: omitted > 0 ? t('exports.itemsDrawnOmitted', { count: drawn, omitted }) : t('exports.itemsDrawn', { count: drawn }),
       sheetWidthCss: `${(sheet.widthPx * PRINT_MM_PER_PX * shrink).toFixed(1)}mm`,
       svg: layoutToSvg(layout, printed, svgOptions),
       // What is drawn is what is listed: items left off the plan are not.
-      schedule: withSchedule ? itemSchedule(printed.items) : [],
+      schedule: withSchedule ? shownSchedule(itemSchedule(printed.items)) : [],
       unit,
     };
   });
 
   return renderPrintHtml({
-    title: floors.length > 1 ? `${layout.name} — All floors` : `${layout.name} — ${floor.name}`,
-    layoutName: layout.name,
-    dims: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${layout.width} m × ${layout.height} m`,
+    title: floors.length > 1 ? t('exports.allFloors', { house: houseLabel(layout.name) }) : `${houseLabel(layout.name)} — ${floorLabel(floor)}`,
+    layoutName: houseLabel(layout.name),
+    dims: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
     scaleLabel: printScaleLabel(scale),
     date,
     paper: scale.paper,
@@ -107,7 +109,7 @@ export function buildPrintDocument(
 
 /** Open a print-ready, true-to-scale vector plan of the given floor (or of every floor). */
 export function openPlanPrintWindow(layout: RoomLayout, floor: FloorLayout, options: Partial<PrintOptions> = {}): void {
-  const printWindow = openPrintPopup('the plan');
+  const printWindow = openPrintPopup('plan');
   if (printWindow) writePlanPrint(printWindow, layout, floor, options);
 }
 
@@ -144,6 +146,15 @@ interface PrintHtmlInput {
   sheets: readonly PrintSheet[];
 }
 
+/**
+ * The document's language outside English (#1047), so a Turkish title block
+ * set in capitals keeps its dotted İ; an English document stays as it was.
+ */
+function htmlLang(): string {
+  const lang = getLanguage();
+  return lang === 'en' ? '' : ` lang="${lang}"`;
+}
+
 function renderPrintHtml(input: PrintHtmlInput): string {
   // The svg string is emitted by layoutToSvg, which XML-escapes all
   // user-supplied text (names, colours), so it is safe to inline.
@@ -154,26 +165,26 @@ function renderPrintHtml(input: PrintHtmlInput): string {
       <table class="titleblock">
         <colgroup><col class="k" /><col /><col class="k" /><col /></colgroup>
         <tr>
-          <td class="k">Project</td><td>${escapeHtml(input.layoutName)}</td>
-          <td class="k">Floor</td><td>${escapeHtml(sheet.floorName)}</td>
+          <td class="k">${escapeHtml(t('exports.project'))}</td><td>${escapeHtml(input.layoutName)}</td>
+          <td class="k">${escapeHtml(t('exports.floor'))}</td><td>${escapeHtml(sheet.floorName)}</td>
         </tr>
         <tr>
-          <td class="k">Footprint</td><td>${escapeHtml(input.dims)} · ${escapeHtml(sheet.itemsLabel)}</td>
-          <td class="k">Scale</td><td>${escapeHtml(input.scaleLabel)}</td>
+          <td class="k">${escapeHtml(t('exports.footprint'))}</td><td>${escapeHtml(input.dims)} · ${escapeHtml(sheet.itemsLabel)}</td>
+          <td class="k">${escapeHtml(t('exports.scale'))}</td><td>${escapeHtml(input.scaleLabel)}</td>
         </tr>
         <tr>
-          <td class="k">Date</td><td>${escapeHtml(input.date)}</td>
-          <td class="k">Drawn by</td><td>House Builder</td>
+          <td class="k">${escapeHtml(t('exports.date'))}</td><td>${escapeHtml(input.date)}</td>
+          <td class="k">${escapeHtml(t('exports.drawnBy'))}</td><td>House Builder</td>
         </tr>
       </table>${renderScheduleTable(sheet.schedule, sheet.unit)}
     </section>`
     )
     .join('\n    ');
   return `<!doctype html>
-<html>
+<html${htmlLang()}>
   <head>
     <meta charset="utf-8" />
-    <title>${escapeHtml(input.title)} — Floor plan</title>
+    <title>${escapeHtml(t('exports.printTitle', { title: input.title }))}</title>
     <style>
       :root { color-scheme: light; }
       @page { size: ${input.paper} ${input.orientation}; margin: ${PAGE_MARGIN_MM}mm; }
@@ -224,7 +235,7 @@ const SCHEDULE_LEAD_ROWS = 3;
  */
 function renderScheduleTable(rows: readonly ScheduleRow[], unit: LengthUnit): string {
   if (rows.length === 0) return '';
-  const price = (value: number): string => `${CURRENCY_SYMBOL}${Math.round(value).toLocaleString('en-US')}`;
+  const price = (value: number): string => `${CURRENCY_SYMBOL}${formatAmount(value)}`;
   const count = rows.reduce((sum, row) => sum + row.count, 0);
   const total = rows.reduce((sum, row) => sum + row.totalPrice, 0);
   const lines = [
@@ -233,7 +244,7 @@ function renderScheduleTable(rows: readonly ScheduleRow[], unit: LengthUnit): st
         `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(scheduleSizeText(row, unit))}</td>` +
         `<td class="n">${row.count}</td><td class="n">${row.totalPrice > 0 ? price(row.totalPrice) : '—'}</td></tr>`
     ),
-    `<tr class="total"><td>Total</td><td></td><td class="n">${count}</td><td class="n">${price(total)}</td></tr>`,
+    `<tr class="total"><td>${escapeHtml(t('exports.scheduleTotal'))}</td><td></td><td class="n">${count}</td><td class="n">${price(total)}</td></tr>`,
   ];
   // The total belongs to the rows above it: a schedule of a few lines is one block.
   const lead = lines.length <= SCHEDULE_LEAD_ROWS + 1 ? lines.length : SCHEDULE_LEAD_ROWS;
@@ -242,9 +253,9 @@ function renderScheduleTable(rows: readonly ScheduleRow[], unit: LengthUnit): st
   return `
       <div class="schedule">
         <div class="schedule-start">
-          <p class="schedule-title">Item schedule</p>
+          <p class="schedule-title">${escapeHtml(t('exports.scheduleTitle'))}</p>
           <table class="schedule-rows">${cols}
-            <thead><tr><th>Item</th><th>${scheduleSizeHeading(unit)}</th><th class="n">Qty</th><th class="n">Price</th></tr></thead>
+            <thead><tr><th>${escapeHtml(t('exports.scheduleItem'))}</th><th>${escapeHtml(scheduleSizeHeading(unit))}</th><th class="n">${escapeHtml(t('exports.scheduleQty'))}</th><th class="n">${escapeHtml(t('exports.schedulePrice'))}</th></tr></thead>
             <tbody>${lines.slice(0, lead).join('')}</tbody>
           </table>
         </div>${

@@ -12,6 +12,7 @@ import { subscribeNotices } from '../lib/editor-notices';
 import { deleteNamedLayout, listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
 import { downloadTextFile } from '../lib/plan-export/download';
 import { listSnapshots, recordSnapshot } from '../lib/version-history';
+import { USAGE_COUNT_STORAGE_KEY, loadUsageCountChoice } from '../lib/visit-count';
 import { StoragePanel } from './storage-panel';
 import type { GameMode, RoomLayout } from '../lib/types';
 
@@ -179,6 +180,36 @@ describe('storage card (#615, #620)', () => {
     expect(remind.checked).toBe(false);
     act(() => remind.click());
     expect(readStorageCare().remindersOff).toBe(false);
+  });
+
+  it('turns the anonymous usage count off and on again for this device (#1037)', () => {
+    vi.stubEnv('NEXT_PUBLIC_GOATCOUNTER', 'housebuilder');
+    try {
+      setup();
+      const count = screen.getByRole('checkbox', { name: 'Anonymous usage count' }) as HTMLInputElement;
+      expect(screen.getByText('Counts visits and a few actions, anonymously: no cookies, no house data.')).toBeTruthy();
+      expect(count.checked).toBe(true);
+      expect(localStorage.getItem(USAGE_COUNT_STORAGE_KEY)).toBeNull();
+      act(() => count.click());
+      expect(count.checked).toBe(false);
+      expect(loadUsageCountChoice()).toBe(false);
+      expect(localStorage.getItem(USAGE_COUNT_STORAGE_KEY)).toBe('off');
+      act(() => count.click());
+      expect(count.checked).toBe(true);
+      expect(localStorage.getItem(USAGE_COUNT_STORAGE_KEY)).toBe('on');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('shows no usage count switch in a build without a counter (#1037)', () => {
+    vi.stubEnv('NEXT_PUBLIC_GOATCOUNTER', '');
+    try {
+      setup();
+      expect(screen.queryByRole('checkbox', { name: 'Anonymous usage count' })).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('shows no keep line where the browser can’t say', () => {

@@ -1,4 +1,6 @@
 import { notify } from './editor-notices';
+import { t } from './i18n';
+import { sentences as joinSentences } from './message-lists';
 import { comparablePlanImage, compactPlanImage, planStoragePersisted, storedPlanImageRef } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { askToSaveHere, BUILD_VERSION, newerSaver, savingHereChosen, stampSavedBy } from './saved-by';
@@ -59,38 +61,23 @@ export function loadLayout(): RoomLayout | null {
   }
 }
 
-function counted(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+/**
+ * `DOWNLOAD_WITHOUT_PLAN_IMAGE` in the language shown. saved-house.ts keeps
+ * the English sentence: the error screens load it before anything else.
+ */
+export function downloadWithoutPlanImageText(): string {
+  return t('storage.downloadWithoutPlanImage');
 }
 
 /** What a load that left something out says, each loss with its own cause (#553). */
 export function trimmedHouseNotice(loss: StoredEntryLoss): string {
   const sentences: string[] = [];
   const { items, walls, zones } = loss.overCap;
-  const capped = [
-    items > 0 ? counted(items, 'item') : null,
-    walls > 0 ? counted(walls, 'wall') : null,
-    zones > 0 ? counted(zones, 'zone') : null,
-  ].filter((part): part is string => part !== null);
-  if (capped.length > 0) {
-    const what = capped.length > 1 ? `${capped.slice(0, -1).join(', ')} and ${capped[capped.length - 1]}` : capped[0];
-    const one = items + walls + zones === 1;
-    sentences.push(`This house had more than the editor keeps on one floor, so ${what} ${one ? 'was' : 'were'} left out.`);
-  }
-  if (loss.porchDoors > 0) {
-    sentences.push(
-      loss.porchDoors === 1 ? 'A second porch door was left out.' : `${loss.porchDoors} extra porch doors were left out.`
-    );
-  }
-  if (loss.unusableWalls > 0) {
-    sentences.push(
-      loss.unusableWalls === 1
-        ? 'A wall with no length, or a second porch back wall, was left out.'
-        : `${loss.unusableWalls} walls with no length, or repeating the porch back wall, were left out.`
-    );
-  }
-  sentences.push('The original is kept in Manage → Saved Layouts → History.');
-  return sentences.join(' ');
+  if (items + walls + zones > 0) sentences.push(t('storage.trimmedOverCap', { items, walls, zones }));
+  if (loss.porchDoors > 0) sentences.push(t('storage.trimmedPorchDoors', { count: loss.porchDoors }));
+  if (loss.unusableWalls > 0) sentences.push(t('storage.trimmedWalls', { count: loss.unusableWalls }));
+  sentences.push(t('storage.trimmedOriginalKept'));
+  return joinSentences(sentences);
 }
 
 /**
@@ -362,9 +349,7 @@ export function saveLayout(layout: RoomLayout, storage?: VersionHistoryStore, ve
     }
     for (const label of evicted) {
       notify(
-        label
-          ? `A kept version, “${label}”, was removed so your house could be saved.`
-          : 'Unreadable kept versions were removed so your house could be saved.',
+        label ? t('storage.keptVersionEvicted', { label }) : t('storage.keptVersionsUnreadableEvicted'),
         'info'
       );
     }

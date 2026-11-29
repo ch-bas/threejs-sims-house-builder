@@ -30,7 +30,7 @@ link.
   roof with dormers.
 - **Walls and openings**: exterior and drawn interior walls, doors and windows
   that cut through them, per-wall paint and procedural floor and wall patterns.
-- **78 furniture items** in 12 categories, ready-made and your own furniture
+- **158 furniture items** in 12 categories, ready-made and your own furniture
   sets, themes, room templates and a budget you can make strict.
 - **Editing in 3D and on the 2D plan**: drag with snapping, multi-select,
   groups, align and distribute, copy and paste, locks, and undo/redo for
@@ -124,6 +124,24 @@ Moved to [docs/architecture.md](docs/architecture.md).
 ## Design notes
 
 Moved to [docs/design-notes.md](docs/design-notes.md).
+
+## Privacy
+
+The live site counts visits anonymously with [GoatCounter](https://www.goatcounter.com/),
+sent by the app itself: no third-party script, no cookies set or sent, and
+nothing stored to recognise you.
+
+- **Counted:** one page view per visit, as `/` or, for a share link, `/tour`;
+  the referring site (its domain only, never the page); the screen width; and a few
+  actions at most once per visit each: EXPLORE started, a photo taken, AR
+  opened or a USDZ saved, a backup saved, a share link made, a template
+  loaded.
+- **Never counted:** your house, its name or contents, the page address or the
+  share link itself (a share link carries the whole house), local development,
+  automated browsers, browsers that send Do Not Track or Global Privacy
+  Control, and anything while offline (nothing is queued or retried).
+- **To turn it off:** untick **Anonymous usage count** in Storage & backup. The
+  choice is kept on this device and stops the count at once.
 
 ## License
 

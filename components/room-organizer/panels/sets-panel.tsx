@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRoomEditor } from '../contexts';
+import { useLanguage, useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import {
   countUnreadableCustomSets,
@@ -13,12 +14,14 @@ import {
   type CustomFurnitureSet,
 } from '../lib/custom-sets';
 import { FURNITURE_SETS, buildFurnitureSet, type FurnitureSet } from '../lib/furniture-sets';
+import { setDescription, setLabel } from '../lib/i18n/names';
 
 export interface SetsPanelProps {
   onAddSet(set: FurnitureSet): void;
 }
 
 export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
+  const t = useT();
   const { layout } = useRoomEditor();
 
   // Custom sets (#302) live in localStorage; the viewport chip saves them
@@ -35,10 +38,12 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
     []
   );
 
-  // Custom sets place through the same `FurnitureSet` shape as the built-ins.
+  // Custom sets place through the same `FurnitureSet` shape as the built-ins;
+  // their description ("4 items · saved set") is text in the language shown.
+  const language = useLanguage();
   const customTiles = useMemo(
-    () => customSets.map((custom) => ({ custom, set: customSetToFurnitureSet(custom) })),
-    [customSets]
+    () => (language ? customSets.map((custom) => ({ custom, set: customSetToFurnitureSet(custom) })) : []),
+    [customSets, language]
   );
   const sets = useMemo<readonly FurnitureSet[]>(
     () => [...FURNITURE_SETS, ...customTiles.map((tile) => tile.set)],
@@ -70,23 +75,23 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
           type="button"
           disabled={!fits}
           onClick={() => fits && onAddSet(set)}
-          title={fits ? undefined : 'The room is too small for this set'}
+          title={fits ? undefined : t('panelsBHouse.setTooSmall')}
           className="w-full text-left p-2 rounded border hover:bg-accent transition-colors text-xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
         >
           <div className="flex items-center gap-2 font-medium">
             <span>{set.icon}</span>
-            {set.label}
+            {setLabel(set)}
           </div>
           <div className="text-muted-foreground mt-0.5">
-            {fits ? set.description : 'Room too small'}
+            {fits ? setDescription(set) : t('panelsBHouse.roomTooSmall')}
           </div>
         </button>
         {onDelete && (
           <button
             type="button"
             onClick={onDelete}
-            aria-label={`Delete set "${set.label}"`}
-            title="Delete this saved set"
+            aria-label={t('panelsBHouse.deleteSetNamed', { name: setLabel(set) })}
+            title={t('panelsBHouse.deleteSetHint')}
             className="absolute top-1 right-1 h-5 w-5 rounded text-xs text-muted-foreground hover:text-destructive hover:bg-accent"
           >
             ×
@@ -99,7 +104,7 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">📦 Furniture Sets</CardTitle>
+        <CardTitle className="text-base">{t('panelsBHouse.setsTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2">
@@ -107,14 +112,14 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
         </div>
         {customTiles.length > 0 && (
           <>
-            <div className="text-xs font-medium text-muted-foreground mt-3 mb-1">Your sets</div>
+            <div className="text-xs font-medium text-muted-foreground mt-3 mb-1">{t('panelsBHouse.yourSets')}</div>
             <div className="grid grid-cols-1 gap-2">
               {customTiles.map(({ custom, set }) =>
                 renderTile(set, () => {
                   void askConfirm({
-                    title: `Delete set “${custom.name}”?`,
-                    body: 'Saved sets are kept in this browser only, so this can’t be undone.',
-                    confirmLabel: 'Delete',
+                    title: t('panelsBHouse.deleteSetTitle', { name: custom.name }),
+                    body: t('panelsBHouse.deleteSetBody'),
+                    confirmLabel: t('panelsBHouse.delete'),
                     danger: true,
                   }).then((ok) => {
                     if (ok) deleteCustomSet(custom.id);
@@ -126,13 +131,10 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
         )}
         {unreadableSets > 0 && (
           <p role="status" className="text-[11px] text-muted-foreground mt-2">
-            {unreadableSets} saved set{unreadableSets === 1 ? '' : 's'} couldn’t be read —
-            kept in storage, not deleted.
+            {t('panelsBHouse.unreadableSets', { count: unreadableSets })}
           </p>
         )}
-        <p className="text-[11px] text-muted-foreground mt-2">
-          Select two or more items and use “Save as set” on the selection chip to add your own.
-        </p>
+        <p className="text-[11px] text-muted-foreground mt-2">{t('panelsBHouse.setsHelp')}</p>
       </CardContent>
     </Card>
   );

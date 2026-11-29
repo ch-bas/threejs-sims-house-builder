@@ -5,21 +5,25 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
+import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
-import { HARD_BUDGET_SELL_BACK_NOTE, budgetOf, isHardBudgetOn } from '../lib/budget';
+import { budgetOf, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { type AutoOrganizeStrategy } from '../lib/geometry';
+import { t as translate } from '../lib/i18n';
+import { floorLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { buildingExportFileName, downloadTextFile, planExportFileName } from '../lib/plan-export/download';
 import { printInPopup } from '../lib/plan-export/print-popup';
 import { storeyHeight } from '../lib/storeys';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { runSurprise } from '../lib/surprise';
+import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { PrintPlanControl } from './print-options';
 import type { FurnitureItem } from '../lib/types';
@@ -46,16 +50,18 @@ function downloadPlanFile(make: () => Promise<PlanFile>): void {
     ({ name, mime, text }) => downloadTextFile(name, mime, text),
     (error: unknown) => {
       console.error('Plan export failed', error);
-      notify('Couldn’t export the plan. Check your connection and try again.', 'error');
+      notify(translate('aTools.exportFailed'), 'error');
     }
   );
 }
 
 export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
+  const t = useT();
   const { layout, activeFloor, activeFloorIndex, actions, isReady, playCue, history } = useRoomEditor();
   const { selectOnly, setSelectedItemId, setExtraSelectedIds } = useSelection();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [importStatus, setImportStatus] = useState<string | null>(null);
+  // The imported file's name: the status line is worded at render, in the language shown.
+  const [importedFile, setImportedFile] = useState<string | null>(null);
   // AR (#937): Quick Look where Safari offers it, a USDZ file elsewhere.
   const usdz = useUsdzExport(layout);
 
@@ -66,11 +72,12 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   const allLocked = hasItems && activeFloor.items.every((item) => item.locked === true);
   const multiStorey = layout.floors.length > 1;
   // DXF is CAD: metres whatever the editor shows, and it says so (#725).
-  const dxfUnitNote = useLengthUnit() === 'imperial' ? ', in metres: CAD files stay metric' : ', in metres';
+  const imperial = useLengthUnit() === 'imperial';
   // EXPLORE never edits the house (#643): the edits here are off, the
   // exports stay.
   const exploring = useExploring();
-  const editHint = exploring ? NOT_WHILE_EXPLORING : undefined;
+  const exploreHint = useNotWhileExploring();
+  const editHint = exploring ? exploreHint : undefined;
 
   // Doors/windows/cameras must stay on their walls and outdoor items must stay
   // outside the building — organizing them into the room grid tears openings
@@ -99,20 +106,20 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
     event.target.value = '';
     if (!file) return;
     void props.onImport(file).then((imported) => {
-      if (imported) setImportStatus(`Imported “${file.name}”. Undo brings back the house it replaced.`);
+      if (imported) setImportedFile(file.name);
     });
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">⚙️ Layout actions</CardTitle>
+        <CardTitle className="text-base">{t('aTools.layoutActions')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Section title="Arrange">
+        <Section title={t('aTools.arrange')}>
           <div className="grid grid-cols-3 gap-1">
             <Button onClick={() => organize('shelf')} disabled={!hasItems || exploring} title={editHint} size="sm" className="text-xs">
-              🎯 Pack
+              {t('aTools.pack')}
             </Button>
             <Button
               onClick={() => organize('by-category')}
@@ -122,7 +129,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
             >
-              🏷 By cat
+              {t('aTools.byCategory')}
             </Button>
             <Button
               onClick={() => organize('by-size')}
@@ -132,7 +139,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
             >
-              📏 By size
+              {t('aTools.bySize')}
             </Button>
           </div>
           <Button
@@ -161,11 +168,11 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             disabled={exploring}
             title={editHint}
           >
-            🎁 Surprise me
+            {t('aTools.surprise')}
           </Button>
         </Section>
 
-        <Section title="Floor">
+        <Section title={t('aTools.floor')}>
           <div className="grid grid-cols-2 gap-2">
             <Button
               onClick={() => actions.setLockAll(!allLocked)}
@@ -175,16 +182,16 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
             >
-              {allLocked ? '🔓 Unlock all' : '🔒 Lock all'}
+              {allLocked ? t('aTools.unlockAll') : t('aTools.lockAll')}
             </Button>
             <Button
               onClick={() => {
                 // Same rule as Surprise: never wipe placed furniture without
                 // asking (#105, #223).
                 void askConfirm({
-                  title: 'Remove every item from this floor?',
-                  body: `Undo brings them back.${isHardBudgetOn(layout) ? HARD_BUDGET_SELL_BACK_NOTE : ''}`,
-                  confirmLabel: 'Clear floor',
+                  title: t('aTools.clearFloorQuestion'),
+                  body: t('aTools.undoBringsThemBack', { note: isHardBudgetOn(layout) ? hardBudgetSellBackNote() : '' }),
+                  confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {
                   if (!ok) return;
@@ -198,7 +205,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   const cleared = layoutStore.getState();
                   const gone = removedNames(floor?.items ?? [], cleared.layout.floors[cleared.activeFloorIndex]?.items ?? []);
                   if (gone.length > 0) {
-                    notifyWithUndo(removedMessage(gone, floor?.name), { current: () => layoutStore.getState().layout, undo: history.undo });
+                    notifyWithUndo(removedMessage(gone, floor ? floorLabel(floor) : undefined), { current: () => layoutStore.getState().layout, undo: history.undo });
                   }
                   playCue('remove');
                   selectOnly(null);
@@ -210,15 +217,15 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
             >
-              🗑 Clear floor
+              {t('aTools.clearFloor')}
             </Button>
           </div>
           <Button
             onClick={() => {
               void askConfirm({
-                title: 'Remove every interior wall on this floor?',
-                body: 'Undo brings them back.',
-                confirmLabel: 'Clear walls',
+                title: t('aTools.clearWallsQuestion'),
+                body: t('aTools.undoBringsThemBack', { note: '' }),
+                confirmLabel: t('aTools.clearWallsConfirm'),
                 danger: true,
               }).then((ok) => {
                 if (ok) actions.clearInteriorWalls();
@@ -230,11 +237,11 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             disabled={!hasInteriorWalls || exploring}
             title={editHint}
           >
-            🧹 Clear interior walls
+            {t('aTools.clearInteriorWalls')}
           </Button>
         </Section>
 
-        <Section title="Export / share">
+        <Section title={t('aTools.exportShare')}>
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={() => downloadLayoutAsJson(layout)} variant="outline" size="sm" className="text-xs">
               💾 JSON
@@ -247,7 +254,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={exploring}
               title={editHint}
             >
-              📂 Import
+              {t('aTools.importFile')}
             </Button>
             {/* The inventory lists every floor's items, so it is gated on
                 the building having any, not just this floor (#430). */}
@@ -257,7 +264,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
               disabled={!buildingHasItems}
-              title="One row per item: size, price, position, rotation, zone"
+              title={t('aTools.csvHint')}
             >
               📊 CSV
             </Button>
@@ -267,9 +274,9 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
               disabled={!buildingHasItems}
-              title="Items grouped per floor with quantity and total"
+              title={t('aTools.scheduleHint')}
             >
-              🧾 Schedule
+              {t('aTools.schedule')}
             </Button>
             <Button
               onClick={props.onExportGlb}
@@ -277,7 +284,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
               disabled={!isReady}
-              title="The whole building: every floor, the roof, all walls"
+              title={t('aTools.glbHint')}
             >
               🧊 GLB
             </Button>
@@ -287,7 +294,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 floor's items under the plan (#424). */}
             <Button
               onClick={() =>
-                printInPopup('the blueprint', async () => {
+                printInPopup('blueprint', async () => {
                   const { writeBlueprint } = await import('../lib/blueprint');
                   return (popup) => writeBlueprint(popup, layout, activeFloor);
                 })
@@ -296,7 +303,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
             >
-              🖨 Print
+              {t('aTools.print')}
             </Button>
             <Button
               onClick={() =>
@@ -312,7 +319,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               variant="outline"
               size="sm"
               className="text-xs"
-              title={multiStorey ? 'This floor, with its item schedule' : 'The plan, with its item schedule'}
+              title={multiStorey ? t('aTools.svgFloorHint') : t('aTools.svgPlanHint')}
             >
               🖼 SVG
             </Button>
@@ -327,7 +334,11 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               variant="outline"
               size="sm"
               className="text-xs"
-              title={`${multiStorey ? 'This floor' : 'The plan'}${dxfUnitNote}`}
+              title={
+                multiStorey
+                  ? t(imperial ? 'aTools.dxfFloorHintImperial' : 'aTools.dxfFloorHint')
+                  : t(imperial ? 'aTools.dxfPlanHintImperial' : 'aTools.dxfPlanHint')
+              }
             >
               📐 DXF
             </Button>
@@ -349,9 +360,9 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   variant="outline"
                   size="sm"
                   className="text-xs"
-                  title="Every floor on one sheet, stacked, each with its item schedule"
+                  title={t('aTools.svgAllHint')}
                 >
-                  🖼 SVG · all floors
+                  {t('aTools.svgAll')}
                 </Button>
                 <Button
                   onClick={() =>
@@ -364,9 +375,9 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   variant="outline"
                   size="sm"
                   className="text-xs"
-                  title={`Every floor side by side${dxfUnitNote}`}
+                  title={t(imperial ? 'aTools.dxfAllHintImperial' : 'aTools.dxfAllHint')}
                 >
-                  📐 DXF · all floors
+                  {t('aTools.dxfAll')}
                 </Button>
               </>
             )}
@@ -378,13 +389,15 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 rel="ar"
                 href={usdz.state.url}
                 download={usdz.state.fileName}
+                // Counted only (#1037): Quick Look opens from the tap itself.
+                onClick={() => countEvent('ar-view')}
                 // Only iPhone and iPad show it: as tall as the drawer's touch buttons (44px).
                 className={buttonVariants({ variant: 'outline', size: null, className: 'col-span-2 h-11 gap-2 px-3 text-xs' })}
               >
                 {/* Quick Look needs an <img> first child; a static export has no image optimiser. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={usdz.state.image} alt="" width={14} height={14} />
-                Open in AR
+                {t('aTools.openInAr')}
               </a>
             ) : (
               <Button
@@ -396,20 +409,20 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 // A second tap while it builds is ignored (the hook's guard): disabling would drop focus.
                 disabled={!isReady}
                 aria-busy={usdz.state.kind === 'building'}
-                title="The whole building at table size (1:50), for AR"
+                title={t('aTools.usdzHint')}
               >
-                {usdz.state.kind === 'building' ? 'Preparing…' : usdz.arView ? '📱 View in AR' : '📦 Download USDZ'}
+                {usdz.state.kind === 'building' ? t('aTools.preparing') : usdz.arView ? t('aTools.viewInAr') : t('aTools.downloadUsdz')}
               </Button>
             )}
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
             <PrintPlanControl />
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">
-              🔗 Link
+              {t('aTools.link')}
             </Button>
           </div>
-          {importStatus && (
+          {importedFile !== null && (
             <p role="status" className="text-xs text-muted-foreground">
-              {importStatus}
+              {t('aTools.imported', { file: importedFile })}
             </p>
           )}
         </Section>

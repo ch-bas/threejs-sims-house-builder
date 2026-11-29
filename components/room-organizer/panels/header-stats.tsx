@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useLayout } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent } from '../lib/budget';
 import { formatAge, formatMoney, formatSizeCompact } from '../lib/format';
 import { HEADER_HIDDEN_QUERY } from '../lib/overlay-queue';
@@ -11,6 +12,7 @@ import { chooseSaveHere } from '../lib/saved-by';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import { OverlayStackPortal } from './overlay-stack';
+import type { MessageId } from '../lib/i18n';
 import type { SaveFailureReason } from '../lib/persistence';
 
 export interface HeaderStatsProps {
@@ -66,6 +68,9 @@ export function HeaderStats({
   onShare,
 }: HeaderStatsProps): JSX.Element {
   // `layout` from the store selector — re-renders only on layout changes.
+  const t = useT();
+  // A language change starts the fit again: the words have new widths.
+  const language = useLanguage();
   const layout = useLayout();
   const unit = useLengthUnit();
   const budget = budgetOf(layout);
@@ -87,7 +92,7 @@ export function HeaderStats({
   // words growing ("Saved 12 min ago") step on through the ResizeObserver.
   const rowRef = useRef<HTMLDivElement>(null);
   const [resizes, setResizes] = useState(0);
-  const fitKey = [allItems.length, layout.floors.length, room, costText, layout.name, saveError, remoteChange, resizes].join('|');
+  const fitKey = [allItems.length, layout.floors.length, room, costText, layout.name, saveError, remoteChange, resizes, language].join('|');
   // The level holds for the key it was found under; a new key starts at 0.
   // State changes only when a step is taken, so a row that fits renders once.
   const [fit, setFit] = useState({ key: fitKey, level: 0 });
@@ -125,12 +130,12 @@ export function HeaderStats({
 
   return (
     <div ref={rowRef} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-      <Chip icon="box" label="Items" value={allItems.length.toString()} caption={captions} />
-      <Chip icon="stairs" label="Floors" value={layout.floors.length.toString()} caption={captions} />
-      <Chip icon="ruler" label="Room" value={room} caption={captions} />
+      <Chip icon="box" label={t('aHeader.items')} value={allItems.length.toString()} caption={captions} />
+      <Chip icon="stairs" label={t('aHeader.floors')} value={layout.floors.length.toString()} caption={captions} />
+      <Chip icon="ruler" label={t('aHeader.room')} value={room} caption={captions} />
       <Chip
         icon="coin"
-        label="Cost"
+        label={t('aHeader.cost')}
         value={costText}
         intent={overBudget ? 'danger' : ratio > 0.85 ? 'warning' : 'normal'}
         caption={captions}
@@ -146,8 +151,8 @@ export function HeaderStats({
           type="button"
           className="pc-tile pc-share-button"
           // Icon only: the stats must stay one row at 1440 px.
-          aria-label="Share a link to this house"
-          title="Share a link to this house: it opens as a tour"
+          aria-label={t('aHeader.shareLink')}
+          title={t('aHeader.shareLinkHint')}
           onClick={onShare}
           // A held Enter shares once, not once per repeat.
           onKeyDown={(event) => {
@@ -216,6 +221,7 @@ function RemoteChangeNotice({
   onAdopt?: (() => void) | undefined;
   onDismiss?: (() => void) | undefined;
 }): JSX.Element {
+  const t = useT();
   const buttonStyle: React.CSSProperties = {
     border: '1px solid var(--pc-warn-amber)',
     borderRadius: 999,
@@ -246,16 +252,16 @@ function RemoteChangeNotice({
         fontWeight: 600,
       }}
     >
-      <span>Changed in another tab</span>
+      <span>{t('aHeader.changedElsewhere')}</span>
       <button
         type="button"
         style={buttonStyle}
         onClick={onAdopt}
-        title="Load the other tab's version (Ctrl+Z undoes it)"
+        title={t('aHeader.loadOtherHint')}
       >
-        Load
+        {t('aHeader.load')}
       </button>
-      <button type="button" style={buttonStyle} onClick={onDismiss} title="Keep this tab's version" aria-label="Dismiss">
+      <button type="button" style={buttonStyle} onClick={onDismiss} title={t('aHeader.keepThisHint')} aria-label={t('aHeader.dismiss')}>
         ✕
       </button>
     </div>
@@ -274,29 +280,15 @@ interface SaveIndicatorProps {
  * What a failed save tells the user (#472): a full quota can be fixed by
  * freeing space, blocked storage can't — only an export keeps the work.
  */
-const SAVE_FAILURE_COPY: Record<SaveFailureReason, { label: string; detail: string }> = {
-  quota: {
-    label: 'Storage full — changes not saved',
-    detail:
-      'Browser storage is full. Remove the floor-plan image, delete saved layouts, or delete recovered copies in Manage → Saved Layouts → History — or keep your work with Manage → Export / share → JSON.',
-  },
-  blocked: {
-    label: 'Saving is blocked in this browser — export a JSON to keep your work',
-    detail:
-      'This browser blocks site storage (private mode, blocked cookies or a privacy setting), so nothing can be saved here. Manage → Export / share → JSON downloads your house.',
-  },
-  unknown: {
-    label: 'Save failed — export a JSON to keep your work',
-    detail: 'The browser refused to save the house. Manage → Export / share → JSON keeps your work.',
-  },
-  newer: {
-    label: 'Not saved — a newer version saved this house',
-    detail:
-      'A newer version of the editor last saved this house. Saving here can drop details only that version knows, so this one waits for you: Save here anyway keeps saving in this version, and Manage → Export / share → JSON keeps what is on screen either way.',
-  },
+const SAVE_FAILURE_COPY: Record<SaveFailureReason, { label: MessageId; detail: MessageId }> = {
+  quota: { label: 'aHeader.quotaLabel', detail: 'aHeader.quotaDetail' },
+  blocked: { label: 'aHeader.blockedLabel', detail: 'aHeader.blockedDetail' },
+  unknown: { label: 'aHeader.unknownLabel', detail: 'aHeader.unknownDetail' },
+  newer: { label: 'aHeader.newerLabel', detail: 'aHeader.newerDetail' },
 };
 
 function SaveIndicator({ lastSavedAt, saving, saveError, showLabel = true }: SaveIndicatorProps): JSX.Element {
+  const t = useT();
   const [, force] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => force((n) => n + 1), 10_000);
@@ -305,11 +297,12 @@ function SaveIndicator({ lastSavedAt, saving, saveError, showLabel = true }: Sav
 
   // A failed save takes precedence — never claim "Saved" for a layout that
   // didn't actually persist.
-  const failure = saveError ? SAVE_FAILURE_COPY[saveError] : null;
-  let label = 'Auto-save on';
+  const copy = saveError ? SAVE_FAILURE_COPY[saveError] : null;
+  const failure = copy ? { label: t(copy.label), detail: t(copy.detail) } : null;
+  let label = t('aHeader.autoSaveOn');
   if (failure) label = failure.label;
-  else if (saving) label = 'Saving…';
-  else if (lastSavedAt) label = `Saved ${formatAge(Date.now() - lastSavedAt, { seconds: true })}`;
+  else if (saving) label = t('aHeader.saving');
+  else if (lastSavedAt) label = t('aHeader.savedAgo', { age: formatAge(Date.now() - lastSavedAt, { seconds: true }) });
 
   // Touch screens can't show the `title` tooltip: the advice opens in place.
   const [adviceOpen, setAdviceOpen] = useState(false);
@@ -355,7 +348,7 @@ function SaveIndicator({ lastSavedAt, saving, saveError, showLabel = true }: Sav
           aria-expanded={adviceOpen}
           onClick={() => setAdviceOpen((open) => !open)}
         >
-          {adviceOpen ? 'Hide' : 'What to do'}
+          {adviceOpen ? t('aHeader.hide') : t('aHeader.whatToDo')}
         </button>
       )}
       {saveError === 'newer' && (
@@ -375,7 +368,7 @@ function SaveIndicator({ lastSavedAt, saving, saveError, showLabel = true }: Sav
             whiteSpace: 'nowrap',
           }}
         >
-          Save here anyway
+          {t('aHeader.saveHereAnyway')}
         </button>
       )}
       {failure && adviceOpen && <p className="pc-save-advice">{failure.detail}</p>}
@@ -393,6 +386,7 @@ interface ChipProps {
 }
 
 function Chip({ icon, label, value, intent = 'normal', caption = true }: ChipProps): JSX.Element {
+  const t = useT();
   const intentStyles: Record<NonNullable<ChipProps['intent']>, React.CSSProperties> = {
     normal: {
       background: 'rgba(255,255,255,0.10)',
@@ -441,7 +435,7 @@ function Chip({ icon, label, value, intent = 'normal', caption = true }: ChipPro
           fontSize: 10,
         }}
       >
-        {label}:
+        {t('common.labelled', { label })}
       </span>
       <span style={{ fontWeight: 700 }}>{value}</span>
     </div>

@@ -1,9 +1,10 @@
 import { budgetOf, budgetRemaining, budgetSpent, isHardBudgetOn } from './budget';
 import { DEFAULT_ROOF } from './constants';
 import { formatMoney } from './format';
+import { ENGLISH, t } from './i18n';
 import { INITIAL_GROUND_FLOOR } from './initial-layout';
 import { householdLacks } from './npc-needs';
-import { furnishedRooms, ROOM_CHECKS, ROOM_TYPE_LABELS, type KnownCollisions, type RoomType } from './room-score';
+import { furnishedRooms, ROOM_CHECKS, type KnownCollisions, type RoomType } from './room-score';
 import type { FloorLayout, LayoutChallenge, RoomLayout } from './types';
 
 /*
@@ -18,8 +19,13 @@ import type { FloorLayout, LayoutChallenge, RoomLayout } from './types';
  * room counts once a zone is drawn round it (`ZONE_HINT`).
  */
 
-/** What the player must know for the room goals to count (#909). */
-export const ZONE_HINT = 'Draw a zone round each room to score it.';
+/** What the player must know for the room goals to count (#909), in the language shown. */
+export function zoneHint(): string {
+  return t('game.zoneHint');
+}
+
+/** `zoneHint()` in English. Kept for callers not yet translated: shown text calls `zoneHint()`. */
+export const ZONE_HINT: string = ENGLISH.game.zoneHint;
 
 /** One thing a brief asks for, as data, so a goal's label and its check can't drift apart. */
 export type ChallengeGoal =
@@ -51,13 +57,29 @@ export interface Challenge {
   readonly goals: readonly ChallengeGoal[];
   /** The badge its completion earns in the achievements (#909): an icon no other achievement uses. */
   readonly badge: string;
+  /** The brief's name as saved with its house (English, like every saved name). */
+  readonly savedName: string;
+}
+
+type ChallengeKey = 'Starter' | 'Shoestring' | 'Family' | 'ShowHome' | 'NightShift' | 'LivedIn';
+
+/** A brief whose name and line are said in the language shown, read when shown. */
+function brief(key: ChallengeKey, fields: Omit<Challenge, 'name' | 'brief' | 'savedName'>): Challenge {
+  return {
+    ...fields,
+    get name() {
+      return t(`game.ch${key}Name`);
+    },
+    get brief() {
+      return t(`game.ch${key}Brief`);
+    },
+    savedName: ENGLISH.game[`ch${key}Name`],
+  };
 }
 
 export const CHALLENGES: readonly Challenge[] = [
-  {
+  brief('Starter', {
     id: 'starter-home',
-    name: 'Starter home',
-    brief: 'A first place of your own on a small lot.',
     width: 9,
     depth: 7,
     floors: 1,
@@ -68,11 +90,9 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'room', type: 'kitchen', count: 1, minStars: 3 },
       { kind: 'room', type: 'bathroom', count: 1, minStars: 3 },
     ],
-  },
-  {
+  }),
+  brief('Shoestring', {
     id: 'shoestring-studio',
-    name: 'Shoestring studio',
-    brief: 'Somewhere to sleep and cook, for very little.',
     width: 6,
     depth: 5,
     floors: 1,
@@ -83,11 +103,9 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'room', type: 'kitchen', count: 1, minStars: 1 },
       { kind: 'spend-under', amount: 3_000 },
     ],
-  },
-  {
+  }),
+  brief('Family', {
     id: 'family-of-four',
-    name: 'Family of four',
-    brief: 'Two bedrooms, room to cook and wash, over two storeys.',
     width: 10,
     depth: 8,
     floors: 1,
@@ -99,11 +117,9 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'room', type: 'bathroom', count: 1, minStars: 3 },
       { kind: 'floors', count: 2 },
     ],
-  },
-  {
+  }),
+  brief('ShowHome', {
     id: 'show-home',
-    name: 'Show home',
-    brief: 'One perfect room to sell the rest.',
     width: 8,
     depth: 8,
     floors: 1,
@@ -113,11 +129,9 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'five-star' },
       { kind: 'room', type: 'living', count: 1, minStars: 4 },
     ],
-  },
-  {
+  }),
+  brief('NightShift', {
     id: 'night-shift',
-    name: 'Night shift',
-    brief: 'A home that works after dark.',
     width: 9,
     depth: 8,
     floors: 1,
@@ -127,11 +141,9 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'lit-rooms', rooms: 3 },
       { kind: 'room', type: 'study', count: 1, minStars: 3 },
     ],
-  },
-  {
+  }),
+  brief('LivedIn', {
     id: 'lived-in',
-    name: 'Lived-in',
-    brief: 'Two storeys where nobody goes without, upstairs or down.',
     width: 8,
     depth: 7,
     floors: 1,
@@ -142,7 +154,7 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'needs-met' },
       { kind: 'room', type: 'bedroom', count: 2, minStars: 3 },
     ],
-  },
+  }),
 ];
 
 /** The brief with this id, or undefined (an id from a newer version, a typo in a file). */
@@ -158,21 +170,18 @@ export function challengeAchievementId(id: string): string {
 /** What the checklist says a goal asks for. */
 export function goalLabel(goal: ChallengeGoal): string {
   switch (goal.kind) {
-    case 'room': {
-      const room = ROOM_TYPE_LABELS[goal.type].toLowerCase();
-      const rooms = goal.count === 1 ? `A ${room}` : `${goal.count} ${room}s`;
-      return `${rooms} at ${goal.minStars}★ or more`;
-    }
+    case 'room':
+      return t('game.goalRoom', { room: goal.type, count: goal.count, stars: goal.minStars });
     case 'five-star':
-      return `A room with all ${ROOM_CHECKS.length} stars`;
+      return t('game.goalFiveStar', { count: ROOM_CHECKS.length });
     case 'spend-under':
-      return `Spend under ${formatMoney(goal.amount)}`;
+      return t('game.goalSpendUnder', { amount: formatMoney(goal.amount) });
     case 'floors':
-      return `${goal.count} storeys`;
+      return t('game.goalFloors', { count: goal.count });
     case 'lit-rooms':
-      return `${goal.rooms} rooms, every one with a lamp`;
+      return t('game.goalLitRooms', { count: goal.rooms });
     case 'needs-met':
-      return 'Every need met on every storey';
+      return t('game.goalNeedsMet');
     default:
       return assertNever(goal);
   }
@@ -214,11 +223,11 @@ export function goalMet(goal: ChallengeGoal, layout: RoomLayout, known?: KnownCo
  * the budget back on afterwards must not make it count.
  */
 export function briefTermsBroken(layout: RoomLayout, challenge: Challenge): string | null {
-  if (!isHardBudgetOn(layout)) return 'the hard budget is off';
-  if (budgetOf(layout) > challenge.funds) return `funds raised over ${formatMoney(challenge.funds)}`;
+  if (!isHardBudgetOn(layout)) return t('game.termsBudgetOff');
+  if (budgetOf(layout) > challenge.funds) return t('game.termsFundsRaised', { amount: formatMoney(challenge.funds) });
   const remaining = budgetRemaining(layout) ?? 0;
-  if (remaining < 0) return `spent ${formatMoney(-remaining)} over the funds`;
-  if (layout.width !== challenge.width || layout.height !== challenge.depth) return 'the lot was resized';
+  if (remaining < 0) return t('game.termsOverspent', { amount: formatMoney(-remaining) });
+  if (layout.width !== challenge.width || layout.height !== challenge.depth) return t('game.termsLotResized');
   return null;
 }
 
@@ -252,7 +261,7 @@ export function challengeLayout(challenge: Challenge, startedAt: number): RoomLa
       : { id: `floor-${index + 1}`, name: `Floor ${index + 1}`, floorColor: INITIAL_GROUND_FLOOR.floorColor, items: [] }
   );
   return {
-    name: challenge.name,
+    name: challenge.savedName,
     width: challenge.width,
     height: challenge.depth,
     floors,

@@ -1,8 +1,13 @@
-import { rotatedHalfExtents } from './footprint';
+import { rotatedHalfExtents, type FootprintBuilding } from './footprint';
 import { isLowProfile } from './geometry';
-import { isWallHung } from './mount-band';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
+import { listAnd } from './message-lists';
+import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { isWallMounted } from './opening-snap';
-import { doorSwings, itemWorldCorners, type DoorSwing, type PlacedItem, type PlanPoint } from './plan-export/plan-geometry';
+import { DOOR_FRAME, doorStyle } from './opening-style';
+import { barnLeafFace, BARN_LEAF, BARN_STANDOFF, barnLeafTop, openingOutsideSide } from './opening-walls';
+import { doorSwings, itemWorldCorners, openingAxes, type DoorSwing, type PlacedItem, type PlanPoint } from './plan-export/plan-geometry';
 import type { FurnitureItem } from './types';
 
 /**
@@ -35,8 +40,100 @@ function swingsOf(door: FurnitureItem): DoorSwing[] {
   return doorSwings(door as PlacedItem);
 }
 
-/** The items whose footprint stands in `door`'s swing, in `items` order. */
-export function doorSwingBlockedBy(door: FurnitureItem, items: readonly FurnitureItem[]): FurnitureItem[] {
+/**
+ * The ground a door's leaf passes over without swinging on a hinge (#1034):
+ * a barn door's leaf sliding along its wall's face (hung decor there is in
+ * the way too, below the leaf's top), a bi-fold folding out from its jambs,
+ * a garage door tilting up and in overhead (only what stands taller than the
+ * panel's edge as it passes counts). Each is a convex quad in world metres.
+ */
+export interface DoorSweep {
+  outline: PlanPoint[];
+  /** Hung decor whose band starts below this height is in a barn door's path. */
+  decorBelow?: number;
+  /** A garage door's panel: it turns about its head, `head` up, along `into` from `origin`, `reach` long. */
+  overhead?: { origin: PlanPoint; into: PlanPoint; head: number; reach: number };
+}
+
+/** A handle or pull stands this far proud of a sliding leaf. */
+const SWEEP_HANDLE = 0.03;
+
+/**
+ * The sweeps of a door that opens without a hinged swing: none for anything
+ * else. With the `building`, a barn door slides along the inside of an
+ * outer wall (`openingOutsideSide`); without it, along its local +Z face.
+ */
+export function doorSweeps(door: FurnitureItem, building?: FootprintBuilding): DoorSweep[] {
+  if (door.type !== 'door' || !door.position) return [];
+  const style = doorStyle(door);
+  if (style !== 'barn' && style !== 'bifold' && style !== 'garage') return [];
+  const placed = door as PlacedItem;
+  const { along, into } = openingAxes(placed);
+  const at = (a: number, i: number): PlanPoint => ({
+    x: placed.position.x + along.x * a + into.x * i,
+    z: placed.position.z + along.z * a + into.z * i,
+  });
+  const quad = (a0: number, a1: number, i0: number, i1: number): PlanPoint[] => [at(a0, i0), at(a1, i0), at(a1, i1), at(a0, i1)];
+  const half = door.width / 2;
+  const inner = Math.max(0, half - DOOR_FRAME);
+  const flip = door.mirrored ? -1 : 1;
+  if (style === 'barn') {
+    const outside = building ? openingOutsideSide(door, building) : 0;
+    const side = outside === 0 ? 1 : -outside;
+    const face = barnLeafFace(outside !== 0, door.depth);
+    const near = side * (face + BARN_STANDOFF);
+    const far = side * (face + BARN_STANDOFF + BARN_LEAF + SWEEP_HANDLE);
+    // From the far jamb to where the leaf parks, past the opening.
+    return [{ outline: quad(flip * -half, flip * (half + door.width - DOOR_FRAME), near, far), decorBelow: barnLeafTop(door.height) }];
+  }
+  if (style === 'bifold') {
+    const side = door.swingOut ? -1 : 1;
+    return [{ outline: quad(-inner, inner, side * (door.depth / 2), side * (door.depth / 2 + inner)) }];
+  }
+  const head = door.height - DOOR_FRAME;
+  return [{ outline: quad(-inner, inner, door.depth / 2, door.depth / 2 + head), overhead: { origin: placed.position, into, head, reach: head } }];
+}
+
+/** Whether `item` is in a door's way along `sweep`. */
+function inSweep(item: FurnitureItem, sweep: DoorSweep): boolean {
+  if (!item.position) return false;
+  const decor = sweep.decorBelow !== undefined && isWallHung(item.type) && !isCeilingHung(item.type);
+  if (!canBlockSwing(item) && !(decor && mountBand(item).bottom < sweep.decorBelow!)) return false;
+  const placed = item as PlacedItem;
+  const hw = item.width / 2 - FLUSH_M;
+  const hd = item.depth / 2 - FLUSH_M;
+  if (hw <= 0 || hd <= 0) return false;
+  const rect = itemWorldCorners({ ...placed, width: hw * 2, depth: hd * 2 });
+  if (!convexOverlap(rect, sweep.outline)) return false;
+  const lift = sweep.overhead;
+  if (!lift) return true;
+  // The panel's edge passes this high at the item's nearest point to the wall.
+  const nearest = Math.max(0, Math.min(...rect.map((p) => (p.x - lift.origin.x) * lift.into.x + (p.z - lift.origin.z) * lift.into.z)));
+  const clear = lift.head - Math.sqrt(Math.max(0, lift.reach * lift.reach - nearest * nearest));
+  return item.height > clear;
+}
+
+/** Whether two convex polygons overlap (separating axes); touching doesn't count. */
+function convexOverlap(a: readonly PlanPoint[], b: readonly PlanPoint[]): boolean {
+  for (const polygon of [a, b]) {
+    for (let i = 0; i < polygon.length; i++) {
+      const p = polygon[i]!;
+      const q = polygon[(i + 1) % polygon.length]!;
+      const nx = q.z - p.z;
+      const nz = p.x - q.x;
+      const project = (points: readonly PlanPoint[]) => points.map((v) => v.x * nx + v.z * nz);
+      const pa = project(a);
+      const pb = project(b);
+      if (Math.max(...pa) <= Math.min(...pb) + 1e-9 || Math.max(...pb) <= Math.min(...pa) + 1e-9) return false;
+    }
+  }
+  return true;
+}
+
+/** The items whose footprint stands in `door`'s swing, or its sweep (#1034), in `items` order. */
+export function doorSwingBlockedBy(door: FurnitureItem, items: readonly FurnitureItem[], building?: FootprintBuilding): FurnitureItem[] {
+  const sweeps = doorSweeps(door, building);
+  if (sweeps.length > 0) return items.filter((item) => item.id !== door.id && sweeps.some((sweep) => inSweep(item, sweep)));
   const swings = swingsOf(door);
   if (swings.length === 0) return [];
   const reach = swingReach(swings);
@@ -69,21 +166,23 @@ function nearSwing(item: PlacedItem, reach: ReturnType<typeof swingReach>): bool
   return x + hx > reach.minX && x - hx < reach.maxX && z + hz > reach.minZ && z - hz < reach.maxZ;
 }
 
-/** The doors on the storey whose swing `item` stands in, in `items` order. */
-export function doorsSwingingInto(item: FurnitureItem, items: readonly FurnitureItem[]): FurnitureItem[] {
-  if (!canBlockSwing(item)) return [];
+/** The doors on the storey whose swing, or sweep (#1034), `item` stands in, in `items` order. */
+export function doorsSwingingInto(item: FurnitureItem, items: readonly FurnitureItem[], building?: FootprintBuilding): FurnitureItem[] {
   return items.filter((door) => {
     if (door.id === item.id) return false;
+    const sweeps = doorSweeps(door, building);
+    if (sweeps.length > 0) return sweeps.some((sweep) => inSweep(item, sweep));
+    if (!canBlockSwing(item)) return false;
     const swings = swingsOf(door);
     return swings.length > 0 && nearSwing(item as PlacedItem, swingReach(swings)) && swings.some((swing) => footprintInSwing(item as PlacedItem, swing));
   });
 }
 
 /** Ids of every door on the storey with something in its swing: what the plan tints. */
-export function blockedDoorIds(items: readonly FurnitureItem[]): Set<string> {
+export function blockedDoorIds(items: readonly FurnitureItem[], building?: FootprintBuilding): Set<string> {
   const blocked = new Set<string>();
   for (const door of items) {
-    if (door.type === 'door' && doorSwingBlockedBy(door, items).length > 0) blocked.add(door.id);
+    if (door.type === 'door' && doorSwingBlockedBy(door, items, building).length > 0) blocked.add(door.id);
   }
   return blocked;
 }
@@ -93,9 +192,14 @@ export function blockedDoorIds(items: readonly FurnitureItem[]): Set<string> {
  * the room score's "room to move" check reads. Each door's swings are worked
  * out once, so a storey costs doors × items cheap box tests.
  */
-export function swingBlockerIds(items: readonly FurnitureItem[]): Set<string> {
+export function swingBlockerIds(items: readonly FurnitureItem[], building?: FootprintBuilding): Set<string> {
   const blockers = new Set<string>();
   for (const door of items) {
+    const sweeps = doorSweeps(door, building);
+    for (const item of sweeps.length > 0 ? items : []) {
+      // Furniture only: the room score's space check counts what stands on the floor.
+      if (item.id !== door.id && !blockers.has(item.id) && canBlockSwing(item) && sweeps.some((sweep) => inSweep(item, sweep))) blockers.add(item.id);
+    }
     const swings = swingsOf(door);
     if (swings.length === 0) continue;
     const reach = swingReach(swings);
@@ -108,22 +212,32 @@ export function swingBlockerIds(items: readonly FurnitureItem[]): Set<string> {
   return blockers;
 }
 
-/** The warning for the item popover, or null when no swing is in the way. */
-export function swingClearanceNote(item: FurnitureItem, items: readonly FurnitureItem[]): string | null {
+/** The warning for the item popover, or null when no swing (or sweep, #1034) is in the way. */
+export function swingClearanceNote(item: FurnitureItem, items: readonly FurnitureItem[], building?: FootprintBuilding): string | null {
   if (item.type === 'door') {
-    const blockers = doorSwingBlockedBy(item, items);
-    return blockers.length === 0 ? null : `The ${namesOf(blockers)} ${blockers.length === 1 ? 'stands' : 'stand'} where it swings open.`;
+    const blockers = doorSwingBlockedBy(item, items, building);
+    return blockers.length === 0 ? null : t('refusals.doorSwingBlocked', { names: namesOf(blockers), count: blockers.length, how: howOpens([item]) });
   }
-  const doors = doorsSwingingInto(item, items);
+  const doors = doorsSwingingInto(item, items, building);
   if (doors.length === 0) return null;
-  return `It stands where the ${namesOf(doors)} ${doors.length === 1 ? 'swings' : 'swing'} open.`;
+  return t('refusals.itemInDoorSwing', { names: namesOf(doors), count: doors.length, how: howOpens(doors), hung: isWallHung(item.type) ? 1 : 0 });
+}
+
+/** How doors open, for the note: they swing, or a barn door slides, a bi-fold folds, a garage door lifts (#1034); a mix just opens. */
+function howOpens(doors: readonly FurnitureItem[]): 'swing' | 'slide' | 'fold' | 'lift' | 'mixed' {
+  const verbs = new Set(
+    doors.map((door) => {
+      const style = doorStyle(door);
+      return style === 'barn' ? 'slide' : style === 'bifold' ? 'fold' : style === 'garage' ? 'lift' : 'swing';
+    })
+  );
+  return verbs.size === 1 ? [...verbs][0]! : 'mixed';
 }
 
 /** "Sofa", "Sofa and Lamp", "Sofa, Lamp and Desk": each name once. */
 function namesOf(items: readonly FurnitureItem[]): string {
-  const names = [...new Set(items.map((item) => item.name))];
-  if (names.length === 1) return names[0]!;
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
+  const names = [...new Set(items.map((item) => itemLabel(item)))];
+  return listAnd(names);
 }
 
 /** Whether an item's footprint, pulled in by `FLUSH_M`, overlaps the swing's quarter disc. */

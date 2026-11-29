@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { layoutReducer, type LayoutState } from '../hooks/layout-reducer';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import {
@@ -14,6 +14,8 @@ import {
   withFunds,
 } from './budget';
 import { DEFAULT_BUDGET } from './constants';
+import { formatMoney } from './format';
+import { setLanguage } from './i18n';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
 import type { FurnitureItem, HardBudget } from './types';
@@ -156,5 +158,38 @@ describe('readFunds (#609)', () => {
     expect(readFunds('999999999999')).toEqual({ funds: MAX_FUNDS, note: 'Funds go up to $100,000,000' });
     expect(readFunds('0')).toEqual({ funds: MIN_FUNDS, note: 'Funds start at $100' });
     expect(readFunds('100')).toEqual({ funds: 100, note: null });
+  });
+});
+
+describe('readFunds in German, Turkish and French (#1042, #1048)', () => {
+  afterEach(async () => {
+    await setLanguage('en');
+  });
+
+  it.each(['de', 'tr'] as const)('reads the amount as the app shows it in %s, and refuses a decimal mark', async (lang) => {
+    await setLanguage(lang);
+    expect(readFunds('25.000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('$25.000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('25 000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('25 000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('8000')).toEqual({ funds: 8000, note: null });
+    for (const text of ['25,000', '8,5', '8.000,5', '8.5', '1.2345', '-300']) {
+      const entry = readFunds(text);
+      expect(entry && 'refusal' in entry ? entry.refusal : null, text).toContain('$8.000');
+    }
+  });
+
+  it('reads French funds grouped with the narrow no-break space it writes (#1048)', async () => {
+    await setLanguage('fr');
+    expect(formatMoney(25000)).toBe('$25\u202f000');
+    expect(readFunds('25\u202f000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('$25\u202f000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('25\u00a0000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('25 000')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('8000')).toEqual({ funds: 8000, note: null });
+    for (const text of ['25,000', '8,5', '25\u202f000,5', '1\u202f2345', '-300']) {
+      const entry = readFunds(text);
+      expect(entry && 'refusal' in entry ? entry.refusal : null, text).toContain(formatMoney(8000));
+    }
   });
 });

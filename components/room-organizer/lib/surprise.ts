@@ -4,6 +4,7 @@ import { CURRENCY_SYMBOL, FURNITURE_CATALOG } from './constants';
 import { notify } from './editor-notices';
 import { floorKeepOut } from './floor-keep-out';
 import { entersCutout } from './footprint';
+import { formatNumber } from './format';
 import {
   FURNITURE_SETS,
   WALL_INSET,
@@ -13,6 +14,7 @@ import {
   type FurnitureSet,
 } from './furniture-sets';
 import { hasCollisions, type CollisionContext, type KeepOutRect } from './geometry';
+import { t } from './i18n';
 import { randomSuffix } from './ids';
 import { isWallMounted, type WallGap } from './opening-snap';
 import { storeyHeight } from './storeys';
@@ -217,19 +219,20 @@ export async function decideSurprise(
     floor &&
     surpriseReplacesFurniture(floor.items) &&
     !(await confirm({
-      title: 'Replace the furniture on this floor with a surprise layout?',
-      body: 'Walls, stairs and the garden stay. Undo brings the furniture back.',
-      confirmLabel: 'Surprise me',
+      title: t('notices.surpriseReplaceTitle'),
+      body: t('notices.surpriseReplaceBody'),
+      confirmLabel: t('notices.surpriseMe'),
     }))
   ) {
     return null;
   }
   if (!hard && price > 0 && price > remaining) {
     const proceed = await confirm({
-      title:
-        `This ${CURRENCY_SYMBOL}${price.toLocaleString()} surprise puts you over the ` +
-        `${CURRENCY_SYMBOL}${budget.toLocaleString()} budget. Place it anyway?`,
-      confirmLabel: 'Place it anyway',
+      title: t('notices.overBudgetSurprise', {
+        price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+        budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
+      }),
+      confirmLabel: t('notices.placeAnyway'),
     });
     if (!proceed) return null;
   }
@@ -260,7 +263,7 @@ export async function runSurprise(layout: RoomLayout, floorIndex: number, budget
   const outcome = await decideSurprise(layout, floorIndex, budget, effects.confirm);
   if (outcome === null) return false;
   if (effects.current && effects.current() !== layout) {
-    notify('The house changed while you were asked, so nothing was replaced. Try Surprise me again.', 'info');
+    notify(t('notices.surpriseHouseChanged'), 'info');
     return false;
   }
   if ('refusal' in outcome) {

@@ -1,5 +1,7 @@
 import { shellWalls } from '../lib/footprint';
 import { isCeilingHung, isWallHung, mountBand } from '../lib/mount-band';
+import { doorStyle } from '../lib/opening-style';
+import { BARN_SHELL_TRIM, barnLeafFace } from '../lib/opening-walls';
 import { revealsEnabled } from './texture-settings';
 import { mergeHoleRects, type OpeningOwner, type WallOpening } from './wall-openings';
 import type { FootprintCutout, FurnitureItem, WallId } from '../lib/types';
@@ -37,6 +39,54 @@ export const EXTERIOR_SILL_KEY = 'exteriorSill';
  * from just behind the wall plane to that frame, only while the opening is set back.
  */
 export const REVEAL_FILL_KEY = 'revealFill';
+/**
+ * Parts of a door or window that hang on a wall face rather than stand in
+ * the opening (#1034), and how the wall it is in places them
+ * (`placeWallFaceParts`). Kept off the object, like the door leaves' data,
+ * so the GLB never carries them in its extras. Each part is a group built
+ * with its local +z pointing away from the wall:
+ * - `shutters`: on an outer wall's outdoor face, on the wall plane; a
+ *   partition window has none (hidden).
+ * - `barn`: a barn door's leaf and rail, on the room side of an outer wall
+ *   (the side away from the outdoors) close along its plane past a thin
+ *   trim, or on a partition's +z face.
+ * - `barn-trim`: a barn door's casings, cut to a thin trim on an outer wall,
+ *   which has no thickness for them to fill.
+ * Set-backs leave them alone: a barn door isn't set into a reveal, and
+ * shutters stay on the facade.
+ */
+export type WallFacePart = 'shutters' | 'barn' | 'barn-trim';
+export const WALL_FACE_PARTS = new WeakMap<object, WallFacePart>();
+/** Each shutter's side of its window, local −X or +X: one that would cross the porch is left off (`shutterSides`). */
+export const SHUTTER_SIDE = new WeakMap<object, -1 | 1>();
+
+/**
+ * Place a door or window's wall-face parts for the side of its wall that is
+ * outdoors (`openingOutsideSide`): +1 its local +z, −1 its −z, 0 in a
+ * partition, and with `shutters` which of a window's shutters fold back
+ * (`shutterSides`). Called again, it places them afresh.
+ */
+export function placeWallFaceParts(group: ThreeNS.Object3D, outside: -1 | 0 | 1, depth: number, shutters: readonly [boolean, boolean] = [true, true]): void {
+  for (const child of group.children) {
+    const part = WALL_FACE_PARTS.get(child);
+    if (part === 'shutters') {
+      child.visible = outside !== 0;
+      child.position.z = 0;
+      child.scale.z = outside === 0 ? -1 : outside;
+      for (const shutter of child.children) {
+        const side = SHUTTER_SIDE.get(shutter);
+        if (side !== undefined) shutter.visible = shutters[side < 0 ? 0 : 1];
+      }
+    } else if (part === 'barn') {
+      const side = outside === 0 ? 1 : -outside;
+      child.position.z = side * barnLeafFace(outside !== 0, depth);
+      child.scale.z = side;
+    } else if (part === 'barn-trim') {
+      child.scale.z = outside === 0 ? 1 : Math.min(1, BARN_SHELL_TRIM / Math.max(depth, 1e-6));
+    }
+  }
+}
+
 /** Clearance between hung decor and the set-back frame or lining behind it. */
 export const REVEAL_DECOR_GAP = 0.01;
 
@@ -78,6 +128,8 @@ export function openingOnHiddenWall(
  */
 export function openingSetback(item: FurnitureItem, owner: OpeningOwner | undefined, context: RevealContext): number {
   if ((item.type !== 'door' && item.type !== 'window') || owner?.kind !== 'exterior' || context.noWalls || !revealsEnabled()) return 0;
+  // A barn door hangs on the wall's face, not in a reveal (#1034).
+  if (item.type === 'door' && doorStyle(item) === 'barn') return 0;
   const wall = shellWalls({ width: context.width, height: context.depth, cutout: context.cutout }).find((w) => w.id === owner.wall);
   if (!wall || openingOnHiddenWall(owner, context)) return 0;
   const inward = INWARD_YAW[wall.side];
@@ -171,6 +223,8 @@ export function setBackOpening(group: ThreeNS.Object3D, setback: number): void {
       const sign = setback < 0 ? -1 : 1;
       child.position.z = sign * REVEAL_WALL_GAP;
       child.scale.z = child.visible ? sign * (reach - REVEAL_WALL_GAP) : 1;
+    } else if (WALL_FACE_PARTS.has(child)) {
+      continue;
     } else if (child.userData[EXTERIOR_SILL_KEY] !== true) child.position.z += setback - current;
   }
   group.userData.revealSetback = setback;
@@ -183,7 +237,7 @@ export function setBackOpening(group: ThreeNS.Object3D, setback: number): void {
  */
 export function skirtingOpenings(openings: readonly WallOpening[]): WallOpening[] {
   if (!revealsEnabled()) return [...openings];
-  return openings.map((o) => (o.id === ENTRANCE_OPENING_ID ? o : { ...o, width: o.width + REVEAL_BOARD }));
+  return openings.map((o) => (o.id === ENTRANCE_OPENING_ID || o.unlined ? o : { ...o, width: o.width + REVEAL_BOARD }));
 }
 
 /** Lining boxes for one wall, in its frame: x along it, y up from its centre, z into the house. */
@@ -197,7 +251,7 @@ export function revealBoxes(
   const t = REVEAL_BOARD;
   const rects = mergeHoleRects(
     openings
-      .filter((o) => o.id !== ENTRANCE_OPENING_ID)
+      .filter((o) => o.id !== ENTRANCE_OPENING_ID && !o.unlined)
       .map((o) => [o.centerAlongWall - o.width / 2, -halfH + o.bottomFromFloor, o.centerAlongWall + o.width / 2, -halfH + o.bottomFromFloor + o.height] as [number, number, number, number])
   );
   const boxes: Array<{ x0: number; x1: number; y0: number; y1: number }> = [];

@@ -57,11 +57,33 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'armchair', 'sofa', 'bed', 'nightstand', 'wardrobe', 'dresser', 'bookshelf', 'cabinet', 'fridge', 'stove',
   'dishwasher', 'kitchen-sink', 'counter', 'toilet', 'bathtub', 'shower', 'bathroom-sink', 'tv', 'plant',
   'flowerpot', 'lamp', 'floor-lamp', 'stairs', 'microwave', 'washer',
+  // Catalogue II (#1031)
+  'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag',
+  // Catalogue II (#1032)
+  'single-bed', 'bunk-bed', 'day-bed', 'chest-of-drawers', 'blanket-box', 'coat-stand', 'shoe-cabinet',
+  'display-cabinet', 'filing-cabinet', 'cube-shelving', 'wine-rack', 'toy-box',
+  // Catalogue II (#1033)
+  'kitchen-island', 'oven-tower', 'american-fridge', 'corner-counter', 'double-vanity', 'corner-shower',
+  'tumble-dryer', 'laundry-basket',
+  // Catalogue II (#1035)
+  'upright-piano', 'aquarium', 'hifi-speakers', 'cactus', 'indoor-palm',
+  // Catalogue II (#1034)
+  'fireplace', 'column', 'room-divider',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
 const RAISED_TYPES: ReadonlySet<string> = new Set([
   'table', 'dining-table', 'coffee-table', 'side-table', 'desk', 'chair', 'dining-chair', 'bench', 'bar-stool',
+  // Catalogue II (#1031). The corner sofa is here, the weaker patch: its box is
+  // bigger than the L standing in it.
+  'office-chair', 'rocking-chair', 'high-chair', 'dining-bench', 'corner-sofa', 'round-dining-table', 'bistro-table',
+  'console-table', 'farmhouse-table', 'glass-coffee-table', 'bar-table',
+  // Catalogue II (#1032)
+  'cot', 'vanity-table', 'sideboard', 'ladder-shelf',
+  // Catalogue II (#1033): the bath stands on feet, the ironing board on its legs.
+  'freestanding-bath', 'ironing-board',
+  // Catalogue II (#1034): the stove stands on short legs.
+  'wood-stove',
 ]);
 
 /** How far a doorway's clearing reaches either side of its wall. */

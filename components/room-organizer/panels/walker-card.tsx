@@ -5,9 +5,10 @@ import { useViewSettings } from '../contexts';
 import { sceneOccluderRects } from '../hooks/scene-occluders';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
 import { usePhotoModeActive } from '../hooks/use-photo-mode';
+import { useT } from '../hooks/use-t';
 import { EDIT_KEYS } from '../lib/keymap';
 import { NEED_KINDS } from '../lib/npc-needs';
-import { isTypingTarget } from '../lib/walk-input';
+import { ignoresKey } from '../lib/walk-input';
 import { CARD_EDGE, placeWalkerCard, type WalkerCards } from '../lib/walker-card';
 import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerName } from '../lib/walker-card-text';
 
@@ -33,6 +34,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
   const boxRef = useRef<HTMLElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const anchor = cards.anchor();
+  const t = useT();
 
   useBackDismiss(shown, WALKER_CARD_BACK_LAYER, cards.close);
 
@@ -42,7 +44,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
   useEffect(() => {
     if (!shown) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== EDIT_KEYS.escape || isTypingTarget(event.target) || modalOpen()) return;
+      if (event.key !== EDIT_KEYS.escape || ignoresKey(event) || modalOpen()) return;
       event.stopPropagation();
       if (event.repeat) return;
       cards.close();
@@ -79,12 +81,12 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
     <section
       ref={boxRef}
       className="pc-glass pc-glass--dark"
-      aria-label={`${name}, a walker`}
+      aria-label={t('panelsBWalk.walkerCardLabel', { name })}
       style={{ ...CARD, ...(place ?? { left: CARD_EDGE, top: CARD_EDGE, visibility: 'hidden' }) }}
     >
       <div style={HEADER}>
         <span style={{ flex: 1, fontWeight: 700, fontSize: 13 }}>{name}</span>
-        <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={`Close ${name}’s card`} title="Close">
+        <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={t('panelsBWalk.walkerCardClose', { name })} title={t('panelsBWalk.close')}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
@@ -101,7 +103,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}
-                aria-valuetext={`${percent}%`}
+                aria-valuetext={t('panelsBWalk.percent', { value: percent })}
                 style={TRACK}
               >
                 <span style={{ ...FILL, width: `${percent}%`, background: wants === need ? LOW : FULL }} />

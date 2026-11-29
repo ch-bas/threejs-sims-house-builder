@@ -1,5 +1,6 @@
 import { askConfirm } from './confirm-dialog';
 import { createChannel } from './editor-notices';
+import { t } from './i18n';
 import { INITIAL_LAYOUT } from './initial-layout';
 import { recordSnapshot } from './version-history';
 import type { ConfirmOptions } from './confirm-dialog';
@@ -105,14 +106,15 @@ export function snapshotBeforeReplace(shownOutgoing: RoomLayout | null | undefin
 /**
  * The one confirm every whole-house replacement asks before it runs —
  * template, library, paste-board, History restore, JSON import (#364).
- * `incoming` names what replaces the house ("the Bedroom template"). Asks
+ * `incoming` names what replaces the house ("the Bedroom template"), or is
+ * the whole question as one translated sentence (`{ title }`, #1040). Asks
  * only when the current house holds work; an untouched one is replaced
  * silently. Resolves with whether to go ahead; the in-app question is modal
  * (#649), so the house it asked about is still the one on screen.
  */
 export function confirmReplace(
   current: RoomLayout,
-  incoming: string,
+  incoming: string | { readonly title: string },
   {
     note = '',
     ask = askConfirm,
@@ -126,10 +128,8 @@ export function confirmReplace(
   const opening = openingHouse;
   if (isUntouched(opening ?? current)) return Promise.resolve(true);
   return ask({
-    title: `Replace your current house with ${incoming}?`,
-    body: opening
-      ? `Your saved house is still opening. It is kept in Manage → Saved Layouts → History.${note}`
-      : `Undo restores it, and it is kept in Manage → Saved Layouts → History.${note}`,
-    confirmLabel: 'Replace',
+    title: typeof incoming === 'string' ? t('notices.replaceTitle', { incoming }) : incoming.title,
+    body: opening ? t('notices.replaceBodyOpening', { note }) : t('notices.replaceBody', { note }),
+    confirmLabel: t('notices.replaceConfirm'),
   });
 }

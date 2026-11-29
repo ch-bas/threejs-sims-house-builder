@@ -5,8 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor } from '../contexts';
 import { setGroundDrawKind, useGroundDrawKind } from '../hooks/ground-draw';
+import { useT } from '../hooks/use-t';
 import { formatArea, formatSize } from '../lib/format';
-import { GROUND_KINDS, GROUND_LABELS, GROUND_MISFIT_NOTES, MAX_GROUNDS, groundArea, groundMisfit } from '../lib/grounds';
+import { GROUND_KINDS, GROUND_MISFIT_NOTES, MAX_GROUNDS, groundArea, groundMisfit } from '../lib/grounds';
+import { groundLabel } from '../lib/i18n/names';
 import type { GroundKind } from '../lib/types';
 
 export interface GroundsPanelProps {
@@ -21,6 +23,7 @@ export interface GroundsPanelProps {
  * it, parking the other drawing tools.
  */
 export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Element {
+  const t = useT();
   const { layout, actions, activeFloorIndex } = useRoomEditor();
   const { setView } = useEditorViewActions();
   const unit = useLengthUnit();
@@ -42,10 +45,10 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">🌿 Garden surfaces</CardTitle>
+        <CardTitle className="text-base">{t('aCatalogue.gardenSurfaces')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Lay a garden surface">
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('aCatalogue.layGround')}>
           {GROUND_KINDS.map((kind) => (
             <Button
               key={kind}
@@ -56,24 +59,24 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
               disabled={drawing !== kind && full}
               onClick={() => pick(kind)}
             >
-              {GROUND_LABELS[kind]}
+              {groundLabel(kind)}
             </Button>
           ))}
         </div>
         <p className="text-xs text-muted-foreground">
           {drawing
-            ? 'Drag a rectangle on the 2D plan, outside the house.'
+            ? t('aCatalogue.dragRectangle')
             : full
-              ? `A lot holds at most ${MAX_GROUNDS} garden surfaces.`
-              : 'Lay a patio, a gravel drive, a deck or a lawn on the lot around the house.'}
+              ? t('aCatalogue.groundsFull', { max: MAX_GROUNDS })
+              : t('aCatalogue.groundsIntro')}
         </p>
 
         {grounds.length > 0 && (
-          <ul className="space-y-1 border-t pt-2" aria-label="Garden surfaces on the lot">
+          <ul className="space-y-1 border-t pt-2" aria-label={t('aCatalogue.groundsOnLot')}>
             {grounds.map((ground, index) => {
               // Numbered within its kind: Paving 1, Paving 2, Deck 1.
               const nth = grounds.slice(0, index + 1).filter((entry) => entry.kind === ground.kind).length;
-              const label = `${GROUND_LABELS[ground.kind]} ${nth}`;
+              const label = `${groundLabel(ground.kind)} ${nth}`;
               const misfit = groundMisfit(ground, layout);
               return (
                 <li key={ground.id} className="flex items-center gap-2 text-xs">
@@ -81,23 +84,23 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
                     value={ground.kind}
                     onValueChange={(value) => actions.updateGround(ground.id, { kind: value as GroundKind })}
                     className="h-8 w-32 shrink-0 text-xs"
-                    aria-label={`${label}: kind`}
+                    aria-label={t('aCatalogue.groundKind', { label })}
                   >
                     {GROUND_KINDS.map((kind) => (
                       <option key={kind} value={kind}>
-                        {GROUND_LABELS[kind]}
+                        {groundLabel(kind)}
                       </option>
                     ))}
                   </Select>
                   <span className="min-w-0 flex-1 text-muted-foreground">
                     {formatSize(ground.w, ground.d, 1, unit)} · {formatArea(groundArea(ground), unit)}
-                    {misfit ? ` · not shown: ${GROUND_MISFIT_NOTES[misfit]}` : ''}
+                    {misfit ? t('aCatalogue.groundNotShown', { reason: GROUND_MISFIT_NOTES[misfit] }) : ''}
                   </span>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 text-xs"
-                    aria-label={`Remove ${label}`}
+                    aria-label={t('aCatalogue.removeGround', { label })}
                     onClick={() => actions.removeGround(ground.id)}
                   >
                     ✕

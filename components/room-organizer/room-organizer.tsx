@@ -14,7 +14,7 @@ import { useCameraPad, useCameraPresets, useCameraTargetOnStorey } from './hooks
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useEdgeVar } from './hooks/use-edge-var';
 import { useEvent } from './hooks/use-event';
-import { NOT_WHILE_EXPLORING, NOT_WHILE_TOURING } from './hooks/use-exploring';
+import { notWhileExploring } from './hooks/use-exploring';
 import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
 import { useFirstStepsAsked } from './hooks/use-first-steps';
 import { useFloorKeepOut } from './hooks/use-floor-keep-out';
@@ -38,9 +38,11 @@ import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
 import { useServiceWorker } from './hooks/use-service-worker';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
+import { useLanguage } from './hooks/use-t';
 import { useThreeScene } from './hooks/use-three-scene';
 import { useTourPhase } from './hooks/use-tour-phase';
 import { useUpdatePrompt } from './hooks/use-update-prompt';
+import { useVisitCount } from './hooks/use-visit-count';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
 import { offerWhatsNew, useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
@@ -66,7 +68,10 @@ import { isInsideBuilding } from './lib/footprint';
 import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
+import { t } from './lib/i18n';
+import { itemLabel } from './lib/i18n/names';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
+import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from './lib/opening-walls';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
@@ -196,6 +201,8 @@ export function RoomOrganizer(): JSX.Element {
     },
     [view.soundsEnabled, view.hapticsEnabled]
   );
+  // A barn or pocket door dropped where its track has no room (#1034): one reason, one cue.
+  const refuseOpeningPlace = useCallback((message: string) => void notifyRefused(message, playCue), [playCue]);
   const {
     selectedItemId,
     setSelectedItemId,
@@ -340,6 +347,7 @@ export function RoomOrganizer(): JSX.Element {
     terrain: layout.terrain,
     actions,
     allSelectedIds,
+    onRefused: refuseOpeningPlace,
   });
 
   const history = useHistory(layout, useCallback(
@@ -406,6 +414,8 @@ export function RoomOrganizer(): JSX.Element {
   // The shared-link tour (#722): EXPLORE for as long as it lasts, then
   // DESIGN, whichever way it ends.
   const tourPhase = useTourPhase();
+  // Text this component builds (the file-drop refusal) follows the language.
+  useLanguage();
   // #931: What's new for a returning player after an update. Not during a
   // tour, which writes nothing to the visitor's storage (#722). The seen
   // version is stamped now only when there is nothing to tell; otherwise
@@ -461,6 +471,7 @@ export function RoomOrganizer(): JSX.Element {
     frontGap,
     cutout: layout.cutout,
     refusePurchase: refuseOverBudget,
+    refuseOpening: refuseOpeningPlace,
     // A soft-budget buy agreed to in the in-app question lands after the
     // place call returned '' (#649).
     onPlacedAfterConfirm: (id: string, catalogItem: CatalogItem) => placedAfterConfirmRef.current(id, catalogItem),
@@ -703,6 +714,8 @@ export function RoomOrganizer(): JSX.Element {
     });
   // Offline (#933): the service worker registers after the first frame.
   useServiceWorker(isReady && !shadersWarming);
+  // The anonymous visit count (#1037), also after the first frame.
+  useVisitCount(isReady && !shadersWarming);
 
   wallGhostsRef.current = (preview) => {
     const THREE = threeModuleRef.current;
@@ -737,7 +750,9 @@ export function RoomOrganizer(): JSX.Element {
         keepOut,
         interiorWalls: activeFloor.interiorWalls,
         storeyHeight: activeStoreyHeight,
-      }),
+      }) ||
+      // Red where a barn or pocket door would have no room for its track (#1034).
+      doorTrackRefusalIn(item, layout, activeFloor) !== null,
     // Where it will stand: a door or window back in its reveal, curtains out in front of one (#758).
     revealSetback: (item: FurnitureItem) => {
       const items = [...activeFloor.items, item];
@@ -751,6 +766,9 @@ export function RoomOrganizer(): JSX.Element {
       };
       return revealSetbacks(items, owners, context, activeStoreyHeight).get(item.id) ?? 0;
     },
+    // A barn door's leaf and a window's shutters by the wall they will be in (#1034).
+    outsideSide: (item: FurnitureItem) => (hangsOnWallFace(item) ? openingOutsideSide(item, layout) : undefined),
+    shutters: (item: FurnitureItem) => droppedShutters(item, openingWallContext(layout, activeFloorIndex)),
     // placeDiscrete plays the place cue, or `refused` (hard budget, full floor).
     place: (catalogItem, position, rotation, keep) => {
       const id = placeDiscrete(catalogItem, position, rotation);
@@ -774,10 +792,10 @@ export function RoomOrganizer(): JSX.Element {
       refuse: (blocker, roundLot) =>
         notifyRefused(
           roundLot && blocker.type === ghost?.type
-            ? `A ${blocker.name} already stands on the lot's edge. Remove it to run a new one round the lot.`
+            ? t('panelsB.runRoundLotTaken', { item: itemLabel(blocker) })
             : roundLot
-            ? `The ${blocker.name} stands on the lot's edge, where the run round the lot would go. Move or remove it first.`
-            : `The run would stand in the ${blocker.name}. Draw it clear of it.`,
+            ? t('panelsB.runRoundLotBlocked', { item: itemLabel(blocker) })
+            : t('panelsB.runBlocked', { item: itemLabel(blocker) }),
           playCue
         ),
     },
@@ -1023,7 +1041,7 @@ export function RoomOrganizer(): JSX.Element {
         const item = items.find((entry) => entry.id === id);
         if (!item) return;
         const count = allSelectedIds.size > 1 && allSelectedIds.has(id) ? allSelectedIds.size : 1;
-        announce(describeLock(item.name, count, item.locked === true), { tag: 'lock' });
+        announce(describeLock(itemLabel(item), count, item.locked === true), { tag: 'lock' });
       },
     }),
     [nudgeItem, rotateItemHandler, rotateItemByHandler, toggleLock, allSelectedIds, announcePlacement, announceGroupTurn]
@@ -1192,11 +1210,11 @@ export function RoomOrganizer(): JSX.Element {
   const stableImport = useEvent(handleImport);
   // A house file dropped anywhere on the page opens like Import (#934)...
   const fileDropLock = touring
-    ? NOT_WHILE_TOURING
+    ? t('refusals.notWhileTouring')
     : exploring
-      ? NOT_WHILE_EXPLORING
+      ? notWhileExploring()
       : photoActive
-        ? 'Leave photo mode first, then try the file again.'
+        ? t('panelsB.fileInPhotoMode')
         : null;
   const fileOpening = { lockedReason: fileDropLock, openHouse: stableImport, refuse: (message: string) => notifyRefused(message, playCue) };
   const { dragging: fileDragging, blockedReason: fileDropBlocked } = useFileDrop(fileOpening);
@@ -1402,7 +1420,7 @@ export function RoomOrganizer(): JSX.Element {
             layout.height,
             { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }
           )}
-          swingNote={swingClearanceNote(selectedItem, activeFloor.items)}
+          swingNote={swingClearanceNote(selectedItem, activeFloor.items, layout)}
           onRotate={rotateItemHandler}
           onToggleCameraBracket={toggleCameraBracket}
           onDuplicate={duplicateSelected}

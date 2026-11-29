@@ -1,5 +1,6 @@
 import { formatSize, type LengthUnit } from '../lib/format';
-import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds, type GroundRect } from '../lib/grounds';
+import { GROUND_PLAN_COLORS, shownGrounds, type GroundRect } from '../lib/grounds';
+import { groundLabel } from '../lib/i18n/names';
 import type { FloorLayout, GroundKind, RoomLayout } from '../lib/types';
 
 /**
@@ -126,6 +127,6 @@ export function drawGroundDraft(
   ctx.fillStyle = '#1f2937';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(`${GROUND_LABELS[draft.kind]} · ${formatSize(draft.rect.w, draft.rect.d, 1, unit)}`, box.x + box.w / 2, box.y - 4);
+  ctx.fillText(`${groundLabel(draft.kind)} · ${formatSize(draft.rect.w, draft.rect.d, 1, unit)}`, box.x + box.w / 2, box.y - 4);
   ctx.restore();
 }

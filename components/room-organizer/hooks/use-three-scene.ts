@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isChunkLoadError, markAppReady, reloadOnceForChunkError } from '../lib/chunk-reload';
+import { t } from '../lib/i18n';
 import { REDUCED_MOTION_QUERY } from '../lib/reduced-motion';
 import { qualityProfile, type QualityChoice, type QualityProfile } from '../lib/render-quality';
 import { ORBIT_FOV_DEG, ORBIT_MAX_POLAR, ORBIT_START, clearOfGround, orbitNear } from '../lib/scene-insets';
@@ -171,7 +172,7 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
           setEngineChunkError(err);
           return;
         }
-        setError(messageOf(err, 'Failed to load 3D engine.'));
+        setError(messageOf(err, t('notices.engineFailed')));
       }
     })();
     return () => {
@@ -214,9 +215,7 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
 
     try {
       if (!supportsWebGL()) {
-        setError(
-          'WebGL is not supported in your environment. Please enable hardware acceleration or use a different browser.'
-        );
+        setError(t('notices.noWebgl'));
         return undefined;
       }
 
@@ -448,7 +447,7 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
 
       setIsReady(true);
     } catch (err) {
-      setError(messageOf(err, 'Failed to initialise WebGL renderer.'));
+      setError(messageOf(err, t('notices.rendererFailed')));
     }
 
     return () => {

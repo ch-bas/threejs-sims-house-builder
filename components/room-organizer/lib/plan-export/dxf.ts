@@ -38,7 +38,8 @@ import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
 import { doorLeafSpans } from '../opening-style';
-import { planDrawOrder } from '../plan-order';
+import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
@@ -602,8 +603,15 @@ function emitFloor(
 
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
-  for (const item of openings) emitOpening(doc, item, cad);
+  const walls = openingWallContext(layout, floorIndex);
+  for (const item of openings) emitOpening(doc, item, cad, walls);
   for (const item of furniture) {
+    // An overhead unit (#1033): dashed edges and no label, as on the canvas and in the SVG.
+    if (isOverheadUnit(item.type)) {
+      const corners = itemWorldCorners(item).map((corner) => cad(corner.x, corner.z));
+      corners.forEach((corner, i) => doc.line('FURNITURE', corner, corners[(i + 1) % corners.length]!, true));
+      continue;
+    }
     doc.polyline(
       'FURNITURE',
       itemWorldCorners(item).map((corner) => cad(corner.x, corner.z)),
@@ -687,7 +695,7 @@ function swingArcDegrees(thetaDeg: number, hingeOnPlusX: boolean, swingOut: bool
   return hingeOnPlusX ? [thetaDeg + 90, thetaDeg + 180] : [thetaDeg, thetaDeg + 90];
 }
 
-function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint): void {
+function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: number) => CadPoint, building?: OpeningWallContext): void {
   const { along, into } = openingAxes(item);
   const half = item.width / 2;
   const tick = OPENING_TICK_M / 2;
@@ -715,13 +723,14 @@ function emitOpening(doc: DxfDocument, item: PlacedItem, cad: (x: number, z: num
       const [start, end] = swingArcDegrees(thetaDeg, leaves[index]?.hinge === 1, item.swingOut === true);
       doc.arc('OPENINGS', cad(hinge.x, hinge.z), leaves[index]?.width ?? Math.hypot(strike.x - hinge.x, strike.z - hinge.z), start, end);
     });
-    const { solid, overhead } = openingPlanMarks(item, OPENING_TICK_M);
-    for (const { from, to } of solid) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z));
-    for (const { from, to } of overhead) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z), true);
   } else {
     // Window: the double-line symbol's centre line along the wall.
     doc.line('OPENINGS', cad(endA.x, endA.z), cad(endB.x, endB.z));
   }
+  // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
+  const { solid, overhead } = openingPlanMarks(item, OPENING_TICK_M, building);
+  for (const { from, to } of solid) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z));
+  for (const { from, to } of overhead) doc.line('OPENINGS', cad(from.x, from.z), cad(to.x, to.z), true);
 }
 
 /**

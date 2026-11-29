@@ -13,7 +13,7 @@ differs from the catalogue.
 
 ```
 ./                                       Root config
-├── next.config.mjs                      Static export; the Pages basePath when GITHUB_PAGES=true; Next's own lint pass off (CI lints)
+├── next.config.mjs                      Static export; the Pages basePath when GITHUB_PAGES=true; Next's own lint pass off (CI lints); the visit count's target host (#1037)
 ├── eslint.config.mjs                    Flat ESLint config: next/core-web-vitals plus the project rules, type-aware for TypeScript
 ├── vitest.config.mts                    Vitest: node environment by default (jsdom per file), the `@/` alias, JSX transform
 └── tailwind.config.ts, postcss.config.mjs
@@ -33,14 +33,15 @@ app/                                     Next.js shell
                                          Icons and link-preview image, served by Next under the basePath; rasters from scripts/build-icons.mjs
 public/                                  icon-192.png, icon-512.png: the manifest's install icons (scripts/build-icons.mjs), copied to the site root
 docs/                                    This file, the design notes, and the README screenshot
+└── changelog/<lang>.md                  What's new in other languages (#1047): each version's `### Added` bullets translated, CHANGELOG.md's format, one per English bullet in its order; a version not there shows English (de.md, tr.md)
 scripts/
 ├── add-preloads.d.mts                   Types for add-preloads.mjs, for the TypeScript test that imports it
 ├── add-preloads.mjs                     Post-build: preloads app/page.tsx's editor and engine chunks from out/index.html, read from the loadable manifest (#731)
-├── add-csp.mjs                          Post-build: the Content-Security-Policy meta, hashing each page's inline scripts (#445); script files narrowed to the basePath (#579)
+├── add-csp.mjs                          Post-build: the Content-Security-Policy meta, hashing each page's inline scripts (#445); script files narrowed to the basePath (#579); the GoatCounter origin in connect-src when NEXT_PUBLIC_GOATCOUNTER is set (#1037)
 ├── add-csp.d.mts                        Types of add-csp.mjs's exports, for its test
 ├── build-sw.mjs                         Post-build: out/sw.js, the offline service worker: precaches the page, the shell and _next/static/ with a SHA-256 per file, hashed files cache first, the page network first; answers 'is-mine'; counts only windows under its scope; NEXT_PUBLIC_SERVICE_WORKER=off writes a worker that removes itself (#933)
 ├── build-sw.d.mts                       Types of build-sw.mjs's exports, for its test
-├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931)
+├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931); the same picks from docs/changelog/<lang>.md per language (#1047)
 ├── whats-new.d.mts                      Types of whats-new.mjs's exports, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
@@ -64,7 +65,7 @@ components/
     │   └── index.ts                    Barrel
     ├── lib/                             Pure domain code, no React/Three
     │   ├── types.ts                     RoomLayout / FloorLayout / ViewSettings / etc.
-    │   ├── constants.ts                 Catalog (78 items in 12 categories) with colour variants, templates, MAX_FLOORS
+    │   ├── constants.ts                 Catalog (158 items in 12 categories) with colour variants, templates, MAX_FLOORS
     │   ├── schema.ts                    Type guards, legacy migration, caps that repair (never refuse)
     │   ├── geometry.ts                  Collision (items, keep-out, partitions), bounds, snap, auto-organize
     │   ├── collision-reason.ts          The sentence for why an item shows red (rules live in geometry.ts)
@@ -75,11 +76,14 @@ components/
     │   ├── floor-holes.ts               The stairwell holes a floor is cut with: clamped, overlapping ones cut as the union of each stair's rectangles (#963), kept off the L's cut; 3D slab, shafts, rail and plan share them (#559)
     │   ├── floor-keep-out.ts            Per-storey keep-out: porch + stairwells cut by the floor below (#372)
     │   ├── grounds.ts                   Garden surfaces on the lot (#924): the fit rule (lot, house, porch steps, party-wall row), draw-gesture corners, the reducer's edits, schema repair, what is shown
+    │   ├── message-lists.ts             Lists and runs of sentences in the language shown: and/or via Intl.ListFormat, other joints from messages (#1040)
     │   ├── mount-band.ts                Wall-hung decor family + an item's vertical mount band (#376)
+    │   ├── canopy.ts                    Canopy items (the parasol, #1035): proportions, and only the base and pole in the way of anything lower than the canopy
     │   ├── furniture-scene.ts           Placed items + collision flags per rendered storey; furniture effect keys (#214); per-item build keys + diff (#404)
     │   ├── overlay-keys.ts              Label and Wi-Fi/vision-overlay effect keys: rebuild only when an overlay would change (#409)
     │   ├── app-version.ts               The build's version (stamped from package.json), the stored last-seen version (stamped once What's new has shown, or when there is nothing to tell), who is offered it and whether it is news (#931)
     │   ├── whats-new.ts                 What's new lines (#931): the build-stamped string read and checked; imports nothing, loaded on demand in a chunk of its own
+    │   ├── whats-new-translated.ts      What's new in other languages (#1047): the stamped lines by language, shown only for the English lines' version; a chunk the card loads only outside English
     │   ├── alignment.ts                 Align/distribute pure functions
     │   ├── announce.ts                  The one screen-reader status line: `announce` (de-duped), `announceSettled` (held keys), the nudge/lock/undo wording (#929)
     │   ├── ar-view.ts                   AR view (#937): Quick Look detection (`relList.supports('ar')`), the USDZ blob (exporter loaded on the click), file name, failure wording, the AR link's image
@@ -130,7 +134,7 @@ components/
     │   ├── groups.ts                    Persistent group selection helpers (#154)
     │   ├── history-floor.ts             Which storey undo/redo lands on: same floor id, or the one other floor the swap changes (#578)
     │   ├── item-cycle.ts                Keyboard selection on the scene: the floor's items in plan order, Tab's next and previous, the status line (#650)
-    │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932)
+    │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
@@ -139,6 +143,7 @@ components/
     │   ├── ambience.ts                  EXPLORE ambience (#911): rain gain by weather and indoors, footsteps by distance walked, birds and crickets by the hour, door creaks and knocks by distance: the pure mappings
     │   ├── ambience-engine.ts           The ambience's Web Audio graph on the shared context: rain loop, footsteps, calls, door creak and knock; loaded on demand (#911)
     │   ├── haptics.ts                   Touch buzz beside the cues (place, wall snap, refused): coarse pointer, reduced motion, per-device switch
+    │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; referrer origin only; no code, off-host, webdriver, DNT/GPC, offline or the per-device switch (held for the page even when storage can't keep it; a tour's choice stored when the tour ends) send nothing; a credential-free keepalive fetch, never sendBeacon (it sends cookies)
     │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718)
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house
@@ -156,7 +161,7 @@ components/
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623)
-    │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored
+    │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
     │   ├── walk-spawn.ts                Walkthrough spawn (inside the entrance door) and arrival at the stairs on a floor change
     │   ├── walk-interact.ts             Seats, (at night) lamps and TVs in reach for `E` (#910), and the seated pose (facing the TV), never through a wall or across the shell (#566)
@@ -179,6 +184,7 @@ components/
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
+    │   ├── opening-walls.ts             The wall an opening is in (#1034): its outdoor side, barn and pocket door track refusals, barn and shutter placement
     │   ├── stairs.ts                    Tread layout (straight / winder), headroom stairwells, plan symbol
     │   ├── stairwell-rail.ts            The guard rail round a stairwell on the floor above: runs along the hole, open at the arrival and along walls; scene, walker, plan and exports (#923)
     │   ├── zones.ts                     Room zones: rect and polygon validation, clamping, re-fit to detected rooms (#719), per-zone stats (porch left out, #582)
@@ -194,8 +200,39 @@ components/
     │   ├── floor-plan-fit.ts            Floor-plan image placement per fit mode or calibration, the one rectangle the 2D plan, blueprint and 3D floor paint (#191, #726); two-point calibration maths; `planIsDrawing` (drawing vs underlay, #920)
     │   ├── file-io.ts                   JSON / image / PNG / CSV + schedule / GLB I/O
     │   ├── file-drop.ts                 A file dropped on the page: files in the drag, JSON or not, backup or house, why a drop is refused (#934)
-    │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609)
-    │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
+    │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609); numbers, ages and dates follow the shown language ("1.234,5", "vor 3 Min.", a decimal comma in parseLength; formatDateTime, formatDate and formatNumber for panels that used toLocaleString, #1042; Japanese "1,234.5", "3 分前", full-width input in parseLength, #1050)
+    │   ├── language.ts                  The language preference (#1038): stored choice (validated) else the browser's, boot load beside the editor chunk, the picker's choice (held until a share-link tour ends, nothing stored when the dictionary can't load)
+    │   ├── language-boot.ts             The language storage key and the inline <head> script that sets `<html lang>` before the first paint (light, for app/layout.tsx)
+    │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
+    │   │   ├── common.ts                Words shared across the interface (one per language folder)
+    │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
+    │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
+    │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
+    │   │   ├── a-game.ts                Panels A (#1039): achievement toast and list, challenge checklist, Getting started card
+    │   │   ├── a-tools.ts               Panels A (#1039): layout actions, align, build tools, camera pad and presets, colour picker, file drop
+    │   │   ├── a-catalogue.ts           Panels A (#1039): catalogue strip and panel, camera menu, garden surfaces
+    │   │   ├── a-header.ts              Panels A (#1039): floor pill and switcher, header stats and save status
+    │   │   ├── a-item.ts                Panels A (#1039): the item popover / phone item sheet
+    │   │   ├── panels-b.ts              Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-build.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-edit.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-house.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels (one per language folder; the print-popup messages live in plan.ts)
+    │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
+    │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
+    │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
+    │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
+    │   │   ├── storage.ts               Save, backup, library, history and share-link notices (#1040; one per language folder)
+    │   │   ├── editor.ts                Undo/redo labels, removal and lock notices, screen-reader lines (#1040; one per language folder)
+    │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
+    │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
+    │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
+    │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
+    │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)
     │       ├── svg.ts                   Vector SVG plan emitter, one floor or the whole building (pure)
     │       ├── dxf.ts                   AutoCAD 2000 DXF plan emitter, one floor or the whole building (pure)
@@ -213,18 +250,24 @@ components/
     │   ├── door-leaves.ts               Finds the door leaves in the scene and swings each for the nearest person on its storey, the player or a walker (#605, #908), telling the ambience when one starts to open or shuts (#911); shuts them all
     │   ├── builders/                    Per-category builder functions
     │   │   ├── builders-seating.ts      Chair, armchair, bench, sofa
+    │   │   ├── builders-seating-ii.ts   Catalogue II (#1031): office/rocking/high chair, recliner, loveseat, corner sofa, chaise longue, ottoman, bean bag, dining bench; round, bistro, console, farmhouse, glass coffee and bar tables
     │   │   ├── builders-bedroom.ts      Bed, nightstand, dresser
+    │   │   ├── builders-bedroom-ii.ts   Catalogue II (#1032): single, bunk and day beds, cot, vanity table, chest of drawers, blanket box; coat stand, shoe cabinet, sideboard, glazed display cabinet, filing cabinet, cube and ladder shelves, wine rack, toy box
     │   │   ├── builders-tables.ts       Table, desk, coffee/side/dining
     │   │   ├── builders-storage.ts      Bookshelf, cabinet
     │   │   ├── builders-kitchen.ts      Fridge, stove, sink, counter
+    │   │   ├── builders-kitchen-ii.ts   Catalogue II (#1033): island, cooker hood, wall cupboard, oven tower, American fridge, corner counter, double vanity, freestanding bath, corner shower, towel rail, mirror cabinet, tumble dryer, laundry basket, radiator, boiler, ironing board
     │   │   ├── builders-bathroom.ts     Toilet, bathtub, shower
     │   │   ├── builders-electronics.ts  TV, computer, WiFi, router, CCTV
     │   │   ├── builders-lighting.ts     Lamp, pendant, lamppost
     │   │   ├── builders-decor.ts        Rug, painting, vase, mirror, etc.
     │   │   ├── builders-plants.ts       Plant, tree, flowers, hedge, etc.
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
+    │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
+    │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
     │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
+    │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
     │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone
@@ -327,7 +370,9 @@ components/
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
+    │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)
     │   ├── use-refusal.ts               `refuse(message)` for store-reading panels: the refused cue (muted with the sounds) and an error notice (#588, #642)

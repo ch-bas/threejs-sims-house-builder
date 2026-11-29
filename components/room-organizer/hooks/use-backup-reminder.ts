@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { PLAN_IMAGES_NOT_IN_BACKUP, backupFileName, backupNamesPlanImages, createBackup, inlineBackupPlanImages, libraryHousesLeftOut } from '../lib/backup';
-import { plural } from '../lib/backup-file';
+import { backupFileName, backupNamesPlanImages, createBackup, inlineBackupPlanImages, libraryHousesLeftOut, planImagesNotInBackupText } from '../lib/backup';
 import {
   backupReminderDueFor,
   backupReminderMessage,
@@ -13,14 +12,16 @@ import {
 } from '../lib/backup-reminder';
 import { notify } from '../lib/editor-notices';
 import { modalBlocksFiles } from '../lib/file-drop';
+import { ENGLISH, t } from '../lib/i18n';
 import { downloadTextFile } from '../lib/plan-export/download';
 import { isTourSession } from '../lib/tour-session';
+import { countEvent } from '../lib/visit-count';
 import { isLoadedLayout } from './use-achievements';
 import { layoutStore } from './use-layout-store';
 import type { RoomLayout } from '../lib/types';
 
 /** Said when the backup file couldn't be written. */
-export const BACKUP_FAILED_MESSAGE = 'Couldn’t write the backup file. Nothing was recorded as backed up.';
+export const BACKUP_FAILED_MESSAGE = ENGLISH.notices.backupFailed;
 
 /**
  * Download everything this browser keeps as one backup file (#615): the
@@ -44,26 +45,24 @@ export async function downloadBackup(layout: RoomLayout): Promise<boolean> {
   // and the backup isn't counted as done. The file did reach the browser,
   // so this isn't reported as a failed backup on top.
   if (partial) {
-    notify(PLAN_IMAGES_NOT_IN_BACKUP, 'error');
+    notify(planImagesNotInBackupText(), 'error');
     return true;
   }
   // Recorded once the download has been handed to the browser: a page
   // can't tell whether the player then cancels the save dialog, so a
   // cancelled download still counts as a backup here.
   recordBackup(Date.now());
+  countEvent('backup');
   const leftOut = libraryHousesLeftOut();
   if (leftOut > 0) {
-    notify(
-      `${plural(leftOut, 'saved layout')} couldn’t be read and ${leftOut === 1 ? 'is' : 'are'} not in the backup. ${leftOut === 1 ? 'It stays' : 'They stay'} in this browser.`,
-      'info'
-    );
+    notify(t('notices.backupLeftOut', { count: leftOut }), 'info');
   }
   return true;
 }
 
 /** `downloadBackup` from a click: a failure says so. */
 export function backUpFromClick(layout: RoomLayout): void {
-  const failed = (): void => void notify(BACKUP_FAILED_MESSAGE, 'error');
+  const failed = (): void => void notify(t('notices.backupFailed'), 'error');
   void downloadBackup(layout).then((done) => {
     if (!done) failed();
   }, failed);
@@ -93,7 +92,7 @@ const REMINDER_SLOT = 'backup-reminder';
 function showReminder(message: string): void {
   notify(message, 'info', {
     slot: REMINDER_SLOT,
-    action: { label: 'Back up', name: 'Back up all houses to a file', run: () => backUpFromClick(layoutStore.getState().layout) },
+    action: { label: t('notices.backUp'), name: t('notices.backUpName'), run: () => backUpFromClick(layoutStore.getState().layout) },
   });
 }
 

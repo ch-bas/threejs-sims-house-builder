@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useRoomEditor } from '../contexts';
+import { useT } from '../hooks/use-t';
 import { printInPopup } from '../lib/plan-export/print-popup';
 import {
   DEFAULT_PRINT_OPTIONS,
@@ -26,6 +27,7 @@ import {
  * grid, each spanning both columns.
  */
 export function PrintPlanControl(): JSX.Element {
+  const t = useT();
   const { layout, activeFloor } = useRoomEditor();
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<PrintOptions>(DEFAULT_PRINT_OPTIONS);
@@ -50,14 +52,14 @@ export function PrintPlanControl(): JSX.Element {
         aria-expanded={open}
         aria-controls={formId}
       >
-        📄 Print / PDF (to scale)
+        {t('panelsBHouse.printButton')}
       </Button>
       {open && (
-        <div id={formId} role="group" aria-label="Print options" className="col-span-2 space-y-2 rounded-md border p-2">
+        <div id={formId} role="group" aria-label={t('panelsBHouse.printOptions')} className="col-span-2 space-y-2 rounded-md border p-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <Label htmlFor={`${id}-paper`} className="text-xs">
-                Paper
+                {t('panelsBHouse.paper')}
               </Label>
               <Select
                 id={`${id}-paper`}
@@ -74,7 +76,7 @@ export function PrintPlanControl(): JSX.Element {
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${id}-orientation`} className="text-xs">
-                Orientation
+                {t('panelsBHouse.orientation')}
               </Label>
               <Select
                 id={`${id}-orientation`}
@@ -82,15 +84,15 @@ export function PrintPlanControl(): JSX.Element {
                 value={effective.orientation}
                 onValueChange={(value) => patch({ orientation: value as PrintOrientation | 'auto' })}
               >
-                <option value="auto">Auto</option>
-                <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape</option>
+                <option value="auto">{t('panelsBHouse.orientationAuto')}</option>
+                <option value="portrait">{t('panelsBHouse.portrait')}</option>
+                <option value="landscape">{t('panelsBHouse.landscape')}</option>
               </Select>
             </div>
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-scale`} className="text-xs">
-              Scale
+              {t('panelsBHouse.scale')}
             </Label>
             <Select
               id={`${id}-scale`}
@@ -98,7 +100,7 @@ export function PrintPlanControl(): JSX.Element {
               value={String(effective.denominator)}
               onValueChange={(value) => patch({ denominator: value === 'auto' ? 'auto' : Number(value) })}
             >
-              <option value="auto">Auto (largest that fits)</option>
+              <option value="auto">{t('panelsBHouse.scaleAuto')}</option>
               {SCALE_DENOMINATORS.map((denominator) => (
                 <option key={denominator} value={String(denominator)}>
                   1:{denominator}
@@ -115,7 +117,7 @@ export function PrintPlanControl(): JSX.Element {
               className="h-4 w-4 rounded border-gray-300"
             />
             <Label htmlFor={`${id}-outdoor`} className="cursor-pointer text-xs">
-              Include items outside the walls
+              {t('panelsBHouse.includeOutdoor')}
             </Label>
           </div>
           <div className="flex items-center gap-2">
@@ -127,7 +129,7 @@ export function PrintPlanControl(): JSX.Element {
               className="h-4 w-4 rounded border-gray-300"
             />
             <Label htmlFor={`${id}-schedule`} className="cursor-pointer text-xs">
-              Item schedule under each plan
+              {t('panelsBHouse.itemSchedule')}
             </Label>
           </div>
           {multiStorey && (
@@ -140,7 +142,7 @@ export function PrintPlanControl(): JSX.Element {
                 className="h-4 w-4 rounded border-gray-300"
               />
               <Label htmlFor={`${id}-floors`} className="cursor-pointer text-xs">
-                Every floor, one per page
+                {t('panelsBHouse.everyFloor')}
               </Label>
             </div>
           )}
@@ -152,7 +154,7 @@ export function PrintPlanControl(): JSX.Element {
           )}
           <Button
             onClick={() =>
-              printInPopup('the plan', async () => {
+              printInPopup('plan', async () => {
                 // The print document and the SVG emitter load on the click (#589).
                 const { writePlanPrint } = await import('../lib/plan-export/print');
                 return (popup) => writePlanPrint(popup, layout, activeFloor, effective);
@@ -161,7 +163,7 @@ export function PrintPlanControl(): JSX.Element {
             size="sm"
             className="w-full text-xs"
           >
-            Print
+            {t('panelsBHouse.print')}
           </Button>
         </div>
       )}

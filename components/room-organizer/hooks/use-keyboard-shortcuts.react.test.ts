@@ -167,6 +167,28 @@ describe('useKeyboardShortcuts — pending keyboard placement (#168)', () => {
   });
 });
 
+describe('useKeyboardShortcuts — IME composition (#1050)', () => {
+  afterEach(cleanup);
+
+  it('a press the IME takes is no shortcut: not Enter, Space, Delete or a letter', () => {
+    const { calls } = setup(false, true);
+    const enter = press('Enter', { isComposing: true });
+    press(' ', { isComposing: true });
+    press('Delete', { isComposing: true });
+    press('r', { isComposing: true });
+    // Safari's last Enter of a composition: key code 229, no longer composing.
+    press('Enter', { keyCode: 229 });
+    expect(calls()).toEqual([]);
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it('the same keys work again once the composition is over', () => {
+    const { calls } = setup(false, true);
+    press('Enter');
+    expect(calls()).toEqual(['confirmPlacement']);
+  });
+});
+
 describe('useKeyboardShortcuts — letter shortcuts ignore case (#294)', () => {
   afterEach(cleanup);
 

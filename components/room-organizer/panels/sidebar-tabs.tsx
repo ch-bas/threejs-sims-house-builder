@@ -1,22 +1,24 @@
 'use client';
 
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { useT } from '../hooks/use-t';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import type { MessageId } from '../lib/i18n';
 
 export type SidebarTab = 'build' | 'buy' | 'style' | 'manage';
 
 interface TabSpec {
   key: SidebarTab;
   icon: PlotcraftIconName;
-  label: string;
-  hint: string;
+  label: MessageId;
+  hint: MessageId;
 }
 
 const TABS: readonly TabSpec[] = [
-  { key: 'build',  icon: 'build',   label: 'Build',  hint: 'Floors, walls, roof, dimensions' },
-  { key: 'buy',    icon: 'buy',     label: 'Buy',    hint: 'Catalogue, sets, placed items' },
-  { key: 'style',  icon: 'sparkle', label: 'Style',  hint: 'Themes, time of day, finishes' },
-  { key: 'manage', icon: 'box',     label: 'Manage', hint: 'Templates, library, actions, stats' },
+  { key: 'build',  icon: 'build',   label: 'panelsBView.tabBuild',  hint: 'panelsBView.tabBuildHint' },
+  { key: 'buy',    icon: 'buy',     label: 'panelsBView.tabBuy',    hint: 'panelsBView.tabBuyHint' },
+  { key: 'style',  icon: 'sparkle', label: 'panelsBView.tabStyle',  hint: 'panelsBView.tabStyleHint' },
+  { key: 'manage', icon: 'box',     label: 'panelsBView.tabManage', hint: 'panelsBView.tabManageHint' },
 ];
 
 /** The drawer's `<aside>`: the panel toggle names it in `aria-controls`. */
@@ -35,10 +37,11 @@ export interface SidebarTabsProps {
 }
 
 export function SidebarTabs({ active, onChange }: SidebarTabsProps): JSX.Element {
+  const t = useT();
   return (
     <div
       role="tablist"
-      aria-label="Panel sections"
+      aria-label={t('panelsBView.panelSections')}
       className="pc-glass pc-glass--dark sticky top-0 z-10"
       style={{
         display: 'grid',
@@ -64,7 +67,7 @@ export function SidebarTabs({ active, onChange }: SidebarTabsProps): JSX.Element
               const next = TABS[index];
               if (next) onChange(next.key);
             })}
-            title={tab.hint}
+            title={t(tab.hint)}
             className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
             style={{
               display: 'flex',
@@ -87,7 +90,7 @@ export function SidebarTabs({ active, onChange }: SidebarTabsProps): JSX.Element
                 color: isActive ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)',
               }}
             >
-              {tab.label}
+              {t(tab.label)}
             </span>
           </button>
         );

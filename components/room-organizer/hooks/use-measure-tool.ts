@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { announce } from '../lib/announce';
 import { notifyRefused, notifyWithUndo, type RefusedCue } from '../lib/editor-notices';
 import { formatMetres } from '../lib/format';
+import { t } from '../lib/i18n';
 import { snapMeasurePoint, type MeasureSnap } from '../lib/measure-snap';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, defaultPinOffset, dimensionLength } from '../lib/plan-dimensions';
 import { layoutStore } from './use-layout-store';
@@ -102,21 +103,21 @@ export function useMeasureTool({ layout, activeFloor, activeFloorIndex, measurem
     if (!pinned.some((entry) => entry.id === id)) {
       // Refused: the measurement stays, to try again.
       notifyRefused(
-        pinned.length >= MAX_DIMENSIONS_PER_FLOOR ? `A floor keeps at most ${MAX_DIMENSIONS_PER_FLOOR} pinned dimensions: unpin one first.` : 'That measurement can’t be pinned.',
+        pinned.length >= MAX_DIMENSIONS_PER_FLOOR ? t('refusals.dimensionsFull', { max: MAX_DIMENSIONS_PER_FLOOR }) : t('refusals.dimensionCantPin'),
         playCue
       );
       return;
     }
     setPoints([]);
     // A string outside React: the display unit's mirror (lib/format).
-    announce(`Pinned ${formatMetres(dimensionLength({ a, b }), 2)} on the plan`);
+    announce(t('refusals.dimensionPinned', { length: formatMetres(dimensionLength({ a, b }), 2) }));
   }, [points, actions, planShown, playCue]);
 
   const unpin = useCallback(() => {
     if (selectedPinId === null) return;
     actions.removeDimension(selectedPinId);
     setSelectedPinId(null);
-    notifyWithUndo('Dimension unpinned.', { current: () => layoutStore.getState().layout, undo });
+    notifyWithUndo(t('refusals.dimensionUnpinned'), { current: () => layoutStore.getState().layout, undo });
   }, [selectedPinId, actions, undo]);
 
   const clear = useCallback(() => {

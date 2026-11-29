@@ -84,6 +84,9 @@ describe('routeFor', () => {
     expect(routeFor(`https://example.org/sibling/${RUNTIME}`, SCOPE, 'cors', 'GET', precached)).toBeNull();
     expect(routeFor(`https://example.org/sibling/`, SCOPE, 'navigate', 'GET', precached)).toBeNull();
     expect(routeFor(`${SCOPE}${RUNTIME}`, SCOPE, 'cors', 'POST', precached)).toBeNull();
+    // The visit count's beacon (#1037): another origin, a POST, never touched.
+    expect(routeFor('https://housebuilder.goatcounter.com/count?p=%2F&rnd=abc', SCOPE, 'no-cors', 'POST', precached)).toBeNull();
+    expect(routeFor('https://housebuilder.goatcounter.com/count?p=%2F&rnd=abc', SCOPE, 'no-cors', 'GET', precached)).toBeNull();
     expect(routeFor(`${SCOPE}_next/static/chunks/newer.js`, SCOPE, 'cors', 'GET', precached)).toBeNull();
     expect(routeFor(`${SCOPE}third-party-licenses.txt`, SCOPE, 'cors', 'GET', precached)).toBeNull();
   });

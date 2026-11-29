@@ -1,4 +1,5 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
+import { t } from '../lib/i18n';
 import { ENTRANCE_WALL_ID, entrancePlanOutline } from '../lib/street';
 import { dragWalls, planWallMove, wallPatches, type WallGrip, type WallPatch } from '../lib/wall-edit';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, Vec2 } from '../lib/types';
@@ -121,7 +122,7 @@ export function useWallEdit(params: UseWallEditParams): UseWallEditResult {
         if (hold.cancelled) return;
         if (info.wallId === ENTRANCE_WALL_ID) {
           // Once per gesture: the wall can't follow, and every move would ask.
-          if (!refused) paramsRef.current.onRefused("The porch's back wall moves with the entrance.");
+          if (!refused) paramsRef.current.onRefused(t('refusals.porchWallMoves'));
           refused = true;
           return;
         }

@@ -65,6 +65,7 @@ export const WINDOW_SILL_HEIGHT = 0.9;
  */
 export const DEFAULT_FLOOR_PLAN_OPACITY = 0.5;
 
+/** Labels are English; shown through `categoryLabel(key)` (`lib/i18n/names.ts`, #1041). */
 export const CATEGORIES: readonly CategoryMeta[] = [
   { key: 'seating', label: 'Seating', icon: '🪑' },
   { key: 'tables', label: 'Tables', icon: '🟫' },
@@ -80,6 +81,10 @@ export const CATEGORIES: readonly CategoryMeta[] = [
   { key: 'structure', label: 'Structure', icon: '🪜' },
 ] as const;
 
+/**
+ * Names and variant names are English and saved as they are; a placed
+ * item's shown name comes from `itemLabel` (`lib/i18n/names.ts`, #1041).
+ */
 export const FURNITURE_CATALOG = [
   // Seating
   { type: 'chair', category: 'seating', name: 'Chair', width: 0.5, depth: 0.5, height: 0.8, color: '#8B4513', icon: '🪑', price: 75 },
@@ -117,6 +122,42 @@ export const FURNITURE_CATALOG = [
   // Storage
   { type: 'bookshelf', category: 'storage', name: 'Bookshelf', width: 1.0, depth: 0.3, height: 2.0, color: '#654321', icon: '📚', price: 260 },
   { type: 'cabinet', category: 'storage', name: 'Cabinet', width: 0.9, depth: 0.4, height: 1.6, color: '#5D4037', icon: '🗃️', price: 310 },
+
+  // Catalogue II (#1032): bedroom and storage
+  {
+    type: 'single-bed', category: 'bedroom', name: 'Single Bed', width: 0.95, depth: 2.0, height: 0.85, color: '#E8E8E8', icon: '🛏️', price: 420,
+    variants: [{ name: 'Linen', color: '#E8E8E8' }, { name: 'Sky', color: '#9EC5E0' }, { name: 'Rose', color: '#E2B4BD' }],
+  },
+  {
+    type: 'bunk-bed', category: 'bedroom', name: 'Bunk Bed', width: 1.0, depth: 2.0, height: 1.65, color: '#5B8DB8', icon: '🛏️', price: 690,
+    variants: [{ name: 'Denim', color: '#5B8DB8' }, { name: 'Leaf', color: '#7FB069' }, { name: 'Sunshine', color: '#E9C46A' }],
+  },
+  {
+    type: 'cot', category: 'bedroom', name: 'Cot', width: 0.68, depth: 1.28, height: 0.95, color: '#F3EFE6', icon: '👶', price: 240,
+    variants: [{ name: 'White', color: '#F3EFE6' }, { name: 'Oak', color: '#C9A27A' }, { name: 'Grey', color: '#9AA5AE' }],
+  },
+  {
+    type: 'day-bed', category: 'bedroom', name: 'Day Bed', width: 1.95, depth: 0.9, height: 0.8, color: '#B8A99A', icon: '🛋️', price: 560,
+    variants: [{ name: 'Oatmeal', color: '#B8A99A' }, { name: 'Teal', color: '#3E7C7B' }, { name: 'Blush', color: '#D8A7A0' }],
+  },
+  { type: 'vanity-table', category: 'bedroom', name: 'Vanity Table', width: 1.0, depth: 0.45, height: 1.45, color: '#F1ECE4', icon: '🪞', price: 340 },
+  { type: 'chest-of-drawers', category: 'bedroom', name: 'Chest of Drawers', width: 0.8, depth: 0.45, height: 1.1, color: '#A47551', icon: '🗄️', price: 290 },
+  { type: 'blanket-box', category: 'bedroom', name: 'Blanket Box', width: 0.9, depth: 0.45, height: 0.48, color: '#7A5230', icon: '🧺', price: 150 },
+  { type: 'coat-stand', category: 'storage', name: 'Coat Stand', width: 0.5, depth: 0.5, height: 1.8, color: '#5D4037', icon: '🧥', price: 70 },
+  { type: 'shoe-cabinet', category: 'storage', name: 'Shoe Cabinet', width: 0.8, depth: 0.3, height: 1.0, color: '#ECEFF1', icon: '👞', price: 160 },
+  {
+    type: 'sideboard', category: 'storage', name: 'Sideboard', width: 1.6, depth: 0.45, height: 0.8, color: '#8D5B3A', icon: '🗄️', price: 520,
+    variants: [{ name: 'Walnut', color: '#8D5B3A' }, { name: 'Oak', color: '#C49A6C' }, { name: 'White', color: '#EEEAE4' }],
+  },
+  { type: 'display-cabinet', category: 'storage', name: 'Display Cabinet', width: 0.9, depth: 0.4, height: 1.9, color: '#6D4C41', icon: '🗃️', price: 480 },
+  { type: 'filing-cabinet', category: 'storage', name: 'Filing Cabinet', width: 0.47, depth: 0.62, height: 1.32, color: '#8A959C', icon: '🗄️', price: 210 },
+  {
+    type: 'cube-shelving', category: 'storage', name: 'Cube Shelving', width: 1.12, depth: 0.39, height: 1.12, color: '#F2F2F2', icon: '🔲', price: 120,
+    variants: [{ name: 'White', color: '#F2F2F2' }, { name: 'Oak', color: '#C9A27A' }, { name: 'Black', color: '#3A3A3A' }],
+  },
+  { type: 'ladder-shelf', category: 'storage', name: 'Ladder Shelf', width: 0.6, depth: 0.4, height: 1.8, color: '#B98A5E', icon: '🪜', price: 110 },
+  { type: 'wine-rack', category: 'storage', name: 'Wine Rack', width: 0.6, depth: 0.3, height: 0.9, color: '#7B5B3E', icon: '🍷', price: 130 },
+  { type: 'toy-box', category: 'storage', name: 'Toy Box', width: 0.7, depth: 0.45, height: 0.5, color: '#E57373', icon: '🪀', price: 90 },
 
   // Kitchen
   {
@@ -216,6 +257,141 @@ export const FURNITURE_CATALOG = [
   { type: 'door', category: 'structure', name: 'Archway', width: 1.2, depth: 0.12, height: 2.2, color: '#EFE8DA', icon: '🚪', price: 180, openingStyle: 'arch' },
   { type: 'window', category: 'structure', name: 'Tall Window', width: 0.8, depth: 0.12, height: 2.0, color: '#90CAF9', icon: '🪟', price: 360, sillHeight: 0.3, openingStyle: 'tall' },
   { type: 'window', category: 'structure', name: 'Picture Window', width: 1.8, depth: 0.12, height: 1.4, color: '#90CAF9', icon: '🪟', price: 420, openingStyle: 'fixed' },
+
+  // Catalogue II (#1031): seating
+  {
+    type: 'office-chair', category: 'seating', name: 'Office Chair', width: 0.65, depth: 0.65, height: 1.05, color: '#37474F', icon: '🪑', price: 180,
+    variants: [{ name: 'Charcoal', color: '#37474F' }, { name: 'Navy', color: '#2C3E66' }, { name: 'Red', color: '#A83232' }],
+  },
+  { type: 'rocking-chair', category: 'seating', name: 'Rocking Chair', width: 0.65, depth: 0.9, height: 1.05, color: '#8D6E63', icon: '🪑', price: 240 },
+  {
+    type: 'recliner', category: 'seating', name: 'Recliner', width: 0.95, depth: 1.0, height: 1.0, color: '#5D4037', icon: '💺', price: 590,
+    variants: [{ name: 'Chestnut', color: '#5D4037' }, { name: 'Black', color: '#2B2B2B' }, { name: 'Cream', color: '#D8CBB5' }],
+  },
+  {
+    type: 'loveseat', category: 'seating', name: 'Loveseat', width: 1.5, depth: 0.88, height: 0.8, color: '#7B8FA1', icon: '🛋️', price: 480,
+    variants: [{ name: 'Dusk blue', color: '#7B8FA1' }, { name: 'Oatmeal', color: '#CBBBA0' }, { name: 'Teal', color: '#2F6F73' }],
+  },
+  {
+    type: 'corner-sofa', category: 'seating', name: 'Corner Sofa', width: 2.6, depth: 1.7, height: 0.8, color: '#4A5568', icon: '🛋️', price: 1150,
+    variants: [{ name: 'Slate', color: '#4A5568' }, { name: 'Sand', color: '#C8B49A' }, { name: 'Forest', color: '#2E5E4E' }],
+  },
+  { type: 'chaise-longue', category: 'seating', name: 'Chaise Longue', width: 1.7, depth: 0.75, height: 0.8, color: '#B0846A', icon: '🛋️', price: 540 },
+  { type: 'ottoman', category: 'seating', name: 'Ottoman', width: 0.6, depth: 0.6, height: 0.42, color: '#8D6E63', icon: '🟫', price: 120 },
+  {
+    type: 'bean-bag', category: 'seating', name: 'Bean Bag', width: 0.85, depth: 0.85, height: 0.7, color: '#D9534F', icon: '🪑', price: 90,
+    variants: [{ name: 'Tomato', color: '#D9534F' }, { name: 'Mustard', color: '#D4A72C' }, { name: 'Grey', color: '#8A8F98' }],
+  },
+  { type: 'high-chair', category: 'seating', name: 'High Chair', width: 0.55, depth: 0.6, height: 1.0, color: '#E8DCC8', icon: '🪑', price: 110 },
+  { type: 'dining-bench', category: 'seating', name: 'Dining Bench', width: 1.6, depth: 0.36, height: 0.46, color: '#6D4C41', icon: '🪵', price: 170 },
+
+  // Catalogue II (#1031): tables
+  { type: 'round-dining-table', category: 'tables', name: 'Round Dining Table', width: 1.2, depth: 1.2, height: 0.75, color: '#A0522D', icon: '🟤', price: 380 },
+  {
+    type: 'bistro-table', category: 'tables', name: 'Bistro Table', width: 0.7, depth: 0.7, height: 0.74, color: '#ECE7DF', icon: '🟤', price: 140,
+    variants: [{ name: 'Cream', color: '#ECE7DF' }, { name: 'Sage', color: '#9DB39A' }, { name: 'Black', color: '#2E2E2E' }],
+  },
+  { type: 'console-table', category: 'tables', name: 'Console Table', width: 1.2, depth: 0.35, height: 0.8, color: '#6D4C41', icon: '🟫', price: 230 },
+  {
+    type: 'farmhouse-table', category: 'tables', name: 'Farmhouse Table', width: 2.4, depth: 1.0, height: 0.76, color: '#A47551', icon: '🟫', price: 780,
+    variants: [{ name: 'Oak', color: '#A47551' }, { name: 'Walnut', color: '#5D4037' }, { name: 'Grey wash', color: '#9E9A92' }],
+  },
+  { type: 'glass-coffee-table', category: 'tables', name: 'Glass Coffee Table', width: 1.1, depth: 0.6, height: 0.4, color: '#B0BEC5', icon: '🟦', price: 260 },
+  { type: 'bar-table', category: 'tables', name: 'Bar Table', width: 0.7, depth: 0.7, height: 1.05, color: '#5D4037', icon: '🟫', price: 190 },
+  // Catalogue II (#1033): kitchen, bathroom and utility. The hung pieces
+  // (cooker hood, wall cupboard, towel rail, mirror cabinet, radiator,
+  // boiler) hang on a wall at the heights in lib/mount-band.
+  {
+    type: 'kitchen-island', category: 'kitchen', name: 'Kitchen Island', width: 1.8, depth: 0.9, height: 0.92, color: '#ECEFF1', icon: '🏝️', price: 1100,
+    variants: [{ name: 'White', color: '#ECEFF1' }, { name: 'Sage', color: '#9CAF88' }, { name: 'Navy', color: '#34495E' }],
+  },
+  { type: 'cooker-hood', category: 'kitchen', name: 'Cooker Hood', width: 0.9, depth: 0.5, height: 1.2, color: '#CFD8DC', icon: '💨', price: 380 },
+  {
+    type: 'wall-cupboard', category: 'kitchen', name: 'Wall Cupboard', width: 0.8, depth: 0.35, height: 0.7, color: '#F5F5F5', icon: '🗄️', price: 180,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Sage', color: '#9CAF88' }, { name: 'Navy', color: '#34495E' }],
+  },
+  { type: 'oven-tower', category: 'kitchen', name: 'Oven Tower', width: 0.6, depth: 0.6, height: 2.1, color: '#F5F5F5', icon: '♨️', price: 1400 },
+  {
+    type: 'american-fridge', category: 'kitchen', name: 'American Fridge Freezer', width: 0.91, depth: 0.75, height: 1.78, color: '#90A4AE', icon: '🧊', price: 1900,
+    variants: [{ name: 'Steel', color: '#90A4AE' }, { name: 'Black', color: '#263238' }, { name: 'White', color: '#E0E0E0' }],
+  },
+  { type: 'corner-counter', category: 'kitchen', name: 'Corner Counter', width: 1.0, depth: 1.0, height: 0.9, color: '#D7CCC8', icon: '📐', price: 420 },
+  {
+    type: 'double-vanity', category: 'bathroom', name: 'Double Vanity', width: 1.4, depth: 0.5, height: 0.95, color: '#B5895A', icon: '🚰', price: 780,
+    variants: [{ name: 'Oak', color: '#B5895A' }, { name: 'White', color: '#ECEFF1' }, { name: 'Charcoal', color: '#455A64' }],
+  },
+  {
+    type: 'freestanding-bath', category: 'bathroom', name: 'Freestanding Bath', width: 1.7, depth: 0.8, height: 0.62, color: '#FAFAFA', icon: '🛁', price: 1650,
+    variants: [{ name: 'White', color: '#FAFAFA' }, { name: 'Navy', color: '#34495E' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  { type: 'corner-shower', category: 'bathroom', name: 'Corner Shower', width: 0.9, depth: 0.9, height: 2.0, color: '#E1F5FE', icon: '🚿', price: 820 },
+  {
+    type: 'towel-rail', category: 'bathroom', name: 'Heated Towel Rail', width: 0.5, depth: 0.1, height: 0.8, color: '#F5F5F5', icon: '🧣', price: 140,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Anthracite', color: '#37474F' }, { name: 'Silver', color: '#B0BEC5' }],
+  },
+  { type: 'mirror-cabinet', category: 'bathroom', name: 'Mirror Cabinet', width: 0.6, depth: 0.14, height: 0.7, color: '#ECEFF1', icon: '🪞', price: 210 },
+  {
+    type: 'tumble-dryer', category: 'bathroom', name: 'Tumble Dryer', width: 0.6, depth: 0.6, height: 0.85, color: '#FAFAFA', icon: '🌀', price: 480,
+    variants: [{ name: 'White', color: '#FAFAFA' }, { name: 'Graphite', color: '#455A64' }],
+  },
+  { type: 'laundry-basket', category: 'bathroom', name: 'Laundry Basket', width: 0.45, depth: 0.35, height: 0.55, color: '#C8A26B', icon: '🧺', price: 30 },
+  {
+    type: 'radiator', category: 'bathroom', name: 'Radiator', width: 1.0, depth: 0.1, height: 0.6, color: '#F5F5F5', icon: '♨️', price: 160,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Anthracite', color: '#37474F' }],
+  },
+  { type: 'boiler', category: 'bathroom', name: 'Combi Boiler', width: 0.42, depth: 0.3, height: 0.7, color: '#FAFAFA', icon: '🔥', price: 1600 },
+  { type: 'ironing-board', category: 'bathroom', name: 'Ironing Board', width: 1.3, depth: 0.4, height: 0.92, color: '#90CAF9', icon: '👕', price: 45 },
+  // Catalogue II (#1035): decor, lighting and garden.
+  // Hangs from the ceiling like the pendant light (lib/mount-band); the colour is the frame's.
+  {
+    type: 'chandelier', category: 'decor', name: 'Chandelier', width: 0.8, depth: 0.8, height: 0.9, color: '#C9A227', icon: '💡', price: 450,
+    variants: [{ name: 'Brass', color: '#C9A227' }, { name: 'Chrome', color: '#B0BEC5' }, { name: 'Black', color: '#263238' }],
+  },
+  // Hangs on a wall like the painting (lib/mount-band).
+  { type: 'wall-light', category: 'decor', name: 'Wall Light', width: 0.2, depth: 0.22, height: 0.3, color: '#C9A227', icon: '💡', price: 70 },
+  { type: 'arc-floor-lamp', category: 'electronics', name: 'Arc Floor Lamp', width: 1.0, depth: 0.4, height: 2.0, color: '#B0BEC5', icon: '🪔', price: 240 },
+  {
+    type: 'upright-piano', category: 'decor', name: 'Upright Piano', width: 1.5, depth: 0.6, height: 1.25, color: '#1E1E1E', icon: '🎹', price: 2800,
+    variants: [{ name: 'Black', color: '#1E1E1E' }, { name: 'Walnut', color: '#5D4037' }, { name: 'White', color: '#F2F0EB' }],
+  },
+  { type: 'aquarium', category: 'decor', name: 'Aquarium', width: 1.0, depth: 0.4, height: 1.3, color: '#3E2723', icon: '🐠', price: 650 },
+  { type: 'hifi-speakers', category: 'electronics', name: 'Hi-Fi Speakers', width: 1.3, depth: 0.35, height: 1.0, color: '#2B2B2B', icon: '🔊', price: 900 },
+  // The colour is the pot's; the plants keep their greens under a theme.
+  { type: 'cactus', category: 'decor', name: 'Cactus', width: 0.35, depth: 0.35, height: 0.8, color: '#C1663B', icon: '🌵', price: 30 },
+  { type: 'indoor-palm', category: 'decor', name: 'Indoor Palm', width: 0.8, depth: 0.8, height: 1.8, color: '#ECEFF1', icon: '🌴', price: 120 },
+  {
+    type: 'sun-lounger', category: 'outdoor', name: 'Sun Lounger', width: 0.7, depth: 1.95, height: 0.85, color: '#F5F5F5', icon: '🏖️', price: 220,
+    variants: [{ name: 'White', color: '#F5F5F5' }, { name: 'Sand', color: '#D8C7A0' }, { name: 'Navy', color: '#34495E' }],
+  },
+  {
+    type: 'parasol', category: 'outdoor', name: 'Parasol', width: 2.4, depth: 2.4, height: 2.5, color: '#E8D9B5', icon: '⛱️', price: 180,
+    variants: [{ name: 'Canvas', color: '#E8D9B5' }, { name: 'Terracotta', color: '#C0623F' }, { name: 'Sea blue', color: '#2E86AB' }],
+  },
+  // Slung between two posts; the colour is the cloth's.
+  { type: 'hammock', category: 'outdoor', name: 'Hammock', width: 2.5, depth: 1.0, height: 1.3, color: '#D98E48', icon: '🌴', price: 160 },
+  { type: 'swing-set', category: 'outdoor', name: 'Swing Set', width: 2.4, depth: 1.6, height: 2.1, color: '#2E7D32', icon: '🛝', price: 350 },
+  { type: 'trampoline', category: 'outdoor', name: 'Trampoline', width: 3.0, depth: 3.0, height: 2.4, color: '#1565C0', icon: '🤸', price: 400 },
+  // A solid box: no interior to walk into.
+  { type: 'garden-shed', category: 'outdoor', name: 'Garden Shed', width: 2.4, depth: 1.8, height: 2.3, color: '#6B8E5A', icon: '🛖', price: 1400 },
+  { type: 'vegetable-patch', category: 'outdoor', name: 'Vegetable Patch', width: 2.0, depth: 1.2, height: 0.45, color: '#8D6E63', icon: '🥕', price: 160 },
+  { type: 'fire-pit', category: 'outdoor', name: 'Fire Pit', width: 1.0, depth: 1.0, height: 0.5, color: '#9E9E9E', icon: '🔥', price: 280 },
+  // Catalogue II (#1034): doors, windows and the hearth.
+  { type: 'door', category: 'structure', name: 'French Doors', width: 1.5, depth: 0.12, height: 2.1, color: '#F4F1EA', icon: '🚪', price: 860, openingStyle: 'french' },
+  { type: 'door', category: 'structure', name: 'Glazed Door', width: 0.9, depth: 0.12, height: 2.05, color: '#8D6E63', icon: '🚪', price: 420, openingStyle: 'glazed' },
+  { type: 'door', category: 'structure', name: 'Barn Door', width: 1.0, depth: 0.12, height: 2.1, color: '#8A5A3B', icon: '🚪', price: 540, openingStyle: 'barn' },
+  { type: 'door', category: 'structure', name: 'Pocket Door', width: 0.9, depth: 0.12, height: 2.05, color: '#E0D7CC', icon: '🚪', price: 580, openingStyle: 'pocket' },
+  { type: 'door', category: 'structure', name: 'Bi-fold Door', width: 0.9, depth: 0.12, height: 2.05, color: '#D7C9B8', icon: '🚪', price: 380, openingStyle: 'bifold' },
+  { type: 'door', category: 'structure', name: 'Garage Door', width: 2.4, depth: 0.12, height: 2.2, color: '#CFD8DC', icon: '🚪', price: 1400, openingStyle: 'garage' },
+  { type: 'door', category: 'structure', name: 'Front Door with Side Lights', width: 1.6, depth: 0.12, height: 2.1, color: '#27415E', icon: '🚪', price: 1250, openingStyle: 'sidelights' },
+  { type: 'window', category: 'structure', name: 'Round Window', width: 0.7, depth: 0.12, height: 0.7, color: '#90CAF9', icon: '🪟', price: 300, sillHeight: 1.3, openingStyle: 'round' },
+  { type: 'window', category: 'structure', name: 'Casement Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 280, openingStyle: 'casement' },
+  { type: 'window', category: 'structure', name: 'Arched Window', width: 0.9, depth: 0.12, height: 1.6, color: '#90CAF9', icon: '🪟', price: 390, sillHeight: 0.6, openingStyle: 'arched' },
+  { type: 'window', category: 'structure', name: 'High Strip Window', width: 2.0, depth: 0.12, height: 0.4, color: '#90CAF9', icon: '🪟', price: 320, sillHeight: 1.7, openingStyle: 'strip' },
+  { type: 'window', category: 'structure', name: 'Shuttered Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 340, openingStyle: 'shuttered' },
+  { type: 'fireplace', category: 'decor', name: 'Fireplace', width: 1.5, depth: 0.45, height: 1.2, color: '#BDB3A6', icon: '🔥', price: 2400 },
+  { type: 'wood-stove', category: 'decor', name: 'Wood-burning Stove', width: 0.6, depth: 0.55, height: 1.6, color: '#2F2F2F', icon: '🔥', price: 1300 },
+  { type: 'column', category: 'structure', name: 'Column', width: 0.35, depth: 0.35, height: 2.8, color: '#EEE8DC', icon: '🏛️', price: 450 },
+  { type: 'room-divider', category: 'decor', name: 'Room Divider', width: 1.6, depth: 0.42, height: 1.75, color: '#8D6E4F', icon: '🪟', price: 260 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

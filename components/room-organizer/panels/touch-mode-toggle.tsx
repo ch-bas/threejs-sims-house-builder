@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type R
 import { useViewSettings } from '../contexts';
 import { settleCameraMove } from '../hooks/use-camera-presets';
 import { useTopBarSlot } from '../hooks/use-edge-var';
+import { useT } from '../hooks/use-t';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -22,6 +23,7 @@ export interface TouchModeToggleProps {
 }
 
 export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggleProps): JSX.Element {
+  const t = useT();
   const view = useViewSettings('showMinimap', 'view2D', 'walkthroughMode');
   const [mode, setMode] = useState<TouchMode>('orbit');
   const [isTouchDevice, setIsTouchDevice] = useState(false);
@@ -95,35 +97,35 @@ export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggle
     >
       <TouchButton
         icon="rotate"
-        label="Orbit Rotation"
-        caption="Orbit"
+        label={t('panelsBView.orbitRotation')}
+        caption={t('panelsBView.orbit')}
         active={mode === 'orbit'}
         onClick={() => setMode('orbit')}
       />
       <TouchButton
         icon="target"
-        label="Pan mode"
-        caption="Pan"
+        label={t('panelsBView.panMode')}
+        caption={t('panelsBView.pan')}
         active={mode === 'pan'}
         onClick={() => setMode('pan')}
       />
       {/* Distinct captions and glyphs: both used to read ZOOM (#423). */}
       <TouchButton
         icon="magnify"
-        label="Zoom In"
-        caption="In"
+        label={t('panelsBView.zoomIn')}
+        caption={t('panelsBView.zoomInShort')}
         onClick={() => handleZoom('+')}
       />
       <TouchButton
         glyph={ZOOM_OUT_GLYPH}
-        label="Zoom Out"
-        caption="Out"
+        label={t('panelsBView.zoomOut')}
+        caption={t('panelsBView.zoomOutShort')}
         onClick={() => handleZoom('-')}
       />
       <TouchButton
         icon="home"
-        label="Fit"
-        caption="Fit"
+        label={t('panelsBView.fit')}
+        caption={t('panelsBView.fit')}
         onClick={onFit}
       />
     </div>

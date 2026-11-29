@@ -1,5 +1,7 @@
+import { doorSweeps } from '../lib/door-clearance';
 import { doorSwings, openingAxes, openingGap, openingPlanMarks, type PlacedItem, type PlanPoint, type PlanSegment } from '../lib/plan-export/plan-geometry';
 import type { View2DTransform } from './render';
+import type { OpeningWallContext } from '../lib/opening-walls';
 import type { FurnitureItem, RoomLayout } from '../lib/types';
 
 /**
@@ -60,7 +62,7 @@ export function symbolInk(floorColor: string): string {
   return contrastRatio(floor, light) > contrastRatio(floor, dark) ? LIGHT_INK : DARK_INK;
 }
 
-type PlanSize = Pick<RoomLayout, 'width' | 'height'>;
+type PlanSize = Pick<RoomLayout, 'width' | 'height'> & { cutout?: RoomLayout['cutout'] };
 
 /** World metres (room-centred) → canvas CSS px, as render2DTopDown maps. */
 function toCanvas(p: PlanPoint, layout: PlanSize, view: View2DTransform): [number, number] {
@@ -128,7 +130,9 @@ export function drawOpeningSymbol(
   floorColor: string,
   layout: PlanSize,
   view: View2DTransform,
-  swingBlocked = false
+  swingBlocked = false,
+  /** The storey's wall context (#1034): where shutters and barn doors hang, and the porch gap. The `layout` when absent. */
+  walls: OpeningWallContext = layout
 ): void {
   if (!item.position) return;
   const placed = item as PlacedItem;
@@ -139,6 +143,15 @@ export function drawOpeningSymbol(
   ctx.lineWidth = 1;
 
   if (item.type === 'door') {
+    // A barn door's slide, a bi-fold's fold, a garage door's lift (#1034), washed like a swing.
+    if (swingBlocked) {
+      for (const sweep of doorSweeps(placed, walls)) {
+        ctx.beginPath();
+        tracePolygon(ctx, sweep.outline, layout, view);
+        ctx.fillStyle = SWING_BLOCKED_FILL;
+        ctx.fill();
+      }
+    }
     for (const { hinge, strike, leafTip } of doorSwings(placed)) {
       const [hx, hy] = toCanvas(hinge, layout, view);
       const [sx, sy] = toCanvas(strike, layout, view);
@@ -167,8 +180,8 @@ export function drawOpeningSymbol(
       ctx.arc(hx, hy, radius, from, to, counterClockwise);
       ctx.stroke();
     }
-    // A sliding door's panes, an archway's head overhead (#922).
-    const { solid, overhead } = openingPlanMarks(placed, Math.max(GAP_M, MIN_GAP_PX / view.scale));
+    // A sliding door's panes, an archway's head overhead (#922), and the marks of the doors of #1034.
+    const { solid, overhead } = openingPlanMarks(placed, Math.max(GAP_M, MIN_GAP_PX / view.scale), walls);
     strokeSegments(ctx, solid, 1.5, [], layout, view);
     strokeSegments(ctx, overhead, 1, OVERHEAD_DASH, layout, view);
   } else {
@@ -183,6 +196,10 @@ export function drawOpeningSymbol(
     ctx.moveTo(...toCanvas({ x: x - along.x * half, z: z - along.z * half }, layout, view));
     ctx.lineTo(...toCanvas({ x: x + along.x * half, z: z + along.z * half }, layout, view));
     ctx.stroke();
+    // Casement sashes swung out, shutters folded back (#1034).
+    const { solid, overhead } = openingPlanMarks(placed, Math.max(item.depth, MIN_FRAME_PX / view.scale), walls);
+    strokeSegments(ctx, solid, 1.5, [], layout, view);
+    strokeSegments(ctx, overhead, 1, OVERHEAD_DASH, layout, view);
   }
   ctx.restore();
 }

@@ -4,8 +4,11 @@ import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
 import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage } from '../lib/editor-notices';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { t } from '../lib/i18n';
+import { itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
 import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
+import { doorTrackRefusalIn } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
 import { useEvent } from './use-event';
@@ -127,7 +130,7 @@ export function useItemCommands({
       const item = activeFloor.items.find((entry) => entry.id === id);
       if (!item) return false;
       if (item.locked) {
-        refuseLocked(item.name);
+        refuseLocked(itemLabel(item));
         return false;
       }
       if (item.type === 'security-camera') {
@@ -141,11 +144,17 @@ export function useItemCommands({
         return true;
       }
       const next = ((item.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+      // A barn or pocket door turned round runs its track the other way (#1034).
+      const refusal = doorTrackRefusalIn({ ...item, rotation: next }, layout);
+      if (refusal !== null) {
+        notifyRefused(refusal, playCue);
+        return false;
+      }
       actions.setRotation(id, next);
       playCue('rotate');
       return true;
     },
-    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked]
+    [allSelectedIds, unlockedSelectedIds, activeFloor.items, actions, reseatCamera, playCue, refuseLocked, layout]
   );
 
   // Shift+R's 15° turn and each step of a two-finger twist (#689), which
@@ -169,7 +178,7 @@ export function useItemCommands({
       const item = activeFloor.items.find((entry) => entry.id === id);
       if (!item) return;
       if (item.locked) {
-        refuseLocked(item.name);
+        refuseLocked(itemLabel(item));
         return;
       }
       // In [0, 2π): a twist turns both ways.
@@ -230,7 +239,7 @@ export function useItemCommands({
     (before: RoomLayout, ids: readonly string[]) => {
       if (layoutStore.getState().layout === before) return;
       const wanted = new Set(ids);
-      const names = before.floors.flatMap((floor) => floor.items).filter((item) => wanted.has(item.id)).map((item) => item.name);
+      const names = before.floors.flatMap((floor) => floor.items).filter((item) => wanted.has(item.id)).map((item) => itemLabel(item));
       if (names.length === 0) return;
       notifyWithUndo(removedMessage(names), { current: () => layoutStore.getState().layout, undo: undoHistory });
     },
@@ -300,6 +309,18 @@ export function useItemCommands({
           ? activeFloor.items.filter((item) => allSelectedIds.has(item.id))
           : activeFloor.items.filter((item) => item.id === primaryId);
       if (refuseOverBudget(purchasePrice(copying))) return;
+      // A barn or pocket door's copy lands half a metre along: it needs room
+      // for its track there, as the reducer checks (#1034). All or none, with the reason.
+      for (const source of copying) {
+        if ((source.type !== 'door' && source.type !== 'window') || !source.position) continue;
+        const offset = { x: source.position.x + 0.5, z: source.position.z + 0.5 };
+        const settled = settleWallMountedItem(source, offset, layout.width, layout.height, activeFloor.interiorWalls ?? [], frontGap, layout.cutout);
+        const refusal = doorTrackRefusalIn({ ...source, id: `${source.id}-copy`, ...(settled ?? { position: offset }) }, layout, activeFloor);
+        if (refusal !== null) {
+          notifyRefused(refusal, playCue);
+          return;
+        }
+      }
       commitHistoryNow();
       const multi = allSelectedIds.size > 1 && allSelectedIds.has(primaryId);
       // Duplicate the primary first so it becomes the new primary, then the
@@ -316,7 +337,7 @@ export function useItemCommands({
       // A single copy clears stale extras, so the selection is only the copy.
       setExtraSelectedIds(new Set(newExtras));
     },
-    [actions, commitHistoryNow, allSelectedIds, activeFloor.items, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
+    [actions, commitHistoryNow, allSelectedIds, activeFloor, layout, frontGap, refuseOverBudget, playCue, setSelectedItemId, setExtraSelectedIds]
   );
 
   // Every catalog add chimes once (#460): 'place' for an item that landed,
@@ -338,7 +359,7 @@ export function useItemCommands({
   // is here. In 3D the same press orbits the camera, which is no refusal.
   const handleLockedDrag = useEvent((id: string) => {
     const item = activeFloor.items.find((entry) => entry.id === id);
-    if (item?.locked && !exploring) refuseLocked(item.name);
+    if (item?.locked && !exploring) refuseLocked(itemLabel(item));
   });
 
   const refuseZone = useCallback((message: string) => notifyRefused(message, playCue), [playCue]);
@@ -389,10 +410,16 @@ export function useItemCommands({
             layout.cutout
           )
         : null;
+      // A barn or pocket door keeps room for its track (#1034); a held key repeats, so one notice.
+      const refusal = item ? doorTrackRefusalIn({ ...item, position: { x, z }, ...settled }, layout) : null;
+      if (refusal !== null) {
+        notifyRefusedOnce(refusal, playCue);
+        return;
+      }
       if (settled) actions.updateItem(id, settled);
       else actions.moveItem(id, x, z);
     },
-    [activeFloor.items, activeFloor.interiorWalls, layout.width, layout.height, layout.cutout, frontGap, actions]
+    [activeFloor.items, activeFloor.interiorWalls, layout, frontGap, actions, playCue]
   );
 
   const toggleLock = useCallback(
@@ -409,7 +436,7 @@ export function useItemCommands({
   const refuseLockedItem = useCallback(
     (id: string) => {
       const item = activeFloor.items.find((entry) => entry.id === id);
-      if (item) refuseLocked(item.name);
+      if (item) refuseLocked(itemLabel(item));
     },
     [activeFloor.items, refuseLocked]
   );
@@ -417,7 +444,7 @@ export function useItemCommands({
   const removeInteriorWall = useCallback(
     (id: string) => {
       if (id === ENTRANCE_WALL_ID) {
-        notifyRefusedOnce("The porch's back wall goes with the entrance: remove the entrance instead.", playCue);
+        notifyRefusedOnce(t('refusals.porchWallGoes'), playCue);
         return;
       }
       actions.removeInteriorWall(id);

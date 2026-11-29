@@ -2,8 +2,10 @@ import type { FloorLayout, FloorPattern, RoomLayout, ThemeKey, WallId, WallPatte
 
 export interface ThemeMeta {
   key: ThemeKey;
+  /** English; shown through `themeLabel(key)` (`lib/i18n/names.ts`, #1041). */
   label: string;
   icon: string;
+  /** English; shown through `themeDescription(key)`. */
   description: string;
 }
 

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { challengeProgress, isRoomGoal, ZONE_HINT } from '../lib/challenges';
+import { useLanguage, useT } from '../hooks/use-t';
+import { challengeProgress, isRoomGoal, zoneHint } from '../lib/challenges';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
 
@@ -16,16 +17,19 @@ import { Icon } from '../plotcraft/icon';
  * tool's top chip would cover it.
  */
 export function ChallengeChip(): JSX.Element | null {
+  const t = useT();
+  const language = useLanguage();
   const { layout, activeFloorIndex, collidingIds } = useRoomEditor();
   const view = useViewSettings('walkthroughMode', 'view2D');
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   // null: the default for the viewport (open on desktop, folded on phones).
   const [open, setOpen] = useState<boolean | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
-  // The room goals score the active storey with the editor's own collisions.
+  // The room goals score the active storey with the editor's own collisions;
+  // the goal labels are text in the language shown, so a switch re-reads them.
   const progress = useMemo(
-    () => challengeProgress(layout, { floorIndex: activeFloorIndex, ids: collidingIds }),
-    [layout, activeFloorIndex, collidingIds]
+    () => (language ? challengeProgress(layout, { floorIndex: activeFloorIndex, ids: collidingIds }) : null),
+    [layout, activeFloorIndex, collidingIds, language]
   );
   const walking = view.walkthroughMode && !view.view2D;
   const shown = progress !== null && !walking;
@@ -50,17 +54,17 @@ export function ChallengeChip(): JSX.Element | null {
         aria-expanded={expanded}
         {...(expanded ? { 'aria-controls': GOALS_ID } : {})}
         onClick={() => setOpen(!expanded)}
-        title={expanded ? 'Fold the checklist' : 'Show the checklist'}
+        title={expanded ? t('aGame.foldChecklist') : t('aGame.showChecklist')}
       >
         <Icon name="target" size={14} />
         <span style={{ flex: 1, textAlign: 'left' }}>{challenge.name}</span>
-        <span style={{ color: done ? MET_GREEN : 'var(--pc-sky)' }} aria-label={`${met} of ${goals.length} goals met`}>
-          {done ? 'Done!' : `${met}/${goals.length}`}
+        <span style={{ color: done ? MET_GREEN : 'var(--pc-sky)' }} aria-label={t('aGame.goalsMet', { met, total: goals.length })}>
+          {done ? t('aGame.challengeDone') : `${met}/${goals.length}`}
         </span>
       </button>
       {expanded && (
         <div id={GOALS_ID}>
-          <ul style={LIST} aria-label={`${challenge.name} goals`}>
+          <ul style={LIST} aria-label={t('aGame.goalsOf', { name: challenge.name })}>
             {goals.map((goal) => (
               <li key={goal.label} style={GOAL}>
                 <span aria-hidden="true" style={goal.met ? MARK_MET : MARK}>
@@ -68,13 +72,13 @@ export function ChallengeChip(): JSX.Element | null {
                 </span>
                 <span style={{ color: goal.met ? MET_GREEN : 'var(--pc-paper)' }}>
                   {goal.label}
-                  <span className="sr-only">{goal.met ? ' (met)' : ' (not yet)'}</span>
+                  <span className="sr-only">{goal.met ? t('aGame.goalMet') : t('aGame.goalNotYet')}</span>
                 </span>
               </li>
             ))}
           </ul>
-          {needsZones && <p style={HINT}>{ZONE_HINT}</p>}
-          {termsBroken !== null && <p style={HINT}>Outside the brief&apos;s terms: {termsBroken}. No badge until it keeps to them.</p>}
+          {needsZones && <p style={HINT}>{zoneHint()}</p>}
+          {termsBroken !== null && <p style={HINT}>{t('aGame.outsideTerms', { terms: termsBroken })}</p>}
         </div>
       )}
     </div>

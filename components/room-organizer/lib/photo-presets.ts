@@ -6,10 +6,12 @@
  * Three.js; loaded with the shutter.
  */
 
+import { weatherLabel } from './i18n/names';
 import type { CameraPreset, Weather } from './types';
 
 export interface ShotPreset {
   id: string;
+  /** English; shown through `shotPresetLabel(id)` (`lib/i18n/names.ts`). */
   label: string;
   /** One of the editor's camera presets (`use-camera-presets`). */
   camera: CameraPreset;
@@ -38,8 +40,6 @@ export interface ShotConditions {
   autoCycle: boolean;
 }
 
-const WEATHER_LABELS: Record<Weather, string> = { clear: 'Clear', rain: 'Rain', snow: 'Snow' };
-
 /** "07:30": a scene hour as a clock reads it. */
 export function sceneHourLabel(hour: number): string {
   const minutes = Math.floor((((hour % 24) + 24) % 24) * 60);
@@ -48,7 +48,7 @@ export function sceneHourLabel(hour: number): string {
 
 /** "17:00 · Clear": a photo's or a preset's hour and weather (anything unknown reads Clear). */
 export function sceneLabel(hour: number, weather: string): string {
-  return `${sceneHourLabel(hour)} · ${Object.hasOwn(WEATHER_LABELS, weather) ? WEATHER_LABELS[weather as Weather] : 'Clear'}`;
+  return `${sceneHourLabel(hour)} · ${weatherLabel(weather)}`;
 }
 
 /** The conditions `preset` sets: its hour and weather, the clock stopped. */

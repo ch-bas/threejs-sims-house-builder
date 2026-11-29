@@ -1,0 +1,40 @@
+import type { MessageParams, Translation } from '../core';
+import type { exports as en } from '../en/exports';
+
+const items = (p: MessageParams): string => `${p.count} eşya`;
+
+export const exports: Translation<typeof en> = {
+  scheduleTitle: 'Eşya listesi',
+  scheduleItem: 'Eşya',
+  scheduleSizeMetric: 'G × D × Y (m)',
+  scheduleSizeImperial: 'G × D × Y',
+  scheduleQty: 'Adet',
+  schedulePrice: 'Fiyat',
+  scheduleTotal: 'Toplam',
+  north: 'K',
+  printTitle: '{title} — Kat planı',
+  allFloors: '{house} — Tüm katlar',
+  floorOfFloors: '{floor} ({index}/{count})',
+  itemsDrawn: items,
+  itemsDrawnOmitted: (p) => `${items(p)} (duvarların dışındaki ${p.omitted} eşya çizilmedi)`,
+  project: 'Proje',
+  floor: 'Kat',
+  footprint: 'Taban alanı',
+  scale: 'Ölçek',
+  date: 'Tarih',
+  drawnBy: 'Çizen',
+  blueprintTitle: '{title} — Proje çizimi',
+  planImage: 'Kat planı',
+  blueprintSubtitle: (p) => `${p.size} · ${items(p)} · ${p.cost}`,
+  statistics: 'İstatistikler',
+  statItems: 'Eşya: {count}',
+  statFloorArea: 'Kat alanı: {area}',
+  statFootprint: 'Mobilyaların kapladığı alan: {area}',
+  statCost: 'Maliyet: {cost}',
+  byCategory: 'Kategoriye göre',
+  categoryCount: '{category}: {count}',
+  byZone: 'Bölgeye göre',
+  zoneLine: (p) => `${p.zone}: ${items(p)} · ${p.cost} · ${p.area}`,
+  offThePlan: 'Planın dışında (çizilemeyecek kadar uzakta)',
+  outsideTheWalls: '{icon} {item}: duvarların {distance} dışında',
+};

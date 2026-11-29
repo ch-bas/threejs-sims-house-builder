@@ -6,11 +6,12 @@ import { markLayoutLoaded } from '../hooks/use-achievements';
 import { BACK_LAYER } from '../hooks/use-back-dismiss';
 import { useDialogFocus, useFocusBeside } from '../hooks/use-dialog-focus';
 import { useEvent } from '../hooks/use-event';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useFloorKeepOut } from '../hooks/use-floor-keep-out';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useLoadTemplate } from '../hooks/use-load-template';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { alignSelection, distributeSelection } from '../lib/alignment';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
 import { collisionMessage } from '../lib/collision-reason';
@@ -100,6 +101,7 @@ export const SidebarDrawer = memo(function SidebarDrawer({
   // The item popover and the toasts open from in here but render outside: they
   // join the Tab cycle, and Escape closes the popover before the drawer (#632).
   // A full-screen drawer covers the popover, so it stays out of that.
+  const t = useT();
   const coversPopover = useMediaQuery(DRAWER_FULL_SCREEN_QUERY);
   const popoverBeside = !drawing && !coversPopover ? dismissItemPopover : null;
   const focusBeside = useFocusBeside(!collapsed);
@@ -144,7 +146,7 @@ export const SidebarDrawer = memo(function SidebarDrawer({
       {!drawing && (
         <button
           type="button"
-          aria-label="Close panels"
+          aria-label={t('panelsBView.closePanels')}
           onClick={onCollapse}
           style={{
             position: 'absolute',
@@ -163,7 +165,7 @@ export const SidebarDrawer = memo(function SidebarDrawer({
         // Not modal to a screen reader either while an overlay is a part of it.
         aria-modal={drawing || popoverBeside || focusBeside ? undefined : 'true'}
         tabIndex={-1}
-        aria-label="Side panels"
+        aria-label={t('panelsBView.sidePanels')}
         className="pc-glass pc-glass--dark pc-sidebar"
         style={{
           position: 'absolute',
@@ -183,7 +185,7 @@ export const SidebarDrawer = memo(function SidebarDrawer({
           <button
             type="button"
             onClick={onCollapse}
-            aria-label="Close panels"
+            aria-label={t('panelsBView.closePanels')}
             className="pc-tile pc-sidebar-close"
             style={{
               width: 36,
@@ -239,6 +241,7 @@ const DrawerBody = memo(function DrawerBody({
   removeItem,
   duplicateItem,
 }: DrawerBodyProps): JSX.Element {
+  const t = useT();
   const { layout, activeFloor, activeFloorIndex, actions, history, isReady, playCue } = useRoomEditor();
   const view = useViewSettings('view2D', 'walkthroughMode');
   // EXPLORE never edits the house (#643): the editing panels sit in a
@@ -262,7 +265,7 @@ const DrawerBody = memo(function DrawerBody({
       const dataUrl = await readImageAsDataUrl(file);
       actions.setFloorPlan(dataUrl);
     } catch (uploadError) {
-      notify(uploadError instanceof Error ? uploadError.message : 'Failed to upload image.', 'error');
+      notify(uploadError instanceof Error ? uploadError.message : t('panelsBView.uploadFailed'), 'error');
     }
   };
 
@@ -270,7 +273,7 @@ const DrawerBody = memo(function DrawerBody({
     <>
       {exploring && (
         <p role="note" className="text-xs" style={{ margin: 0, opacity: 0.85 }}>
-          {NOT_WHILE_EXPLORING}.
+          {notWhileExploring()}.
         </p>
       )}
       <EditLock locked={exploring}>
@@ -335,11 +338,11 @@ const DrawerBody = memo(function DrawerBody({
               });
               // Garden pieces stay on the ground floor (#591); an all-garden set says so.
               if (setForStorey(set, activeFloorIndex).items.length === 0) {
-                notifyRefused(`The ${set.label} is all garden items, and garden items go on the ground floor.`, playCue);
+                notifyRefused(t('panelsBView.setAllGarden', { set: set.label }), playCue);
                 return;
               }
               if (items.length === 0) {
-                notifyRefused(`No free spot for the ${set.label} — make some room first.`, playCue);
+                notifyRefused(t('panelsBView.setNoFreeSpot', { set: set.label }), playCue);
                 return;
               }
               // Hard budget (#463e): say why instead of a silent refusal.

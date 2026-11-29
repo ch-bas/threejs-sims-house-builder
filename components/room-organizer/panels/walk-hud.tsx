@@ -1,9 +1,13 @@
 'use client';
 
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useViewSettings } from '../contexts';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { t as translate } from '../lib/i18n';
+import { floorLabel } from '../lib/i18n/names';
+import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
 
@@ -47,14 +51,32 @@ export function WalkHud(props: WalkHudProps): JSX.Element {
 
 /** What `E` does now, in words: stand, switch the lamp or TV in reach (#910), or sit. */
 function interactPrompt({ seatName, seated, lamp }: Pick<WalkHudProps, 'seatName' | 'seated' | 'lamp'>): string | null {
-  if (seated) return 'Stand up';
+  if (seated) return translate('panelsBWalk.standUp');
   // By what it is, not its catalogue name ("TV Stand", "Floor Lamp"): the TV, the lamp.
-  if (lamp) return `${lamp.on ? 'Switch off' : 'Switch on'} the ${lamp.kind === 'tv' ? 'TV' : 'lamp'}`;
-  return seatName ? `Sit on ${seatName}` : null;
+  if (lamp) {
+    if (lamp.kind === 'tv') return translate(lamp.on ? 'panelsBWalk.switchOffTv' : 'panelsBWalk.switchOnTv');
+    return translate(lamp.on ? 'panelsBWalk.switchOffLamp' : 'panelsBWalk.switchOnLamp');
+  }
+  return seatName ? translate('panelsBWalk.sitOn', { seat: seatName }) : null;
 }
 
 function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, floorName, multiFloor }: WalkHudProps): JSX.Element {
+  const t = useT();
   const prompt = interactPrompt({ seatName, seated, lamp });
+  // The walk keys as this keyboard labels them (ZQSD on AZERTY), once the
+  // browser says; until then (or never, outside Chromium) as the language
+  // names them (lib/keymap).
+  const [, setLayoutKnown] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void learnKeyboardLayout().then(() => {
+      if (live) setLayoutKnown(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const walkKeys = walkKeysName();
   return (
     <>
       <StatusBar floorName={floorName} />
@@ -67,28 +89,28 @@ function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, fl
         <HintChip>
           <Icon name="live" size={14} />
           {lockRefused ? (
-            <span>Click again to look around</span>
+            <span>{t('panelsBWalk.clickAgainToLook')}</span>
           ) : !locked ? (
             <>
-              <Hint label="to look around">Click</Hint>
+              <Hint label={t('panelsBWalk.hintLookAround')}>{t('panelsBWalk.keyClick')}</Hint>
               <Dot />
-              <Hint label="again to exit">Esc</Hint>
+              <Hint label={t('panelsBWalk.hintExitAgain')}>Esc</Hint>
             </>
           ) : (
             <>
-              <Hint label="walk">WASD</Hint>
+              <Hint label={t('panelsBWalk.hintWalk')}>{walkKeys}</Hint>
               <Dot />
-              <Hint label="sprint">Shift</Hint>
+              <Hint label={t('panelsBWalk.hintSprint')}>Shift</Hint>
               {multiFloor && (
                 <>
                   <Dot />
-                  <Hint label="floor">PgUp/PgDn</Hint>
+                  <Hint label={t('panelsBWalk.hintFloor')}>PgUp/PgDn</Hint>
                 </>
               )}
               <Dot />
-              <Hint label="time">[ ]</Hint>
+              <Hint label={t('panelsBWalk.hintTime')}>[ ]</Hint>
               <Dot />
-              <Hint label="release">Esc</Hint>
+              <Hint label={t('panelsBWalk.hintRelease')}>Esc</Hint>
             </>
           )}
         </HintChip>
@@ -98,18 +120,19 @@ function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, fl
 }
 
 function TouchWalkHud({ seatName, lamp = null, seated, floorName, multiFloor, canFloorUp, canFloorDown, onStick, onToggleSit, onExit, onChangeFloor, onAdvanceTime }: WalkHudProps): JSX.Element {
+  const t = useT();
   const prompt = interactPrompt({ seatName, seated, lamp });
   // The lamp in reach is offered instead of a seat, never with one.
   const switching = !seated && lamp !== null;
   return (
     <>
-      <StatusBar floorName={floorName} hint="Drag to look" onExit={onExit} onAdvanceTime={onAdvanceTime} />
+      <StatusBar floorName={floorName} hint={t('panelsBWalk.dragToLook')} onExit={onExit} onAdvanceTime={onAdvanceTime} />
       <Reticle prompt={null} promptKey="" />
       <Stick onStick={onStick} />
       {multiFloor && (
         <div
           role="group"
-          aria-label="Floor"
+          aria-label={t('panelsBWalk.floorGroup')}
           className="pc-walk-floors absolute"
           style={{
             left: `calc(16px + ${STICK_SIZE + 12}px + env(safe-area-inset-left, 0px))`,
@@ -121,8 +144,8 @@ function TouchWalkHud({ seatName, lamp = null, seated, floorName, multiFloor, ca
             gap: 8,
           }}
         >
-          <RoundButton label="Floor up" icon="arrowU" disabled={!canFloorUp} onPress={() => onChangeFloor(1)} />
-          <RoundButton label="Floor down" icon="arrowD" disabled={!canFloorDown} onPress={() => onChangeFloor(-1)} />
+          <RoundButton label={t('panelsBWalk.floorUp')} icon="arrowU" disabled={!canFloorUp} onPress={() => onChangeFloor(1)} />
+          <RoundButton label={t('panelsBWalk.floorDown')} icon="arrowD" disabled={!canFloorDown} onPress={() => onChangeFloor(-1)} />
         </div>
       )}
       {prompt !== null && (
@@ -153,7 +176,7 @@ function TouchWalkHud({ seatName, lamp = null, seated, floorName, multiFloor, ca
           }}
         >
           <Icon name={seated ? 'arrowU' : switching ? (lamp.kind === 'tv' ? 'tv' : 'lamp') : 'sofa'} size={16} />
-          {seated ? 'Stand' : switching ? (lamp.on ? 'Switch off' : 'Switch on') : 'Sit'}
+          {seated ? t('panelsBWalk.stand') : switching ? (lamp.on ? t('panelsBWalk.switchOff') : t('panelsBWalk.switchOn')) : t('panelsBWalk.sit')}
         </button>
       )}
     </>
@@ -204,6 +227,7 @@ function RoundButton({ label, icon, disabled = false, onPress }: { label: string
 
 /** A thumb stick: drag the knob, the walker walks that way, harder for a fuller throw; at the rim it sprints (#688). */
 function Stick({ onStick }: { onStick(x: number, y: number, sprint: boolean): void }): JSX.Element {
+  const t = useT();
   const [knob, setKnob] = useState({ x: 0, y: 0, sprint: false });
   const pointerRef = useRef<number | null>(null);
   // The last reading's sprint, read before React re-renders between moves.
@@ -228,7 +252,7 @@ function Stick({ onStick }: { onStick(x: number, y: number, sprint: boolean): vo
     <div
       data-walk-stick=""
       role="group"
-      aria-label="Walk: drag to move, to the rim to sprint"
+      aria-label={t('panelsBWalk.stickLabel')}
       data-sprint={knob.sprint ? '' : undefined}
       className="pc-glass pc-glass--dark pc-walk-stick absolute"
       onPointerDown={(event) => {
@@ -278,6 +302,7 @@ function Stick({ onStick }: { onStick(x: number, y: number, sprint: boolean): vo
 
 /** Floor and clock, top centre; on touch also the look hint, a way out, and the clock moves on an hour a tap (#688). */
 function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: string; hint?: string; onExit?(): void; onAdvanceTime?(deltaHours: number): void }): JSX.Element {
+  const t = useT();
   const { timeOfDay } = useViewSettings('timeOfDay');
   const hours = Math.floor(timeOfDay);
   const minutes = Math.floor((timeOfDay - hours) * 60);
@@ -290,7 +315,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
     >
       <HintChip>
         <Icon name="stairs" size={14} />
-        <span style={{ color: 'var(--pc-paper)' }}>{floorName}</span>
+        <span style={{ color: 'var(--pc-paper)' }}>{floorLabel({ name: floorName })}</span>
         <Dot />
         {onAdvanceTime ? (
           <button
@@ -299,7 +324,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
             onKeyDown={(event) => {
               if (event.repeat) event.preventDefault();
             }}
-            aria-label={`One hour later, now ${clock}`}
+            aria-label={t('panelsBWalk.clockLater', { clock })}
             className="pc-walk-clock"
             style={{
               pointerEvents: 'auto',
@@ -323,7 +348,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
           <>
             <SunMoon night={night} />
             <span style={{ color: 'var(--pc-paper)', fontVariantNumeric: 'tabular-nums' }}>
-              <span className="sr-only">Time </span>
+              <span className="sr-only">{t('panelsBWalk.timePrefix')}</span>
               {clock}
             </span>
           </>
@@ -338,7 +363,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
           <button
             type="button"
             onClick={onExit}
-            aria-label="Leave the walkthrough"
+            aria-label={t('panelsBWalk.leaveWalkthrough')}
             className="pc-walk-exit"
             style={{
               pointerEvents: 'auto',

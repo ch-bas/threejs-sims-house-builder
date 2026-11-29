@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { notify, type RefusedCue } from '../lib/editor-notices';
+import { t } from '../lib/i18n';
 import { snapshotBeforeReplace } from '../lib/restore-point';
 import { markLayoutLoaded } from './use-achievements';
 import { useLayoutPersistence, type SaveStatusStore } from './use-layout-persistence';
@@ -75,11 +76,9 @@ export function useHouseLoading({
         // The tour had nothing to undo, and an undo step back to the same
         // house would change nothing: the history starts at the copy.
         clearHistory(layoutStore.getState().layout);
-        const name = house.name.trim() || 'the shared house';
+        const name = house.name.trim() || t('notices.sharedHouseName');
         notify(
-          copiedAside
-            ? `Kept a copy of “${name}”: it saves here now. Your previous house is kept as a recovered copy in Manage → Saved Layouts → History.`
-            : `Kept a copy of “${name}”: it saves here now.`,
+          copiedAside ? t('notices.keptTourCopyAside', { name }) : t('notices.keptTourCopy', { name }),
           'success'
         );
       },

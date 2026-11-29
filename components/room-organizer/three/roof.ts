@@ -1,6 +1,7 @@
 import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
 import { outsideFinish } from '../lib/facade';
 import { footprintOutline } from '../lib/footprint';
+import { t } from '../lib/i18n';
 import { FLAT_ROOF_THICKNESS, ROOF_EAVE_OVERHANG, ridgeAlongX as ridgeRunsAlongX, roofPeakHeight } from '../lib/roof-shape';
 import { removeAndDispose } from './builder-utils';
 import { buildDormers, buildDormerWell, dormerWells } from './dormers';
@@ -31,11 +32,20 @@ const EAVE_OVERHANG = ROOF_EAVE_OVERHANG;
 /** Shingle texture tiles per metre of roof surface, the same on every roof style and size (#211). */
 const SHINGLE_TILES_PER_METRE = 0.6;
 
-export const ROOF_LABELS: Record<RoofStyle, string> = {
-  none: 'No roof',
-  flat: 'Flat',
-  gable: 'Gable',
-  hipped: 'Hipped',
+/** Each roof style's name in the language shown, read when shown (#1040). */
+export const ROOF_LABELS: Readonly<Record<RoofStyle, string>> = {
+  get none() {
+    return t('editor.roofNone');
+  },
+  get flat() {
+    return t('editor.roofFlat');
+  },
+  get gable() {
+    return t('editor.roofGable');
+  },
+  get hipped() {
+    return t('editor.roofHipped');
+  },
 };
 
 export interface BuildRoofOptions {

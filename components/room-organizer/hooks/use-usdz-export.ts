@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { isChunkLoadError } from '../lib/chunk-reload';
 import { notify } from '../lib/editor-notices';
+import { t } from '../lib/i18n';
 import { downloadBlob } from '../lib/plan-export/download';
+import { countEvent } from '../lib/visit-count';
 import { useEvent } from './use-event';
 import type { RoomLayout } from '../lib/types';
 
@@ -26,8 +28,8 @@ const loadArView = () => import('../lib/ar-view');
 /** What a failed build tells the player: the connection only when a chunk didn't load. */
 export function usdzFailureMessage(error: unknown): string {
   return isChunkLoadError(error)
-    ? 'Couldn’t load the AR model maker. Check your connection and try again.'
-    : 'Couldn’t make the AR model of this house.';
+    ? t('notices.arMakerNotLoaded')
+    : t('notices.arModelFailed');
 }
 
 /**
@@ -89,6 +91,7 @@ export function useUsdzExport(layout: RoomLayout): UseUsdzExportResult {
         if (!toQuickLook) {
           // A file is a copy of the house as it was asked for.
           downloadBlob(fileName, blob);
+          countEvent('usdz');
           setState({ kind: 'idle' });
           return;
         }

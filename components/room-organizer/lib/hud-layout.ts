@@ -6,6 +6,8 @@
 
 import { GRID_SIZE_METERS } from './constants';
 import { formatMetres, getDisplayUnit, type LengthUnit } from './format';
+import { t } from './i18n';
+import { walkKeysName } from './keymap';
 
 /** Portrait phones and small tablets: the HUD docks as a bottom bar. */
 const PHONE_DOCK_QUERY = '(max-width: 768px)';
@@ -56,28 +58,36 @@ export interface WelcomeTip {
   body: string;
 }
 
+/** The welcome tips, by id: First steps picks the ones a step makes relevant (#721). */
+export type WelcomeTipId = 'drag' | 'move' | 'grid' | 'themes' | 'walk' | 'multi' | 'tap' | 'dragMove' | 'look';
+
 // Lengths in the unit shown (#725): the steps are metric, written in feet if asked.
-const pointerTips = (unit: LengthUnit): readonly WelcomeTip[] => [
-  { title: 'Drag from the catalogue', body: 'Drop any catalogue item onto the lot to place it exactly where you let go.' },
-  { title: 'Move in 3D', body: `Items lock once placed: press U, then drag or nudge with the arrow keys — hold Shift for ${formatMetres(1, undefined, unit)} steps.` },
-  { title: 'Grid snap', body: `Press G to snap items you drag to a ${formatMetres(GRID_SIZE_METERS, undefined, unit)} grid. Doors and windows snap to walls on their own.` },
-  { title: 'Themes & sets', body: 'One-click templates rebuild the room. Library saves named layouts.' },
-  { title: 'Walkthrough', body: 'Switch to EXPLORE to wander your home with WASD + Shift to sprint.' },
-  { title: 'Multi-select', body: 'Ctrl/⌘-click to add items to a selection. Delete removes them all.' },
+const pointerTips = (unit: LengthUnit): ReadonlyArray<readonly [WelcomeTipId, WelcomeTip]> => [
+  ['drag', { title: t('game.tipDragTitle'), body: t('game.tipDragBody') }],
+  ['move', { title: t('game.tipMoveTitle'), body: t('game.tipMoveBody', { step: formatMetres(1, undefined, unit) }) }],
+  ['grid', { title: t('game.tipGridTitle'), body: t('game.tipGridPointer', { grid: formatMetres(GRID_SIZE_METERS, undefined, unit) }) }],
+  ['themes', { title: t('game.tipThemesTitle'), body: t('game.tipThemesPointer') }],
+  ['walk', { title: t('game.tipWalkTitle'), body: t('game.tipWalkBody', { keys: walkKeysName() }) }],
+  ['multi', { title: t('game.tipMultiTitle'), body: t('game.tipMultiBody') }],
 ];
 
 // No keyboard, no modifier keys and no pointer lock on a phone (#429): only
 // what a finger can do.
-const touchTips = (unit: LengthUnit): readonly WelcomeTip[] => [
-  { title: 'Tap to add', body: 'Tap a catalogue tile to drop the item on the lot.' },
-  { title: 'Drag to move', body: 'Items lock once placed: tap one, tap Unlock, then drag it. The same sheet rotates, copies and deletes.' },
-  { title: 'Look around', body: 'One finger orbits, pinch zooms, two fingers pan. Pan makes one finger pan; Fit frames the house.' },
-  { title: 'Grid snap', body: `The grid button (under ⋯ on a phone, beside the 2D plan switch) snaps items to ${formatMetres(GRID_SIZE_METERS, undefined, unit)}. Doors and windows snap to walls on their own.` },
-  { title: 'Themes & sets', body: 'Open the panels button for one-click templates, and the Library to save named layouts.' },
+const touchTips = (unit: LengthUnit): ReadonlyArray<readonly [WelcomeTipId, WelcomeTip]> => [
+  ['tap', { title: t('game.tipTapTitle'), body: t('game.tipTapBody') }],
+  ['dragMove', { title: t('game.tipDragMoveTitle'), body: t('game.tipDragMoveBody') }],
+  ['look', { title: t('game.tipLookTitle'), body: t('game.tipLookBody') }],
+  ['grid', { title: t('game.tipGridTitle'), body: t('game.tipGridTouch', { grid: formatMetres(GRID_SIZE_METERS, undefined, unit) }) }],
+  ['themes', { title: t('game.tipThemesTitle'), body: t('game.tipThemesTouch') }],
 ];
 
-export function welcomeTips(touch: boolean, unit: LengthUnit = getDisplayUnit()): readonly WelcomeTip[] {
+/** The welcome tips with their ids, in the language shown. */
+export function welcomeTipsById(touch: boolean, unit: LengthUnit = getDisplayUnit()): ReadonlyArray<readonly [WelcomeTipId, WelcomeTip]> {
   return touch ? touchTips(unit) : pointerTips(unit);
+}
+
+export function welcomeTips(touch: boolean, unit: LengthUnit = getDisplayUnit()): readonly WelcomeTip[] {
+  return welcomeTipsById(touch, unit).map(([, tip]) => tip);
 }
 
 /**

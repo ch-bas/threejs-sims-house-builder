@@ -9,11 +9,13 @@ import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanFitOf, floorPlanPlacement, planIsDrawing } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
-import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { t } from '../lib/i18n';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
+import { openingWallContext } from '../lib/opening-walls';
 import { floorBelowUnderlay, type PlanSegment } from '../lib/plan-export/plan-geometry';
-import { planDrawOrder } from '../lib/plan-order';
+import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, offPlanMarkers, PLAN_PADDING_PX, planLegendSpot, regionFitScale, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -453,7 +455,6 @@ const ZONE_MIN_LABEL_EDGE_PX = 36;
  * name wider than its zone.
  */
 const ZONE_LABEL_MIN_SCALE = 25;
-const ROOM_TO_NAME_LABEL = 'Name this room';
 
 /**
  * `#rgb` / `#rrggbb` → `rgba(...)` at the given alpha. Anything else (a
@@ -542,13 +543,14 @@ function drawRoomsToName(
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 3;
   ctx.fillStyle = '#1d4ed8';
+  const label = t('plan.nameThisRoom');
   for (const room of rooms) {
     const spot = zoneCanvasRect(zoneLabelSpot(regionShape(room)), layout, offsetX, offsetY, scale);
-    if (ctx.measureText(ROOM_TO_NAME_LABEL).width > spot.w - 4) continue;
+    if (ctx.measureText(label).width > spot.w - 4) continue;
     const x = offsetX + (room.anchor.x + layout.width / 2) * scale;
     const y = offsetY + (room.anchor.z + layout.height / 2) * scale;
-    ctx.strokeText(ROOM_TO_NAME_LABEL, x, y);
-    ctx.fillText(ROOM_TO_NAME_LABEL, x, y);
+    ctx.strokeText(label, x, y);
+    ctx.fillText(label, x, y);
   }
   ctx.restore();
 }
@@ -1070,7 +1072,9 @@ function drawFurniture(
   // Layer order (#286): rugs first, then floor furniture, tabletop items,
   // wall-mounted — so a rug listed after its sofa still paints beneath it.
   // Doors with something standing in their swing (#917): a warning wash, not a collision.
-  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items) : NO_IDS;
+  const swingBlocked = options.swingWarnings ? blockedDoorIds(options.floor.items, options.layout) : NO_IDS;
+  // Where shutters and barn doors hang, and the storey's porch gap (#1034).
+  const openingWalls = openingWallContext(options.layout, planFloorIndex(options.layout.floors, options.floor));
   // A run on the lot (#915) reads as a line: no size under each section.
   const runLabelled = options.showMeasurements ? lotRunTypes(options.layout, options.floor.items) : NO_IDS;
   for (const item of planDrawOrder(options.floor.items)) {
@@ -1083,7 +1087,7 @@ function drawFurniture(
     // Doors and windows are symbols in the wall (#576); their footprint is
     // painted only to mark a state, and stays the hit target either way.
     const opening = isOpening(item.type);
-    if (opening) drawOpeningSymbol(ctx, item, options.floor.floorColor, options.layout, { scale, offsetX, offsetY }, swingBlocked.has(item.id));
+    if (opening) drawOpeningSymbol(ctx, item, options.floor.floorColor, options.layout, { scale, offsetX, offsetY }, swingBlocked.has(item.id), openingWalls);
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -1091,7 +1095,9 @@ function drawFurniture(
     // 2D footprint matches the 3D scene's orientation.
     ctx.rotate(-(item.rotation ?? 0));
 
-    if (!opening || collision) {
+    // An overhead unit (#1033) is a dashed outline over what stands under it.
+    const overhead = isOverheadUnit(item.type);
+    if ((!opening && !overhead) || collision) {
       ctx.fillStyle = collision ? 'rgba(255, 0, 0, 0.7)' : item.color;
       ctx.fillRect(-w / 2, -d / 2, w, d);
     }
@@ -1111,7 +1117,9 @@ function drawFurniture(
       ctx.lineWidth = 1;
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
+    if (overhead && !marked) ctx.setLineDash([6, 4]);
     if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
+    ctx.setLineDash([]);
 
     ctx.font = `${Math.min(w, d) * 0.6}px Arial`;
     ctx.fillStyle = '#fff';
@@ -1119,7 +1127,7 @@ function drawFurniture(
     ctx.textBaseline = 'middle';
     // Stairs draw their treads and climb arrow in place of the icon (#290),
     // in world space once the item's rotated frame is restored.
-    if (item.type !== 'stairs' && !opening) ctx.fillText(item.icon, 0, 0);
+    if (item.type !== 'stairs' && !opening && !overhead) ctx.fillText(item.icon, 0, 0);
     ctx.restore();
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 
@@ -1345,11 +1353,11 @@ function drawHeatmapLegend(
   ctx.fillStyle = '#333';
   ctx.font = '10px Arial';
   ctx.textAlign = 'left';
-  ctx.fillText(`${CURRENCY_SYMBOL}/${areaUnitSymbol(unit)} density`, x, y - 4);
+  ctx.fillText(t('plan.densityLegend', { unit: `${CURRENCY_SYMBOL}/${areaUnitSymbol(unit)}` }), x, y - 4);
   ctx.fillText('0', x, y + barHeight + 12);
   ctx.textAlign = 'right';
   ctx.fillText(
-    `${CURRENCY_SYMBOL}${Math.round(maxPricePerSqM / areaInUnit(1, unit)).toLocaleString()}`,
+    `${CURRENCY_SYMBOL}${formatNumber(Math.round(maxPricePerSqM / areaInUnit(1, unit)))}`,
     x + barWidth,
     y + barHeight + 12
   );

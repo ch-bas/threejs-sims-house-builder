@@ -1,3 +1,5 @@
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import type { FurnitureItem } from './types';
 
 /** Items whose centres are this close in depth (m) share a row of the reading order. */
@@ -36,5 +38,5 @@ export function selectionAnnouncement(items: readonly FurnitureItem[], id: strin
   const index = ordered.findIndex((item) => item.id === id);
   const item = ordered[index];
   if (!item) return '';
-  return `${item.name} selected, ${index + 1} of ${ordered.length}.${item.locked ? ' Locked.' : ''}`;
+  return t(item.locked ? 'editor.selectedOfLocked' : 'editor.selectedOf', { item: itemLabel(item), index: index + 1, count: ordered.length });
 }

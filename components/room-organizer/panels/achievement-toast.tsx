@@ -4,6 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalSt
 import { useEvent } from '../hooks/use-event';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { usePausableTimeout } from '../hooks/use-pausable-timeout';
+import { useT } from '../hooks/use-t';
 import { COMPACT_OVERLAY_QUERY, statusToastInSlot, toastsHeldBack } from '../lib/overlay-queue';
 import { Icon } from '../plotcraft/icon';
 import { OverlayStackPortal } from './overlay-stack';
@@ -179,6 +180,7 @@ function AchievementCard({
   /** Achievements still waiting behind this one (compact only). */
   queued?: number;
 }): JSX.Element {
+  const t = useT();
   return (
     <div
       className="pc-glass pc-glass--dark pc-halo-pulse pointer-events-auto"
@@ -214,8 +216,8 @@ function AchievementCard({
           style={{ fontSize: 9, margin: 0, opacity: 0.85 }}
         >
           {/* A brief's completion (#909) says so. */}
-          {achievement.challengeId === undefined ? 'Achievement Unlocked' : 'Challenge Complete'}
-          {queued > 0 && ` · ${queued} more`}
+          {achievement.challengeId === undefined ? t('aGame.achievementUnlocked') : t('aGame.challengeComplete')}
+          {queued > 0 && t('aGame.queuedMore', { count: queued })}
         </p>
         <p
           style={{
@@ -240,7 +242,7 @@ function AchievementCard({
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Dismiss"
+        aria-label={t('aGame.dismiss')}
         className="pc-tile"
         style={{
           // A finger-sized target on touch screens.

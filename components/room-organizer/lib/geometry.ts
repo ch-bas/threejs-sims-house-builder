@@ -1,3 +1,4 @@
+import { canopyBaseAgainst } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
@@ -123,10 +124,31 @@ const SURFACE_TYPES = new Set([
   'counter',
   'nightstand',
   'dresser',
+  // Catalogue II (#1031)
+  'round-dining-table',
+  'bistro-table',
+  'console-table',
+  'farmhouse-table',
+  'glass-coffee-table',
+  'bar-table',
+  // Catalogue II (#1032)
+  'vanity-table',
+  'chest-of-drawers',
+  'sideboard',
+  'shoe-cabinet',
+  // Catalogue II (#1033): worktops a lamp, plant or books may stand on.
+  'kitchen-island',
+  'corner-counter',
 ]);
 const TABLETOP_TYPES = new Set(['computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi']);
 /** Surfaces with open legroom a seat can slide under (#606); a dresser or counter has none. */
-const TUCK_UNDER_TYPES = new Set(['desk', 'dining-table', 'table', 'picnic-table']);
+const TUCK_UNDER_TYPES = new Set([
+  'desk', 'dining-table', 'table', 'picnic-table',
+  // Catalogue II (#1031): their tops' undersides sit above 0.9 h, like the table's.
+  'round-dining-table', 'bistro-table', 'farmhouse-table', 'bar-table',
+  // Catalogue II (#1032): knee space under the vanity top.
+  'vanity-table',
+]);
 /**
  * Seats that tuck under a table, with the height of their sitting surface
  * as a share of the item height (the seating builders' proportions). Only
@@ -138,6 +160,19 @@ const TUCK_SEAT_SURFACE: Readonly<Record<string, number>> = {
   armchair: 0.575,
   bench: 1,
   'garden-bench': 0.53,
+  // Catalogue II (#1031)
+  'office-chair': 0.48,
+  'dining-bench': 1,
+  // The high chair's seat; its tray, at 0.79 h, goes over the table top.
+  'high-chair': 0.57,
+};
+/**
+ * Catalogue II (#1031): seats that tuck under some tables only, with their
+ * sitting surface as above. A bar stool goes under the bar table and
+ * nothing else, so every older seat and table pair is left as it was.
+ */
+const TUCK_ONLY_UNDER: Readonly<Record<string, { surface: number; tables: ReadonlySet<string> }>> = {
+  'bar-stool': { surface: 1, tables: new Set(['bar-table']) },
 };
 /** A table's top is this share of its height (three/builders/builders-tables.ts); its underside sits below it. */
 const TABLE_TOP_FRACTION = 0.1;
@@ -149,6 +184,8 @@ export function isTabletopType(type: string): boolean {
 
 /** Whether `seat` slides under `table`: a table with legroom and a seat lower than its underside (#606). */
 function tucksUnder(seat: FurnitureItem, table: FurnitureItem): boolean {
+  const only = Object.hasOwn(TUCK_ONLY_UNDER, seat.type) ? TUCK_ONLY_UNDER[seat.type] : undefined;
+  if (only) return only.tables.has(table.type) && seat.height * only.surface < table.height * (1 - TABLE_TOP_FRACTION);
   const surface = TUCK_SEAT_SURFACE[seat.type];
   if (surface === undefined || !TUCK_UNDER_TYPES.has(table.type)) return false;
   return seat.height * surface < table.height * (1 - TABLE_TOP_FRACTION);
@@ -193,6 +230,11 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
   if (isLowProfile(a) || isLowProfile(b)) return false;
   if (isIntendedStack(a, b)) return false;
   if ((isWallHung(a.type) || isWallHung(b.type)) && !bandsOverlap(a, b, storeyHeight)) return false;
+  // Catalogue II (#1035): under a parasol's canopy only its base and pole are in the way.
+  const shadedA = canopyBaseAgainst(a, b);
+  if (shadedA) return itemsOverlap(shadedA, b);
+  const shadedB = canopyBaseAgainst(b, a);
+  if (shadedB) return itemsOverlap(a, shadedB);
   return itemsOverlap(a, b);
 }
 

@@ -1,0 +1,40 @@
+import type { MessageParams, Translation } from '../core';
+import type { exports as en } from '../en/exports';
+
+const items = (p: MessageParams): string => `アイテム ${p.count} 個`;
+
+export const exports: Translation<typeof en> = {
+  scheduleTitle: 'アイテム明細表',
+  scheduleItem: 'アイテム',
+  scheduleSizeMetric: '幅 × 奥行き × 高さ（m）',
+  scheduleSizeImperial: '幅 × 奥行き × 高さ',
+  scheduleQty: '数量',
+  schedulePrice: '価格',
+  scheduleTotal: '合計',
+  north: '北',
+  printTitle: '{title} — 間取り図',
+  allFloors: '{house} — 全階',
+  floorOfFloors: '{floor}（{count} 階中 {index} 階目）',
+  itemsDrawn: items,
+  itemsDrawnOmitted: (p) => `${items(p)}（壁の外の ${p.omitted} 個は省略）`,
+  project: 'プロジェクト',
+  floor: '階',
+  footprint: '建築面積',
+  scale: '縮尺',
+  date: '日付',
+  drawnBy: '作成者',
+  blueprintTitle: '{title} — 設計図',
+  planImage: '間取り図',
+  blueprintSubtitle: (p) => `${p.size} · ${items(p)} · ${p.cost}`,
+  statistics: '統計',
+  statItems: 'アイテム：{count}',
+  statFloorArea: '床面積：{area}',
+  statFootprint: '家具の占有面積：{area}',
+  statCost: '費用：{cost}',
+  byCategory: 'カテゴリー別',
+  categoryCount: '{category}：{count}',
+  byZone: 'ゾーン別',
+  zoneLine: (p) => `${p.zone}：${items(p)} · ${p.cost} · ${p.area}`,
+  offThePlan: '図面外（遠すぎて描けないもの）',
+  outsideTheWalls: '{icon} {item}：壁の外 {distance}',
+};

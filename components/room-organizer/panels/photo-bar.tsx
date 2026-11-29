@@ -2,6 +2,9 @@
 
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
+import { useT } from '../hooks/use-t';
+import { t as translate } from '../lib/i18n';
+import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
 import { SHOT_PRESETS, presetConditions, sceneLabel, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
 import type { AlbumSaveResult } from '../lib/photo-album';
@@ -26,19 +29,19 @@ export interface PhotoBarProps {
 
 /** What the hint says after a save to the album. */
 export function albumSaveMessage(result: AlbumSaveResult | null): string {
-  if (!result) return 'Couldn’t take the photo';
+  if (!result) return translate('panelsBView.photoTakeFailed');
   switch (result.kind) {
     case 'saved':
-      if (result.state !== 'persistent') return 'Kept until the tab closes';
-      return result.evicted > 0 ? 'Kept · oldest removed' : 'Kept in the album';
+      if (result.state !== 'persistent') return translate('panelsBView.keptUntilTabCloses');
+      return translate(result.evicted > 0 ? 'panelsBView.keptOldestRemoved' : 'panelsBView.keptInAlbum');
     case 'declined':
-      return 'Not kept';
+      return translate('panelsBView.notKept');
     case 'cancelled':
       return '';
     case 'full':
-      return 'No room left to keep it';
+      return translate('panelsBView.noRoomToKeep');
     case 'failed':
-      return 'Couldn’t keep it';
+      return translate('panelsBView.keepFailed');
     default:
       return '';
   }
@@ -48,10 +51,10 @@ export function albumSaveMessage(result: AlbumSaveResult | null): string {
 export function albumShareMessage(outcome: FileOutcome): string {
   switch (outcome) {
     case 'shared':
-      return 'Photo shared';
+      return translate('panelsBView.photoShared');
     case 'downloaded':
       // Share asked for the sheet; it failed, so the file came down instead.
-      return 'Couldn’t share · downloaded';
+      return translate('panelsBView.shareDownloaded');
     case 'cancelled':
       return '';
     default:
@@ -79,8 +82,9 @@ interface ShotPresetsProps {
 
 /** W4 shot presets (#912): each a camera preset with its hour and weather. */
 function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Element {
+  const t = useT();
   return (
-    <div id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-presets" role="region" aria-label="Presets">
+    <div id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-presets" role="region" aria-label={t('panelsBView.presets')}>
       <div className="pc-photo-presets-grid">
         {SHOT_PRESETS.map((preset) => {
           const scene = sceneLabel(preset.hour, preset.weather);
@@ -90,21 +94,18 @@ function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Ele
               type="button"
               className={`pc-tile pc-photo-preset${chosen === preset.id ? ' pc-tile--active' : ''}`}
               aria-pressed={chosen === preset.id}
-              aria-label={`${preset.label}, ${scene}`}
+              aria-label={t('panelsBView.presetAria', { preset: shotPresetLabel(preset.id), scene })}
               onClick={() => onPick(preset)}
               onKeyDown={noRepeat}
             >
-              <span className="pc-photo-preset-name">{preset.label}</span>
+              <span className="pc-photo-preset-name">{shotPresetLabel(preset.id)}</span>
               <span className="pc-photo-preset-scene">{scene}</span>
             </button>
           );
         })}
       </div>
       <p className="pc-photo-album-note">
-        {walking
-          ? 'Walking, a preset sets the hour and weather; the view stays yours.'
-          : 'A preset sets the camera, the hour and the weather.'}{' '}
-        Done puts the hour and weather back.
+        {t(walking ? 'panelsBView.presetNoteWalking' : 'panelsBView.presetNote')}
       </p>
     </div>
   );
@@ -117,6 +118,7 @@ function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Ele
  * open album or presets (#912).
  */
 export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, walking = false, onDone }: PhotoBarProps): JSX.Element {
+  const t = useT();
   const takeRef = useRef<HTMLButtonElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   // Focus goes back to "Save to album" once it is enabled again: a question
@@ -125,7 +127,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const albumButtonRef = useRef<HTMLButtonElement>(null);
   const presetsButtonRef = useRef<HTMLButtonElement>(null);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<(() => string) | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -198,7 +200,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     setSaving(true);
     setMessage(null);
     void onKeep()
-      .then((result) => setMessage(albumSaveMessage(result) || null))
+      .then((result) => setMessage(albumSaveMessage(result) ? () => () => albumSaveMessage(result) : null))
       .finally(() => {
         setSaving(false);
         setRefocusKeep(true);
@@ -208,7 +210,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     if (!onShoot) return;
     onShoot(presetConditions(preset), preset.camera);
     setChosen(preset.id);
-    setMessage(preset.label);
+    setMessage(() => () => shotPresetLabel(preset.id));
   };
   const toggle = (which: Exclude<Panel, null>) => setPanel((open) => (open === which ? null : which));
   const count = album.photos?.length ?? 0;
@@ -216,7 +218,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     <div
       className="pc-photo-bar"
       role="group"
-      aria-label="Photo mode"
+      aria-label={t('panelsBView.photoMode')}
       style={{
         position: 'absolute',
         left: '50%',
@@ -232,7 +234,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             photos={album.photos}
             state={album.state}
             houseName={houseName}
-            onShared={(outcome) => setMessage(albumShareMessage(outcome) || null)}
+            onShared={(outcome) => setMessage(albumShareMessage(outcome) ? () => () => albumShareMessage(outcome) : null)}
           />
         </Suspense>
       )}
@@ -249,7 +251,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
         }}
       >
         <span className="pc-photo-bar-hint" role="status">
-          {saving ? 'Saving…' : message ?? 'Frame the shot'}
+          {saving ? t('panelsBView.saving') : message?.() ?? t('panelsBView.frameTheShot')}
         </span>
         {onShoot && (
           <button
@@ -261,7 +263,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             onClick={() => toggle('presets')}
             onKeyDown={noRepeat}
           >
-            Presets
+            {t('panelsBView.presets')}
           </button>
         )}
         <button
@@ -272,7 +274,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           onClick={take}
           onKeyDown={noRepeat}
         >
-          Take photo
+          {t('panelsBView.takePhoto')}
         </button>
         {onKeep && (
           <>
@@ -284,7 +286,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               onClick={keep}
               onKeyDown={noRepeat}
             >
-              Save to album
+              {t('panelsBView.saveToAlbum')}
             </button>
             <button
               ref={albumButtonRef}
@@ -292,16 +294,16 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               className={`pc-tile pc-photo-bar-button pc-photo-bar-album${albumOpen ? ' pc-tile--active' : ''}`}
               aria-expanded={albumOpen}
               {...(albumOpen ? { 'aria-controls': albumId } : {})}
-              aria-label={`Album, ${count} ${count === 1 ? 'photo' : 'photos'}`}
+              aria-label={t('panelsBView.albumAria', { count })}
               onClick={() => toggle('album')}
               onKeyDown={noRepeat}
             >
-              Album · {count}
+              {t('panelsBView.albumCount', { count })}
             </button>
           </>
         )}
         <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={onDone}>
-          Done
+          {t('panelsBView.done')}
         </button>
       </div>
     </div>

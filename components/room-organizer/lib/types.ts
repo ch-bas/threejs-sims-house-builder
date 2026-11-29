@@ -19,6 +19,23 @@ export type FurnitureType =
   | 'wardrobe'
   | 'dresser'
   | 'cabinet'
+  // Catalogue II (#1032): bedroom and storage
+  | 'single-bed'
+  | 'bunk-bed'
+  | 'cot'
+  | 'day-bed'
+  | 'vanity-table'
+  | 'chest-of-drawers'
+  | 'blanket-box'
+  | 'coat-stand'
+  | 'shoe-cabinet'
+  | 'sideboard'
+  | 'display-cabinet'
+  | 'filing-cabinet'
+  | 'cube-shelving'
+  | 'ladder-shelf'
+  | 'wine-rack'
+  | 'toy-box'
   | 'wall-shelf'
   | 'lamp'
   | 'floor-lamp'
@@ -76,6 +93,62 @@ export type FurnitureType =
   | 'stairs'
   | 'door'
   | 'window'
+  // Catalogue II (#1031)
+  | 'office-chair'
+  | 'rocking-chair'
+  | 'recliner'
+  | 'loveseat'
+  | 'corner-sofa'
+  | 'chaise-longue'
+  | 'ottoman'
+  | 'bean-bag'
+  | 'high-chair'
+  | 'dining-bench'
+  | 'round-dining-table'
+  | 'bistro-table'
+  | 'console-table'
+  | 'farmhouse-table'
+  | 'glass-coffee-table'
+  | 'bar-table'
+  // Catalogue II (#1033): kitchen, bathroom and utility
+  | 'kitchen-island'
+  | 'cooker-hood'
+  | 'wall-cupboard'
+  | 'oven-tower'
+  | 'american-fridge'
+  | 'corner-counter'
+  | 'double-vanity'
+  | 'freestanding-bath'
+  | 'corner-shower'
+  | 'towel-rail'
+  | 'mirror-cabinet'
+  | 'tumble-dryer'
+  | 'laundry-basket'
+  | 'radiator'
+  | 'boiler'
+  | 'ironing-board'
+  // Catalogue II (#1035)
+  | 'chandelier'
+  | 'wall-light'
+  | 'arc-floor-lamp'
+  | 'upright-piano'
+  | 'aquarium'
+  | 'hifi-speakers'
+  | 'cactus'
+  | 'indoor-palm'
+  | 'sun-lounger'
+  | 'parasol'
+  | 'hammock'
+  | 'swing-set'
+  | 'trampoline'
+  | 'garden-shed'
+  | 'vegetable-patch'
+  | 'fire-pit'
+  // Catalogue II (#1034)
+  | 'fireplace'
+  | 'wood-stove'
+  | 'column'
+  | 'room-divider'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -127,9 +200,31 @@ export interface CategoryMeta {
 }
 
 /** How a door opens (#922): one swinging leaf, two, a sliding pane, or an open archway. */
-export type DoorStyle = 'single' | 'double' | 'sliding' | 'arch';
+export type DoorStyle =
+  | 'single'
+  | 'double'
+  | 'sliding'
+  | 'arch'
+  // Catalogue II (#1034): glazed double and single leaves, a barn door on a
+  // rail, a pocket door into the wall, a bi-fold, a garage door, a front door with side lights.
+  | 'french'
+  | 'glazed'
+  | 'barn'
+  | 'pocket'
+  | 'bifold'
+  | 'garage'
+  | 'sidelights';
 /** A window's glazing (#922): four panes, tall and narrow, or one fixed pane. */
-export type WindowStyle = 'standard' | 'tall' | 'fixed';
+export type WindowStyle =
+  | 'standard'
+  | 'tall'
+  | 'fixed'
+  // Catalogue II (#1034): a round window, side-hung casements, an arched head, a high strip, shutters.
+  | 'round'
+  | 'casement'
+  | 'arched'
+  | 'strip'
+  | 'shuttered';
 export type OpeningStyle = DoorStyle | WindowStyle;
 
 export interface FurnitureItem {

@@ -1,12 +1,32 @@
 import { type BuilderContext, type FurnitureBuilder, type ThreeModule, buildFallback } from './builder-utils';
 import { buildToilet, buildBathtub, buildShower, buildWasher } from './builders/builders-bathroom';
 import { buildBed, buildNightstand, buildDresser } from './builders/builders-bedroom';
+// Catalogue II (#1032)
+import {
+  buildBlanketBox, buildBunkBed, buildChestOfDrawers, buildCoatStand, buildCot, buildCubeShelving, buildDayBed, buildDisplayCabinet,
+  buildFilingCabinet, buildLadderShelf, buildShoeCabinet, buildSideboard, buildSingleBed, buildToyBox, buildVanityTable, buildWineRack,
+} from './builders/builders-bedroom-ii';
 import {
   buildRug, buildPainting, buildVase, buildMirror, buildCurtains,
   buildWallShelf, buildWallClock, buildCandles, buildBooksStack,
 } from './builders/builders-decor';
+import {
+  buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
+  buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
+} from './builders/builders-decor-ii';
 import { buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera } from './builders/builders-electronics';
+import {
+  buildFirePit, buildGardenShed, buildHammock, buildParasol,
+  buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
+} from './builders/builders-garden-ii';
+import { buildFireplace, buildWoodStove, buildColumn, buildRoomDivider } from './builders/builders-hearth';
 import { buildFridge, buildStove, buildSink, buildCounter, buildMicrowave } from './builders/builders-kitchen';
+// Catalogue II (#1033)
+import {
+  buildKitchenIsland, buildCookerHood, buildWallCupboard, buildOvenTower, buildAmericanFridge, buildCornerCounter,
+  buildDoubleVanity, buildFreestandingBath, buildCornerShower, buildTowelRail, buildMirrorCabinet,
+  buildTumbleDryer, buildLaundryBasket, buildRadiator, buildBoiler, buildIroningBoard,
+} from './builders/builders-kitchen-ii';
 import { buildLamp, buildPendantLight, buildLamppost, buildCeilingFan } from './builders/builders-lighting';
 import {
   buildFence, buildPool, buildBbq, buildMailbox, buildBirdbath,
@@ -18,10 +38,16 @@ import {
   buildHedge, buildFlowerBed, buildTulips, buildSunflower, buildRoseBush,
 } from './builders/builders-plants';
 import { buildChair, buildArmchair, buildBench, buildSofa, buildBarStool } from './builders/builders-seating';
+// Catalogue II (#1031)
+import {
+  buildOfficeChair, buildRockingChair, buildRecliner, buildLoveseat, buildCornerSofa, buildChaiseLongue,
+  buildOttoman, buildBeanBag, buildHighChair, buildDiningBench, buildRoundDiningTable, buildBistroTable,
+  buildConsoleTable, buildFarmhouseTable, buildGlassCoffeeTable, buildBarTable,
+} from './builders/builders-seating-ii';
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
 import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
-import { setBackOpening } from './reveals';
+import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
 
 const BUILDERS: Record<string, FurnitureBuilder> = {
@@ -97,6 +123,79 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   stairs: buildStairs,
   door: buildDoor,
   window: buildWindow,
+  // Catalogue II (#1031)
+  'office-chair': buildOfficeChair,
+  'rocking-chair': buildRockingChair,
+  recliner: buildRecliner,
+  loveseat: buildLoveseat,
+  'corner-sofa': buildCornerSofa,
+  'chaise-longue': buildChaiseLongue,
+  ottoman: buildOttoman,
+  'bean-bag': buildBeanBag,
+  'high-chair': buildHighChair,
+  'dining-bench': buildDiningBench,
+  'round-dining-table': buildRoundDiningTable,
+  'bistro-table': buildBistroTable,
+  'console-table': buildConsoleTable,
+  'farmhouse-table': buildFarmhouseTable,
+  'glass-coffee-table': buildGlassCoffeeTable,
+  'bar-table': buildBarTable,
+  // Catalogue II (#1032): bedroom and storage
+  'single-bed': buildSingleBed,
+  'bunk-bed': buildBunkBed,
+  cot: buildCot,
+  'day-bed': buildDayBed,
+  'vanity-table': buildVanityTable,
+  'chest-of-drawers': buildChestOfDrawers,
+  'blanket-box': buildBlanketBox,
+  'coat-stand': buildCoatStand,
+  'shoe-cabinet': buildShoeCabinet,
+  sideboard: buildSideboard,
+  'display-cabinet': buildDisplayCabinet,
+  'filing-cabinet': buildFilingCabinet,
+  'cube-shelving': buildCubeShelving,
+  'ladder-shelf': buildLadderShelf,
+  'wine-rack': buildWineRack,
+  'toy-box': buildToyBox,
+  // Catalogue II (#1033)
+  'kitchen-island': buildKitchenIsland,
+  'cooker-hood': buildCookerHood,
+  'wall-cupboard': buildWallCupboard,
+  'oven-tower': buildOvenTower,
+  'american-fridge': buildAmericanFridge,
+  'corner-counter': buildCornerCounter,
+  'double-vanity': buildDoubleVanity,
+  'freestanding-bath': buildFreestandingBath,
+  'corner-shower': buildCornerShower,
+  'towel-rail': buildTowelRail,
+  'mirror-cabinet': buildMirrorCabinet,
+  'tumble-dryer': buildTumbleDryer,
+  'laundry-basket': buildLaundryBasket,
+  radiator: buildRadiator,
+  boiler: buildBoiler,
+  'ironing-board': buildIroningBoard,
+  // Catalogue II (#1035)
+  chandelier: buildChandelier,
+  'wall-light': buildWallLight,
+  'arc-floor-lamp': buildArcFloorLamp,
+  'upright-piano': buildUprightPiano,
+  aquarium: buildAquarium,
+  'hifi-speakers': buildHifiSpeakers,
+  cactus: buildCactus,
+  'indoor-palm': buildIndoorPalm,
+  'sun-lounger': buildSunLounger,
+  parasol: buildParasol,
+  hammock: buildHammock,
+  'swing-set': buildSwingSet,
+  trampoline: buildTrampoline,
+  'garden-shed': buildGardenShed,
+  'vegetable-patch': buildVegetablePatch,
+  'fire-pit': buildFirePit,
+  // Catalogue II (#1034)
+  fireplace: buildFireplace,
+  'wood-stove': buildWoodStove,
+  column: buildColumn,
+  'room-divider': buildRoomDivider,
 };
 
 /**
@@ -109,7 +208,15 @@ export function createFurnitureModel(
   hasCollision: boolean,
   storeyHeight?: number,
   /** A door or window's set-back into its reveal (`openingSetback`, #758); 0 elsewhere. */
-  revealSetback = 0
+  revealSetback = 0,
+  /**
+   * For a barn door or a shuttered window (#1034), the side of its wall that is
+   * outdoors (`openingOutsideSide`): where its wall-face parts go. Absent, they
+   * stay as built: a barn door as on a partition, shutters on its local −z.
+   */
+  outsideSide?: -1 | 0 | 1,
+  /** A shuttered window's two shutters as built, local −X and +X before mirroring: which fold back (`droppedShutters`); both when absent. */
+  shutters?: readonly [boolean, boolean]
 ): ReturnType<FurnitureBuilder> {
   const ctx: BuilderContext = {
     THREE,
@@ -124,5 +231,6 @@ export function createFurnitureModel(
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
   setBackOpening(group, revealSetback);
+  if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
   return group;
 }

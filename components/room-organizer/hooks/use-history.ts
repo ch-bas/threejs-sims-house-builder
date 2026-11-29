@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from './use-t';
 
 export interface UseHistoryOptions<T = unknown> {
   /** Debounce window for committing a snapshot, in milliseconds. */
@@ -283,6 +284,8 @@ export function useHistory<T>(value: T, apply: (snapshot: T) => void, options: U
   const previous = pendingEdit ? committed : stacks.past.at(-1);
   const undoTo = pendingEdit ? value : committed;
   const next = stacks.future.at(-1);
+  // The labels are words: a language switch says them again (#1040).
+  useLanguage();
   const undoLabel = describe && previous !== undefined ? describe(previous, undoTo) : null;
   const redoLabel = describe && canRedo && next !== undefined ? describe(committed, next) : null;
 

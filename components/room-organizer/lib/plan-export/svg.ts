@@ -15,11 +15,14 @@
 import { CURRENCY_SYMBOL } from '../constants';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
-import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../format';
-import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
+import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
+import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
+import { t } from '../i18n';
+import { floorLabel, groundLabel, houseLabel, itemLabel } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
-import { planDrawOrder } from '../plan-order';
+import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
@@ -44,6 +47,7 @@ import {
   roomDimensions,
   scheduleSizeHeading,
   scheduleSizeText,
+  shownSchedule,
   splitPlanItems,
   stairArrow,
   stairCutHatch,
@@ -231,7 +235,7 @@ export function layoutToSvg(layout: RoomLayout, shown: FloorLayout, options: Svg
   const sheet = renderSheet(layout, floor, options, options.idPrefix ?? '');
   return [
     svgOpen(sheet.widthPx, sheet.heightPx),
-    `<title>${escapeHtml(`${layout.name} — ${floor.name}`)}</title>`,
+    `<title>${escapeHtml(`${houseLabel(layout.name)} — ${floorLabel(floor)}`)}</title>`,
     ...sheet.body,
     `</svg>`,
   ].join('\n');
@@ -254,7 +258,7 @@ export function buildingToSvg(building: RoomLayout, options: SvgExportOptions = 
   const heightPx = sheets.reduce((sum, { sheet }) => sum + sheet.heightPx, 0);
   const parts: string[] = [
     svgOpen(widthPx, heightPx),
-    `<title>${escapeHtml(layout.name)}</title>`,
+    `<title>${escapeHtml(houseLabel(layout.name))}</title>`,
     `<rect width="${fmt(widthPx)}" height="${fmt(heightPx)}" fill="${theme.background}"/>`,
   ];
   let top = 0;
@@ -376,7 +380,8 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
 
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
-  const title = `${layout.name} — ${floor.name}`;
+  const wallContext = openingWallContext(layout, planFloorIndex(layout.floors, floor));
+  const title = `${houseLabel(layout.name)} — ${floorLabel(floor)}`;
 
   const body: string[] = [
     `<rect width="${fmt(sheet.widthPx)}" height="${fmt(sheet.heightPx)}" fill="${theme.background}"/>`,
@@ -390,7 +395,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
-    ...openings.map((item) => renderOpening(item, px, py, scale, theme)),
+    ...openings.map((item) => renderOpening(item, px, py, scale, theme, wallContext)),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
@@ -398,7 +403,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     // Annotations sit in the margin band around the content — the content
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
     // sheet — so no item can overprint them.
-    renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${fmt(layout.width)} m × ${fmt(layout.height)} m`, margin, totalW, theme),
+    renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(fmt(layout.width))} m × ${localiseDecimal(fmt(layout.height))} m`, margin, totalW, theme),
     renderNorthArrow(totalW - margin / 2, margin, theme),
     renderScaleBar(layout, margin, scale, totalH, theme, unit),
     sheet.schedule ? renderSchedule(sheet.schedule, margin, totalH, theme, unit) : '',
@@ -561,7 +566,7 @@ function renderGrounds(
     const cy = fmt(Number(py(ground.z)) + (ground.d * scale) / 2);
     return [
       `<rect class="ground" x="${px(ground.x)}" y="${py(ground.z)}" width="${fmt(ground.w * scale)}" height="${fmt(ground.d * scale)}" fill="${colors.fill}" stroke="${colors.edge}" stroke-width="1"/>`,
-      `<text x="${cx}" y="${cy}" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="${theme.label}">${escapeHtml(GROUND_LABELS[ground.kind])}</text>`,
+      `<text x="${cx}" y="${cy}" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="${theme.label}">${escapeHtml(groundLabel(ground.kind))}</text>`,
     ].join('');
   });
   return [
@@ -675,7 +680,8 @@ function renderOpening(
   px: (x: number) => string,
   py: (z: number) => string,
   scale: number,
-  theme: SvgPlanTheme
+  theme: SvgPlanTheme,
+  building?: OpeningWallContext
 ): string {
   const gapPoints = openingGap(item, OPENING_GAP_M)
     .map((p) => `${px(p.x)},${py(p.z)}`)
@@ -693,15 +699,6 @@ function renderOpening(
         `<path d="M ${px(strike.x)} ${py(strike.z)} A ${fmt(r)} ${fmt(r)} 0 0 ${sweep} ${px(leafTip.x)} ${py(leafTip.z)}" stroke="${theme.opening}" stroke-width="1" fill="none"/>`
       );
     }
-    const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M);
-    for (const { from, to } of solid) {
-      parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
-    }
-    for (const { from, to } of overhead) {
-      parts.push(
-        `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
-      );
-    }
   } else {
     const { along } = openingAxes(item);
     const half = item.width / 2;
@@ -709,6 +706,16 @@ function renderOpening(
     parts.push(
       `<polygon points="${gapPoints}" fill="none" stroke="${theme.opening}" stroke-width="1"/>`,
       `<line x1="${px(x - along.x * half)}" y1="${py(z - along.z * half)}" x2="${px(x + along.x * half)}" y2="${py(z + along.z * half)}" stroke="${theme.opening}" stroke-width="1"/>`
+    );
+  }
+  // Every opening's own marks: a door's panes, rail or folds, a window's sashes or shutters (#922, #1034).
+  const { solid, overhead } = openingPlanMarks(item, OPENING_GAP_M, building);
+  for (const { from, to } of solid) {
+    parts.push(`<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1.5"/>`);
+  }
+  for (const { from, to } of overhead) {
+    parts.push(
+      `<line x1="${px(from.x)}" y1="${py(from.z)}" x2="${px(to.x)}" y2="${py(to.z)}" stroke="${theme.opening}" stroke-width="1" stroke-dasharray="4 3"/>`
     );
   }
   parts.push(`</g>`);
@@ -728,11 +735,15 @@ function renderFurniture(
   // Three's rotateY is CCW, so the plan matches the 3D orientation.
   const degrees = -((item.rotation ?? 0) * 180) / Math.PI;
   const transform = `translate(${px(item.position.x)} ${py(item.position.z)}) rotate(${fmt(degrees)})`;
+  // An overhead unit (#1033): a dashed outline with no fill or label, as on the canvas.
+  if (isOverheadUnit(item.type)) {
+    return `<g transform="${transform}"><rect class="furniture overhead" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="none" stroke="${theme.furnitureStroke}" stroke-width="1" stroke-dasharray="6 4"/></g>`;
+  }
   const rect = `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
   // Tiny footprints (cameras, vases) can't carry a legible in-rect label.
   const label =
     Math.min(w, d) >= MIN_LABEL_EDGE_PX
-      ? `<text class="label" x="0" y="0" dy="0.35em" font-size="10" text-anchor="middle" fill="${theme.label}"${uprightText(degrees)}>${escapeHtml(item.name)}</text>`
+      ? `<text class="label" x="0" y="0" dy="0.35em" font-size="10" text-anchor="middle" fill="${theme.label}"${uprightText(degrees)}>${escapeHtml(itemLabel(item))}</text>`
       : '';
   // Stairs carry treads and a climb arrow instead of a name (#290).
   if (item.type === 'stairs') return `<g transform="${transform}">${rect}</g>${renderStairsSymbol(item, px, py, theme)}`;
@@ -1019,7 +1030,7 @@ function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme): string 
   const notchY = baseY - 7;
   return [
     `<g class="north-arrow" stroke="${theme.label}" stroke-width="1" stroke-linejoin="round">`,
-    `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">N</text>`,
+    `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">${escapeHtml(t('exports.north'))}</text>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx + 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.label}"/>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx - 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.background}"/>`,
     `</g>`,
@@ -1062,21 +1073,21 @@ function renderSchedule(rows: readonly ScheduleRow[], margin: number, planHeight
   const qtyX = left + 316;
   const headY = planHeight + SCHEDULE_HEAD_PX - 4;
   const rowY = (index: number): number => headY + SCHEDULE_ROW_PX * (index + 1);
-  const price = (value: number): string => `${CURRENCY_SYMBOL}${Math.round(value).toLocaleString('en-US')}`;
+  const price = (value: number): string => `${CURRENCY_SYMBOL}${formatAmount(value)}`;
   const cell = (x: number, y: number, value: string, anchor: 'start' | 'end', bold = false): string =>
     `<text x="${fmt(x)}" y="${fmt(y)}" text-anchor="${anchor}"${bold ? ' font-weight="bold"' : ''}>${escapeHtml(value)}</text>`;
   const rule = (y: number): string =>
     `<line x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(right)}" y2="${fmt(y)}" stroke="${theme.label}" stroke-width="0.75"/>`;
   const parts: string[] = [
     `<g class="schedule" font-size="10" fill="${theme.label}">`,
-    `<text x="${fmt(left)}" y="${fmt(planHeight + 24)}" font-size="12" font-weight="bold">Item schedule</text>`,
-    cell(left, headY, 'Item', 'start', true),
+    `<text x="${fmt(left)}" y="${fmt(planHeight + 24)}" font-size="12" font-weight="bold">${escapeHtml(t('exports.scheduleTitle'))}</text>`,
+    cell(left, headY, t('exports.scheduleItem'), 'start', true),
     cell(sizeX, headY, scheduleSizeHeading(unit), 'start', true),
-    cell(qtyX, headY, 'Qty', 'end', true),
-    cell(right, headY, 'Price', 'end', true),
+    cell(qtyX, headY, t('exports.scheduleQty'), 'end', true),
+    cell(right, headY, t('exports.schedulePrice'), 'end', true),
     rule(headY + 5),
   ];
-  rows.forEach((row, index) => {
+  shownSchedule(rows).forEach((row, index) => {
     const y = rowY(index);
     const name = row.name.length > SCHEDULE_NAME_CHARS ? `${row.name.slice(0, SCHEDULE_NAME_CHARS - 1)}…` : row.name;
     parts.push(
@@ -1093,7 +1104,7 @@ function renderSchedule(rows: readonly ScheduleRow[], margin: number, planHeight
   const total = rows.reduce((sum, row) => sum + row.totalPrice, 0);
   parts.push(
     rule(totalY - 11),
-    cell(left, totalY, 'Total', 'start', true),
+    cell(left, totalY, t('exports.scheduleTotal'), 'start', true),
     cell(qtyX, totalY, String(count), 'end', true),
     cell(right, totalY, price(total), 'end', true),
     `</g>`

@@ -3,10 +3,11 @@
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useEditorView, useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
 import { useEdgeVar } from '../hooks/use-edge-var';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useBudgetRemaining, useFunds, useLayoutActions } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
+import { useT } from '../hooks/use-t';
 import { MAX_FUNDS, MIN_FUNDS, readFunds } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAmount, formatMoney } from '../lib/format';
@@ -14,9 +15,11 @@ import { canVibrate, saveHapticsChoice } from '../lib/haptics';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { nextSoundSetting, soundTileLabel } from '../lib/view-options';
+import { isComposingKey } from '../lib/walk-input';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import { ViewOptionsMenu } from './view-options';
 import { DISABLED_TILE } from './wall-display-pill';
+import type { MessageId } from '../lib/i18n';
 import type { GameMode } from '../lib/types';
 
 export type { GameMode };
@@ -31,13 +34,13 @@ export interface ModePanelProps {
 // first-person walkthrough with the build HUD out of the way.
 const MODES: ReadonlyArray<{
   key: GameMode;
-  label: string;
+  label: MessageId;
   icon: PlotcraftIconName;
-  hint: string;
+  hint: MessageId;
 }> = [
-  { key: 'live',  label: 'EXPLORE', icon: 'live',  hint: 'Explore — walk through the house in first person' },
-  { key: 'build', label: 'DESIGN',  icon: 'build', hint: 'Design — walls, doors, windows, stairs' },
-  { key: 'buy',   label: 'FURNISH', icon: 'buy',   hint: 'Furnish — the furniture catalogue' },
+  { key: 'live',  label: 'panelsBEdit.modeExplore', icon: 'live',  hint: 'panelsBEdit.modeExploreHint' },
+  { key: 'build', label: 'panelsBEdit.modeDesign',  icon: 'build', hint: 'panelsBEdit.modeDesignHint' },
+  { key: 'buy',   label: 'panelsBEdit.modeFurnish', icon: 'buy',   hint: 'panelsBEdit.modeFurnishHint' },
 ];
 
 export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Element {
@@ -49,8 +52,9 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
   const { setAutoCycleLighting, setView, toggle } = useEditorViewActions();
   const gameMode = useEditorView((state) => state.gameMode);
   const exploring = useExploring();
+  const t = useT();
   /** A 3D-only control's label, which says so while the plan is shown. */
-  const in3D = (label: string): string => (view.view2D ? `${label} — switch back to 3D view` : label);
+  const in3D = (label: MessageId, label2D: MessageId): string => t(view.view2D ? label2D : label);
   const autoCycleLighting = useEditorView((state) => state.autoCycleLighting);
   const totalCost = layout.floors.reduce(
     (sum, floor) =>
@@ -130,18 +134,18 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           className="pc-hud-header"
           style={{ fontSize: 9, opacity: 0.8, marginTop: 2 }}
         >
-          {/* "Funds" folds away on a phone while the funds field shares the line (#609). */}
-          {remaining === null ? 'Cost' : <><span className="pc-funds-left-word">Funds </span>Left</>}
+          {/* "Funds Left" folds to "Left" on a phone while the funds field shares the line (#609). */}
+          {remaining === null ? t('panelsBEdit.cost') : <><span className="pc-funds-left-word">{t('panelsBEdit.fundsLeft')}</span><span className="pc-funds-left-short">{t('panelsBEdit.fundsLeftShort')}</span></>}
         </div>
         <button
           type="button"
           role="switch"
           aria-checked={remaining !== null}
-          aria-label="Hard budget"
+          aria-label={t('panelsBEdit.hardBudget')}
           // Switching it writes `layout.budget`: a house edit, so not while
           // exploring (#700).
           disabled={exploring}
-          title={exploring ? NOT_WHILE_EXPLORING : "Hard budget: can't buy past the budget, Demolish refunds 80%"}
+          title={exploring ? notWhileExploring() : t('panelsBEdit.hardBudgetHint')}
           className="pc-budget-switch"
           onClick={() => setHardBudget(remaining === null)}
           {...(exploring ? { style: DISABLED_TILE } : {})}
@@ -149,7 +153,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           <span aria-hidden className="pc-budget-switch__track">
             <span className="pc-budget-switch__knob" />
           </span>
-          Hard budget
+          {t('panelsBEdit.hardBudget')}
         </button>
         {remaining !== null && <FundsField disabled={exploring} />}
       </div>
@@ -157,7 +161,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
       <div
         className="pc-mode-pill"
         role="group"
-        aria-label="Game mode"
+        aria-label={t('panelsBEdit.gameMode')}
         style={{ alignSelf: 'stretch', justifyContent: 'space-between' }}
       >
         {MODES.map((entry) => {
@@ -168,7 +172,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
               type="button"
               aria-pressed={isActive}
               onClick={() => onSetMode(entry.key)}
-              title={entry.hint}
+              title={t(entry.hint)}
               className={`pc-mode-pill__cell${isActive ? ' pc-mode-pill__cell--active' : ''}`}
               style={{
                 flex: 1,
@@ -190,7 +194,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
                 className={`pc-mode-label${isActive ? ' pc-mode-label--active' : ''}`}
                 style={{ fontSize: 11 }}
               >
-                {entry.label}
+                {t(entry.label)}
               </span>
             </button>
           );
@@ -202,7 +206,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
       <div
         className="pc-mode-actions"
         role="group"
-        aria-label="History and view options"
+        aria-label={t('panelsBEdit.historyAndView')}
         style={{
           background: 'rgba(0, 0, 0, 0.20)',
           border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -218,13 +222,13 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
             except in the phone dock, which lays them out apart. */}
         <div className="pc-mode-actions-primary" style={{ display: 'contents' }}>
         <ActionButton
-          label={history.undoLabel ? `Undo: ${history.undoLabel}` : 'Undo'}
+          label={history.undoLabel ? t('panelsBEdit.undoStep', { step: history.undoLabel }) : t('panelsBEdit.undo')}
           icon="undo"
           disabled={!history.canUndo}
           onClick={history.undo}
         />
         <ActionButton
-          label={history.redoLabel ? `Redo: ${history.redoLabel}` : 'Redo'}
+          label={history.redoLabel ? t('panelsBEdit.redoStep', { step: history.redoLabel }) : t('panelsBEdit.redo')}
           icon="undo"
           mirrorIcon
           disabled={!history.canRedo}
@@ -236,7 +240,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
             Hidden elsewhere, where the walls pill leads with it (#526). */}
         <ActionButton
           className="pc-mode-dock-only"
-          label={view.view2D ? 'Show 3D view' : 'Show 2D plan'}
+          label={view.view2D ? t('panelsBEdit.show3D') : t('panelsBEdit.show2D')}
           icon={view.view2D ? 'box' : 'floor'}
           active={view.view2D}
           onClick={() => toggle('view2D')}
@@ -244,14 +248,14 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         {/* Lighting only exists in 3D — disable in the 2D top-down view like
             TimeOfDayPanel's twin button (#220). */}
         <ActionButton
-          label={view.view2D ? 'Speed up time — switch back to 3D view' : 'Speed up time'}
+          label={in3D('panelsBEdit.speedUpTime', 'panelsBEdit.speedUpTimeIn3D')}
           icon="fastfwd"
           active={autoCycleLighting}
           disabled={view.view2D}
           onClick={() => setAutoCycleLighting((cur) => !cur)}
         />
         <ActionButton
-          label="Surprise me"
+          label={t('panelsBEdit.surpriseMe')}
           icon="sparkle"
           accent
           // EXPLORE looks around and never edits the house (#643).
@@ -260,14 +264,14 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         />
         {/* The minimap, the walkers and the camera cones are 3D-only too (#444). */}
         <ActionButton
-          label={in3D(view.showMinimap ? 'Hide minimap' : 'Show minimap')}
+          label={view.showMinimap ? in3D('panelsBEdit.hideMinimap', 'panelsBEdit.hideMinimapIn3D') : in3D('panelsBEdit.showMinimap', 'panelsBEdit.showMinimapIn3D')}
           icon="minimap"
           active={view.showMinimap}
           disabled={view.view2D}
           onClick={() => toggle('showMinimap')}
         />
         <ActionButton
-          label={view.snapToGrid ? 'Snap off' : 'Snap to grid'}
+          label={view.snapToGrid ? t('panelsBEdit.snapOff') : t('panelsBEdit.snapToGrid')}
           icon="grid"
           active={view.snapToGrid}
           onClick={() => toggle('snapToGrid')}
@@ -281,7 +285,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         />
         {hapticsSwitch && (
           <ActionButton
-            label={view.hapticsEnabled ? 'Turn off vibration' : 'Turn on vibration'}
+            label={view.hapticsEnabled ? t('panelsBEdit.vibrationOff') : t('panelsBEdit.vibrationOn')}
             icon="vibrate"
             active={view.hapticsEnabled}
             onClick={() => {
@@ -291,14 +295,14 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           />
         )}
         <ActionButton
-          label={in3D(view.showCameraVision ? 'Hide camera cones' : 'Show camera cones')}
+          label={view.showCameraVision ? in3D('panelsBEdit.hideCameraCones', 'panelsBEdit.hideCameraConesIn3D') : in3D('panelsBEdit.showCameraCones', 'panelsBEdit.showCameraConesIn3D')}
           icon="vision"
           active={view.showCameraVision}
           disabled={view.view2D}
           onClick={() => toggle('showCameraVision')}
         />
         <ActionButton
-          label={in3D(view.showNpcs ? 'Hide walkers' : 'Show walkers')}
+          label={view.showNpcs ? in3D('panelsBEdit.hideWalkers', 'panelsBEdit.hideWalkersIn3D') : in3D('panelsBEdit.showWalkers', 'panelsBEdit.showWalkersIn3D')}
           icon="person"
           active={view.showNpcs}
           disabled={view.view2D}
@@ -306,7 +310,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         />
         <ActionButton
           ref={viewButtonRef}
-          label="View options"
+          label={t('panelsBEdit.viewOptions')}
           icon="eye"
           active={viewMenuOpen}
           expanded={viewMenuOpen}
@@ -320,8 +324,8 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         ref={moreButtonRef}
         className={`pc-tile pc-mode-more${moreOpen ? ' pc-tile--active' : ''}`}
         aria-expanded={moreOpen}
-        aria-label={moreOpen ? 'Fewer controls' : 'More controls'}
-        title={moreOpen ? 'Fewer controls' : 'More controls'}
+        aria-label={moreOpen ? t('panelsBEdit.fewerControls') : t('panelsBEdit.moreControls')}
+        title={moreOpen ? t('panelsBEdit.fewerControls') : t('panelsBEdit.moreControls')}
         onClick={() => setMoreOpen((open) => !open)}
       >
         <svg viewBox="0 0 24 24" width={18} height={18} fill="currentColor" aria-hidden="true">
@@ -348,6 +352,7 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
   const { setFunds } = useLayoutActions();
   const { history } = useRoomEditor();
   const refuse = useRefusal();
+  const t = useT();
   // The text being typed, or null while the field shows the funds.
   const [draft, setDraft] = useState<string | null>(null);
   const draftRef = useRef<string | null>(null);
@@ -379,11 +384,11 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
     if (entry.note !== null) refuse(entry.note);
   };
   const shown = draft ?? formatAmount(funds);
-  const hint = `Funds: what the house may spend, ${formatMoney(MIN_FUNDS)} to ${formatMoney(MAX_FUNDS)}`;
+  const hint = t('panelsBEdit.fundsHint', { min: formatMoney(MIN_FUNDS), max: formatMoney(MAX_FUNDS) });
   return (
-    <label className="pc-funds-field" title={disabled ? NOT_WHILE_EXPLORING : hint}>
+    <label className="pc-funds-field" title={disabled ? notWhileExploring() : hint}>
       <span aria-hidden className="pc-funds-field__currency">
-        <span className="pc-funds-field__of">of </span>
+        <span className="pc-funds-field__of">{t('panelsBEdit.fundsOf')}</span>
         {CURRENCY_SYMBOL}
       </span>
       <input
@@ -392,7 +397,7 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
         inputMode="numeric"
         autoComplete="off"
         spellCheck={false}
-        aria-label="Funds"
+        aria-label={t('panelsBEdit.funds')}
         // Setting the funds writes `layout.budget`: a house edit (#700).
         disabled={disabled}
         className="pc-funds-field__input"
@@ -412,7 +417,7 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
         onChange={(event) => edit(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          if ((event.key !== 'Enter' && event.key !== 'Escape') || isComposingKey(event)) return;
           event.preventDefault();
           event.stopPropagation();
           if (event.repeat) return;

@@ -9,6 +9,8 @@ import {
 } from './backup';
 import { askConfirm } from './confirm-dialog';
 import { createChannel, notify } from './editor-notices';
+import { t } from './i18n';
+import { listPlain } from './message-lists';
 import type { RoomLayout } from './types';
 
 /**
@@ -34,15 +36,15 @@ export function plural(count: number, noun: string): string {
 /** What a backup holds, leaving out the parts it has none of. */
 export function describeContents(summary: BackupSummary): string {
   const parts = [
-    summary.hasHouse ? 'a house' : null,
-    summary.library > 0 ? plural(summary.library, 'saved layout') : null,
-    summary.restorePoints > 0 ? plural(summary.restorePoints, 'restore point') : null,
-    summary.keptVersions > 0 ? plural(summary.keptVersions, 'kept version') : null,
-    summary.received > 0 ? plural(summary.received, 'received house') : null,
-    summary.customSets > 0 ? plural(summary.customSets, 'custom set') : null,
+    summary.hasHouse ? t('storage.contentsHouse') : null,
+    summary.library > 0 ? t('storage.countSavedLayouts', { count: summary.library }) : null,
+    summary.restorePoints > 0 ? t('storage.countRestorePoints', { count: summary.restorePoints }) : null,
+    summary.keptVersions > 0 ? t('storage.countKeptVersions', { count: summary.keptVersions }) : null,
+    summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
+    summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
   ].filter((part): part is string => part !== null);
-  const held = parts.length > 0 ? parts.join(', ') : 'only settings';
-  return summary.invalid > 0 ? `${held}; ${plural(summary.invalid, 'part')} can’t be read` : held;
+  const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
+  return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;
 }
 
 /**
@@ -57,9 +59,9 @@ export async function offerBackupRestore(text: string, fileName: string, current
     return false;
   }
   const ok = await askConfirm({
-    title: `Restore from “${fileName}”?`,
-    body: `It holds ${describeContents(summarizeBackup(parsed.bundle))}. Restoring adds what this browser lacks and never replaces or deletes your houses, sets or settings; the open house stays as it is. Older restore points may give way to make room.`,
-    confirmLabel: 'Restore',
+    title: t('storage.restoreTitle', { file: fileName }),
+    body: t('storage.restoreBody', { contents: describeContents(summarizeBackup(parsed.bundle)) }),
+    confirmLabel: t('storage.restoreConfirm'),
   });
   if (!ok) return false;
   // Its floor-plan images into the image store first (#936).

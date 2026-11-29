@@ -3,31 +3,33 @@
 import { useRef, useState } from 'react';
 import { useEditorView } from '../contexts';
 import { useScrollCue } from '../hooks/use-scroll-cue';
+import { useT } from '../hooks/use-t';
 import { buildToolLabel, buildToolsTitle, categoriesForMode, type BuildToolKey } from '../lib/modes';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import type { MessageId } from '../lib/i18n';
 
 export type BuildToolCategory = BuildToolKey;
 
 interface ToolSpec {
   icon: PlotcraftIconName;
   /** Tooltip; the tile label is too short to say what a category holds. */
-  hint: string;
+  hint: MessageId;
 }
 
 const TOOL_SPECS: Readonly<Record<BuildToolCategory, ToolSpec>> = {
-  structure:   { icon: 'window',    hint: 'Doors, windows, stairs' },
-  walls:       { icon: 'wall',      hint: 'Draw interior walls, stamp room shapes' },
-  seating:     { icon: 'chair',     hint: 'Seating' },
-  tables:      { icon: 'table',     hint: 'Tables' },
-  bedroom:     { icon: 'bed',       hint: 'Bedroom' },
-  storage:     { icon: 'bookshelf', hint: 'Storage' },
-  kitchen:     { icon: 'fireplace', hint: 'Kitchen' },
-  bathroom:    { icon: 'bath',      hint: 'Bathroom' },
-  decor:       { icon: 'plant',     hint: 'Decor' },
-  electronics: { icon: 'light',     hint: 'Electronics' },
-  security:    { icon: 'vision',    hint: 'Security cameras' },
-  outdoor:     { icon: 'tree',      hint: 'Outdoor' },
-  people:      { icon: 'person',    hint: 'People and pets' },
+  structure:   { icon: 'window',    hint: 'aTools.toolStructure' },
+  walls:       { icon: 'wall',      hint: 'aTools.toolWalls' },
+  seating:     { icon: 'chair',     hint: 'aTools.toolSeating' },
+  tables:      { icon: 'table',     hint: 'aTools.toolTables' },
+  bedroom:     { icon: 'bed',       hint: 'aTools.toolBedroom' },
+  storage:     { icon: 'bookshelf', hint: 'aTools.toolStorage' },
+  kitchen:     { icon: 'fireplace', hint: 'aTools.toolKitchen' },
+  bathroom:    { icon: 'bath',      hint: 'aTools.toolBathroom' },
+  decor:       { icon: 'plant',     hint: 'aTools.toolDecor' },
+  electronics: { icon: 'light',     hint: 'aTools.toolElectronics' },
+  security:    { icon: 'vision',    hint: 'aTools.toolSecurity' },
+  outdoor:     { icon: 'tree',      hint: 'aTools.toolOutdoor' },
+  people:      { icon: 'person',    hint: 'aTools.toolPeople' },
 };
 
 export interface BuildToolsPanelProps {
@@ -37,6 +39,7 @@ export interface BuildToolsPanelProps {
 }
 
 export function BuildToolsPanel(props: BuildToolsPanelProps): JSX.Element {
+  const t = useT();
   const gameMode = useEditorView((state) => state.gameMode);
   const [collapsed, setCollapsed] = useState(false);
   // DESIGN lists the structure tools, FURNISH the furniture ones — the mode
@@ -58,7 +61,7 @@ export function BuildToolsPanel(props: BuildToolsPanelProps): JSX.Element {
           type="button"
           onClick={() => setCollapsed((c) => !c)}
           aria-expanded={!collapsed}
-          title={`${collapsed ? 'Show' : 'Hide'} ${heading.toLowerCase()}`}
+          title={t(collapsed ? 'aTools.showTools' : 'aTools.hideTools', { tools: heading })}
           className="pc-hud-header"
           style={{
             fontSize: 11,
@@ -121,7 +124,7 @@ export function BuildToolsPanel(props: BuildToolsPanelProps): JSX.Element {
               key={key}
               type="button"
               onClick={() => props.onSelect(key)}
-              title={tool.hint}
+              title={t(tool.hint)}
               aria-pressed={isActive}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{

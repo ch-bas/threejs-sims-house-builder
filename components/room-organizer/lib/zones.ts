@@ -1,6 +1,7 @@
 import { MAX_ROOM_DIMENSION } from './constants';
 import { clampToFootprint, cutoutRect, footprintOutline, trimRectToCutout } from './footprint';
 import { autoOrganize, type AutoOrganizeStrategy, type CollisionContext, type KeepOutRect, totalCost } from './geometry';
+import { t } from './i18n';
 import {
   type DetectedRoom,
   floorRooms,
@@ -583,11 +584,16 @@ export function nextZoneColor(existing: readonly RoomZone[]): string {
   return free ?? ZONE_COLORS[existing.length % ZONE_COLORS.length]!;
 }
 
-/** "Zone 1", "Zone 2", … — the first number no zone on the floor is named after. */
+/**
+ * "Zone 1", "Zone 2", … — the first number no zone on the floor is named
+ * after. In the language shown when the zone is made ("Bölge 1", "区域 1"):
+ * the name is saved as it was given, like a name the player typed, and a
+ * language switch later doesn't rename it (#1039).
+ */
 export function defaultZoneName(existing: readonly RoomZone[]): string {
   const names = new Set(existing.map((zone) => zone.name));
   for (let n = 1; ; n++) {
-    const name = `Zone ${n}`;
+    const name = t('tail.zoneDefaultName', { number: n });
     if (!names.has(name)) return name;
   }
 }

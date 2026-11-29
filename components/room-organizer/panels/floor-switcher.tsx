@@ -7,13 +7,16 @@ import { useEditorViewActions, useLengthUnit, useViewSettings } from '../context
 import { layoutStore, useActiveFloorIndex, useLayoutActions, useLayoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
-import { floorCloneRefusal, HARD_BUDGET_SELL_BACK_NOTE, isHardBudgetOn } from '../lib/budget';
+import { useT } from '../hooks/use-t';
+import { floorCloneRefusal, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { MAX_FLOORS } from '../lib/constants';
 import { formatMetres } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { floorLabel } from '../lib/i18n/names';
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { buildingHeight, storeyHeight } from '../lib/storeys';
+import { isComposingKey } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
 import { DISABLED_TILE } from './wall-display-pill';
 
@@ -21,6 +24,7 @@ import { DISABLED_TILE } from './wall-display-pill';
 const ROW_STYLE = { flex: 1, textAlign: 'left', padding: '6px 10px', borderRadius: 8 } as const;
 
 export function FloorSwitcher(): JSX.Element {
+  const t = useT();
   const unit = useLengthUnit();
   // Layout slices come from the store via atomic selectors; view/toggle stay on
   // the context (mixed consumption — the incremental migration path).
@@ -55,7 +59,7 @@ export function FloorSwitcher(): JSX.Element {
           style={{ fontSize: 12, margin: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}
         >
           <Icon name="stairs" size={14} />
-          Floors
+          {t('aHeader.floors')}
         </h3>
         <div style={{ display: 'flex', gap: 4 }}>
           <button
@@ -64,9 +68,9 @@ export function FloorSwitcher(): JSX.Element {
             // The plan shows one floor: off in 2D (#444).
             disabled={view.view2D}
             aria-pressed={view.showAllFloors}
-            aria-label="All floors"
+            aria-label={t('aHeader.allFloors')}
             className={`pc-tile${view.showAllFloors ? ' pc-tile--active' : ''}`}
-            title={`Show all floors at once (other floors render translucent, or solid with all walls up)${view.view2D ? ' — switch back to 3D view' : ''}`}
+            title={view.view2D ? t('aHeader.showAllSwitcher2D') : t('aHeader.showAllSwitcher')}
             style={{
               height: 26,
               padding: '0 10px',
@@ -79,7 +83,7 @@ export function FloorSwitcher(): JSX.Element {
               ...(view.view2D ? DISABLED_TILE : {}),
             }}
           >
-            All
+            {t('aHeader.all')}
           </button>
           <button
             type="button"
@@ -87,7 +91,7 @@ export function FloorSwitcher(): JSX.Element {
               // Hard budget: say why instead of the reducer's silent
               // refusal (#588).
               const source = floors[activeFloorIndex];
-              const refusal = source ? floorCloneRefusal(layoutStore.getState().layout, source.name, source.items) : null;
+              const refusal = source ? floorCloneRefusal(layoutStore.getState().layout, floorLabel(source), source.items) : null;
               if (refusal !== null) {
                 refuse(refusal);
                 return;
@@ -96,7 +100,7 @@ export function FloorSwitcher(): JSX.Element {
             }}
             disabled={!canAdd}
             className="pc-tile"
-            title={canAdd ? 'Duplicate the active floor' : `Maximum ${MAX_FLOORS} floors`}
+            title={canAdd ? t('aHeader.duplicateFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
             style={{
               height: 26,
               padding: '0 8px',
@@ -114,14 +118,14 @@ export function FloorSwitcher(): JSX.Element {
             }}
           >
             <Icon name="copy" size={12} />
-            Clone
+            {t('aHeader.clone')}
           </button>
           <button
             type="button"
             onClick={() => actions.addFloor()}
             disabled={!canAdd}
             className="pc-tile"
-            title={canAdd ? 'Add a new empty floor' : `Maximum ${MAX_FLOORS} floors`}
+            title={canAdd ? t('aHeader.addEmptyFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
             style={{
               height: 26,
               padding: '0 8px',
@@ -139,7 +143,7 @@ export function FloorSwitcher(): JSX.Element {
             }}
           >
             <Icon name="plus" size={12} />
-            Floor
+            {t('aHeader.floor')}
           </button>
         </div>
       </div>
@@ -171,11 +175,12 @@ export function FloorSwitcher(): JSX.Element {
                 >
                   <Input
                     autoFocus
-                    aria-label="Floor name"
+                    aria-label={t('aHeader.floorName')}
                     value={draft}
                     maxLength={MAX_NAME_LENGTH}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
+                      if (isComposingKey(event)) return;
                       if (event.key === 'Enter') {
                         actions.renameFloor(index, draft.trim() || floor.name);
                         setRenaming(null);
@@ -221,7 +226,7 @@ export function FloorSwitcher(): JSX.Element {
                         fontSize: 12,
                       }}
                     >
-                      {floor.name}
+                      {floorLabel(floor)}
                     </span>
                     {/* Stacked so the storey height (#289) doesn't crowd the
                         name off its line in the 320px drawer. */}
@@ -239,7 +244,7 @@ export function FloorSwitcher(): JSX.Element {
                       }}
                     >
                       <span>
-                        {floor.items.length} item{floor.items.length === 1 ? '' : 's'}
+                        {t('aHeader.itemCount', { count: floor.items.length })}
                       </span>
                       <span>{formatMetres(storeyHeight(floor), undefined, unit)}</span>
                     </span>
@@ -253,9 +258,9 @@ export function FloorSwitcher(): JSX.Element {
                   setRenaming(index);
                   setDraft(floor.name);
                 }}
-                aria-label={`Rename ${floor.name}`}
+                aria-label={t('aHeader.renameFloor', { name: floorLabel(floor) })}
                 className="h-7 w-7 p-0 text-slate-200 hover:text-white hover:bg-white/10"
-                title="Rename"
+                title={t('aHeader.rename')}
               >
                 ✎
               </Button>
@@ -269,9 +274,9 @@ export function FloorSwitcher(): JSX.Element {
                     return;
                   }
                   void askConfirm({
-                    title: `Remove “${floor.name}” and its ${floor.items.length} item${floor.items.length === 1 ? '' : 's'}?`,
-                    body: `Undo brings the floor back.${hardBudget ? HARD_BUDGET_SELL_BACK_NOTE : ''}`,
-                    confirmLabel: 'Remove floor',
+                    title: t('aHeader.removeFloorQuestion', { name: floorLabel(floor), count: floor.items.length }),
+                    body: t('aHeader.undoBringsFloorBack', { note: hardBudget ? hardBudgetSellBackNote() : '' }),
+                    confirmLabel: t('aHeader.removeFloor'),
                     danger: true,
                   }).then((ok) => {
                     if (!ok) return;
@@ -281,9 +286,9 @@ export function FloorSwitcher(): JSX.Element {
                   });
                 }}
                 disabled={!canRemove}
-                aria-label={`Remove ${floor.name}`}
+                aria-label={t('aHeader.removeNamed', { name: floorLabel(floor) })}
                 className="h-7 w-7 p-0 text-slate-200 hover:text-white hover:bg-white/10"
-                title="Remove floor"
+                title={t('aHeader.removeFloor')}
               >
                 <Icon name="close" size={12} />
               </Button>
@@ -293,9 +298,9 @@ export function FloorSwitcher(): JSX.Element {
                   variant="ghost"
                   onClick={() => actions.reorderFloor(index, index + 1)}
                   disabled={index >= floors.length - 1}
-                  aria-label={`Move ${floor.name} up`}
+                  aria-label={t('aHeader.moveNamedUp', { name: floorLabel(floor) })}
                   className="h-3.5 w-5 p-0 leading-none text-slate-200 hover:bg-white/10"
-                  title="Move up"
+                  title={t('aHeader.moveUp')}
                 >
                   <Icon name="arrowU" size={10} />
                 </Button>
@@ -304,9 +309,9 @@ export function FloorSwitcher(): JSX.Element {
                   variant="ghost"
                   onClick={() => actions.reorderFloor(index, index - 1)}
                   disabled={index <= 0}
-                  aria-label={`Move ${floor.name} down`}
+                  aria-label={t('aHeader.moveNamedDown', { name: floorLabel(floor) })}
                   className="h-3.5 w-5 p-0 leading-none text-slate-200 hover:bg-white/10"
-                  title="Move down"
+                  title={t('aHeader.moveDown')}
                 >
                   <Icon name="arrowD" size={10} />
                 </Button>
@@ -322,8 +327,7 @@ export function FloorSwitcher(): JSX.Element {
         className="pc-blurb"
         style={{ fontSize: 10, margin: 0 }}
       >
-        {`${touch ? 'Tap ✎ to rename a floor.' : 'Double-click a name to rename.'} Each floor stacks its storey height above the one below — `}
-        {formatMetres(buildingHeight(floors), undefined, unit)} to the eaves.
+        {t(touch ? 'aHeader.floorsFooterTouch' : 'aHeader.floorsFooter', { height: formatMetres(buildingHeight(floors), undefined, unit) })}
       </p>
     </div>
   );

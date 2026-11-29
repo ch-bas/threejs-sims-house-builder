@@ -1,0 +1,40 @@
+import type { MessageParams, Translation } from '../core';
+import type { exports as en } from '../en/exports';
+
+const items = (p: MessageParams): string => `${p.count} 件物品`;
+
+export const exports: Translation<typeof en> = {
+  scheduleTitle: '物品清单',
+  scheduleItem: '物品',
+  scheduleSizeMetric: '宽 × 深 × 高（m）',
+  scheduleSizeImperial: '宽 × 深 × 高',
+  scheduleQty: '数量',
+  schedulePrice: '价格',
+  scheduleTotal: '合计',
+  north: '北',
+  printTitle: '{title}——平面图',
+  allFloors: '{house}——所有楼层',
+  floorOfFloors: '{floor}（第 {index} 层，共 {count} 层）',
+  itemsDrawn: items,
+  itemsDrawnOmitted: (p) => `${items(p)}（墙外的 ${p.omitted} 件未画出）`,
+  project: '项目',
+  floor: '楼层',
+  footprint: '占地面积',
+  scale: '比例',
+  date: '日期',
+  drawnBy: '绘制工具',
+  blueprintTitle: '{title}——蓝图',
+  planImage: '平面图',
+  blueprintSubtitle: (p) => `${p.size} · ${items(p)} · ${p.cost}`,
+  statistics: '统计',
+  statItems: '物品：{count}',
+  statFloorArea: '楼面面积：{area}',
+  statFootprint: '家具占地：{area}',
+  statCost: '花费：{cost}',
+  byCategory: '按类别',
+  categoryCount: '{category}：{count}',
+  byZone: '按区域',
+  zoneLine: (p) => `${p.zone}：${items(p)} · ${p.cost} · ${p.area}`,
+  offThePlan: '平面图之外（太远，无法画出）',
+  outsideTheWalls: '{icon} {item}：在墙外 {distance}',
+};

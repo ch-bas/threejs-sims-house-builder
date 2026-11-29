@@ -6,15 +6,37 @@
  */
 
 import { notify } from '../editor-notices';
+import { t } from '../i18n';
+
+/** Which sheet a print popup is for: each has its own whole-sentence messages (#1040, #1047). */
+export type PrintSheetKind = 'plan' | 'blueprint';
+
+/** The sheet's name in console messages, which stay English. */
+const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = { plan: 'the plan', blueprint: 'the blueprint' };
+
+/** Pop-ups are blocked: the notice for `kind`, in the current language. */
+function blockedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.popupBlockedPlan') : t('plan.popupBlockedBlueprint');
+}
+
+/** The fill threw. */
+function printFailedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.printFailedPlan') : t('plan.printFailedBlueprint');
+}
+
+/** The code that fills it didn't load. */
+function loadFailedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.printLoadFailedPlan') : t('plan.printLoadFailedBlueprint');
+}
 
 /**
  * Open an empty popup for a print sheet, or say pop-ups are blocked and
- * return null. `what` names the sheet: "the plan", "the blueprint".
+ * return null. `kind` is the sheet: the plan or the blueprint.
  */
-export function openPrintPopup(what: string): Window | null {
+export function openPrintPopup(kind: PrintSheetKind): Window | null {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    notify(`Pop-ups are blocked — allow pop-ups for this site to print ${what}.`, 'error');
+    notify(blockedMessage(kind), 'error');
     return null;
   }
   // The popup only needs the opener's handle on it, not the reverse (#455).
@@ -56,8 +78,9 @@ export type PrintPopupFill = (printWindow: Window) => void | Promise<void>;
  * (a dropped connection, a redeploy) and a fill that throws each close the
  * popup and say which went wrong.
  */
-export function printInPopup(what: string, load: () => Promise<PrintPopupFill>): void {
-  const printWindow = openPrintPopup(what);
+export function printInPopup(kind: PrintSheetKind, load: () => Promise<PrintPopupFill>): void {
+  const printWindow = openPrintPopup(kind);
+  const what = CONSOLE_NAME[kind];
   if (!printWindow) return;
   void load().then(
     async (fill) => {
@@ -65,12 +88,12 @@ export function printInPopup(what: string, load: () => Promise<PrintPopupFill>):
         await fill(printWindow);
       } catch (error) {
         console.error(`Printing ${what} failed`, error);
-        abandonPrintPopup(printWindow, `Couldn’t print ${what}. Close some tabs and try again.`);
+        abandonPrintPopup(printWindow, printFailedMessage(kind));
       }
     },
     (error: unknown) => {
       console.error(`Loading the code to print ${what} failed`, error);
-      abandonPrintPopup(printWindow, `Couldn’t load what printing ${what} needs. Check your connection and try again.`);
+      abandonPrintPopup(printWindow, loadFailedMessage(kind));
     }
   );
 }

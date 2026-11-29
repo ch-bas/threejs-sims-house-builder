@@ -2,7 +2,9 @@
 
 import { useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
+import { useT } from '../hooks/use-t';
 import { MAX_FLOORS } from '../lib/constants';
+import { floorLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import { DISABLED_TILE } from './wall-display-pill';
 
@@ -12,6 +14,7 @@ import { DISABLED_TILE } from './wall-display-pill';
  * still live in the sidebar's FloorSwitcher.
  */
 export function FloorPill(): JSX.Element {
+  const t = useT();
   const { layout, activeFloorIndex, actions } = useRoomEditor();
   const view = useViewSettings('showAllFloors', 'view2D');
   const { toggle } = useEditorViewActions();
@@ -49,7 +52,7 @@ export function FloorPill(): JSX.Element {
         }}
       >
         <Icon name="stairs" size={12} />
-        Floor
+        {t('aHeader.floor')}
       </div>
 
       <div
@@ -72,8 +75,8 @@ export function FloorPill(): JSX.Element {
               key={floor.id}
               type="button"
               onClick={() => actions.setActiveFloorIndex(index)}
-              title={`${floor.name} · ${floor.items.length} item${floor.items.length === 1 ? '' : 's'}`}
-              aria-label={`${index + 1}: ${floor.name}`}
+              title={t('aHeader.floorHint', { name: floorLabel(floor), count: floor.items.length })}
+              aria-label={t('common.labelledValue', { label: index + 1, value: floorLabel(floor) })}
               aria-current={isActive ? 'true' : undefined}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{
@@ -99,8 +102,8 @@ export function FloorPill(): JSX.Element {
         type="button"
         onClick={() => actions.addFloor()}
         disabled={!canAdd || exploring}
-        title={exploring ? notWhileExploring : canAdd ? 'Add a floor' : `Maximum ${MAX_FLOORS} floors`}
-        aria-label="Add floor"
+        title={exploring ? notWhileExploring : canAdd ? t('aHeader.addAFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
+        aria-label={t('aHeader.addFloor')}
         className="pc-tile"
         style={{
           width: 26,
@@ -122,7 +125,7 @@ export function FloorPill(): JSX.Element {
           onClick={() => toggle('showAllFloors')}
           // The plan shows one floor: off in 2D (#444).
           disabled={view.view2D}
-          title={`Show all floors at once (lower floors render translucent)${view.view2D ? ' — switch back to 3D view' : ''}`}
+          title={view.view2D ? t('aHeader.showAllPill2D') : t('aHeader.showAllPill')}
           aria-pressed={view.showAllFloors}
           className={`pc-tile${view.showAllFloors ? ' pc-tile--active' : ''}`}
           style={{
@@ -140,7 +143,7 @@ export function FloorPill(): JSX.Element {
             ...(view.view2D ? DISABLED_TILE : {}),
           }}
         >
-          All
+          {t('aHeader.all')}
         </button>
       )}
     </div>

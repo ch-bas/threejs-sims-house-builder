@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WALK_MAX_FRAME_SECONDS, interacts, isTypingTarget, readStick, releasesHeldKeys, startsWalking, walkFrameSeconds } from './walk-input';
+import { WALK_MAX_FRAME_SECONDS, ignoresKey, interacts, isComposingKey, isTypingTarget, readStick, releasesHeldKeys, startsWalking, walkFrameSeconds } from './walk-input';
 
 const key = (code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({
   code,
@@ -129,5 +129,31 @@ describe('readStick (#688)', () => {
     expect(readStick(88, 0, reach, true).sprint).toBe(true);
     expect(readStick(87, 0, reach, true).sprint).toBe(false);
     expect(readStick(90, 0, reach, false).sprint).toBe(false);
+  });
+});
+
+describe('ignoresKey: input method composition (#1049)', () => {
+  const canvas = { tagName: 'CANVAS', isContentEditable: false } as unknown as EventTarget;
+  const input = { tagName: 'INPUT', isContentEditable: false } as unknown as EventTarget;
+
+  it('ignores a key that composes pinyin or kana, wherever focus is', () => {
+    expect(isComposingKey({ isComposing: true, keyCode: 13 })).toBe(true);
+    // Safari and Android keyboards send only the composition keyCode.
+    expect(isComposingKey({ isComposing: false, keyCode: 229 })).toBe(true);
+    expect(ignoresKey({ target: canvas, isComposing: true, keyCode: 32 })).toBe(true);
+    expect(ignoresKey({ target: canvas, isComposing: false, keyCode: 229 })).toBe(true);
+  });
+
+  it('lets a plain key on the scene through and still ignores a field', () => {
+    expect(isComposingKey({ isComposing: false, keyCode: 82 })).toBe(false);
+    expect(isComposingKey({})).toBe(false);
+    expect(ignoresKey({ target: canvas, isComposing: false, keyCode: 82 })).toBe(false);
+    expect(ignoresKey({ target: input, isComposing: false, keyCode: 82 })).toBe(true);
+    expect(ignoresKey({ target: null })).toBe(false);
+  });
+
+  it('reads a React key event through its native event (#1050)', () => {
+    expect(isComposingKey({ keyCode: 13, nativeEvent: { isComposing: true } })).toBe(true);
+    expect(isComposingKey({ isComposing: false, keyCode: 13 })).toBe(false);
   });
 });

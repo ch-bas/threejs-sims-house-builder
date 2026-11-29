@@ -1,5 +1,5 @@
 import { cutoutRect, isInsideBuilding, type FootprintBuilding, type FootprintRect } from './footprint';
-import { mountBand, pendantBulbY } from './mount-band';
+import { fitHungDecor, isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
 import { gardenGroundY } from './site';
 import { floorElevation, storeyHeight } from './storeys';
 import type { FloorLayout, InteriorWall, TerrainSpec, Vec2 } from './types';
@@ -19,9 +19,70 @@ const NIGHT_LIGHTS = {
   // Placed by `pendantBulbY` instead.
   'pendant-light': { bulb: 0, candela: 12, range: 8 },
   lamppost: { bulb: 0.93, candela: 32, range: 12 },
+  // Catalogue II (#1035): where builders-decor-ii.ts puts each bulb.
+  chandelier: { bulb: 0.3, candela: 16, range: 9 },
+  'wall-light': { bulb: 0.6, candela: 8, range: 6 },
+  'arc-floor-lamp': { bulb: 0.9, candela: 12, range: 8 },
+  // Catalogue II (#1034): the fire in the grate and in the stove's firebox.
+  fireplace: { bulb: 0.25, candela: 9, range: 6 },
+  'wood-stove': { bulb: 0.25, candela: 6, range: 5 },
 } as const satisfies Record<string, { bulb: number; candela: number; range: number }>;
 
 export type NightLitType = keyof typeof NIGHT_LIGHTS;
+
+/** The arc floor lamp's base and shade stand this far in from the ends of its box (at most), metres. */
+const ARC_LAMP_END_RADIUS = { base: 0.17, shade: 0.2 } as const;
+
+/** The arc lamp's dome shade: its radius, and its centre along the item's local x (#1035). */
+export function arcLampShade(item: { width: number; depth: number }): { radius: number; x: number } {
+  const radius = Math.min(item.depth / 2, ARC_LAMP_END_RADIUS.shade) - 0.005;
+  return { radius, x: item.width / 2 - radius };
+}
+
+/** The arc lamp's base: its radius, and its centre along the item's local x (#1035). */
+export function arcLampBase(item: { width: number; depth: number }): { radius: number; x: number } {
+  const radius = Math.min(item.depth / 2, ARC_LAMP_END_RADIUS.base);
+  return { radius, x: -item.width / 2 + radius };
+}
+
+/**
+ * Lamps whose bulb isn't over the middle of their box (#1035): how far along
+ * the item's local x it sits. Every other lamp's bulb is over its centre.
+ */
+const BULB_OFFSETS: Readonly<Record<string, (item: { width: number; depth: number }) => number>> = {
+  'arc-floor-lamp': (item) => arcLampShade(item).x,
+};
+
+/**
+ * Where a lamp's bulb is in plan: its position, moved along its turned local
+ * x by the type's offset. A mirrored item is drawn with its local x flipped
+ * (scale.x −1), so its offset is too.
+ */
+function bulbPlan(item: { type: string; width: number; depth: number; rotation?: number; mirrored?: boolean }, position: Vec2): Vec2 {
+  const local = Object.hasOwn(BULB_OFFSETS, item.type) ? BULB_OFFSETS[item.type]!(item) : 0;
+  if (local === 0) return position;
+  const offset = item.mirrored ? -local : local;
+  // Local +x in world space, as lib/npc-seats turns it.
+  const rotation = item.rotation ?? 0;
+  return { x: position.x + Math.cos(rotation) * offset, z: position.z - Math.sin(rotation) * offset };
+}
+
+/** Height of a wall-hung lamp's bulb: `bulb` up the piece as `fitHungDecor` hangs it on this storey (#1035). */
+function wallBulbY(item: FloorLayout['items'][number], storey: number, bulb: number): number {
+  const fitted = fitHungDecor(item, storey);
+  return fitted.mount + fitted.height * bulb;
+}
+
+/**
+ * Height of a ceiling-hung lamp's bulb above its storey's floor: the
+ * pendant's by its own rule, any other `spec.bulb` up the drop it hangs on
+ * this storey (#470, #1035), as their builders draw it.
+ */
+function ceilingBulbY(item: FloorLayout['items'][number], storey: number, bulb: number): number {
+  if (item.type === 'pendant-light') return pendantBulbY(item, storey);
+  const band = mountBand(item, storey);
+  return band.bottom + (band.top - band.bottom) * bulb;
+}
 
 export function isNightLit(type: string): type is NightLitType {
   return Object.prototype.hasOwnProperty.call(NIGHT_LIGHTS, type);
@@ -86,16 +147,18 @@ export function collectLampLights(
       const spec = NIGHT_LIGHTS[item.type];
       // The floor offset is added once, not scaled by the bulb factor, or
       // upper-floor glows sink 0.3 m per storey (#146).
-      const bulbY =
-        item.type === 'pendant-light'
-          ? pendantBulbY(item, storey)
+      const bulbY = isCeilingHung(item.type)
+        ? ceilingBulbY(item, storey, spec.bulb)
+        : isWallHung(item.type)
+          ? wallBulbY(item, storey, spec.bulb)
           : mountBand(item).bottom + item.height * spec.bulb;
       const standY = (building ? gardenGroundY(item, index, item.position, building) : null) ?? floorY;
+      const bulb = bulbPlan(item, item.position);
       return [
         {
-          x: item.position.x,
+          x: bulb.x,
           y: standY + bulbY,
-          z: item.position.z,
+          z: bulb.z,
           candela: spec.candela,
           range: spec.range,
           ...(building && !isInsideBuilding(building, item.position.x, item.position.z) ? { outdoors: true } : {}),

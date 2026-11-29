@@ -34,7 +34,7 @@ import {
   randomFreeCell,
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
-import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
+import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
 import { floorElevation } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
@@ -1591,7 +1591,7 @@ export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player
  */
 /** The bed a seat is on, null for any other seat: a bed seats one party (`lib/npc-bodies`). */
 function bedOf(seat: NpcSeat): string | null {
-  return seat.itemType === 'bed' ? seat.itemId : null;
+  return isBedType(seat.itemType) ? seat.itemId : null;
 }
 
 function stepAroundPlayer(npc: NpcState, nav: NpcNav, player: PlayerBody): void {

@@ -2,10 +2,13 @@ import { swingBlockerIds } from './door-clearance';
 import { floorKeepOut } from './floor-keep-out';
 import { formatArea, getDisplayUnit, type LengthUnit } from './format';
 import { footprintArea, hasCollisions } from './geometry';
+import { t, type MessageId } from './i18n';
+import { listPlain } from './message-lists';
 import { isNightLit } from './night-lights';
 import { storeyHeight } from './storeys';
 import { entrancePlanOutline } from './street';
 import { itemsInZone, zoneArea, zoneRings, type ZoneShape } from './zones';
+import type { FootprintBuilding } from './footprint';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone, Vec2 } from './types';
 
 /*
@@ -17,13 +20,26 @@ import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone, Vec2 } from './t
 
 export type RoomType = 'bathroom' | 'kitchen' | 'bedroom' | 'living' | 'dining' | 'study';
 
+/** Each type's name in the language shown, read when shown. */
 export const ROOM_TYPE_LABELS: Readonly<Record<RoomType, string>> = {
-  bathroom: 'Bathroom',
-  kitchen: 'Kitchen',
-  bedroom: 'Bedroom',
-  living: 'Living room',
-  dining: 'Dining room',
-  study: 'Study',
+  get bathroom() {
+    return t('game.roomBathroom');
+  },
+  get kitchen() {
+    return t('game.roomKitchen');
+  },
+  get bedroom() {
+    return t('game.roomBedroom');
+  },
+  get living() {
+    return t('game.roomLiving');
+  },
+  get dining() {
+    return t('game.roomDining');
+  },
+  get study() {
+    return t('game.roomStudy');
+  },
 };
 
 /**
@@ -32,11 +48,14 @@ export const ROOM_TYPE_LABELS: Readonly<Record<RoomType, string>> = {
  * and any one type out of each group.
  */
 const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly string[]> }> = [
-  { type: 'bathroom', needs: [['toilet'], ['bathroom-sink']] },
-  { type: 'kitchen', needs: [['fridge'], ['stove'], ['counter', 'kitchen-sink']] },
-  { type: 'bedroom', needs: [['bed']] },
-  { type: 'living', needs: [['sofa']] },
-  { type: 'dining', needs: [['dining-table']] },
+  // Catalogue II (#1033): the double vanity is a basin; the American fridge, oven tower, island and corner counter count as their kind.
+  { type: 'bathroom', needs: [['toilet'], ['bathroom-sink', 'double-vanity']] },
+  { type: 'kitchen', needs: [['fridge', 'american-fridge'], ['stove', 'oven-tower'], ['counter', 'kitchen-sink', 'kitchen-island', 'corner-counter']] },
+  { type: 'bedroom', needs: [['bed',
+    // Catalogue II (#1032)
+    'single-bed', 'bunk-bed', 'cot', 'day-bed']] },
+  { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
+  { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
   { type: 'study', needs: [['desk']] },
 ];
 
@@ -50,13 +69,20 @@ export function classifyRoom(items: readonly Pick<FurnitureItem, 'type'>[]): Roo
 export type RoomCheckKey = 'decor' | 'window' | 'lamp' | 'clear' | 'space';
 
 /** The checks a room is scored on, one star each, with what the player is told it wants ("For more stars: …"). */
-export const ROOM_CHECKS: ReadonlyArray<{ key: RoomCheckKey; label: string }> = [
-  { key: 'decor', label: 'more decor (a piece per 10 m²)' },
-  { key: 'window', label: 'a window on its walls' },
-  { key: 'lamp', label: 'a lamp for the night' },
-  { key: 'clear', label: 'no collisions' },
-  { key: 'space', label: 'furniture under 70% of the floor, clear of door swings' },
-];
+export const ROOM_CHECKS: ReadonlyArray<{ key: RoomCheckKey; label: string }> = (
+  [
+    ['decor', 'game.checkDecor'],
+    ['window', 'game.checkWindow'],
+    ['lamp', 'game.checkLamp'],
+    ['clear', 'game.checkClear'],
+    ['space', 'game.checkSpace'],
+  ] as const satisfies ReadonlyArray<readonly [RoomCheckKey, MessageId]>
+).map(([key, id]) => ({
+  key,
+  get label() {
+    return t(id);
+  },
+}));
 
 /** Floor per piece of decor the decor check asks for. */
 export const DECOR_AREA_PER_PIECE = 10;
@@ -64,10 +90,10 @@ export const DECOR_AREA_PER_PIECE = 10;
 /** Which part of the space check a room fails (#917): too much floor covered, furniture in a door's swing, or both. */
 export type SpaceShortfall = 'crowded' | 'swing' | 'both';
 
-const SPACE_LABELS: Readonly<Record<SpaceShortfall, string>> = {
-  crowded: 'furniture under 70% of the floor',
-  swing: 'furniture clear of door swings',
-  both: 'furniture under 70% of the floor, clear of door swings',
+const SPACE_LABELS: Readonly<Record<SpaceShortfall, MessageId>> = {
+  crowded: 'game.spaceCrowded',
+  swing: 'game.spaceSwing',
+  both: 'game.checkSpace',
 };
 
 /**
@@ -79,8 +105,8 @@ export function roomCheckLabel(
   unit: LengthUnit = getDisplayUnit(),
   space?: SpaceShortfall
 ): string {
-  if (check.key === 'space' && space) return SPACE_LABELS[space];
-  return check.key === 'decor' && unit === 'imperial' ? `more decor (a piece per ${formatArea(DECOR_AREA_PER_PIECE, unit)})` : check.label;
+  if (check.key === 'space' && space) return t(SPACE_LABELS[space]);
+  return check.key === 'decor' && unit === 'imperial' ? t('game.checkDecorArea', { area: formatArea(DECOR_AREA_PER_PIECE, unit) }) : check.label;
 }
 /** Most of a room's floor its furniture may cover and still score. */
 export const MAX_ROOM_COVERAGE = 0.7;
@@ -107,6 +133,8 @@ export interface ScoreZoneInput {
   collides(item: FurnitureItem): boolean;
   /** Ids of the storey's items standing in a door's swing (`swingBlockerIds`); worked out from `floorItems` when absent. */
   swingBlockers?: ReadonlySet<string>;
+  /** The footprint, for those: which side of an outer wall a barn door slides along (#1034). */
+  building?: FootprintBuilding;
 }
 
 /**
@@ -130,7 +158,7 @@ export function onZoneEdge(zone: ZoneShape, p: Vec2, reach: number): boolean {
 }
 
 /** The type and score of one zone. A zone the furniture doesn't make a room of isn't scored. */
-export function scoreZone({ zone, floorItems, area, collides, swingBlockers }: ScoreZoneInput): RoomScore {
+export function scoreZone({ zone, floorItems, area, collides, swingBlockers, building }: ScoreZoneInput): RoomScore {
   const inside = itemsInZone(zone, floorItems);
   const type = classifyRoom(inside);
   if (type === null) return { type, stars: 0, missing: [] };
@@ -138,7 +166,7 @@ export function scoreZone({ zone, floorItems, area, collides, swingBlockers }: S
   // A rug lies under the furniture: it takes no room to move. Nor is there
   // room to move where a door can't open for the furniture in its swing (#917).
   const crowded = !(area > 0 && footprintArea(inside.filter((item) => item.type !== 'rug')) < area * MAX_ROOM_COVERAGE);
-  const swing = inSwing(inside, swingBlockers ?? swingBlockerIds(floorItems));
+  const swing = inSwing(inside, swingBlockers ?? swingBlockerIds(floorItems, building));
   const met: Record<RoomCheckKey, boolean> = {
     decor: decor >= Math.max(1, Math.ceil(area / DECOR_AREA_PER_PIECE)),
     window: floorItems.some(
@@ -217,24 +245,28 @@ export function activeStoreyRoomScores(layout: RoomLayout, known: KnownCollision
 export function roomScoreLine(score: Pick<RoomScore, 'type' | 'stars'>): string | null {
   if (score.type === null) return null;
   const stars = Math.max(0, Math.min(ROOM_CHECKS.length, score.stars));
-  return `${ROOM_TYPE_LABELS[score.type]} · ${'★'.repeat(stars)}${'☆'.repeat(ROOM_CHECKS.length - stars)}`;
+  return t('game.roomScoreLine', { room: ROOM_TYPE_LABELS[score.type], stars: `${'★'.repeat(stars)}${'☆'.repeat(ROOM_CHECKS.length - stars)}` });
 }
 
 /** "For more stars: a lamp for the night, no collisions": what a room lacks, or null when it lacks nothing (#905). */
 export function moreStarsHint(missing: readonly RoomCheckKey[], unit: LengthUnit = getDisplayUnit(), space?: SpaceShortfall): string | null {
   const labels = ROOM_CHECKS.filter((check) => missing.includes(check.key)).map((check) => roomCheckLabel(check, unit, space));
-  return labels.length === 0 ? null : `For more stars: ${labels.join(', ')}`;
+  return labels.length === 0 ? null : t('game.moreStars', { checks: listPlain(labels) });
 }
 
-/** A storey's swing blockers (#917), kept while its items are unchanged: the plan asks on every repaint. */
-const swingCache = new WeakMap<readonly FurnitureItem[], ReadonlySet<string>>();
+/**
+ * A storey's swing blockers (#917), kept while its items and the footprint
+ * are unchanged: the plan asks on every repaint. The footprint says which
+ * side of an outer wall a barn door slides along (#1034).
+ */
+const swingCache = new WeakMap<readonly FurnitureItem[], { building: string; blockers: ReadonlySet<string> }>();
 
-function storeySwingBlockers(items: readonly FurnitureItem[]): ReadonlySet<string> {
-  let blockers = swingCache.get(items);
-  if (!blockers) {
-    blockers = swingBlockerIds(items);
-    swingCache.set(items, blockers);
-  }
+function storeySwingBlockers(items: readonly FurnitureItem[], building: FootprintBuilding): ReadonlySet<string> {
+  const key = JSON.stringify([building.width, building.height, building.cutout ?? null]);
+  const cached = swingCache.get(items);
+  if (cached?.building === key) return cached.blockers;
+  const blockers = swingBlockerIds(items, building);
+  swingCache.set(items, { building: key, blockers });
   return blockers;
 }
 
@@ -244,7 +276,7 @@ function storeyScores(layout: RoomLayout, floorIndex: number, known: KnownCollis
   if (!floor || zones.length === 0) return [];
   const recess = entrancePlanOutline(layout, floorIndex);
   const score = (collides: (item: FurnitureItem) => boolean): HouseRoomScore[] => {
-    const swingBlockers = storeySwingBlockers(floor.items);
+    const swingBlockers = storeySwingBlockers(floor.items, { width: layout.width, height: layout.height, cutout: layout.cutout });
     return zones.map((zone) => ({
       floorIndex,
       zone,

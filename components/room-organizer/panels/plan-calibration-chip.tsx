@@ -7,16 +7,18 @@ import { useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
+import { useT } from '../hooks/use-t';
 import { calibrateFloorPlan, calibrationProblem, floorPlanFitOf, type CalibrationProblem } from '../lib/floor-plan-fit';
 import { lengthUnitName, parseLength } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton, ChipNameField } from './chip-controls';
+import type { MessageId } from '../lib/i18n';
 
-const PROBLEMS: Record<CalibrationProblem, string> = {
-  length: 'Type the length between the two points in metres',
-  points: 'Those two points are on the same spot of the plan: pick two further apart',
-  scale: 'That length would scale the plan past what it can take (0.1 mm to 1 m a pixel): check the points and the length',
+const PROBLEMS: Record<CalibrationProblem, MessageId> = {
+  length: 'panelsBEdit.calProblemLength',
+  points: 'panelsBEdit.calProblemPoints',
+  scale: 'panelsBEdit.calProblemScale',
 };
 
 /**
@@ -33,6 +35,7 @@ export function PlanCalibrationChip(): JSX.Element | null {
   const refuse = useRefusal();
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const unit = useLengthUnit();
+  const t = useT();
   const hasImage = !!layout.floorPlanImage;
   const calibrated = !!layout.floorPlanTransform;
   const live = calibration !== null;
@@ -69,7 +72,7 @@ export function PlanCalibrationChip(): JSX.Element | null {
     const problem = calibrationProblem(a, b, metres, width, height, fit);
     const transform = problem ? null : calibrateFloorPlan(a, b, metres, width, height, fit);
     if (!transform) {
-      refuse(problem === 'length' && unit === 'imperial' ? `Type the length between the two points in feet and inches, as 12' 6"` : PROBLEMS[problem ?? 'points']);
+      refuse(t(problem === 'length' && unit === 'imperial' ? 'panelsBEdit.calProblemLengthImperial' : PROBLEMS[problem ?? 'points']));
       return;
     }
     history.commitNow();
@@ -78,8 +81,8 @@ export function PlanCalibrationChip(): JSX.Element | null {
   };
 
   const done = (
-    <ChipButton title="Finish calibrating the floor plan" onClick={endPlanCalibration}>
-      {calibration.phase === 'move' ? 'Done' : 'Cancel'}
+    <ChipButton title={t('panelsBEdit.calFinish')} onClick={endPlanCalibration}>
+      {calibration.phase === 'move' ? t('panelsBEdit.calDone') : t('panelsBEdit.cancel')}
     </ChipButton>
   );
 
@@ -89,17 +92,17 @@ export function PlanCalibrationChip(): JSX.Element | null {
         <Icon name="ruler" size={14} />
         {calibration.phase === 'points' && (
           <>
-            {`${touch ? 'Tap' : 'Click'} two points a known distance apart (${calibration.points.length + 1} of 2)`}
+            {t(touch ? 'panelsBEdit.calTapPoints' : 'panelsBEdit.calClickPoints', { n: calibration.points.length + 1 })}
             {done}
           </>
         )}
         {calibration.phase === 'distance' && (
           <>
-            Length between them, in {lengthUnitName(unit)}
+            {t('panelsBEdit.calLengthBetweenThem', { unit: lengthUnitName(unit) })}
             <ChipNameField
-              label={`Length between the points, in ${lengthUnitName(unit)}`}
+              label={t('panelsBEdit.calLengthField', { unit: lengthUnitName(unit) })}
               initialValue=""
-              submitLabel="Apply"
+              submitLabel={t('panelsBEdit.calApply')}
               maxLength={12}
               onSubmit={apply}
               onCancel={() => setCalibrationPhase('points')}
@@ -108,9 +111,9 @@ export function PlanCalibrationChip(): JSX.Element | null {
         )}
         {calibration.phase === 'move' && (
           <>
-            {`Drag the plan into place`}
-            <ChipButton title="Measure the scale again" onClick={() => setCalibrationPhase('points')}>
-              Measure again
+            {t('panelsBEdit.calDragPlan')}
+            <ChipButton title={t('panelsBEdit.calMeasureAgainHint')} onClick={() => setCalibrationPhase('points')}>
+              {t('panelsBEdit.calMeasureAgain')}
             </ChipButton>
             {done}
           </>

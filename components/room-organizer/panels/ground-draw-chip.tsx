@@ -6,10 +6,12 @@ import { setGroundDrawKind, useGroundDrawKind } from '../hooks/ground-draw';
 import { usePlanCalibration } from '../hooks/plan-calibration';
 import { useExploring } from '../hooks/use-exploring';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { GROUND_LABELS } from '../lib/grounds';
+import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton } from './chip-controls';
+import type { MessageId } from '../lib/i18n';
+import type { GroundKind } from '../lib/types';
 
 /**
  * The garden-surface tool's top-centre chip (#924): what a drag lays and how
@@ -19,6 +21,7 @@ import { ChipButton } from './chip-controls';
  * ground floor shows: the surfaces are on the ground floor's plan.
  */
 export function GroundDrawChip(): JSX.Element | null {
+  const t = useT();
   const { activeFloorIndex } = useRoomEditor();
   const view = useViewSettings('view2D', 'drawWallMode', 'drawZoneMode', 'measurementMode');
   const exploring = useExploring();
@@ -34,19 +37,27 @@ export function GroundDrawChip(): JSX.Element | null {
   useEffect(() => () => setGroundDrawKind(null), []);
 
   if (!kind || !view.view2D) return null;
-  const what = GROUND_LABELS[kind].toLowerCase();
+  const lay = t(LAY_MESSAGES[kind]);
   return (
     <div className="pc-top-chip" style={CHIP_SLOT} role="status">
       <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)' }}>
         <Icon name="floor" size={14} />
-        {touch ? `Drag outside the house to lay ${what}` : `Drag outside the house to lay ${what} · Esc to stop`}
-        <ChipButton title="Stop laying garden surfaces" onClick={() => setGroundDrawKind(null)}>
-          Done
+        {touch ? lay : `${lay} · ${t('wiring.escToStop')}`}
+        <ChipButton title={t('aCatalogue.stopLaying')} onClick={() => setGroundDrawKind(null)}>
+          {t('aCatalogue.done')}
         </ChipButton>
       </div>
     </div>
   );
 }
+
+/** What the chip says for each surface: one sentence each, so no language has to inflect the name. */
+const LAY_MESSAGES: Readonly<Record<GroundKind, MessageId>> = {
+  paving: 'wiring.layPaving',
+  gravel: 'wiring.layGravel',
+  deck: 'wiring.layDeck',
+  lawn: 'wiring.layLawn',
+};
 
 const CHIP_SLOT: React.CSSProperties = {
   position: 'absolute',

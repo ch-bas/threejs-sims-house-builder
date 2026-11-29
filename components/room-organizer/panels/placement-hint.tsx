@@ -1,7 +1,9 @@
 'use client';
 
 import { useMediaQuery } from '../hooks/use-media-query';
+import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { catalogueName } from '../lib/i18n/names';
 import { isRunItem } from '../lib/item-run';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { Icon } from '../plotcraft/icon';
@@ -33,12 +35,11 @@ const HINT_BUTTON_STYLE = {
 } as const;
 
 /** How to place the ghost: a fence, hedge or stepping stone also lays in runs (#915). */
-function ghostHint(ghost: CatalogItem, touch: boolean): string {
+function ghostHint(ghost: CatalogItem, touch: boolean, t: ReturnType<typeof useT>): string {
   const runs = isRunItem(ghost.type);
-  if (touch) return runs ? 'Tap to place · drag for a run' : `Tap to place the ${ghost.name}`;
-  return runs
-    ? `${ghost.name}: click to place · drag to lay a run · Shift for another · Esc cancel`
-    : `${ghost.name}: click to place · Shift+click for another · R rotate · Esc cancel`;
+  const item = catalogueName(ghost.type, ghost.name, ghost.openingStyle);
+  if (touch) return runs ? t('panelsBEdit.tapToPlaceRun') : t('panelsBEdit.tapToPlaceItem', { item });
+  return runs ? t('panelsBEdit.clickToPlaceRun', { item }) : t('panelsBEdit.clickToPlaceItem', { item });
 }
 
 /**
@@ -51,6 +52,7 @@ export function PlacementHint({ active, ghost = null, onCancel, onRunRoundLot }:
   // A phone stacks the floor and wall pills on the right down to ~120 px.
   const compact = useMediaQuery(COMPACT_OVERLAY_QUERY);
   const narrow = useMediaQuery(NARROW_HINT_QUERY);
+  const t = useT();
   // Narrow with the extra button: a tighter chip clears the camera buttons on the left.
   const tight = narrow && onRunRoundLot !== undefined;
   if (!active && !ghost) return null;
@@ -89,20 +91,20 @@ export function PlacementHint({ active, ghost = null, onCancel, onRunRoundLot }:
           <>
             {/* A portrait phone has room for only a short line beside "Fence the lot" (#915), and none for the icon. */}
             {!tight && <Icon name="target" size={14} />}
-            <span>{tight ? 'Drag for a run' : ghostHint(ghost, touch)}</span>
+            <span>{tight ? t('panelsBEdit.dragForRun') : ghostHint(ghost, touch, t)}</span>
             {onRunRoundLot && (
               <button type="button" className="pc-tile" onClick={onRunRoundLot} style={HINT_BUTTON_STYLE}>
-                {ghost.type === 'hedge' ? 'Hedge' : 'Fence'} the lot
+                {ghost.type === 'hedge' ? t('panelsBEdit.hedgeTheLot') : t('panelsBEdit.fenceTheLot')}
               </button>
             )}
             <button type="button" className="pc-tile" onClick={onCancel} style={HINT_BUTTON_STYLE}>
-              Cancel
+              {t('panelsBEdit.cancel')}
             </button>
           </>
         ) : (
           <>
             <Icon name="unlock" size={14} />
-            <span>← ↑ → ↓ move · R rotate · Enter confirm · Esc cancel</span>
+            <span>{t('panelsBEdit.keyboardPlacement')}</span>
           </>
         )}
       </div>

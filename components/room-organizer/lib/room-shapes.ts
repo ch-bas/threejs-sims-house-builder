@@ -11,6 +11,7 @@ export type RoomShapeId =
 
 export interface RoomShapeMeta {
   id: RoomShapeId;
+  /** English; shown through `roomShapeLabel(id)` (`lib/i18n/names.ts`, #1041). */
   label: string;
   /**
    * Tiny silhouette SVG path for the picker thumbnail, drawn inside a

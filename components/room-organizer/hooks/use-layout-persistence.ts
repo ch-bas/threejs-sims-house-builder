@@ -3,6 +3,7 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { AUTOSAVE_DEBOUNCE_MS, STORAGE_KEY } from '../lib/constants';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
+import { ENGLISH, t } from '../lib/i18n';
 import { INITIAL_LAYOUT } from '../lib/initial-layout';
 import {
   EDITOR_SETTLED_MS,
@@ -121,20 +122,23 @@ export interface UseLayoutPersistenceResult {
 }
 
 /** Said when a load replaced the saved house before it had opened (#936). */
-export const OPENING_HOUSE_KEPT =
-  'Your saved house was still opening, so a copy of it is kept in Manage → Saved Layouts → History.';
+export const OPENING_HOUSE_KEPT = ENGLISH.notices.openingHouseKept;
 /** Said when edits of the placeholder lot gave way to the saved house (#936). */
-export const EDITS_WHILE_OPENING = 'Your saved house finished opening, so changes made while it loaded weren’t kept.';
+export const EDITS_WHILE_OPENING = ENGLISH.notices.editsWhileOpening;
 
-const NO_ROOM_TO_KEEP_YOURS =
-  'No room to keep a copy of your own house first, so nothing was changed. Free space in Manage → Storage (Build your own opens your house), then open the link again.';
-
-const COPY_NOT_SAVED: Record<SaveFailureReason, string> = {
-  quota: 'Storage full: the copy couldn’t be saved, so nothing was changed. Free space in Manage → Storage, then open the link again.',
-  blocked: 'This browser blocks site storage, so a copy can’t be kept here. Nothing was changed.',
-  unknown: 'The copy couldn’t be saved, so nothing was changed. Try again in a moment.',
-  newer: 'A newer version of the editor saved your house, so this one didn’t replace it. Choose Save here anyway when asked (or under the save status), then keep the copy again.',
-};
+/** Why Keep a copy saved nothing, in the language shown. */
+function copyNotSaved(reason: SaveFailureReason): string {
+  switch (reason) {
+    case 'quota':
+      return t('notices.copyNotSavedQuota');
+    case 'blocked':
+      return t('notices.copyNotSavedBlocked');
+    case 'unknown':
+      return t('notices.copyNotSavedUnknown');
+    case 'newer':
+      return t('notices.copyNotSavedNewer');
+  }
+}
 
 /** Drops a share link from the address, so a reload opens the visitor's own house. */
 function clearShareHash(): void {
@@ -307,7 +311,7 @@ export function useLayoutPersistence({
   const keepStoredHouseAside = useCallback((): void => {
     const outcome = keepStoredLayout();
     if (outcome === 'kept') {
-      notify('Your saved house couldn’t be opened, so a copy was kept in Manage → Saved Layouts → History.', 'info');
+      notify(t('notices.savedHouseUnreadable'), 'info');
     }
     if (outcome === 'kept' || outcome === 'nothing') return;
     mainSaveHeldRef.current = true;
@@ -348,9 +352,9 @@ export function useLayoutPersistence({
           hydrationBaseRef.current = null;
           return;
         }
-        if (editedMeanwhile) notify(EDITS_WHILE_OPENING, 'info');
+        if (editedMeanwhile) notify(t('notices.editsWhileOpening'), 'info');
         if (planImagePending(resolved)) {
-          notify(`The house opened without its floor plan. ${planImageProblemText(planImageProblem(resolved.floorPlanImageRef))}`, 'error');
+          notify(t('notices.openedWithoutPlan', { reason: planImageProblemText(planImageProblem(resolved.floorPlanImageRef)) }), 'error');
         }
       });
       return true;
@@ -390,7 +394,7 @@ export function useLayoutPersistence({
 
     // The error screen dropped a tour's link after it crashed (#722).
     if (takeTourCrashNote()) {
-      notify('The shared house hit an error and couldn’t be shown, so your own house is open.', 'error');
+      notify(t('notices.sharedHouseCrashed'), 'error');
     }
 
     // A share link opens the shared house as a read-only tour (#722): the
@@ -403,7 +407,7 @@ export function useLayoutPersistence({
       if (!isShareHashWithinBudget(hash)) {
         clearShareHash();
         setTourPhase('none');
-        notify('This shared link is far larger than any house, so it was not opened. Your own house is unchanged.', 'error');
+        notify(t('notices.sharedLinkTooLarge'), 'error');
         hydrateFromLocalSave();
         return;
       }
@@ -425,7 +429,7 @@ export function useLayoutPersistence({
           // blocking alert, and open the local save (#607).
           clearShareHash();
           setTourPhase('none');
-          notify(`${shareFailureMessage(result.reason)} Your own house is unchanged.`, 'error');
+          notify(t('notices.shareFailedOwnUnchanged', { reason: shareFailureMessage(result.reason) }), 'error');
           hydrateFromLocalSave();
           return;
         }
@@ -439,7 +443,7 @@ export function useLayoutPersistence({
           console.warn('Failed to apply shared layout:', error);
           clearShareHash();
           setTourPhase('none');
-          notify(`${shareFailureMessage('unreadable')} Your own house is unchanged.`, 'error');
+          notify(t('notices.shareFailedOwnUnchanged', { reason: shareFailureMessage('unreadable') }), 'error');
           hydrateFromLocalSave();
         }
       });
@@ -459,7 +463,7 @@ export function useLayoutPersistence({
       if (!isTourSession() || !house) return;
       const saved = saveOverStoredHouse(house);
       if (!saved.ok) {
-        notifyRefused(saved.reason === 'yours' ? NO_ROOM_TO_KEEP_YOURS : COPY_NOT_SAVED[saved.reason], playCue);
+        notifyRefused(saved.reason === 'yours' ? t('notices.noRoomToKeepYours') : copyNotSaved(saved.reason), playCue);
         return;
       }
       // A restore point too, where it fits: History lists it beside the copy.
@@ -581,7 +585,7 @@ export function useLayoutPersistence({
         const raw = openingRawRef.current;
         openingRawRef.current = null;
         const outcome = raw === null ? 'nothing' : keepHouseAside(raw);
-        if (outcome === 'kept') notify(OPENING_HOUSE_KEPT, 'info');
+        if (outcome === 'kept') notify(t('notices.openingHouseKept'), 'info');
         else if (outcome !== 'nothing') {
           heldRawRef.current = raw;
           mainSaveHeldRef.current = true;

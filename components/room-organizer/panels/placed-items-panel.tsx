@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
+import { useLanguage, useT } from '../hooks/use-t';
+import { itemLabel } from '../lib/i18n/names';
 
 export interface PlacedItemsPanelProps {
   onRotate(id: string): void;
@@ -20,12 +22,21 @@ export function PlacedItemsPanel({
   const { selectedItemId, selectOnly } = useSelection();
   const items = activeFloor.items;
   const [query, setQuery] = useState('');
+  const t = useT();
+  const language = useLanguage();
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return items;
-    return items.filter((item) => item.name.toLowerCase().includes(normalized) || item.type.toLowerCase().includes(normalized));
-  }, [items, query]);
+    return items.filter(
+      (item) =>
+        item.name.toLowerCase().includes(normalized) ||
+        itemLabel(item).toLowerCase().includes(normalized) ||
+        item.type.toLowerCase().includes(normalized)
+    );
+    // itemLabel reads the language: a switch filters the shown names again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, query, language]);
 
   // A removal takes the focused row with it (or the popover it opened), so the
   // keyboard carries on from the row that took its place (#634, #638). Only if
@@ -56,13 +67,13 @@ export function PlacedItemsPanel({
   return (
     <Card ref={panelRef}>
       <CardHeader className="space-y-2">
-        <CardTitle tabIndex={-1}>Placed Items ({items.length})</CardTitle>
+        <CardTitle tabIndex={-1}>{t('panelsBEdit.placedItems', { count: items.length })}</CardTitle>
         {/* Keep the input visible while a query is set, or deleting items
             below the threshold would trap the panel in "no items match". */}
         {(items.length > 4 || query !== '') && (
           <Input
-            aria-label="Filter placed items"
-            placeholder="Filter items…"
+            aria-label={t('panelsBEdit.filterPlacedItems')}
+            placeholder={t('panelsBEdit.filterItemsPlaceholder')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="text-xs"
@@ -71,9 +82,9 @@ export function PlacedItemsPanel({
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No items yet</p>
+          <p className="text-sm text-muted-foreground">{t('panelsBEdit.noItemsYet')}</p>
         ) : filtered.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No items match this filter.</p>
+          <p className="text-xs text-muted-foreground">{t('panelsBEdit.noItemsMatch')}</p>
         ) : (
           <div
             className="space-y-2 max-h-64 overflow-y-auto"
@@ -105,22 +116,22 @@ export function PlacedItemsPanel({
                   className="text-sm flex items-center gap-2 text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span aria-hidden="true">{item.icon}</span>
-                  <span>{item.name}</span>
-                  {item.locked && <span role="img" aria-label="Locked">🔒</span>}
-                  {item.mirrored && <span role="img" aria-label="Mirrored">↔️</span>}
-                  {isColliding && <span role="img" aria-label="Collision" title="Collides or out of bounds">⚠️</span>}
+                  <span>{itemLabel(item)}</span>
+                  {item.locked && <span role="img" aria-label={t('panelsBEdit.locked')}>🔒</span>}
+                  {item.mirrored && <span role="img" aria-label={t('panelsBEdit.mirrored')}>↔️</span>}
+                  {isColliding && <span role="img" aria-label={t('panelsBEdit.collision')} title={t('panelsBEdit.collidesOrOut')}>⚠️</span>}
                 </button>
                 <div className="flex gap-1">
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={item.locked}
-                    title={item.locked ? 'Locked — unlock to rotate' : undefined}
+                    title={item.locked ? t('panelsBEdit.lockedToRotate') : undefined}
                     onClick={(event) => {
                       event.stopPropagation();
                       onRotate(item.id);
                     }}
-                    aria-label={`Rotate ${item.name}`}
+                    aria-label={t('panelsBEdit.rotateItem', { item: itemLabel(item) })}
                   >
                     ↻
                   </Button>
@@ -131,7 +142,7 @@ export function PlacedItemsPanel({
                       event.stopPropagation();
                       onRemove(item.id);
                     }}
-                    aria-label={`Remove ${item.name}`}
+                    aria-label={t('panelsBEdit.removeItem', { item: itemLabel(item) })}
                   >
                     ✕
                   </Button>

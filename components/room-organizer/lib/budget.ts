@@ -1,5 +1,6 @@
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET } from './constants';
-import { formatMoney } from './format';
+import { formatMoney, formatNumber, usesDecimalComma } from './format';
+import { t } from './i18n';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem, HardBudget, RoomLayout } from './types';
 
@@ -24,6 +25,11 @@ export const SELL_BACK_RATE = 0.8;
 
 /** Appended to a confirm that removes furniture while the hard budget is on. */
 export const HARD_BUDGET_SELL_BACK_NOTE = ` With the hard budget on, the furniture sells back at ${Math.round(SELL_BACK_RATE * 100)}%.`;
+
+/** `HARD_BUDGET_SELL_BACK_NOTE` in the language shown (#1040): what a confirm adds under the hard budget. */
+export function hardBudgetSellBackNote(): string {
+  return t('notices.sellBackNote', { rate: Math.round(SELL_BACK_RATE * 100) });
+}
 
 /** Cap on the stored write-off: far past any house the editor can hold. */
 export const MAX_WRITE_OFF = 1e9;
@@ -64,10 +70,18 @@ export function clampFunds(amount: number): number | null {
 /** What the funds field makes of typed text: the funds to set, with a note when they were clamped, or why not. */
 export type FundsEntry = { readonly funds: number; readonly note: string | null } | { readonly refusal: string };
 
+// German and Turkish group with a point (as the app shows funds, "25.000")
+// or a space, French with a narrow no-break space ("25 000", #1048), any
+// space matching `\s`, in whole groups of three; their comma is the decimal
+// mark, which a whole amount never has (#1042).
+const POINT_GROUPED = /^\d{1,3}(?:[.\s]\d{3})*$/;
+
 /**
  * Typed funds (#609): a plain whole amount, optionally after the currency
- * sign, grouped with commas or spaces ("8,000", "$8 000"). Anything else
- * ("1e20", "5k", "-300", "8000.5") is refused rather than guessed at, and an
+ * sign, grouped with commas or spaces ("8,000", "$8 000"); in German and
+ * Turkish with points or spaces ("8.000"), the way the app writes it there
+ * (#1042), and in French with a space ("8 000", #1048). Anything else ("1e20", "5k", "-300", "8000.5", and "8,5" or
+ * "8.000,5" in German and Turkish) is refused rather than guessed at, and an
  * amount outside MIN_FUNDS..MAX_FUNDS is clamped and says so. Null for an
  * empty field: nothing to set.
  */
@@ -75,10 +89,12 @@ export function readFunds(text: string): FundsEntry | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
   const plain = trimmed.startsWith(CURRENCY_SYMBOL) ? trimmed.slice(CURRENCY_SYMBOL.length).trim() : trimmed;
-  if (!/^\d[\d,\s]*$/.test(plain)) return { refusal: `Funds take a plain amount, like ${formatMoney(8000)}` };
-  const value = Number(plain.replace(/[,\s]/g, ''));
-  if (value > MAX_FUNDS) return { funds: MAX_FUNDS, note: `Funds go up to ${formatMoney(MAX_FUNDS)}` };
-  if (value < MIN_FUNDS) return { funds: MIN_FUNDS, note: `Funds start at ${formatMoney(MIN_FUNDS)}` };
+  const pointGroups = usesDecimalComma();
+  const readable = pointGroups ? /^\d+$/.test(plain) || POINT_GROUPED.test(plain) : /^\d[\d,\s]*$/.test(plain);
+  if (!readable) return { refusal: t('refusals.fundsPlainAmount', { amount: formatMoney(8000) }) };
+  const value = Number(plain.replace(pointGroups ? /[.\s]/g : /[,\s]/g, ''));
+  if (value > MAX_FUNDS) return { funds: MAX_FUNDS, note: t('refusals.fundsUpTo', { amount: formatMoney(MAX_FUNDS) }) };
+  if (value < MIN_FUNDS) return { funds: MIN_FUNDS, note: t('refusals.fundsStartAt', { amount: formatMoney(MIN_FUNDS) }) };
   return { funds: value, note: null };
 }
 
@@ -161,7 +177,9 @@ export function floorCloneRefusal(
 ): string | null {
   const price = floorClonePrice(items);
   const refusal = purchaseRefusal(layout, price);
-  return refusal === null ? null : `Cloning ${floorName} buys ${CURRENCY_SYMBOL}${price.toLocaleString()} of furniture. ${refusal}`;
+  return refusal === null
+    ? null
+    : t('refusals.floorCloneOverBudget', { floor: floorName, amount: `${CURRENCY_SYMBOL}${formatNumber(price)}`, reason: refusal });
 }
 
 /** What Demolish pays back for an item: whole currency units. */
@@ -232,7 +250,11 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
   if (price > 0 && price > left) {
     return {
       layout: null,
-      refusal: `Over budget: the ${label} costs ${CURRENCY_SYMBOL}${price.toLocaleString()}, and ${CURRENCY_SYMBOL}${Math.max(0, left).toLocaleString()} is left once this house sells back`,
+      refusal: t('refusals.templateOverBudget', {
+        template: label,
+        price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+        left: `${CURRENCY_SYMBOL}${formatNumber(Math.max(0, left))}`,
+      }),
       writtenOff: 0,
     };
   }
@@ -245,7 +267,7 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
  */
 export function budgetBlockedReason(price: number, remaining: number | null): string | null {
   if (remaining === null || price <= 0 || price <= remaining) return null;
-  return `Over budget: ${CURRENCY_SYMBOL}${Math.max(0, remaining).toLocaleString()} left`;
+  return t('refusals.overBudget', { left: `${CURRENCY_SYMBOL}${formatNumber(Math.max(0, remaining))}` });
 }
 
 /** A stored write-off the schema accepts. */

@@ -67,7 +67,7 @@ describe('printInPopup (#589)', () => {
   });
 
   it('opens the popup inside the click, before the code has loaded', () => {
-    printInPopup('the plan', () => new Promise(() => undefined));
+    printInPopup('plan', () => new Promise(() => undefined));
     expect(window.open).toHaveBeenCalledOnce();
     expect(popup.opener).toBeNull();
   });
@@ -75,13 +75,13 @@ describe('printInPopup (#589)', () => {
   it('says pop-ups are blocked and loads nothing when the popup is refused', () => {
     vi.mocked(window.open).mockReturnValue(null);
     const load = vi.fn(() => Promise.resolve(() => undefined));
-    printInPopup('the plan', load);
+    printInPopup('plan', load);
     expect(load).not.toHaveBeenCalled();
     expect(notices.map((notice) => notice.message)).toEqual([expect.stringMatching(/Pop-ups are blocked/) as unknown]);
   });
 
   it('closes the popup and blames the connection when the code fails to load', async () => {
-    printInPopup('the plan', () => Promise.reject(new Error('Loading chunk 24 failed.')));
+    printInPopup('plan', () => Promise.reject(new Error('Loading chunk 24 failed.')));
     await settle();
     expect(popup.closed).toBe(true);
     expect(notices.map((notice) => [notice.tone, notice.message])).toEqual([
@@ -90,7 +90,7 @@ describe('printInPopup (#589)', () => {
   });
 
   it('closes the popup and says the print failed when writing it throws', async () => {
-    printInPopup('the plan', () =>
+    printInPopup('plan', () =>
       Promise.resolve(() => {
         throw new Error('boom');
       })
@@ -105,7 +105,7 @@ describe('printInPopup (#589)', () => {
   it('prints the plan through the lazily loaded print document', async () => {
     const floor = makeFloor({ items: [makeItem()] });
     const layout = makeLayout({ floors: [floor] });
-    printInPopup('the plan', async () => {
+    printInPopup('plan', async () => {
       const { writePlanPrint } = await import('./print');
       return (printWindow) => writePlanPrint(printWindow, layout, floor, { paper: 'A3' });
     });
@@ -119,7 +119,7 @@ describe('printInPopup (#589)', () => {
   it('prints the blueprint through the lazily loaded blueprint module', async () => {
     const floor = makeFloor({ items: [makeItem()] });
     const layout = makeLayout({ name: 'Cosy', floors: [floor] });
-    printInPopup('the blueprint', async () => {
+    printInPopup('blueprint', async () => {
       const { writeBlueprint } = await import('../blueprint');
       return (printWindow) => writeBlueprint(printWindow, layout, floor);
     });

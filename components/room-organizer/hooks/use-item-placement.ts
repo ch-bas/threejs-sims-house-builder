@@ -1,14 +1,17 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET, GRID_SIZE_METERS } from '../lib/constants';
+import { formatNumber } from '../lib/format';
 import {
   snapToGrid as snapValueToGrid,
   snapToNeighbors,
   snapToWall as snapPositionToWall,
 } from '../lib/geometry';
 import { NO_WALLS, wallContact, wallLineKey, type WallContact } from '../lib/haptics';
+import { t } from '../lib/i18n';
 import { runPrice } from '../lib/item-run';
 import { isOpening, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
+import { doorTrackRefusal } from '../lib/opening-walls';
 import { ghostItem } from '../lib/placement-ghost';
 import type { LayoutActions } from './use-layout-state';
 import type { CatalogItem, FloorLayout, FootprintCutout, FurnitureItem, ViewSettings } from '../lib/types';
@@ -28,6 +31,8 @@ export interface UseItemPlacementParams {
    * `price` is over what's left. It is refused before the soft confirm.
    */
   refusePurchase?(price: number): boolean;
+  /** Say why an opening can't go where it was dropped (#1034, `doorTrackRefusal`); nothing is placed. */
+  refuseOpening?(message: string): void;
   actions: LayoutActions;
   view: Pick<ViewSettings, 'snapToGrid' | 'snapToWall' | 'snapToItems'>;
   /**
@@ -108,6 +113,7 @@ export function useItemPlacement({
   frontGap,
   cutout,
   refusePurchase,
+  refuseOpening,
   onPlacedAfterConfirm,
   onRunPlacedAfterConfirm,
 }: UseItemPlacementParams): UseItemPlacementResult {
@@ -244,6 +250,17 @@ export function useItemPlacement({
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
         });
+        // A barn or pocket door needs room along its wall, and nothing may stand in one's track (#1034).
+        const refusal = doorTrackRefusal(
+          { ...catalogItem, id: '', position: snapped.position, rotation: snapped.rotation } as FurnitureItem,
+          activeFloor.items,
+          { width: roomWidth, height: roomDepth, cutout, porch: gap.frontGap ?? null },
+          activeFloor.interiorWalls ?? []
+        );
+        if (refusal !== null) {
+          refuseOpening?.(refusal);
+          return '';
+        }
         const id = actions.addCatalogItem(catalogItem, snapped.position);
         // updateItem, not setRotation: catalog items are born locked (#11)
         // and the reducer refuses setRotation on locked items (#209).
@@ -285,7 +302,7 @@ export function useItemPlacement({
       if (rotation) actions.updateItem(id, { rotation });
       return id;
     },
-    [actions, activeFloor.interiorWalls, activeFloorY, roomWidth, roomDepth, gap]
+    [actions, activeFloor.items, activeFloor.interiorWalls, activeFloorY, roomWidth, roomDepth, gap, cutout, refuseOpening]
   );
 
   // The answer comes back after later renders: place with what is current then.
@@ -302,10 +319,11 @@ export function useItemPlacement({
       if (price > 0 && buildingCost + price > budget) {
         // Asked in the app (#649): nothing is added until the player agrees.
         void askConfirm({
-          title:
-            `This ${CURRENCY_SYMBOL}${price.toLocaleString()} purchase puts you over the ` +
-            `${CURRENCY_SYMBOL}${budget.toLocaleString()} budget. Place it anyway?`,
-          confirmLabel: 'Place it anyway',
+          title: t('notices.overBudgetPurchase', {
+            price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+            budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
+          }),
+          confirmLabel: t('notices.placeAnyway'),
         }).then((proceed) => {
           if (!proceed) return;
           const latest = latestRef.current;
@@ -338,10 +356,12 @@ export function useItemPlacement({
       if (refusePurchase?.(price)) return '';
       if (price > 0 && buildingCost + price > budget) {
         void askConfirm({
-          title:
-            `These ${items.length} pieces cost ${CURRENCY_SYMBOL}${price.toLocaleString()} and put you over the ` +
-            `${CURRENCY_SYMBOL}${budget.toLocaleString()} budget. Lay them anyway?`,
-          confirmLabel: 'Lay them anyway',
+          title: t('notices.overBudgetRun', {
+            count: items.length,
+            price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+            budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
+          }),
+          confirmLabel: t('notices.layAnyway'),
         }).then((proceed) => {
           if (!proceed) return;
           if (latestRef.current.refusePurchase?.(price)) return;

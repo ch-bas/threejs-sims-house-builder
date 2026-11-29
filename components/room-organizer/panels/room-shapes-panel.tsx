@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useLengthUnit } from '../contexts';
+import { useT } from '../hooks/use-t';
 import { formatMetres, lengthSliderStep } from '../lib/format';
+import { roomShapeLabel } from '../lib/i18n/names';
 import { ROOM_SHAPES, type RoomShapeId } from '../lib/room-shapes';
 import { Icon } from '../plotcraft/icon';
 import { DockFoldButton, useDockFold, type PanelFold } from './dock-fold';
@@ -28,6 +30,7 @@ export interface RoomShapesPanelProps {
  * (#724). Shows only when the walls build-tool is active.
  */
 export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelStamp, fold: panelFold }: RoomShapesPanelProps): JSX.Element {
+  const t = useT();
   const [shape, setShape] = useState<RoomShapeId>('rectangle');
   const [width, setWidth] = useState(4);
   const [depth, setDepth] = useState(3);
@@ -49,14 +52,14 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
     >
       {fold.docked ? (
         <div style={{ marginBottom: fold.open ? 6 : 0, paddingLeft: 2 }}>
-          <DockFoldButton label="Room Stamp" open={fold.open} onToggle={fold.toggle} />
+          <DockFoldButton label={t('panelsBHouse.roomStamp')} open={fold.open} onToggle={fold.toggle} />
         </div>
       ) : (
       <div
         className="pc-hud-header"
         style={{ fontSize: 11, marginBottom: 6, paddingLeft: 2 }}
       >
-        Room Stamp
+        {t('panelsBHouse.roomStamp')}
       </div>
       )}
       {fold.open && (
@@ -83,7 +86,7 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
               key={spec.id}
               type="button"
               onClick={() => setShape(spec.id)}
-              title={spec.label}
+              title={roomShapeLabel(spec.id)}
               aria-pressed={isActive}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{
@@ -122,8 +125,8 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
           gap: 4,
         }}
       >
-        <SizeRow label="W" name="Width" value={clampedW} min={1.5} max={Math.max(1.5, maxWidth - 0.5)} onChange={setWidth} />
-        <SizeRow label="D" name="Depth" value={clampedD} min={1.5} max={Math.max(1.5, maxDepth - 0.5)} onChange={setDepth} />
+        <SizeRow label={t('panelsBHouse.widthLetter')} name={t('panelsBHouse.width')} value={clampedW} min={1.5} max={Math.max(1.5, maxWidth - 0.5)} onChange={setWidth} />
+        <SizeRow label={t('panelsBHouse.depthLetter')} name={t('panelsBHouse.depth')} value={clampedD} min={1.5} max={Math.max(1.5, maxDepth - 0.5)} onChange={setDepth} />
 
         <button
           type="button"
@@ -146,7 +149,7 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
           }}
         >
           <Icon name="sparkle" size={14} />
-          {armed ? 'Cancel Stamp' : 'Stamp Room'}
+          {armed ? t('panelsBHouse.cancelStamp') : t('panelsBHouse.stampRoom')}
         </button>
       </div>
       </>

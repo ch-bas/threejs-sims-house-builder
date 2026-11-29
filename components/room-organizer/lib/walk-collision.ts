@@ -13,10 +13,11 @@
  * over the surfaces of `lib/walk-world`, climbing stairs as a ramp.
  */
 
+import { canopyOf } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
-import { isWallHung } from './mount-band';
+import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
-import { doorStyle, doorWalkSpan } from './opening-style';
+import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
 import { gardenGroundY, hasNeighbours } from './site';
 import { STAIRWELL_RAIL_HEIGHT, STAIRWELL_RAIL_INSET, stairwellRailSegments } from './stairwell-rail';
 import { floorElevation, interiorWallHeight, storeyHeight } from './storeys';
@@ -122,7 +123,8 @@ const RESOLVE_PASSES = 2;
  * Skipped: unplaced items, low-profile items (rugs), wall-plane items
  * (doors, windows, cameras — they live in the wall, and a door is a gap),
  * wall-hung decor (a painting or clock hangs on the wall above the walker's
- * path, #376).
+ * path, #376), except the solid hung pieces (`isSolidHung`, #1033) hanging
+ * lower than a head: those get a box over their mount band.
  * Outdoor items are kept but flagged so the resolver can ignore them while
  * the walker is inside the room.
  */
@@ -136,20 +138,36 @@ export function buildWalkColliders(
   const wallTop = baseY + interiorWallHeight({ height: options.storeyHeight ?? FLOOR_HEIGHT_METERS });
   for (const item of items) {
     if (!item.position) continue;
+    // Catalogue II (#1033): a wall cupboard, hood or boiler hanging lower than a head is bumped into.
+    if (isSolidHung(item.type)) {
+      const band = mountBand(item, options.storeyHeight ?? FLOOR_HEIGHT_METERS);
+      if (band.bottom < WALKER_HEIGHT && band.top > band.bottom) {
+        colliders.push(
+          boxCollider(item.position.x, item.position.z, item.width, item.depth, item.rotation ?? 0, false, baseY + band.bottom, baseY + band.top)
+        );
+      }
+      continue;
+    }
     if (isWallMounted(item.type) || isWallHung(item.type)) continue;
     if (item.height <= LOW_PROFILE_MAX_HEIGHT) continue;
     if (options.stairsAsRamps && item.type === 'stairs') continue;
     const bottom = options.groundUnder?.(item, item.position) ?? baseY;
+    // A parasol is walked under: only its base and pole are in the way (#1035),
+    // while its canopy clears the tallest walker; a parasol cut lower is in the way whole.
+    const shade = canopyOf(item);
+    const canopy = shade && shade.underside >= WALK_UNDER_CLEARANCE ? shade : null;
+    // A column stops at its storey's ceiling, as its mesh does (#1034): never a post upstairs.
+    const height = item.type === 'column' && options.storeyHeight !== undefined ? Math.min(item.height, options.storeyHeight) : item.height;
     colliders.push(
       boxCollider(
         item.position.x,
         item.position.z,
-        item.width,
-        item.depth,
+        canopy ? canopy.footprint : item.width,
+        canopy ? canopy.footprint : item.depth,
         item.rotation ?? 0,
         item.category === 'outdoor',
         bottom,
-        bottom + item.height
+        bottom + height
       )
     );
   }
@@ -284,10 +302,11 @@ function solidRuns(
 /**
  * The part of a door's cut a walker can pass, along a wall running (ux, uz):
  * the whole cut `[from, to]`, or on a sliding door only the slid-open span
- * (`doorWalkSpan`, #922) of it, which may be too narrow to pass at all.
+ * (`doorWalkSpan`, #922) of it, which may be too narrow to pass at all; a
+ * bi-fold's stack and a front door's side lights narrow it too (#1034).
  */
 function walkGap(item: FurnitureItem, from: number, to: number, itemAlong: number, ux: number, uz: number): [number, number] | null {
-  if (doorStyle(item) !== 'sliding') return [from, to];
+  if (!doorWalkNarrowed(item)) return [from, to];
   // The door's local +X in plan is (cos r, −sin r): which way it runs along the wall.
   const r = item.rotation ?? 0;
   const sign = Math.cos(r) * ux - Math.sin(r) * uz >= 0 ? 1 : -1;
@@ -391,6 +410,8 @@ function pushOut(
  */
 const STEP_OVER = LOW_PROFILE_MAX_HEIGHT;
 const WALKER_HEIGHT = 1.8;
+/** Headroom a canopy needs to be walked under: the tallest walker's body (lib/npc-bodies, 1.9 m). */
+const WALK_UNDER_CLEARANCE = 1.9;
 
 /** Whether a box's vertical span meets a walker whose feet are at `feetY`. */
 function blocksAt(box: WalkCollider, feetY: number): boolean {

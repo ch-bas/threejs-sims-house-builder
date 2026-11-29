@@ -1,6 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_ITEMS, MAX_LINE, pickBullets, shortLine, whatsNewFor, whatsNewFromFile } from '../scripts/whats-new.mjs';
+import {
+  MAX_ITEMS,
+  MAX_LINE,
+  changelogLanguage,
+  pickBullets,
+  pickIndices,
+  shortLine,
+  translatedWhatsNew,
+  translatedWhatsNewFor,
+  whatsNewFor,
+  whatsNewFromFile,
+} from '../scripts/whats-new.mjs';
 
 // The build-time lines of the "What's new" card (#931).
 
@@ -95,5 +106,77 @@ describe('shortLine', () => {
     const cut = shortLine(words);
     expect(cut.endsWith('…')).toBe(true);
     expect(cut.length).toBeLessThanOrEqual(MAX_LINE);
+  });
+});
+
+// The card in other languages (#1047): docs/changelog/<lang>.md.
+const GERMAN = `# Neuerungen
+
+## [1.3.0] - 2026-01-02
+
+### Added
+- Messen im Grundriss: Punkte rasten an Ecken ein ([#921](https://example.org/921))
+- Beim Erkunden schaltet \`E\` einen Fernseher ein
+
+## [1.2.0] - 2026-01-01
+
+### Added
+- Älter
+- Zu viel
+`;
+
+describe('translatedWhatsNewFor', () => {
+  it('shows the English picks in the translation, shortened the same way', () => {
+    expect(translatedWhatsNewFor(CHANGELOG, GERMAN, '1.3.1')).toEqual({
+      version: '1.3.0',
+      items: ['Messen im Grundriss: Punkte rasten an Ecken ein', 'Beim Erkunden schaltet E einen Fernseher ein'],
+    });
+  });
+
+  it('is null for a version not translated, or not bullet for bullet', () => {
+    expect(translatedWhatsNewFor(CHANGELOG, GERMAN.replace('## [1.3.0]', '## [1.2.9]'), '1.3.0')).toBeNull();
+    // 1.2.0 has one English bullet and two German ones: English it is.
+    expect(translatedWhatsNewFor(CHANGELOG, GERMAN, '1.2.0')).toBeNull();
+    expect(translatedWhatsNewFor(CHANGELOG, GERMAN, '1.1.0')).toBeNull();
+  });
+
+  it('picks by the English bold leads', () => {
+    const bullets = ['**Walkers:** sit', '**Walkers:** dance', '**Photo mode:** presets', 'Plain one'];
+    expect(pickIndices(bullets)).toEqual([0, 2, 3]);
+  });
+
+  it('names a language by its file, and a missing folder means English only', () => {
+    expect(changelogLanguage('de.md')).toBe('de');
+    expect(changelogLanguage('zh-Hans.md')).toBe('zh-Hans');
+    expect(changelogLanguage('README.md')).toBeNull();
+    expect(changelogLanguage('de.txt')).toBeNull();
+    const missing = () => {
+      throw new Error('ENOENT');
+    };
+    expect(translatedWhatsNew(() => CHANGELOG, missing, missing, '1.3.0')).toEqual({});
+    const files: Record<string, string> = { 'de.md': GERMAN, 'en.md': GERMAN, 'notes.txt': GERMAN, 'tr.md': '' };
+    expect(translatedWhatsNew(() => CHANGELOG, () => Object.keys(files), (name) => files[name] ?? '', '1.3.0')).toEqual({
+      de: translatedWhatsNewFor(CHANGELOG, GERMAN, '1.3.0'),
+    });
+  });
+
+  it('has every shipped translation bullet for bullet with the real changelog, for its versions', () => {
+    const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+    const folder = new URL('../docs/changelog/', import.meta.url);
+    const names = readdirSync(folder).filter((name) => changelogLanguage(name) !== null);
+    expect(names).toEqual(expect.arrayContaining(['de.md', 'tr.md']));
+    for (const name of names) {
+      const text = readFileSync(new URL(name, folder), 'utf8');
+      const versions = [...text.matchAll(/^## \[([^\]]+)\]/gm)].map((match) => match[1] ?? '');
+      expect(versions.length, name).toBeGreaterThan(0);
+      for (const version of versions) {
+        const card = translatedWhatsNewFor(changelog, text, version);
+        expect(card?.version, `${name} ${version}`).toBe(version);
+        for (const item of card?.items ?? []) {
+          expect(item.length).toBeLessThanOrEqual(MAX_LINE);
+          expect(item).not.toMatch(/[[\]`#*]/);
+        }
+      }
+    }
   });
 });

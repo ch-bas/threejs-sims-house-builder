@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
+import { t } from './i18n';
 import { LIBRARY_KEY_PREFIX, libraryHouseSlot } from './library';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
 import { isRecoveryKey } from './persistence';
@@ -50,16 +51,34 @@ export const STORAGE_TENANTS: readonly StorageTenant[] = [
   'other',
 ];
 
-export const TENANT_LABELS: Record<StorageTenant, string> = {
-  main: 'Open house',
-  library: 'Saved layouts',
-  restorePoints: 'Restore points',
-  keptVersions: 'Kept versions',
-  recovery: 'Recovery copies',
-  pasteboard: 'Received houses',
-  customSets: 'Custom sets',
-  settings: 'Settings',
-  other: 'Other sites on this address',
+export const TENANT_LABELS: Readonly<Record<StorageTenant, string>> = {
+  get main() {
+    return t('storage.tenantMain');
+  },
+  get library() {
+    return t('storage.tenantLibrary');
+  },
+  get restorePoints() {
+    return t('storage.tenantRestorePoints');
+  },
+  get keptVersions() {
+    return t('storage.tenantKeptVersions');
+  },
+  get recovery() {
+    return t('storage.tenantRecovery');
+  },
+  get pasteboard() {
+    return t('storage.tenantPasteboard');
+  },
+  get customSets() {
+    return t('storage.tenantCustomSets');
+  },
+  get settings() {
+    return t('storage.tenantSettings');
+  },
+  get other() {
+    return t('storage.tenantOther');
+  },
 };
 
 /**

@@ -11,6 +11,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { asLengthUnit, setDisplayUnit, type LengthUnit } from '../lib/format';
+import { itemLabel } from '../lib/i18n/names';
 import { safeGetItem, safeSetItem } from '../lib/safe-storage';
 import { withViewInvariants } from '../lib/view-options';
 import type { FurnitureItem, GameMode, ViewSettings } from '../lib/types';
@@ -178,7 +179,12 @@ export function catalogHighlightKey(query: string, items: readonly FurnitureItem
   if (!normalised) return '';
   const matches: string[] = [];
   for (const item of items) {
-    if (item.name.toLowerCase().includes(normalised) || item.type.toLowerCase().includes(normalised)) {
+    // The shown name matches too, in the language shown, like the catalogue's search.
+    if (
+      item.name.toLowerCase().includes(normalised) ||
+      item.type.toLowerCase().includes(normalised) ||
+      itemLabel(item).toLowerCase().includes(normalised)
+    ) {
       matches.push(item.id);
     }
   }

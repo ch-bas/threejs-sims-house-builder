@@ -1,4 +1,6 @@
 import { notify } from './editor-notices';
+import { formatNumber, localiseDecimal } from './format';
+import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
 import { planImagePending, resolvePlanImage } from './plan-image-ref';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
@@ -16,7 +18,7 @@ export function downloadLayoutAsJson(layout: RoomLayout): void {
   void resolvePlanImage(layout).then((house) => {
     write(house);
     if (planImagePending(house)) {
-      notify('The file was saved without its floor-plan image, which couldn’t be read from this browser’s storage. Reload and export again.', 'error');
+      notify(t('storage.exportWithoutPlanImage'), 'error');
     }
   });
 }
@@ -26,15 +28,13 @@ export async function readLayoutFromFile(file: File): Promise<RoomLayout> {
   // and parsed whole before the schema ever saw it (#332).
   if (file.size > MAX_LAYOUT_JSON_BYTES) {
     const limitMb = MAX_LAYOUT_JSON_BYTES / (1024 * 1024);
-    throw new Error(
-      `This file is ${(file.size / (1024 * 1024)).toFixed(1)} MB, far larger than any house layout (the limit is ${limitMb} MB), so it was not opened.`
-    );
+    throw new Error(t('storage.fileTooLarge', { size: localiseDecimal((file.size / (1024 * 1024)).toFixed(1)), limit: formatNumber(limitMb) }));
   }
   const text = await file.text();
   const parsed: unknown = JSON.parse(text);
   const layout = parseStoredLayout(parsed);
   if (!layout) {
-    throw new Error('Invalid layout file: structure does not match the expected schema.');
+    throw new Error(t('storage.fileNotLayout'));
   }
   return layout;
 }

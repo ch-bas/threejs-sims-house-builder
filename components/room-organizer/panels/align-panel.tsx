@@ -2,15 +2,17 @@
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useT } from '../hooks/use-t';
 import type { AlignEdge, DistributeAxis } from '../lib/alignment';
+import type { MessageId } from '../lib/i18n';
 
-const ALIGN_BUTTONS: ReadonlyArray<{ edge: AlignEdge; label: string }> = [
-  { edge: 'min-x', label: '◧ Left' },
-  { edge: 'center-x', label: '┃ Centre X' },
-  { edge: 'max-x', label: 'Right ◨' },
-  { edge: 'min-z', label: 'Top ▲' },
-  { edge: 'center-z', label: '━ Centre Z' },
-  { edge: 'max-z', label: 'Bottom ▼' },
+const ALIGN_BUTTONS: ReadonlyArray<{ edge: AlignEdge; label: MessageId }> = [
+  { edge: 'min-x', label: 'aTools.alignLeft' },
+  { edge: 'center-x', label: 'aTools.alignCentreX' },
+  { edge: 'max-x', label: 'aTools.alignRight' },
+  { edge: 'min-z', label: 'aTools.alignTop' },
+  { edge: 'center-z', label: 'aTools.alignCentreZ' },
+  { edge: 'max-z', label: 'aTools.alignBottom' },
 ];
 
 export interface AlignPanelProps {
@@ -20,11 +22,12 @@ export interface AlignPanelProps {
 }
 
 export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanelProps): JSX.Element {
+  const t = useT();
   const canDistribute = selectionCount >= 3;
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">📐 Align ({selectionCount} selected)</CardTitle>
+        <CardTitle className="text-base">{t('aTools.alignTitle', { count: selectionCount })}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-3 gap-1">
@@ -36,7 +39,7 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
               className="text-[10px] h-8"
               onClick={() => onAlign(button.edge)}
             >
-              {button.label}
+              {t(button.label)}
             </Button>
           ))}
         </div>
@@ -47,9 +50,9 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
             className="text-[10px] h-8"
             disabled={!canDistribute}
             onClick={() => onDistribute('x')}
-            title="Distribute centres evenly along X"
+            title={t('aTools.distributeXHint')}
           >
-            ↔ Distribute X
+            {t('aTools.distributeX')}
           </Button>
           <Button
             size="sm"
@@ -57,13 +60,13 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
             className="text-[10px] h-8"
             disabled={!canDistribute}
             onClick={() => onDistribute('z')}
-            title="Distribute centres evenly along Z"
+            title={t('aTools.distributeZHint')}
           >
-            ↕ Distribute Z
+            {t('aTools.distributeZ')}
           </Button>
         </div>
         {!canDistribute && (
-          <p className="text-[10px] text-muted-foreground">Select 3 or more items to distribute.</p>
+          <p className="text-[10px] text-muted-foreground">{t('aTools.distributeNeedsThree')}</p>
         )}
       </CardContent>
     </Card>

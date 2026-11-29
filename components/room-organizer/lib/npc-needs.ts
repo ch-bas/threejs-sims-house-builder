@@ -10,9 +10,10 @@
  */
 
 import { isInsideBuilding } from './footprint';
+import { t } from './i18n';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
 import { type NeedBias, isMealHour } from './npc-schedule';
-import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, tableInFront } from './npc-seats';
+import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
 import type { FurnitureItem } from './types';
 
 export type NeedKind = 'hunger' | 'energy' | 'fun' | 'hygiene';
@@ -60,6 +61,22 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   shower: 'hygiene',
   bathtub: 'hygiene',
   'bathroom-sink': 'hygiene',
+  // Catalogue II (#1031): seats to rest in, like the sofa.
+  loveseat: 'energy',
+  recliner: 'energy',
+  'chaise-longue': 'energy',
+  // Catalogue II (#1032)
+  'toy-box': 'fun',
+  'single-bed': 'energy',
+  'day-bed': 'energy',
+  // Catalogue II (#1033)
+  'american-fridge': 'hunger',
+  'oven-tower': 'hunger',
+  'freestanding-bath': 'hygiene',
+  'corner-shower': 'hygiene',
+  'double-vanity': 'hygiene',
+  // Catalogue II (#1035); the trampoline and the swing set are garden fun (lib/npc-garden).
+  'upright-piano': 'fun',
 };
 
 /** Between mealtimes, the chance that a walker takes what it got from the fridge to the table. */
@@ -143,10 +160,11 @@ export function findNeedSpots(items: readonly FurnitureItem[], seats: readonly N
   }
   for (const item of items) {
     const need = needOfType(item.type);
-    if (!item.position || need === null || item.type === 'bed' || item.type === 'sofa') continue;
+    // A seat's need is met sitting on it, never standing by it: only from its seat spots (#1032).
+    if (!item.position || need === null || isNpcSeatType(item.type)) continue;
     const range = Object.hasOwn(SCREEN_RANGE, item.type) ? SCREEN_RANGE[item.type]! : 0;
     if (range > 0) {
-      const watching = seats.filter((seat) => seat.itemType !== 'bed' && !seat.mealOnly && facesScreen(seat, item.position!, range));
+      const watching = seats.filter((seat) => !isBedType(seat.itemType) && !seat.mealOnly && facesScreen(seat, item.position!, range));
       for (const seat of watching) spots.push({ ...seatSpot(seat, need), key: `${item.id}>${seat.key}` });
       if (watching.length > 0) continue;
     }
@@ -288,10 +306,18 @@ export function unmetNeeds(spots: readonly NeedSpot[]): NeedKind[] {
 
 /** What a storey lacks, as the Household block in Statistics says it (#906). */
 export const NEED_LACK_LABELS: Readonly<Record<NeedKind, string>> = {
-  hunger: 'nowhere to eat',
-  energy: 'nowhere to rest',
-  fun: 'nothing to do',
-  hygiene: 'nowhere to wash',
+  get hunger() {
+    return t('game.lackEat');
+  },
+  get energy() {
+    return t('game.lackRest');
+  },
+  get fun() {
+    return t('game.lackFun');
+  },
+  get hygiene() {
+    return t('game.lackWash');
+  },
 };
 
 /** One storey's unmet needs. */
