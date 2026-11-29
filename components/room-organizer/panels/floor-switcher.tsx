@@ -15,6 +15,7 @@ import { formatMetres } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { buildingHeight, storeyHeight } from '../lib/storeys';
+import { isComposingKey } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
 import { DISABLED_TILE } from './wall-display-pill';
 
@@ -178,6 +179,7 @@ export function FloorSwitcher(): JSX.Element {
                     maxLength={MAX_NAME_LENGTH}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
+                      if (isComposingKey(event)) return;
                       if (event.key === 'Enter') {
                         actions.renameFloor(index, draft.trim() || floor.name);
                         setRenaming(null);

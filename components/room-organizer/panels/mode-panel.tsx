@@ -15,6 +15,7 @@ import { canVibrate, saveHapticsChoice } from '../lib/haptics';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { nextSoundSetting, soundTileLabel } from '../lib/view-options';
+import { isComposingKey } from '../lib/walk-input';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import { ViewOptionsMenu } from './view-options';
 import { DISABLED_TILE } from './wall-display-pill';
@@ -416,7 +417,7 @@ function FundsField({ disabled }: { disabled: boolean }): JSX.Element {
         onChange={(event) => edit(event.currentTarget.value)}
         onBlur={commit}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== 'Escape') return;
+          if ((event.key !== 'Enter' && event.key !== 'Escape') || isComposingKey(event)) return;
           event.preventDefault();
           event.stopPropagation();
           if (event.repeat) return;

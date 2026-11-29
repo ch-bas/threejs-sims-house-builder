@@ -16,6 +16,7 @@ import { itemLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
+import { isComposingKey } from '../lib/walk-input';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
 import type { MessageId } from '../lib/i18n';
@@ -393,7 +394,7 @@ function RotationInput({ value, disabled, title, onChange }: RotationInputProps)
         }}
         onBlur={() => setDraft(null)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') setDraft(null);
+          if (event.key === 'Enter' && !isComposingKey(event)) setDraft(null);
         }}
       />
     </div>

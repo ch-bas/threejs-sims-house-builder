@@ -346,7 +346,7 @@ function focusedRowItemId(target: EventTarget | null): string | null {
  * and Ctrl/Cmd+Y still reach the editor (#415).
  */
 function ownsKey(event: KeyboardEvent): boolean {
-  // An input method's composition (#1049) keeps every key, wherever focus is.
+  // An input method's composition (#1049, #1050) keeps every key, wherever focus is.
   if (isComposingKey(event)) return true;
   if (!isTypingTarget(event.target)) return false;
   if (!(event.target instanceof HTMLSelectElement)) return true;

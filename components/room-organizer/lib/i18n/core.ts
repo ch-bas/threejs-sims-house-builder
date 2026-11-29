@@ -1,6 +1,6 @@
 /**
  * Translation core (#1038). English ships with the app; German, Turkish and
- * French (#1048) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
+ * French (#1048), Chinese (#1049) and Japanese (#1050) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
  * `de/<ns>.ts` and `tr/<ns>.ts` beside each that must carry the same keys
  * (the type `Translation` and the missing-key test hold them to it).
  *
@@ -14,17 +14,25 @@
  * components re-render on a change through `hooks/use-t.ts`.
  */
 
-export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh';
-export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh'];
+export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh' | 'ja';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh', 'ja'];
 /** The language's own name, for the picker. */
-export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe', fr: 'Français', zh: '中文' };
+export const LANG_NAMES: Readonly<Record<Lang, string>> = {
+  en: 'English',
+  de: 'Deutsch',
+  tr: 'Türkçe',
+  fr: 'Français',
+  zh: '中文',
+  ja: '日本語',
+};
 
 /**
  * The `lang` attribute for a language. Chinese is Simplified (#1049): `zh-Hans`
  * makes the browser pick Simplified Chinese glyph forms and fonts for the
- * Han characters it shares with Japanese and Traditional Chinese.
+ * Han characters it shares with Japanese and Traditional Chinese. The others
+ * are their own code.
  */
-export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans' };
+export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans', ja: 'ja' };
 
 export function htmlLang(lang: Lang): string {
   return LANG_TAGS[lang];
@@ -76,6 +84,7 @@ const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Cat
   tr: () => import('./tr'),
   fr: () => import('./fr'),
   zh: () => import('./zh'),
+  ja: () => import('./ja'),
 };
 
 /**

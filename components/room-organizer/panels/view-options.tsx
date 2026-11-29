@@ -170,9 +170,10 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
           ) : (
             // The language (#1038) shares the second heading's row, so the
             // menu keeps its height; with more languages than fit beside the
-            // heading, the picker wraps to a row of its own (#1048).
+            // heading, the picker wraps to a row of its own (#1048), and wraps
+            // itself past four or five (#1050).
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 4 }}>
-              <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+              <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                 {t(group.title)}
               </div>
               <LanguagePicker />
@@ -268,14 +269,15 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
   imperial: { short: 'ft', name: 'settings.unitImperial', title: 'settings.unitImperialTitle' },
 };
 
-/** "EN", "DE", "TR", "FR", "中文": the picker's short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文' };
+/** "EN", "DE", "TR", "FR", "中文", "JA": the picker's short names; each says its full name in its own language. */
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA' };
 
 /**
  * The language (#1038), remembered on this browser, never in the house; a
  * share-link tour shows it at once and remembers it after (lib/language).
  * Small radios in the Snapping heading's row (or under it, when there are
- * more than fit beside it), each named in its own
+ * more than fit beside it, wrapping to a second line past four or five,
+ * #1048, #1050), each named in its own
  * language: one tab stop, the arrows move and choose (hooks/roving-keys).
  * A dictionary that can't load (offline) leaves the language as it was.
  */
