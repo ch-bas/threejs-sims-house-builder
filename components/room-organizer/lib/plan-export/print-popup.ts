@@ -8,21 +8,35 @@
 import { notify } from '../editor-notices';
 import { t } from '../i18n';
 
-/** Which sheet a popup prints (#1040). The English phrases are still taken from callers not yet moved. */
-export type PrintSheet = 'plan' | 'blueprint';
+/** Which sheet a print popup is for: each has its own whole-sentence messages (#1040, #1047). */
+export type PrintSheetKind = 'plan' | 'blueprint';
 
-function sheetOf(what: PrintSheet | 'the plan' | 'the blueprint'): PrintSheet {
-  return what === 'blueprint' || what === 'the blueprint' ? 'blueprint' : 'plan';
+/** The sheet's name in console messages, which stay English. */
+const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = { plan: 'the plan', blueprint: 'the blueprint' };
+
+/** Pop-ups are blocked: the notice for `kind`, in the current language. */
+function blockedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.popupBlockedPlan') : t('plan.popupBlockedBlueprint');
+}
+
+/** The fill threw. */
+function printFailedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.printFailedPlan') : t('plan.printFailedBlueprint');
+}
+
+/** The code that fills it didn't load. */
+function loadFailedMessage(kind: PrintSheetKind): string {
+  return kind === 'plan' ? t('plan.printLoadFailedPlan') : t('plan.printLoadFailedBlueprint');
 }
 
 /**
  * Open an empty popup for a print sheet, or say pop-ups are blocked and
- * return null. `what` names the sheet: 'plan' or 'blueprint'.
+ * return null. `kind` is the sheet: the plan or the blueprint.
  */
-export function openPrintPopup(what: PrintSheet | 'the plan' | 'the blueprint'): Window | null {
+export function openPrintPopup(kind: PrintSheetKind): Window | null {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    notify(t(sheetOf(what) === 'blueprint' ? 'plan.popupBlockedBlueprint' : 'plan.popupBlockedPlan'), 'error');
+    notify(blockedMessage(kind), 'error');
     return null;
   }
   // The popup only needs the opener's handle on it, not the reverse (#455).
@@ -64,22 +78,22 @@ export type PrintPopupFill = (printWindow: Window) => void | Promise<void>;
  * (a dropped connection, a redeploy) and a fill that throws each close the
  * popup and say which went wrong.
  */
-export function printInPopup(what: PrintSheet | 'the plan' | 'the blueprint', load: () => Promise<PrintPopupFill>): void {
-  const sheet = sheetOf(what);
-  const printWindow = openPrintPopup(sheet);
+export function printInPopup(kind: PrintSheetKind, load: () => Promise<PrintPopupFill>): void {
+  const printWindow = openPrintPopup(kind);
+  const what = CONSOLE_NAME[kind];
   if (!printWindow) return;
   void load().then(
     async (fill) => {
       try {
         await fill(printWindow);
       } catch (error) {
-        console.error(`Printing the ${sheet} failed`, error);
-        abandonPrintPopup(printWindow, t(sheet === 'blueprint' ? 'plan.printFailedBlueprint' : 'plan.printFailedPlan'));
+        console.error(`Printing ${what} failed`, error);
+        abandonPrintPopup(printWindow, printFailedMessage(kind));
       }
     },
     (error: unknown) => {
-      console.error(`Loading the code to print the ${sheet} failed`, error);
-      abandonPrintPopup(printWindow, t(sheet === 'blueprint' ? 'plan.printLoadFailedBlueprint' : 'plan.printLoadFailedPlan'));
+      console.error(`Loading the code to print ${what} failed`, error);
+      abandonPrintPopup(printWindow, loadFailedMessage(kind));
     }
   );
 }

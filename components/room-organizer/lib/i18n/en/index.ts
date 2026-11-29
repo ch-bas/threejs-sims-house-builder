@@ -10,6 +10,7 @@ import { aTools } from './a-tools';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
+import { exports } from './exports';
 import { format } from './format';
 import { game } from './game';
 import { keys } from './keys';
@@ -24,6 +25,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 
 export const EN = {
@@ -35,6 +37,7 @@ export const EN = {
   catalogue,
   common,
   editor,
+  exports,
   format,
   game,
   keys,
@@ -49,5 +52,6 @@ export const EN = {
   refusals,
   settings,
   storage,
+  whatsNew,
   wiring,
 } as const;

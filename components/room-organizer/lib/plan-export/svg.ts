@@ -15,9 +15,11 @@
 import { CURRENCY_SYMBOL } from '../constants';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
-import { formatArea, formatSize, getDisplayUnit, type LengthUnit } from '../format';
-import { GROUND_LABELS, GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
+import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
+import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
+import { t } from '../i18n';
+import { groundLabel, itemLabel } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
@@ -45,6 +47,7 @@ import {
   roomDimensions,
   scheduleSizeHeading,
   scheduleSizeText,
+  shownSchedule,
   splitPlanItems,
   stairArrow,
   stairCutHatch,
@@ -400,7 +403,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     // Annotations sit in the margin band around the content — the content
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
     // sheet — so no item can overprint them.
-    renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${fmt(layout.width)} m × ${fmt(layout.height)} m`, margin, totalW, theme),
+    renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(fmt(layout.width))} m × ${localiseDecimal(fmt(layout.height))} m`, margin, totalW, theme),
     renderNorthArrow(totalW - margin / 2, margin, theme),
     renderScaleBar(layout, margin, scale, totalH, theme, unit),
     sheet.schedule ? renderSchedule(sheet.schedule, margin, totalH, theme, unit) : '',
@@ -563,7 +566,7 @@ function renderGrounds(
     const cy = fmt(Number(py(ground.z)) + (ground.d * scale) / 2);
     return [
       `<rect class="ground" x="${px(ground.x)}" y="${py(ground.z)}" width="${fmt(ground.w * scale)}" height="${fmt(ground.d * scale)}" fill="${colors.fill}" stroke="${colors.edge}" stroke-width="1"/>`,
-      `<text x="${cx}" y="${cy}" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="${theme.label}">${escapeHtml(GROUND_LABELS[ground.kind])}</text>`,
+      `<text x="${cx}" y="${cy}" font-size="10" text-anchor="middle" dominant-baseline="middle" fill="${theme.label}">${escapeHtml(groundLabel(ground.kind))}</text>`,
     ].join('');
   });
   return [
@@ -740,7 +743,7 @@ function renderFurniture(
   // Tiny footprints (cameras, vases) can't carry a legible in-rect label.
   const label =
     Math.min(w, d) >= MIN_LABEL_EDGE_PX
-      ? `<text class="label" x="0" y="0" dy="0.35em" font-size="10" text-anchor="middle" fill="${theme.label}"${uprightText(degrees)}>${escapeHtml(item.name)}</text>`
+      ? `<text class="label" x="0" y="0" dy="0.35em" font-size="10" text-anchor="middle" fill="${theme.label}"${uprightText(degrees)}>${escapeHtml(itemLabel(item))}</text>`
       : '';
   // Stairs carry treads and a climb arrow instead of a name (#290).
   if (item.type === 'stairs') return `<g transform="${transform}">${rect}</g>${renderStairsSymbol(item, px, py, theme)}`;
@@ -1027,7 +1030,7 @@ function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme): string 
   const notchY = baseY - 7;
   return [
     `<g class="north-arrow" stroke="${theme.label}" stroke-width="1" stroke-linejoin="round">`,
-    `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">N</text>`,
+    `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">${escapeHtml(t('exports.north'))}</text>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx + 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.label}"/>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx - 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.background}"/>`,
     `</g>`,
@@ -1070,21 +1073,21 @@ function renderSchedule(rows: readonly ScheduleRow[], margin: number, planHeight
   const qtyX = left + 316;
   const headY = planHeight + SCHEDULE_HEAD_PX - 4;
   const rowY = (index: number): number => headY + SCHEDULE_ROW_PX * (index + 1);
-  const price = (value: number): string => `${CURRENCY_SYMBOL}${Math.round(value).toLocaleString('en-US')}`;
+  const price = (value: number): string => `${CURRENCY_SYMBOL}${formatAmount(value)}`;
   const cell = (x: number, y: number, value: string, anchor: 'start' | 'end', bold = false): string =>
     `<text x="${fmt(x)}" y="${fmt(y)}" text-anchor="${anchor}"${bold ? ' font-weight="bold"' : ''}>${escapeHtml(value)}</text>`;
   const rule = (y: number): string =>
     `<line x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(right)}" y2="${fmt(y)}" stroke="${theme.label}" stroke-width="0.75"/>`;
   const parts: string[] = [
     `<g class="schedule" font-size="10" fill="${theme.label}">`,
-    `<text x="${fmt(left)}" y="${fmt(planHeight + 24)}" font-size="12" font-weight="bold">Item schedule</text>`,
-    cell(left, headY, 'Item', 'start', true),
+    `<text x="${fmt(left)}" y="${fmt(planHeight + 24)}" font-size="12" font-weight="bold">${escapeHtml(t('exports.scheduleTitle'))}</text>`,
+    cell(left, headY, t('exports.scheduleItem'), 'start', true),
     cell(sizeX, headY, scheduleSizeHeading(unit), 'start', true),
-    cell(qtyX, headY, 'Qty', 'end', true),
-    cell(right, headY, 'Price', 'end', true),
+    cell(qtyX, headY, t('exports.scheduleQty'), 'end', true),
+    cell(right, headY, t('exports.schedulePrice'), 'end', true),
     rule(headY + 5),
   ];
-  rows.forEach((row, index) => {
+  shownSchedule(rows).forEach((row, index) => {
     const y = rowY(index);
     const name = row.name.length > SCHEDULE_NAME_CHARS ? `${row.name.slice(0, SCHEDULE_NAME_CHARS - 1)}…` : row.name;
     parts.push(
@@ -1101,7 +1104,7 @@ function renderSchedule(rows: readonly ScheduleRow[], margin: number, planHeight
   const total = rows.reduce((sum, row) => sum + row.totalPrice, 0);
   parts.push(
     rule(totalY - 11),
-    cell(left, totalY, 'Total', 'start', true),
+    cell(left, totalY, t('exports.scheduleTotal'), 'start', true),
     cell(qtyX, totalY, String(count), 'end', true),
     cell(right, totalY, price(total), 'end', true),
     `</g>`
