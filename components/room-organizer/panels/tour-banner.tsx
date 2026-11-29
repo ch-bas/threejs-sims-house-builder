@@ -1,5 +1,6 @@
 'use client';
 
+import { useT } from '../hooks/use-t';
 import { Icon } from '../plotcraft/icon';
 import type { KeyboardEvent } from 'react';
 
@@ -27,8 +28,9 @@ function swallowRepeat(event: KeyboardEvent<HTMLButtonElement>): void {
  * visitor can do in a bar at the bottom, in thumb reach on a phone.
  */
 export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCopy, onBuildOwn }: TourBannerProps): JSX.Element {
+  const t = useT();
   const ready = name !== null;
-  const shownName = ready ? name.trim() || 'Untitled Home' : 'Opening…';
+  const shownName = ready ? name.trim() || t('panelsBView.untitledHome') : t('panelsBView.opening');
   return (
     <>
       <div className="pc-tour-name" style={{ position: 'absolute', top: 16, left: 16, zIndex: 30 }}>
@@ -56,7 +58,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
           </span>
           <span style={{ minWidth: 0 }}>
             <span className="pc-hud-header" style={{ display: 'block', fontSize: 9, opacity: 0.85 }}>
-              Shared house · look around
+              {t('panelsBView.sharedLookAround')}
             </span>
             <span
               style={{
@@ -81,7 +83,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
       <div
         className="pc-tour-bar"
         role="group"
-        aria-label="Shared house"
+        aria-label={t('panelsBView.sharedHouse')}
       >
         <div className="pc-glass pc-glass--dark pc-tour-bar__box" data-scene-occluder="">
           {/* The name's place on a phone, where the top belongs to the pills. */}
@@ -93,27 +95,27 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
             className={`pc-tile pc-tour-button pc-tour-plan${plan ? ' pc-tile--active' : ''}`}
             onKeyDown={swallowRepeat}
             aria-pressed={plan}
-            aria-label="2D plan"
+            aria-label={t('panelsBView.plan2DAria')}
             disabled={!ready}
             onClick={onTogglePlan}
           >
-            2D
+            {t('panelsBView.plan2D')}
           </button>
           <button type="button" className="pc-tile pc-tour-button" onKeyDown={swallowRepeat} disabled={!ready} onClick={onWalk}>
-            Walk through
+            {t('panelsBView.walkThrough')}
           </button>
           <button
             type="button"
             className="pc-tile pc-tile--active pc-tour-button"
             onKeyDown={swallowRepeat}
             disabled={!ready}
-            title="Make this house yours: it saves in this browser, and yours is kept in History"
+            title={t('panelsBView.keepCopyTitle')}
             onClick={onKeepCopy}
           >
-            Keep a copy
+            {t('panelsBView.keepCopy')}
           </button>
-          <button type="button" className="pc-tile pc-tour-button" onKeyDown={swallowRepeat} title="Leave this house for your own" onClick={onBuildOwn}>
-            Build your own
+          <button type="button" className="pc-tile pc-tour-button" onKeyDown={swallowRepeat} title={t('panelsBView.buildOwnTitle')} onClick={onBuildOwn}>
+            {t('panelsBView.buildOwn')}
           </button>
         </div>
       </div>

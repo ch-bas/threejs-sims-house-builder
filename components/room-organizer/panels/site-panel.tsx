@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { type MessageId, useT } from '../hooks/use-t';
 import { lengthUnitSymbol } from '../lib/format';
 import { MAX_TERRAIN_Y, MIN_TERRAIN_Y, NEIGHBOUR_FLAGS } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
@@ -18,11 +19,11 @@ import {
 import { RoomDimensionInput } from './room-settings-panel';
 import type { NeighbourFlag } from '../lib/types';
 
-const NEIGHBOUR_LABELS: Record<NeighbourFlag, string> = {
-  west: 'West',
-  east: 'East',
-  street: 'Street',
-  across: 'Across the road',
+const NEIGHBOUR_LABELS: Record<NeighbourFlag, MessageId> = {
+  west: 'panelsBBuild.neighbourWest',
+  east: 'panelsBBuild.neighbourEast',
+  street: 'panelsBBuild.neighbourStreet',
+  across: 'panelsBBuild.neighbourAcross',
 };
 
 /**
@@ -33,6 +34,7 @@ const NEIGHBOUR_LABELS: Record<NeighbourFlag, string> = {
 export function SitePanel(): JSX.Element {
   const { layout, actions } = useRoomEditor();
   const unit = useLengthUnit();
+  const t = useT();
   const view = useViewSettings('view2D');
   const slopeLabelId = useId();
   const entranceLabelId = useId();
@@ -67,7 +69,7 @@ export function SitePanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">⛰️ Site</CardTitle>
+        <CardTitle className="text-base">{t('panelsBBuild.siteTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* None of this is drawn on the plan: say so instead of letting the
@@ -75,11 +77,11 @@ export function SitePanel(): JSX.Element {
             result on the way back (#289). */}
         {view.view2D && (
           <p className="text-[10px] text-muted-foreground" role="note">
-            Shown in the 3D view only.
+            {t('panelsBBuild.shown3DOnly')}
           </p>
         )}
         <div className="flex items-center justify-between gap-2">
-          <Label id={slopeLabelId} className="text-xs">Sloped site</Label>
+          <Label id={slopeLabelId} className="text-xs">{t('panelsBBuild.slopedSite')}</Label>
           <Button
             variant={terrain ? 'default' : 'outline'}
             size="sm"
@@ -89,14 +91,14 @@ export function SitePanel(): JSX.Element {
             aria-labelledby={slopeLabelId}
             onClick={() => (terrain ? actions.setTerrain(null) : startSlope())}
           >
-            {terrain ? 'On' : 'Off'}
+            {terrain ? t('panelsBBuild.on') : t('panelsBBuild.off')}
           </Button>
         </div>
         {terrain && (
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label htmlFor={frontId} className="text-xs">
-                Street level ({lengthUnitSymbol(unit)})
+                {t('panelsBBuild.streetLevel', { unit: lengthUnitSymbol(unit) })}
               </Label>
               <RoomDimensionInput
                 id={frontId}
@@ -109,7 +111,7 @@ export function SitePanel(): JSX.Element {
             </div>
             <div>
               <Label htmlFor={backId} className="text-xs">
-                Garden level ({lengthUnitSymbol(unit)})
+                {t('panelsBBuild.gardenLevel', { unit: lengthUnitSymbol(unit) })}
               </Label>
               <RoomDimensionInput
                 id={backId}
@@ -123,8 +125,8 @@ export function SitePanel(): JSX.Element {
           </div>
         )}
         <div>
-          <Label className="text-xs">Neighbours</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label="Neighbours">
+          <Label className="text-xs">{t('panelsBBuild.neighbours')}</Label>
+          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label={t('panelsBBuild.neighbours')}>
             {NEIGHBOUR_FLAGS.map((flag) => {
               const present = layout.neighbours?.[flag] === true;
               return (
@@ -136,7 +138,7 @@ export function SitePanel(): JSX.Element {
                   aria-pressed={present}
                   onClick={() => actions.setNeighbour(flag, !present)}
                 >
-                  {NEIGHBOUR_LABELS[flag]}
+                  {t(NEIGHBOUR_LABELS[flag])}
                 </Button>
               );
             })}
@@ -147,15 +149,15 @@ export function SitePanel(): JSX.Element {
               size="sm"
               className="mt-2 w-full text-xs"
               onClick={() => actions.shuffleStreet()}
-              title="Re-roll the houses along the street"
+              title={t('panelsBBuild.shuffleStreetTitle')}
             >
-              🎲 Shuffle street
+              {t('panelsBBuild.shuffleStreet')}
             </Button>
           )}
         </div>
         <div>
-          <Label className="text-xs">Frontage</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label="Frontage">
+          <Label className="text-xs">{t('panelsBBuild.frontage')}</Label>
+          <div className="mt-1 grid grid-cols-2 gap-2" role="group" aria-label={t('panelsBBuild.frontage')}>
             {(['garden', 'pavement'] as const).map((frontage) => {
               const active = (layout.frontage ?? 'garden') === frontage;
               return (
@@ -167,14 +169,14 @@ export function SitePanel(): JSX.Element {
                   aria-pressed={active}
                   onClick={() => actions.setFrontage(frontage)}
                 >
-                  {frontage === 'garden' ? 'Front garden' : 'Pavement'}
+                  {frontage === 'garden' ? t('panelsBBuild.frontGarden') : t('panelsBBuild.pavement')}
                 </Button>
               );
             })}
           </div>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Label id={entranceLabelId} className="text-xs">Recessed entrance</Label>
+          <Label id={entranceLabelId} className="text-xs">{t('panelsBBuild.recessedEntrance')}</Label>
           <Button
             variant={entrance ? 'default' : 'outline'}
             size="sm"
@@ -184,14 +186,14 @@ export function SitePanel(): JSX.Element {
             aria-labelledby={entranceLabelId}
             onClick={() => actions.setEntrance(entrance ? null : DEFAULT_ENTRANCE)}
           >
-            {entrance ? 'On' : 'Off'}
+            {entrance ? t('panelsBBuild.on') : t('panelsBBuild.off')}
           </Button>
         </div>
         {entrance && (
           <div className="grid grid-cols-3 gap-2">
             <div>
               <Label htmlFor={entranceWidthId} className="text-[10px]">
-                Width ({lengthUnitSymbol(unit)})
+                {t('panelsBBuild.widthIn', { unit: lengthUnitSymbol(unit) })}
               </Label>
               <RoomDimensionInput
                 id={entranceWidthId}
@@ -204,7 +206,7 @@ export function SitePanel(): JSX.Element {
             </div>
             <div>
               <Label htmlFor={entranceDepthId} className="text-[10px]">
-                Depth ({lengthUnitSymbol(unit)})
+                {t('panelsBBuild.depthIn', { unit: lengthUnitSymbol(unit) })}
               </Label>
               <RoomDimensionInput
                 id={entranceDepthId}
@@ -217,7 +219,7 @@ export function SitePanel(): JSX.Element {
             </div>
             <div>
               <Label htmlFor={entranceOffsetId} className="text-[10px]">
-                Offset ({lengthUnitSymbol(unit)})
+                {t('panelsBBuild.offsetIn', { unit: lengthUnitSymbol(unit) })}
               </Label>
               <RoomDimensionInput
                 id={entranceOffsetId}
@@ -236,11 +238,9 @@ export function SitePanel(): JSX.Element {
           </p>
         )}
         <p className="text-[10px] text-muted-foreground">
-          {pavement ? 'The pavement runs right up to the front wall. ' : ''}
-          {entrance ? 'The porch opens onto the storey at street level; its door sits on the wall across the back. ' : ''}
-          Heights are relative to the ground floor; the street runs along the north side. West and East are
-          terrace houses sharing your party walls, built to your eaves; Street continues the row beyond them
-          and Across the road adds a facing row, each house its own.
+          {pavement ? `${t('panelsBBuild.pavementNote')} ` : ''}
+          {entrance ? `${t('panelsBBuild.porchNote')} ` : ''}
+          {t('panelsBBuild.siteNote')}
         </p>
       </CardContent>
     </Card>

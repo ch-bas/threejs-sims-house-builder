@@ -5,6 +5,7 @@ import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useExploring } from '../hooks/use-exploring';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRoomTransfer } from '../hooks/use-room-transfer';
+import { type MessageId, useT } from '../hooks/use-t';
 import { formatMetres } from '../lib/format';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { EDIT_KEYS } from '../lib/keymap';
@@ -23,11 +24,11 @@ function zonePoint(zone: RoomZone): Vec2 {
   return { x: spot.x + spot.w / 2, z: spot.z + spot.d / 2 };
 }
 
-const ARROWS: ReadonlyArray<{ glyph: string; label: string; dx: number; dz: number }> = [
-  { glyph: '←', label: 'west', dx: -1, dz: 0 },
-  { glyph: '→', label: 'east', dx: 1, dz: 0 },
-  { glyph: '↑', label: 'north', dx: 0, dz: -1 },
-  { glyph: '↓', label: 'south', dx: 0, dz: 1 },
+const ARROWS: ReadonlyArray<{ glyph: string; key: string; title: MessageId; label: MessageId; dx: number; dz: number }> = [
+  { glyph: '←', key: 'west', title: 'panelsBBuild.moveWestTitle', label: 'panelsBBuild.moveWest', dx: -1, dz: 0 },
+  { glyph: '→', key: 'east', title: 'panelsBBuild.moveEastTitle', label: 'panelsBBuild.moveEast', dx: 1, dz: 0 },
+  { glyph: '↑', key: 'north', title: 'panelsBBuild.moveNorthTitle', label: 'panelsBBuild.moveNorth', dx: 0, dz: -1 },
+  { glyph: '↓', key: 'south', title: 'panelsBBuild.moveSouthTitle', label: 'panelsBBuild.moveSouth', dx: 0, dz: 1 },
 ];
 
 /**
@@ -49,6 +50,7 @@ export function RoomTransferRow({
   const { copiedRoom: clipboard, transferRoom, pasteRoom, copyRoom, refuse } = useRoomTransfer();
   const exploring = useExploring();
   const unit = useLengthUnit();
+  const t = useT();
   const [roomZoneId, setRoomZoneId] = useState<string | null>(null);
   const fine = useRef(false);
   // On a phone the row keeps to one line under the tool's: glyphs, no count.
@@ -77,8 +79,8 @@ export function RoomTransferRow({
   const paste = (): void => follow(pasteRoom());
 
   const pasteButton = clipboard ? (
-    <ChipButton title="Paste the copied room here, where it was or beside it" onClick={paste}>
-      Paste room
+    <ChipButton title={t('panelsBBuild.pasteRoomTitle')} onClick={paste}>
+      {t('panelsBBuild.pasteRoom')}
     </ChipButton>
   ) : null;
 
@@ -88,7 +90,7 @@ export function RoomTransferRow({
     return (
       <span style={ROW} onKeyDownCapture={holdBack}>
         <ChipButton
-          title="Select the room this zone names, with its furniture and walls"
+          title={t('panelsBBuild.selectRoomTitle')}
           onClick={() => {
             const picked = roomArrangement(layout, activeFloorIndex, zonePoint(zone));
             if ('refusal' in picked) {
@@ -96,13 +98,13 @@ export function RoomTransferRow({
               return;
             }
             if (!picked.zones.some((entry) => entry.id === zone.id)) {
-              refuse(`${zone.name} reaches past its room: select a zone that fits one room.`);
+              refuse(t('panelsBBuild.zonePastRoom', { zone: zone.name }));
               return;
             }
             setRoomZoneId(zone.id);
           }}
         >
-          Select room
+          {t('panelsBBuild.selectRoom')}
         </ChipButton>
         {pasteButton}
       </span>
@@ -113,8 +115,8 @@ export function RoomTransferRow({
     return (
       <span style={ROW} onKeyDownCapture={holdBack}>
         {room.refusal}
-        <ChipButton title="Let go of the room" onClick={() => setRoomZoneId(null)}>
-          Done
+        <ChipButton title={t('panelsBBuild.letGoTitle')} onClick={() => setRoomZoneId(null)}>
+          {t('panelsBBuild.done')}
         </ChipButton>
       </span>
     );
@@ -124,18 +126,18 @@ export function RoomTransferRow({
   const count = room.items.length;
   const walls = room.walls.length;
   return (
-    <span style={ROW} role="group" aria-label={`Room ${zone.name}`} onKeyDownCapture={holdBack}>
+    <span style={ROW} role="group" aria-label={t('panelsBBuild.roomGroup', { zone: zone.name })} onKeyDownCapture={holdBack}>
       {!compact && (
         <span>
-          {count} {count === 1 ? 'item' : 'items'} · {walls} {walls === 1 ? 'wall' : 'walls'}
+          {t('panelsBBuild.roomCounts', { items: count, walls })}
         </span>
       )}
       <span style={ARROW_GROUP} onClickCapture={(event) => (fine.current = event.shiftKey)}>
         {ARROWS.map((arrow) => (
           <ChipButton
-            key={arrow.label}
-            title={`Move the room ${formatMetres(STEP, undefined, unit)} ${arrow.label} (Shift: ${formatMetres(FINE_STEP, undefined, unit)})`}
-            ariaLabel={`Move the room ${arrow.label}`}
+            key={arrow.key}
+            title={t(arrow.title, { step: formatMetres(STEP, undefined, unit), fine: formatMetres(FINE_STEP, undefined, unit) })}
+            ariaLabel={t(arrow.label)}
             onClick={() => {
               const step = fine.current ? FINE_STEP : STEP;
               run({ kind: 'move', at, dx: arrow.dx * step, dz: arrow.dz * step });
@@ -146,28 +148,28 @@ export function RoomTransferRow({
         ))}
       </span>
       <ChipButton
-        title="Mirror the room west to east, in place"
-        {...(compact ? { ariaLabel: 'Mirror the room west to east' } : {})}
+        title={t('panelsBBuild.mirrorXTitle')}
+        {...(compact ? { ariaLabel: t('panelsBBuild.mirrorX') } : {})}
         onClick={() => run({ kind: 'mirror', at, axis: 'x' })}
       >
-        {compact ? '⇆' : 'Mirror ⇆'}
+        {compact ? '⇆' : t('panelsBBuild.mirrorXButton')}
       </ChipButton>
       <ChipButton
-        title="Mirror the room north to south, in place"
-        {...(compact ? { ariaLabel: 'Mirror the room north to south' } : {})}
+        title={t('panelsBBuild.mirrorZTitle')}
+        {...(compact ? { ariaLabel: t('panelsBBuild.mirrorZ') } : {})}
         onClick={() => run({ kind: 'mirror', at, axis: 'z' })}
       >
-        {compact ? '⇅' : 'Mirror ⇅'}
+        {compact ? '⇅' : t('panelsBBuild.mirrorZButton')}
       </ChipButton>
       <ChipButton
-        title="Copy the room with its walls, to paste here or on another storey"
+        title={t('panelsBBuild.copyRoomTitle')}
         onClick={() => copyRoom(room, zone.name)}
       >
-        Copy
+        {t('panelsBBuild.copy')}
       </ChipButton>
       {pasteButton}
-      <ChipButton title="Let go of the room" onClick={() => setRoomZoneId(null)}>
-        Done
+      <ChipButton title={t('panelsBBuild.letGoTitle')} onClick={() => setRoomZoneId(null)}>
+        {t('panelsBBuild.done')}
       </ChipButton>
     </span>
   );

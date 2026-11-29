@@ -1,6 +1,7 @@
 'use client';
 
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
+import { useT } from '../hooks/use-t';
 import { Icon } from '../plotcraft/icon';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
 
@@ -15,6 +16,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   const name = useLayoutStore((s) => s.layout.name);
   const floorCount = useLayoutStore((s) => s.layout.floors.length);
   const activeFloor = useActiveFloor();
+  const t = useT();
 
   return (
     <div
@@ -71,13 +73,13 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
               whiteSpace: 'nowrap',
             }}
           >
-            {name || 'Untitled Home'}
+            {name || t('panelsBEdit.untitledHome')}
           </p>
           <p
             className="pc-hud-header"
             style={{ fontSize: 9, opacity: 0.85, margin: '2px 0 0' }}
           >
-            {floorCount === 1 ? '1 Floor' : `${floorCount} Floors`}
+            {t('panelsBEdit.floorCount', { count: floorCount })}
             {' · '}
             {activeFloor.name}
           </p>
@@ -86,8 +88,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
       <button
         type="button"
         onClick={onToggleSidebar}
-        title={sidebarCollapsed ? 'Open panels' : 'Close panels'}
-        aria-label={sidebarCollapsed ? 'Open panels' : 'Close panels'}
+        title={sidebarCollapsed ? t('panelsBEdit.openPanels') : t('panelsBEdit.closePanels')}
+        aria-label={sidebarCollapsed ? t('panelsBEdit.openPanels') : t('panelsBEdit.closePanels')}
         aria-expanded={!sidebarCollapsed}
         aria-controls={SIDE_PANELS_ID}
         data-focus-home=""

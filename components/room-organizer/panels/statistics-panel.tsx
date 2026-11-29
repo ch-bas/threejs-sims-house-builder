@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useActiveFloorIndex, useLayout } from '../hooks/use-layout-store';
+import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
 import { buildingArea } from '../lib/footprint';
@@ -19,6 +20,8 @@ export function StatisticsPanel(): JSX.Element {
   // `layout` from the store selector; `collidingIds` stays on the context.
   const layout = useLayout();
   const unit = useLengthUnit();
+  const t = useT();
+  const lang = useLanguage();
   // The editor as the drawer holds it: frozen while the drawer is closed.
   const { collidingIds, layout: heldLayout, activeFloorIndex: heldFloorIndex } = useRoomEditor();
   const budget = budgetOf(layout);
@@ -26,7 +29,7 @@ export function StatisticsPanel(): JSX.Element {
   // covers the whole house, and the labels say which is which (#438).
   const collisionsOnActiveFloor = collidingIds.size;
   const activeFloorIndex = useActiveFloorIndex();
-  const activeFloorName = layout.floors[activeFloorIndex]?.name ?? 'this floor';
+  const activeFloorName = layout.floors[activeFloorIndex]?.name;
 
   // The porch door is structure, not furniture (#382).
   const allItems = useMemo(
@@ -84,13 +87,16 @@ export function StatisticsPanel(): JSX.Element {
       .map((storey) => {
         const floor = heldLayout.floors[storey.floorIndex];
         // A storey with nothing for them yet says so, not four lacks in a row.
-        const text = storey.lacks.length === NEED_KINDS.length ? 'nothing yet' : storey.lacks.map((need) => NEED_LACK_LABELS[need]).join(', ');
+        const text =
+          storey.lacks.length === NEED_KINDS.length ? t('panelsBBuild.nothingYet') : storey.lacks.map((need) => NEED_LACK_LABELS[need]).join(', ');
         return {
           key: floor?.id ?? String(storey.floorIndex),
-          text: several ? `${floor?.name ?? ''}: ${text}` : `${text.charAt(0).toUpperCase()}${text.slice(1)}`,
+          text: several
+            ? t('panelsBBuild.storeyLacks', { floor: floor?.name ?? '', needs: text })
+            : `${text.charAt(0).toLocaleUpperCase(lang)}${text.slice(1)}`,
         };
       });
-  }, [heldLayout]);
+  }, [heldLayout, t, lang]);
   const scoredRows = scoreRows.filter((row): row is (typeof scoreRows)[number] & { type: RoomType } => row.type !== null);
   // The rooms the walls close on each floor (#719), named after the zone
   // over them. A floor with no partitions is one room, which says nothing.
@@ -99,54 +105,64 @@ export function StatisticsPanel(): JSX.Element {
       layout.floors.flatMap((floor, index) => {
         if (!floor.interiorWalls?.some((wall) => wall.id !== ENTRANCE_WALL_ID)) return [];
         return floorRooms(layout, index).map((room, roomIndex) => {
-          const name = floor.zones?.find((zone) => zoneContains(zone, room.anchor.x, room.anchor.z))?.name ?? `Room ${roomIndex + 1}`;
+          // An unnamed room is numbered at render, in the language shown.
+          const name = floor.zones?.find((zone) => zoneContains(zone, room.anchor.x, room.anchor.z))?.name ?? null;
           return {
             key: `${floor.id}:${roomIndex}`,
-            label: layout.floors.length > 1 ? `${name} · ${floor.name}` : name,
+            name,
+            number: roomIndex + 1,
+            floorName: layout.floors.length > 1 ? floor.name : null,
             area: room.area,
           };
         });
       }),
     [layout]
   );
+  const roomLabel = (row: (typeof roomRows)[number]): string => {
+    const name = row.name ?? t('panelsBBuild.roomNumber', { number: row.number });
+    return row.floorName === null ? name : `${name} · ${row.floorName}`;
+  };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">📊 Statistics</CardTitle>
+        <CardTitle className="text-base">{t('panelsBBuild.statsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
-        <p className="text-muted-foreground">Whole house</p>
-        <StatRow label="Items">{allItems.length}</StatRow>
-        <StatRow label="Floors">{layout.floors.length}</StatRow>
-        <StatRow label="Area per floor">{formatArea(roomArea, unit)}</StatRow>
-        <StatRow label="Total floor area">{formatArea(totalArea, unit)}</StatRow>
-        <StatRow label="Furniture footprint">
+        <p className="text-muted-foreground">{t('panelsBBuild.wholeHouse')}</p>
+        <StatRow label={t('panelsBBuild.items')}>{allItems.length}</StatRow>
+        <StatRow label={t('panelsBBuild.floors')}>{layout.floors.length}</StatRow>
+        <StatRow label={t('panelsBBuild.areaPerFloor')}>{formatArea(roomArea, unit)}</StatRow>
+        <StatRow label={t('panelsBBuild.totalFloorArea')}>{formatArea(totalArea, unit)}</StatRow>
+        <StatRow label={t('panelsBBuild.furnitureFootprint')}>
           {formatArea(footprint, unit)} ({density.toFixed(0)}%)
         </StatRow>
-        <ProgressBar value={density / 100} label="Coverage" intent={density > 70 ? 'warning' : 'normal'} />
+        <ProgressBar value={density / 100} label={t('panelsBBuild.coverage')} intent={density > 70 ? 'warning' : 'normal'} />
 
         {collisionsOnActiveFloor > 0 && (
-          <StatRow label={`Collisions on ${activeFloorName}`} highlight>
+          <StatRow
+            label={activeFloorName === undefined ? t('panelsBBuild.collisionsHere') : t('panelsBBuild.collisionsOn', { floor: activeFloorName })}
+            highlight
+          >
             ⚠️ {collisionsOnActiveFloor}
           </StatRow>
         )}
 
         <div className="pt-2 border-t space-y-1">
-          <StatRow label="Cost" highlight={overBudget}>
+          <StatRow label={t('panelsBBuild.cost')} highlight={overBudget}>
             {CURRENCY_SYMBOL}
             {cost.toLocaleString()}
           </StatRow>
-          <StatRow label="Budget">
+          <StatRow label={t('panelsBBuild.budget')}>
             {CURRENCY_SYMBOL}
             {budget.toLocaleString()}
           </StatRow>
-          <ProgressBar value={budgetUsedRatio} label="Budget" intent={overBudget ? 'danger' : 'normal'} />
+          <ProgressBar value={budgetUsedRatio} label={t('panelsBBuild.budget')} intent={overBudget ? 'danger' : 'normal'} />
         </div>
 
         {counts.size > 0 && (
           <div className="pt-2 border-t space-y-1">
-            <p className="text-muted-foreground">By category</p>
+            <p className="text-muted-foreground">{t('panelsBBuild.byCategory')}</p>
             {CATEGORIES.filter((category) => counts.has(category.key)).map((category) => (
               <StatRow key={category.key} label={`${category.icon} ${category.label}`}>
                 {counts.get(category.key) ?? 0}
@@ -156,14 +172,14 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {layout.floors.some(hasTooManyWalls) && (
-          <p className="pt-2 border-t text-muted-foreground">Rooms aren’t listed on a floor with over {MAX_ROOM_WALLS} walls.</p>
+          <p className="pt-2 border-t text-muted-foreground">{t('panelsBBuild.roomsCapped', { count: MAX_ROOM_WALLS })}</p>
         )}
 
         {roomRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label="Rooms">
-            <p className="text-muted-foreground">Rooms</p>
+          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.rooms')}>
+            <p className="text-muted-foreground">{t('panelsBBuild.rooms')}</p>
             {roomRows.map((row) => (
-              <StatRow key={row.key} label={row.label}>
+              <StatRow key={row.key} label={roomLabel(row)}>
                 {formatArea(row.area, unit)}
               </StatRow>
             ))}
@@ -171,8 +187,8 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {zoneRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label="By zone">
-            <p className="text-muted-foreground">By zone</p>
+          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.byZone')}>
+            <p className="text-muted-foreground">{t('panelsBBuild.byZone')}</p>
             {zoneRows.map((row) => (
               <div key={row.key} className="flex justify-between items-baseline gap-2">
                 <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
@@ -193,8 +209,8 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {scoreRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" role="group" aria-label="Room scores">
-            <p className="text-muted-foreground">Room scores</p>
+          <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.roomScores')}>
+            <p className="text-muted-foreground">{t('panelsBBuild.roomScores')}</p>
             {scoredRows.map((row) => (
               <div key={row.key}>
                 <div className="flex justify-between items-baseline gap-2">
@@ -205,29 +221,32 @@ export function StatisticsPanel(): JSX.Element {
                 </div>
                 {row.missing.length > 0 && (
                   <p className="text-muted-foreground">
-                    For more stars: {ROOM_CHECKS.filter((check) => row.missing.includes(check.key)).map((check) => roomCheckLabel(check, unit, row.space)).join(', ')}
+                    {t('panelsBBuild.moreStars', {
+                      checks: ROOM_CHECKS.filter((check) => row.missing.includes(check.key))
+                        .map((check) => roomCheckLabel(check, unit, row.space))
+                        .join(', '),
+                    })}
                   </p>
                 )}
               </div>
             ))}
             {scoredRows.length < scoreRows.length && (
               <p className="text-muted-foreground">
-                A zone becomes a room from its furniture: a bed, a sofa, a desk, a dining table, a fridge with a stove and a
-                counter, or a toilet with a sink.
+                {t('panelsBBuild.zoneBecomesRoom')}
               </p>
             )}
           </div>
         )}
 
-        <div className="pt-2 border-t space-y-1" role="group" aria-label="Household">
-          <p className="text-muted-foreground">Household</p>
+        <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.household')}>
+          <p className="text-muted-foreground">{t('panelsBBuild.household')}</p>
           {lackRows.length === 0 ? (
             <p>
-              Walkers find somewhere to eat, rest and wash, and something to do{heldLayout.floors.length > 1 ? ' on every floor' : ''}.
+              {heldLayout.floors.length > 1 ? t('panelsBBuild.householdFineEveryFloor') : t('panelsBBuild.householdFine')}
             </p>
           ) : (
             <>
-              <p>Walkers would go without:</p>
+              <p>{t('panelsBBuild.householdLacks')}</p>
               {lackRows.map((row) => (
                 <p key={row.key} className="font-medium">
                   {row.text}
@@ -239,7 +258,7 @@ export function StatisticsPanel(): JSX.Element {
 
         {layout.floors.length > 1 && (
           <div className="pt-2 border-t space-y-1">
-            <p className="text-muted-foreground">By floor</p>
+            <p className="text-muted-foreground">{t('panelsBBuild.byFloor')}</p>
             {layout.floors.map((floor) => {
               // The porch door is free here too, so the floors add up (#693).
               const floorCost = furnitureSpend({ floors: [floor] });
@@ -274,8 +293,9 @@ function StatRow({ label, highlight = false, children }: StatRowProps): JSX.Elem
 
 /** A room's score as filled and empty stars, read out as "3 of 5 stars". */
 function Stars({ count, of }: { count: number; of: number }): JSX.Element {
+  const t = useT();
   return (
-    <span role="img" aria-label={`${count} of ${of} stars`} className="shrink-0 font-medium tracking-wider">
+    <span role="img" aria-label={t('panelsBBuild.starsOf', { count, of })} className="shrink-0 font-medium tracking-wider">
       {'★'.repeat(count)}
       <span className="text-muted-foreground">{'☆'.repeat(of - count)}</span>
     </span>

@@ -4,6 +4,7 @@ import { useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
+import { useT } from '../hooks/use-t';
 import { EDIT_KEYS, KEY_CONTEXT_TITLES, KEYMAP, formatBinding } from '../lib/keymap';
 import { Icon } from '../plotcraft/icon';
 import { SHORTCUT_CONTEXTS, shortcutLabel } from './shortcuts-panel';
@@ -15,6 +16,7 @@ import { SHORTCUT_CONTEXTS, shortcutLabel } from './shortcuts-panel';
  * Loaded on demand by shortcuts-overlay.
  */
 export function ShortcutsDialog({ onClose }: { onClose(): void }): JSX.Element {
+  const t = useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const backdropPressRef = useRef(false);
   const unit = useLengthUnit();
@@ -82,9 +84,9 @@ export function ShortcutsDialog({ onClose }: { onClose(): void }): JSX.Element {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h2 id="pc-shortcuts-title" style={{ margin: 0, fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 16, color: 'var(--pc-paper)' }}>
-            Keyboard shortcuts
+            {t('panelsBView.shortcutsTitle')}
           </h2>
-          <button type="button" className="pc-tile" aria-label="Close" title="Close (Esc)" onClick={onClose} style={CLOSE}>
+          <button type="button" className="pc-tile" aria-label={t('common.close')} title={t('panelsBView.closeEsc')} onClick={onClose} style={CLOSE}>
             <Icon name="close" size={16} />
           </button>
         </div>

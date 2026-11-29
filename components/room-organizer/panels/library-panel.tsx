@@ -5,11 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { layoutStore } from '../hooks/use-layout-store';
+import { useT } from '../hooks/use-t';
 import { subscribeBackupRestored } from '../lib/backup-file';
 import { budgetSpent } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAge, formatClock } from '../lib/format';
+import { t } from '../lib/i18n';
 import {
   countUnreadableSavedLayouts,
   deleteNamedLayout,
@@ -74,14 +76,6 @@ export interface LibraryPanelProps {
 const THUMB_WIDTH = 96;
 const THUMB_HEIGHT = 64;
 
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
-function signed(delta: number, noun: string): string {
-  return `${delta > 0 ? '+' : '−'}${plural(Math.abs(delta), noun)}`;
-}
-
 /**
  * What a restore point changed relative to the one before it (#303),
  * computed from the two summaries alone — no layout is parsed. Null when
@@ -92,39 +86,36 @@ function describeChange(summary: VersionSummary, older: VersionSummary | undefin
   const parts: string[] = [];
   const items = summary.itemCount - older.itemCount;
   const floors = summary.floorCount - older.floorCount;
-  if (items !== 0) parts.push(signed(items, 'item'));
-  if (floors !== 0) parts.push(signed(floors, 'floor'));
+  if (items !== 0) parts.push(t('panelsBHouse.changeItems', { count: items }));
+  if (floors !== 0) parts.push(t('panelsBHouse.changeFloors', { count: floors }));
   // Identical snapshots are never recorded twice (#297), so equal counts
   // still mean something changed — a move, a colour, the roof.
-  return parts.length > 0 ? parts.join(' · ') : 'no items added or removed';
+  return parts.length > 0 ? parts.join(' · ') : t('panelsBHouse.changeNone');
 }
 
-/** "the oldest restore point, from 14:05" / "the 2 oldest restore points, from 14:05 on". */
-function clearedPoints(clears: readonly number[]): string {
+/** The slots of a message about the restore points an Unpin clears: how many, and the oldest one's time. */
+function clearedPoints(clears: readonly number[]): { count: number; time: string } {
   const [first] = clears;
-  if (first === undefined) return '';
-  return clears.length === 1
-    ? `the oldest restore point, from ${formatClock(first)}`
-    : `the ${clears.length} oldest restore points, from ${formatClock(first)} on`;
+  return { count: clears.length, time: first === undefined ? '' : formatClock(first) };
 }
 
 /** The question before an Unpin (#935), saying what will happen. */
 function unkeepQuestion(label: string, plan: UnkeepPlan): ConfirmOptions {
   if (plan.outcome === 'deleted') {
     return {
-      title: `Delete “${label}”?`,
-      body: 'History is full of newer restore points, so once it is no longer kept it is deleted. This can’t be undone.',
-      confirmLabel: 'Delete',
+      title: t('panelsBHouse.unkeepDeleteTitle', { label }),
+      body: t('panelsBHouse.unkeepDeleteBody'),
+      confirmLabel: t('panelsBHouse.delete'),
       danger: true,
     };
   }
   return {
-    title: `Stop keeping “${label}”?`,
+    title: t('panelsBHouse.unkeepTitle', { label }),
     body:
       plan.clears.length > 0
-        ? `It goes back among the restore points, and ${clearedPoints(plan.clears)}, will be cleared to make room.`
-        : 'It goes back among the restore points, which are cleared oldest first as new ones come in.',
-    confirmLabel: 'Stop keeping',
+        ? t('panelsBHouse.unkeepBodyClears', clearedPoints(plan.clears))
+        : t('panelsBHouse.unkeepBody'),
+    confirmLabel: t('panelsBHouse.stopKeeping'),
     danger: true,
   };
 }
@@ -134,10 +125,11 @@ function samePlan(a: UnkeepPlan, b: UnkeepPlan): boolean {
 }
 
 function unkeptNote(label: string, plan: UnkeepPlan & { lost?: true }): string {
-  if (plan.lost) return `“${label}” is no longer kept, and couldn’t go back among the restore points: storage filled up meanwhile.`;
-  if (plan.outcome === 'deleted') return `Deleted “${label}”: it was older than every restore point History holds.`;
-  const cleared = plan.clears.length > 0 ? ` To make room, ${clearedPoints(plan.clears)}, ${plan.clears.length === 1 ? 'was' : 'were'} cleared.` : '';
-  return `No longer kept: “${label}” is back among the restore points.${cleared}`;
+  if (plan.lost) return t('panelsBHouse.unkeptLost', { label });
+  if (plan.outcome === 'deleted') return t('panelsBHouse.unkeptDeleted', { label });
+  return plan.clears.length > 0
+    ? t('panelsBHouse.unkeptBackCleared', { label, ...clearedPoints(plan.clears) })
+    : t('panelsBHouse.unkeptBack', { label });
 }
 
 /** The header's figure (#463e): porch door excluded, sale losses included under the hard budget. */
@@ -172,6 +164,7 @@ function LoadedStatus({ note, section }: { note: LoadedNote | null; section: Loa
 }
 
 export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.Element {
+  const t = useT();
   const [entries, setEntries] = useState<SavedLayoutEntry[]>([]);
   const [snapshots, setSnapshots] = useState<VersionSummary[]>([]);
   const [kept, setKept] = useState<KeptVersionSummary[]>([]);
@@ -265,15 +258,15 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      setLoaded({ section: 'saved', text: 'Enter a name for this layout first.', error: true });
+      setLoaded({ section: 'saved', text: t('panelsBHouse.enterName'), error: true });
       return;
     }
     if (
       layoutSlugExists(trimmed) &&
       !(await askConfirm({
-        title: `Overwrite the saved layout “${trimmed}”?`,
-        body: 'The copy saved under that name is replaced by the house on screen.',
-        confirmLabel: 'Overwrite',
+        title: t('panelsBHouse.overwriteTitle', { name: trimmed }),
+        body: t('panelsBHouse.overwriteBody'),
+        confirmLabel: t('panelsBHouse.overwrite'),
         danger: true,
       }))
     ) {
@@ -291,9 +284,9 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 
   const handleDelete = async (entry: SavedLayoutEntry) => {
     const ok = await askConfirm({
-      title: `Delete the saved layout “${entry.name}”?`,
-      body: 'Saved layouts live in this browser only, so this can’t be undone.',
-      confirmLabel: 'Delete',
+      title: t('panelsBHouse.deleteSavedTitle', { name: entry.name }),
+      body: t('panelsBHouse.deleteSavedBody'),
+      confirmLabel: t('panelsBHouse.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -304,15 +297,15 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   const handleLoad = async (entry: SavedLayoutEntry) => {
     const loaded = loadNamedLayout(entry.id);
     if (!loaded) {
-      setLoaded({ section: 'saved', text: `Couldn’t open “${entry.name}” — the saved copy can’t be read.`, error: true });
+      setLoaded({ section: 'saved', text: t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
       refresh();
       return;
     }
-    if (!(await confirmReplace(currentLayout, `“${entry.name}”`))) return;
+    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
     // Read again: another tab may have saved over it while it asked.
     const read = loadNamedLayout(entry.id);
     if (!read) {
-      setLoaded({ section: 'saved', text: `Couldn’t open “${entry.name}” — the saved copy can’t be read.`, error: true });
+      setLoaded({ section: 'saved', text: t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
       refresh();
       return;
     }
@@ -322,17 +315,21 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     // Written by a newer version (#933): say what may be missing.
     const newer = newerLibraryNote(entry.savedBy);
     const noImage = planImagePending(fresh) ? ` ${planImageProblemText(planImageProblem(fresh.floorPlanImageRef))}` : '';
-    setLoaded({ section: 'saved', text: `Loaded “${entry.name}”.${newer ? ` ${newer}` : ''}${noImage} Undo brings back the house it replaced.` });
+    setLoaded({ section: 'saved', text: `${t('panelsBHouse.loadedNamed', { name: entry.name })}${newer ? ` ${newer}` : ''}${noImage} ${t('panelsBHouse.undoBringsBack')}` });
   };
 
   const handleRestore = async (summary: VersionSummary, read: (id: string) => RoomLayout | null = getSnapshot) => {
-    const house = summary.name === null ? 'the restore point' : `“${summary.name}”`;
-    if (!(await confirmReplace(currentLayout, `${house} from ${formatClock(summary.savedAt)}`))) return;
+    const time = formatClock(summary.savedAt);
+    const incoming =
+      summary.name === null
+        ? t('panelsBHouse.incomingRestorePoint', { time })
+        : t('panelsBHouse.incomingNamedFrom', { name: summary.name, time });
+    if (!(await confirmReplace(currentLayout, incoming))) return;
     const snapshot = read(summary.id);
     if (!snapshot) {
       setLoaded({
         section: 'history',
-        text: 'Couldn’t restore this version — it was cleared to make room, or can’t be read.',
+        text: t('panelsBHouse.cantRestore'),
         error: true,
       });
       refresh();
@@ -364,7 +361,11 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     onLoad(restored);
     setLoaded({
       section: 'history',
-      text: `Restored ${summary.name ?? 'the house'} from ${formatAge(Date.now() - summary.savedAt)}. Undo brings back the house it replaced.`,
+      text: `${
+        summary.name === null
+          ? t('panelsBHouse.restoredHouse', { age: formatAge(Date.now() - summary.savedAt) })
+          : t('panelsBHouse.restoredNamed', { name: summary.name, age: formatAge(Date.now() - summary.savedAt) })
+      } ${t('panelsBHouse.undoBringsBack')}`,
     });
   };
 
@@ -384,13 +385,13 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   };
 
   const handleKeep = (summary: VersionSummary) => {
-    afterKeep(keepSnapshot(summary.id, { roomCheck }), 'Kept. It stays at the top of History until you stop keeping it.');
+    afterKeep(keepSnapshot(summary.id, { roomCheck }), t('panelsBHouse.keptNote'));
   };
 
   const handleKeepCurrent = () => {
     afterKeep(
       keepLayout(layoutStore.getState().layout, { roomCheck }),
-      'Kept the house as it is now. It stays at the top of History until you stop keeping it.'
+      t('panelsBHouse.keptCurrentNote')
     );
   };
 
@@ -409,7 +410,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       setLoaded({
         section: 'history',
-        text: `History changed while you were deciding, so “${version.label}” is still kept. Try again.`,
+        text: t('panelsBHouse.historyChanged', { label: version.label }),
         error: true,
       });
       return;
@@ -425,17 +426,17 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       section: 'history',
       text:
         result.reason === 'missing'
-          ? `“${version.label}” was no longer kept.`
+          ? t('panelsBHouse.noLongerKept', { label: version.label })
           : result.reason === 'no-room'
-            ? `“${version.label}” stays kept: browser storage is too full to put it back among the restore points.`
-            : `“${version.label}” stays kept: the browser’s storage is blocked.`,
+            ? t('panelsBHouse.staysKeptNoRoom', { label: version.label })
+            : t('panelsBHouse.staysKeptBlocked', { label: version.label }),
       error: true,
     });
   };
 
   const handleRenameKept = (version: KeptVersionSummary, label: string): boolean => {
     const ok = renameKeptVersion(version.id, label);
-    if (!ok) setLoaded({ section: 'history', text: 'Enter a name for this version first.', error: true });
+    if (!ok) setLoaded({ section: 'history', text: t('panelsBHouse.enterVersionName'), error: true });
     else setLoaded((note) => (note?.error ? null : note));
     refresh();
     return ok;
@@ -446,7 +447,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     if (!hash) {
       setPasteStatus({
         kind: 'error',
-        text: "That doesn't look like a share link — it should contain “#layout=…”.",
+        text: t('panelsBHouse.notShareLink'),
       });
       return;
     }
@@ -455,7 +456,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     if (!isShareHashWithinBudget(hash)) {
       setPasteStatus({
         kind: 'error',
-        text: 'This link is far larger than any house, so it was not opened.',
+        text: t('panelsBHouse.linkTooLarge'),
       });
       return;
     }
@@ -473,19 +474,23 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       if (!result) {
         setPasteStatus({
           kind: 'error',
-          text: "Couldn't keep this house — browser storage is full. Remove some received houses or saved layouts and try again.",
+          text: t('panelsBHouse.cantKeepFull'),
         });
         return;
       }
       setPasteStatus(
         result.duplicate
-          ? { kind: 'info', text: `“${result.entry.name}” is already on your paste-board.` }
+          ? { kind: 'info', text: t('panelsBHouse.alreadyOnBoard', { name: result.entry.name }) }
           : {
               kind: 'info',
               text:
                 result.dropped.length > 0
-                  ? `Added “${result.entry.name}”. The board keeps ${MAX_RECEIVED_LAYOUTS} houses, so the oldest, “${result.dropped.join('”, “')}”, was removed.`
-                  : `Added “${result.entry.name}”.`,
+                  ? t('panelsBHouse.addedDropped', {
+                      name: result.entry.name,
+                      max: MAX_RECEIVED_LAYOUTS,
+                      dropped: result.dropped.join('”, “'),
+                    })
+                  : t('panelsBHouse.added', { name: result.entry.name }),
             }
       );
       setPasteText('');
@@ -496,18 +501,21 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   };
 
   const handleLoadReceived = async (entry: PasteboardEntry) => {
-    if (!(await confirmReplace(currentLayout, `“${entry.name}”`))) return;
+    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
     // Same undoable path as a library load; `onLoad` takes the restore point
     // (#298, #352). The board keeps its copy, so this can be tried freely.
     onLoad(entry.layout);
-    setLoaded({ section: 'received', text: `Loaded “${entry.name}”. Undo brings back the house it replaced.` });
+    setLoaded({
+      section: 'received',
+      text: `${t('panelsBHouse.loadedNamed', { name: entry.name })} ${t('panelsBHouse.undoBringsBack')}`,
+    });
   };
 
   const handleRemoveReceived = async (entry: PasteboardEntry) => {
     const ok = await askConfirm({
-      title: `Remove “${entry.name}” from the paste-board?`,
-      body: 'The link it came from still opens it.',
-      confirmLabel: 'Remove',
+      title: t('panelsBHouse.removeReceivedTitle', { name: entry.name }),
+      body: t('panelsBHouse.removeReceivedBody'),
+      confirmLabel: t('panelsBHouse.remove'),
       danger: true,
     });
     if (!ok) return;
@@ -518,7 +526,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">📚 Saved Layouts</CardTitle>
+        <CardTitle className="text-base">{t('panelsBHouse.savedLayoutsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-2">
@@ -526,22 +534,22 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
             value={name}
             maxLength={MAX_NAME_LENGTH}
             onChange={(event) => setName(event.target.value)}
-            aria-label="Layout name"
-            placeholder="Layout name"
+            aria-label={t('panelsBHouse.layoutName')}
+            placeholder={t('panelsBHouse.layoutName')}
             className="text-xs"
           />
           <Button onClick={() => void handleSave()} size="sm">
-            💾 Save
+            {t('panelsBHouse.save')}
           </Button>
         </div>
         <LoadedStatus note={loaded} section="saved" />
         {unreadableSaved > 0 && (
           <p role="status" className="text-xs text-muted-foreground">
-            {plural(unreadableSaved, 'saved house')} couldn’t be read — kept in storage, not deleted.
+            {t('panelsBHouse.unreadableSaved', { count: unreadableSaved })}
           </p>
         )}
         {entries.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-2 text-center">No saved layouts yet.</p>
+          <p className="text-xs text-muted-foreground py-2 text-center">{t('panelsBHouse.noSaved')}</p>
         ) : (
           <ul className="space-y-1 max-h-64 overflow-y-auto">
             {entries.map((entry) => (
@@ -557,11 +565,8 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
           </ul>
         )}
         <div className="border-t pt-3 space-y-2">
-          <div className="text-sm font-semibold">📮 Paste-board</div>
-          <p className="text-xs text-muted-foreground">
-            Houses friends shared with you. Paste a share link to keep it here without replacing
-            your own house.
-          </p>
+          <div className="text-sm font-semibold">{t('panelsBHouse.pasteboardTitle')}</div>
+          <p className="text-xs text-muted-foreground">{t('panelsBHouse.pasteboardHelp')}</p>
           <form
             className="flex gap-2"
             onSubmit={(event) => {
@@ -575,13 +580,13 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                 setPasteText(event.target.value);
                 if (pasteStatus) setPasteStatus(null);
               }}
-              placeholder="Paste a share link…"
-              aria-label="Share link"
+              placeholder={t('panelsBHouse.pastePlaceholder')}
+              aria-label={t('panelsBHouse.shareLink')}
               className="text-xs"
               spellCheck={false}
             />
             <Button type="submit" size="sm" disabled={pasting || pasteText.trim() === ''}>
-              {pasting ? 'Reading…' : 'Add'}
+              {pasting ? t('panelsBHouse.reading') : t('panelsBHouse.add')}
             </Button>
           </form>
           {pasteStatus && (
@@ -595,12 +600,11 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
           <LoadedStatus note={loaded} section="received" />
           {unreadableReceived > 0 && (
             <p role="status" className="text-xs text-muted-foreground">
-              {plural(unreadableReceived, 'received house')} couldn’t be read — kept in storage, not
-              deleted.
+              {t('panelsBHouse.unreadableReceived', { count: unreadableReceived })}
             </p>
           )}
           {received.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-2 text-center">No received houses yet.</p>
+            <p className="text-xs text-muted-foreground py-2 text-center">{t('panelsBHouse.noReceived')}</p>
           ) : (
             <ul className="space-y-1 max-h-72 overflow-y-auto">
               {received.map((entry) => (
@@ -610,14 +614,14 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                     width={THUMB_WIDTH}
                     height={THUMB_HEIGHT}
                     className="rounded border bg-muted shrink-0"
-                    label={`Plan of ${entry.name}`}
+                    label={t('panelsBHouse.planOf', { name: entry.name })}
                   />
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="font-medium truncate" title={entry.name}>
                       {entry.name}
                     </div>
                     <div className="text-muted-foreground truncate">
-                      {plural(entry.layout.floors.length, 'floor')} · {CURRENCY_SYMBOL}
+                      {t('panelsBHouse.countFloors', { count: entry.layout.floors.length })} · {CURRENCY_SYMBOL}
                       {layoutCost(entry.layout).toLocaleString()}
                     </div>
                     <div className="flex gap-1">
@@ -626,18 +630,18 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                         variant="secondary"
                         className="h-6 px-2"
                         onClick={() => void handleLoadReceived(entry)}
-                        aria-label={`Load ${entry.name}`}
+                        aria-label={t('panelsBHouse.loadNamed', { name: entry.name })}
                       >
-                        Load
+                        {t('panelsBHouse.load')}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         className="h-6 px-2"
                         onClick={() => void handleRemoveReceived(entry)}
-                        aria-label={`Remove ${entry.name}`}
+                        aria-label={t('panelsBHouse.removeNamed', { name: entry.name })}
                       >
-                        Remove
+                        {t('panelsBHouse.remove')}
                       </Button>
                     </div>
                   </div>
@@ -649,25 +653,23 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
         <div className="border-t pt-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 ref={historyHeadingRef} tabIndex={-1} className="text-sm font-semibold outline-none">
-              🕘 History
+              {t('panelsBHouse.historyTitle')}
             </h3>
             <Button
               size="sm"
               variant="outline"
               className="h-7 px-2 text-xs"
               onClick={handleKeepCurrent}
-              title="Keep the house as it is now: it stays until you stop keeping it"
+              title={t('panelsBHouse.keepCurrentHint')}
             >
-              📌 Keep this version
+              {t('panelsBHouse.keepCurrent')}
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Automatic restore points, saved every few minutes while you build. Keep one to hold on to it.
-          </p>
+          <p className="text-xs text-muted-foreground">{t('panelsBHouse.historyHelp')}</p>
           <LoadedStatus note={loaded} section="history" />
           <RecoveryEntry currentLayout={currentLayout} onLoad={onLoad} />
           {kept.length > 0 && (
-            <ul className="space-y-1" aria-label="Kept versions">
+            <ul className="space-y-1" aria-label={t('panelsBHouse.keptVersions')}>
               {kept.map((version) => (
                 <KeptRow
                   key={version.id}
@@ -683,7 +685,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
           )}
           {snapshots.every((summary) => summary.id === liveSnapshotId) ? (
             <p className="text-xs text-muted-foreground py-2 text-center">
-              {snapshots.length === 0 ? 'No restore points yet.' : 'Nothing older than the house on screen yet.'}
+              {snapshots.length === 0 ? t('panelsBHouse.noRestorePoints') : t('panelsBHouse.nothingOlder')}
             </p>
           ) : (
             <ul className="space-y-1 max-h-64 overflow-y-auto">
@@ -714,6 +716,7 @@ interface LibraryRowProps {
 }
 
 function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
+  const t = useT();
   // Read and validate the stored blob only once the row scrolls into view (#303).
   const load = useCallback(() => loadNamedLayout(entry.id), [entry.id]);
   return (
@@ -728,14 +731,14 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
         type="button"
         onClick={onLoad}
         className="flex-1 min-w-0 text-left hover:underline"
-        title={`Saved ${new Date(entry.savedAt).toLocaleString()}`}
+        title={t('panelsBHouse.savedAt', { date: new Date(entry.savedAt).toLocaleString() })}
       >
         <div className="font-medium truncate">{entry.name}</div>
         <div className="text-muted-foreground">
-          {plural(entry.itemCount, 'item')} · {new Date(entry.savedAt).toLocaleDateString()}
+          {t('panelsBHouse.countItems', { count: entry.itemCount })} · {new Date(entry.savedAt).toLocaleDateString()}
         </div>
       </button>
-      <Button size="sm" variant="ghost" onClick={onDelete} aria-label={`Delete ${entry.name}`}>
+      <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: entry.name })}>
         ✕
       </Button>
     </li>
@@ -750,6 +753,8 @@ interface HistoryRowProps {
 }
 
 function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JSX.Element {
+  const t = useT();
+  const date = new Date(summary.savedAt).toLocaleString();
   // The ring is parsed lazily, per row, when it scrolls into view (#303) —
   // never all ten snapshots at once.
   const load = useCallback(() => getSnapshot(summary.id), [summary.id]);
@@ -763,9 +768,9 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
       />
       <div className="flex-1 min-w-0" title={new Date(summary.savedAt).toLocaleString()}>
         <div className="font-medium">{formatAge(Date.now() - summary.savedAt)}</div>
-        <div className="text-muted-foreground truncate">{summary.name ?? 'Unknown house'}</div>
+        <div className="text-muted-foreground truncate">{summary.name ?? t('panelsBHouse.unknownHouse')}</div>
         <div className="text-muted-foreground">
-          {plural(summary.itemCount, 'item')} · {plural(summary.floorCount, 'floor')}
+          {t('panelsBHouse.countItems', { count: summary.itemCount })} · {t('panelsBHouse.countFloors', { count: summary.floorCount })}
         </div>
         {change && <div className="text-muted-foreground/80 truncate">{change}</div>}
         {/* Under the text, not beside it: the thumbnail already takes a third
@@ -775,19 +780,27 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
           variant="ghost"
           className="h-6 px-2 mt-1"
           onClick={onRestore}
-          aria-label={`Restore ${summary.name ?? 'version'} from ${new Date(summary.savedAt).toLocaleString()}`}
+          aria-label={
+            summary.name === null
+              ? t('panelsBHouse.restoreVersionFrom', { date })
+              : t('panelsBHouse.restoreNamedFrom', { name: summary.name, date })
+          }
         >
-          ↩️ Restore
+          {t('panelsBHouse.restore')}
         </Button>
         <Button
           size="sm"
           variant="ghost"
           className="h-6 px-2 mt-1"
           onClick={onKeep}
-          title="Keep this version: it stays until you stop keeping it"
-          aria-label={`Keep ${summary.name ?? 'version'} from ${new Date(summary.savedAt).toLocaleString()}`}
+          title={t('panelsBHouse.keepHint')}
+          aria-label={
+            summary.name === null
+              ? t('panelsBHouse.keepVersionFrom', { date })
+              : t('panelsBHouse.keepNamedFrom', { name: summary.name, date })
+          }
         >
-          📌 Keep
+          {t('panelsBHouse.keep')}
         </Button>
       </div>
     </li>
@@ -806,6 +819,7 @@ interface KeptRowProps {
 }
 
 function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep }: KeptRowProps): JSX.Element {
+  const t = useT();
   const load = useCallback(() => getKeptVersion(version.id), [version.id]);
   const [draft, setDraft] = useState<string | null>(null);
   const restoreRef = useRef<HTMLButtonElement>(null);
@@ -844,7 +858,7 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
             value={draft}
             maxLength={KEPT_LABEL_MAX_LENGTH}
             autoFocus
-            aria-label="Name of this kept version"
+            aria-label={t('panelsBHouse.keptName')}
             className="h-7 text-xs"
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
@@ -861,38 +875,38 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
           />
         )}
         <div className="text-muted-foreground truncate">
-          {version.name ?? 'Unknown house'} · {formatAge(Date.now() - version.savedAt)}
+          {version.name ?? t('panelsBHouse.unknownHouse')} · {formatAge(Date.now() - version.savedAt)}
         </div>
         <div className="text-muted-foreground">
-          {plural(version.itemCount, 'item')} · {plural(version.floorCount, 'floor')}
+          {t('panelsBHouse.countItems', { count: version.itemCount })} · {t('panelsBHouse.countFloors', { count: version.floorCount })}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-1">
           {draft === null ? (
             <>
-              <Button ref={restoreRef} size="sm" variant="ghost" className="h-6 px-2" onClick={onRestore} aria-label={`Restore ${version.label} from ${when}`}>
-                ↩️ Restore
+              <Button ref={restoreRef} size="sm" variant="ghost" className="h-6 px-2" onClick={onRestore} aria-label={t('panelsBHouse.restoreNamedFrom', { name: version.label, date: when })}>
+                {t('panelsBHouse.restore')}
               </Button>
-              <Button ref={renameRef} size="sm" variant="ghost" className="h-6 px-2" onClick={() => setDraft(version.label)} aria-label={`Rename ${version.label}`}>
-                ✏️ Rename
+              <Button ref={renameRef} size="sm" variant="ghost" className="h-6 px-2" onClick={() => setDraft(version.label)} aria-label={t('panelsBHouse.renameNamed', { label: version.label })}>
+                {t('panelsBHouse.rename')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 className="h-6 px-2"
                 onClick={onUnkeep}
-                title="Stop keeping: it goes back among the restore points"
-                aria-label={`Stop keeping ${version.label}`}
+                title={t('panelsBHouse.unpinHint')}
+                aria-label={t('panelsBHouse.stopKeepingNamed', { label: version.label })}
               >
-                Unpin
+                {t('panelsBHouse.unpin')}
               </Button>
             </>
           ) : (
             <>
               <Button size="sm" variant="ghost" className="h-6 px-2" onClick={save}>
-                Save
+                {t('panelsBHouse.saveName')}
               </Button>
               <Button size="sm" variant="ghost" className="h-6 px-2" onClick={close}>
-                Cancel
+                {t('common.cancel')}
               </Button>
             </>
           )}

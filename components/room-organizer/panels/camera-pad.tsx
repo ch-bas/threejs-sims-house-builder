@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type MutableRefObject } from 'react';
+import { useT } from '../hooks/use-t';
 import { nextZoomStep, zoomSliderDistance, zoomSliderValue } from '../lib/camera-zoom';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -27,6 +28,7 @@ function orbitDistance(controls: OrbitControls | null): number | null {
  * world, not the HUD" per the design system.
  */
 export function CameraPad(props: CameraPadProps): JSX.Element {
+  const t = useT();
   const { controlsRef } = props;
   // Derived from the camera, not a local proxy: wheel/pinch zoom, the +/−
   // buttons, Fit and presets all move the thumb, and it can't saturate while
@@ -86,7 +88,7 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
         className="pc-hud-header"
         style={{ fontSize: 9, opacity: 0.9, paddingLeft: 2 }}
       >
-        Camera
+        {t('aTools.camera')}
       </div>
 
       {/* Compass dial */}
@@ -118,29 +120,29 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
 
         {/* Cardinal arrows + labels */}
         <CompassButton
-          dir="N"
-          label="Tilt up"
+          dir={t('aTools.compassN')}
+          label={t('aTools.tiltUp')}
           icon="arrowU"
           style={{ top: 4, left: '50%', transform: 'translateX(-50%)' }}
           onClick={() => props.onOrbit('up')}
         />
         <CompassButton
-          dir="S"
-          label="Tilt down"
+          dir={t('aTools.compassS')}
+          label={t('aTools.tiltDown')}
           icon="arrowD"
           style={{ bottom: 4, left: '50%', transform: 'translateX(-50%)' }}
           onClick={() => props.onOrbit('down')}
         />
         <CompassButton
-          dir="W"
-          label="Orbit left"
+          dir={t('aTools.compassW')}
+          label={t('aTools.orbitLeft')}
           icon="arrowL"
           style={{ left: 4, top: '50%', transform: 'translateY(-50%)' }}
           onClick={() => props.onOrbit('left')}
         />
         <CompassButton
-          dir="E"
-          label="Orbit right"
+          dir={t('aTools.compassE')}
+          label={t('aTools.orbitRight')}
           icon="arrowR"
           style={{ right: 4, top: '50%', transform: 'translateY(-50%)' }}
           onClick={() => props.onOrbit('right')}
@@ -168,13 +170,13 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
               textShadow: '0 1px 0 rgba(0,0,0,0.25)',
             }}
           >
-            TILT
+            {t('aTools.tilt')}
           </span>
           <button
             type="button"
             onClick={props.onFit}
-            title="Fit room"
-            aria-label="Fit room"
+            title={t('aTools.fitRoom')}
+            aria-label={t('aTools.fitRoom')}
             className="pc-tile pc-camera-fit"
             style={{
               pointerEvents: 'auto',
@@ -212,8 +214,8 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
         <button
           type="button"
           onClick={() => zoom('-')}
-          title="Zoom out"
-          aria-label="Zoom out"
+          title={t('aTools.zoomOut')}
+          aria-label={t('aTools.zoomOut')}
           className="pc-tile"
           style={{
             flexShrink: 0,
@@ -236,7 +238,7 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
           max={100}
           value={zoomPos}
           onChange={(event) => zoomTo(parseInt(event.target.value, 10))}
-          aria-label="Zoom"
+          aria-label={t('aTools.zoom')}
           style={{
             flex: 1,
             minWidth: 0,
@@ -247,8 +249,8 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
         <button
           type="button"
           onClick={() => zoom('+')}
-          title="Zoom in"
-          aria-label="Zoom in"
+          title={t('aTools.zoomIn')}
+          aria-label={t('aTools.zoomIn')}
           className="pc-tile"
           style={{
             flexShrink: 0,
@@ -271,7 +273,8 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
 }
 
 interface CompassButtonProps {
-  dir: 'N' | 'S' | 'E' | 'W';
+  /** The compass letter, in the language shown. */
+  dir: string;
   icon: PlotcraftIconName;
   label: string;
   style: React.CSSProperties;

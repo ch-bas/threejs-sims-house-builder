@@ -205,6 +205,17 @@ components/
     │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
     │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
     │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
+    │   │   ├── a-game.ts                Panels A (#1039): achievement toast and list, challenge checklist, Getting started card
+    │   │   ├── a-tools.ts               Panels A (#1039): layout actions, align, build tools, camera pad and presets, colour picker, file drop
+    │   │   ├── a-catalogue.ts           Panels A (#1039): catalogue strip and panel, camera menu, garden surfaces
+    │   │   ├── a-header.ts              Panels A (#1039): floor pill and switcher, header stats and save status
+    │   │   ├── a-item.ts                Panels A (#1039): the item popover / phone item sheet
+    │   │   ├── panels-b.ts              Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-build.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-edit.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-house.ts        Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
+    │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041)
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)

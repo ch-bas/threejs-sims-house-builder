@@ -12,6 +12,7 @@ import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from 
 import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
+import { type MessageId, useT } from '../hooks/use-t';
 import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ROOM_DIMENSION } from '../lib/constants';
 import { cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, zonesInCorner } from '../lib/cutout';
 import { notifyWithUndo } from '../lib/editor-notices';
@@ -25,11 +26,11 @@ import { FLOOR_HEIGHT_METERS, type FloorPlanFitMode, type FootprintCorner, type 
 const ROOM_INPUT_MIN = 2;
 const ROOM_INPUT_MAX = 20;
 
-const CORNER_LABELS: Record<FootprintCorner, string> = {
-  nw: 'L: front left corner out',
-  ne: 'L: front right corner out',
-  sw: 'L: back left corner out',
-  se: 'L: back right corner out',
+const CORNER_LABELS: Record<FootprintCorner, MessageId> = {
+  nw: 'panelsBBuild.cornerNw',
+  ne: 'panelsBBuild.cornerNe',
+  sw: 'panelsBBuild.cornerSw',
+  se: 'panelsBBuild.cornerSe',
 };
 const CORNERS = Object.keys(CORNER_LABELS) as FootprintCorner[];
 
@@ -45,6 +46,7 @@ function defaultCutSize(size: number): number {
 function FootprintShape(): JSX.Element {
   const { layout, actions, history } = useRoomEditor();
   const refuse = useRefusal();
+  const t = useT();
   const shapeId = useId();
   const cutWidthId = useId();
   const cutDepthId = useId();
@@ -62,9 +64,9 @@ function FootprintShape(): JSX.Element {
     history.commitNow();
     actions.setCutout(next);
     const said = [
-      moved > 0 ? `Moved ${moved} ${moved === 1 ? 'item' : 'items'} out of the cut corner.` : '',
-      takenIn > 0 ? `${takenIn} outdoor ${takenIn === 1 ? 'item now stands' : 'items now stand'} indoors.` : '',
-      zonesGone > 0 ? `Removed ${zonesGone} ${zonesGone === 1 ? 'zone' : 'zones'} in the cut corner.` : '',
+      moved > 0 ? t('panelsBBuild.movedOutOfCorner', { count: moved }) : '',
+      takenIn > 0 ? t('panelsBBuild.outdoorTakenIn', { count: takenIn }) : '',
+      zonesGone > 0 ? t('panelsBBuild.zonesRemovedInCorner', { count: zonesGone }) : '',
     ].filter(Boolean);
     if (said.length > 0) {
       notifyWithUndo(said.join(' '), { current: () => layoutStore.getState().layout, undo: history.undo });
@@ -73,7 +75,7 @@ function FootprintShape(): JSX.Element {
 
   return (
     <div>
-      <Label htmlFor={shapeId}>House shape</Label>
+      <Label htmlFor={shapeId}>{t('panelsBBuild.houseShape')}</Label>
       <Select
         id={shapeId}
         value={cutout?.corner ?? 'rectangle'}
@@ -88,17 +90,17 @@ function FootprintShape(): JSX.Element {
           }
         }}
       >
-        <option value="rectangle">Rectangle</option>
+        <option value="rectangle">{t('panelsBBuild.rectangle')}</option>
         {CORNERS.map((corner) => (
           <option key={corner} value={corner}>
-            {CORNER_LABELS[corner]}
+            {t(CORNER_LABELS[corner])}
           </option>
         ))}
       </Select>
       {cutout && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <div>
-            <Label htmlFor={cutWidthId}>Cut width</Label>
+            <Label htmlFor={cutWidthId}>{t('panelsBBuild.cutWidth')}</Label>
             <RoomDimensionInput
               id={cutWidthId}
               value={cutout.width}
@@ -107,7 +109,7 @@ function FootprintShape(): JSX.Element {
             />
           </div>
           <div>
-            <Label htmlFor={cutDepthId}>Cut depth</Label>
+            <Label htmlFor={cutDepthId}>{t('panelsBBuild.cutDepth')}</Label>
             <RoomDimensionInput
               id={cutDepthId}
               value={cutout.depth}
@@ -119,17 +121,17 @@ function FootprintShape(): JSX.Element {
       )}
       <p className="mt-1 text-xs text-muted-foreground">
         {cutout
-          ? 'On every floor. The two new walls take the colour of the side they face. A flat roof or none.'
-          : 'Cut a corner out of the house to make an L, on every floor.'}
+          ? t('panelsBBuild.cutoutNote')
+          : t('panelsBBuild.cutoutHint')}
       </p>
     </div>
   );
 }
 
-const FIT_MODE_HINTS: Record<FloorPlanFitMode, string> = {
-  stretch: '↔️ Stretches image to fill entire room',
-  cover: '📐 Covers room, may crop image',
-  contain: '🖼️ Shows full image, may have gaps',
+const FIT_MODE_HINTS: Record<FloorPlanFitMode, MessageId> = {
+  stretch: 'panelsBBuild.fitStretchHint',
+  cover: 'panelsBBuild.fitCoverHint',
+  contain: 'panelsBBuild.fitContainHint',
 };
 
 /** The traced image's size in pixels, or null when it can't be decoded. */
@@ -155,6 +157,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
   const exploring = useExploring();
   const refuse = useRefusal();
   const unit = useLengthUnit();
+  const t = useT();
   const calibrating = usePlanCalibration() !== null;
   const transform = layout.floorPlanTransform;
 
@@ -164,7 +167,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
     const size = await imageSize(url);
     // Read the house again after the wait: the image may be gone or replaced.
     if (!size || layoutStore.getState().layout.floorPlanImage !== url) {
-      refuse("The floor plan image couldn't be read");
+      refuse(t('panelsBBuild.planUnreadable'));
       return;
     }
     if (activeFloorIndex !== 0) actions.setActiveFloorIndex(0);
@@ -178,31 +181,31 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
       <p className="text-xs text-muted-foreground">
         {transform
           ? unit === 'imperial'
-            ? `Calibrated: 1 ft is ${Math.round(0.3048 / transform.scale)} image pixels.`
-            : `Calibrated: 1 m is ${Math.round(1 / transform.scale)} image pixels.`
-          : 'Measure a known length on the plan to scale it, then drag it into place.'}
+            ? t('panelsBBuild.calibratedFt', { pixels: Math.round(0.3048 / transform.scale) })
+            : t('panelsBBuild.calibratedM', { pixels: Math.round(1 / transform.scale) })
+          : t('panelsBBuild.calibrateHint')}
       </p>
       <div className="flex gap-2">
         <Button
           onClick={() => void start('points')}
           disabled={exploring || calibrating}
-          title={exploring ? NOT_WHILE_EXPLORING : 'Click two points on the plan and type the length between them'}
+          title={exploring ? NOT_WHILE_EXPLORING : t('panelsBBuild.calibrateTitle')}
           variant="outline"
           size="sm"
           className="flex-1 text-xs"
         >
-          📏 {transform ? 'Measure again' : 'Calibrate scale'}
+          📏 {transform ? t('panelsBBuild.measureAgain') : t('panelsBBuild.calibrateScale')}
         </Button>
         {transform && (
           <Button
             onClick={() => void start('move')}
             disabled={exploring || calibrating}
-            title={exploring ? NOT_WHILE_EXPLORING : 'Drag the plan into place in the 2D view'}
+            title={exploring ? NOT_WHILE_EXPLORING : t('panelsBBuild.moveTitle')}
             variant="outline"
             size="sm"
             className="flex-1 text-xs"
           >
-            ✋ Move
+            ✋ {t('panelsBBuild.move')}
           </Button>
         )}
       </div>
@@ -217,7 +220,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
           size="sm"
           className="w-full text-xs"
         >
-          Fit to the house instead
+          {t('panelsBBuild.fitToHouse')}
         </Button>
       )}
     </div>
@@ -234,6 +237,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const { layout, activeFloor, actions } = useRoomEditor();
   const refuse = useRefusal();
   const unit = useLengthUnit();
+  const t = useT();
   const view = useViewSettings('floorPlan3DEffect');
   const { setView } = useEditorViewActions();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -259,21 +263,21 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Room Settings</CardTitle>
+        <CardTitle>{t('panelsBBuild.roomSettings')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <Label htmlFor={nameId}>Layout Name</Label>
+          <Label htmlFor={nameId}>{t('panelsBBuild.layoutName')}</Label>
           <Input
             id={nameId}
             value={layout.name}
             maxLength={MAX_NAME_LENGTH}
             onChange={(e) => actions.setName(e.target.value)}
-            placeholder="My Room"
+            placeholder={t('panelsBBuild.namePlaceholder')}
           />
         </div>
         <div>
-          <Label htmlFor={widthId}>Width ({lengthUnitName(unit)})</Label>
+          <Label htmlFor={widthId}>{t('panelsBBuild.widthIn', { unit: lengthUnitName(unit) })}</Label>
           <RoomDimensionInput
             id={widthId}
             value={layout.width}
@@ -285,7 +289,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           />
         </div>
         <div>
-          <Label htmlFor={heightId}>Depth ({lengthUnitName(unit)})</Label>
+          <Label htmlFor={heightId}>{t('panelsBBuild.depthIn', { unit: lengthUnitName(unit) })}</Label>
           <RoomDimensionInput
             id={heightId}
             value={layout.height}
@@ -298,7 +302,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
         </div>
         <FootprintShape />
         <div>
-          <Label htmlFor={storeyId}>Storey height ({lengthUnitName(unit)})</Label>
+          <Label htmlFor={storeyId}>{t('panelsBBuild.storeyHeightIn', { unit: lengthUnitName(unit) })}</Label>
           <div className="flex items-center gap-2">
             <RoomDimensionInput
               id={storeyId}
@@ -314,19 +318,22 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                 size="sm"
                 className="text-xs shrink-0"
                 onClick={() => actions.setStoreyHeight(null)}
-                title={`Back to the standard ${formatMetres(FLOOR_HEIGHT_METERS, undefined, unit)} storey`}
+                title={t('panelsBBuild.storeyResetTitle', { height: formatMetres(FLOOR_HEIGHT_METERS, undefined, unit) })}
               >
-                Reset
+                {t('panelsBBuild.storeyReset')}
               </Button>
             )}
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {activeFloor.name}, floor to floor. Try {unit === 'imperial' ? formatMetres(2.5, undefined, unit) : '2.5'} for a basement or{' '}
-            {unit === 'imperial' ? formatMetres(1.1, undefined, unit) : '1.1'} for a loft knee wall.
+            {t('panelsBBuild.storeyHint', {
+              floor: activeFloor.name,
+              basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : '2.5',
+              loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : '1.1',
+            })}
           </p>
         </div>
         <div>
-          <Label htmlFor={colorId}>Floor colour</Label>
+          <Label htmlFor={colorId}>{t('panelsBBuild.floorColour')}</Label>
           <Input
             id={colorId}
             type="color"
@@ -336,14 +343,14 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
         </div>
 
         <div className="pt-2 border-t">
-          <Label className="text-sm font-medium">Floor Plan Image</Label>
+          <Label className="text-sm font-medium">{t('panelsBBuild.floorPlanImage')}</Label>
           <div className="mt-2 space-y-2">
             {layout.floorPlanImage ? (
               <>
-                <div className="text-xs text-muted-foreground bg-green-50 p-2 rounded">✓ Floor plan uploaded</div>
+                <div className="text-xs text-muted-foreground bg-green-50 p-2 rounded">{t('panelsBBuild.planUploaded')}</div>
                 <div>
                   <Label htmlFor={opacityId} className="text-xs">
-                    Opacity: {((layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0)}%
+                    {t('panelsBBuild.opacity', { percent: ((layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0) })}
                   </Label>
                   <Input
                     id={opacityId}
@@ -358,7 +365,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                 </div>
                 {/* #920: the image as the finished floor, or a guide to draw walls over. */}
                 <fieldset className="space-y-1 pt-2" disabled={exploring} title={exploring ? NOT_WHILE_EXPLORING : undefined}>
-                  <legend className="text-xs font-medium">Use the plan as</legend>
+                  <legend className="text-xs font-medium">{t('panelsBBuild.usePlanAs')}</legend>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
                       type="radio"
@@ -367,7 +374,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                       onChange={() => actions.setFloorPlanMode('drawing')}
                       className="w-4 h-4"
                     />
-                    The ground floor
+                    {t('panelsBBuild.planAsGround')}
                   </label>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
@@ -377,12 +384,12 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                       onChange={() => actions.setFloorPlanMode('underlay')}
                       className="w-4 h-4"
                     />
-                    A guide to trace walls over
+                    {t('panelsBBuild.planAsGuide')}
                   </label>
                   <p className="text-xs text-muted-foreground">
                     {underlay
-                      ? 'Shown on the 2D plan only, under the walls. The house is built as usual and the printout leaves it out.'
-                      : 'The image is the floor in 3D, and the ground floor builds no outer walls or foundation.'}
+                      ? t('panelsBBuild.planGuideNote')
+                      : t('panelsBBuild.planGroundNote')}
                   </p>
                 </fieldset>
                 {!underlay && (
@@ -396,11 +403,11 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                     className="w-4 h-4 rounded border-gray-300"
                   />
                   <Label htmlFor={effectId} className="text-xs cursor-pointer">
-                    Enable 3D Displacement Effect
+                    {t('panelsBBuild.displacement')}
                   </Label>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Creates height variations based on the floor plan image brightness
+                  {t('panelsBBuild.displacementNote')}
                 </p>
                 </>
                 )}
@@ -410,7 +417,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                 {!layout.floorPlanTransform && (
                 <div>
                   <Label htmlFor={fitModeId} className="text-xs">
-                    Fit Mode
+                    {t('panelsBBuild.fitMode')}
                   </Label>
                   <Select
                     id={fitModeId}
@@ -418,18 +425,18 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                     onValueChange={(value) => actions.setFloorPlanFitMode(value as FloorPlanFitMode)}
                     className="w-full text-xs"
                   >
-                    <option value="stretch">Stretch (Fill Room)</option>
-                    <option value="cover">Cover (No Gaps)</option>
-                    <option value="contain">Contain (Show All)</option>
+                    <option value="stretch">{t('panelsBBuild.fitStretch')}</option>
+                    <option value="cover">{t('panelsBBuild.fitCover')}</option>
+                    <option value="contain">{t('panelsBBuild.fitContain')}</option>
                   </Select>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {FIT_MODE_HINTS[layout.floorPlanFitMode ?? 'stretch']}
+                    {t(FIT_MODE_HINTS[layout.floorPlanFitMode ?? 'stretch'])}
                   </p>
                 </div>
                 )}
 
                 <Button onClick={() => actions.setFloorPlan(null)} variant="outline" size="sm" className="w-full text-xs">
-                  Remove Floor Plan
+                  {t('panelsBBuild.removePlan')}
                 </Button>
               </>
             ) : (
@@ -441,7 +448,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                       {planImageProblemText(planImageProblem(layout.floorPlanImageRef))}
                     </p>
                     <Button onClick={() => actions.setFloorPlan(null)} variant="outline" size="sm" className="w-full text-xs">
-                      Remove Floor Plan
+                      {t('panelsBBuild.removePlan')}
                     </Button>
                   </>
                 )}
@@ -459,9 +466,9 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                   size="sm"
                   className="w-full text-xs"
                 >
-                  📤 Upload Floor Plan
+                  {t('panelsBBuild.uploadPlan')}
                 </Button>
-                <p className="text-xs text-muted-foreground">Upload an image to overlay on your room layout</p>
+                <p className="text-xs text-muted-foreground">{t('panelsBBuild.uploadPlanNote')}</p>
               </>
             )}
           </div>

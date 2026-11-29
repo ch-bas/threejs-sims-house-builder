@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { type MessageId, useT } from '../hooks/use-t';
 import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
 import { PITCHED_OVER_CUTOUT_REFUSAL, roofCoversCutout } from '../lib/cutout';
 import {
@@ -38,11 +39,12 @@ export function RoofPanel(): JSX.Element {
   // Show what the roof actually renders in when it has no colour of its own.
   const color = layout.roof?.color ?? ROOF_STYLE_DEFAULT_COLORS[style];
   const id = useId();
+  const t = useT();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">🏠 Roof</CardTitle>
+        <CardTitle className="text-base">{t('panelsBBuild.roofTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* The plan draws no roof or dormers: say so instead of letting the
@@ -50,17 +52,17 @@ export function RoofPanel(): JSX.Element {
             result on the way back (#289). */}
         {view.view2D && (
           <p className="text-[10px] text-muted-foreground" role="note">
-            Shown in the 3D view only.
+            {t('panelsBBuild.shown3DOnly')}
           </p>
         )}
         <div>
-          <Label htmlFor={`${id}-style`} className="text-xs">Style</Label>
+          <Label htmlFor={`${id}-style`} className="text-xs">{t('panelsBBuild.roofStyleLabel')}</Label>
           <Select
             id={`${id}-style`}
             value={style}
             onValueChange={(value) => actions.setRoofStyle(value as RoofStyle)}
             className="text-xs"
-            aria-label="Roof style"
+            aria-label={t('panelsBBuild.roofStyleAria')}
           >
             {ROOF_STYLES.map((option) => (
               <option key={option} value={option} disabled={!!layout.cutout && !roofCoversCutout(option)}>
@@ -76,7 +78,7 @@ export function RoofPanel(): JSX.Element {
         </div>
         {style !== 'none' && (
           <div>
-            <Label htmlFor={`${id}-colour`} className="text-xs">Colour</Label>
+            <Label htmlFor={`${id}-colour`} className="text-xs">{t('panelsBBuild.roofColour')}</Label>
             <Input
               id={`${id}-colour`}
               type="color"
@@ -89,20 +91,20 @@ export function RoofPanel(): JSX.Element {
         {(style === 'gable' || style === 'hipped') && <RoofShapeControls />}
         {(style === 'gable' || style === 'hipped') && <DormersSection />}
         <p className="text-[10px] text-muted-foreground">
-          The roof sits on top of the highest floor. A gable&apos;s ridge runs along the longer side unless you turn it.
+          {t('panelsBBuild.roofNote')}
         </p>
       </CardContent>
     </Card>
   );
 }
 
-const RIDGE_LABELS: Record<RoofRidge, string> = { x: 'East–west', z: 'North–south' };
 const AUTO_RIDGE = 'auto';
 
 /** Pitch for a gable or hipped roof, and which way a gable's ridge runs (#916). */
 function RoofShapeControls(): JSX.Element | null {
   const { layout, actions } = useRoomEditor();
   const id = useId();
+  const t = useT();
   const roof = layout.roof;
   if (!roof) return null;
   const pitch = roof.pitch ?? DEFAULT_ROOF_PITCH;
@@ -112,12 +114,15 @@ function RoofShapeControls(): JSX.Element | null {
   const terrace = partyWallsHoldRidge(layout.neighbours);
   const unfitted = unfittedDormers(roof, layout.width, layout.height).length;
   // Picking the axis the longer side gives keeps it there when the house is resized.
-  const axisLabel = (axis: RoofRidge) => `${RIDGE_LABELS[axis]}${axis === longer ? ' (pinned)' : ''}`;
+  const axisLabel = (axis: RoofRidge) =>
+    axis === 'x'
+      ? t(longer === 'x' ? 'panelsBBuild.ridgeXPinned' : 'panelsBBuild.ridgeX')
+      : t(longer === 'z' ? 'panelsBBuild.ridgeZPinned' : 'panelsBBuild.ridgeZ');
   return (
     <div className="space-y-2">
       <div>
         <Label htmlFor={`${id}-pitch`} className="text-xs">
-          Pitch: {degrees}
+          {t('panelsBBuild.pitch', { degrees })}
         </Label>
         <Input
           id={`${id}-pitch`}
@@ -132,21 +137,21 @@ function RoofShapeControls(): JSX.Element | null {
         />
         {unfitted > 0 && (
           <p className="mt-1 text-[10px] text-muted-foreground" role="note">
-            {unfitted === 1 ? 'A dormer doesn’t fit at this pitch.' : 'Some dormers don’t fit at this pitch.'} Raise the pitch, or make the dormer lower.
+            {t(unfitted === 1 ? 'panelsBBuild.dormerUnfitOne' : 'panelsBBuild.dormerUnfitSome')}
           </p>
         )}
       </div>
       {roof.style === 'gable' && (
         <div>
-          <Label htmlFor={`${id}-ridge`} className="text-xs">Ridge</Label>
+          <Label htmlFor={`${id}-ridge`} className="text-xs">{t('panelsBBuild.ridge')}</Label>
           <Select
             id={`${id}-ridge`}
             value={roof.ridge ?? AUTO_RIDGE}
             onValueChange={(value) => actions.setRoofRidge(value === 'x' || value === 'z' ? value : null)}
             className="text-xs"
-            aria-label="Ridge direction"
+            aria-label={t('panelsBBuild.ridgeAria')}
           >
-            <option value={AUTO_RIDGE}>Along the longer side ({RIDGE_LABELS[longer].toLowerCase()})</option>
+            <option value={AUTO_RIDGE}>{t(longer === 'x' ? 'panelsBBuild.ridgeAutoX' : 'panelsBBuild.ridgeAutoZ')}</option>
             <option value="x">{axisLabel('x')}</option>
             <option value="z" disabled={terrace && roof.ridge !== 'z'}>
               {axisLabel('z')}
@@ -154,7 +159,7 @@ function RoofShapeControls(): JSX.Element | null {
           </Select>
           {terrace && (
             <p className="mt-1 text-[10px] text-muted-foreground" role="note">
-              The attached houses keep the ridge from running north–south.
+              {t('panelsBBuild.ridgeTerrace')}
             </p>
           )}
         </div>
@@ -163,12 +168,24 @@ function RoofShapeControls(): JSX.Element | null {
   );
 }
 
-const SIDE_LABELS: Record<WallId, string> = { north: 'North (street)', south: 'South (garden)', east: 'East', west: 'West' };
+const SIDE_LABELS: Record<WallId, MessageId> = {
+  north: 'panelsBBuild.sideNorth',
+  south: 'panelsBBuild.sideSouth',
+  east: 'panelsBBuild.sideEast',
+  west: 'panelsBBuild.sideWest',
+};
+const NO_SLOPE_LABELS: Record<WallId, MessageId> = {
+  north: 'panelsBBuild.sideNorthNoSlope',
+  south: 'panelsBBuild.sideSouthNoSlope',
+  east: 'panelsBBuild.sideEastNoSlope',
+  west: 'panelsBBuild.sideWestNoSlope',
+};
 const PRESETS = Object.keys(DORMER_PRESET_LABELS) as DormerPreset[];
 
 /** Roof dormers (#203): one row of controls per dormer, on the slopes this roof has. */
 function DormersSection(): JSX.Element {
   const { layout, actions } = useRoomEditor();
+  const t = useT();
   const style = layout.roof?.style ?? 'none';
   const dormers = layout.roof?.dormers ?? [];
   const sides = roofSlopeSides(layout.roof ?? style, layout.width, layout.height);
@@ -178,7 +195,7 @@ function DormersSection(): JSX.Element {
   return (
     <div className="space-y-2 border-t pt-2">
       <div className="flex items-center justify-between">
-        <Label className="text-xs">Dormers</Label>
+        <Label className="text-xs">{t('panelsBBuild.dormers')}</Label>
         <Button
           variant="outline"
           size="sm"
@@ -189,7 +206,7 @@ function DormersSection(): JSX.Element {
             actions.addDormer({ side: defaultSide, width: 2, ...dormerPresetFields('juliet') });
           }}
         >
-          Add dormer
+          {t('panelsBBuild.addDormer')}
         </Button>
       </div>
       {dormers.map((dormer, index) => (
@@ -202,6 +219,7 @@ function DormersSection(): JSX.Element {
 function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number; sides: readonly WallId[] }): JSX.Element {
   const { layout, actions } = useRoomEditor();
   const unit = useLengthUnit();
+  const t = useT();
   const widthId = useId();
   const offsetId = useId();
   const preset = dormerPresetOf(dormer);
@@ -214,27 +232,27 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
   const maxWidth = dormerMaxWidth(roof, layout.width, layout.height, baseY, dormer);
 
   return (
-    <div className="space-y-2 rounded-md border p-2" aria-label={`Dormer ${index + 1}`} role="group">
+    <div className="space-y-2 rounded-md border p-2" aria-label={t('panelsBBuild.dormer', { number: index + 1 })} role="group">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium">Dormer {index + 1}</span>
+        <span className="text-xs font-medium">{t('panelsBBuild.dormer', { number: index + 1 })}</span>
         <Button variant="ghost" size="sm" className="text-xs" onClick={() => actions.removeDormer(dormer.id)}>
-          Remove
+          {t('panelsBBuild.remove')}
         </Button>
       </div>
       <Select
         value={dormer.side}
         onValueChange={(value) => actions.updateDormer(dormer.id, { side: value as WallId })}
         className="text-xs"
-        aria-label="Slope"
+        aria-label={t('panelsBBuild.slope')}
       >
         {sides.map((side) => (
           <option key={side} value={side}>
-            {SIDE_LABELS[side]}
+            {t(SIDE_LABELS[side])}
           </option>
         ))}
         {!onSlope && (
           <option value={dormer.side} disabled>
-            {SIDE_LABELS[dormer.side]} (no slope)
+            {t(NO_SLOPE_LABELS[dormer.side])}
           </option>
         )}
       </Select>
@@ -242,7 +260,7 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
         value={preset ?? 'custom'}
         onValueChange={(value) => actions.updateDormer(dormer.id, dormerPresetFields(value as DormerPreset))}
         className="text-xs"
-        aria-label="Face"
+        aria-label={t('panelsBBuild.face')}
       >
         {PRESETS.map((option) => (
           <option key={option} value={option}>
@@ -251,14 +269,14 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
         ))}
         {preset === null && (
           <option value="custom" disabled>
-            Custom openings
+            {t('panelsBBuild.customOpenings')}
           </option>
         )}
       </Select>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <Label htmlFor={widthId} className="text-[10px]">
-            Width ({lengthUnitSymbol(unit)})
+            {t('panelsBBuild.widthIn', { unit: lengthUnitSymbol(unit) })}
           </Label>
           <RoomDimensionInput
             id={widthId}
@@ -271,7 +289,7 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
         </div>
         <div>
           <Label htmlFor={offsetId} className="text-[10px]">
-            Offset ({lengthUnitSymbol(unit)})
+            {t('panelsBBuild.offsetIn', { unit: lengthUnitSymbol(unit) })}
           </Label>
           <RoomDimensionInput
             id={offsetId}
@@ -285,12 +303,12 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
       </div>
       {onSlope && offsetRange === null && (
         <p className="text-[10px] text-muted-foreground" role="note">
-          Doesn&apos;t fit on this roof — the slope is too low or too short for a dormer.
+          {t('panelsBBuild.dormerNoFit')}
         </p>
       )}
       <Input
         type="color"
-        aria-label="Dormer finish"
+        aria-label={t('panelsBBuild.dormerFinish')}
         value={dormer.color ?? '#ece6da'}
         onChange={(event) => actions.updateDormer(dormer.id, { color: event.target.value })}
         className="h-8 w-full"

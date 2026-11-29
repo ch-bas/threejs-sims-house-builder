@@ -7,11 +7,14 @@ import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-sto
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useScrollCue } from '../hooks/use-scroll-cue';
+import { useT } from '../hooks/use-t';
 import { budgetBlockedReason } from '../lib/budget';
 import { CATALOG_DRAG_MIME, catalogKey, catalogTileBlockedReason } from '../lib/catalog-drag';
 import { catalogDragKey, withVariant } from '../lib/catalog-variants';
-import { CURRENCY_SYMBOL, FURNITURE_CATALOG } from '../lib/constants';
+import { FURNITURE_CATALOG } from '../lib/constants';
+import { formatMoney } from '../lib/format';
 import { catalogFitsItsTiles, catalogPageSize, COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
+import { catalogueName } from '../lib/i18n/names';
 import { buildToolLabel, buildToolsTitle } from '../lib/modes';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { CctvMenu } from './cctv-menu';
@@ -27,6 +30,7 @@ export interface CatalogStripProps {
 }
 
 export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Element {
+  const t = useT();
   const activeFloorIndex = useActiveFloorIndex();
   const gameMode = useEditorView((state) => state.gameMode);
   // Hard budget (#463e): tiles over what's left grey out; null when off.
@@ -70,7 +74,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: collapsed ? 0 : 8 }}>
           <StripToggle
-            label="Security Cameras"
+            label={t('aCatalogue.securityCameras')}
             collapsed={collapsed}
             onToggle={() => setCollapsed((c) => !c)}
           />
@@ -100,7 +104,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         <div
           ref={gridRef}
           role="group"
-          aria-label="Catalogue"
+          aria-label={t('aCatalogue.catalogue')}
           className="pc-catalog-row"
           style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}
         >
@@ -135,7 +139,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
     );
   }
 
-  const categoryLabel = category === 'all' ? 'All' : buildToolLabel(category);
+  const categoryLabel = category === 'all' ? t('aCatalogue.all') : buildToolLabel(category);
 
   return (
     <div
@@ -187,7 +191,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         {!fitted && (
         <PageButton
           icon="chevL"
-          label="Previous"
+          label={t('aCatalogue.previous')}
           onClick={() => setPage((p) => Math.max(0, p - 1))}
           disabled={safePage === 0}
         />
@@ -212,7 +216,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
               paddingLeft: 2,
             }}
           >
-            Catalogue Selection
+            {t('aCatalogue.catalogueSelection')}
           </div>
           <div
             ref={gridRef}
@@ -265,7 +269,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         {!fitted && (
         <PageButton
           icon="chevR"
-          label="Next"
+          label={t('aCatalogue.next')}
           onClick={() => setPage((p) => Math.min(pages - 1, p + 1))}
           disabled={safePage >= pages - 1}
         />
@@ -284,12 +288,13 @@ interface StripToggleProps {
 
 /** Strip header that doubles as the show/hide toggle. */
 function StripToggle({ label, collapsed, onToggle }: StripToggleProps): JSX.Element {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={!collapsed}
-      title={collapsed ? 'Show catalogue' : 'Hide catalogue'}
+      title={collapsed ? t('aCatalogue.showCatalogue') : t('aCatalogue.hideCatalogue')}
       className="pc-hud-header"
       style={{
         fontSize: 12,
@@ -373,11 +378,14 @@ interface CatalogTileProps {
 }
 
 function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, showName, docked, overBudget }: CatalogTileProps): JSX.Element {
+  const t = useT();
   const icon = iconForItem(item.type, item.category, item.openingStyle);
   const blocked = blockedReason !== null;
+  const name = catalogueName(item.type, item.name, item.openingStyle);
+  const price = showName && overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
   const colour = entry.variants?.[picked]?.name;
-  const named = colour ? `${item.name}, ${colour}` : item.name;
+  const named = colour ? `${name}, ${colour}` : name;
   const tile = (
     <button
       type="button"
@@ -392,11 +400,11 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         onAdd();
       }}
       aria-disabled={blocked || undefined}
-      aria-label={`${named}, ${showName && overBudget ? 'Over budget' : `${CURRENCY_SYMBOL}${item.price.toLocaleString()}`}`}
+      aria-label={`${named}, ${price}`}
       title={
         blocked
-          ? `${item.name} — ${blockedReason}`
-          : `${item.name} — ${CURRENCY_SYMBOL}${item.price.toLocaleString()}. Click to pick it up and click again to place it, drag it onto the view, or press Enter to place and position it with the keyboard.`
+          ? `${name} — ${blockedReason}`
+          : t('aCatalogue.stripTileHint', { item: name, price: formatMoney(item.price) })
       }
       {...roving}
       draggable={!blocked}
@@ -436,7 +444,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
               : { textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
           }}
         >
-          {item.name}
+          {name}
         </span>
       )}
       <span
@@ -451,7 +459,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
           lineHeight: 1,
         }}
       >
-        {showName && overBudget ? 'Over budget' : `${CURRENCY_SYMBOL}${item.price.toLocaleString()}`}
+        {price}
       </span>
     </button>
   );

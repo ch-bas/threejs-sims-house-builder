@@ -2,24 +2,26 @@
 
 import { useEditorViewActions, useViewSettings } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { useT } from '../hooks/use-t';
 import { sceneWallDisplay } from '../lib/walkthrough-view';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import { PlanViewToggle } from './view-options';
+import type { MessageId } from '../lib/i18n';
 import type { ViewSettings } from '../lib/types';
 
 type WallDisplay = ViewSettings['wallDisplay'];
 
 interface Mode {
   key: WallDisplay;
-  label: string;
+  label: MessageId;
   icon: PlotcraftIconName;
-  hint: string;
+  hint: MessageId;
 }
 
 const MODES: readonly Mode[] = [
-  { key: 'up',      label: 'Up',   icon: 'wall',   hint: 'All walls up' },
-  { key: 'cutaway', label: 'Cut',  icon: 'window', hint: 'Hide walls facing the camera (Automatic cutaway)' },
-  { key: 'down',    label: 'Down', icon: 'floor',  hint: 'All walls down — top-down planning view' },
+  { key: 'up',      label: 'panelsBWalk.wallUp',   icon: 'wall',   hint: 'panelsBWalk.wallUpHint' },
+  { key: 'cutaway', label: 'panelsBWalk.wallCut',  icon: 'window', hint: 'panelsBWalk.wallCutHint' },
+  { key: 'down',    label: 'panelsBWalk.wallDown', icon: 'floor',  hint: 'panelsBWalk.wallDownHint' },
 ];
 
 /**
@@ -36,6 +38,7 @@ export function WallDisplayPill(): JSX.Element {
   const off = view.view2D || walking;
   const shown = sceneWallDisplay(view.wallDisplay, walking);
   const { setView } = useEditorViewActions();
+  const t = useT();
 
   return (
     <div
@@ -58,13 +61,13 @@ export function WallDisplayPill(): JSX.Element {
           why they are off (#679). It takes the room of the tiles' glyphs, so
           the pill keeps its width beside the stats bar. */}
       <span className="pc-hud-header pc-wall-caption">
-        Walls
-        {off && <span className="pc-wall-caption__why">{walking ? 'Walking' : '3D only'}</span>}
+        {t('panelsBWalk.walls')}
+        {off && <span className="pc-wall-caption__why">{walking ? t('panelsBWalk.walking') : t('panelsBWalk.only3d')}</span>}
       </span>
 
       <div
         role="radiogroup"
-        aria-label="Wall display"
+        aria-label={t('panelsBWalk.wallDisplay')}
         style={{
           background: 'rgba(0, 0, 0, 0.20)',
           border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -77,6 +80,7 @@ export function WallDisplayPill(): JSX.Element {
       >
         {MODES.map((entry) => {
           const isActive = shown === entry.key;
+          const hint = t(entry.hint);
           return (
             <button
               key={entry.key}
@@ -90,7 +94,7 @@ export function WallDisplayPill(): JSX.Element {
                 if (next) setView((v) => ({ ...v, wallDisplay: next.key }));
               })}
               disabled={off}
-              title={walking ? `${entry.hint} — walls stay up while walking` : off ? `${entry.hint} — switch back to 3D view` : entry.hint}
+              title={walking ? t('panelsBWalk.wallHintWalking', { hint }) : off ? t('panelsBWalk.wallHintNot3d', { hint }) : hint}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{
                 padding: '4px 8px',
@@ -108,7 +112,7 @@ export function WallDisplayPill(): JSX.Element {
               }}
             >
               <Icon name={entry.icon} size={12} />
-              {entry.label}
+              {t(entry.label)}
             </button>
           );
         })}
