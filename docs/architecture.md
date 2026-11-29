@@ -13,7 +13,7 @@ differs from the catalogue.
 
 ```
 ./                                       Root config
-├── next.config.mjs                      Static export; the Pages basePath when GITHUB_PAGES=true; Next's own lint pass off (CI lints)
+├── next.config.mjs                      Static export; the Pages basePath when GITHUB_PAGES=true; Next's own lint pass off (CI lints); the visit count's target host (#1037)
 ├── eslint.config.mjs                    Flat ESLint config: next/core-web-vitals plus the project rules, type-aware for TypeScript
 ├── vitest.config.mts                    Vitest: node environment by default (jsdom per file), the `@/` alias, JSX transform
 └── tailwind.config.ts, postcss.config.mjs
@@ -36,7 +36,7 @@ docs/                                    This file, the design notes, and the RE
 scripts/
 ├── add-preloads.d.mts                   Types for add-preloads.mjs, for the TypeScript test that imports it
 ├── add-preloads.mjs                     Post-build: preloads app/page.tsx's editor and engine chunks from out/index.html, read from the loadable manifest (#731)
-├── add-csp.mjs                          Post-build: the Content-Security-Policy meta, hashing each page's inline scripts (#445); script files narrowed to the basePath (#579)
+├── add-csp.mjs                          Post-build: the Content-Security-Policy meta, hashing each page's inline scripts (#445); script files narrowed to the basePath (#579); the GoatCounter origin in connect-src when NEXT_PUBLIC_GOATCOUNTER is set (#1037)
 ├── add-csp.d.mts                        Types of add-csp.mjs's exports, for its test
 ├── build-sw.mjs                         Post-build: out/sw.js, the offline service worker: precaches the page, the shell and _next/static/ with a SHA-256 per file, hashed files cache first, the page network first; answers 'is-mine'; counts only windows under its scope; NEXT_PUBLIC_SERVICE_WORKER=off writes a worker that removes itself (#933)
 ├── build-sw.d.mts                       Types of build-sw.mjs's exports, for its test
@@ -140,6 +140,7 @@ components/
     │   ├── ambience.ts                  EXPLORE ambience (#911): rain gain by weather and indoors, footsteps by distance walked, birds and crickets by the hour, door creaks and knocks by distance: the pure mappings
     │   ├── ambience-engine.ts           The ambience's Web Audio graph on the shared context: rain loop, footsteps, calls, door creak and knock; loaded on demand (#911)
     │   ├── haptics.ts                   Touch buzz beside the cues (place, wall snap, refused): coarse pointer, reduced motion, per-device switch
+    │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; referrer origin only; no code, off-host, webdriver, DNT/GPC, offline or the per-device switch (held for the page even when storage can't keep it; a tour's choice stored when the tour ends) send nothing; a credential-free keepalive fetch, never sendBeacon (it sends cookies)
     │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718)
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house
@@ -336,6 +337,7 @@ components/
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
+    │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)
     │   ├── use-refusal.ts               `refuse(message)` for store-reading panels: the refused cue (muted with the sounds) and an error notice (#588, #642)

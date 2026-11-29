@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { backUpFromClick } from '../hooks/use-backup-reminder';
@@ -25,6 +25,7 @@ import {
   type StorageUsage,
 } from '../lib/storage-meter';
 import { clearSnapshots, subscribeSnapshots } from '../lib/version-history';
+import { buildSiteCode, loadUsageCountChoice, saveUsageCountChoice, subscribeUsageCountChoice } from '../lib/visit-count';
 import type { RoomLayout } from '../lib/types';
 
 export interface StoragePanelProps {
@@ -46,6 +47,9 @@ const TENANT_COLOURS: Record<StorageTenant, string> = {
   other: 'bg-zinc-300',
 };
 
+const readUsageCountChoice = (): boolean => loadUsageCountChoice();
+const countOnByDefault = (): boolean => true;
+
 /** The autosave is debounced; measuring sooner would show the save before it. */
 const REMEASURE_AFTER_EDIT_MS = 2_000;
 
@@ -58,6 +62,9 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   // Whether the browser keeps this site's storage (#928); null where it can't say.
   const [kept, setKept] = useState<boolean | null>(null);
   const [care, setCare] = useState<StorageCare>(() => readStorageCare());
+  // The anonymous visit count's switch (#1037), per device; none in a build without a counter.
+  const counted = useSyncExternalStore(subscribeUsageCountChoice, readUsageCountChoice, countOnByDefault);
+  const [hasCounter] = useState(() => buildSiteCode() !== null);
 
   useEffect(() => {
     let live = true;
@@ -277,6 +284,16 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             </Button>
           </div>
         </div>
+
+        {hasCounter && (
+          <div className="space-y-1 text-xs">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={counted} onChange={(event) => saveUsageCountChoice(event.target.checked)} />
+              Anonymous usage count
+            </label>
+            <p className="text-muted-foreground">Counts visits and a few actions, anonymously: no cookies, no house data.</p>
+          </div>
+        )}
 
         <input ref={fileInputRef} type="file" accept=".json,application/json" onChange={handleFile} className="hidden" />
       </CardContent>

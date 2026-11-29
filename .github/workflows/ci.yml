@@ -61,11 +61,18 @@ jobs:
           # variable SERVICE_WORKER=off builds a worker that removes itself
           # and the app's caches (scripts/build-sw.mjs). Unset: offline on.
           NEXT_PUBLIC_SERVICE_WORKER: ${{ vars.SERVICE_WORKER }}
+          # The anonymous visit count (#1037): the repository variable
+          # GOATCOUNTER is the site code; unset builds no counter at all.
+          NEXT_PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER }}
 
       # The Content-Security-Policy meta, hashed from this build's inline
       # scripts (#445). Idempotent, so it is safe if the build ran it too.
       - name: Add the Content-Security-Policy
         run: node scripts/add-csp.mjs
+        env:
+          # The re-run must name the visit count's origin too (#1037), or it
+          # would replace the build's policy with one that blocks the beacons.
+          NEXT_PUBLIC_GOATCOUNTER: ${{ vars.GOATCOUNTER }}
 
       # Gzip sizes against scripts/bundle-budget.json (#732): first-load JS,
       # the largest chunk and the CSS, as a table in the job summary.

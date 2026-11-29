@@ -1,4 +1,5 @@
 import { useEditorViewActions, useSelection, useViewSettings } from '../contexts';
+import { countEvent } from '../lib/visit-count';
 import { useEvent } from './use-event';
 import type { GameMode } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
@@ -17,6 +18,7 @@ export function useSetGameMode(onSelectedWallChange: (wall: SelectedWall | null)
     // (and its paint/stamp panels) armed with no tile to disarm it (#151).
     if (mode !== 'build' && view.drawWallMode) toggle('drawWallMode');
     if (mode === 'live') {
+      countEvent('explore');
       // EXPLORE is for looking around: drop the selection so its
       // popover doesn't float over the walkthrough (#339).
       selectOnly(null);

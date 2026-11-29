@@ -41,6 +41,7 @@ import { useAskToKeepStorage } from './hooks/use-storage-persist';
 import { useThreeScene } from './hooks/use-three-scene';
 import { useTourPhase } from './hooks/use-tour-phase';
 import { useUpdatePrompt } from './hooks/use-update-prompt';
+import { useVisitCount } from './hooks/use-visit-count';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
 import { offerWhatsNew, useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
@@ -708,6 +709,8 @@ export function RoomOrganizer(): JSX.Element {
     });
   // Offline (#933): the service worker registers after the first frame.
   useServiceWorker(isReady && !shadersWarming);
+  // The anonymous visit count (#1037), also after the first frame.
+  useVisitCount(isReady && !shadersWarming);
 
   wallGhostsRef.current = (preview) => {
     const THREE = threeModuleRef.current;

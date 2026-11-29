@@ -14,6 +14,7 @@ import {
   takePhotoFocusReturn,
 } from '../lib/photo-mode';
 import { downloadBlob } from '../lib/plan-export/download';
+import { countEvent } from '../lib/visit-count';
 import { drawsForPhone } from '../three/texture-settings';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { ShotConditions } from '../lib/photo-presets';
@@ -281,6 +282,8 @@ export function usePhotoMode({
     }
     const blob = await encoded;
     if (!blob) notify('Could not save the photo — the image failed to encode.', 'error');
+    // Saved or kept in the album: both take the photo here.
+    else countEvent('photo');
     return blob;
   }, [rendererRef, sceneRef, cameraRef, invalidate]);
 

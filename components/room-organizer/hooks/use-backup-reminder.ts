@@ -15,6 +15,7 @@ import { notify } from '../lib/editor-notices';
 import { modalBlocksFiles } from '../lib/file-drop';
 import { downloadTextFile } from '../lib/plan-export/download';
 import { isTourSession } from '../lib/tour-session';
+import { countEvent } from '../lib/visit-count';
 import { isLoadedLayout } from './use-achievements';
 import { layoutStore } from './use-layout-store';
 import type { RoomLayout } from '../lib/types';
@@ -51,6 +52,7 @@ export async function downloadBackup(layout: RoomLayout): Promise<boolean> {
   // can't tell whether the player then cancels the save dialog, so a
   // cancelled download still counts as a backup here.
   recordBackup(Date.now());
+  countEvent('backup');
   const leftOut = libraryHousesLeftOut();
   if (leftOut > 0) {
     notify(

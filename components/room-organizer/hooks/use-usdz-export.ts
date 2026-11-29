@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { isChunkLoadError } from '../lib/chunk-reload';
 import { notify } from '../lib/editor-notices';
 import { downloadBlob } from '../lib/plan-export/download';
+import { countEvent } from '../lib/visit-count';
 import { useEvent } from './use-event';
 import type { RoomLayout } from '../lib/types';
 
@@ -89,6 +90,7 @@ export function useUsdzExport(layout: RoomLayout): UseUsdzExportResult {
         if (!toQuickLook) {
           // A file is a copy of the house as it was asked for.
           downloadBlob(fileName, blob);
+          countEvent('usdz');
           setState({ kind: 'idle' });
           return;
         }
