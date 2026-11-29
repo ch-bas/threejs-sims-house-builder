@@ -7,6 +7,7 @@ import {
   snapToWall as snapPositionToWall,
 } from '../lib/geometry';
 import { NO_WALLS, wallContact, wallLineKey, type WallContact } from '../lib/haptics';
+import { t } from '../lib/i18n';
 import { runPrice } from '../lib/item-run';
 import { isOpening, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
@@ -317,10 +318,11 @@ export function useItemPlacement({
       if (price > 0 && buildingCost + price > budget) {
         // Asked in the app (#649): nothing is added until the player agrees.
         void askConfirm({
-          title:
-            `This ${CURRENCY_SYMBOL}${price.toLocaleString()} purchase puts you over the ` +
-            `${CURRENCY_SYMBOL}${budget.toLocaleString()} budget. Place it anyway?`,
-          confirmLabel: 'Place it anyway',
+          title: t('notices.overBudgetPurchase', {
+            price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
+            budget: `${CURRENCY_SYMBOL}${budget.toLocaleString()}`,
+          }),
+          confirmLabel: t('notices.placeAnyway'),
         }).then((proceed) => {
           if (!proceed) return;
           const latest = latestRef.current;
@@ -353,10 +355,12 @@ export function useItemPlacement({
       if (refusePurchase?.(price)) return '';
       if (price > 0 && buildingCost + price > budget) {
         void askConfirm({
-          title:
-            `These ${items.length} pieces cost ${CURRENCY_SYMBOL}${price.toLocaleString()} and put you over the ` +
-            `${CURRENCY_SYMBOL}${budget.toLocaleString()} budget. Lay them anyway?`,
-          confirmLabel: 'Lay them anyway',
+          title: t('notices.overBudgetRun', {
+            count: items.length,
+            price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
+            budget: `${CURRENCY_SYMBOL}${budget.toLocaleString()}`,
+          }),
+          confirmLabel: t('notices.layAnyway'),
         }).then((proceed) => {
           if (!proceed) return;
           if (latestRef.current.refusePurchase?.(price)) return;

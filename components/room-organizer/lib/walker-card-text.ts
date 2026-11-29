@@ -5,6 +5,7 @@
  * first load.
  */
 
+import { t, type MessageId } from './i18n';
 import type { NeedKind } from './npc-needs';
 import type { WalkerDoing } from './walker-card';
 
@@ -24,40 +25,56 @@ export function walkerName(seed: number): string {
   return NAMES[(((Math.trunc(seed) * 13 + 7) % n) + n) % n]!;
 }
 
-const USING_LINES: Readonly<Record<NeedKind, string>> = {
-  hunger: 'Eating',
-  energy: 'Resting',
-  fun: 'Having fun',
-  hygiene: 'Washing',
+const USING_LINES: Readonly<Record<NeedKind, MessageId>> = {
+  hunger: 'game.walkerEating',
+  energy: 'game.walkerResting',
+  fun: 'game.walkerHavingFun',
+  hygiene: 'game.walkerWashing',
 };
 
-const SEEKING_LINES: Readonly<Record<NeedKind, string>> = {
-  hunger: 'Off to eat',
-  energy: 'Off for a rest',
-  fun: 'Off for some fun',
-  hygiene: 'Off for a wash',
+const SEEKING_LINES: Readonly<Record<NeedKind, MessageId>> = {
+  hunger: 'game.walkerOffToEat',
+  energy: 'game.walkerOffToRest',
+  fun: 'game.walkerOffForFun',
+  hygiene: 'game.walkerOffToWash',
 };
 
 /** The card's line: asleep, using something, on the way to it, or pottering about. */
 export function walkerActivity(doing: Readonly<WalkerDoing>): string {
-  if (doing.asleep) return 'Asleep';
-  if (doing.using) return USING_LINES[doing.using];
-  if (doing.seeking) return SEEKING_LINES[doing.seeking];
-  return doing.seated ? 'Sitting down' : 'Pottering about';
+  if (doing.asleep) return t('game.walkerAsleep');
+  if (doing.using) return t(USING_LINES[doing.using]);
+  if (doing.seeking) return t(SEEKING_LINES[doing.seeking]);
+  return t(doing.seated ? 'game.walkerSitting' : 'game.walkerPottering');
 }
 
-/** The card's bars, in `NEED_KINDS` order: full is a need met. */
+/** The card's bars, in `NEED_KINDS` order: full is a need met. Read when shown, in the language shown. */
 export const NEED_BAR_LABELS: Readonly<Record<NeedKind, string>> = {
-  hunger: 'Food',
-  energy: 'Energy',
-  fun: 'Fun',
-  hygiene: 'Hygiene',
+  get hunger() {
+    return t('game.needFood');
+  },
+  get energy() {
+    return t('game.needEnergy');
+  },
+  get fun() {
+    return t('game.needFun');
+  },
+  get hygiene() {
+    return t('game.needHygiene');
+  },
 };
 
 /** What the card says a walker with a bubble goes without. */
 export const WANT_LINES: Readonly<Record<NeedKind, string>> = {
-  hunger: 'Hungry, and can’t find food',
-  energy: 'Tired, and can’t find a bed',
-  fun: 'Bored, with nothing to do',
-  hygiene: 'Needs a wash, and can’t find one',
+  get hunger() {
+    return t('game.wantFood');
+  },
+  get energy() {
+    return t('game.wantBed');
+  },
+  get fun() {
+    return t('game.wantFun');
+  },
+  get hygiene() {
+    return t('game.wantWash');
+  },
 };

@@ -1,5 +1,7 @@
 import { isInsideBuilding, rotatedHalfExtents, shellWalls, type FootprintBuilding, type ShellWall } from './footprint';
 import { formatMetres } from './format';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { isWallMounted } from './opening-snap';
 import type { EntrancePlanOutline } from './street';
 import type { FurnitureItem } from './types';
@@ -122,9 +124,9 @@ interface Box {
   readonly z1: number;
 }
 
-/** "the east wall"; a wall of the cut corner is "the inner east wall". */
-function wallName(wall: ShellWall): string {
-  return `the ${wall.id.startsWith('notch') ? 'inner ' : ''}${wall.side} wall`;
+/** A wall's message parameters: its side, and 1 for a wall of the cut corner ("the inner east wall"). */
+function wallParams(wall: ShellWall): { side: string; inner: number } {
+  return { side: wall.side, inner: wall.id.startsWith('notch') ? 1 : 0 };
 }
 
 /** Whether a wall runs along x (north/south faces) rather than along z. */
@@ -175,49 +177,54 @@ function nearestWall(walls: readonly ShellWall[], box: Box): { wall: ShellWall; 
  * the porch". `collision` is why it shows red (`collisionMessage`), said after.
  */
 export function describePlacement(item: FurnitureItem, house: PlacementHouse, collision: string | null = null): string {
-  if (!item.position) return item.name;
+  const name = itemLabel(item);
+  if (!item.position) return name;
   const { halfW, halfD } = rotatedHalfExtents(item);
   const centre = item.position;
   const box: Box = { x0: centre.x - halfW, x1: centre.x + halfW, z0: centre.z - halfD, z1: centre.z + halfD };
   const walls = shellWalls(house);
-  const parts = [item.name];
+  const parts = [name];
   const porch = house.porch;
   if (porch && centre.x > porch.x0 && centre.x < porch.x1 && centre.z > Math.min(porch.frontZ, porch.backZ) && centre.z < Math.max(porch.frontZ, porch.backZ)) {
-    parts.push('in the porch');
+    parts.push(t('editor.placeInPorch'));
   } else if (isInsideBuilding(house, centre.x, centre.z)) {
     // A door, window or camera belongs in its wall; anything else is through it.
-    const across = isWallMounted(item.type) ? 'in' : 'through';
+    const across = isWallMounted(item.type) ? 'editor.placeInWall' : 'editor.placeThroughWall';
     for (const alongX of [false, true]) {
       const nearest = nearestAcross(walls, box, centre, alongX);
       if (!nearest) continue;
-      parts.push(nearest.gap < 0 ? `${across} ${wallName(nearest.wall)}` : `${formatMetres(nearest.gap)} from ${wallName(nearest.wall)}`);
+      const wall = wallParams(nearest.wall);
+      parts.push(nearest.gap < 0 ? t(across, wall) : t('editor.placeFromWall', { ...wall, distance: formatMetres(nearest.gap) }));
     }
   } else {
     const nearest = nearestWall(walls, box);
-    const where = (house.floorIndex ?? 0) > 0 ? 'outside' : 'in the garden';
-    parts.push(nearest ? `${where}, ${formatMetres(nearest.distance)} from ${wallName(nearest.wall)}` : where);
+    const outside = (house.floorIndex ?? 0) > 0;
+    if (nearest) {
+      const params = { ...wallParams(nearest.wall), distance: formatMetres(nearest.distance) };
+      parts.push(t(outside ? 'editor.placeOutsideFromWall' : 'editor.placeGardenFromWall', params));
+    } else {
+      parts.push(t(outside ? 'editor.placeOutside' : 'editor.placeGarden'));
+    }
   }
   const degrees = Math.round(((((item.rotation ?? 0) * 180) / Math.PI) % 360 + 360) % 360) % 360;
-  if (degrees !== 0) parts.push(`turned ${degrees}°`);
+  if (degrees !== 0) parts.push(t('editor.placeTurned', { degrees }));
   const where = `${parts.join(', ')}.`;
   return collision ? `${where} ${collision}` : where;
 }
 
 /** "3 items turned 90°; 1 locked stayed." for a turn of a multi-selection. */
 export function describeGroupTurn(turned: number, degrees: number, lockedStayed: number): string {
-  const subject = turned === 1 ? '1 item' : `${turned} items`;
-  const stayed = lockedStayed > 0 ? `; ${lockedStayed} locked stayed` : '';
-  return `${subject} turned ${Math.round(degrees)}°${stayed}.`;
+  return t('editor.groupTurned', { count: turned, degrees: Math.round(degrees), locked: lockedStayed });
 }
 
 /** "Sofa locked." / "3 items unlocked." */
 export function describeLock(name: string, count: number, locked: boolean): string {
-  const subject = count > 1 ? `${count} items` : name;
-  return `${subject} ${locked ? 'locked' : 'unlocked'}.`;
+  if (count > 1) return t(locked ? 'editor.lockedMany' : 'editor.unlockedMany', { count });
+  return t(locked ? 'editor.lockedOne' : 'editor.unlockedOne', { item: name });
 }
 
 /** "Undone: move Sofa on Ground." from the history label (#625). */
 export function describeHistoryStep(kind: 'undo' | 'redo', label: string | null): string {
-  const done = kind === 'undo' ? 'Undone' : 'Redone';
-  return label ? `${done}: ${label}.` : `${done}.`;
+  if (!label) return t(kind === 'undo' ? 'editor.undone' : 'editor.redone');
+  return t(kind === 'undo' ? 'editor.undoneStep' : 'editor.redoneStep', { label });
 }

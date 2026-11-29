@@ -14,6 +14,8 @@ import {
 } from './footprint';
 import { formatMetres } from './format';
 import { collisionReason, decorNewlyOverOpening, openingUnderDecor, type CollisionContext } from './geometry';
+import { ENGLISH, t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, settleWallMountedItem } from './opening-snap';
 import { regionsOutside } from './room-detect';
@@ -33,9 +35,20 @@ export function roofCoversCutout(style: RoofStyle): boolean {
   return style !== 'gable' && style !== 'hipped';
 }
 
-export const PITCHED_ROOF_REFUSAL = 'A gable or hipped roof can’t cover an L-shaped house yet. Choose a flat roof or no roof first.';
-export const PITCHED_OVER_CUTOUT_REFUSAL = 'A gable or hipped roof can’t cover an L-shaped house yet. Remove the corner cut-out first.';
-export const ENTRANCE_CLASH_REFUSAL = 'That corner would cut through the recessed entrance. Move the entrance first.';
+/** The English refusals, for tests and callers comparing text; shown text comes from the functions below (#1040). */
+export const PITCHED_ROOF_REFUSAL: string = ENGLISH.refusals.pitchedRoofOnL;
+export const PITCHED_OVER_CUTOUT_REFUSAL: string = ENGLISH.refusals.pitchedOverCutout;
+export const ENTRANCE_CLASH_REFUSAL: string = ENGLISH.refusals.cutoutThroughEntrance;
+
+/** Why a pitched roof can't go on the L, in the language shown. */
+export function pitchedRoofRefusal(): string {
+  return t('refusals.pitchedRoofOnL');
+}
+
+/** Why the corner can't be cut under a pitched roof, in the language shown. */
+export function pitchedOverCutoutRefusal(): string {
+  return t('refusals.pitchedOverCutout');
+}
 
 const SPOT_STEP = 0.5;
 /**
@@ -333,21 +346,21 @@ function movedLockedItem(before: RoomLayout, after: RoomLayout): FurnitureItem |
  * layout with every storey fitted, and the reason when it can't be done.
  */
 export function fitNewShape(before: RoomLayout, next: RoomLayout, options: FitOptions = {}): { layout: RoomLayout; refusal: string | null } {
-  if (clashesWithEntrance(before, next)) return { layout: before, refusal: ENTRANCE_CLASH_REFUSAL };
+  if (clashesWithEntrance(before, next)) return { layout: before, refusal: t('refusals.cutoutThroughEntrance') };
   const building = { width: next.width, height: next.height, cutout: next.cutout };
   const stairs = next.floors
     .flatMap((floor) => floor.items)
     .find((item) => item.type === 'stairs' && item.position && entersCutout(item, item.position, building));
   // Moving a flight drags the stairwell under what stands upstairs.
-  if (stairs) return { layout: before, refusal: `The ${stairs.name} stands in that corner. Move it first.` };
+  if (stairs) return { layout: before, refusal: t('refusals.stairsInCorner', { item: itemLabel(stairs) }) };
   const fitted = fitFloors(next, options);
-  if (fitted.stuck) return { layout: before, refusal: `There is no clear spot left for the ${fitted.stuck.name}. Make room or remove it first.` };
+  if (fitted.stuck) return { layout: before, refusal: t('refusals.noClearSpot', { item: itemLabel(fitted.stuck) }) };
   if (fitted.clash) {
     const [moved, other] = fitted.clash;
-    return { layout: before, refusal: `The ${moved.name} would land on the ${other.name}. Move one of them first.` };
+    return { layout: before, refusal: t('refusals.wouldLandOn', { item: itemLabel(moved), other: itemLabel(other) }) };
   }
   const locked = movedLockedItem(next, fitted.layout);
-  if (locked) return { layout: before, refusal: `The ${locked.name} is locked and would have to move. Unlock it first.` };
+  if (locked) return { layout: before, refusal: t('refusals.lockedWouldMove', { item: itemLabel(locked) }) };
   return { layout: fitted.layout, refusal: null };
 }
 
@@ -360,9 +373,9 @@ function withoutCutout(layout: RoomLayout): RoomLayout {
 export function cutoutRefusal(layout: RoomLayout, cutout: FootprintCutout | null): string | null {
   if (cutout === null) return fitNewShape(layout, withoutCutout(layout)).refusal;
   if (!cutoutFits(cutout, layout.width, layout.height)) {
-    return `A cut-out has to leave ${formatMetres(MIN_WING_SIZE)} of house on each wing.`;
+    return t('refusals.cutoutWings', { length: formatMetres(MIN_WING_SIZE) });
   }
-  if (layout.roof && !roofCoversCutout(layout.roof.style)) return PITCHED_ROOF_REFUSAL;
+  if (layout.roof && !roofCoversCutout(layout.roof.style)) return pitchedRoofRefusal();
   return fitNewShape(layout, { ...layout, cutout }).refusal;
 }
 

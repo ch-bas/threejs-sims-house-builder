@@ -17,7 +17,7 @@ import { lockedNote } from '../lib/editor-notices';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { type MessageId } from '../lib/i18n';
-import { itemLabel } from '../lib/i18n/names';
+import { itemLabel, openingStyleLabel } from '../lib/i18n/names';
 import { isOpening, isWallMounted } from '../lib/opening-snap';
 import { doorStyle, opensToASide, openingStylePatch, windowStyle } from '../lib/opening-style';
 import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
@@ -752,29 +752,29 @@ const STAIRS_SHAPES: ReadonlyArray<SegmentOption<StairsShape>> = [
 
 /** Door and window types (#922). */
 const DOOR_STYLE_OPTIONS: ReadonlyArray<SegmentOption<DoorStyle>> = [
-  { key: 'single', label: 'aItem.doorSingle' },
-  { key: 'double', label: 'aItem.doorDouble' },
-  { key: 'sliding', label: 'aItem.doorSliding' },
-  { key: 'arch', label: 'aItem.doorArch' },
+  { key: 'single', label: () => openingStyleLabel('door', 'single') },
+  { key: 'double', label: () => openingStyleLabel('door', 'double') },
+  { key: 'sliding', label: () => openingStyleLabel('door', 'sliding') },
+  { key: 'arch', label: () => openingStyleLabel('door', 'arch') },
   // Catalogue II (#1034)
-  { key: 'french', label: 'aItem.doorFrench' },
-  { key: 'glazed', label: 'aItem.doorGlazed' },
-  { key: 'barn', label: 'aItem.doorBarn' },
-  { key: 'pocket', label: 'aItem.doorPocket' },
-  { key: 'bifold', label: 'aItem.doorBifold' },
-  { key: 'garage', label: 'aItem.doorGarage' },
-  { key: 'sidelights', label: 'aItem.doorSidelights' },
+  { key: 'french', label: () => openingStyleLabel('door', 'french') },
+  { key: 'glazed', label: () => openingStyleLabel('door', 'glazed') },
+  { key: 'barn', label: () => openingStyleLabel('door', 'barn') },
+  { key: 'pocket', label: () => openingStyleLabel('door', 'pocket') },
+  { key: 'bifold', label: () => openingStyleLabel('door', 'bifold') },
+  { key: 'garage', label: () => openingStyleLabel('door', 'garage') },
+  { key: 'sidelights', label: () => openingStyleLabel('door', 'sidelights') },
 ];
 const WINDOW_STYLE_OPTIONS: ReadonlyArray<SegmentOption<WindowStyle>> = [
-  { key: 'standard', label: 'aItem.windowPanes' },
-  { key: 'tall', label: 'aItem.windowTall' },
-  { key: 'fixed', label: 'aItem.windowFixed' },
+  { key: 'standard', label: () => openingStyleLabel('window', 'standard') },
+  { key: 'tall', label: () => openingStyleLabel('window', 'tall') },
+  { key: 'fixed', label: () => openingStyleLabel('window', 'fixed') },
   // Catalogue II (#1034)
-  { key: 'round', label: 'aItem.windowRound' },
-  { key: 'casement', label: 'aItem.windowCasement' },
-  { key: 'arched', label: 'aItem.windowArched' },
-  { key: 'strip', label: 'aItem.windowStrip' },
-  { key: 'shuttered', label: 'aItem.windowShutters' },
+  { key: 'round', label: () => openingStyleLabel('window', 'round') },
+  { key: 'casement', label: () => openingStyleLabel('window', 'casement') },
+  { key: 'arched', label: () => openingStyleLabel('window', 'arched') },
+  { key: 'strip', label: () => openingStyleLabel('window', 'strip') },
+  { key: 'shuttered', label: () => openingStyleLabel('window', 'shuttered') },
 ];
 
 /** Which side of its wall a door opens to (#917): into the room it faces, or out of it. */
@@ -795,7 +795,8 @@ const COMPACT_ROW_COLUMNS = 3;
 
 interface SegmentOption<T extends string> {
   key: T;
-  label: MessageId;
+  /** A message, or the shown name when one comes from the catalogue (door and window types). */
+  label: MessageId | (() => string);
 }
 
 interface SegmentedRowProps<T extends string> {
@@ -866,7 +867,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
               textTransform: 'uppercase',
             }}
           >
-            {t(option.label)}
+            {typeof option.label === 'function' ? option.label() : t(option.label)}
           </button>
         ))}
       </div>

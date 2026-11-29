@@ -9,7 +9,8 @@ import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanFitOf, floorPlanPlacement, planIsDrawing } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
-import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { t } from '../lib/i18n';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
 import { openingWallContext } from '../lib/opening-walls';
@@ -454,7 +455,6 @@ const ZONE_MIN_LABEL_EDGE_PX = 36;
  * name wider than its zone.
  */
 const ZONE_LABEL_MIN_SCALE = 25;
-const ROOM_TO_NAME_LABEL = 'Name this room';
 
 /**
  * `#rgb` / `#rrggbb` → `rgba(...)` at the given alpha. Anything else (a
@@ -543,13 +543,14 @@ function drawRoomsToName(
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
   ctx.lineWidth = 3;
   ctx.fillStyle = '#1d4ed8';
+  const label = t('plan.nameThisRoom');
   for (const room of rooms) {
     const spot = zoneCanvasRect(zoneLabelSpot(regionShape(room)), layout, offsetX, offsetY, scale);
-    if (ctx.measureText(ROOM_TO_NAME_LABEL).width > spot.w - 4) continue;
+    if (ctx.measureText(label).width > spot.w - 4) continue;
     const x = offsetX + (room.anchor.x + layout.width / 2) * scale;
     const y = offsetY + (room.anchor.z + layout.height / 2) * scale;
-    ctx.strokeText(ROOM_TO_NAME_LABEL, x, y);
-    ctx.fillText(ROOM_TO_NAME_LABEL, x, y);
+    ctx.strokeText(label, x, y);
+    ctx.fillText(label, x, y);
   }
   ctx.restore();
 }
@@ -1352,11 +1353,11 @@ function drawHeatmapLegend(
   ctx.fillStyle = '#333';
   ctx.font = '10px Arial';
   ctx.textAlign = 'left';
-  ctx.fillText(`${CURRENCY_SYMBOL}/${areaUnitSymbol(unit)} density`, x, y - 4);
+  ctx.fillText(t('plan.densityLegend', { unit: `${CURRENCY_SYMBOL}/${areaUnitSymbol(unit)}` }), x, y - 4);
   ctx.fillText('0', x, y + barHeight + 12);
   ctx.textAlign = 'right';
   ctx.fillText(
-    `${CURRENCY_SYMBOL}${Math.round(maxPricePerSqM / areaInUnit(1, unit)).toLocaleString()}`,
+    `${CURRENCY_SYMBOL}${formatNumber(Math.round(maxPricePerSqM / areaInUnit(1, unit)))}`,
     x + barWidth,
     y + barHeight + 12
   );

@@ -11,6 +11,7 @@ import { closeWhatsNew, openWhatsNew } from '../hooks/use-whats-new';
 import { APP_VERSION } from '../lib/app-version';
 import { LENGTH_UNITS, type LengthUnit } from '../lib/format';
 import { LANG_NAMES, LANGS, type Lang, type MessageId } from '../lib/i18n';
+import { qualityLabel } from '../lib/i18n/names';
 import { withShortcut } from '../lib/keymap';
 import { chooseLanguage } from '../lib/language';
 import { enterPhotoMode } from '../lib/photo-mode';
@@ -346,13 +347,6 @@ function UnitPicker({ unit, onChoose }: { unit: LengthUnit; onChoose(next: Lengt
   );
 }
 
-const QUALITY_LABELS: Record<QualityChoice, MessageId> = {
-  auto: 'settings.qualityAuto',
-  low: 'settings.qualityLow',
-  medium: 'settings.qualityMedium',
-  high: 'settings.qualityHigh',
-};
-
 /**
  * Render quality (#760). Radios rather than a switch: one of four, remembered
  * on this device. One tab stop; the arrows move and choose (hooks/roving-keys).
@@ -383,7 +377,7 @@ function QualityPicker({ choice, onChoose, aside }: { choice: QualityChoice; onC
             className={`pc-tile${option === choice ? ' pc-tile--active' : ''}`}
             style={{ flex: 1, padding: '6px 2px', borderRadius: 8, cursor: 'pointer', fontSize: 11 }}
           >
-            {t(QUALITY_LABELS[option])}
+            {qualityLabel(option)}
           </button>
         ))}
       </div>

@@ -5,7 +5,7 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { catalogKey } from '../lib/catalog-drag';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
-import { catalogueName } from '../lib/i18n/names';
+import { catalogueName, variantLabel } from '../lib/i18n/names';
 import type { CatalogItem } from '../lib/types';
 
 /**
@@ -53,7 +53,7 @@ export function VariantDots({ entry, picked, onPick }: VariantDotsProps): JSX.El
         type="button"
         tabIndex={-1}
         className="pc-variant-cycle"
-        aria-label={t('panelsBView.variantCycleAria', { item: name, colour: current.name, next: next.name })}
+        aria-label={t('panelsBView.variantCycleAria', { item: name, colour: variantLabel(current.name), next: variantLabel(next.name) })}
         onClick={() => onPick((picked + 1) % variants.length)}
       >
         <span className="pc-variant-cycle__next" style={{ backgroundColor: next.color }} />
@@ -69,8 +69,8 @@ export function VariantDots({ entry, picked, onPick }: VariantDotsProps): JSX.El
           type="button"
           role="radio"
           aria-checked={index === picked}
-          aria-label={variant.name}
-          title={variant.name}
+          aria-label={variantLabel(variant.name)}
+          title={variantLabel(variant.name)}
           tabIndex={-1}
           className="pc-variant-dot"
           onClick={() => onPick(index)}

@@ -1,6 +1,8 @@
 import { clipWallToCutout } from './cutout';
 import { cutoutRect, shellWalls } from './footprint';
 import { decorNewlyOverOpening } from './geometry';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, projectOntoSegment, settleWallMountedItem, snapOpeningToWall } from './opening-snap';
 import { storeyHeight } from './storeys';
@@ -374,7 +376,7 @@ function followWalls(
       continue;
     }
     const carried = rideWall(item, position, owner, next);
-    if (!carried) return { refusal: `${item.name} wouldn't fit on that wall any more: move it first.` };
+    if (!carried) return { refusal: t('refusals.wallItemWontFit', { item: itemLabel(item) }) };
     changed = true;
     if (hung) {
       const turn = wallAngle(next) - wallAngle(owner);
@@ -389,13 +391,13 @@ function followWalls(
         const reach = other.half + item.width / 2 - 1e-6;
         return Math.abs(other.along - carried.along) < reach && Math.abs(other.from - carried.from) >= reach;
       });
-      if (clash) return { refusal: `${clash.name} and ${item.name} wouldn't both fit on that wall any more: move one first.` };
-      openings.set(next.id, [...onWall, { name: item.name, half: item.width / 2, from: carried.from, along: carried.along }]);
+      if (clash) return { refusal: t('refusals.wallBothWontFit', { first: clash.name, second: itemLabel(item) }) };
+      openings.set(next.id, [...onWall, { name: itemLabel(item), half: item.width / 2, from: carried.from, along: carried.along }]);
     }
   }
   if (!changed) return { items: [...floor.items] };
   const covered = decorNewlyOverOpening(floor.items, items, storeyHeight(floor));
-  if (covered) return { refusal: `${covered.decor.name} would end up over ${covered.opening.name}: move one first.` };
+  if (covered) return { refusal: t('refusals.wallDecorOverOpening', { decor: itemLabel(covered.decor), opening: itemLabel(covered.opening) }) };
   return { items };
 }
 
@@ -414,23 +416,23 @@ export function planWallMove(floor: FloorLayout, patches: readonly WallPatch[], 
   });
   const moved = wallPatches(before, after);
   if (moved.length === 0) return null;
-  if (moved.some((wall) => wall.id === ENTRANCE_WALL_ID)) return { refusal: "The porch's back wall moves with the entrance." };
-  if (moved.some((wall) => lengthOf(wall) < MIN_WALL_LENGTH)) return { refusal: 'That would leave a wall too short to stand.' };
+  if (moved.some((wall) => wall.id === ENTRANCE_WALL_ID)) return { refusal: t('refusals.porchWallMoves') };
+  if (moved.some((wall) => lengthOf(wall) < MIN_WALL_LENGTH)) return { refusal: t('refusals.wallTooShort') };
   const ids = new Set(moved.map((wall) => wall.id));
   const porch = context.porch;
   if (porch && after.some((wall) => ids.has(wall.id) && clipWallToPorch(wall, porch)[0] !== wall)) {
-    return { refusal: "A wall can't run through the porch: it's outside the house." };
+    return { refusal: t('refusals.wallThroughPorch') };
   }
   const notch = cutoutRect({ width: context.roomWidth, height: context.roomDepth, cutout: context.cutout });
   if (after.some((wall) => ids.has(wall.id) && clipWallToCutout(wall, notch)[0] !== wall)) {
-    return { refusal: "A wall can't run through the corner: it's outside the house." };
+    return { refusal: t('refusals.wallThroughCorner') };
   }
   const shell = footprintEdges(context.roomWidth, context.roomDepth, context.cutout);
   const onAnother = (wall: WallPatch, walls: readonly WallPatch[]): boolean =>
     [...walls, ...shell].some((other) => other.id !== wall.id && (wallsOverlap(wall, other) || wallsOverlap(other, wall)));
   for (const wall of moved) {
     const old = before.find((entry) => entry.id === wall.id);
-    if (onAnother(wall, after) && !(old && onAnother(old, before))) return { refusal: 'That would put one wall on top of another.' };
+    if (onAnother(wall, after) && !(old && onAnother(old, before))) return { refusal: t('refusals.wallOnWall') };
   }
   const followed = followWalls(floor, before, after, context);
   return 'refusal' in followed ? followed : { walls: after, items: followed.items };

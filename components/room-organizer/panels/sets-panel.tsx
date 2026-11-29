@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRoomEditor } from '../contexts';
-import { useT } from '../hooks/use-t';
+import { useLanguage, useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import {
   countUnreadableCustomSets,
@@ -14,6 +14,7 @@ import {
   type CustomFurnitureSet,
 } from '../lib/custom-sets';
 import { FURNITURE_SETS, buildFurnitureSet, type FurnitureSet } from '../lib/furniture-sets';
+import { setDescription, setLabel } from '../lib/i18n/names';
 
 export interface SetsPanelProps {
   onAddSet(set: FurnitureSet): void;
@@ -37,10 +38,12 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
     []
   );
 
-  // Custom sets place through the same `FurnitureSet` shape as the built-ins.
+  // Custom sets place through the same `FurnitureSet` shape as the built-ins;
+  // their description ("4 items · saved set") is text in the language shown.
+  const language = useLanguage();
   const customTiles = useMemo(
-    () => customSets.map((custom) => ({ custom, set: customSetToFurnitureSet(custom) })),
-    [customSets]
+    () => (language ? customSets.map((custom) => ({ custom, set: customSetToFurnitureSet(custom) })) : []),
+    [customSets, language]
   );
   const sets = useMemo<readonly FurnitureSet[]>(
     () => [...FURNITURE_SETS, ...customTiles.map((tile) => tile.set)],
@@ -77,17 +80,17 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
         >
           <div className="flex items-center gap-2 font-medium">
             <span>{set.icon}</span>
-            {set.label}
+            {setLabel(set)}
           </div>
           <div className="text-muted-foreground mt-0.5">
-            {fits ? set.description : t('panelsBHouse.roomTooSmall')}
+            {fits ? setDescription(set) : t('panelsBHouse.roomTooSmall')}
           </div>
         </button>
         {onDelete && (
           <button
             type="button"
             onClick={onDelete}
-            aria-label={t('panelsBHouse.deleteSetNamed', { name: set.label })}
+            aria-label={t('panelsBHouse.deleteSetNamed', { name: setLabel(set) })}
             title={t('panelsBHouse.deleteSetHint')}
             className="absolute top-1 right-1 h-5 w-5 rounded text-xs text-muted-foreground hover:text-destructive hover:bg-accent"
           >

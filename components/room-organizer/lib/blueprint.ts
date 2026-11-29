@@ -7,6 +7,7 @@ import { formatArea, formatMetres, formatSize, getDisplayUnit } from './format';
 import { footprintArea, hasCollisions, itemCountByCategory } from './geometry';
 import { escapeHtml } from './html-escape';
 import { COARSE_POINTER_QUERY } from './hud-layout';
+import { t } from './i18n';
 import { onLotRun } from './item-run';
 import { planContentBounds, type PlanBounds } from './plan-export/plan-geometry';
 import { abandonPrintPopup, openPrintPopup, printWhenLoaded } from './plan-export/print-popup';
@@ -156,7 +157,7 @@ export function floorArea(layout: EntranceBuilding, floorIndex: number): number 
 export async function openBlueprintPrintWindow(layout: RoomLayout, floor: FloorLayout): Promise<void> {
   // Open the popup first, synchronously inside the click: browsers only
   // allow window.open() during the user gesture, and the decode below yields.
-  const printWindow = openPrintPopup('the blueprint');
+  const printWindow = openPrintPopup('blueprint');
   if (printWindow) await writeBlueprint(printWindow, layout, floor);
 }
 
@@ -173,7 +174,7 @@ export async function writeBlueprint(printWindow: Window, layout: RoomLayout, fl
   } catch (error) {
     // Never leave a blank tab behind (#619).
     console.error('Blueprint failed', error);
-    abandonPrintPopup(printWindow, 'The blueprint couldn’t be drawn. Close some tabs and try again.');
+    abandonPrintPopup(printWindow, t('storage.blueprintFailed'));
   }
 }
 

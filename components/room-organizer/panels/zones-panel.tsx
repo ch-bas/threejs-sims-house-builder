@@ -6,10 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
+import { useT } from '../hooks/use-t';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { requestZoneName } from '../lib/editor-notices';
-import { formatArea } from '../lib/format';
+import { formatArea, formatNumber } from '../lib/format';
 import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { MAX_ZONES, defaultZoneName, hasFloorFinish, nextZoneColor, roomsToName, zoneFromRoom, zoneStats } from '../lib/zones';
@@ -76,6 +77,8 @@ function ZoneFinish({ zone }: { zone: RoomZone }): JSX.Element {
  * parks the 3D floor-click modes it would otherwise sit beside.
  */
 export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
+  // Numbers and hints here follow the language shown.
+  useT();
   const { layout, activeFloor, actions } = useRoomEditor();
   const view = useViewSettings('drawZoneMode');
   const unit = useLengthUnit();
@@ -157,7 +160,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                   size="sm"
                   className="h-7 px-2 text-xs"
                   disabled={exploring || zones.length >= MAX_ZONES}
-                  title={exploring ? NOT_WHILE_EXPLORING : undefined}
+                  title={exploring ? notWhileExploring() : undefined}
                   onClick={() => nameRoom(room)}
                 >
                   Name this room
@@ -214,7 +217,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                     )}
                     <span className="block text-muted-foreground">
                       {stats.itemCount} {stats.itemCount === 1 ? 'item' : 'items'} · {CURRENCY_SYMBOL}
-                      {stats.cost.toLocaleString()} · {formatArea(stats.area, unit)}
+                      {formatNumber(stats.cost)} · {formatArea(stats.area, unit)}
                       {zone.outline ? ' · follows its walls' : ''}
                     </span>
                   </div>

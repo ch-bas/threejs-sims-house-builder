@@ -6,7 +6,7 @@ import { markLayoutLoaded } from '../hooks/use-achievements';
 import { BACK_LAYER } from '../hooks/use-back-dismiss';
 import { useDialogFocus, useFocusBeside } from '../hooks/use-dialog-focus';
 import { useEvent } from '../hooks/use-event';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useFloorKeepOut } from '../hooks/use-floor-keep-out';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useLoadTemplate } from '../hooks/use-load-template';
@@ -273,7 +273,7 @@ const DrawerBody = memo(function DrawerBody({
     <>
       {exploring && (
         <p role="note" className="text-xs" style={{ margin: 0, opacity: 0.85 }}>
-          {NOT_WHILE_EXPLORING}.
+          {notWhileExploring()}.
         </p>
       )}
       <EditLock locked={exploring}>

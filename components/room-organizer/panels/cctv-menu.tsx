@@ -7,6 +7,7 @@ import {
   CCTV_TYPE_ORDER,
   CCTV_TYPE_BLURB,
   REPRESENTATIVE_MODEL_BY_TYPE,
+  cctvExample,
   getCctvModel,
   modelsOfType,
   type CctvModelType,
@@ -144,7 +145,7 @@ function PanelMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
               <span className="block text-xs font-semibold leading-tight">{t('aCatalogue.typeCamera', { type: cctvTypeLabel(type) })}</span>
               <span className="block truncate text-[10px] text-muted-foreground">
                 {CCTV_TYPE_BLURB[type]}
-                {rep ? t('aCatalogue.example', { model: `${rep.brand} ${rep.model}` }) : ''}
+                {rep ? ` · ${cctvExample(rep)}` : ''}
               </span>
             </span>
             <span className="shrink-0 text-[10px] font-medium text-amber-700">

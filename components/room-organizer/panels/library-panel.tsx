@@ -10,7 +10,7 @@ import { subscribeBackupRestored } from '../lib/backup-file';
 import { budgetSpent } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL } from '../lib/constants';
-import { formatAge, formatClock } from '../lib/format';
+import { formatAge, formatClock, formatDate, formatDateTime, formatNumber } from '../lib/format';
 import { t } from '../lib/i18n';
 import {
   countUnreadableSavedLayouts,
@@ -301,7 +301,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       return;
     }
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
     // Read again: another tab may have saved over it while it asked.
     const read = loadNamedLayout(entry.id);
     if (!read) {
@@ -320,11 +320,11 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 
   const handleRestore = async (summary: VersionSummary, read: (id: string) => RoomLayout | null = getSnapshot) => {
     const time = formatClock(summary.savedAt);
-    const incoming =
+    const title =
       summary.name === null
-        ? t('panelsBHouse.incomingRestorePoint', { time })
-        : t('panelsBHouse.incomingNamedFrom', { name: summary.name, time });
-    if (!(await confirmReplace(currentLayout, incoming))) return;
+        ? t('notices.replaceTitleRestorePoint', { time })
+        : t('notices.replaceTitleNamedFrom', { name: summary.name, time });
+    if (!(await confirmReplace(currentLayout, { title }))) return;
     const snapshot = read(summary.id);
     if (!snapshot) {
       setLoaded({
@@ -501,7 +501,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   };
 
   const handleLoadReceived = async (entry: PasteboardEntry) => {
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingNamed', { name: entry.name })))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
     // Same undoable path as a library load; `onLoad` takes the restore point
     // (#298, #352). The board keeps its copy, so this can be tried freely.
     onLoad(entry.layout);
@@ -622,7 +622,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                     </div>
                     <div className="text-muted-foreground truncate">
                       {t('panelsBHouse.countFloors', { count: entry.layout.floors.length })} · {CURRENCY_SYMBOL}
-                      {layoutCost(entry.layout).toLocaleString()}
+                      {formatNumber(layoutCost(entry.layout))}
                     </div>
                     <div className="flex gap-1">
                       <Button
@@ -731,11 +731,11 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
         type="button"
         onClick={onLoad}
         className="flex-1 min-w-0 text-left hover:underline"
-        title={t('panelsBHouse.savedAt', { date: new Date(entry.savedAt).toLocaleString() })}
+        title={t('panelsBHouse.savedAt', { date: formatDateTime(entry.savedAt) })}
       >
         <div className="font-medium truncate">{entry.name}</div>
         <div className="text-muted-foreground">
-          {t('panelsBHouse.countItems', { count: entry.itemCount })} · {new Date(entry.savedAt).toLocaleDateString()}
+          {t('panelsBHouse.countItems', { count: entry.itemCount })} · {formatDate(entry.savedAt)}
         </div>
       </button>
       <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: entry.name })}>
@@ -754,7 +754,7 @@ interface HistoryRowProps {
 
 function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JSX.Element {
   const t = useT();
-  const date = new Date(summary.savedAt).toLocaleString();
+  const date = formatDateTime(summary.savedAt);
   // The ring is parsed lazily, per row, when it scrolls into view (#303) —
   // never all ten snapshots at once.
   const load = useCallback(() => getSnapshot(summary.id), [summary.id]);
@@ -766,7 +766,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
         height={THUMB_HEIGHT}
         className="rounded border bg-muted shrink-0"
       />
-      <div className="flex-1 min-w-0" title={new Date(summary.savedAt).toLocaleString()}>
+      <div className="flex-1 min-w-0" title={formatDateTime(summary.savedAt)}>
         <div className="font-medium">{formatAge(Date.now() - summary.savedAt)}</div>
         <div className="text-muted-foreground truncate">{summary.name ?? t('panelsBHouse.unknownHouse')}</div>
         <div className="text-muted-foreground">
@@ -826,7 +826,7 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
   const renameRef = useRef<HTMLButtonElement>(null);
   // Set when the field closes: focus goes back to Rename, never to <body>.
   const refocusRename = useRef(false);
-  const when = new Date(version.savedAt).toLocaleString();
+  const when = formatDateTime(version.savedAt);
 
   useEffect(() => {
     if (!takeFocus) return;

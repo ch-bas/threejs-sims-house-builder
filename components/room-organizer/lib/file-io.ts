@@ -1,4 +1,5 @@
 import { notify } from './editor-notices';
+import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
 import { planImagePending, resolvePlanImage } from './plan-image-ref';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
@@ -16,7 +17,7 @@ export function downloadLayoutAsJson(layout: RoomLayout): void {
   void resolvePlanImage(layout).then((house) => {
     write(house);
     if (planImagePending(house)) {
-      notify('The file was saved without its floor-plan image, which couldn’t be read from this browser’s storage. Reload and export again.', 'error');
+      notify(t('storage.exportWithoutPlanImage'), 'error');
     }
   });
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, type MutableRefObject, type Re
 import { onPlanZoom } from '../canvas-2d/plan-zoom';
 import { confirmOpen } from '../lib/confirm-dialog';
 import { formatMetres } from '../lib/format';
+import { t } from '../lib/i18n';
+import { catalogueName, itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
 import {
   cornerInset,
@@ -330,9 +332,12 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
           runLabel.setAttribute('stroke-width', '3');
           const anchor = live.anchor.point;
           const blocker = live.run.blocker;
-          runLabel.textContent =
-            `${formatMetres(Math.hypot(tip.point.x - anchor.x, tip.point.z - anchor.z))} · ${sections.length} × ${ghost.name}` +
-            (blocker ? ` · ${blocker.name} in the way` : '');
+          const run = t('refusals.runLabel', {
+            length: formatMetres(Math.hypot(tip.point.x - anchor.x, tip.point.z - anchor.z)),
+            count: sections.length,
+            item: catalogueName(ghost.type, ghost.name),
+          });
+          runLabel.textContent = blocker ? `${run} · ${t('refusals.runBlocked', { item: itemLabel(blocker) })}` : run;
           runLabel.style.display = '';
         }
       }

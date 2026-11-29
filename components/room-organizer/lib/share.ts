@@ -1,5 +1,6 @@
 import { floorKeepOut } from './floor-keep-out';
 import { hasCollisions, itemInBounds, type CollisionContext } from './geometry';
+import { t } from './i18n';
 import { SHARE_HASH_PREFIX } from './saved-house';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
 import { storeyHeight } from './storeys';
@@ -36,11 +37,11 @@ export type ShareDecodeFailure = 'too-large' | 'newer-version' | 'unreadable';
 export function shareFailureMessage(reason: ShareDecodeFailure): string {
   switch (reason) {
     case 'too-large':
-      return 'This link is far larger than any house, so it was not opened.';
+      return t('storage.shareTooLarge');
     case 'newer-version':
-      return 'This link was made by a newer version of the app, so it can’t be opened here. Reload the page to get the latest version.';
+      return t('storage.shareNewerVersion');
     case 'unreadable':
-      return 'This link is broken or incomplete — it may have been cut off when it was copied.';
+      return t('storage.shareUnreadable');
   }
 }
 

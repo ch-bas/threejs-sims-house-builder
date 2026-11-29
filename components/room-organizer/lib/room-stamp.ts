@@ -1,5 +1,6 @@
 import { clipWallToCutout } from './cutout';
 import { clampToFootprint, cutoutRect, footprintOutline } from './footprint';
+import { t } from './i18n';
 import { generateRoomShape, type RoomShapeId } from './room-shapes';
 import { MAX_INTERIOR_WALLS_PER_FLOOR } from './schema';
 import { clipWallToPorch, ENTRANCE_WALL_ID, type EntrancePlanOutline } from './street';
@@ -170,9 +171,9 @@ export function planRoomStamp(spec: RoomStampSpec, placement: StampPlacement, co
   const walls = generateRoomShape(spec.shape, centerX, centerZ, width, depth, seed, undefined, lot).flatMap((wall) => uncoveredRuns(wall, covers));
   const own = existingWalls.filter((wall) => wall.id !== ENTRANCE_WALL_ID).length;
   let refusal: string | null = null;
-  if (walls.length === 0) refusal = 'Those walls are already there.';
-  else if (porch && walls.some((wall) => clipWallToPorch(wall, porch)[0] !== wall)) refusal = "A room can't cross the porch: it's outside the house.";
-  else if (walls.some((wall) => clipWallToCutout(wall, notch)[0] !== wall)) refusal = "A room can't cross the corner: it's outside the house.";
-  else if (own + walls.length > MAX_INTERIOR_WALLS_PER_FLOOR - 1) refusal = 'This floor has as many walls as it can hold.';
+  if (walls.length === 0) refusal = t('refusals.stampWallsThere');
+  else if (porch && walls.some((wall) => clipWallToPorch(wall, porch)[0] !== wall)) refusal = t('refusals.stampAcrossPorch');
+  else if (walls.some((wall) => clipWallToCutout(wall, notch)[0] !== wall)) refusal = t('refusals.stampAcrossCorner');
+  else if (own + walls.length > MAX_INTERIOR_WALLS_PER_FLOOR - 1) refusal = t('refusals.floorWallsFull');
   return { placement, walls, refusal };
 }

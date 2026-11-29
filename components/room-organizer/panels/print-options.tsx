@@ -154,7 +154,7 @@ export function PrintPlanControl(): JSX.Element {
           )}
           <Button
             onClick={() =>
-              printInPopup('the plan', async () => {
+              printInPopup('plan', async () => {
                 // The print document and the SVG emitter load on the click (#589).
                 const { writePlanPrint } = await import('../lib/plan-export/print');
                 return (popup) => writePlanPrint(popup, layout, activeFloor, effective);

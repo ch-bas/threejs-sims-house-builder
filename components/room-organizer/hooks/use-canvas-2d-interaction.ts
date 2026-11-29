@@ -8,6 +8,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan } from '../lib/floor-plan-fit';
 import { hasCollisions } from '../lib/geometry';
 import { GROUND_REFUSAL_MESSAGES, drawnGround, groundFromCorners } from '../lib/grounds';
+import { t } from '../lib/i18n';
 import { snapMeasurePoint, type MeasureSnap } from '../lib/measure-snap';
 import { isWallHung } from '../lib/mount-band';
 import { isWallMounted } from '../lib/opening-snap';
@@ -44,8 +45,6 @@ const WALL_HIT_SLOP_PX = 6;
 const WALL_HIT_SLOP_TOUCH_PX = 14;
 /** How far a zone's edges reach, and its handles under a finger: a 44 px target (CSS px). */
 const ZONE_GRIP_SLOP_PX = 8;
-const ZONE_ON_PORCH = 'The porch is outside the house, so it can’t be a zone.';
-const ZONE_IN_CORNER = 'That corner is outside the house, so it can’t be a zone.';
 const ZONE_MARK_SLOP_TOUCH_PX = 22;
 /** How far a selected wall's end handles reach, the same 44 px under a finger. */
 const WALL_END_REACH_PX = 10;
@@ -627,9 +626,9 @@ export function useCanvas2DInteraction(
       const { layout, activeFloor, onZoneRefused } = p;
       const rect = commit ? zoneFromCorners(session.start, session.latest, layout.width, layout.height, layout.cutout) : null;
       // Big enough, had the corner been there: say why it adds nothing.
-      if (commit && !rect && zoneFromCorners(session.start, session.latest, layout.width, layout.height)) onZoneRefused?.(ZONE_IN_CORNER);
+      if (commit && !rect && zoneFromCorners(session.start, session.latest, layout.width, layout.height)) onZoneRefused?.(t('refusals.zoneInCorner'));
       const onPorch = rect !== null && zoneInPorch(rect, entrancePlanOutline(layout, planFloorIndex(layout.floors, activeFloor)));
-      if (onPorch) onZoneRefused?.(ZONE_ON_PORCH);
+      if (onPorch) onZoneRefused?.(t('refusals.zoneOnPorch'));
       if (rect && !onPorch) {
         const zones = activeFloor.zones ?? [];
         const fallback = defaultZoneName(zones);
@@ -657,7 +656,7 @@ export function useCanvas2DInteraction(
       releaseCapture(edit.pointerId);
       // The reducer refuses this silently (#582): say why, and the zone goes back.
       const onPorch = edit.overPorch || (zoneInPorch(edit.latest, edit.recess) && !zoneInPorch(edit.origin, edit.recess));
-      if (commit && onPorch) paramsRef.current.onZoneRefused?.(ZONE_ON_PORCH);
+      if (commit && onPorch) paramsRef.current.onZoneRefused?.(t('refusals.zoneOnPorch'));
       else if (commit) layoutActions.updateZone(edit.zoneId, edit.latest);
       // Called off, or fitted back to where it was: no state change repaints.
       schedulePaint();

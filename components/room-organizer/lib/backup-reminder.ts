@@ -1,4 +1,5 @@
 import { formatAge } from './format';
+import { t } from './i18n';
 import { safeGetItem, safeSetItem } from './safe-storage';
 
 /**
@@ -246,7 +247,7 @@ export function homeScreenKeepsHouses(userAgent: string, maxTouchPoints: number,
 export function backupReminderMessage(care: StorageCare, now: number, homeScreen: boolean): string {
   const first =
     care.lastBackupAt === null
-      ? 'Your houses are only in this browser. A backup file keeps a copy if it clears its data.'
-      : `Your last backup was ${formatAge(Math.max(0, now - care.lastBackupAt))}. Back up to keep your latest changes.`;
-  return homeScreen ? `${first} Add to Home Screen keeps your houses from being cleared.` : first;
+      ? t('storage.reminderNever')
+      : t('storage.reminderLast', { age: formatAge(Math.max(0, now - care.lastBackupAt)) });
+  return homeScreen ? `${first} ${t('storage.reminderHomeScreen')}` : first;
 }

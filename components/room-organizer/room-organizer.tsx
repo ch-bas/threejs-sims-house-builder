@@ -14,7 +14,7 @@ import { useCameraPad, useCameraPresets, useCameraTargetOnStorey } from './hooks
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useEdgeVar } from './hooks/use-edge-var';
 import { useEvent } from './hooks/use-event';
-import { NOT_WHILE_EXPLORING, NOT_WHILE_TOURING } from './hooks/use-exploring';
+import { notWhileExploring } from './hooks/use-exploring';
 import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
 import { useFirstStepsAsked } from './hooks/use-first-steps';
 import { useFloorKeepOut } from './hooks/use-floor-keep-out';
@@ -38,6 +38,7 @@ import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
 import { useServiceWorker } from './hooks/use-service-worker';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
+import { useLanguage } from './hooks/use-t';
 import { useThreeScene } from './hooks/use-three-scene';
 import { useTourPhase } from './hooks/use-tour-phase';
 import { useUpdatePrompt } from './hooks/use-update-prompt';
@@ -413,6 +414,8 @@ export function RoomOrganizer(): JSX.Element {
   // The shared-link tour (#722): EXPLORE for as long as it lasts, then
   // DESIGN, whichever way it ends.
   const tourPhase = useTourPhase();
+  // Text this component builds (the file-drop refusal) follows the language.
+  useLanguage();
   // #931: What's new for a returning player after an update. Not during a
   // tour, which writes nothing to the visitor's storage (#722). The seen
   // version is stamped now only when there is nothing to tell; otherwise
@@ -1038,7 +1041,7 @@ export function RoomOrganizer(): JSX.Element {
         const item = items.find((entry) => entry.id === id);
         if (!item) return;
         const count = allSelectedIds.size > 1 && allSelectedIds.has(id) ? allSelectedIds.size : 1;
-        announce(describeLock(item.name, count, item.locked === true), { tag: 'lock' });
+        announce(describeLock(itemLabel(item), count, item.locked === true), { tag: 'lock' });
       },
     }),
     [nudgeItem, rotateItemHandler, rotateItemByHandler, toggleLock, allSelectedIds, announcePlacement, announceGroupTurn]
@@ -1207,9 +1210,9 @@ export function RoomOrganizer(): JSX.Element {
   const stableImport = useEvent(handleImport);
   // A house file dropped anywhere on the page opens like Import (#934)...
   const fileDropLock = touring
-    ? NOT_WHILE_TOURING
+    ? t('refusals.notWhileTouring')
     : exploring
-      ? NOT_WHILE_EXPLORING
+      ? notWhileExploring()
       : photoActive
         ? t('panelsB.fileInPhotoMode')
         : null;

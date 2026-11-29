@@ -1,3 +1,4 @@
+import { itemLabel } from '../lib/i18n/names';
 import { mountBand } from '../lib/mount-band';
 import { itemForStorey, storeyHeight } from '../lib/storeys';
 import { disposeObject } from './builder-utils';
@@ -54,7 +55,7 @@ export function renderItemLabels(
   clearItemLabels(scene);
   for (const item of items) {
     if (!item.position) continue;
-    const sprite = createLabelSprite(THREE, item.name);
+    const sprite = createLabelSprite(THREE, itemLabel(item));
     const standY = groundUnder?.(item) ?? yOffset;
     sprite.position.set(item.position.x, itemLabelY(item, floor, standY, roofed), item.position.z);
     sprite.userData.type = LABEL_TAG;

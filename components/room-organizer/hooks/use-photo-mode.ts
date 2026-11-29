@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { answerConfirm, askConfirm, confirmOpen, newestConfirmId } from '../lib/confirm-dialog';
 import { notify } from '../lib/editor-notices';
+import { t } from '../lib/i18n';
 import {
   PHOTO_MAX_EDGE,
   PHOTO_MAX_EDGE_PHONE,
@@ -281,7 +282,7 @@ export function usePhotoMode({
       invalidate();
     }
     const blob = await encoded;
-    if (!blob) notify('Could not save the photo — the image failed to encode.', 'error');
+    if (!blob) notify(t('notices.photoFailed'), 'error');
     // Saved or kept in the album: both take the photo here.
     else countEvent('photo');
     return blob;
@@ -305,9 +306,9 @@ export function usePhotoMode({
     if (session.ended) return { kind: 'cancelled' };
     const ask = (count: number): Promise<boolean> => {
       const answer = askConfirm({
-        title: `The album keeps ${album.ALBUM_CAP} photos of each house`,
-        body: count === 1 ? 'Keeping this one removes the oldest photo.' : `Keeping this one removes the ${count} oldest photos.`,
-        confirmLabel: 'Keep and remove',
+        title: t('notices.albumFullTitle', { cap: album.ALBUM_CAP }),
+        body: t('notices.albumFullBody', { count }),
+        confirmLabel: t('notices.albumFullConfirm'),
         danger: true,
       });
       const id = newestConfirmId();

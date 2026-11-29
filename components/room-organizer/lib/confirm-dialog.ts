@@ -10,6 +10,8 @@
  * before the host mounts waits for it.
  */
 
+import { t } from './i18n';
+
 export interface ConfirmOptions {
   /** The question, short: "Delete set “Reading nook”?" */
   title: string;
@@ -68,8 +70,8 @@ export function askConfirm(options: ConfirmOptions): Promise<boolean> {
       id: nextId++,
       title: options.title,
       body: options.body ?? null,
-      confirmLabel: options.confirmLabel ?? 'OK',
-      cancelLabel: options.cancelLabel ?? 'Cancel',
+      confirmLabel: options.confirmLabel ?? t('common.ok'),
+      cancelLabel: options.cancelLabel ?? t('common.cancel'),
       danger: options.danger ?? false,
       focus: options.focus ?? (options.danger ? 'cancel' : 'confirm'),
       backdropCancels: options.backdropCancels ?? true,

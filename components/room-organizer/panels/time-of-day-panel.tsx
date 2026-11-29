@@ -5,22 +5,23 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useEditorView, useEditorViewActions, useViewSettings } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
-import { type MessageId, useT } from '../hooks/use-t';
+import { useT } from '../hooks/use-t';
+import { timePresetLabel, weatherLabel } from '../lib/i18n/names';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
 import type { Weather } from '../lib/types';
 
-const PRESETS: ReadonlyArray<{ key: TimePresetKey; label: MessageId; icon: string }> = [
-  { key: 'dawn', label: 'panelsBBuild.dawn', icon: '🌅' },
-  { key: 'noon', label: 'panelsBBuild.noon', icon: '☀️' },
-  { key: 'dusk', label: 'panelsBBuild.dusk', icon: '🌇' },
-  { key: 'midnight', label: 'panelsBBuild.night', icon: '🌙' },
+const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: string }> = [
+  { key: 'dawn', icon: '🌅' },
+  { key: 'noon', icon: '☀️' },
+  { key: 'dusk', icon: '🌇' },
+  { key: 'midnight', icon: '🌙' },
 ];
 
 /** Weather over the lot (#189); view-only, like the hour. */
-const WEATHERS: ReadonlyArray<{ key: Weather; label: string; icon: string }> = [
-  { key: 'clear', label: 'Clear', icon: '🌤️' },
-  { key: 'rain', label: 'Rain', icon: '🌧️' },
-  { key: 'snow', label: 'Snow', icon: '❄️' },
+const WEATHERS: ReadonlyArray<{ key: Weather; icon: string }> = [
+  { key: 'clear', icon: '🌤️' },
+  { key: 'rain', icon: '🌧️' },
+  { key: 'snow', icon: '❄️' },
 ];
 
 export function TimeOfDayPanel(): JSX.Element {
@@ -66,7 +67,7 @@ export function TimeOfDayPanel(): JSX.Element {
               className="text-[10px] h-8 px-1 flex flex-col"
             >
               <span>{preset.icon}</span>
-              <span>{t(preset.label)}</span>
+              <span>{timePresetLabel(preset.key)}</span>
             </Button>
           ))}
         </div>
@@ -100,7 +101,7 @@ export function TimeOfDayPanel(): JSX.Element {
                 className="text-[10px] h-8 px-1 flex flex-col"
               >
                 <span>{option.icon}</span>
-                <span>{option.label}</span>
+                <span>{weatherLabel(option.key)}</span>
               </Button>
             );
           })}

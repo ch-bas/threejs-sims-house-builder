@@ -16,6 +16,7 @@ import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutli
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
+import { t } from '../lib/i18n';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
@@ -1531,7 +1532,7 @@ export function resizeRefusal(layout: RoomLayout, width: number, depth: number):
  */
 function resizeWithCutout(layout: RoomLayout, width: number, depth: number): { layout: RoomLayout; refusal: string | null } {
   if (layout.cutout && !cutoutFits(layout.cutout, width, depth)) {
-    return { layout, refusal: `The house has to keep ${formatMetres(MIN_WING_SIZE)} on each wing beside its cut corner.` };
+    return { layout, refusal: t('refusals.resizeWings', { length: formatMetres(MIN_WING_SIZE) }) };
   }
   const next = refitFloors(layout, width, depth);
   return next.cutout ? fitNewShape(layout, next, { polygonsFollow: true }) : { layout: next, refusal: null };

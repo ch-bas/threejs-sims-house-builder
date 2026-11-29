@@ -9,7 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { resizeRefusal } from '../hooks/layout-reducer';
 import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from '../hooks/plan-calibration';
-import { NOT_WHILE_EXPLORING, useExploring } from '../hooks/use-exploring';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
 import { type MessageId, useT } from '../hooks/use-t';
@@ -189,7 +189,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
         <Button
           onClick={() => void start('points')}
           disabled={exploring || calibrating}
-          title={exploring ? NOT_WHILE_EXPLORING : t('panelsBBuild.calibrateTitle')}
+          title={exploring ? notWhileExploring() : t('panelsBBuild.calibrateTitle')}
           variant="outline"
           size="sm"
           className="flex-1 text-xs"
@@ -200,7 +200,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
           <Button
             onClick={() => void start('move')}
             disabled={exploring || calibrating}
-            title={exploring ? NOT_WHILE_EXPLORING : t('panelsBBuild.moveTitle')}
+            title={exploring ? notWhileExploring() : t('panelsBBuild.moveTitle')}
             variant="outline"
             size="sm"
             className="flex-1 text-xs"
@@ -364,7 +364,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                   />
                 </div>
                 {/* #920: the image as the finished floor, or a guide to draw walls over. */}
-                <fieldset className="space-y-1 pt-2" disabled={exploring} title={exploring ? NOT_WHILE_EXPLORING : undefined}>
+                <fieldset className="space-y-1 pt-2" disabled={exploring} title={exploring ? notWhileExploring() : undefined}>
                   <legend className="text-xs font-medium">{t('panelsBBuild.usePlanAs')}</legend>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input

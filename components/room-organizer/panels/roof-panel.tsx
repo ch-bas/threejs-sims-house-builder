@@ -9,7 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { type MessageId, useT } from '../hooks/use-t';
 import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
-import { PITCHED_OVER_CUTOUT_REFUSAL, roofCoversCutout } from '../lib/cutout';
+import { pitchedOverCutoutRefusal, roofCoversCutout } from '../lib/cutout';
 import {
   DORMER_PRESET_LABELS,
   MAX_DORMER_WIDTH,
@@ -72,7 +72,7 @@ export function RoofPanel(): JSX.Element {
           </Select>
           {layout.cutout && (
             <p className="mt-1 text-[10px] text-muted-foreground" role="note">
-              {PITCHED_OVER_CUTOUT_REFUSAL}
+              {pitchedOverCutoutRefusal()}
             </p>
           )}
         </div>

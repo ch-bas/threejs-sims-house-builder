@@ -1,5 +1,7 @@
 import { rotatedHalfExtents, type FootprintBuilding } from './footprint';
 import { isLowProfile } from './geometry';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { isWallMounted } from './opening-snap';
 import { DOOR_FRAME, doorStyle } from './opening-style';
@@ -213,31 +215,29 @@ export function swingBlockerIds(items: readonly FurnitureItem[], building?: Foot
 export function swingClearanceNote(item: FurnitureItem, items: readonly FurnitureItem[], building?: FootprintBuilding): string | null {
   if (item.type === 'door') {
     const blockers = doorSwingBlockedBy(item, items, building);
-    return blockers.length === 0 ? null : `The ${namesOf(blockers)} ${blockers.length === 1 ? 'stands' : 'stand'} where it ${opensPhrase([item], false)}.`;
+    return blockers.length === 0 ? null : t('refusals.doorSwingBlocked', { names: namesOf(blockers), count: blockers.length, how: howOpens([item]) });
   }
   const doors = doorsSwingingInto(item, items, building);
   if (doors.length === 0) return null;
-  return `It ${isWallHung(item.type) ? 'hangs' : 'stands'} where the ${namesOf(doors)} ${opensPhrase(doors, doors.length > 1)}.`;
+  return t('refusals.itemInDoorSwing', { names: namesOf(doors), count: doors.length, how: howOpens(doors), hung: isWallHung(item.type) ? 1 : 0 });
 }
 
-/** How doors open, for the note: "swings open", or a barn door "slides open", a bi-fold "folds open", a garage door "lifts open" (#1034); a mix just "open". */
-function opensPhrase(doors: readonly FurnitureItem[], plural: boolean): string {
+/** How doors open, for the note: they swing, or a barn door slides, a bi-fold folds, a garage door lifts (#1034); a mix just opens. */
+function howOpens(doors: readonly FurnitureItem[]): 'swing' | 'slide' | 'fold' | 'lift' | 'mixed' {
   const verbs = new Set(
     doors.map((door) => {
       const style = doorStyle(door);
       return style === 'barn' ? 'slide' : style === 'bifold' ? 'fold' : style === 'garage' ? 'lift' : 'swing';
     })
   );
-  if (verbs.size !== 1) return plural ? 'open' : 'opens';
-  const verb = [...verbs][0]!;
-  return `${plural ? verb : `${verb}s`} open`;
+  return verbs.size === 1 ? [...verbs][0]! : 'mixed';
 }
 
 /** "Sofa", "Sofa and Lamp", "Sofa, Lamp and Desk": each name once. */
 function namesOf(items: readonly FurnitureItem[]): string {
-  const names = [...new Set(items.map((item) => item.name))];
+  const names = [...new Set(items.map((item) => itemLabel(item)))];
   if (names.length === 1) return names[0]!;
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
+  return t('refusals.namesAnd', { first: names.slice(0, -1).join(', '), last: names[names.length - 1]! });
 }
 
 /** Whether an item's footprint, pulled in by `FLUSH_M`, overlaps the swing's quarter disc. */

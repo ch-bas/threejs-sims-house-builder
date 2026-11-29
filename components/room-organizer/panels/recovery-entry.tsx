@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
+import { formatDateTime } from '../lib/format';
 import {
-  DOWNLOAD_WITHOUT_PLAN_IMAGE,
   discardRecoveryCopy,
   downloadStoredHouse,
+  downloadWithoutPlanImageText,
   isRecoveryKey,
   readRecoveryCopies,
   readRecoveryCopy,
@@ -71,7 +72,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
 
   const handleRestore = async (shown: RecoveryCopy) => {
     if (!readShown(shown)) return;
-    if (!(await confirmReplace(currentLayout, t('panelsBHouse.incomingRecovered')))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleRecovered') }))) return;
     // Read once more: the question gave another tab time to change it.
     const layout = readShown(shown);
     if (!layout) return;
@@ -109,7 +110,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
           copy={copy}
           onRestore={() => void handleRestore(copy)}
           onDiscard={() => void handleDiscard(copy)}
-          onDownloaded={(whole) => setStatus(whole ? null : DOWNLOAD_WITHOUT_PLAN_IMAGE)}
+          onDownloaded={(whole) => setStatus(whole ? null : downloadWithoutPlanImageText())}
         />
       ))}
     </div>
@@ -145,7 +146,7 @@ function RecoveryCopyRow({ copy, onRestore, onDiscard, onDownloaded }: RecoveryC
         <div className="text-muted-foreground/80">
           {copy.savedAt === null
             ? t('panelsBHouse.keptEarlierWhen')
-            : t('panelsBHouse.keptAtWhen', { date: new Date(copy.savedAt).toLocaleString() })}
+            : t('panelsBHouse.keptAtWhen', { date: formatDateTime(copy.savedAt) })}
         </div>
         <div className="flex flex-wrap gap-1 mt-1">
           {layout && (

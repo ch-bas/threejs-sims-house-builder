@@ -2,6 +2,7 @@ import { swingBlockerIds } from './door-clearance';
 import { floorKeepOut } from './floor-keep-out';
 import { formatArea, getDisplayUnit, type LengthUnit } from './format';
 import { footprintArea, hasCollisions } from './geometry';
+import { t, type MessageId } from './i18n';
 import { isNightLit } from './night-lights';
 import { storeyHeight } from './storeys';
 import { entrancePlanOutline } from './street';
@@ -18,13 +19,26 @@ import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone, Vec2 } from './t
 
 export type RoomType = 'bathroom' | 'kitchen' | 'bedroom' | 'living' | 'dining' | 'study';
 
+/** Each type's name in the language shown, read when shown. */
 export const ROOM_TYPE_LABELS: Readonly<Record<RoomType, string>> = {
-  bathroom: 'Bathroom',
-  kitchen: 'Kitchen',
-  bedroom: 'Bedroom',
-  living: 'Living room',
-  dining: 'Dining room',
-  study: 'Study',
+  get bathroom() {
+    return t('game.roomBathroom');
+  },
+  get kitchen() {
+    return t('game.roomKitchen');
+  },
+  get bedroom() {
+    return t('game.roomBedroom');
+  },
+  get living() {
+    return t('game.roomLiving');
+  },
+  get dining() {
+    return t('game.roomDining');
+  },
+  get study() {
+    return t('game.roomStudy');
+  },
 };
 
 /**
@@ -54,13 +68,20 @@ export function classifyRoom(items: readonly Pick<FurnitureItem, 'type'>[]): Roo
 export type RoomCheckKey = 'decor' | 'window' | 'lamp' | 'clear' | 'space';
 
 /** The checks a room is scored on, one star each, with what the player is told it wants ("For more stars: …"). */
-export const ROOM_CHECKS: ReadonlyArray<{ key: RoomCheckKey; label: string }> = [
-  { key: 'decor', label: 'more decor (a piece per 10 m²)' },
-  { key: 'window', label: 'a window on its walls' },
-  { key: 'lamp', label: 'a lamp for the night' },
-  { key: 'clear', label: 'no collisions' },
-  { key: 'space', label: 'furniture under 70% of the floor, clear of door swings' },
-];
+export const ROOM_CHECKS: ReadonlyArray<{ key: RoomCheckKey; label: string }> = (
+  [
+    ['decor', 'game.checkDecor'],
+    ['window', 'game.checkWindow'],
+    ['lamp', 'game.checkLamp'],
+    ['clear', 'game.checkClear'],
+    ['space', 'game.checkSpace'],
+  ] as const satisfies ReadonlyArray<readonly [RoomCheckKey, MessageId]>
+).map(([key, id]) => ({
+  key,
+  get label() {
+    return t(id);
+  },
+}));
 
 /** Floor per piece of decor the decor check asks for. */
 export const DECOR_AREA_PER_PIECE = 10;
@@ -68,10 +89,10 @@ export const DECOR_AREA_PER_PIECE = 10;
 /** Which part of the space check a room fails (#917): too much floor covered, furniture in a door's swing, or both. */
 export type SpaceShortfall = 'crowded' | 'swing' | 'both';
 
-const SPACE_LABELS: Readonly<Record<SpaceShortfall, string>> = {
-  crowded: 'furniture under 70% of the floor',
-  swing: 'furniture clear of door swings',
-  both: 'furniture under 70% of the floor, clear of door swings',
+const SPACE_LABELS: Readonly<Record<SpaceShortfall, MessageId>> = {
+  crowded: 'game.spaceCrowded',
+  swing: 'game.spaceSwing',
+  both: 'game.checkSpace',
 };
 
 /**
@@ -83,8 +104,8 @@ export function roomCheckLabel(
   unit: LengthUnit = getDisplayUnit(),
   space?: SpaceShortfall
 ): string {
-  if (check.key === 'space' && space) return SPACE_LABELS[space];
-  return check.key === 'decor' && unit === 'imperial' ? `more decor (a piece per ${formatArea(DECOR_AREA_PER_PIECE, unit)})` : check.label;
+  if (check.key === 'space' && space) return t(SPACE_LABELS[space]);
+  return check.key === 'decor' && unit === 'imperial' ? t('game.checkDecorArea', { area: formatArea(DECOR_AREA_PER_PIECE, unit) }) : check.label;
 }
 /** Most of a room's floor its furniture may cover and still score. */
 export const MAX_ROOM_COVERAGE = 0.7;
@@ -223,13 +244,13 @@ export function activeStoreyRoomScores(layout: RoomLayout, known: KnownCollision
 export function roomScoreLine(score: Pick<RoomScore, 'type' | 'stars'>): string | null {
   if (score.type === null) return null;
   const stars = Math.max(0, Math.min(ROOM_CHECKS.length, score.stars));
-  return `${ROOM_TYPE_LABELS[score.type]} · ${'★'.repeat(stars)}${'☆'.repeat(ROOM_CHECKS.length - stars)}`;
+  return t('game.roomScoreLine', { room: ROOM_TYPE_LABELS[score.type], stars: `${'★'.repeat(stars)}${'☆'.repeat(ROOM_CHECKS.length - stars)}` });
 }
 
 /** "For more stars: a lamp for the night, no collisions": what a room lacks, or null when it lacks nothing (#905). */
 export function moreStarsHint(missing: readonly RoomCheckKey[], unit: LengthUnit = getDisplayUnit(), space?: SpaceShortfall): string | null {
   const labels = ROOM_CHECKS.filter((check) => missing.includes(check.key)).map((check) => roomCheckLabel(check, unit, space));
-  return labels.length === 0 ? null : `For more stars: ${labels.join(', ')}`;
+  return labels.length === 0 ? null : t('game.moreStars', { checks: labels.join(', ') });
 }
 
 /**

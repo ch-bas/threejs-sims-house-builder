@@ -1,22 +1,24 @@
 import { collisionReason, type CollisionContext, type CollisionReason } from './geometry';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import type { FurnitureItem } from './types';
 
 /** The sentence for a reason. The rules live in `collisionReason`, the wording here (#627). */
 export function describeCollision(reason: CollisionReason, items: readonly FurnitureItem[]): string {
   switch (reason.kind) {
     case 'bounds':
-      return 'Part of it is outside the room.';
+      return t('refusals.collisionBounds');
     case 'building':
-      return 'Outdoor items go outside the house.';
+      return t('refusals.collisionBuilding');
     case 'porch':
-      return 'It stands in the porch, which is outside the house.';
+      return t('refusals.collisionPorch');
     case 'stairwell':
-      return 'It stands over the stairwell hole.';
+      return t('refusals.collisionStairwell');
     case 'partition':
-      return 'It stands inside an interior wall.';
+      return t('refusals.collisionPartition');
     case 'item': {
       const other = items.find((candidate) => candidate.id === reason.id);
-      return other ? `It overlaps the ${other.name}.` : 'It overlaps another item.';
+      return other ? t('refusals.collisionItem', { item: itemLabel(other) }) : t('refusals.collisionAnotherItem');
     }
   }
 }

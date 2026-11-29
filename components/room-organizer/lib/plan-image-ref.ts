@@ -13,6 +13,8 @@
  * (`compactPlanImage(layout, true)`).
  */
 
+import { t } from './i18n';
+
 /** The fields a house (or a stored blob of one) carries the plan in. */
 export interface PlanImageFields {
   floorPlanImage?: string;
@@ -103,9 +105,7 @@ export function planImageProblem(ref: string | undefined): PlanImageProblem | nu
 
 /** What to say about an image a house names but this browser couldn't read. */
 export function planImageProblemText(problem: PlanImageProblem | null): string {
-  return problem === 'gone'
-    ? 'The floor-plan image is no longer in this browser’s storage (the browser may have cleared it). Restore a backup that has it, or upload it again.'
-    : 'The floor-plan image couldn’t be read from this browser’s storage just now. It stays saved with the house: reload to try again.';
+  return problem === 'gone' ? t('storage.planImageGone') : t('storage.planImageUnreadable');
 }
 
 /** The confirmed image `ref` names, if this tab holds it. */

@@ -10,6 +10,7 @@
  */
 
 import { isInsideBuilding } from './footprint';
+import { t } from './i18n';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
 import { type NeedBias, isMealHour } from './npc-schedule';
 import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
@@ -305,10 +306,18 @@ export function unmetNeeds(spots: readonly NeedSpot[]): NeedKind[] {
 
 /** What a storey lacks, as the Household block in Statistics says it (#906). */
 export const NEED_LACK_LABELS: Readonly<Record<NeedKind, string>> = {
-  hunger: 'nowhere to eat',
-  energy: 'nowhere to rest',
-  fun: 'nothing to do',
-  hygiene: 'nowhere to wash',
+  get hunger() {
+    return t('game.lackEat');
+  },
+  get energy() {
+    return t('game.lackRest');
+  },
+  get fun() {
+    return t('game.lackFun');
+  },
+  get hygiene() {
+    return t('game.lackWash');
+  },
 };
 
 /** One storey's unmet needs. */

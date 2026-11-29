@@ -8,6 +8,9 @@
  * any provider, or effects that run long after the click.
  */
 
+import { ENGLISH, t } from './i18n';
+import { itemLabel } from './i18n/names';
+
 export type NoticeTone = 'info' | 'success' | 'error';
 
 export interface Notice {
@@ -134,39 +137,40 @@ export function notifyRefusedOnce(message: string, playCue: RefusedCue, now: num
   notifyRefused(message, playCue);
 }
 
-/** How to free a locked item, by input: a phone has no U key (#635). */
-function unlockHint(touch: boolean): string {
-  return touch ? 'Tap Unlock' : 'Press U or Unlock';
-}
-
-/** The line under a locked item's actions: why Rotate and Centre are off. */
+/** The line under a locked item's actions: why Rotate and Centre are off. A phone has no U key (#635). */
 export function lockedNote(touch: boolean): string {
-  return `Locked in place. ${unlockHint(touch)} to move or turn it.`;
+  return t(touch ? 'editor.lockedNoteTouch' : 'editor.lockedNotePointer');
 }
 
 /** The notice when a key or drag meets a locked item, or `count` of them (#635). */
 export function lockedMessage(subject: string | number, touch: boolean): string {
-  const who = typeof subject === 'number' ? `These ${subject} items are` : `${subject} is`;
-  return `${who} locked. ${unlockHint(touch)} to move or turn ${typeof subject === 'number' ? 'them' : 'it'}.`;
+  if (typeof subject === 'number') return t(touch ? 'editor.lockedManyTouch' : 'editor.lockedManyPointer', { count: subject });
+  return t(touch ? 'editor.lockedOneTouch' : 'editor.lockedOnePointer', { item: subject });
 }
 
 /** What a removal toast says: the item's name, or how many went. */
 export function removedMessage(names: readonly string[], from?: string): string {
-  const what = names.length === 1 ? (names[0] ?? 'item') : `${names.length} items`;
-  return from === undefined ? `Removed ${what}` : `Removed ${what} from ${from}`;
+  if (names.length === 1) {
+    const item = names[0] ?? t('editor.removedUnnamed');
+    return from === undefined ? t('editor.removedOne', { item }) : t('editor.removedOneFrom', { item, floor: from });
+  }
+  const count = names.length;
+  return from === undefined ? t('editor.removedMany', { count }) : t('editor.removedManyFrom', { count, floor: from });
 }
 
-/** Names of the items in `before` that `after` no longer holds. */
+/** Names of the items in `before` that `after` no longer holds, as shown (`itemLabel` when the type is known). */
 export function removedNames(
-  before: readonly { id: string; name: string }[],
+  before: readonly { id: string; name: string; type?: string }[],
   after: readonly { id: string }[]
 ): string[] {
   const kept = new Set(after.map((item) => item.id));
-  return before.filter((item) => !kept.has(item.id)).map((item) => item.name);
+  return before
+    .filter((item) => !kept.has(item.id))
+    .map((item) => (item.type === undefined ? item.name : itemLabel({ type: item.type, name: item.name })));
 }
 
-/** Said when a notice's Undo no longer applies: the house moved on. */
-export const UNDO_STALE_MESSAGE = 'The house has changed since. Use Undo in the toolbar (Ctrl+Z) to step back.';
+/** Said when a notice's Undo no longer applies: the house moved on (English; the notice says it in the language shown). */
+export const UNDO_STALE_MESSAGE: string = ENGLISH.editor.undoStale;
 
 /** Each Undo notice makes the one before it stale (#704). */
 const UNDO_NOTICE_SLOT = 'undo';
@@ -182,10 +186,10 @@ export function notifyWithUndo(message: string, history: { current(): unknown; u
   return notify(message, 'info', {
     slot: UNDO_NOTICE_SLOT,
     action: {
-      label: 'Undo',
+      label: t('editor.undoButton'),
       run() {
         if (Object.is(history.current(), after)) history.undo();
-        else notify(UNDO_STALE_MESSAGE, 'info');
+        else notify(t('editor.undoStale'), 'info');
       },
     },
   });

@@ -1,3 +1,4 @@
+import { t, type MessageId } from './i18n';
 import type { FurnitureCategory, GameMode } from './types';
 
 /**
@@ -33,29 +34,30 @@ export const BUILD_TOOLS: readonly BuildToolKey[] = [
  * A Build Tools tile's label. The catalogue strip's title repeats it, so the
  * two never name one category differently (#438).
  */
-const BUILD_TOOL_LABELS: Readonly<Record<BuildToolKey, string>> = {
-  structure: 'Openings',
-  walls: 'Walls',
-  seating: 'Seating',
-  tables: 'Tables',
-  bedroom: 'Bedroom',
-  storage: 'Storage',
-  kitchen: 'Kitchen',
-  bathroom: 'Bathroom',
-  decor: 'Decor',
-  electronics: 'Tech',
-  security: 'Security',
-  outdoor: 'Outdoor',
-  people: 'People',
+const BUILD_TOOL_LABELS: Readonly<Record<BuildToolKey, MessageId>> = {
+  structure: 'editor.toolStructure',
+  walls: 'editor.toolWalls',
+  seating: 'editor.toolSeating',
+  tables: 'editor.toolTables',
+  bedroom: 'editor.toolBedroom',
+  storage: 'editor.toolStorage',
+  kitchen: 'editor.toolKitchen',
+  bathroom: 'editor.toolBathroom',
+  decor: 'editor.toolDecor',
+  electronics: 'editor.toolElectronics',
+  security: 'editor.toolSecurity',
+  outdoor: 'editor.toolOutdoor',
+  people: 'editor.toolPeople',
 };
 
+/** A tile's label in the language shown (#1040). */
 export function buildToolLabel(key: BuildToolKey): string {
-  return BUILD_TOOL_LABELS[key];
+  return t(BUILD_TOOL_LABELS[key]);
 }
 
 /** What the tool panel and the catalogue strip are called: FURNISH lists furniture, not build tools (#641). */
 export function buildToolsTitle(mode: GameMode): string {
-  return mode === 'buy' ? 'Furniture' : 'Build Tools';
+  return t(mode === 'buy' ? 'editor.toolsFurniture' : 'editor.toolsBuild');
 }
 
 const STRUCTURE_KEYS: ReadonlySet<BuildToolKey> = new Set<BuildToolKey>(['walls', 'structure']);

@@ -1,4 +1,6 @@
 import { isInsideBuilding, shellWalls, type FootprintBuilding } from './footprint';
+import { t } from './i18n';
+import { itemLabel } from './i18n/names';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { DOOR_FRAME, doorStyle, windowStyle } from './opening-style';
 import { entrancePlanOutline, type EntranceBuilding } from './street';
@@ -197,8 +199,9 @@ function trackOnWall(item: FurnitureItem, walls: readonly WallSegment[], context
 const overlaps = (lo: number, hi: number, from: number, to: number): boolean => to > lo + TRACK_SLACK && from < hi - TRACK_SLACK;
 
 /** The name of a door's track for a reason: its rail or its pocket. */
-function trackName(door: FurnitureItem): string {
-  return doorStyle(door) === 'pocket' ? 'pocket door’s pocket' : 'barn door’s rail';
+/** Whether a door's track is a pocket door's pocket (else a barn door's rail). */
+function isPocket(door: FurnitureItem): boolean {
+  return doorStyle(door) === 'pocket';
 }
 
 /**
@@ -227,20 +230,19 @@ function ownTrackRefusal(item: FurnitureItem, items: readonly FurnitureItem[], w
   const pocket = doorStyle(item) === 'pocket';
   const owner = ownerOf(item, walls);
   if (!owner) return null;
-  if (pocket && owner.shell) return 'A pocket door slides into a partition: put it in an inside wall.';
+  if (pocket && owner.shell) return t('refusals.pocketInOuterWall');
   const track = trackOnWall(item, walls, context);
   if (!track) return null;
   const { frame, lo, hi } = track;
-  const what = trackName(item);
-  if (lo < -TRACK_SLACK || hi > frame.length + TRACK_SLACK) return `The ${what} would run past the end of the wall.`;
-  if (frame.porch && overlaps(lo, hi, frame.porch[0], frame.porch[1])) return `The ${what} would run across the porch.`;
+  if (lo < -TRACK_SLACK || hi > frame.length + TRACK_SLACK) return t(pocket ? 'refusals.pocketPastEnd' : 'refusals.railPastEnd');
+  if (frame.porch && overlaps(lo, hi, frame.porch[0], frame.porch[1])) return t(pocket ? 'refusals.pocketAcrossPorch' : 'refusals.railAcrossPorch');
 
   // Another door or window in the same wall, across the track.
   for (const other of items) {
     if (other.id === item.id || !other.position || (other.type !== 'door' && other.type !== 'window')) continue;
     if (ownerOf(other, walls)?.id !== owner.id) continue;
     const at = frame.along(other.position.x, other.position.z);
-    if (overlaps(lo, hi, at - other.width / 2, at + other.width / 2)) return `The ${what} would run across the ${other.name}.`;
+    if (overlaps(lo, hi, at - other.width / 2, at + other.width / 2)) return t(pocket ? 'refusals.pocketAcrossItem' : 'refusals.railAcrossItem', { item: itemLabel(other) });
   }
 
   // A wall meeting this one along the track: on the leaf's side for a barn
@@ -257,15 +259,15 @@ function ownTrackRefusal(item: FurnitureItem, items: readonly FurnitureItem[], w
       const at = frame.along(x, z);
       if (at <= lo + TRACK_SLACK || at >= hi - TRACK_SLACK) continue;
       // Which side of this wall the other one runs off to.
-      if (pocket || Math.sign(frame.across(fx, fz)) === leafSide) return `The ${what} would run into a wall.`;
+      if (pocket || Math.sign(frame.across(fx, fz)) === leafSide) return t(pocket ? 'refusals.pocketIntoWall' : 'refusals.railIntoWall');
     }
     // A wall running right across this one, inside the track.
     const s1 = frame.across(wall.x1, wall.z1);
     const s2 = frame.across(wall.x2, wall.z2);
     if (s1 * s2 < 0 && Math.abs(s1) > JUNCTION_REACH && Math.abs(s2) > JUNCTION_REACH) {
-      const t = s1 / (s1 - s2);
-      const at = frame.along(wall.x1 + (wall.x2 - wall.x1) * t, wall.z1 + (wall.z2 - wall.z1) * t);
-      if (at > lo + TRACK_SLACK && at < hi - TRACK_SLACK) return `The ${what} would run into a wall.`;
+      const cross = s1 / (s1 - s2);
+      const at = frame.along(wall.x1 + (wall.x2 - wall.x1) * cross, wall.z1 + (wall.z2 - wall.z1) * cross);
+      if (at > lo + TRACK_SLACK && at < hi - TRACK_SLACK) return t(pocket ? 'refusals.pocketIntoWall' : 'refusals.railIntoWall');
     }
   }
   return null;
@@ -280,7 +282,7 @@ function othersTrackRefusal(item: FurnitureItem, items: readonly FurnitureItem[]
     const track = trackOnWall(door, walls, context);
     if (!track || track.frame.owner.id !== owner.id) continue;
     const at = track.frame.along(item.position.x, item.position.z);
-    if (overlaps(track.lo, track.hi, at - item.width / 2, at + item.width / 2)) return `The ${item.name} would stand in the ${trackName(door)}.`;
+    if (overlaps(track.lo, track.hi, at - item.width / 2, at + item.width / 2)) return t(isPocket(door) ? 'refusals.itemInPocket' : 'refusals.itemInRail', { item: itemLabel(item) });
   }
   return null;
 }
