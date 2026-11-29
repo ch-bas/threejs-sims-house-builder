@@ -23,10 +23,10 @@ export const notices: Translation<typeof en> = {
 
   replaceTitle: '要用{incoming}替换当前的房屋吗？',
   templateLabel: '“{name}”模板',
-  sellBackNote: '开启硬性预算时，家具按 {rate}% 卖回。',
+  sellBackNote: '开启严格预算时，家具按 {rate}% 卖回。',
   replaceTitleNamed: '要用“{name}”替换当前的房屋吗？',
-  replaceTitleNamedFrom: '要用{time}的“{name}”替换当前的房屋吗？',
-  replaceTitleRestorePoint: '要用{time}的恢复点替换当前的房屋吗？',
+  replaceTitleNamedFrom: '要用{time} 的“{name}”替换当前的房屋吗？',
+  replaceTitleRestorePoint: '要用{time} 的恢复点替换当前的房屋吗？',
   replaceTitleRecovered: '要用恢复的副本替换当前的房屋吗？',
   replaceTitleImported: '要用导入的“{name}”替换当前的房屋吗？',
   replaceTitleTemplate: '要用“{template}”模板替换当前的房屋吗？',
@@ -35,12 +35,12 @@ export const notices: Translation<typeof en> = {
   replaceBodyOpening: '已保存的房屋仍在打开中。它会保留在“管理 → 已保存布局 → 历史”中。{note}',
   replaceConfirm: '替换',
 
-  templateSoldBack: '被替换的家具已按 {rate}% 卖回：核销 {amount}。',
-  challengeFundsNote: '挑战自带资金 {funds}，并开启硬性预算；这栋房屋的资金会随房屋一起恢复。',
+  templateSoldBack: '被替换的家具已按 {rate}% 卖回：损失 {amount}。',
+  challengeFundsNote: '挑战自带资金 {funds}，并开启严格预算；这栋房屋的资金会随房屋一起恢复。',
 
   sharedHouseName: '分享的房屋',
-  keptTourCopy: '已保存“{name}”的副本：它现在保存在这里。',
-  keptTourCopyAside: '已保存“{name}”的副本：它现在保存在这里。之前的房屋作为恢复的副本保留在“管理 → 已保存布局 → 历史”中。',
+  keptTourCopy: '已保存“{name}”的副本：今后会保存在此浏览器中。',
+  keptTourCopyAside: '已保存“{name}”的副本：今后会保存在此浏览器中。之前的房屋作为恢复的副本保留在“管理 → 已保存布局 → 历史”中。',
 
   openingHouseKept: '已保存的房屋当时仍在打开中，所以它的副本保留在“管理 → 已保存布局 → 历史”中。',
   editsWhileOpening: '已保存的房屋已打开完毕，加载期间所做的更改没有保留。',
@@ -82,7 +82,7 @@ export const notices: Translation<typeof en> = {
 
   backupFailed: '无法写入备份文件。没有记录为已备份。',
   backupLeftOut: (p: MessageParams): string =>
-    `有 ${p.count} 个已保存的布局无法读取，未包含在备份中。它们仍保留在此浏览器中。`,
+    `有 ${p.count} 个已保存的布局无法读取，未包含在备份中。${Number(p.count) === 1 ? '它' : '它们'}仍保留在此浏览器中。`,
   backUp: '备份',
   backUpName: '将所有房屋备份到一个文件',
 

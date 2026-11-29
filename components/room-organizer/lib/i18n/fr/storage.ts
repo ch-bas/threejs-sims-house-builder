@@ -9,7 +9,7 @@ const restorePoints = (count: number): string =>
   plural(count, { one: '{count} point de restauration', other: '{count} points de restauration' });
 const keptVersions = (count: number): string => plural(count, { one: '{count} version gardée', other: '{count} versions gardées' });
 const recoveryCopies = (count: number): string =>
-  plural(count, { one: '{count} copie de récupération', other: '{count} copies de récupération' });
+  plural(count, { one: '{count} copie récupérée', other: '{count} copies récupérées' });
 const receivedHouses = (count: number): string => plural(count, { one: '{count} maison reçue', other: '{count} maisons reçues' });
 const customSets = (count: number): string =>
   plural(count, { one: '{count} ensemble personnalisé', other: '{count} ensembles personnalisés' });
@@ -29,7 +29,7 @@ export const storage: Translation<typeof en> = {
     `${String(p.held)} ; ${plural(n(p), { one: '{count} élément illisible', other: '{count} éléments illisibles' })}`,
   restoreTitle: 'Restaurer depuis « {file} » ?',
   restoreBody:
-    'Elle contient : {contents}. La restauration ajoute ce qui manque à ce navigateur et ne remplace ni ne supprime jamais vos maisons, ensembles ou réglages ; la maison ouverte reste telle quelle. Des points de restauration plus anciens peuvent céder leur place.',
+    'Ce fichier contient : {contents}. La restauration ajoute ce qui manque à ce navigateur et ne remplace ni ne supprime jamais vos maisons, ensembles ou réglages ; la maison ouverte reste telle quelle. Des points de restauration plus anciens peuvent céder leur place.',
   restoreConfirm: 'Restaurer',
 
   // lib/backup.ts
@@ -41,10 +41,10 @@ export const storage: Translation<typeof en> = {
   failedReceivedHouses: 'les maisons reçues',
   failedCustomSets: 'les ensembles personnalisés',
   failedSavedLayout: 'l’agencement enregistré « {name} »',
-  failedRecoveryCopy: 'une copie de récupération',
+  failedRecoveryCopy: 'une copie récupérée',
   failedSetting: 'un réglage',
   quotedName: '« {name} »',
-  skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}) : la liste est pleine`,
+  skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}) : la boîte de réception est pleine`,
   skippedCustomSets: (p) => `${customSets(n(p))} : les ensembles sont au complet`,
   skippedRestorePoints: (p) => `${restorePoints(n(p))} : pas de place à côté des vôtres`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))} : pas de place à côté des vôtres`,
@@ -74,7 +74,7 @@ export const storage: Translation<typeof en> = {
   // lib/library.ts
   libraryRemedy: (p) => {
     const ways = [
-      p.kept ? 'désépinglez une version gardée dans l’Historique' : null,
+      p.kept ? 'détachez une version gardée dans l’Historique' : null,
       p.layouts ? 'supprimez quelques agencements enregistrés' : null,
       p.image ? 'retirez l’image du plan' : null,
     ].filter((way): way is string => way !== null);
@@ -143,7 +143,7 @@ export const storage: Translation<typeof en> = {
   tenantLibrary: 'Agencements enregistrés',
   tenantRestorePoints: 'Points de restauration',
   tenantKeptVersions: 'Versions gardées',
-  tenantRecovery: 'Copies de récupération',
+  tenantRecovery: 'Copies récupérées',
   tenantPasteboard: 'Maisons reçues',
   tenantCustomSets: 'Ensembles personnalisés',
   tenantSettings: 'Réglages',

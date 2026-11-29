@@ -8,9 +8,9 @@ export const storage: Translation<typeof en> = {
   // lib/backup-file.ts
   countSavedLayouts: (p) => `${n(p)} kayıtlı düzen`,
   countRestorePoints: (p) => `${n(p)} geri yükleme noktası`,
-  countKeptVersions: (p) => `${n(p)} tutulan sürüm`,
-  countRecoveryCopies: (p) => `${n(p)} kurtarma kopyası`,
-  countReceivedHouses: (p) => `${n(p)} alınan ev`,
+  countKeptVersions: (p) => `${n(p)} saklanan sürüm`,
+  countRecoveryCopies: (p) => `${n(p)} kurtarılan kopya`,
+  countReceivedHouses: (p) => `${n(p)} gelen ev`,
   countCustomSets: (p) => `${n(p)} özel set`,
   countSettings: (p) => `${n(p)} ayar`,
   contentsHouse: 'bir ev',
@@ -27,17 +27,17 @@ export const storage: Translation<typeof en> = {
   backupNotJson: 'Bu dosya bir yedek değil: JSON biçiminde değil.',
   backupNotOurs: 'Bu dosya bu düzenleyiciyle alınmış bir yedek değil. Tek bir evi açmak için Düzen işlemleri içindeki İçe aktar’ı kullanın.',
   backupNewerVersion: 'Bu yedek düzenleyicinin daha yeni bir sürümüyle alınmış. Güncellemek için sayfayı yenileyin, sonra tekrar deneyin.',
-  failedReceivedHouses: 'alınan evler',
+  failedReceivedHouses: 'gelen evler',
   failedCustomSets: 'özel setler',
   failedSavedLayout: '“{name}” adlı kayıtlı düzen',
-  failedRecoveryCopy: 'bir kurtarma kopyası',
+  failedRecoveryCopy: 'kurtarılan bir kopya',
   failedSetting: 'bir ayar',
   quotedName: '“{name}”',
-  skippedReceived: (p) => `${n(p)} alınan ev (${String(p.names)}): pano dolu`,
+  skippedReceived: (p) => `${n(p)} gelen ev (${String(p.names)}): liste dolu`,
   skippedCustomSets: (p) => `${n(p)} özel set: set alanı dolu`,
   skippedRestorePoints: (p) => `${n(p)} geri yükleme noktası: sizinkilerin yanında yer yok`,
-  skippedKeptVersions: (p) => `${n(p)} tutulan sürüm: sizinkilerin yanında yer yok`,
-  skippedRecoveryCopies: (p) => `${n(p)} kurtarma kopyası: sizinkilerin yanında yer yok`,
+  skippedKeptVersions: (p) => `${n(p)} saklanan sürüm: sizinkilerin yanında yer yok`,
+  skippedRecoveryCopies: (p) => `${n(p)} kurtarılan kopya: sizinkilerin yanında yer yok`,
   restoreAdded: 'Eklenenler: {list}.',
   restoreNothingNew: 'Eklenecek yeni bir şey yok — bu tarayıcı yedekteki her şeyi zaten içeriyor.',
   restoreNothingAdded: 'Hiçbir şey eklenmedi.',
@@ -55,7 +55,7 @@ export const storage: Translation<typeof en> = {
   // lib/library.ts
   libraryRemedy: (p) => {
     const ways = [
-      p.kept ? 'Geçmiş bölümünde tutulan bir sürümü bırakın' : null,
+      p.kept ? 'Geçmiş bölümünde bir sürümü saklamayı bırakın' : null,
       p.layouts ? 'birkaç kayıtlı düzeni silin' : null,
       p.image ? 'kat planı görselini kaldırın' : null,
     ].filter((way): way is string => way !== null);
@@ -90,27 +90,27 @@ export const storage: Translation<typeof en> = {
       ? 'Uzunluğu olmayan bir duvar ya da ikinci bir sundurma arka duvarı dışarıda bırakıldı.'
       : `Uzunluğu olmayan ya da sundurma arka duvarını tekrarlayan ${n(p)} duvar dışarıda bırakıldı.`,
   trimmedOriginalKept: 'Orijinali Yönet → Kayıtlı düzenler → Geçmiş altında tutuluyor.',
-  keptVersionEvicted: 'Evinizin kaydedilebilmesi için tutulan bir sürüm (“{label}”) kaldırıldı.',
-  keptVersionsUnreadableEvicted: 'Evinizin kaydedilebilmesi için okunamayan tutulan sürümler kaldırıldı.',
+  keptVersionEvicted: 'Evinizin kaydedilebilmesi için saklanan bir sürüm (“{label}”) kaldırıldı.',
+  keptVersionsUnreadableEvicted: 'Evinizin kaydedilebilmesi için okunamayan saklanan sürümler kaldırıldı.',
   downloadWithoutPlanImage:
     'Dosya kat planı görselinin adını taşıyor ama görseli içermiyor: görsel bu tarayıcının depolamasından okunamadı. Evin kendisi eksiksiz.',
 
   // lib/version-history.ts
   keepMissing: 'O geri yükleme noktası yok: yer açmak için temizlendi.',
-  keepUnreadable: 'O geri yükleme noktası okunamıyor, bu yüzden tutulamaz.',
-  keepFull: 'Zaten {limit} sürüm tutuluyor. Önce birini tutmayı bırakın.',
-  keepTooBig: 'Bu sürümü diğerlerinin yanında tutacak yer yok. Önce birini tutmayı bırakın.',
-  keepAutosaveRoom: 'Bu sürümü tutarsanız evinizi kaydedecek yer kalmaz. Önce Depolama ve yedek bölümünde biraz yer açın.',
-  keepStorage: 'Bu sürüm tutulamadı: tarayıcı depolaması dolu veya engelli.',
-  keepAlready: 'Bu sürüm zaten tutuluyor.',
+  keepUnreadable: 'O geri yükleme noktası okunamıyor, bu yüzden saklanamaz.',
+  keepFull: 'Zaten {limit} sürüm saklanıyor. Önce birini saklamayı bırakın.',
+  keepTooBig: 'Bu sürümü diğerlerinin yanında saklayacak yer yok. Önce birini saklamayı bırakın.',
+  keepAutosaveRoom: 'Bu sürümü saklarsanız evinizi kaydedecek yer kalmaz. Önce Depolama ve yedek bölümünde biraz yer açın.',
+  keepStorage: 'Bu sürüm saklanamadı: tarayıcı depolaması dolu veya engellenmiş.',
+  keepAlready: 'Bu sürüm zaten saklanıyor.',
 
   // lib/storage-meter.ts
   tenantMain: 'Açık ev',
   tenantLibrary: 'Kayıtlı düzenler',
   tenantRestorePoints: 'Geri yükleme noktaları',
-  tenantKeptVersions: 'Tutulan sürümler',
-  tenantRecovery: 'Kurtarma kopyaları',
-  tenantPasteboard: 'Alınan evler',
+  tenantKeptVersions: 'Saklanan sürümler',
+  tenantRecovery: 'Kurtarılan kopyalar',
+  tenantPasteboard: 'Gelen evler',
   tenantCustomSets: 'Özel setler',
   tenantSettings: 'Ayarlar',
   tenantOther: 'Bu adresteki diğer siteler',
@@ -131,7 +131,7 @@ export const storage: Translation<typeof en> = {
     'Dosya kat planı görseli olmadan kaydedildi, çünkü görsel bu tarayıcının depolamasından okunamadı. Sayfayı yenileyip yeniden dışa aktarın.',
 
   // lib/blueprint.ts
-  blueprintFailed: 'Mavi baskı çizilemedi. Bazı sekmeleri kapatıp tekrar deneyin.',
+  blueprintFailed: 'Proje çizimi oluşturulamadı. Birkaç sekmeyi kapatıp yeniden deneyin.',
 
   // lib/custom-sets.ts
   customSetDescription: (p) => `${n(p)} eşya · kayıtlı set`,

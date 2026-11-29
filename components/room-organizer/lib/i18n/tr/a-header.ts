@@ -23,7 +23,7 @@ export const aHeader: Translation<typeof en> = {
   renameFloor: '“{name}” adını değiştir',
   rename: 'Yeniden adlandır',
   removeFloorQuestion: '“{name}” ve içindeki {count} eşya kaldırılsın mı?',
-  undoBringsFloorBack: 'Geri Al katı geri getirir.{note}',
+  undoBringsFloorBack: 'Geri alarak katı geri getirebilirsiniz.{note}',
   removeFloor: 'Katı kaldır',
   removeNamed: 'Kaldır: {name}',
   moveNamedUp: 'Yukarı taşı: {name}',
@@ -33,7 +33,7 @@ export const aHeader: Translation<typeof en> = {
   floorsFooterTouch:
     'Bir katı yeniden adlandırmak için ✎ simgesine dokunun. Her kat, kat yüksekliğini alttakinin üstüne ekler — saçağa kadar {height}.',
   floorsFooter:
-    'Yeniden adlandırmak için ada çift tıklayın. Her kat, kat yüksekliğini alttakinin üstüne ekler — saçağa kadar {height}.',
+    'Yeniden adlandırmak için bir kat adına çift tıklayın. Her kat, kat yüksekliğini alttakinin üstüne ekler — saçağa kadar {height}.',
   items: 'Eşya',
   room: 'Oda',
   cost: 'Maliyet',
@@ -46,7 +46,7 @@ export const aHeader: Translation<typeof en> = {
   dismiss: 'Kapat',
   quotaLabel: 'Depolama dolu — değişiklikler kaydedilmedi',
   quotaDetail:
-    'Tarayıcı depolaması dolu. Kat planı görselini kaldırın, kayıtlı düzenleri silin ya da Yönet → Kayıtlı Düzenler → Geçmiş bölümündeki kurtarılmış kopyaları silin — veya çalışmanızı Yönet → Dışa aktar / paylaş → JSON ile koruyun.',
+    'Tarayıcı depolaması dolu. Kat planı görselini kaldırın, kayıtlı düzenleri silin ya da Yönet → Kayıtlı düzenler → Geçmiş bölümündeki kurtarılan kopyaları silin — veya çalışmanızı Yönet → Dışa aktar / paylaş → JSON ile koruyun.',
   blockedLabel: 'Bu tarayıcıda kayıt engelli — çalışmanızı korumak için JSON dışa aktarın',
   blockedDetail:
     'Bu tarayıcı site depolamasını engelliyor (gizli mod, engellenmiş çerezler ya da bir gizlilik ayarı), bu yüzden burada hiçbir şey kaydedilemez. Yönet → Dışa aktar / paylaş → JSON evinizi indirir.',

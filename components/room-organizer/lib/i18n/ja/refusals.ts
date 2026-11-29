@@ -23,7 +23,7 @@ export const refusals: Translation<typeof en> = {
   collisionItem: '「{item}」と重なっています。',
   collisionAnotherItem: 'ほかのアイテムと重なっています。',
 
-  pocketInOuterWall: '引き込み戸は間仕切り壁の中に引き込まれます。室内の壁に設置してください。',
+  pocketInOuterWall: '引き込み戸は壁の中に引き込まれるため、間仕切り壁に設置してください。',
   railPastEnd: 'バーンドアのレールが壁の端からはみ出してしまいます。',
   pocketPastEnd: '引き込み戸の戸袋が壁の端からはみ出してしまいます。',
   railAcrossPorch: 'バーンドアのレールがポーチにかかってしまいます。',
@@ -110,8 +110,8 @@ export const refusals: Translation<typeof en> = {
 
   entranceTooNarrow: 'この正面の壁には奥まった玄関が収まりません — 家の幅を広げてください。',
   entranceTooShallow: 'この家には奥まった玄関が収まりません — 家の奥行きを深くしてください。',
-  entranceNoStreetStorey: '道路の高さにある階がありません — 道路を下げるか、その上に階を追加してください。',
-  entranceTooLow: '道路の高さにある階は、ポーチを付けるには低すぎます。',
+  entranceNoStreetStorey: '通りの高さにある階がありません — 通りを下げるか、その上に階を追加してください。',
+  entranceTooLow: '通りの高さにある階は、ポーチを付けるには低すぎます。',
   entranceCutoutClash: '奥まった玄関が家の角の切り欠きにかかっています — 壁に沿って移動してください。',
 
   gardenOnGround: '庭のアイテムは 1 階に置きます',

@@ -62,7 +62,7 @@ export const panelsBHouse: Translation<typeof en> = {
   loadNamed: 'Charger « {name} »',
   removeNamed: 'Retirer « {name} »',
   notShareLink: 'Ceci ne ressemble pas à un lien de partage — il doit contenir « #layout=… ».',
-  linkTooLarge: 'Ce lien est bien plus grand qu’aucune maison : il n’a pas été ouvert.',
+  linkTooLarge: 'Ce lien est bien plus volumineux que n’importe quelle maison : il n’a donc pas été ouvert.',
   cantKeepFull:
     'Impossible de garder cette maison — le stockage du navigateur est plein. Retirez des maisons reçues ou des agencements enregistrés, puis réessayez.',
   alreadyOnBoard: '« {name} » est déjà dans votre boîte de réception.',
@@ -75,7 +75,7 @@ export const panelsBHouse: Translation<typeof en> = {
   historyTitle: '🕘 Historique',
   keepCurrentHint: 'Garder la maison telle qu’elle est : elle reste jusqu’à ce que vous cessiez de la garder',
   keepCurrent: '📌 Garder cette version',
-  historyHelp: 'Points de restauration automatiques, enregistrés toutes les quelques minutes pendant la construction. Gardez-en un pour le conserver.',
+  historyHelp: 'Points de restauration automatiques, créés à quelques minutes d’intervalle pendant que vous construisez. Gardez-en un pour le conserver.',
   keptVersions: 'Versions gardées',
   noRestorePoints: 'Aucun point de restauration pour l’instant.',
   nothingOlder: 'Rien de plus ancien que la maison à l’écran pour l’instant.',
@@ -190,7 +190,7 @@ export const panelsBHouse: Translation<typeof en> = {
   usageCountHelp: 'Compte les visites et quelques actions, anonymement : aucun cookie, aucune donnée de maison.',
 
   templates: 'Modèles',
-  loadTemplatePlaceholder: 'Charger un modèle...',
+  loadTemplatePlaceholder: 'Charger un modèle…',
   loadTemplate: 'Charger un modèle',
   loadedTemplate: 'Modèle « {name} » chargé.',
   challenges: 'Défis',

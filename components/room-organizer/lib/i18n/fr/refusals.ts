@@ -20,11 +20,11 @@ export const refusals: Translation<typeof en> = {
   collisionBuilding: 'Les objets d’extérieur vont hors de la maison.',
   collisionPorch: 'Cet objet est dans le porche, qui se trouve hors de la maison.',
   collisionStairwell: 'Cet objet est au-dessus de la trémie d’escalier.',
-  collisionPartition: 'Cet objet est dans un mur intérieur.',
+  collisionPartition: 'Cet objet est dans une cloison.',
   collisionItem: 'Cet objet chevauche « {item} ».',
   collisionAnotherItem: 'Cet objet en chevauche un autre.',
 
-  pocketInOuterWall: 'Une porte à galandage coulisse dans une cloison : placez-la dans un mur intérieur.',
+  pocketInOuterWall: 'Une porte à galandage coulisse dans une cloison : placez-la sur une cloison, pas sur un mur extérieur.',
   railPastEnd: 'Le rail de la porte de grange dépasserait le bout du mur.',
   pocketPastEnd: 'Le caisson de la porte à galandage dépasserait le bout du mur.',
   railAcrossPorch: 'Le rail de la porte de grange passerait au travers du porche.',
@@ -36,15 +36,15 @@ export const refusals: Translation<typeof en> = {
   itemInRail: 'L’objet « {item} » serait sur le rail de la porte de grange.',
   itemInPocket: 'L’objet « {item} » serait dans le caisson de la porte à galandage.',
 
-  fundsPlainAmount: 'Les fonds s’indiquent par un simple montant, comme {amount}',
-  fundsUpTo: 'Les fonds vont jusqu’à {amount}',
-  fundsStartAt: 'Les fonds commencent à {amount}',
+  fundsPlainAmount: 'Le budget s’indique par un simple montant, par exemple {amount}',
+  fundsUpTo: 'Le budget va jusqu’à {amount}',
+  fundsStartAt: 'Le budget commence à {amount}',
   floorCloneOverBudget: 'Dupliquer « {floor} » achète {amount} de meubles. {reason}',
   templateOverBudget: 'Budget dépassé : {template} coûte {price}, et il reste {left} une fois cette maison revendue',
   overBudget: 'Budget dépassé : il reste {left}',
 
   doorSwingBlocked: (p: MessageParams) =>
-    `Là où la porte ${opens(p.how, false)}, ${Number(p.count) === 1 ? 'se trouve' : 'se trouvent'} : ${String(p.names)}.`,
+    `Là où la porte ${opens(p.how, false)}, il y a : ${String(p.names)}.`,
   itemInDoorSwing: (p: MessageParams) =>
     `Cet objet ${p.hung ? 'est accroché' : 'se trouve'} là où ${
       Number(p.count) > 1 ? `ces portes ${opens(p.how, true)}` : `cette porte ${opens(p.how, false)}`
@@ -73,7 +73,7 @@ export const refusals: Translation<typeof en> = {
   groundOffLot: 'Les surfaces de jardin restent sur le terrain, à {margin} m au plus de la maison.',
   groundOnPavement: 'Le trottoir longe le mur de façade : il n’y a pas de jardin devant pour la poser.',
   groundOnSurface: 'Cela chevauche une autre surface de jardin.',
-  groundTooMany: 'Un terrain compte au plus {max} surfaces de jardin : retirez-en une d’abord.',
+  groundTooMany: 'Un terrain accepte au plus {max} surfaces de jardin : retirez-en une d’abord.',
 
   stampWallsThere: 'Ces murs existent déjà.',
   stampAcrossPorch: 'Une pièce ne peut pas traverser le porche : il est hors de la maison.',
@@ -120,21 +120,21 @@ export const refusals: Translation<typeof en> = {
   entranceCutoutClash: 'Le retrait empiète sur l’angle découpé de la maison — déplacez-le le long du mur.',
 
   gardenOnGround: 'Les objets de jardin vont au rez-de-chaussée',
-  closeDialogFirst: 'Fermez d’abord la boîte de dialogue ouverte, puis réessayez le fichier.',
+  closeDialogFirst: 'Fermez d’abord la boîte de dialogue ouverte, puis réessayez avec le fichier.',
   dropOneFile: 'Déposez un seul fichier à la fois.',
   openOneFile: 'Ouvrez un seul fichier à la fois.',
   dropNotHouseFile: '« {file} » n’est pas un fichier de maison. Déposez une maison ou une sauvegarde au format .json.',
   openNotHouseFile: '« {file} » n’est pas un fichier de maison. Ouvrez une maison ou une sauvegarde au format .json.',
   notWhileExploring: 'Pas pendant l’exploration — passez en CONCEVOIR ou MEUBLER pour modifier la maison',
-  notWhileTouring: 'Une maison partagée — gardez-en une copie pour la modifier',
+  notWhileTouring: 'Une maison partagée — choisissez Garder une copie pour la modifier',
 
   zoneOnPorch: 'Le porche est hors de la maison : il ne peut pas être une zone.',
   zoneInCorner: 'Cet angle est hors de la maison : il ne peut pas être une zone.',
 
-  dimensionsFull: 'Un étage garde au plus {max} cotes épinglées : désépinglez-en une d’abord.',
+  dimensionsFull: 'Un étage garde au plus {max} cotes épinglées : détachez-en une d’abord.',
   dimensionCantPin: 'Cette mesure ne peut pas être épinglée.',
-  dimensionPinned: '{length} épinglé sur le plan',
-  dimensionUnpinned: 'Cote désépinglée.',
+  dimensionPinned: 'Cote de {length} épinglée sur le plan',
+  dimensionUnpinned: 'Cote détachée.',
 
   runLabel: '{length} · {count} × {item}',
   runBlocked: '« {item} » gêne',

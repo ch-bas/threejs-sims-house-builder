@@ -57,7 +57,7 @@ export const aTools: Translation<typeof en> = {
   distributeZ: '↕ Z 等間隔',
   distributeNeedsThree: '等間隔に並べるには 3 個以上のアイテムを選択してください。',
   toolStructure: 'ドア、窓、階段',
-  toolWalls: '間仕切り壁を描く、部屋の形を押す',
+  toolWalls: '間仕切り壁を描く、部屋の形をスタンプ',
   toolSeating: '座る家具',
   toolTables: 'テーブル',
   toolBedroom: '寝室',

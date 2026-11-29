@@ -236,7 +236,7 @@ export const catalogue: Translation<typeof en> = {
   'style:window:tall': 'Haute',
   'style:window:fixed': 'Fixe',
   'style:window:round': 'Ronde',
-  'style:window:casement': 'Battant',
+  'style:window:casement': 'Battante',
   'style:window:arched': 'Cintrée',
   'style:window:strip': 'Bandeau',
   'style:window:shuttered': 'Volets',

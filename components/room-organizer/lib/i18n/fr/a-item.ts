@@ -50,7 +50,7 @@ export const aItem: Translation<typeof en> = {
   doorDouble: 'Double',
   doorSliding: 'Coulissante',
   doorArch: 'Arche',
-  doorFrench: 'Française',
+  doorFrench: 'Porte-fenêtre',
   doorGlazed: 'Vitrée',
   doorBarn: 'Grange',
   doorPocket: 'Galandage',

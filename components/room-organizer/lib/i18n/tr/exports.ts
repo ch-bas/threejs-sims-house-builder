@@ -28,7 +28,7 @@ export const exports: Translation<typeof en> = {
   blueprintSubtitle: (p) => `${p.size} · ${items(p)} · ${p.cost}`,
   statistics: 'İstatistikler',
   statItems: 'Eşya: {count}',
-  statFloorArea: 'Taban alanı: {area}',
+  statFloorArea: 'Kat alanı: {area}',
   statFootprint: 'Mobilyaların kapladığı alan: {area}',
   statCost: 'Maliyet: {cost}',
   byCategory: 'Kategoriye göre',

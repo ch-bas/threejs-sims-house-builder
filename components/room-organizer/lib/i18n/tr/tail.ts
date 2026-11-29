@@ -30,7 +30,7 @@ export const tail: Translation<typeof en> = {
   welcomeIntro:
     'TASARLA modunda duvar ve kapı yapın, DÖŞE modunda odaları doldurun, sonra KEŞFET modunda etrafa bakın. Nasıl başlamak istersiniz?',
   startEmpty: 'Boş başla',
-  surpriseTemplate: 'Beni bir şablonla şaşırt',
+  surpriseTemplate: 'Şablonla sürpriz yap',
   pickTemplate: 'Ya da bir şablon seçin',
 
   zoneDrawTouch: 'Eklemek için sürükleyin, ayarlamak için dokunun',
@@ -42,7 +42,7 @@ export const tail: Translation<typeof en> = {
   save: 'Kaydet',
 
   zonesTitle: '🏷️ Bölgeler',
-  drawingZones: '✏️ Bölge çiziliyor — tıklayıp durdurun',
+  drawingZones: '✏️ Bölge çiziliyor — durdurmak için tıklayın',
   drawZone: '✏️ Bölge çiz',
   drawingHint: '2D planda bir dikdörtgen sürükleyin, sonra ad verin.',
   nameRoomsHint: 'Her birinin maliyetini ve ölçüsünü görmek için bu kattaki odalara ad verin.',
@@ -52,9 +52,9 @@ export const tail: Translation<typeof en> = {
   nameThisRoom: 'Bu odaya ad verin',
   zonesOnFloor: 'Bu kattaki bölgeler',
   zoneColour: '“{zone}” rengi',
-  renameZone: '“{zone}” bölgesini yeniden adlandırın',
+  renameZone: 'Yeniden adlandır: {zone}',
   rename: 'Yeniden adlandır',
-  deleteZone: '“{zone}” bölgesini silin',
+  deleteZone: 'Sil: {zone}',
   zoneStats: '{count} eşya · {cost} · {area}',
   zoneStatsFollows: '{count} eşya · {cost} · {area} · duvarlarını izler',
   zoneFloorPattern: '“{zone}” zemin deseni',

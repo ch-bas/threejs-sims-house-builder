@@ -18,7 +18,7 @@ export const wallPaint: Translation<typeof en> = {
   demolishWall: 'Duvarı yık',
 
   wallSolid: 'Düz',
-  wallSiding: 'Tahta',
+  wallSiding: 'Lambri',
   wallBrick: 'Tuğla',
   wallPanel: 'Panel',
   wallPaper: 'Kâğıt',

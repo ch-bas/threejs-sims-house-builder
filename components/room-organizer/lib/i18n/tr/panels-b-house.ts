@@ -9,7 +9,7 @@ const signed = (p: MessageParams, form: string): string => {
 };
 
 export const panelsBHouse: Translation<typeof en> = {
-  undoBringsBack: '“Geri al”, yerine geçtiği evi geri getirir.',
+  undoBringsBack: 'Geri alarak yerine geçtiği evi geri getirebilirsiniz.',
   delete: 'Sil',
   remove: 'Kaldır',
   restore: '↩️ Geri yükle',
@@ -27,8 +27,8 @@ export const panelsBHouse: Translation<typeof en> = {
   unreadableSaved: (p) =>
     counted(
       p,
-      '{count} kayıtlı ev okunamadı — depoda tutuluyor, silinmedi.',
-      '{count} kayıtlı ev okunamadı — depoda tutuluyor, silinmedi.'
+      '{count} kayıtlı ev okunamadı — depolamada tutuluyor, silinmedi.',
+      '{count} kayıtlı ev okunamadı — depolamada tutuluyor, silinmedi.'
     ),
   enterName: 'Önce bu düzen için bir ad girin.',
   overwriteTitle: 'Kayıtlı “{name}” düzeninin üzerine yazılsın mı?',
@@ -43,7 +43,7 @@ export const panelsBHouse: Translation<typeof en> = {
   savedAt: 'Kaydedildi: {date}',
   deleteNamed: 'Sil: {name}',
 
-  pasteboardTitle: '📮 Yapıştırma panosu',
+  pasteboardTitle: '📮 Gelen evler',
   pasteboardHelp: 'Arkadaşlarınızın sizinle paylaştığı evler. Kendi evinizi değiştirmeden burada tutmak için bir paylaşım bağlantısı yapıştırın.',
   pastePlaceholder: 'Bir paylaşım bağlantısı yapıştırın…',
   shareLink: 'Paylaşım bağlantısı',
@@ -52,29 +52,29 @@ export const panelsBHouse: Translation<typeof en> = {
   unreadableReceived: (p) =>
     counted(
       p,
-      '{count} alınan ev okunamadı — depoda tutuluyor, silinmedi.',
-      '{count} alınan ev okunamadı — depoda tutuluyor, silinmedi.'
+      '{count} gelen ev okunamadı — depolamada tutuluyor, silinmedi.',
+      '{count} gelen ev okunamadı — depolamada tutuluyor, silinmedi.'
     ),
-  noReceived: 'Henüz alınan ev yok.',
+  noReceived: 'Henüz gelen ev yok.',
   planOf: 'Kat planı: {name}',
   load: 'Yükle',
   loadNamed: 'Yükle: {name}',
   removeNamed: 'Kaldır: {name}',
   notShareLink: 'Bu bir paylaşım bağlantısına benzemiyor — “#layout=…” içermesi gerekir.',
   linkTooLarge: 'Bu bağlantı herhangi bir evden çok daha büyük, bu yüzden açılmadı.',
-  cantKeepFull: 'Bu ev tutulamadı — tarayıcı depolaması dolu. Bazı alınan evleri ya da kayıtlı düzenleri kaldırıp yeniden deneyin.',
-  alreadyOnBoard: '“{name}” zaten yapıştırma panonuzda.',
+  cantKeepFull: 'Bu ev saklanamadı — tarayıcı depolaması dolu. Bazı gelen evleri ya da kayıtlı düzenleri kaldırıp yeniden deneyin.',
+  alreadyOnBoard: '“{name}” zaten gelen evlerinizde.',
   added: '“{name}” eklendi.',
-  addedDropped: '“{name}” eklendi. Pano en fazla {max} ev tutar, bu yüzden en eskisi, “{dropped}”, kaldırıldı.',
+  addedDropped: '“{name}” eklendi. Gelen evler en fazla {max} ev tutar, bu yüzden en eskisi (“{dropped}”) kaldırıldı.',
   quotedListSeparator: '”, “',
-  removeReceivedTitle: '“{name}” yapıştırma panosundan kaldırılsın mı?',
+  removeReceivedTitle: '“{name}” gelen evlerden kaldırılsın mı?',
   removeReceivedBody: 'Geldiği bağlantı onu hâlâ açar.',
 
   historyTitle: '🕘 Geçmiş',
-  keepCurrentHint: 'Evi şu anki hâliyle tutun: tutmayı bırakana kadar kalır',
-  keepCurrent: '📌 Bu sürümü tut',
-  historyHelp: 'Siz inşa ederken birkaç dakikada bir kaydedilen otomatik geri yükleme noktaları. Birini kalıcı olarak saklamak için tutun.',
-  keptVersions: 'Tutulan sürümler',
+  keepCurrentHint: 'Evi şu anki hâliyle saklayın: saklamayı bırakana kadar kalır',
+  keepCurrent: '📌 Bu sürümü sakla',
+  historyHelp: 'Siz inşa ederken birkaç dakikada bir kaydedilen otomatik geri yükleme noktaları. Birini elinizde tutmak için saklayın.',
+  keptVersions: 'Saklanan sürümler',
   noRestorePoints: 'Henüz geri yükleme noktası yok.',
   nothingOlder: 'Ekrandaki evden daha eski bir şey henüz yok.',
   changeItems: (p) => signed(p, '{count} eşya'),
@@ -83,11 +83,11 @@ export const panelsBHouse: Translation<typeof en> = {
   cantRestore: 'Bu sürüm geri yüklenemedi — yer açmak için temizlendi ya da okunamıyor.',
   restoredNamed: '{name} geri yüklendi ({age}).',
   restoredHouse: 'Ev geri yüklendi ({age}).',
-  keptNote: 'Tutuldu. Tutmayı bırakana kadar Geçmiş’in en üstünde kalır.',
-  keptCurrentNote: 'Ev şu anki hâliyle tutuldu. Tutmayı bırakana kadar Geçmiş’in en üstünde kalır.',
+  keptNote: 'Saklandı. Saklamayı bırakana kadar Geçmiş’in en üstünde kalır.',
+  keptCurrentNote: 'Ev şu anki hâliyle saklandı. Saklamayı bırakana kadar Geçmiş’in en üstünde kalır.',
   unkeepDeleteTitle: '“{label}” silinsin mi?',
-  unkeepDeleteBody: 'Geçmiş daha yeni geri yükleme noktalarıyla dolu, bu yüzden artık tutulmadığında silinir. Bu geri alınamaz.',
-  unkeepTitle: '“{label}” artık tutulmasın mı?',
+  unkeepDeleteBody: 'Geçmiş daha yeni geri yükleme noktalarıyla dolu, bu yüzden artık saklanmadığında silinir. Bu geri alınamaz.',
+  unkeepTitle: '“{label}” artık saklanmasın mı?',
   unkeepBodyClears: (p) =>
     counted(
       p,
@@ -95,49 +95,49 @@ export const panelsBHouse: Translation<typeof en> = {
       'Geri yükleme noktalarının arasına döner ve yer açmak için en eski {count} geri yükleme noktası ({time} ve sonrası) silinir.'
     ),
   unkeepBody: 'Geri yükleme noktalarının arasına döner; yenileri geldikçe en eskiler önce temizlenir.',
-  stopKeeping: 'Tutmayı bırak',
-  unkeptLost: '“{label}” artık tutulmuyor ve geri yükleme noktalarının arasına dönemedi: bu arada depolama doldu.',
+  stopKeeping: 'Saklamayı bırak',
+  unkeptLost: '“{label}” artık saklanmıyor ve geri yükleme noktalarının arasına dönemedi: bu arada depolama doldu.',
   unkeptDeleted: '“{label}” silindi: Geçmiş’teki tüm geri yükleme noktalarından daha eskiydi.',
-  unkeptBack: 'Artık tutulmuyor: “{label}” yeniden geri yükleme noktalarının arasında.',
+  unkeptBack: 'Artık saklanmıyor: “{label}” yeniden geri yükleme noktalarının arasında.',
   unkeptBackCleared: (p) =>
     counted(
       p,
-      'Artık tutulmuyor: “{label}” yeniden geri yükleme noktalarının arasında. Yer açmak için en eski geri yükleme noktası ({time}) silindi.',
-      'Artık tutulmuyor: “{label}” yeniden geri yükleme noktalarının arasında. Yer açmak için en eski {count} geri yükleme noktası ({time} ve sonrası) silindi.'
+      'Artık saklanmıyor: “{label}” yeniden geri yükleme noktalarının arasında. Yer açmak için en eski geri yükleme noktası ({time}) silindi.',
+      'Artık saklanmıyor: “{label}” yeniden geri yükleme noktalarının arasında. Yer açmak için en eski {count} geri yükleme noktası ({time} ve sonrası) silindi.'
     ),
-  historyChanged: 'Siz karar verirken Geçmiş değişti, bu yüzden “{label}” hâlâ tutuluyor. Yeniden deneyin.',
-  noLongerKept: '“{label}” zaten tutulmuyordu.',
-  staysKeptNoRoom: '“{label}” tutulmaya devam ediyor: tarayıcı depolaması, onu geri yükleme noktalarının arasına koymak için fazla dolu.',
-  staysKeptBlocked: '“{label}” tutulmaya devam ediyor: tarayıcının depolaması engellenmiş.',
+  historyChanged: 'Siz karar verirken Geçmiş değişti, bu yüzden “{label}” hâlâ saklanıyor. Yeniden deneyin.',
+  noLongerKept: '“{label}” zaten saklanmıyordu.',
+  staysKeptNoRoom: '“{label}” saklanmaya devam ediyor: tarayıcı depolaması, onu geri yükleme noktalarının arasına koymak için fazla dolu.',
+  staysKeptBlocked: '“{label}” saklanmaya devam ediyor: tarayıcı depolaması engellenmiş.',
   enterVersionName: 'Önce bu sürüm için bir ad girin.',
   restoreNamedFrom: 'Geri yükle: {name} ({date})',
   restoreVersionFrom: 'Sürümü geri yükle ({date})',
-  keepHint: 'Bu sürümü tutun: tutmayı bırakana kadar kalır',
-  keepNamedFrom: 'Tut: {name} ({date})',
-  keepVersionFrom: 'Sürümü tut ({date})',
-  keep: '📌 Tut',
-  keptName: 'Tutulan bu sürümün adı',
+  keepHint: 'Bu sürümü saklayın: saklamayı bırakana kadar kalır',
+  keepNamedFrom: 'Sakla: {name} ({date})',
+  keepVersionFrom: 'Sürümü sakla ({date})',
+  keep: '📌 Sakla',
+  keptName: 'Saklanan bu sürümün adı',
   renameNamed: 'Yeniden adlandır: {label}',
   rename: '✏️ Yeniden adlandır',
-  unpinHint: 'Tutmayı bırakın: geri yükleme noktalarının arasına döner',
-  stopKeepingNamed: 'Tutmayı bırak: {label}',
-  unpin: 'Tutmayı bırak',
+  unpinHint: 'Saklamayı bırakın: geri yükleme noktalarının arasına döner',
+  stopKeepingNamed: 'Saklamayı bırak: {label}',
+  unpin: 'Saklamayı bırak',
   saveName: 'Kaydet',
 
-  copyGone: 'O kurtarılmış kopya yok ya da artık okunamıyor.',
-  copyChanged: 'O kurtarılmış kopya gösterildiğinden beri değişti — kontrol edip yeniden geri yükleyin.',
-  incomingRecovered: 'kurtarılmış kopya',
-  restoredRecovered: 'Kurtarılmış kopya geri yüklendi. “Geri al”, yerine geçtiği evi geri getirir.',
-  discardTitle: 'Bu kurtarılmış kopya kalıcı olarak silinsin mi?',
+  copyGone: 'Kurtarılan o kopya yok ya da artık okunamıyor.',
+  copyChanged: 'Kurtarılan o kopya gösterildiğinden beri değişti — kontrol edip yeniden geri yükleyin.',
+  incomingRecovered: 'kurtarılan kopya',
+  restoredRecovered: 'Kurtarılan kopya geri yüklendi. Geri alarak yerine geçtiği evi geri getirebilirsiniz.',
+  discardTitle: 'Kurtarılan bu kopya kalıcı olarak silinsin mi?',
   discardBody: 'İhtiyacınız olabilirse önce indirin.',
-  cantDiscard: 'Kurtarılan kopya silinemedi — depo engellenmiş.',
-  recoveredCopy: 'Kurtarılmış kopya',
+  cantDiscard: 'Kurtarılan kopya silinemedi — depolama engellenmiş.',
+  recoveredCopy: 'Kurtarılan kopya',
   recoveredSummary: (p) => counted(p, '{name} · {count} eşya', '{name} · {count} eşya'),
   cantOpenCopy: 'Ev olarak açılamıyor — saklamak için indirin.',
   keptEarlierWhen: 'Kayıtlı bir ev açılamadığında, daha önce saklandı.',
   keptAtWhen: 'Kayıtlı bir ev açılamadığında saklandı: {date}.',
   download: 'İndir',
-  deleteRecovered: 'Kurtarılmış kopyayı sil',
+  deleteRecovered: 'Kurtarılan kopyayı sil',
 
   printButton: '📄 Yazdır / PDF (ölçekli)',
   printOptions: 'Yazdırma seçenekleri',
@@ -207,8 +207,8 @@ export const panelsBHouse: Translation<typeof en> = {
   unreadableSets: (p) =>
     counted(
       p,
-      '{count} kayıtlı set okunamadı — depoda tutuluyor, silinmedi.',
-      '{count} kayıtlı set okunamadı — depoda tutuluyor, silinmedi.'
+      '{count} kayıtlı set okunamadı — depolamada tutuluyor, silinmedi.',
+      '{count} kayıtlı set okunamadı — depolamada tutuluyor, silinmedi.'
     ),
   setsHelp: 'Kendi setinizi eklemek için iki ya da daha fazla eşya seçin ve seçim çipindeki “Set olarak kaydet” seçeneğini kullanın.',
 

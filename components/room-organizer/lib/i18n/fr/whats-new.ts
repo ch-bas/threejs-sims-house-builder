@@ -5,5 +5,5 @@ export const whatsNew: Translation<typeof en> = {
   title: 'Nouveautés',
   version: 'Version {version}',
   dismiss: 'Fermer les nouveautés',
-  bringBack: 'Options d’affichage → Aide les affiche à nouveau.',
+  bringBack: 'Options d’affichage → Aide → Nouv. les affiche à nouveau.',
 };

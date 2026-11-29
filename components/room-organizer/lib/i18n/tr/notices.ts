@@ -33,25 +33,25 @@ export const notices: Translation<typeof en> = {
   replaceTitleImported: 'Mevcut evinizi içe aktarılan “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleTemplate: 'Mevcut evinizi “{template}” şablonuyla değiştirmek istiyor musunuz?',
   replaceTitleChallenge: 'Mevcut evinizi “{challenge}” göreviyle değiştirmek istiyor musunuz?',
-  replaceBody: 'Geri al onu geri getirir; ayrıca Yönet → Kayıtlı düzenler → Geçmiş altında tutulur.{note}',
+  replaceBody: 'Geri alarak onu geri getirebilirsiniz; ayrıca Yönet → Kayıtlı düzenler → Geçmiş altında tutulur.{note}',
   replaceBodyOpening: 'Kayıtlı eviniz hâlâ açılıyor. Yönet → Kayıtlı düzenler → Geçmiş altında tutulur.{note}',
   replaceConfirm: 'Değiştir',
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Yerine geçtiği mobilyalar %{rate} değerle geri satıldı: {amount} zarar yazıldı.',
-  challengeFundsNote: ' Görev kendi bütçesini getirir: {funds}, katı bütçe açık; bu evin bütçesi onunla geri gelir.',
+  challengeFundsNote: ' Görev, katı bütçe açık olarak kendi bütçesini ({funds}) getirir; bu evin bütçesi de evle birlikte geri gelir.',
 
   // hooks/use-house-loading.ts
   sharedHouseName: 'paylaşılan ev',
   keptTourCopy: '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor.',
   keptTourCopyAside:
-    '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor. Önceki eviniz Yönet → Kayıtlı düzenler → Geçmiş altında kurtarılmış kopya olarak duruyor.',
+    '“{name}” için bir kopya tutuldu: artık buraya kaydediliyor. Önceki eviniz Yönet → Kayıtlı düzenler → Geçmiş altında kurtarılan kopya olarak duruyor.',
 
   // hooks/use-layout-persistence.ts
   openingHouseKept: 'Kayıtlı eviniz hâlâ açılıyordu, bu yüzden bir kopyası Yönet → Kayıtlı düzenler → Geçmiş altında tutuluyor.',
   editsWhileOpening: 'Kayıtlı eviniz açılmayı bitirdi, bu yüzden yüklenirken yapılan değişiklikler tutulmadı.',
   noRoomToKeepYours:
-    'Önce kendi evinizin bir kopyasını tutacak yer yok, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın (“Kendi evini kur” evinizi açar), sonra bağlantıyı yeniden açın.',
+    'Önce kendi evinizin bir kopyasını tutacak yer yok, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın (“Kendi evinizi kurun” sizi kendi evinize götürür), sonra bağlantıyı yeniden açın.',
   copyNotSavedQuota: 'Depolama dolu: kopya kaydedilemedi, bu yüzden hiçbir şey değişmedi. Yönet → Depolama altında yer açın, sonra bağlantıyı yeniden açın.',
   copyNotSavedBlocked: 'Bu tarayıcı site depolamasını engelliyor, bu yüzden burada kopya tutulamaz. Hiçbir şey değişmedi.',
   copyNotSavedUnknown: 'Kopya kaydedilemedi, bu yüzden hiçbir şey değişmedi. Birazdan tekrar deneyin.',
@@ -87,10 +87,10 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Set kaydedilemedi — tarayıcı depolaması dolu.',
-  setSaved: '“{name}” Mobilya Setlerine kaydedildi.',
+  setSaved: '“{name}” Mobilya setlerine kaydedildi.',
 
   // hooks/use-room-transfer.ts
-  roomCopied: 'Kopyalandı: “{name}”. Oda yapıştır onu istediğiniz kata koyar.',
+  roomCopied: '“{name}” kopyalandı: “Odayı yapıştır” onu istediğiniz kata koyar.',
 
   // hooks/use-backup-reminder.ts
   backupFailed: 'Yedek dosyası yazılamadı. Hiçbir şey yedeklendi olarak kaydedilmedi.',
@@ -114,7 +114,7 @@ export const notices: Translation<typeof en> = {
   placeAnyway: 'Yine de yerleştir',
   layAnyway: 'Yine de yerleştir',
   surpriseReplaceTitle: 'Bu kattaki eşyalar sürpriz bir düzenle değiştirilsin mi?',
-  surpriseReplaceBody: 'Duvarlar, merdivenler ve bahçe kalır. Geri al eşyaları geri getirir.',
+  surpriseReplaceBody: 'Duvarlar, merdivenler ve bahçe yerinde kalır. Geri alarak eşyaları geri getirebilirsiniz.',
   surpriseMe: 'Sürpriz yap',
   overBudgetSurprise: 'Bu {price} tutarındaki sürpriz sizi {budget} bütçesinin üstüne çıkarıyor. Yine de yerleştirilsin mi?',
   surpriseHouseChanged: 'Siz yanıt verirken ev değişti, bu yüzden hiçbir şey değiştirilmedi. Sürpriz yap’ı tekrar deneyin.',

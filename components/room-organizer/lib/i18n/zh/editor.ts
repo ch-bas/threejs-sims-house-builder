@@ -10,8 +10,8 @@ const SIDES: Readonly<Record<string, string>> = { north: '北墙', east: '东墙
 const wall = (p: MessageParams): string => `${p.inner ? '内侧' : ''}${SIDES[String(p.side)] ?? String(p.side)}`;
 
 export const editor: Translation<typeof en> = {
-  lockedNoteTouch: '已固定。点按“解锁”即可移动或旋转。',
-  lockedNotePointer: '已固定。按 U 或点“解锁”即可移动或旋转。',
+  lockedNoteTouch: '已锁定在原位。点按“解锁”即可移动或旋转。',
+  lockedNotePointer: '已锁定在原位。按 U 或点“解锁”即可移动或旋转。',
   lockedOneTouch: '“{item}”已锁定。点按“解锁”即可移动或旋转。',
   lockedOnePointer: '“{item}”已锁定。按 U 或点“解锁”即可移动或旋转。',
   lockedManyTouch: '这 {count} 件物品已锁定。点按“解锁”即可移动或旋转。',
@@ -87,7 +87,7 @@ export const editor: Translation<typeof en> = {
   dormerFrench: '法式门 + 侧窗',
   dormerJuliet: '法式门 + 朱丽叶阳台',
   toolStructure: '开口',
-  toolWalls: '墙',
+  toolWalls: '墙体',
   toolSeating: '座椅',
   toolTables: '桌子',
   toolBedroom: '卧室',
@@ -102,11 +102,11 @@ export const editor: Translation<typeof en> = {
   toolsFurniture: '家具',
   toolsBuild: '建造工具',
 
-  cctvDome: '广角半球摄像机',
-  cctvBullet: '远距离枪式摄像机',
+  cctvDome: '广角半球摄像头',
+  cctvBullet: '远距离枪式摄像头',
   cctvPtz: '云台变焦球机',
-  cctvIndoor: '小型室内摄像机',
-  cctvBattery: '无线照明摄像机',
+  cctvIndoor: '小型室内摄像头',
+  cctvBattery: '无线照明摄像头',
   cctvExample: '例如 {brand} {model}',
 
   // lib/message-lists.ts and lib/announce.ts: joints and ends

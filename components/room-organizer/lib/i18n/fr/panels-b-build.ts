@@ -142,7 +142,7 @@ export const panelsBBuild: Translation<typeof en> = {
   streetLevel: 'Niveau de la rue ({unit})',
   gardenLevel: 'Niveau du jardin ({unit})',
   neighbours: 'Voisins',
-  shuffleStreetTitle: 'Retirer au sort les maisons de la rue',
+  shuffleStreetTitle: 'Tirer à nouveau au sort les maisons de la rue',
   shuffleStreet: '🎲 Mélanger la rue',
   frontage: 'Façade sur rue',
   frontGarden: 'Jardin de devant',

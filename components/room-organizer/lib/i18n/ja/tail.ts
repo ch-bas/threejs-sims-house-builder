@@ -21,7 +21,7 @@ export const tail: Translation<typeof en> = {
   wallBrick: 'レンガ',
   wallWallpaper: '壁紙',
   wallPanel: '木製パネル',
-  wallPlaster: 'しっくい',
+  wallPlaster: '漆喰',
   wallSiding: 'サイディング',
   wallTile: 'タイル',
 

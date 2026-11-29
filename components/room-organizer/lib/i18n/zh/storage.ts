@@ -25,7 +25,7 @@ export const storage: Translation<typeof en> = {
   countCustomSets: (p) => customSets(n(p)),
   countSettings: (p) => plural(n(p), { other: '{count} 项设置' }),
   contentsHouse: '一栋房屋',
-  contentsOnlySettings: '仅设置',
+  contentsOnlySettings: '只有设置',
   contentsUnreadable: (p) => `${String(p.held)}；${parts(n(p))}无法读取`,
   restoreTitle: '要从“{file}”恢复吗？',
   restoreBody:
@@ -43,11 +43,11 @@ export const storage: Translation<typeof en> = {
   failedRecoveryCopy: '一个恢复的副本',
   failedSetting: '一项设置',
   quotedName: '“{name}”',
-  skippedReceived: (p) => `${receivedHouses(n(p))}（${String(p.names)}）：收件板已满`,
+  skippedReceived: (p) => `${receivedHouses(n(p))}（${String(p.names)}）：粘贴板已满`,
   skippedCustomSets: (p) => `${customSets(n(p))}：套装已满`,
-  skippedRestorePoints: (p) => `${restorePoints(n(p))}：现有内容旁已没有空间`,
-  skippedKeptVersions: (p) => `${keptVersions(n(p))}：现有内容旁已没有空间`,
-  skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}：现有内容旁已没有空间`,
+  skippedRestorePoints: (p) => `${restorePoints(n(p))}：空间不足`,
+  skippedKeptVersions: (p) => `${keptVersions(n(p))}：空间不足`,
+  skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}：空间不足`,
   restoreAdded: '已添加：{list}。',
   restoreNothingNew: '没有新内容可添加——此浏览器已包含备份中的所有内容。',
   restoreNothingAdded: '没有添加任何内容。',
@@ -60,7 +60,7 @@ export const storage: Translation<typeof en> = {
 
   reminderNever: '你的房屋只存在于此浏览器中。如果浏览器清除了数据，备份文件仍会保留一份副本。',
   reminderLast: '上次备份：{age}。请备份以保留最新的更改。',
-  reminderHomeScreen: '添加到主屏幕可以防止你的房屋被清除。',
+  reminderHomeScreen: '“添加到主屏幕”可以防止你的房屋被清除。',
 
   libraryRemedy: (p) => {
     const ways = [
@@ -90,7 +90,7 @@ export const storage: Translation<typeof en> = {
   trimmedPorchDoors: (p) => (n(p) === 1 ? '已略过多出的一扇门廊门。' : `已略过 ${n(p)} 扇多余的门廊门。`),
   trimmedWalls: (p) =>
     n(p) === 1 ? '已略过一面长度为零的墙，或重复的门廊后墙。' : `已略过 ${n(p)} 面长度为零或与门廊后墙重复的墙。`,
-  trimmedOriginalKept: '原件保留在“管理 → 已保存布局 → 历史”中。',
+  trimmedOriginalKept: '原始房屋保留在“管理 → 已保存布局 → 历史”中。',
   keptVersionEvicted: '为了保存你的房屋，已删除保留的版本“{label}”。',
   keptVersionsUnreadableEvicted: '为了保存你的房屋，已删除无法读取的保留版本。',
   downloadWithoutPlanImage: '文件只记录了平面图图片的名称，没有包含图片本身：无法从此浏览器的存储中读取该图片。房屋本身完整无缺。',

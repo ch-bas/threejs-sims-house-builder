@@ -6,8 +6,8 @@ const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
 // 日本語には複数形がないため、どれも `other` だけです。
 const savedLayouts = (count: number): string => plural(count, { other: '保存したレイアウト {count} 件' });
 const restorePoints = (count: number): string => plural(count, { other: '復元ポイント {count} 件' });
-const keptVersions = (count: number): string => plural(count, { other: '保持したバージョン {count} 件' });
-const recoveryCopies = (count: number): string => plural(count, { other: '復元用コピー {count} 件' });
+const keptVersions = (count: number): string => plural(count, { other: '残した版 {count} 件' });
+const recoveryCopies = (count: number): string => plural(count, { other: '復元したコピー {count} 件' });
 const receivedHouses = (count: number): string => plural(count, { other: '受け取った家 {count} 件' });
 const customSets = (count: number): string => plural(count, { other: 'カスタムセット {count} 件' });
 const parts = (count: number): string => plural(count, { other: '{count} 件の項目' });
@@ -31,15 +31,15 @@ export const storage: Translation<typeof en> = {
   planImagesNotInBackup:
     'バックアップはダウンロードされましたが、間取り図の画像をこのブラウザーのストレージから読み込めなかったため、ファイルには画像の名前だけが記録され、画像そのものは含まれていません。再読み込みしてもう一度バックアップしてください。それまでは、このバックアップはバックアップ済みとして扱われません。',
   backupNotJson: 'このファイルはバックアップではありません — JSON ではありません。',
-  backupNotOurs: 'このファイルはこのエディターで作成したバックアップではありません。家を 1 軒だけ開くには、「レイアウト操作」の「インポート」を使ってください。',
+  backupNotOurs: 'このファイルはこのエディターで作成したバックアップではありません。家を 1 軒だけ開くには、「レイアウト操作」の「読み込み」を使ってください。',
   backupNewerVersion: 'このバックアップはエディターの新しいバージョンで作成されています。再読み込みして更新してから、もう一度お試しください。',
   failedReceivedHouses: '受け取った家',
   failedCustomSets: 'カスタムセット',
   failedSavedLayout: '保存したレイアウト「{name}」',
-  failedRecoveryCopy: '復元用コピー 1 件',
+  failedRecoveryCopy: '復元したコピー 1 件',
   failedSetting: '設定 1 件',
   quotedName: '「{name}」',
-  skippedReceived: (p) => `${receivedHouses(n(p))}（${String(p.names)}）：ボードがいっぱいです`,
+  skippedReceived: (p) => `${receivedHouses(n(p))}（${String(p.names)}）：受け取り箱がいっぱいです`,
   skippedCustomSets: (p) => `${customSets(n(p))}：セットがいっぱいです`,
   skippedRestorePoints: (p) => `${restorePoints(n(p))}：既存のものと並べて置く空き容量がありません`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))}：既存のものと並べて置く空き容量がありません`,
@@ -60,7 +60,7 @@ export const storage: Translation<typeof en> = {
 
   libraryRemedy: (p) => {
     const ways = [
-      p.kept ? '「履歴」で保持したバージョンの固定を外す' : null,
+      p.kept ? '「履歴」で残した版を「固定解除」する' : null,
       p.layouts ? '保存したレイアウトをいくつか削除する' : null,
       p.image ? '間取り図の画像を外す' : null,
     ].filter((way): way is string => way !== null);
@@ -92,24 +92,24 @@ export const storage: Translation<typeof en> = {
       ? '長さのない壁、または 2 つ目のポーチの奥の壁を除外しました。'
       : `長さのない壁、またはポーチの奥の壁と重複する壁 ${n(p)} 枚を除外しました。`,
   trimmedOriginalKept: '元の家は「管理 → 保存したレイアウト → 履歴」に残っています。',
-  keptVersionEvicted: '家を保存するため、保持したバージョン「{label}」を削除しました。',
-  keptVersionsUnreadableEvicted: '家を保存するため、読み込めない保持バージョンを削除しました。',
+  keptVersionEvicted: '家を保存するため、残した版「{label}」を削除しました。',
+  keptVersionsUnreadableEvicted: '家を保存するため、読み込めない残した版を削除しました。',
   downloadWithoutPlanImage:
     'このファイルには間取り図の画像の名前だけが記録され、画像そのものは含まれていません。このブラウザーのストレージから画像を読み込めなかったためです。家そのものはすべて含まれています。',
 
   keepMissing: 'その復元ポイントはもうありません。空き容量を作るために削除されました。',
-  keepUnreadable: 'その復元ポイントは読み込めないため、保持できません。',
-  keepFull: 'すでに {limit} 件のバージョンを保持しています。先にどれかの保持をやめてください。',
-  keepTooBig: 'このバージョンをほかのバージョンと並べて保持する空き容量がありません。先にどれかの保持をやめてください。',
-  keepAutosaveRoom: 'このバージョンを保持すると、家を保存する空き容量がなくなります。先に「ストレージとバックアップ」で空き容量を作ってください。',
-  keepStorage: 'このバージョンを保持できませんでした。ブラウザーのストレージがいっぱいか、ブロックされています。',
-  keepAlready: 'このバージョンはすでに保持しています。',
+  keepUnreadable: 'その復元ポイントは読み込めないため、残せません。',
+  keepFull: 'すでに {limit} 件の版を残しています。先にどれかを残すのをやめてください。',
+  keepTooBig: 'この版をほかの版と並べて残す空き容量がありません。先にどれかを残すのをやめてください。',
+  keepAutosaveRoom: 'この版を残すと、家を保存する空き容量がなくなります。先に「ストレージとバックアップ」で空き容量を作ってください。',
+  keepStorage: 'この版を残せませんでした。ブラウザーのストレージがいっぱいか、ブロックされています。',
+  keepAlready: 'この版はすでに残しています。',
 
   tenantMain: '開いている家',
   tenantLibrary: '保存したレイアウト',
   tenantRestorePoints: '復元ポイント',
-  tenantKeptVersions: '保持したバージョン',
-  tenantRecovery: '復元用コピー',
+  tenantKeptVersions: '残した版',
+  tenantRecovery: '復元したコピー',
   tenantPasteboard: '受け取った家',
   tenantCustomSets: 'カスタムセット',
   tenantSettings: '設定',
