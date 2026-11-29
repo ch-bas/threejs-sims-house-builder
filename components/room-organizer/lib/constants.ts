@@ -65,6 +65,7 @@ export const WINDOW_SILL_HEIGHT = 0.9;
  */
 export const DEFAULT_FLOOR_PLAN_OPACITY = 0.5;
 
+/** Labels are English; shown through `categoryLabel(key)` (`lib/i18n/names.ts`, #1041). */
 export const CATEGORIES: readonly CategoryMeta[] = [
   { key: 'seating', label: 'Seating', icon: '🪑' },
   { key: 'tables', label: 'Tables', icon: '🟫' },
@@ -80,6 +81,10 @@ export const CATEGORIES: readonly CategoryMeta[] = [
   { key: 'structure', label: 'Structure', icon: '🪜' },
 ] as const;
 
+/**
+ * Names and variant names are English and saved as they are; a placed
+ * item's shown name comes from `itemLabel` (`lib/i18n/names.ts`, #1041).
+ */
 export const FURNITURE_CATALOG = [
   // Seating
   { type: 'chair', category: 'seating', name: 'Chair', width: 0.5, depth: 0.5, height: 0.8, color: '#8B4513', icon: '🪑', price: 75 },

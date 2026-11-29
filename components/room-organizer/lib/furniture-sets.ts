@@ -25,8 +25,10 @@ export interface FurnitureSetItem {
 
 export interface FurnitureSet {
   key: string;
+  /** English for a built-in set; shown through `setLabel(set)` (`lib/i18n/names.ts`, #1041). */
   label: string;
   icon: string;
+  /** Shown through `setDescription(set)`. */
   description: string;
   items: ReadonlyArray<FurnitureSetItem>;
 }
