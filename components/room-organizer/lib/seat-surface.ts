@@ -54,6 +54,9 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   // Catalogue II (#1032), builders-bedroom-ii.ts: the mattress tops.
   'single-bed': { fraction: 0.59 },
   'day-bed': { fraction: 0.575 },
+  // Catalogue II (#1035), builders-garden-ii.ts: the lounger's cushion top, the hammock's sag.
+  'sun-lounger': { fraction: 0.4 },
+  hammock: { fraction: 0.42 },
 };
 
 /** The type's sitting surface; undefined for anything else, a prototype key such as "constructor" included. */

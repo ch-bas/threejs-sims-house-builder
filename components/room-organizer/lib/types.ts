@@ -127,6 +127,23 @@ export type FurnitureType =
   | 'radiator'
   | 'boiler'
   | 'ironing-board'
+  // Catalogue II (#1035)
+  | 'chandelier'
+  | 'wall-light'
+  | 'arc-floor-lamp'
+  | 'upright-piano'
+  | 'aquarium'
+  | 'hifi-speakers'
+  | 'cactus'
+  | 'indoor-palm'
+  | 'sun-lounger'
+  | 'parasol'
+  | 'hammock'
+  | 'swing-set'
+  | 'trampoline'
+  | 'garden-shed'
+  | 'vegetable-patch'
+  | 'fire-pit'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});

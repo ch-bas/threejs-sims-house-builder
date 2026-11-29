@@ -21,6 +21,9 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   'ceiling-fan',
   // Catalogue II (#1033)
   ...CATALOG_II_KITCHEN_HUNG,
+  // Catalogue II (#1035)
+  'chandelier',
+  'wall-light',
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -40,7 +43,7 @@ export function isWallHung(type: string): boolean {
 
 /** Whether an item hangs from the ceiling rather than on a wall. */
 export function isCeilingHung(type: string): boolean {
-  return type === 'pendant-light' || type === 'ceiling-fan';
+  return type === 'pendant-light' || type === 'ceiling-fan' || type === 'chandelier';
 }
 
 /** Vertical extent of an item's mesh above its floor, in metres. */
@@ -75,6 +78,8 @@ export const BOILER_PIPE_DROP = 0.15;
 /** Curtain panels hang from just under the rod for 95 % of the item height. */
 export const CURTAIN_PANEL_TOP_OFFSET = 0.06;
 export const CURTAIN_PANEL_FRACTION = 0.95;
+/** Catalogue II (#1035): a wall light's backplate starts this high, its shade at eye height and above. */
+export const WALL_LIGHT_MOUNT_Y = 1.65;
 
 /**
  * How far a pendant light drops from the ceiling (#470): its item height,
@@ -122,6 +127,8 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   'mirror-cabinet': { mount: MIRROR_CABINET_MOUNT_Y, below: 0, above: 0 },
   radiator: { mount: RADIATOR_MOUNT_Y, below: RADIATOR_VALVE_DROP, above: 0 },
   boiler: { mount: BOILER_MOUNT_Y, below: BOILER_PIPE_DROP, above: 0 },
+  // Catalogue II (#1035)
+  'wall-light': { mount: WALL_LIGHT_MOUNT_Y, below: 0, above: 0 },
 };
 
 /**
@@ -168,7 +175,9 @@ export function mountBand(
   switch (item.type) {
     case 'painting':
     case 'mirror':
-    case 'wall-clock': {
+    case 'wall-clock':
+    // Catalogue II (#1035)
+    case 'wall-light': {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }
@@ -200,6 +209,8 @@ export function mountBand(
     // A ceiling fan hangs from its downrod the way a pendant hangs from its cord (#621).
     case 'pendant-light':
     case 'ceiling-fan':
+    // Catalogue II (#1035): the chandelier hangs from its chain the same way.
+    case 'chandelier':
       return { bottom: storeyHeight - pendantDrop(item, storeyHeight), top: storeyHeight };
     case 'window': {
       const sill = windowSillHeight(item);

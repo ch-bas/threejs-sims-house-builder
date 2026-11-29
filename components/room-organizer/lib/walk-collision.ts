@@ -13,6 +13,7 @@
  * over the surfaces of `lib/walk-world`, climbing stairs as a ramp.
  */
 
+import { canopyOf } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
@@ -151,12 +152,16 @@ export function buildWalkColliders(
     if (item.height <= LOW_PROFILE_MAX_HEIGHT) continue;
     if (options.stairsAsRamps && item.type === 'stairs') continue;
     const bottom = options.groundUnder?.(item, item.position) ?? baseY;
+    // A parasol is walked under: only its base and pole are in the way (#1035),
+    // while its canopy clears the tallest walker; a parasol cut lower is in the way whole.
+    const shade = canopyOf(item);
+    const canopy = shade && shade.underside >= WALK_UNDER_CLEARANCE ? shade : null;
     colliders.push(
       boxCollider(
         item.position.x,
         item.position.z,
-        item.width,
-        item.depth,
+        canopy ? canopy.footprint : item.width,
+        canopy ? canopy.footprint : item.depth,
         item.rotation ?? 0,
         item.category === 'outdoor',
         bottom,
@@ -402,6 +407,8 @@ function pushOut(
  */
 const STEP_OVER = LOW_PROFILE_MAX_HEIGHT;
 const WALKER_HEIGHT = 1.8;
+/** Headroom a canopy needs to be walked under: the tallest walker's body (lib/npc-bodies, 1.9 m). */
+const WALK_UNDER_CLEARANCE = 1.9;
 
 /** Whether a box's vertical span meets a walker whose feet are at `feetY`. */
 function blocksAt(box: WalkCollider, feetY: number): boolean {

@@ -47,6 +47,8 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
   'office-chair', 'rocking-chair', 'recliner', 'loveseat', 'chaise-longue', 'ottoman', 'bean-bag', 'dining-bench',
   // Catalogue II (#1032)
   'single-bed', 'day-bed',
+  // Catalogue II (#1035)
+  'sun-lounger', 'hammock',
 ]);
 
 /**
@@ -78,6 +80,13 @@ export function isBedType(type: string): boolean {
 export function isNpcSeatType(type: string): boolean {
   return NPC_SEAT_TYPES.has(type);
 }
+
+/**
+ * Catalogue II (#1035): seats with this many slots however wide they are,
+ * centred along the width: one sits in the middle of a hammock's sag, not
+ * at its ends, and one lies on a sun lounger.
+ */
+const SEAT_SLOTS: Readonly<Record<string, number>> = { hammock: 1, 'sun-lounger': 1 };
 
 /** Seats wide enough for several people get one slot per this many metres. */
 const SLOT_WIDTH = 0.65;
@@ -164,7 +173,7 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const fz = Math.cos(rotation);
     const wx = Math.cos(rotation);
     const wz = -Math.sin(rotation);
-    const slots = Math.max(1, Math.floor(item.width / SLOT_WIDTH));
+    const slots = Object.hasOwn(SEAT_SLOTS, item.type) ? SEAT_SLOTS[item.type]! : Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
     const places = isBedType(item.type) ? bedPlaces(item) : slots;
     for (let slot = 0; slot < slots; slot++) {
