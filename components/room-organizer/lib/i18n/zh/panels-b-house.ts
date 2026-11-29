@@ -55,6 +55,7 @@ export const panelsBHouse: Translation<typeof en> = {
   alreadyOnBoard: '“{name}”已在你的粘贴板上。',
   added: '已添加“{name}”。',
   addedDropped: '已添加“{name}”。粘贴板最多保存 {max} 栋房屋，因此移除了最早的“{dropped}”。',
+  quotedListSeparator: '”、“',
   removeReceivedTitle: '要从粘贴板移除“{name}”吗？',
   removeReceivedBody: '原来的链接仍可打开它。',
 

@@ -1,0 +1,136 @@
+import type { MessageParams, Translation } from '../core';
+import type { refusals as en } from '../en/refusals';
+
+/** ドアの開き方（日本語では単数・複数で形が変わりません）。 */
+const OPENS: Readonly<Record<string, string>> = {
+  swing: '開く',
+  slide: 'スライドする',
+  fold: '折れて開く',
+  lift: '跳ね上がる',
+  mixed: '開く',
+};
+
+function opens(how: MessageParams[string] | undefined): string {
+  return OPENS[String(how)] ?? OPENS.mixed!;
+}
+
+export const refusals: Translation<typeof en> = {
+  collisionBounds: '一部が部屋の外にはみ出しています。',
+  collisionBuilding: '屋外用のアイテムは家の外に置きます。',
+  collisionPorch: 'ポーチの上にあります。ポーチは家の外です。',
+  collisionStairwell: '階段の吹き抜けの上にあります。',
+  collisionPartition: '間仕切り壁の中にあります。',
+  collisionItem: '「{item}」と重なっています。',
+  collisionAnotherItem: 'ほかのアイテムと重なっています。',
+
+  pocketInOuterWall: '引き込み戸は間仕切り壁の中に引き込まれます。室内の壁に設置してください。',
+  railPastEnd: 'バーンドアのレールが壁の端からはみ出してしまいます。',
+  pocketPastEnd: '引き込み戸の戸袋が壁の端からはみ出してしまいます。',
+  railAcrossPorch: 'バーンドアのレールがポーチにかかってしまいます。',
+  pocketAcrossPorch: '引き込み戸の戸袋がポーチにかかってしまいます。',
+  railAcrossItem: 'バーンドアのレールが「{item}」にかかってしまいます。',
+  pocketAcrossItem: '引き込み戸の戸袋が「{item}」にかかってしまいます。',
+  railIntoWall: 'バーンドアのレールが壁にぶつかってしまいます。',
+  pocketIntoWall: '引き込み戸の戸袋が壁にぶつかってしまいます。',
+  itemInRail: '「{item}」がバーンドアのレールの範囲に入ってしまいます。',
+  itemInPocket: '「{item}」が引き込み戸の戸袋の範囲に入ってしまいます。',
+
+  fundsPlainAmount: '資金は {amount} のような数値だけで入力してください',
+  fundsUpTo: '資金の上限は {amount} です',
+  fundsStartAt: '資金は {amount} 以上です',
+  floorCloneOverBudget: '「{floor}」を複製すると、{amount} 分の家具を購入することになります。{reason}',
+  templateOverBudget: '予算オーバーです：「{template}」は {price} で、この家を売却した後の残りは {left} です',
+  overBudget: '予算オーバーです：残り {left}',
+
+  doorSwingBlocked: (p: MessageParams) => `${String(p.names)}が、ドアの${opens(p.how)}範囲にあります。`,
+  itemInDoorSwing: (p: MessageParams) => `${p.hung ? '掛けた位置' : '置いた位置'}が、${String(p.names)}の${opens(p.how)}範囲にかかっています。`,
+
+  pitchedRoofOnL: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に陸屋根か屋根なしを選んでください。',
+  pitchedOverCutout: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に角の切り欠きを取り除いてください。',
+  cutoutThroughEntrance: 'その角は奥まった玄関にかかってしまいます。先に玄関を移動してください。',
+  stairsInCorner: '「{item}」がその角にあります。先に移動してください。',
+  noClearSpot: '「{item}」を置ける空きがもうありません。場所を空けるか、先に削除してください。',
+  wouldLandOn: '「{item}」が「{other}」に重なってしまいます。先にどちらかを移動してください。',
+  lockedWouldMove: '「{item}」はロックされていますが、移動が必要になります。先にロックを解除してください。',
+  cutoutWings: '切り欠きの両側には、それぞれ {length} 以上の家を残す必要があります。',
+  resizeWings: '切り欠いた角の両側には、それぞれ {length} 以上の家を残す必要があります。',
+
+  groundNoteTooSmall: '空いている部分がほとんど残っていません',
+  groundNoteOnHouse: '家に覆われています',
+  groundNoteOnSteps: 'ポーチの階段に覆われています',
+  groundNoteByNeighbour: '隣の家が建っています',
+  groundNoteOffLot: '敷地（家の周囲 {margin} m）からはみ出しています',
+  groundNoteOnPavement: '歩道の上にあります',
+  groundTooSmall: '庭の地面としては小さすぎます。縦横それぞれ 30 cm 以上ドラッグしてください。',
+  groundOnHouse: '庭の地面は家の上ではなく、家の周りの敷地に敷きます。',
+  groundOnSteps: 'そこはポーチの階段です。階段の横に敷いてください。',
+  groundByNeighbour: 'そこには隣の家が建っています。',
+  groundOffLot: '庭の地面は敷地内、家から {margin} m 以内に敷きます。',
+  groundOnPavement: '歩道が正面の壁まで続いているため、敷ける前庭がありません。',
+  groundOnSurface: 'ほかの庭の地面と重なっています。',
+  groundTooMany: '1 つの敷地に敷ける庭の地面は最大 {max} 個です。先に 1 つ削除してください。',
+
+  stampWallsThere: 'その壁はすでにあります。',
+  stampAcrossPorch: '部屋はポーチをまたげません。ポーチは家の外です。',
+  stampAcrossCorner: '部屋は切り欠いた角をまたげません。そこは家の外です。',
+  floorWallsFull: 'この階にはこれ以上壁を追加できません。',
+
+  noRoomHere: 'そこには閉じた部屋がありません。',
+  roomWithHoles: '吹き抜けやほかの部屋を内側に含む部屋は、まだ移動できません。',
+  roomAgainstPorch: 'ポーチや吹き抜けに接している部屋は移動できません。',
+  stairsStayWithRoom: '「{item}」は部屋と一緒に移動できません。階段は単独で移動してください。',
+  lockedInRoom: '「{item}」はロックされています。部屋を移動するにはロックを解除してください。',
+  roomWontFit: 'その位置では部屋が家の中に収まりません。',
+  roomOnPorch: '部屋はポーチや吹き抜けの上には置けません。',
+  roomOnZone: '部屋が「{zone}」に重なってしまいます。',
+  copyOnItself: 'コピーが元の部屋に重なってしまいます。',
+  wallThroughRoom: 'その位置では、ほかの壁が部屋を横切ってしまいます。',
+  storeyWallsFull: 'この階にはこれ以上壁を追加できません。',
+  storeyItemsFull: 'この階にはこれ以上アイテムを追加できません。',
+  storeyZonesFull: 'この階にはこれ以上ゾーンを追加できません。',
+  itemLeavesWall: 'その位置では「{item}」が壁から外れてしまいます。',
+  itemInOuterWall: 'その位置では「{item}」が外壁の中に入ってしまいます。',
+  itemOutsideHouse: 'その位置では「{item}」が家の外に出てしまいます。',
+  zoneWontFit: 'その位置では「{zone}」がゾーンとして収まりません。',
+  itemWouldOverlap: 'その位置では「{item}」がほかのものと重なってしまいます。',
+  decorOverOpening: '「{decor}」が「{opening}」にかかってしまいます。',
+  noFreeSpot: 'ここにも、その隣にも、コピーを置く空きがありません。',
+  noFreeSpotBecause: 'ここにも、その隣にも、コピーを置く空きがありません。{reason}',
+
+  wallItemWontFit: '「{item}」がその壁に収まらなくなります。先に移動してください。',
+  wallBothWontFit: '「{first}」と「{second}」の両方はその壁に収まらなくなります。先にどちらかを移動してください。',
+  wallDecorOverOpening: '「{decor}」が「{opening}」にかかってしまいます。先にどちらかを移動してください。',
+  porchWallMoves: 'ポーチの奥の壁は玄関と一緒に動きます。',
+  wallTooShort: '短すぎて立たない壁が残ってしまいます。',
+  wallThroughPorch: '壁はポーチを通せません。ポーチは家の外です。',
+  wallThroughCorner: '壁は切り欠いた角を通せません。そこは家の外です。',
+  wallOnWall: '壁が別の壁の上に重なってしまいます。',
+  wallPastOutside: 'ここから {length} の壁を引くと、外壁を越えてしまいます。',
+  porchWallGoes: 'ポーチの奥の壁は玄関と一体です。代わりに玄関を削除してください。',
+
+  entranceTooNarrow: 'この正面の壁には奥まった玄関が収まりません — 家の幅を広げてください。',
+  entranceTooShallow: 'この家には奥まった玄関が収まりません — 家の奥行きを深くしてください。',
+  entranceNoStreetStorey: '道路の高さにある階がありません — 道路を下げるか、その上に階を追加してください。',
+  entranceTooLow: '道路の高さにある階は、ポーチを付けるには低すぎます。',
+  entranceCutoutClash: '奥まった玄関が家の角の切り欠きにかかっています — 壁に沿って移動してください。',
+
+  gardenOnGround: '庭のアイテムは 1 階に置きます',
+  closeDialogFirst: '開いているダイアログを閉じてから、もう一度ファイルをお試しください。',
+  dropOneFile: 'ファイルは 1 つずつドロップしてください。',
+  openOneFile: 'ファイルは 1 つずつ開いてください。',
+  dropNotHouseFile: '「{file}」は家のファイルではありません。.json の家またはバックアップをドロップしてください。',
+  openNotHouseFile: '「{file}」は家のファイルではありません。.json の家またはバックアップを開いてください。',
+  notWhileExploring: '探索中は変更できません — 家を変更するには「設計」か「家具配置」に切り替えてください',
+  notWhileTouring: '共有された家です — 編集するには「コピーを残す」を選んでください',
+
+  zoneOnPorch: 'ポーチは家の外にあるため、ゾーンにできません。',
+  zoneInCorner: 'その角は家の外にあるため、ゾーンにできません。',
+
+  dimensionsFull: '1 つの階に固定できる寸法は最大 {max} 個です。先に 1 つ固定を外してください。',
+  dimensionCantPin: 'その寸法は固定できません。',
+  dimensionPinned: '{length} を間取り図に固定しました',
+  dimensionUnpinned: '寸法の固定を外しました。',
+
+  runLabel: '{length} · {count} × {item}',
+  runBlocked: '「{item}」が邪魔になっています',
+};

@@ -55,6 +55,7 @@ export const panelsBHouse: Translation<typeof en> = {
   alreadyOnBoard: '「{name}」はすでに受け取り箱にあります。',
   added: '「{name}」を追加しました。',
   addedDropped: '「{name}」を追加しました。受け取り箱には {max} 軒までしか入らないため、一番古い「{dropped}」を削除しました。',
+  quotedListSeparator: '」、「',
   removeReceivedTitle: '「{name}」を受け取り箱から削除しますか？',
   removeReceivedBody: '元のリンクからは引き続き開けます。',
 

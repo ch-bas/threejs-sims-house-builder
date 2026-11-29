@@ -1,0 +1,40 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { exports as en } from '../en/exports';
+
+const items = (p: MessageParams): string => plural(Number(p.count), { one: '{count} objet', other: '{count} objets' }, 'fr');
+
+export const exports: Translation<typeof en> = {
+  scheduleTitle: 'Nomenclature des objets',
+  scheduleItem: 'Objet',
+  scheduleSizeMetric: 'L × P × H (m)',
+  scheduleSizeImperial: 'L × P × H',
+  scheduleQty: 'Qté',
+  schedulePrice: 'Prix',
+  scheduleTotal: 'Total',
+  north: 'N',
+  printTitle: '{title} — Plan d’étage',
+  allFloors: '{house} — Tous les étages',
+  floorOfFloors: '{floor} ({index} sur {count})',
+  itemsDrawn: items,
+  itemsDrawnOmitted: (p) => `${items(p)} (${p.omitted} hors des murs non représentés)`,
+  project: 'Projet',
+  floor: 'Étage',
+  footprint: 'Emprise au sol',
+  scale: 'Échelle',
+  date: 'Date',
+  drawnBy: 'Dessiné avec',
+  blueprintTitle: '{title} — Plan technique',
+  planImage: 'Plan d’étage',
+  blueprintSubtitle: (p) => `${p.size} · ${items(p)} · ${p.cost}`,
+  statistics: 'Statistiques',
+  statItems: 'Objets : {count}',
+  statFloorArea: 'Surface au sol : {area}',
+  statFootprint: 'Emprise des meubles : {area}',
+  statCost: 'Coût : {cost}',
+  byCategory: 'Par catégorie',
+  categoryCount: '{category} : {count}',
+  byZone: 'Par zone',
+  zoneLine: (p) => `${p.zone} : ${items(p)} · ${p.cost} · ${p.area}`,
+  offThePlan: 'Hors du plan (trop loin pour être dessinés)',
+  outsideTheWalls: '{icon} {item} : à {distance} hors des murs',
+};

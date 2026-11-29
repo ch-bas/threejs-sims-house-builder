@@ -68,6 +68,7 @@ export const panelsBHouse: Translation<typeof en> = {
   alreadyOnBoard: '« {name} » est déjà dans votre boîte de réception.',
   added: '« {name} » ajoutée.',
   addedDropped: '« {name} » ajoutée. La boîte garde {max} maisons : la plus ancienne, « {dropped} », a été retirée.',
+  quotedListSeparator: ' », « ',
   removeReceivedTitle: 'Retirer « {name} » de la boîte de réception ?',
   removeReceivedBody: 'Le lien d’origine l’ouvre toujours.',
 
