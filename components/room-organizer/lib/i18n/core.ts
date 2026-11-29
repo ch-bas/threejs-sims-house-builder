@@ -1,6 +1,6 @@
 /**
- * Translation core (#1038). English ships with the app; German and Turkish
- * load on demand. Messages live per namespace in `en/<ns>.ts`, with a
+ * Translation core (#1038). English ships with the app; German, Turkish and
+ * French (#1048) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
  * `de/<ns>.ts` and `tr/<ns>.ts` beside each that must carry the same keys
  * (the type `Translation` and the missing-key test hold them to it).
  *
@@ -14,10 +14,10 @@
  * components re-render on a change through `hooks/use-t.ts`.
  */
 
-export type Lang = 'en' | 'de' | 'tr';
-export const LANGS: readonly Lang[] = ['en', 'de', 'tr'];
+export type Lang = 'en' | 'de' | 'tr' | 'fr';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr'];
 /** The language's own name, for the picker. */
-export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe' };
+export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe', fr: 'Français' };
 
 export type MessageParams = Readonly<Record<string, string | number>>;
 export type Message = string | ((params: MessageParams) => string);
@@ -59,6 +59,7 @@ export function pickLanguage(tags: readonly string[] | undefined): Lang {
 const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Catalogue }>>> = {
   de: () => import('./de'),
   tr: () => import('./tr'),
+  fr: () => import('./fr'),
 };
 
 /**

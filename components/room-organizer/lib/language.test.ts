@@ -45,8 +45,9 @@ afterEach(async () => {
 describe('the opening language', () => {
   it('is the stored choice, validated, else the browser’s', () => {
     expect(initialLanguage(['de-AT'], storage)).toBe('de');
-    expect(initialLanguage(['fr-FR', 'tr-TR'], storage)).toBe('tr');
-    expect(initialLanguage(['fr-FR'], storage)).toBe('en');
+    expect(initialLanguage(['pt-BR', 'tr-TR'], storage)).toBe('tr');
+    expect(initialLanguage(['pt-BR'], storage)).toBe('en');
+    expect(initialLanguage(['fr-CA', 'de'], storage)).toBe('fr');
     storage.setItem(LANGUAGE_KEY, 'tr');
     expect(initialLanguage(['de'], storage)).toBe('tr');
     storage.setItem(LANGUAGE_KEY, 'klingon');
@@ -91,8 +92,12 @@ describe('the boot script', () => {
     expect(doc.documentElement.lang).toBe('tr');
     run({ getItem: () => 'de' }, { languages: ['tr-TR'], language: 'tr-TR' }, doc);
     expect(doc.documentElement.lang).toBe('de');
-    run({ getItem: () => 'xx' }, { languages: [], language: 'fr' }, doc);
+    run({ getItem: () => 'xx' }, { languages: [], language: 'pt' }, doc);
     expect(doc.documentElement.lang).toBe('en');
+    run({ getItem: () => null }, { languages: ['fr-BE', 'de'], language: 'fr-BE' }, doc);
+    expect(doc.documentElement.lang).toBe('fr');
+    run({ getItem: () => 'fr' }, { languages: ['de'], language: 'de' }, doc);
+    expect(doc.documentElement.lang).toBe('fr');
     run(
       {
         getItem: () => {

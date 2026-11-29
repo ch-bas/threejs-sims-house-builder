@@ -47,4 +47,18 @@ describe('the language picker', () => {
     expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimleri' })).toBeTruthy();
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('tr');
   });
+
+  it('offers French in French, one radio per language (#1048)', async () => {
+    setup();
+    expect(screen.getAllByRole('radio', { name: /English|Deutsch|Türkçe|Français/ })).toHaveLength(4);
+    const french = screen.getByRole('radio', { name: 'Français' });
+    expect(french.textContent).toBe('FR');
+    expect(french.getAttribute('lang')).toBe('fr');
+    fireEvent.click(french);
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Aimanter aux murs/ })).toBeTruthy());
+    expect(screen.getByRole('radiogroup', { name: 'Langue' })).toBeTruthy();
+    expect(french.getAttribute('aria-checked')).toBe('true');
+    expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('fr');
+    expect(document.documentElement.lang).toBe('fr');
+  });
 });

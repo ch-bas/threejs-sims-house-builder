@@ -11,11 +11,14 @@
  * Turkish Q keyboard); a key that matters by its place matches `event.code`
  * (the walker's WASD, the clock's bracket keys beside P). Labels and key
  * names follow the shown language, read when they are shown ("Strg" in
- * German; a Mac keeps ⌘).
+ * German, "Maj" in French; a Mac keeps ⌘). On a French AZERTY keyboard the
+ * letters are by `event.key` too (Ctrl+Z is the key marked Z, `?` is
+ * Shift+,), and the walker's keys by place are Z Q S D, which the French
+ * sheet names beside WASD (#1048).
  *
  * Pure: no React, no DOM.
  */
-import { t, type MessageId } from './i18n';
+import { getLanguage, t, type Lang, type MessageId } from './i18n';
 
 /**
  * `event.key` values the editor's window shortcuts match
@@ -107,6 +110,18 @@ export function timeKeyStep(event: TimeKeyEvent): -1 | 0 | 1 {
   if (event.altKey || event.shiftKey || event.altGraph || !onBracketKey) return 0;
   if (BOUND_CHARACTERS.has(event.key.toLowerCase())) return 0;
   return event.code === TIME_CODES.earlier ? -1 : 1;
+}
+
+/**
+ * The 2D plan's key (#1048): the character 2, or the key marked 2 bare. On a
+ * French AZERTY keyboard that key types "é" unshifted (2 takes Shift), so
+ * its place counts too; the keypad's 2 is the character.
+ */
+export const PLAN_CODE = 'Digit2';
+
+export function isPlanKey(event: Pick<TimeKeyEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+  if (event.key === EDIT_KEYS.plan) return true;
+  return event.code === PLAN_CODE && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
 /** `event.code` values that walk (hooks/use-walkthrough via lib/walk-input). */
@@ -221,6 +236,12 @@ const KEY_LABELS: Readonly<Record<string, { mac: string | MessageId; other: stri
   click: { mac: 'keys.nameClick', other: 'keys.nameClick' },
 };
 
+/**
+ * The walker's four keys as a language names them: by place, so French
+ * (mostly AZERTY, where they are Z Q S D) names both layouts.
+ */
+const WALK_LETTERS: Readonly<Partial<Record<Lang, string>>> = { fr: 'ZQSD/WASD' };
+
 function isMessageId(text: string): text is MessageId {
   return text.startsWith('keys.name');
 }
@@ -228,6 +249,7 @@ function isMessageId(text: string): text is MessageId {
 const MODIFIERS: ReadonlySet<string> = new Set(['Mod', 'Shift', 'Alt']);
 
 function keyLabel(key: KeyName, mac: boolean): string {
+  if (key === 'WASD') return WALK_LETTERS[getLanguage()] ?? key;
   const label = Object.hasOwn(KEY_LABELS, key) ? KEY_LABELS[key] : undefined;
   if (!label) return key;
   const name = mac ? label.mac : label.other;
