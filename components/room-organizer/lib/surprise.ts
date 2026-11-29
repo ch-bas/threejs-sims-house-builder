@@ -4,6 +4,7 @@ import { CURRENCY_SYMBOL, FURNITURE_CATALOG } from './constants';
 import { notify } from './editor-notices';
 import { floorKeepOut } from './floor-keep-out';
 import { entersCutout } from './footprint';
+import { formatNumber } from './format';
 import {
   FURNITURE_SETS,
   WALL_INSET,
@@ -228,8 +229,8 @@ export async function decideSurprise(
   if (!hard && price > 0 && price > remaining) {
     const proceed = await confirm({
       title: t('notices.overBudgetSurprise', {
-        price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
-        budget: `${CURRENCY_SYMBOL}${budget.toLocaleString()}`,
+        price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+        budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
       }),
       confirmLabel: t('notices.placeAnyway'),
     });

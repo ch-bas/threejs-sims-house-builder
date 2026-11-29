@@ -4,11 +4,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useRoomEditor } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useScrollCue } from '../hooks/use-scroll-cue';
+import { useT } from '../hooks/use-t';
 import { outsideColor, outsidePattern } from '../lib/facade';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { DEFAULT_INTERIOR_WALL_COLOR, wallSideColor, wallSidePattern, type SelectedWall, type WallSide } from '../lib/wall-sides';
 import { Icon } from '../plotcraft/icon';
 import { DockFoldButton, useDockFold, type PanelFold } from './dock-fold';
+import type { MessageId } from '../lib/i18n';
 import type {
   FloorPattern,
   InteriorWall,
@@ -20,22 +22,22 @@ import type {
 // Pattern + style metadata
 // ============================================================================
 
-const WALL_PATTERNS: ReadonlyArray<{ id: WallPattern; label: string; thumb: PatternThumbName }> = [
-  { id: 'solid',     label: 'Solid',     thumb: 'solid'   },
-  { id: 'siding',    label: 'Siding',    thumb: 'siding'  },
-  { id: 'brick',     label: 'Brick',     thumb: 'brick'   },
-  { id: 'panel',     label: 'Panel',     thumb: 'panel'   },
-  { id: 'wallpaper', label: 'Paper',     thumb: 'dots'    },
-  { id: 'plaster',   label: 'Plaster',   thumb: 'speckle' },
-  { id: 'tile',      label: 'Tile',      thumb: 'wallTile' },
+const WALL_PATTERNS: ReadonlyArray<{ id: WallPattern; label: MessageId; thumb: PatternThumbName }> = [
+  { id: 'solid',     label: 'wallPaint.wallSolid',   thumb: 'solid'   },
+  { id: 'siding',    label: 'wallPaint.wallSiding',  thumb: 'siding'  },
+  { id: 'brick',     label: 'wallPaint.wallBrick',   thumb: 'brick'   },
+  { id: 'panel',     label: 'wallPaint.wallPanel',   thumb: 'panel'   },
+  { id: 'wallpaper', label: 'wallPaint.wallPaper',   thumb: 'dots'    },
+  { id: 'plaster',   label: 'wallPaint.wallPlaster', thumb: 'speckle' },
+  { id: 'tile',      label: 'wallPaint.wallTile',    thumb: 'wallTile' },
 ];
 
-const FLOOR_PATTERNS: ReadonlyArray<{ id: FloorPattern; label: string; thumb: PatternThumbName }> = [
-  { id: 'wood',     label: 'Wood',     thumb: 'wood'    },
-  { id: 'tile',     label: 'Tile',     thumb: 'tile'    },
-  { id: 'carpet',   label: 'Carpet',   thumb: 'speckle' },
-  { id: 'concrete', label: 'Concrete', thumb: 'solid'   },
-  { id: 'solid',    label: 'Solid',    thumb: 'solid'   },
+const FLOOR_PATTERNS: ReadonlyArray<{ id: FloorPattern; label: MessageId; thumb: PatternThumbName }> = [
+  { id: 'wood',     label: 'wallPaint.floorWood',     thumb: 'wood'    },
+  { id: 'tile',     label: 'wallPaint.floorTile',     thumb: 'tile'    },
+  { id: 'carpet',   label: 'wallPaint.floorCarpet',   thumb: 'speckle' },
+  { id: 'concrete', label: 'wallPaint.floorConcrete', thumb: 'solid'   },
+  { id: 'solid',    label: 'wallPaint.floorSolid',    thumb: 'solid'   },
 ];
 
 // ============================================================================
@@ -44,14 +46,14 @@ const FLOOR_PATTERNS: ReadonlyArray<{ id: FloorPattern; label: string; thumb: Pa
 
 interface SwatchGroup {
   id: string;
-  label: string;
+  label: MessageId;
   colors: readonly string[];
 }
 
 const WALL_PALETTES: readonly SwatchGroup[] = [
   {
     id: 'pastel',
-    label: 'Pastels',
+    label: 'wallPaint.palettePastel',
     colors: [
       '#e8dcc4', '#ffffff', '#fff4d6', '#ffe9b0',
       '#b8e0c4', '#a8d8e8', '#d6c4e8', '#fce4ec',
@@ -60,7 +62,7 @@ const WALL_PALETTES: readonly SwatchGroup[] = [
   },
   {
     id: 'warm',
-    label: 'Warm',
+    label: 'wallPaint.paletteWarm',
     colors: [
       '#d4a373', '#c9885a', '#b06a3b', '#8b5a3c',
       '#f7c873', '#e9a13c', '#c47a2a', '#7a4f2a',
@@ -69,7 +71,7 @@ const WALL_PALETTES: readonly SwatchGroup[] = [
   },
   {
     id: 'cool',
-    label: 'Cool',
+    label: 'wallPaint.paletteCool',
     colors: [
       '#7aa9d6', '#4a7fb7', '#2c5d9b', '#1d3f78',
       '#4fa8a5', '#2e7d7a', '#1b5e60', '#114448',
@@ -78,7 +80,7 @@ const WALL_PALETTES: readonly SwatchGroup[] = [
   },
   {
     id: 'neutral',
-    label: 'Neutral',
+    label: 'wallPaint.paletteNeutral',
     colors: [
       '#ffffff', '#f0ece4', '#d8d8d8', '#b0b0b0',
       '#888888', '#5a5a5a', '#2d2d2d', '#1a1a1a',
@@ -90,7 +92,7 @@ const WALL_PALETTES: readonly SwatchGroup[] = [
 const FLOOR_PALETTES: readonly SwatchGroup[] = [
   {
     id: 'wood',
-    label: 'Wood',
+    label: 'wallPaint.paletteWood',
     colors: [
       '#e5c8a0', '#d4b896', '#c9a57d', '#b08858',
       '#8b5a3c', '#6b4226', '#5d3a23', '#3e261a',
@@ -98,7 +100,7 @@ const FLOOR_PALETTES: readonly SwatchGroup[] = [
   },
   {
     id: 'stone',
-    label: 'Stone',
+    label: 'wallPaint.paletteStone',
     colors: [
       '#f0e8da', '#d8c4a0', '#b4afa3', '#8a8580',
       '#b0b0b0', '#7c7c7c', '#444448', '#2d2d2d',
@@ -106,7 +108,7 @@ const FLOOR_PALETTES: readonly SwatchGroup[] = [
   },
   {
     id: 'bold',
-    label: 'Bold',
+    label: 'wallPaint.paletteBold',
     colors: [
       '#c93b3b', '#1d3f78', '#2e7d7a', '#6f4c9b',
       '#e9a13c', '#a02828', '#1b5e60', '#4b2e7a',
@@ -131,12 +133,12 @@ function sharedColor(colors: readonly string[]): string | undefined {
   return rest.every((color) => color.toLowerCase() === first.toLowerCase()) ? first : undefined;
 }
 
-const APPLY_TARGETS: ReadonlyArray<{ id: WallId | 'all'; label: string }> = [
-  { id: 'all',   label: 'All' },
-  { id: 'north', label: 'N' },
-  { id: 'east',  label: 'E' },
-  { id: 'south', label: 'S' },
-  { id: 'west',  label: 'W' },
+const APPLY_TARGETS: ReadonlyArray<{ id: WallId | 'all'; label: MessageId; title: MessageId }> = [
+  { id: 'all',   label: 'wallPaint.applyAll', title: 'wallPaint.applyAllTitle' },
+  { id: 'north', label: 'wallPaint.compassN', title: 'wallPaint.applyNorthTitle' },
+  { id: 'east',  label: 'wallPaint.compassE', title: 'wallPaint.applyEastTitle' },
+  { id: 'south', label: 'wallPaint.compassS', title: 'wallPaint.applySouthTitle' },
+  { id: 'west',  label: 'wallPaint.compassW', title: 'wallPaint.applyWestTitle' },
 ];
 
 type Surface = 'walls' | 'floor';
@@ -163,6 +165,7 @@ export interface WallPaintPanelProps {
  */
 export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
   const { activeFloor: floor, actions } = useRoomEditor();
+  const t = useT();
   const fold = useDockFold(props.fold);
   const rootRef = useRef<HTMLDivElement>(null);
   const { onHoldOpen } = props;
@@ -257,12 +260,14 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          // A longer language's toggles wrap under the title rather than clip.
+          flexWrap: 'wrap',
           gap: 6,
           marginBottom: fold.open ? 8 : 0,
         }}
       >
         {fold.docked ? (
-          <DockFoldButton label="Paint" icon="sparkle" open={fold.open} onToggle={fold.toggle} />
+          <DockFoldButton label={t('wallPaint.title')} icon="sparkle" open={fold.open} onToggle={fold.toggle} />
         ) : (
         <div
           className="pc-hud-header"
@@ -274,11 +279,11 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
           }}
         >
           <Icon name="sparkle" size={12} />
-          Paint
+          {t('wallPaint.title')}
         </div>
         )}
         {fold.open && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
             {/* In the header, so the facade costs the panel no height (#918). */}
             {surface === 'walls' && !selectedInteriorId && (
               <FaceToggle
@@ -296,12 +301,12 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
         <div role="tabpanel" id={panelId(surfaceId)} aria-labelledby={tabId(surfaceId, surface)}>
       {surface === 'walls' ? (
         <>
-          <SectionLabel>Wall Pattern</SectionLabel>
+          <SectionLabel>{t('wallPaint.wallPattern')}</SectionLabel>
           <PatternGrid columns={WALL_PATTERNS.length}>
             {WALL_PATTERNS.map((p) => (
               <PatternTile
                 key={p.id}
-                label={p.label}
+                label={t(p.label)}
                 thumb={p.thumb}
                 active={currentWallPattern === p.id}
                 onClick={() => applyWallPattern(p.id)}
@@ -311,7 +316,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
           </PatternGrid>
 
           <SectionLabel>
-            Apply To
+            {t('wallPaint.applyTo')}
             {props.selectedWall && (
               <span
                 style={{
@@ -322,7 +327,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
                   color: 'var(--pc-cyan-glow)',
                 }}
               >
-                {selectedInteriorId ? '· Interior wall selected' : '· Wall selected'}
+                {selectedInteriorId ? t('wallPaint.interiorWallSelected') : t('wallPaint.wallSelected')}
               </span>
             )}
           </SectionLabel>
@@ -362,22 +367,22 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               }}
             >
               <Icon name="demolish" size={12} />
-              Demolish wall
+              {t('wallPaint.demolishWall')}
             </button>
           )}
 
-          <SectionLabel>Wall Visibility</SectionLabel>
+          <SectionLabel>{t('wallPaint.wallVisibility')}</SectionLabel>
           <WallVisibilityToggle
             hiddenWalls={floor.hiddenWalls ?? []}
             onToggle={(wallId) => actions.toggleExteriorWall(wallId)}
           />
 
-          <SectionLabel>Wall Colour · {activeWallPalette.label}</SectionLabel>
+          <SectionLabel>{t('wallPaint.wallColour', { palette: t(activeWallPalette.label) })}</SectionLabel>
           <GroupTabs
             groups={WALL_PALETTES}
             active={wallGroup}
             onChange={setWallGroup}
-            label="Wall colour palette"
+            label={t('wallPaint.wallPaletteAria')}
             baseId={paletteId}
           />
           <SwatchGrid
@@ -390,12 +395,12 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
         </>
       ) : (
         <>
-          <SectionLabel>Floor Pattern</SectionLabel>
+          <SectionLabel>{t('wallPaint.floorPattern')}</SectionLabel>
           <PatternGrid>
             {FLOOR_PATTERNS.map((p) => (
               <PatternTile
                 key={p.id}
-                label={p.label}
+                label={t(p.label)}
                 thumb={p.thumb}
                 active={currentFloorPattern === p.id}
                 onClick={() => actions.setFloorPattern(p.id)}
@@ -403,12 +408,12 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
             ))}
           </PatternGrid>
 
-          <SectionLabel>Floor Colour · {activeFloorPalette.label}</SectionLabel>
+          <SectionLabel>{t('wallPaint.floorColour', { palette: t(activeFloorPalette.label) })}</SectionLabel>
           <GroupTabs
             groups={FLOOR_PALETTES}
             active={floorGroup}
             onChange={setFloorGroup}
-            label="Floor colour palette"
+            label={t('wallPaint.floorPaletteAria')}
             baseId={paletteId}
           />
           <SwatchGrid
@@ -440,33 +445,36 @@ interface SurfaceTabsProps {
   baseId: string;
 }
 
+const SURFACE_TABS: ReadonlyArray<{ id: Surface; label: MessageId }> = [
+  { id: 'walls', label: 'wallPaint.surfaceWalls' },
+  { id: 'floor', label: 'wallPaint.surfaceFloor' },
+];
+
 function SurfaceTabs({ surface, onChange, baseId }: SurfaceTabsProps): JSX.Element {
-  const tabs: ReadonlyArray<{ id: Surface; label: string }> = [
-    { id: 'walls', label: 'Walls' },
-    { id: 'floor', label: 'Floor' },
-  ];
+  const t = useT();
+  const tabs = SURFACE_TABS;
   return (
     <div
       role="tablist"
-      aria-label="Paint surface"
+      aria-label={t('wallPaint.surfaceAria')}
       className="pc-glass--inset pc-paint-tabs"
       style={{
         display: 'inline-flex',
         gap: 3,
       }}
     >
-      {tabs.map((t) => {
-        const active = surface === t.id;
+      {tabs.map((tab) => {
+        const active = surface === tab.id;
         return (
           <button
-            key={t.id}
+            key={tab.id}
             type="button"
             role="tab"
-            id={tabId(baseId, t.id)}
+            id={tabId(baseId, tab.id)}
             aria-selected={active}
             aria-controls={panelId(baseId)}
             tabIndex={active ? 0 : -1}
-            onClick={() => onChange(t.id)}
+            onClick={() => onChange(tab.id)}
             onKeyDown={(event) => onRovingKeyDown(event, (index) => {
               const next = tabs[index];
               if (next) onChange(next.id);
@@ -483,7 +491,7 @@ function SurfaceTabs({ surface, onChange, baseId }: SurfaceTabsProps): JSX.Eleme
               textTransform: 'uppercase',
             }}
           >
-            {t.label}
+            {t(tab.label)}
           </button>
         );
       })}
@@ -493,9 +501,9 @@ function SurfaceTabs({ surface, onChange, baseId }: SurfaceTabsProps): JSX.Eleme
 
 type WallFace = 'inside' | 'outside';
 
-const FACES: ReadonlyArray<{ id: WallFace; label: string; short: string; title: string }> = [
-  { id: 'inside', label: 'Inside', short: 'In', title: 'Paint the rooms’ side of the outer walls' },
-  { id: 'outside', label: 'Outside', short: 'Out', title: 'Paint the facade' },
+const FACES: ReadonlyArray<{ id: WallFace; label: MessageId; short: MessageId; title: MessageId }> = [
+  { id: 'inside', label: 'wallPaint.faceInside', short: 'wallPaint.faceInsideShort', title: 'wallPaint.faceInsideTitle' },
+  { id: 'outside', label: 'wallPaint.faceOutside', short: 'wallPaint.faceOutsideShort', title: 'wallPaint.faceOutsideTitle' },
 ];
 
 interface FaceToggleProps {
@@ -507,6 +515,7 @@ interface FaceToggleProps {
 
 /** Inside or outside of the outer walls (#918): a compact pair in the panel header. */
 function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.Element {
+  const t = useT();
   const compact = {
     height: 22,
     borderRadius: 5,
@@ -522,15 +531,15 @@ function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.El
         <button
           type="button"
           onClick={onMatchInside}
-          title="Match inside: give the facade the inside finish again"
-          aria-label="Match inside"
+          title={t('wallPaint.matchInsideTitle')}
+          aria-label={t('wallPaint.matchInside')}
           className="pc-tile"
           style={{ ...compact, width: 22, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="undo" size={11} />
         </button>
       )}
-      <div role="radiogroup" aria-label="Paint which face of the outer walls" className="pc-glass--inset pc-paint-tabs" style={{ display: 'inline-flex', gap: 3 }}>
+      <div role="radiogroup" aria-label={t('wallPaint.faceAria')} className="pc-glass--inset pc-paint-tabs" style={{ display: 'inline-flex', gap: 3 }}>
         {FACES.map((target) => {
           const active = value === target.id;
           return (
@@ -539,7 +548,7 @@ function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.El
               type="button"
               role="radio"
               aria-checked={active}
-              aria-label={target.label}
+              aria-label={t(target.label)}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(target.id)}
               onKeyDown={(event) =>
@@ -548,11 +557,11 @@ function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.El
                   if (landed) onChange(landed.id);
                 })
               }
-              title={target.title}
+              title={t(target.title)}
               className={`pc-tile${active ? ' pc-tile--active' : ''}`}
               style={{ ...compact, padding: '4px 6px' }}
             >
-              {target.short}
+              {t(target.short)}
             </button>
           );
         })}
@@ -561,10 +570,10 @@ function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.El
   );
 }
 
-const SIDE_TARGETS: ReadonlyArray<{ id: WallSide | undefined; label: string; title: string }> = [
-  { id: 'a', label: 'Side A', title: 'Paint side A only' },
-  { id: 'b', label: 'Side B', title: 'Paint side B only' },
-  { id: undefined, label: 'Both', title: 'Paint both sides' },
+const SIDE_TARGETS: ReadonlyArray<{ id: WallSide | undefined; label: MessageId; title: MessageId }> = [
+  { id: 'a', label: 'wallPaint.sideA', title: 'wallPaint.sideATitle' },
+  { id: 'b', label: 'wallPaint.sideB', title: 'wallPaint.sideBTitle' },
+  { id: undefined, label: 'wallPaint.sideBoth', title: 'wallPaint.sideBothTitle' },
 ];
 
 interface SideToggleProps {
@@ -576,8 +585,9 @@ interface SideToggleProps {
 
 /** Which face of a partition takes the paint (#720); the dots show what each has now. */
 function SideToggle({ wall, value, onChange }: SideToggleProps): JSX.Element {
+  const t = useT();
   return (
-    <div role="radiogroup" aria-label="Paint which side" className="pc-glass--inset pc-paint-row" style={{ display: 'flex', gap: 3 }}>
+    <div role="radiogroup" aria-label={t('wallPaint.sideAria')} className="pc-glass--inset pc-paint-row" style={{ display: 'flex', gap: 3 }}>
       {SIDE_TARGETS.map((target) => {
         const active = value === target.id;
         return (
@@ -594,7 +604,7 @@ function SideToggle({ wall, value, onChange }: SideToggleProps): JSX.Element {
                 if (landed) onChange(landed.id);
               })
             }
-            title={target.title}
+            title={t(target.title)}
             className={`pc-tile${active ? ' pc-tile--active' : ''}`}
             style={{
               flex: 1,
@@ -617,7 +627,7 @@ function SideToggle({ wall, value, onChange }: SideToggleProps): JSX.Element {
                 style={{ width: 8, height: 8, borderRadius: 2, border: '1px solid rgba(255,255,255,0.6)', background: wallSideColor(wall, target.id) }}
               />
             )}
-            {target.label}
+            {t(target.label)}
           </button>
         );
       })}
@@ -632,10 +642,11 @@ interface ApplyToggleProps {
 }
 
 function ApplyToggle({ value, onChange }: ApplyToggleProps): JSX.Element {
+  const t = useT();
   return (
     <div
       role="radiogroup"
-      aria-label="Apply paint to"
+      aria-label={t('wallPaint.applyAria')}
       className="pc-glass--inset pc-paint-row"
       style={{
         display: 'flex',
@@ -658,7 +669,7 @@ function ApplyToggle({ value, onChange }: ApplyToggleProps): JSX.Element {
               const landed = APPLY_TARGETS[next];
               if (landed) onChange(landed.id, true);
             })}
-            title={target.id === 'all' ? 'Apply to every exterior wall' : `Apply to ${target.id} wall only`}
+            title={t(target.title)}
             className={`pc-tile${active ? ' pc-tile--active' : ''}`}
             style={{
               flex: 1,
@@ -671,7 +682,7 @@ function ApplyToggle({ value, onChange }: ApplyToggleProps): JSX.Element {
               textTransform: 'uppercase',
             }}
           >
-            {target.label}
+            {t(target.label)}
           </button>
         );
       })}
@@ -684,18 +695,19 @@ interface WallVisibilityToggleProps {
   onToggle(wallId: WallId): void;
 }
 
-const VISIBILITY_WALLS: ReadonlyArray<{ id: WallId; label: string }> = [
-  { id: 'north', label: 'N' },
-  { id: 'east',  label: 'E' },
-  { id: 'south', label: 'S' },
-  { id: 'west',  label: 'W' },
+const VISIBILITY_WALLS: ReadonlyArray<{ id: WallId; label: MessageId; restore: MessageId; remove: MessageId }> = [
+  { id: 'north', label: 'wallPaint.compassN', restore: 'wallPaint.restoreNorth', remove: 'wallPaint.removeNorth' },
+  { id: 'east',  label: 'wallPaint.compassE', restore: 'wallPaint.restoreEast',  remove: 'wallPaint.removeEast' },
+  { id: 'south', label: 'wallPaint.compassS', restore: 'wallPaint.restoreSouth', remove: 'wallPaint.removeSouth' },
+  { id: 'west',  label: 'wallPaint.compassW', restore: 'wallPaint.restoreWest',  remove: 'wallPaint.removeWest' },
 ];
 
 function WallVisibilityToggle({ hiddenWalls, onToggle }: WallVisibilityToggleProps): JSX.Element {
+  const t = useT();
   return (
     <div
       role="group"
-      aria-label="Wall visibility"
+      aria-label={t('wallPaint.visibilityAria')}
       className="pc-glass--inset pc-paint-row"
       style={{
         display: 'flex',
@@ -710,7 +722,7 @@ function WallVisibilityToggle({ hiddenWalls, onToggle }: WallVisibilityTogglePro
             type="button"
             aria-pressed={!hidden}
             onClick={() => onToggle(wall.id)}
-            title={hidden ? `Restore ${wall.id} wall` : `Remove ${wall.id} wall (open side)`}
+            title={t(hidden ? wall.restore : wall.remove)}
             className={`pc-tile${!hidden ? ' pc-tile--active' : ''}`}
             style={{
               flex: 1,
@@ -725,7 +737,7 @@ function WallVisibilityToggle({ hiddenWalls, onToggle }: WallVisibilityTogglePro
               textDecoration: hidden ? 'line-through' : 'none',
             }}
           >
-            {wall.label}
+            {t(wall.label)}
           </button>
         );
       })}
@@ -743,6 +755,7 @@ interface GroupTabsProps {
 }
 
 function GroupTabs({ groups, active, onChange, label, baseId }: GroupTabsProps): JSX.Element {
+  const t = useT();
   return (
     <div
       role="tablist"
@@ -783,7 +796,7 @@ function GroupTabs({ groups, active, onChange, label, baseId }: GroupTabsProps):
               textTransform: 'uppercase',
             }}
           >
-            {g.label}
+            {t(g.label)}
           </button>
         );
       })}
@@ -976,6 +989,7 @@ interface SwatchGridProps {
 }
 
 function SwatchGrid({ swatches, value, onChange, onCustomChange, tabpanelOf }: SwatchGridProps): JSX.Element {
+  const t = useT();
   const normalized = (value ?? '').toLowerCase();
   return (
     <div
@@ -999,7 +1013,7 @@ function SwatchGrid({ swatches, value, onChange, onCustomChange, tabpanelOf }: S
             key={swatch}
             type="button"
             onClick={() => onChange(swatch)}
-            aria-label={`Use colour ${swatch}`}
+            aria-label={t('wallPaint.useColour', { colour: swatch })}
             aria-pressed={active}
             title={swatch}
             style={{
@@ -1017,7 +1031,7 @@ function SwatchGrid({ swatches, value, onChange, onCustomChange, tabpanelOf }: S
       {onCustomChange && (
         <label
           className="pc-colour-well"
-          title="Pick a custom colour"
+          title={t('wallPaint.customColourTitle')}
           style={{
             height: 22,
             borderRadius: 5,
@@ -1035,7 +1049,7 @@ function SwatchGrid({ swatches, value, onChange, onCustomChange, tabpanelOf }: S
         >
           <input
             type="color"
-            aria-label="Custom colour"
+            aria-label={t('wallPaint.customColour')}
             value={value ?? '#ffffff'}
             onChange={(event) => onCustomChange(event.target.value)}
             style={{

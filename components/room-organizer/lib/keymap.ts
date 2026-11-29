@@ -248,8 +248,53 @@ function isMessageId(text: string): text is MessageId {
 
 const MODIFIERS: ReadonlySet<string> = new Set(['Mod', 'Shift', 'Alt']);
 
+/** The four walk keys' letters as this keyboard prints them, once the browser has said (Chromium only). */
+let layoutWalkLetters: string | null = null;
+let layoutAsked: Promise<void> | null = null;
+
+interface KeyboardLayoutSource {
+  keyboard?: { getLayoutMap?: () => Promise<{ get: (code: string) => string | undefined }> };
+}
+
+/**
+ * Ask the browser how the keyboard labels the walk keys' places (KeyW, KeyA,
+ * KeyS, KeyD; "ZQSD" on AZERTY), so the hints name the keys under the
+ * fingers. Only Chromium answers (`navigator.keyboard.getLayoutMap`); else,
+ * or on an error, the language's own naming stays. Asked once.
+ */
+export function learnKeyboardLayout(): Promise<void> {
+  if (layoutAsked) return layoutAsked;
+  const source = typeof navigator === 'undefined' ? undefined : (navigator as KeyboardLayoutSource).keyboard;
+  const getLayoutMap = source?.getLayoutMap?.bind(source);
+  layoutAsked = getLayoutMap
+    ? getLayoutMap().then(
+        (map) => {
+          const letters = ['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((code) => map.get(code) ?? '');
+          if (letters.every((letter) => /^\p{L}$/u.test(letter))) layoutWalkLetters = letters.join('').toUpperCase();
+        },
+        () => undefined
+      )
+    : Promise.resolve();
+  return layoutAsked;
+}
+
+/**
+ * The walk keys' shown name: the keyboard's own letters when the browser
+ * told them (`learnKeyboardLayout`), else as the language names them by
+ * place ("WASD", "ZQSD/WASD" in French).
+ */
+export function walkKeysName(lang: Lang = getLanguage()): string {
+  return layoutWalkLetters ?? WALK_LETTERS[lang] ?? 'WASD';
+}
+
+/** For tests: forget what the keyboard said. */
+export function resetKeyboardLayout(): void {
+  layoutWalkLetters = null;
+  layoutAsked = null;
+}
+
 function keyLabel(key: KeyName, mac: boolean): string {
-  if (key === 'WASD') return WALK_LETTERS[getLanguage()] ?? key;
+  if (key === 'WASD') return walkKeysName();
   const label = Object.hasOwn(KEY_LABELS, key) ? KEY_LABELS[key] : undefined;
   if (!label) return key;
   const name = mac ? label.mac : label.other;

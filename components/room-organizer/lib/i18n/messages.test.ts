@@ -36,7 +36,7 @@ describe('editor, game and plan messages in German and Turkish (#1040)', () => {
 
   it('says undo steps and notices in Turkish, with no suffix on a name', async () => {
     await setLanguage('tr');
-    expect(describeLayoutChange(house, moved)).toBe('“Sofa” eşyasını taşıma');
+    expect(describeLayoutChange(house, moved)).toBe('“Kanepe” eşyasını taşıma');
     expect(removedMessage(['Sofa'])).toBe('“Sofa” kaldırıldı');
     expect(lockedMessage(2, false)).toBe('Bu 2 eşya kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a basın.');
   });

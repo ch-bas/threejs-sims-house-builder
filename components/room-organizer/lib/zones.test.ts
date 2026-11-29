@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeItem, makeUnplacedItem } from './__testfixtures__/fixtures';
 import { MAX_ROOM_DIMENSION } from './constants';
 import { autoOrganize, hasCollisions } from './geometry';
+import { setLanguage } from './i18n';
 import {
   MIN_ZONE_SIZE,
   arrangeByZone,
@@ -171,6 +172,14 @@ describe('zone defaults (#155)', () => {
     expect(defaultZoneName([])).toBe('Zone 1');
     expect(defaultZoneName([{ ...bedroom, name: 'Zone 1' }])).toBe('Zone 2');
     expect(defaultZoneName([{ ...bedroom, name: 'Zone 2' }])).toBe('Zone 1');
+  });
+
+  it('defaultZoneName names a new zone in the language shown (#1039)', async () => {
+    await setLanguage('tr');
+    expect(defaultZoneName([{ ...bedroom, name: 'Bölge 1' }])).toBe('Bölge 2');
+    await setLanguage('zh');
+    expect(defaultZoneName([])).toBe('区域 1');
+    await setLanguage('en');
   });
 
   it('sameZone compares every field', () => {

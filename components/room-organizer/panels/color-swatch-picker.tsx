@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { Label } from '@/components/ui/label';
 import { useT } from '../hooks/use-t';
 import { t } from '../lib/i18n';
+import { variantLabel } from '../lib/i18n/names';
 
 /** Preset colours offered by the item colour pickers. */
 export const COLOR_SWATCHES: readonly string[] = [
@@ -62,7 +63,10 @@ interface Preset {
 
 /** The named colours, then the plain swatches they don't already cover. */
 function presets(swatches: readonly string[], named: readonly { name: string; color: string }[] = []): Preset[] {
-  const list: Preset[] = named.map(({ name, color }) => ({ color, label: t('aTools.useNamed', { name }), title: name }));
+  const list: Preset[] = named.map(({ name, color }) => {
+    const shown = variantLabel(name);
+    return { color, label: t('aTools.useNamed', { name: shown }), title: shown };
+  });
   for (const swatch of swatches) {
     if (!list.some((preset) => isSelected(preset.color, swatch))) list.push({ color: swatch, label: t('aTools.useColour', { colour: swatch }), plain: true });
   }

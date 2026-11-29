@@ -51,7 +51,7 @@ const THUMB_HEIGHT = 84;
  * once; any answer, Escape or a click outside closes it for good.
  */
 export function WelcomeBanner(): JSX.Element | null {
-  useT();
+  const t = useT();
   const [visible, setVisible] = useState(false);
   const loadTemplate = useLoadTemplate();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -164,20 +164,20 @@ export function WelcomeBanner(): JSX.Element | null {
                 lineHeight: 1.1,
               }}
             >
-              Welcome to the game
+              {t('tail.welcomeTitle')}
             </p>
             <p
               className="pc-hud-header"
               style={{ fontSize: 10, opacity: 0.85, margin: '2px 0 0' }}
             >
-              A 3D home builder for the modern web
+              {t('tail.welcomeTagline')}
             </p>
           </div>
         </div>
 
         <p className="pc-body" style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.45, flexShrink: 0 }}>
           <span style={{ color: 'var(--pc-paper-soft)' }}>
-            Build walls and doors in DESIGN, fill the rooms in FURNISH, then look around in EXPLORE. How would you like to start?
+            {t('tail.welcomeIntro')}
           </span>
         </p>
 
@@ -189,10 +189,10 @@ export function WelcomeBanner(): JSX.Element | null {
             className="pc-tile pc-tile--active"
             style={CHOICE_STYLE}
           >
-            Start empty
+            {t('tail.startEmpty')}
           </button>
           <button type="button" onClick={surprise} className="pc-tile" style={CHOICE_STYLE}>
-            <Icon name="sparkle" size={14} /> Surprise me with a template
+            <Icon name="sparkle" size={14} /> {t('tail.surpriseTemplate')}
           </button>
         </div>
 
@@ -201,7 +201,7 @@ export function WelcomeBanner(): JSX.Element | null {
           className="pc-hud-header"
           style={{ fontSize: 10, margin: '0 0 8px', flexShrink: 0 }}
         >
-          Or pick a template
+          {t('tail.pickTemplate')}
         </p>
         <ul
           aria-labelledby="pc-welcome-templates"

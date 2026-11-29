@@ -219,8 +219,9 @@ components/
     │   │   ├── panels-b-house.ts        Panels B interface text (#1039), one per language folder
     │   │   ├── panels-b-view.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
-    │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels, print-popup messages (one per language folder)
+    │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels (one per language folder; the print-popup messages live in plan.ts)
     │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
+    │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -229,6 +230,7 @@ components/
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)

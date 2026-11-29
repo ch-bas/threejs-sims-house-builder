@@ -156,7 +156,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         }}
       >
         <StripToggle
-          label={`${buildToolsTitle(gameMode)}: ${categoryLabel}`}
+          label={t('common.labelledValue', { label: buildToolsTitle(gameMode), value: categoryLabel })}
           collapsed={collapsed}
           onToggle={() => setCollapsed((c) => !c)}
         />

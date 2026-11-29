@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET, GRID_SIZE_METERS } from '../lib/constants';
+import { formatNumber } from '../lib/format';
 import {
   snapToGrid as snapValueToGrid,
   snapToNeighbors,
@@ -319,8 +320,8 @@ export function useItemPlacement({
         // Asked in the app (#649): nothing is added until the player agrees.
         void askConfirm({
           title: t('notices.overBudgetPurchase', {
-            price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
-            budget: `${CURRENCY_SYMBOL}${budget.toLocaleString()}`,
+            price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+            budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
           }),
           confirmLabel: t('notices.placeAnyway'),
         }).then((proceed) => {
@@ -357,8 +358,8 @@ export function useItemPlacement({
         void askConfirm({
           title: t('notices.overBudgetRun', {
             count: items.length,
-            price: `${CURRENCY_SYMBOL}${price.toLocaleString()}`,
-            budget: `${CURRENCY_SYMBOL}${budget.toLocaleString()}`,
+            price: `${CURRENCY_SYMBOL}${formatNumber(price)}`,
+            budget: `${CURRENCY_SYMBOL}${formatNumber(budget)}`,
           }),
           confirmLabel: t('notices.layAnyway'),
         }).then((proceed) => {

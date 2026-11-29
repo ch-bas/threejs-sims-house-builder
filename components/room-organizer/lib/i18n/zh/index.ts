@@ -22,6 +22,8 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { tail } from './tail';
+import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 import type { LanguageCatalogue } from '../index';
@@ -50,6 +52,8 @@ const ZH: LanguageCatalogue = {
   refusals,
   settings,
   storage,
+  tail,
+  wallPaint,
   whatsNew,
   wiring,
 };

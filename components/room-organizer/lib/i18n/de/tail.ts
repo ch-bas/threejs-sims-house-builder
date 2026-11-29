@@ -1,0 +1,67 @@
+import { type MessageParams, type Translation, fill, plural } from '../core';
+import type { tail as en } from '../en/tail';
+
+const counted = (p: MessageParams, one: string, other: string): string => fill(plural(Number(p.count), { one, other }, 'de'), p);
+
+export const tail: Translation<typeof en> = {
+  wallsTitle: '🎨 Wände & Boden',
+  floorPatternLabel: 'Bodenmuster',
+  floorPatternAria: 'Bodenmuster',
+  wallPatternLabel: 'Wandmuster',
+  wallPatternAria: 'Wandmuster',
+  wallNorth: 'Nordwand',
+  wallSouth: 'Südwand',
+  wallEast: 'Ostwand',
+  wallWest: 'Westwand',
+  floorSolid: 'Einfarbig',
+  floorWood: 'Holzdielen',
+  floorTile: 'Fliesen',
+  floorCarpet: 'Teppich',
+  floorConcrete: 'Beton',
+  wallSolid: 'Einfarbig',
+  wallBrick: 'Backstein',
+  wallWallpaper: 'Tapete',
+  wallPanel: 'Holzpaneele',
+  wallPlaster: 'Putz',
+  wallSiding: 'Verschalung',
+  wallTile: 'Fliesen',
+
+  welcomeTitle: 'Willkommen im Spiel',
+  welcomeTagline: 'Ein 3D-Hausbauer für das moderne Web',
+  welcomeIntro:
+    'Baue Wände und Türen in GESTALTEN, richte die Räume in EINRICHTEN ein und sieh dich dann in ERKUNDEN um. Wie möchtest du anfangen?',
+  startEmpty: 'Leer anfangen',
+  surpriseTemplate: 'Überrasch mich mit einer Vorlage',
+  pickTemplate: 'Oder wähle eine Vorlage',
+
+  zoneDrawTouch: 'Ziehen zum Hinzufügen, tippen zum Anpassen',
+  zoneDrawHint: 'Ziehe, um eine Zone hinzuzufügen · klicke eine an, um sie anzupassen · Esc zum Beenden',
+  stopDrawingZones: 'Zonen zeichnen beenden',
+  done: 'Fertig',
+  nameThisZone: 'Benenne diese Zone',
+  zoneName: 'Name der Zone',
+  save: 'Speichern',
+
+  zonesTitle: '🏷️ Zonen',
+  drawingZones: '✏️ Zonen zeichnen — Klick beendet',
+  drawZone: '✏️ Zone zeichnen',
+  drawingHint: 'Ziehe ein Rechteck im 2D-Grundriss und benenne es dann.',
+  nameRoomsHint: 'Benenne die Räume dieser Etage, um zu sehen, was jeder kostet und misst.',
+  tooManyWalls: 'Auf einer Etage mit mehr als {count} Wänden werden keine Räume erkannt.',
+  roomsWithoutName: 'Räume ohne Namen',
+  closedRoom: 'Geschlossener Raum · {area}',
+  nameThisRoom: 'Raum benennen',
+  zonesOnFloor: 'Zonen auf dieser Etage',
+  zoneColour: 'Farbe von „{zone}“',
+  renameZone: '„{zone}“ umbenennen',
+  rename: 'Umbenennen',
+  deleteZone: '„{zone}“ löschen',
+  zoneStats: (p) => counted(p, '{count} Objekt · {cost} · {area}', '{count} Objekte · {cost} · {area}'),
+  zoneStatsFollows: (p) =>
+    counted(p, '{count} Objekt · {cost} · {area} · folgt ihren Wänden', '{count} Objekte · {cost} · {area} · folgt ihren Wänden'),
+  zoneFloorPattern: 'Bodenmuster von „{zone}“',
+  zoneFloorColour: 'Bodenfarbe von „{zone}“',
+  storeyFloor: 'Boden der Etage',
+  reset: 'Zurücksetzen',
+  zoneDefaultName: 'Zone {number}',
+};

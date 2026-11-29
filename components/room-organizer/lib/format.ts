@@ -16,17 +16,45 @@ import { getLanguage, t, type Lang } from './i18n';
  * through here.
  */
 
-/** What groups thousands where a comma is the decimal mark: a point, or French's narrow no-break space. */
-const GROUP_MARK: Readonly<Partial<Record<Lang, string>>> = { de: '.', tr: '.', fr: '\u202f' };
+/**
+ * How each language writes and reads numbers (#1042, #1048–#1050), in one
+ * table: a new language adds one row.
+ * - `group`: what groups thousands where a comma is the decimal mark (a
+ *   point, or French's narrow no-break space); absent, the language writes
+ *   a decimal point as English does.
+ * - `locales`: the locale dates (and the decimal-point languages' numbers)
+ *   are written in; none in English, which keeps the browser's own.
+ * - `wideInput`: its input method types full-width digits and marks.
+ */
+interface LanguageFormat {
+  readonly group?: string;
+  readonly locales: string[];
+  readonly wideInput?: true;
+}
+
+const LANGUAGE_FORMATS: Readonly<Record<Lang, LanguageFormat>> = {
+  en: { locales: [] },
+  de: { group: '.', locales: ['de-DE'] },
+  tr: { group: '.', locales: ['tr-TR'] },
+  fr: { group: '\u202f', locales: ['fr-FR'] },
+  // "10月28日 14:05" and "1,234.5" whatever the browser's locale.
+  zh: { locales: ['zh-CN'], wideInput: true },
+  ja: { locales: ['ja-JP'], wideInput: true },
+};
 
 /** Whether the language writes a decimal comma (and groups with a point, or a space in French). */
 export function usesDecimalComma(lang: Lang = getLanguage()): boolean {
-  return Object.hasOwn(GROUP_MARK, lang);
+  return LANGUAGE_FORMATS[lang].group !== undefined;
 }
 
 /** The thousands mark of a decimal-comma language. */
 function groupMark(lang: Lang): string {
-  return GROUP_MARK[lang] ?? '.';
+  return LANGUAGE_FORMATS[lang].group ?? '.';
+}
+
+/** The locale a date is written in: the browser's own in English (as ever), else the shown language's. */
+function dateLocales(lang: Lang): string[] {
+  return LANGUAGE_FORMATS[lang].locales;
 }
 
 /** A number as `toFixed`/`String` wrote it ("-2.50"), in the language's decimal mark. */
@@ -206,7 +234,7 @@ function normaliseMarks(text: string): string {
  * two, so other languages read exactly what they read before.
  */
 function normaliseFullWidth(text: string, lang: Lang): string {
-  if (lang !== 'zh' && lang !== 'ja') return text;
+  if (LANGUAGE_FORMATS[lang].wideInput !== true) return text;
   const narrow = text.replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
   if (lang !== 'zh') return narrow;
   return narrow
@@ -293,17 +321,6 @@ export function lengthRefusal(text: string, unit: LengthUnit = displayUnit): str
   return unit === 'imperial' ? t('format.lengthRefusalImperial', { text: shown }) : t('format.lengthRefusalMetric', { text: shown });
 }
 
-// The locale a date is written in: the browser's own in English (as ever),
-// else the shown language's ("10月28日 14:05" in Chinese, #1049).
-const DATE_LOCALES: Readonly<Record<Lang, string[]>> = {
-  en: [],
-  de: ['de-DE'],
-  tr: ['tr-TR'],
-  fr: ['fr-FR'],
-  zh: ['zh-CN'],
-  ja: ['ja-JP'],
-};
-
 /**
  * "14:05" today, "28 Oct, 14:05" on another day, in the viewer's time zone
  * and locale; in German, Turkish and Japanese, that language's ("28. Okt.,
@@ -312,7 +329,7 @@ const DATE_LOCALES: Readonly<Record<Lang, string[]>> = {
 export function formatClock(at: number, now: number = Date.now(), lang: Lang = getLanguage()): string {
   const date = new Date(at);
   const time = { hour: '2-digit', minute: '2-digit' } as const;
-  const locales = DATE_LOCALES[lang];
+  const locales = dateLocales(lang);
   return date.toDateString() === new Date(now).toDateString()
     ? date.toLocaleTimeString(locales, time)
     : date.toLocaleString(locales, { day: 'numeric', month: 'short', ...time });
@@ -324,12 +341,12 @@ export function formatClock(at: number, now: number = Date.now(), lang: Lang = g
  * ("28.10.2026, 14:05:00"). For panels that showed `toLocaleString()`.
  */
 export function formatDateTime(at: number | Date, lang: Lang = getLanguage()): string {
-  return new Date(at).toLocaleString(DATE_LOCALES[lang]);
+  return new Date(at).toLocaleString(dateLocales(lang));
 }
 
 /** A date alone, as `Date#toLocaleDateString()`; per language like `formatDateTime`. */
 export function formatDate(at: number | Date, lang: Lang = getLanguage()): string {
-  return new Date(at).toLocaleDateString(DATE_LOCALES[lang]);
+  return new Date(at).toLocaleDateString(dateLocales(lang));
 }
 
 /**
@@ -341,7 +358,7 @@ export function formatDate(at: number | Date, lang: Lang = getLanguage()): strin
 export function formatNumber(value: number, lang: Lang = getLanguage()): string {
   // Chinese and Japanese write "1,234.5" whatever the browser's locale (#1049, #1050).
   if (lang === 'en') return value.toLocaleString();
-  if (!usesDecimalComma(lang)) return value.toLocaleString(DATE_LOCALES[lang]);
+  if (!usesDecimalComma(lang)) return value.toLocaleString(dateLocales(lang));
   const sign = value < 0 ? '-' : '';
   const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');
   return `${sign}${groupDigits(whole, groupMark(lang))}${fraction ? `,${fraction}` : ''}`;

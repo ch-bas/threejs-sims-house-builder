@@ -12,12 +12,12 @@ import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from 
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
-import { type MessageId, useLanguage, useT } from '../hooks/use-t';
+import { type MessageId, useT } from '../hooks/use-t';
 import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ROOM_DIMENSION } from '../lib/constants';
 import { cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, zonesInCorner } from '../lib/cutout';
 import { notifyWithUndo } from '../lib/editor-notices';
 import { MIN_CUTOUT_SIZE, MIN_WING_SIZE } from '../lib/footprint';
-import { formatMetres, imperialStep, lengthInputValue, lengthRefusal, lengthUnitName, parseLength } from '../lib/format';
+import { formatMetres, formatNumber, imperialStep, lengthInputValue, lengthRefusal, lengthUnitName, parseLength } from '../lib/format';
 import { planImagePending, planImageProblem, planImageProblemText } from '../lib/plan-image-ref';
 import { MAX_NAME_LENGTH } from '../lib/schema';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
@@ -239,7 +239,6 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const refuse = useRefusal();
   const unit = useLengthUnit();
   const t = useT();
-  const lang = useLanguage();
   const view = useViewSettings('floorPlan3DEffect');
   const { setView } = useEditorViewActions();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -330,8 +329,8 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
             {t('panelsBBuild.storeyHint', {
               floor: activeFloor.name,
               // Bare numbers in metres: the field's label names the unit.
-              basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : new Intl.NumberFormat(lang).format(2.5),
-              loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : new Intl.NumberFormat(lang).format(1.1),
+              basement: unit === 'imperial' ? formatMetres(2.5, undefined, unit) : formatNumber(2.5),
+              loft: unit === 'imperial' ? formatMetres(1.1, undefined, unit) : formatNumber(1.1),
             })}
           </p>
         </div>

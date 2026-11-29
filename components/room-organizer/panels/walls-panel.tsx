@@ -6,15 +6,33 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useRoomEditor } from '../contexts';
-import { FLOOR_PATTERN_LABELS } from '../three/floor-patterns';
-import { WALL_PATTERN_LABELS } from '../three/wall-patterns';
+import { type MessageId, useT } from '../hooks/use-t';
 import type { FloorPattern, WallId, WallPattern } from '../lib/types';
 
-const WALL_LABELS: Record<WallId, string> = {
-  north: 'North wall',
-  south: 'South wall',
-  east: 'East wall',
-  west: 'West wall',
+const WALL_LABELS: Record<WallId, MessageId> = {
+  north: 'tail.wallNorth',
+  south: 'tail.wallSouth',
+  east: 'tail.wallEast',
+  west: 'tail.wallWest',
+};
+
+/** The floor patterns' shown names (the zones panel's room floors use them too). */
+export const FLOOR_PATTERN_NAMES: Record<FloorPattern, MessageId> = {
+  solid: 'tail.floorSolid',
+  wood: 'tail.floorWood',
+  tile: 'tail.floorTile',
+  carpet: 'tail.floorCarpet',
+  concrete: 'tail.floorConcrete',
+};
+
+const WALL_PATTERN_NAMES: Record<WallPattern, MessageId> = {
+  solid: 'tail.wallSolid',
+  brick: 'tail.wallBrick',
+  wallpaper: 'tail.wallWallpaper',
+  panel: 'tail.wallPanel',
+  plaster: 'tail.wallPlaster',
+  siding: 'tail.wallSiding',
+  tile: 'tail.wallTile',
 };
 
 const FLOOR_PATTERNS: ReadonlyArray<FloorPattern> = ['solid', 'wood', 'tile', 'carpet', 'concrete'];
@@ -23,43 +41,44 @@ const WALL_PATTERNS: ReadonlyArray<WallPattern> = ['solid', 'brick', 'wallpaper'
 const DEFAULT_WALL_COLOR = '#cccccc';
 
 export function WallsPanel(): JSX.Element {
+  const t = useT();
   const { activeFloor, actions } = useRoomEditor();
   const id = useId();
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">🎨 Walls &amp; Floor</CardTitle>
+        <CardTitle className="text-base">{t('tail.wallsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div>
-          <Label htmlFor={`${id}-floor`} className="text-xs">Floor Pattern</Label>
+          <Label htmlFor={`${id}-floor`} className="text-xs">{t('tail.floorPatternLabel')}</Label>
           <Select
             id={`${id}-floor`}
             value={activeFloor.floorPattern ?? 'solid'}
             onValueChange={(value) => actions.setFloorPattern(value as FloorPattern)}
             className="text-xs"
-            aria-label="Floor pattern"
+            aria-label={t('tail.floorPatternAria')}
           >
             {FLOOR_PATTERNS.map((pattern) => (
               <option key={pattern} value={pattern}>
-                {FLOOR_PATTERN_LABELS[pattern]}
+                {t(FLOOR_PATTERN_NAMES[pattern])}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <Label htmlFor={`${id}-wall`} className="text-xs">Wall Pattern</Label>
+          <Label htmlFor={`${id}-wall`} className="text-xs">{t('tail.wallPatternLabel')}</Label>
           <Select
             id={`${id}-wall`}
             value={activeFloor.wallPattern ?? 'solid'}
             onValueChange={(value) => actions.setWallPattern(value as WallPattern)}
             className="text-xs"
-            aria-label="Wall pattern"
+            aria-label={t('tail.wallPatternAria')}
           >
             {WALL_PATTERNS.map((pattern) => (
               <option key={pattern} value={pattern}>
-                {WALL_PATTERN_LABELS[pattern]}
+                {t(WALL_PATTERN_NAMES[pattern])}
               </option>
             ))}
           </Select>
@@ -68,7 +87,7 @@ export function WallsPanel(): JSX.Element {
         <div className="grid grid-cols-2 gap-2 pt-2 border-t">
           {(Object.keys(WALL_LABELS) as WallId[]).map((wall) => (
             <div key={wall}>
-              <Label htmlFor={`${id}-${wall}`} className="text-xs">{WALL_LABELS[wall]}</Label>
+              <Label htmlFor={`${id}-${wall}`} className="text-xs">{t(WALL_LABELS[wall])}</Label>
               <Input
                 id={`${id}-${wall}`}
                 type="color"

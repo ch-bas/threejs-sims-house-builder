@@ -1,4 +1,5 @@
 import { notify } from './editor-notices';
+import { formatNumber, localiseDecimal } from './format';
 import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
 import { planImagePending, resolvePlanImage } from './plan-image-ref';
@@ -27,7 +28,7 @@ export async function readLayoutFromFile(file: File): Promise<RoomLayout> {
   // and parsed whole before the schema ever saw it (#332).
   if (file.size > MAX_LAYOUT_JSON_BYTES) {
     const limitMb = MAX_LAYOUT_JSON_BYTES / (1024 * 1024);
-    throw new Error(t('storage.fileTooLarge', { size: (file.size / (1024 * 1024)).toFixed(1), limit: limitMb }));
+    throw new Error(t('storage.fileTooLarge', { size: localiseDecimal((file.size / (1024 * 1024)).toFixed(1)), limit: formatNumber(limitMb) }));
   }
   const text = await file.text();
   const parsed: unknown = JSON.parse(text);
