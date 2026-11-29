@@ -213,6 +213,9 @@ export const BottomHud = memo(function BottomHud({ selectedWall, onSelectedWallC
 
       {gameMode !== 'live' ? (
         <MemoCatalogStrip
+          // Each category opens on its first page (a page index kept across
+          // categories could open one on its last).
+          key={catalogCategoryForTool(buildTool)}
           // The strip follows the mode's tool, so DESIGN browses structure
           // and FURNISH furniture; the wall tool browses the openings that
           // go on walls rather than the whole catalog (#151).

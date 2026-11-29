@@ -377,6 +377,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
 
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
+  const wallContext = openingWallContext(layout, planFloorIndex(layout.floors, floor));
   const title = `${layout.name} — ${floor.name}`;
 
   const body: string[] = [
@@ -391,7 +392,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
-    ...openings.map((item) => renderOpening(item, px, py, scale, theme, openingWallContext(layout, planFloorIndex(layout.floors, floor)))),
+    ...openings.map((item) => renderOpening(item, px, py, scale, theme, wallContext)),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
