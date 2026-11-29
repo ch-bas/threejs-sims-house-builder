@@ -38,7 +38,7 @@ describe('key names and labels follow the language', () => {
     expect(keyBinding('undo')!.label).toBe('Rückgängig');
     expect(KEY_CONTEXT_TITLES.plan).toBe('Wände zeichnen');
     await setLanguage('tr');
-    expect(keyBinding('undo')!.label).toBe('Geri Al');
+    expect(keyBinding('undo')!.label).toBe('Geri al');
     expect(KEY_CONTEXT_TITLES.edit).toBe('Düzenleme');
     for (const binding of KEYMAP) expect(binding.label).not.toMatch(/^keys\./);
     // A spread copy still has its label (the sheet's tests spread rows).
@@ -65,6 +65,21 @@ describe('keys by place', () => {
     expect(timeKeyStep({ ...bare, key: 'ü', code: 'BracketLeft', metaKey: true })).toBe(0);
     expect(timeKeyStep({ ...bare, key: 'Ü', code: 'BracketLeft', shiftKey: true })).toBe(0);
     expect(timeKeyStep({ ...bare, key: 'p', code: 'KeyP' })).toBe(0);
+  });
+
+  it('gives way to a bound letter on that place (Turkish F) and leaves US Alt+[ alone', () => {
+    // Turkish F: the key right of Ğ (BracketRight) types W, the signals key.
+    expect(timeKeyStep({ ...bare, key: 'w', code: 'BracketRight' })).toBe(0);
+    expect(timeKeyStep({ ...bare, key: 'W', code: 'BracketRight' })).toBe(0);
+    // An unbound character on that place still moves it.
+    expect(timeKeyStep({ ...bare, key: 'ğ', code: 'BracketLeft' })).toBe(-1);
+    // US/UK: Alt+[ and Alt+] are not the clock; bare [ ] are.
+    expect(timeKeyStep({ ...bare, key: '[', code: 'BracketLeft', altKey: true })).toBe(0);
+    expect(timeKeyStep({ ...bare, key: ']', code: 'BracketRight', altKey: true })).toBe(0);
+    expect(timeKeyStep({ ...bare, key: '[', code: 'BracketLeft' })).toBe(-1);
+    // German Mac: ⌥5 / ⌥6 type [ ] and move it.
+    expect(timeKeyStep({ ...bare, key: '[', code: 'Digit5', altKey: true })).toBe(-1);
+    expect(timeKeyStep({ ...bare, key: ']', code: 'Digit6', altKey: true })).toBe(1);
   });
 
   it('walks by place: WASD wherever the letters are', () => {

@@ -80,20 +80,33 @@ interface TimeKeyEvent {
   altGraph?: boolean;
 }
 
+/** Keys the editor binds by character: the place-based clock keys never take one (#1043). */
+const BOUND_CHARACTERS: ReadonlySet<string> = new Set(
+  Object.values(EDIT_KEYS)
+    .filter((key) => key.length === 1)
+    .map((key) => key.toLowerCase())
+);
+
 /**
- * -1 (earlier), 1 (later) or 0: whether a key press moves the clock. The
- * bracket characters count with ⌥ or AltGr (that is how some layouts type
- * them), never with Ctrl or ⌘ alone; the keys by place count bare.
+ * -1 (earlier), 1 (later) or 0: whether a key press moves the clock.
+ *
+ * - `[` and `]` by character, bare, or made with AltGr (Windows QWERTZ) or
+ *   ⌥ on another key (⌥5 on a German Mac); never with Ctrl or ⌘ alone, and
+ *   never Alt on the bracket keys themselves (US/UK Alt+[ is not the clock).
+ * - By place, the two keys right of P, bare, unless that key types a
+ *   character the editor binds (on Turkish F the key right of Ğ is W, the
+ *   signals key).
  */
 export function timeKeyStep(event: TimeKeyEvent): -1 | 0 | 1 {
-  const chord = !event.altGraph && (event.ctrlKey || event.metaKey);
-  if (chord) return 0;
-  if (event.key === EDIT_KEYS.earlier) return -1;
-  if (event.key === EDIT_KEYS.later) return 1;
-  if (event.altKey || event.shiftKey || event.altGraph) return 0;
-  if (event.code === TIME_CODES.earlier) return -1;
-  if (event.code === TIME_CODES.later) return 1;
-  return 0;
+  if (!event.altGraph && (event.ctrlKey || event.metaKey)) return 0;
+  const onBracketKey = event.code === TIME_CODES.earlier || event.code === TIME_CODES.later;
+  if (event.key === EDIT_KEYS.earlier || event.key === EDIT_KEYS.later) {
+    if (event.altKey && !event.altGraph && onBracketKey) return 0;
+    return event.key === EDIT_KEYS.earlier ? -1 : 1;
+  }
+  if (event.altKey || event.shiftKey || event.altGraph || !onBracketKey) return 0;
+  if (BOUND_CHARACTERS.has(event.key.toLowerCase())) return 0;
+  return event.code === TIME_CODES.earlier ? -1 : 1;
 }
 
 /** `event.code` values that walk (hooks/use-walkthrough via lib/walk-input). */

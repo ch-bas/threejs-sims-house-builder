@@ -72,7 +72,7 @@ export const editor: Translation<typeof en> = {
   placeTurned: 'um {degrees}° gedreht',
   groupTurned: (p) =>
     `${plural(Number(p.count), { one: '1 Objekt', other: '{count} Objekte' }, 'de')} um ${p.degrees}° gedreht${
-      Number(p.locked) > 0 ? `; ${p.locked} gesperrte blieben stehen` : ''
+      Number(p.locked) > 0 ? `; ${plural(Number(p.locked), { one: '1 gesperrtes blieb stehen', other: '{count} gesperrte blieben stehen' }, 'de')}` : ''
     }.`,
   lockedOne: '„{item}“ gesperrt.',
   unlockedOne: '„{item}“ entsperrt.',
@@ -115,4 +115,11 @@ export const editor: Translation<typeof en> = {
   cctvIndoor: 'Kompakte Innenkamera',
   cctvBattery: 'Kabellose Kamera mit Strahler',
   cctvExample: 'z. B. {brand} {model}',
+
+  listSeparator: ', ',
+  listSemicolon: '; ',
+  clauseSeparator: ', ',
+  sentenceSeparator: ' ',
+  sentenceEnd: '{text}.',
+  placeWithCollision: '{where} {collision}',
 };

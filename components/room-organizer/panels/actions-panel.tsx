@@ -59,7 +59,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   const { layout, activeFloor, activeFloorIndex, actions, isReady, playCue, history } = useRoomEditor();
   const { selectOnly, setSelectedItemId, setExtraSelectedIds } = useSelection();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [importStatus, setImportStatus] = useState<string | null>(null);
+  // The imported file's name: the status line is worded at render, in the language shown.
+  const [importedFile, setImportedFile] = useState<string | null>(null);
   // AR (#937): Quick Look where Safari offers it, a USDZ file elsewhere.
   const usdz = useUsdzExport(layout);
 
@@ -104,7 +105,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
     event.target.value = '';
     if (!file) return;
     void props.onImport(file).then((imported) => {
-      if (imported) setImportStatus(t('aTools.imported', { file: file.name }));
+      if (imported) setImportedFile(file.name);
     });
   };
 
@@ -418,9 +419,9 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               {t('aTools.link')}
             </Button>
           </div>
-          {importStatus && (
+          {importedFile !== null && (
             <p role="status" className="text-xs text-muted-foreground">
-              {importStatus}
+              {t('aTools.imported', { file: importedFile })}
             </p>
           )}
         </Section>

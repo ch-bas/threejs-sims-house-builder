@@ -150,4 +150,7 @@ export const storage = {
   soundEnable: 'Enable sounds',
   soundAddAmbience: 'Add ambience: rain, footsteps, birds and doors in EXPLORE',
   soundMute: 'Mute sounds and ambience',
+  // lib/file-io.ts: why a file didn't open (inside importFailedBecause)
+  fileTooLarge: 'This file is {size} MB, far larger than any house layout (the limit is {limit} MB), so it was not opened.',
+  fileNotLayout: 'Invalid layout file: structure does not match the expected schema.',
 } as const;

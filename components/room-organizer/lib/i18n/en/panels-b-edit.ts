@@ -39,9 +39,9 @@ export const panelsBEdit = {
   modeDesignHint: 'Design — walls, doors, windows, stairs',
   modeFurnishHint: 'Furnish — the furniture catalogue',
   cost: 'Cost',
-  /** "Funds " folds away on a phone; the rest stays. */
-  fundsLeftLead: 'Funds ',
-  fundsLeftTail: 'Left',
+  /** The funds label in full, and the compact form a phone shows while the funds field shares the line. */
+  fundsLeft: 'Funds Left',
+  fundsLeftShort: 'Left',
   hardBudget: 'Hard budget',
   hardBudgetHint: "Hard budget: can't buy past the budget, Demolish refunds 80%",
   gameMode: 'Game mode',

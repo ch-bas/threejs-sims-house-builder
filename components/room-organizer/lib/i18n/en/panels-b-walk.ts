@@ -71,6 +71,7 @@ export const panelsBWalk = {
   leaveWalkthrough: 'Leave the walkthrough',
   // walker-card.tsx
   walkerCardLabel: '{name}, a walker',
+  percent: '{value}%',
   walkerCardClose: 'Close {name}’s card',
   close: 'Close',
   // wall-display-pill.tsx

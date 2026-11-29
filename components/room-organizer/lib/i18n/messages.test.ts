@@ -6,6 +6,7 @@ import { CHALLENGES, goalLabel, zoneHint } from '../challenges';
 import { lockedMessage, removedMessage } from '../editor-notices';
 import { FIRST_STEPS, firstStepTips } from '../first-steps';
 import { describeLayoutChange } from '../history-label';
+import { listAnd, listOr, listPlain } from '../message-lists';
 import { NEED_LACK_LABELS } from '../npc-needs';
 import { moreStarsHint, ROOM_TYPE_LABELS, roomScoreLine } from '../room-score';
 import { NEED_BAR_LABELS, walkerActivity } from '../walker-card-text';
@@ -29,13 +30,13 @@ describe('editor, game and plan messages in German and Turkish (#1040)', () => {
     expect(removedMessage(['Sofa', 'Bett'], 'Erdgeschoss')).toBe('2 Objekte entfernt (Erdgeschoss)');
     expect(lockedMessage('Sofa', true)).toBe('„Sofa“ ist gesperrt. Tippe auf Entsperren, um es zu verschieben oder zu drehen.');
     expect(describeHistoryStep('undo', 'x')).toBe('Rückgängig gemacht: x.');
-    expect(describeGroupTurn(3, 90, 1)).toBe('3 Objekte um 90° gedreht; 1 gesperrte blieben stehen.');
+    expect(describeGroupTurn(3, 90, 1)).toBe('3 Objekte um 90° gedreht; 1 gesperrtes blieb stehen.');
     expect(describePlacement({ ...sofa, position: { x: 50, z: 0 } }, house)).toContain('im Garten');
   });
 
   it('says undo steps and notices in Turkish, with no suffix on a name', async () => {
     await setLanguage('tr');
-    expect(describeLayoutChange(house, moved)).toBe('“Sofa” eşyasını taşı');
+    expect(describeLayoutChange(house, moved)).toBe('“Sofa” eşyasını taşıma');
     expect(removedMessage(['Sofa'])).toBe('“Sofa” kaldırıldı');
     expect(lockedMessage(2, false)).toBe('Bu 2 eşya kilitli. Taşımak ya da döndürmek için U’ya ya da Kilidi aç’a basın.');
   });
@@ -71,5 +72,15 @@ describe('editor, game and plan messages in German and Turkish (#1040)', () => {
     await setLanguage('tr');
     expect(walkerActivity({ asleep: true, using: null, seeking: null, seated: false })).toBe('Uyuyor');
     expect(NEED_LACK_LABELS.hygiene).toBe('yıkanacak yer yok');
+  });
+
+  it('joins lists as each language does, English without a serial comma', async () => {
+    expect(listAnd(['Sofa', 'Lamp', 'Desk'])).toBe('Sofa, Lamp and Desk');
+    expect(listOr(['a', 'b', 'c'])).toBe('a, b or c');
+    expect(listPlain(['a', 'b'])).toBe('a, b');
+    await setLanguage('de');
+    expect(listAnd(['Sofa', 'Lampe', 'Tisch'])).toBe('Sofa, Lampe und Tisch');
+    await setLanguage('tr');
+    expect(listAnd(['Kanepe', 'Lamba'])).toBe('Kanepe ve Lamba');
   });
 });

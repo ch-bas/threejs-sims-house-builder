@@ -35,7 +35,7 @@ export const game: Translation<typeof en> = {
   achDoorDesc: 'İlk kapınızı yerleştirdiniz.',
   achWindowName: 'Pencere Gözcüsü',
   achWindowDesc: 'Üç veya daha fazla pencere yerleştirdiniz.',
-  achWallName: 'Duvar Fısıldayan',
+  achWallName: 'Duvar Fısıldayıcısı',
   achWallDesc: 'En az bir iç duvar çizdiniz.',
   achDecoratorName: 'Dekoratör',
   achDecoratorDesc: 'Bir binada en az altı farklı eşya türü kullandınız.',
@@ -68,8 +68,8 @@ export const game: Translation<typeof en> = {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `${p.stars}★ veya üzeri ${Number(p.count) === 1 ? 'bir' : String(p.count)} ${room}`;
   },
-  goalFiveStar: 'Tüm {count} yıldızlı bir oda',
-  goalSpendUnder: '{amount} altında harca',
+  goalFiveStar: '{count} yıldızın tamamını alan bir oda',
+  goalSpendUnder: '{amount} altında harcayın',
   goalFloors: '{count} kat',
   goalLitRooms: '{count} oda, hepsinde lamba',
   goalNeedsMet: 'Her katta her ihtiyaç karşılansın',

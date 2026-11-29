@@ -2,6 +2,7 @@ import { isInsideBuilding, rotatedHalfExtents, shellWalls, type FootprintBuildin
 import { formatMetres } from './format';
 import { t } from './i18n';
 import { itemLabel } from './i18n/names';
+import { listClauses } from './message-lists';
 import { isWallMounted } from './opening-snap';
 import type { EntrancePlanOutline } from './street';
 import type { FurnitureItem } from './types';
@@ -208,8 +209,8 @@ export function describePlacement(item: FurnitureItem, house: PlacementHouse, co
   }
   const degrees = Math.round(((((item.rotation ?? 0) * 180) / Math.PI) % 360 + 360) % 360) % 360;
   if (degrees !== 0) parts.push(t('editor.placeTurned', { degrees }));
-  const where = `${parts.join(', ')}.`;
-  return collision ? `${where} ${collision}` : where;
+  const where = t('editor.sentenceEnd', { text: listClauses(parts) });
+  return collision ? t('editor.placeWithCollision', { where, collision }) : where;
 }
 
 /** "3 items turned 90°; 1 locked stayed." for a turn of a multi-selection. */

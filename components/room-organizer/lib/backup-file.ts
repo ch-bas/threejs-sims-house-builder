@@ -10,6 +10,7 @@ import {
 import { askConfirm } from './confirm-dialog';
 import { createChannel, notify } from './editor-notices';
 import { t } from './i18n';
+import { listPlain } from './message-lists';
 import type { RoomLayout } from './types';
 
 /**
@@ -42,7 +43,7 @@ export function describeContents(summary: BackupSummary): string {
     summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
     summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
   ].filter((part): part is string => part !== null);
-  const held = parts.length > 0 ? parts.join(', ') : t('storage.contentsOnlySettings');
+  const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
   return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;
 }
 

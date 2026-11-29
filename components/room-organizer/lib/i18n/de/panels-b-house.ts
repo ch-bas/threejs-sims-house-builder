@@ -67,6 +67,7 @@ export const panelsBHouse: Translation<typeof en> = {
   alreadyOnBoard: '„{name}“ liegt schon in deiner Ablage.',
   added: '„{name}“ hinzugefügt.',
   addedDropped: '„{name}“ hinzugefügt. Die Ablage fasst {max} Häuser, daher wurde das älteste, „{dropped}“, entfernt.',
+  quotedListSeparator: '“, „',
   removeReceivedTitle: '„{name}“ aus der Ablage entfernen?',
   removeReceivedBody: 'Der Link, von dem es stammt, öffnet es weiterhin.',
 
@@ -108,13 +109,13 @@ export const panelsBHouse: Translation<typeof en> = {
       'Nicht mehr behalten: „{label}“ ist wieder bei den Wiederherstellungspunkten. Um Platz zu schaffen, wurden die {count} ältesten Wiederherstellungspunkte ab {time} gelöscht.'
     ),
   historyChanged: 'Der Verlauf hat sich geändert, während du überlegt hast, daher wird „{label}“ weiter behalten. Versuch es noch einmal.',
-  noLongerKept: '„{label}“ wurde bereits nicht mehr behalten.',
+  noLongerKept: '„{label}“ war schon freigegeben.',
   staysKeptNoRoom: '„{label}“ bleibt behalten: Der Browserspeicher ist zu voll, um die Version zurück zu den Wiederherstellungspunkten zu legen.',
   staysKeptBlocked: '„{label}“ bleibt behalten: Der Speicher des Browsers ist gesperrt.',
   enterVersionName: 'Gib zuerst einen Namen für diese Version ein.',
   restoreNamedFrom: '{name} vom {date} wiederherstellen',
   restoreVersionFrom: 'Version vom {date} wiederherstellen',
-  keepHint: 'Diese Version behalten: Sie bleibt, bis du sie nicht mehr behältst',
+  keepHint: 'Diese Version behalten: Sie bleibt, bis du sie wieder freigibst',
   keepNamedFrom: '{name} vom {date} behalten',
   keepVersionFrom: 'Version vom {date} behalten',
   keep: '📌 Behalten',
@@ -123,7 +124,7 @@ export const panelsBHouse: Translation<typeof en> = {
   rename: '✏️ Umbenennen',
   unpinHint: 'Nicht mehr behalten: Die Version kommt zurück zu den Wiederherstellungspunkten',
   stopKeepingNamed: '{label} nicht mehr behalten',
-  unpin: 'Lösen',
+  unpin: 'Freigeben',
   saveName: 'Speichern',
 
   copyGone: 'Diese gerettete Kopie ist weg oder nicht mehr lesbar.',
@@ -196,7 +197,7 @@ export const panelsBHouse: Translation<typeof en> = {
   startedChallenge: 'Herausforderung „{name}“ gestartet.',
   challengeDone: 'Geschafft',
 
-  themes: '🎭 Stile',
+  themes: '🎭 Themen',
   themesHelp: 'Setzt neue Wände, einen neuen Boden und Farben je Kategorie. Mit Rückgängig machst du es rückgängig.',
 
   setsTitle: '📦 Möbelsets',

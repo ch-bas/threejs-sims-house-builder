@@ -49,7 +49,6 @@ export const refusals: Translation<typeof en> = {
     Number(p.count) > 1
       ? `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Türen ${opens(p.how, true)}: ${String(p.names)}.`
       : `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Tür ${opens(p.how, false)}: ${String(p.names)}.`,
-  namesAnd: '{first} und {last}',
 
   pitchedRoofOnL: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Wähle zuerst ein Flachdach oder kein Dach.',
   pitchedOverCutout: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Entferne zuerst die Eckaussparung.',
@@ -126,7 +125,7 @@ export const refusals: Translation<typeof en> = {
   openOneFile: 'Öffne immer nur eine Datei.',
   dropNotHouseFile: '„{file}“ ist keine Hausdatei. Leg ein Haus oder eine Sicherung als .json ab.',
   openNotHouseFile: '„{file}“ ist keine Hausdatei. Öffne ein Haus oder eine Sicherung als .json.',
-  notWhileExploring: 'Nicht beim Erkunden – wechsle zu DESIGN oder FURNISH, um das Haus zu ändern',
+  notWhileExploring: 'Nicht beim Erkunden – wechsle zu GESTALTEN oder EINRICHTEN, um das Haus zu ändern',
   notWhileTouring: 'Ein geteiltes Haus – behalte eine Kopie, um es zu bearbeiten',
 
   zoneOnPorch: 'Der Eingangsbereich liegt außerhalb des Hauses und kann keine Zone sein.',

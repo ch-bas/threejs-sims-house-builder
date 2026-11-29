@@ -6,7 +6,7 @@ const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
 const savedLayouts = (count: number): string => plural(count, { one: '{count} gespeichertes Layout', other: '{count} gespeicherte Layouts' });
 const restorePoints = (count: number): string => plural(count, { one: '{count} Wiederherstellungspunkt', other: '{count} Wiederherstellungspunkte' });
 const keptVersions = (count: number): string => plural(count, { one: '{count} behaltene Version', other: '{count} behaltene Versionen' });
-const recoveryCopies = (count: number): string => plural(count, { one: '{count} Sicherungskopie', other: '{count} Sicherungskopien' });
+const recoveryCopies = (count: number): string => plural(count, { one: '{count} gerettete Kopie', other: '{count} gerettete Kopien' });
 const receivedHouses = (count: number): string => plural(count, { one: '{count} empfangenes Haus', other: '{count} empfangene Häuser' });
 const customSets = (count: number): string => plural(count, { one: '{count} eigenes Set', other: '{count} eigene Sets' });
 const parts = (count: number): string => plural(count, { one: '{count} Teil', other: '{count} Teile' });
@@ -38,7 +38,7 @@ export const storage: Translation<typeof en> = {
   failedReceivedHouses: 'empfangene Häuser',
   failedCustomSets: 'eigene Sets',
   failedSavedLayout: 'gespeichertes Layout „{name}“',
-  failedRecoveryCopy: 'eine Sicherungskopie',
+  failedRecoveryCopy: 'eine gerettete Kopie',
   failedSetting: 'eine Einstellung',
   quotedName: '„{name}“',
   skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}): die Pinnwand ist voll`,
@@ -118,7 +118,7 @@ export const storage: Translation<typeof en> = {
   tenantLibrary: 'Gespeicherte Layouts',
   tenantRestorePoints: 'Wiederherstellungspunkte',
   tenantKeptVersions: 'Behaltene Versionen',
-  tenantRecovery: 'Sicherungskopien',
+  tenantRecovery: 'Gerettete Kopien',
   tenantPasteboard: 'Empfangene Häuser',
   tenantCustomSets: 'Eigene Sets',
   tenantSettings: 'Einstellungen',
@@ -149,4 +149,6 @@ export const storage: Translation<typeof en> = {
   soundEnable: 'Töne einschalten',
   soundAddAmbience: 'Atmosphäre dazu: Regen, Schritte, Vögel und Türen in ERKUNDEN',
   soundMute: 'Töne und Atmosphäre stumm',
+  fileTooLarge: 'Diese Datei ist {size} MB groß, weit mehr als jedes Haus-Layout (die Grenze liegt bei {limit} MB), deshalb wurde sie nicht geöffnet.',
+  fileNotLayout: 'Ungültige Layout-Datei: Der Aufbau passt nicht zum erwarteten Schema.',
 };

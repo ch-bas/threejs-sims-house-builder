@@ -11,6 +11,7 @@ import {
   loadNamedLayout,
   saveNamedLayout,
 } from './library';
+import { listPlain, listSemicolon, sentences } from './message-lists';
 import { importReceivedLayouts, listReceivedLayouts } from './pasteboard';
 import {
   MAX_RECOVERY_COPIES,
@@ -594,7 +595,7 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
 }
 
 function quoted(names: readonly string[]): string {
-  return names.map((name) => t('storage.quotedName', { name })).join(', ');
+  return listPlain(names.map((name) => t('storage.quotedName', { name })));
 }
 
 /** What a restore did, in words, for the notice after it. Says only what happened. */
@@ -620,13 +621,13 @@ export function describeRestore(report: RestoreReport): string {
   const nothingMissed = left.length === 0 && report.failed.length === 0 && report.invalid === 0;
 
   const lines: string[] = [];
-  if (added.length > 0) lines.push(t('storage.restoreAdded', { list: added.join(', ') }));
+  if (added.length > 0) lines.push(t('storage.restoreAdded', { list: listPlain(added) }));
   else if (nothingMissed) lines.push(t('storage.restoreNothingNew'));
   else lines.push(t('storage.restoreNothingAdded'));
-  if (left.length > 0) lines.push(t('storage.restoreNotAdded', { list: left.join('; ') }));
-  if (report.failed.length > 0) lines.push(t('storage.restoreDidntFit', { list: report.failed.join(', ') }));
+  if (left.length > 0) lines.push(t('storage.restoreNotAdded', { list: listSemicolon(left) }));
+  if (report.failed.length > 0) lines.push(t('storage.restoreDidntFit', { list: listPlain(report.failed) }));
   if (report.invalid > 0) lines.push(t('storage.restoreInvalid', { count: report.invalid }));
   if (report.restorePointsDropped > 0) lines.push(t('storage.restoreDropped', { count: report.restorePointsDropped }));
   else lines.push(t('storage.restoreNothingReplaced'));
-  return lines.join(' ');
+  return sentences(lines);
 }

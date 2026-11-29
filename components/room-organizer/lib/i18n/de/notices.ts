@@ -10,8 +10,8 @@ export const notices: Translation<typeof en> = {
   shareFileName: 'Das Haus als Datei teilen',
   downloadFileName: 'Das Haus als Datei herunterladen',
   houseFileSent: 'Hausdatei gesendet.',
-  tooLargeShareFile: 'Dieser Grundriss ist zu groß für einen Teilen-Link. Teile ihn stattdessen als Datei.',
-  tooLargeDownloadFile: 'Dieser Grundriss ist zu groß für einen Teilen-Link. Lade ihn als Datei herunter und schick stattdessen die Datei.',
+  tooLargeShareFile: 'Dieses Layout ist zu groß für einen Teilen-Link. Teile es stattdessen als Datei.',
+  tooLargeDownloadFile: 'Dieses Layout ist zu groß für einen Teilen-Link. Lade es als Datei herunter und schick stattdessen die Datei.',
   linkSent: 'Teilen-Link gesendet.',
   linkSentPlanLeftOut: 'Teilen-Link gesendet. Das Grundrissbild wurde weggelassen, damit der Link kurz bleibt; die Datei enthält es.',
   linkCopied: 'Teilen-Link in die Zwischenablage kopiert.',
@@ -21,7 +21,7 @@ export const notices: Translation<typeof en> = {
   shareAction: 'Teilen',
   shareActionName: 'Diesen Link teilen',
   importFailedBecause: 'Import fehlgeschlagen: {reason}',
-  importFailed: 'Der Grundriss konnte nicht importiert werden. Bitte prüfe das Dateiformat.',
+  importFailed: 'Das Layout konnte nicht importiert werden. Bitte prüfe das Dateiformat.',
 
   // lib/restore-point.ts (confirmReplace)
   replaceTitle: 'Dein aktuelles Haus ersetzen durch {incoming}?',
@@ -34,27 +34,27 @@ export const notices: Translation<typeof en> = {
   replaceTitleImported: 'Dein aktuelles Haus durch das importierte Haus „{name}“ ersetzen?',
   replaceTitleTemplate: 'Dein aktuelles Haus durch die Vorlage „{template}“ ersetzen?',
   replaceTitleChallenge: 'Dein aktuelles Haus durch die Herausforderung „{challenge}“ ersetzen?',
-  replaceBody: 'Mit Rückgängig holst du es zurück, und es bleibt unter Verwalten → Gespeicherte Grundrisse → Verlauf erhalten.{note}',
-  replaceBodyOpening: 'Dein gespeichertes Haus wird noch geöffnet. Es bleibt unter Verwalten → Gespeicherte Grundrisse → Verlauf erhalten.{note}',
+  replaceBody: 'Mit Rückgängig holst du es zurück, und es bleibt unter Verwalten → Gespeicherte Layouts → Verlauf erhalten.{note}',
+  replaceBodyOpening: 'Dein gespeichertes Haus wird noch geöffnet. Es bleibt unter Verwalten → Gespeicherte Layouts → Verlauf erhalten.{note}',
   replaceConfirm: 'Ersetzen',
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Die ersetzten Möbel wurden zu {rate} % zurückverkauft: {amount} abgeschrieben.',
   challengeFundsNote:
-    ' Die Herausforderung bringt ihr eigenes Budget mit, {funds}, mit festem Budget; das Budget dieses Hauses kommt mit ihm zurück.',
+    ' Die Herausforderung bringt eigene Mittel mit, {funds}, und schaltet das feste Budget ein; die Mittel dieses Hauses kehren mit dem Haus zurück.',
 
   // hooks/use-house-loading.ts
   sharedHouseName: 'das geteilte Haus',
   keptTourCopy: 'Kopie von „{name}“ behalten: Sie wird jetzt hier gespeichert.',
   keptTourCopyAside:
-    'Kopie von „{name}“ behalten: Sie wird jetzt hier gespeichert. Dein vorheriges Haus bleibt als wiederhergestellte Kopie unter Verwalten → Gespeicherte Grundrisse → Verlauf erhalten.',
+    'Kopie von „{name}“ behalten: Sie wird jetzt hier gespeichert. Dein vorheriges Haus bleibt als gerettete Kopie unter Verwalten → Gespeicherte Layouts → Verlauf erhalten.',
 
   // hooks/use-layout-persistence.ts
   openingHouseKept:
-    'Dein gespeichertes Haus wurde noch geöffnet, daher bleibt eine Kopie davon unter Verwalten → Gespeicherte Grundrisse → Verlauf erhalten.',
+    'Dein gespeichertes Haus wurde noch geöffnet, daher bleibt eine Kopie davon unter Verwalten → Gespeicherte Layouts → Verlauf erhalten.',
   editsWhileOpening: 'Dein gespeichertes Haus ist fertig geöffnet, daher wurden Änderungen während des Ladens nicht übernommen.',
   noRoomToKeepYours:
-    'Kein Platz, um zuerst eine Kopie deines eigenen Hauses zu behalten, daher wurde nichts geändert. Schaffe Platz unter Verwalten → Speicher („Selbst bauen“ öffnet dein Haus) und öffne den Link dann erneut.',
+    'Kein Platz, um zuerst eine Kopie deines eigenen Hauses zu behalten, daher wurde nichts geändert. Schaffe Platz unter Verwalten → Speicher („Eigenes bauen“ öffnet dein Haus) und öffne den Link dann erneut.',
   copyNotSavedQuota:
     'Speicher voll: Die Kopie konnte nicht gespeichert werden, daher wurde nichts geändert. Schaffe Platz unter Verwalten → Speicher und öffne den Link dann erneut.',
   copyNotSavedBlocked: 'Dieser Browser blockiert den Speicher der Website, daher kann hier keine Kopie behalten werden. Es wurde nichts geändert.',
@@ -62,8 +62,8 @@ export const notices: Translation<typeof en> = {
   copyNotSavedNewer:
     'Eine neuere Version des Editors hat dein Haus gespeichert, daher hat diese es nicht ersetzt. Wähle „Trotzdem hier speichern“, wenn du gefragt wirst (oder beim Speicherstatus), und behalte die Kopie dann erneut.',
   savedHouseUnreadable:
-    'Dein gespeichertes Haus konnte nicht geöffnet werden, daher bleibt eine Kopie unter Verwalten → Gespeicherte Grundrisse → Verlauf erhalten.',
-  openedWithoutPlan: 'Das Haus wurde ohne seinen Grundriss geöffnet. {reason}',
+    'Dein gespeichertes Haus konnte nicht geöffnet werden, daher bleibt eine Kopie unter Verwalten → Gespeicherte Layouts → Verlauf erhalten.',
+  openedWithoutPlan: 'Das Haus wurde ohne sein Grundrissbild geöffnet. {reason}',
   sharedHouseCrashed: 'Beim geteilten Haus ist ein Fehler aufgetreten und es konnte nicht angezeigt werden, daher ist dein eigenes Haus geöffnet.',
   sharedLinkTooLarge: 'Dieser geteilte Link ist viel größer als jedes Haus, daher wurde er nicht geöffnet. Dein eigenes Haus ist unverändert.',
   shareFailedOwnUnchanged: '{reason} Dein eigenes Haus ist unverändert.',
@@ -101,8 +101,8 @@ export const notices: Translation<typeof en> = {
   backupFailed: 'Die Sicherungsdatei konnte nicht geschrieben werden. Es wurde keine Sicherung vermerkt.',
   backupLeftOut: (p: MessageParams): string =>
     p.count === 1
-      ? '1 gespeicherter Grundriss konnte nicht gelesen werden und ist nicht in der Sicherung. Er bleibt in diesem Browser.'
-      : `${p.count} gespeicherte Grundrisse konnten nicht gelesen werden und sind nicht in der Sicherung. Sie bleiben in diesem Browser.`,
+      ? '1 gespeichertes Layout konnte nicht gelesen werden und ist nicht in der Sicherung. Es bleibt in diesem Browser.'
+      : `${p.count} gespeicherte Layouts konnten nicht gelesen werden und sind nicht in der Sicherung. Sie bleiben in diesem Browser.`,
   backUp: 'Sichern',
   backUpName: 'Alle Häuser in einer Datei sichern',
 

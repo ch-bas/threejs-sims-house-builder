@@ -37,7 +37,7 @@ function countItems(layout: RoomLayout): number {
 export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JSX.Element | null {
   const t = useT();
   const [copies, setCopies] = useState<RecoveryCopy[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<(() => string) | null>(null);
 
   const refresh = useCallback(() => setCopies(readRecoveryCopies()), []);
 
@@ -58,12 +58,12 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
   const readShown = (shown: RecoveryCopy): RoomLayout | null => {
     const fresh = readRecoveryCopy(shown.key);
     if (!fresh?.layout) {
-      setStatus(t('panelsBHouse.copyGone'));
+      setStatus(() => () => t('panelsBHouse.copyGone'));
       refresh();
       return null;
     }
     if (fresh.raw !== shown.raw) {
-      setStatus(t('panelsBHouse.copyChanged'));
+      setStatus(() => () => t('panelsBHouse.copyChanged'));
       refresh();
       return null;
     }
@@ -78,7 +78,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
     if (!layout) return;
     // Its floor-plan image, when the copy names it by ref (#936).
     onLoad(await resolvePlanImage(layout));
-    setStatus(t('panelsBHouse.restoredRecovered'));
+    setStatus(() => () => t('panelsBHouse.restoredRecovered'));
   };
 
   const handleDiscard = async (copy: RecoveryCopy) => {
@@ -90,7 +90,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
     });
     if (!ok) return;
     if (!discardRecoveryCopy(copy.key)) {
-      setStatus(t('panelsBHouse.cantDiscard'));
+      setStatus(() => () => t('panelsBHouse.cantDiscard'));
       return;
     }
     setStatus(null);
@@ -101,7 +101,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
     <div className="space-y-1">
       {status && (
         <p role="status" className="text-xs text-muted-foreground">
-          {status}
+          {status()}
         </p>
       )}
       {copies.map((copy) => (
@@ -110,7 +110,7 @@ export function RecoveryEntry({ currentLayout, onLoad }: RecoveryEntryProps): JS
           copy={copy}
           onRestore={() => void handleRestore(copy)}
           onDiscard={() => void handleDiscard(copy)}
-          onDownloaded={(whole) => setStatus(whole ? null : downloadWithoutPlanImageText())}
+          onDownloaded={(whole) => setStatus(whole ? null : () => downloadWithoutPlanImageText)}
         />
       ))}
     </div>

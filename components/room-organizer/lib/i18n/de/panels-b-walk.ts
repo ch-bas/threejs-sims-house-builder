@@ -3,11 +3,11 @@ import type { panelsBWalk as en } from '../en/panels-b-walk';
 
 export const panelsBWalk: Translation<typeof en> = {
   // viewport.tsx
-  untitledHome: 'Unbenanntes Zuhause',
+  untitledHome: 'Unbenanntes Haus',
   planCanvasLabel: 'Grundriss von „{house}“, {floor}',
   sceneCanvasLabel: '3D-Ansicht von „{house}“',
   sceneKeysHint: 'Mit Tab und Umschalt+Tab gehst du die Objekte auf dieser Etage durch. Enter öffnet den ausgewählten.',
-  loadingTitle: 'Grundstück wird geladen …',
+  loadingTitle: 'Grundstück wird geladen…',
   loadingBody: 'Three.js wird geladen und WebGL geweckt.',
   webglTitle: 'WebGL nicht verfügbar',
   webglTipAcceleration: 'Aktiviere die Hardwarebeschleunigung in den Einstellungen deines Browsers.',
@@ -17,8 +17,8 @@ export const panelsBWalk: Translation<typeof en> = {
   measurePinned: 'Angeheftet: {label}',
   measureFirstTouch: 'Tippe auf einen Bodenpunkt, von dem aus du messen willst',
   measureFirstMouse: 'Klicke auf einen Bodenpunkt, von dem aus du messen willst · Esc zum Beenden',
-  measureSecondTouch: 'Tippe auf einen zweiten Punkt …',
-  measureSecondMouse: 'Klicke auf einen zweiten Punkt …',
+  measureSecondTouch: 'Tippe auf einen zweiten Punkt…',
+  measureSecondMouse: 'Klicke auf einen zweiten Punkt…',
   measureDistance: 'Abstand: {distance}',
   unpinTitle: 'Dieses Maß aus dem Grundriss nehmen',
   unpin: 'Lösen',
@@ -73,6 +73,7 @@ export const panelsBWalk: Translation<typeof en> = {
   leaveWalkthrough: 'Rundgang verlassen',
   // walker-card.tsx
   walkerCardLabel: '{name}, ein Bewohner',
+  percent: '{value} %',
   walkerCardClose: 'Karte von {name} schließen',
   close: 'Schließen',
   // wall-display-pill.tsx

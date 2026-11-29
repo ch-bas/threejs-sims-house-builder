@@ -239,7 +239,7 @@ export function useItemCommands({
     (before: RoomLayout, ids: readonly string[]) => {
       if (layoutStore.getState().layout === before) return;
       const wanted = new Set(ids);
-      const names = before.floors.flatMap((floor) => floor.items).filter((item) => wanted.has(item.id)).map((item) => item.name);
+      const names = before.floors.flatMap((floor) => floor.items).filter((item) => wanted.has(item.id)).map((item) => itemLabel(item));
       if (names.length === 0) return;
       notifyWithUndo(removedMessage(names), { current: () => layoutStore.getState().layout, undo: undoHistory });
     },

@@ -11,7 +11,7 @@ export const keys: Translation<typeof en> = {
   rotate: 'Drehen (Umschalt: 15°)',
   nudge: 'Schrittweise verschieben',
   lock: 'Sperren / entsperren',
-  focus: 'Auf das Objekt schauen',
+  focus: 'Auf Objekt fokussieren',
   step: 'Nächstes / voriges Objekt (Szene im Fokus)',
   open: 'Den Editor des Objekts öffnen (Szene im Fokus)',
   multi: 'Mehrfachauswahl',

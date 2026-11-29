@@ -53,6 +53,8 @@ export function VariantDots({ entry, picked, onPick }: VariantDotsProps): JSX.El
         type="button"
         tabIndex={-1}
         className="pc-variant-cycle"
+        // A colour chip: keeps its shape on a touch screen whatever the label says.
+        data-swatch=""
         aria-label={t('panelsBView.variantCycleAria', { item: name, colour: variantLabel(current.name), next: variantLabel(next.name) })}
         onClick={() => onPick((picked + 1) % variants.length)}
       >

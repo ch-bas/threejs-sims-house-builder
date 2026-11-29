@@ -133,8 +133,8 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           className="pc-hud-header"
           style={{ fontSize: 9, opacity: 0.8, marginTop: 2 }}
         >
-          {/* "Funds" folds away on a phone while the funds field shares the line (#609). */}
-          {remaining === null ? t('panelsBEdit.cost') : <><span className="pc-funds-left-word">{t('panelsBEdit.fundsLeftLead')}</span>{t('panelsBEdit.fundsLeftTail')}</>}
+          {/* "Funds Left" folds to "Left" on a phone while the funds field shares the line (#609). */}
+          {remaining === null ? t('panelsBEdit.cost') : <><span className="pc-funds-left-word">{t('panelsBEdit.fundsLeft')}</span><span className="pc-funds-left-short">{t('panelsBEdit.fundsLeftShort')}</span></>}
         </div>
         <button
           type="button"

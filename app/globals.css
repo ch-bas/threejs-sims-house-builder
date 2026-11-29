@@ -493,6 +493,9 @@
   .pc-mode-panel .pc-funds-field__of {
     display: none;
   }
+  .pc-mode-panel[data-more-open][data-hard-budget] .pc-funds-left-short {
+    display: inline;
+  }
   .pc-mode-panel > div:first-child .pc-funds-field {
     display: inline-flex;
     vertical-align: middle;
@@ -1631,9 +1634,11 @@ html[data-plan-gesture] * {
 }
 
 /* The rest of the drawer's buttons and fields, every tab: a 44px row on a touch
-   screen. Colour chips and switches keep their shape. */
+   screen. Colour chips and switches keep their shape: a chip is marked
+   `data-swatch`, as the label is translated (#1039); the label match stays for
+   the chips not marked yet. */
 @media (pointer: coarse) {
-  .pc-sidebar [role='tabpanel'] button:not([role='switch']):not([aria-label*='colour']),
+  .pc-sidebar [role='tabpanel'] button:not([role='switch']):not([aria-label*='colour'], [data-swatch]),
   .pc-sidebar [role='tabpanel'] select,
   .pc-sidebar [role='tabpanel'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
     min-height: 44px;
@@ -1674,8 +1679,7 @@ html[data-plan-gesture] * {
     width: 44px !important;
     height: 44px !important;
   }
-  .pc-item-popover button[aria-label^='Use colour'],
-  .pc-item-popover button[aria-label^='Reuse colour'] {
+  .pc-item-popover button[data-swatch] {
     width: 36px !important;
     height: 36px !important;
     margin: 2px;
@@ -2492,4 +2496,9 @@ html:has(.pc-mode-panel[data-more-open]) .pc-whats-new--compact {
     line-height: 44px;
     margin: -10px -10px -10px 0;
   }
+}
+
+/* The funds label's compact form (#1039): shown only where the full one folds away. */
+.pc-funds-left-short {
+  display: none;
 }
