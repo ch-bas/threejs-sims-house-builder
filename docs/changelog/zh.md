@@ -2,7 +2,7 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
-## [2.0.0] - 2026-11-28
+## [2.0.0] - 2026-11-29
 
 ### Added
 - 目录新增 80 件物品，共 158 件：座椅和桌子、床和收纳、厨房、浴室和家务用品 ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))

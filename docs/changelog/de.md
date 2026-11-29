@@ -2,7 +2,7 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
-## [2.0.0] - 2026-11-28
+## [2.0.0] - 2026-11-29
 
 ### Added
 - 80 neue Objekte, 158 insgesamt: Sitzmöbel, Tische, Betten, Stauraum und Stücke für Küche, Bad und Haushalt ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))

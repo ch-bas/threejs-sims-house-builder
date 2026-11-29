@@ -2,7 +2,7 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
-## [2.0.0] - 2026-11-28
+## [2.0.0] - 2026-11-29
 
 ### Added
 - 80 yeni eşya, toplam 158: oturma yerleri ve masalar, yataklar ve depolama, mutfak, banyo ve hizmet eşyaları ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))

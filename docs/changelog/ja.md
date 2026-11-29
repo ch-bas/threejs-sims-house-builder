@@ -2,7 +2,7 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
-## [2.0.0] - 2026-11-28
+## [2.0.0] - 2026-11-29
 
 ### Added
 - カタログに 80 アイテムを追加し、全 158 点に。椅子とテーブル、ベッドと収納、キッチン・浴室・家事用品です ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))

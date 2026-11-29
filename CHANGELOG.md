@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-11-28
+## [2.0.0] - 2026-11-29
 
 Two milestones make version 2. **Catalogue II** doubles the catalogue: 80 new items, 158 in all, from single beds and wall-hung kitchen units to barn doors, shuttered windows, a fireplace and a trampoline, and the residents sit, sleep, eat and play on them. **Languages** brings the app to German, Turkish, French, Simplified Chinese and Japanese, with each language's number, date and money formats, shortcuts that fit its keyboards, and What's new and the exported plans in the same language. The live site also counts visits now, anonymously and without cookies, and one switch turns it off. The wiki stays in English.
 
