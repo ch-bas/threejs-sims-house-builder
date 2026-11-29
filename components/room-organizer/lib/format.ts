@@ -1,4 +1,5 @@
 import { CURRENCY_SYMBOL } from './constants';
+import { getLanguage, t, type Lang } from './i18n';
 
 /**
  * The one way the UI writes lengths and ages (#438): a space before the unit,
@@ -6,7 +7,29 @@ import { CURRENCY_SYMBOL } from './constants';
  *
  * Lengths (#725): geometry is always metres; only what is shown follows the
  * viewer's unit, `metric` or `imperial` (feet and inches, as in 8' 2").
+ *
+ * Languages (#1042): numbers follow the shown language (`getLanguage()`, the
+ * translation core's own mirror), German and Turkish as `1.234,5`; English
+ * is written exactly as before. Saved data, DXF, CSV and backups never come
+ * through here.
  */
+
+const DECIMAL_COMMA: ReadonlySet<Lang> = new Set<Lang>(['de', 'tr']);
+
+/** Whether the language writes a decimal comma and groups with a point. */
+export function usesDecimalComma(lang: Lang = getLanguage()): boolean {
+  return DECIMAL_COMMA.has(lang);
+}
+
+/** A number as `toFixed`/`String` wrote it ("-2.50"), in the language's decimal mark. */
+export function localiseDecimal(text: string, lang: Lang = getLanguage()): string {
+  return usesDecimalComma(lang) ? text.replace('.', ',') : text;
+}
+
+/** Digits grouped by threes with `separator`: "25000" → "25.000". */
+function groupDigits(digits: string, separator: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+}
 
 export type LengthUnit = 'metric' | 'imperial';
 
@@ -61,7 +84,7 @@ function formatFeetAndInches(metres: number, wholeFeet: boolean): string {
 export function formatMetres(value: number, decimals?: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return formatFeetAndInches(value, decimals === 0);
   const text = decimals === undefined ? String(Number(value.toFixed(2))) : value.toFixed(decimals);
-  return `${text} m`;
+  return `${localiseDecimal(text)} m`;
 }
 
 /** "8 m × 6 m": a footprint or an item's plan size. */
@@ -83,7 +106,7 @@ export function formatSizeCompact(width: number, depth: number, unit: LengthUnit
 /** "12.5 m²", or "135 sq ft": an area given in square metres. */
 export function formatArea(squareMetres: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return `${formatAmount(areaInUnit(squareMetres, unit))} sq ft`;
-  return `${squareMetres.toFixed(1)} m²`;
+  return `${localiseDecimal(squareMetres.toFixed(1))} m²`;
 }
 
 /** An area given in square metres, as a number in the unit's area: m² or sq ft. */
@@ -103,7 +126,7 @@ export function lengthUnitSymbol(unit: LengthUnit = displayUnit): string {
 
 /** The unit's name in an input's label: "metres" or "feet". */
 export function lengthUnitName(unit: LengthUnit = displayUnit): string {
-  return unit === 'imperial' ? 'feet' : 'metres';
+  return unit === 'imperial' ? t('format.unitNameImperial') : t('format.unitNameMetric');
 }
 
 /**
@@ -125,12 +148,12 @@ export function lengthSliderStep(metricStep: number, unit: LengthUnit = displayU
 }
 
 /**
- * What a length input shows: "2.5" metres, or "8' 2"" in feet and inches,
- * which `parseLength` reads back. Compare the text before committing it: the
+ * What a length input shows: "2.5" metres ("2,5" in German and Turkish), or
+ * "8' 2"" in feet and inches, which `parseLength` reads back. Compare the text before committing it: the
  * inch rounding must not move an untouched value.
  */
 export function lengthInputValue(metres: number, unit: LengthUnit = displayUnit, decimals = 2): string {
-  return unit === 'imperial' ? formatFeetAndInches(metres, false) : String(Number(metres.toFixed(decimals)));
+  return unit === 'imperial' ? formatFeetAndInches(metres, false) : localiseDecimal(String(Number(metres.toFixed(decimals))));
 }
 
 // A number as typed: "3.5", ".5", "6 1/2", "1/2".
@@ -145,6 +168,8 @@ const BARE = new RegExp(String.raw`^${AMOUNT}$`);
 const METRIC_SCALE: Record<string, number> = { cm: 0.01, mm: 0.001 };
 // A comma that groups thousands: a digit before it, exactly three after.
 const THOUSANDS_COMMA = /(?<=\d),(?=\d{3}(?!\d))/g;
+// The same with a point, as German and Turkish group ("1.250,5").
+const THOUSANDS_POINT = /(?<=\d)\.(?=\d{3}(?!\d))/g;
 
 /** "6 1/2" → 6.5, "1/2" → 0.5, "3.5" → 3.5; NaN for a zero denominator. */
 function amount(text: string): number {
@@ -168,11 +193,28 @@ function normaliseMarks(text: string): string {
  * ("1,000 ft", "12,500 cm"); any other single comma is a decimal comma in
  * metres ("3,5 m") and refused in feet, where it would be a guess.
  */
-function normaliseCommas(text: string, unit: LengthUnit): string | null {
+function normaliseCommas(text: string, unit: LengthUnit, lang: Lang): string | null {
   if (!text.includes(',')) return text;
+  if (usesDecimalComma(lang)) return normaliseDecimalComma(text);
   const commas = text.split(',').length - 1;
   if (!text.includes('.') && (text.match(THOUSANDS_COMMA)?.length ?? 0) === commas) return text.replace(THOUSANDS_COMMA, '');
   return unit === 'metric' && commas === 1 ? text.replace(',', '.') : null;
+}
+
+/**
+ * Commas where the language writes a decimal comma (#1042): one comma is the
+ * decimal mark in either unit ("3,5 m", "12,5 ft"), and points before it
+ * may group thousands ("1.250,5 cm"). More than one comma, or a second
+ * decimal point after it, can't be read safely ("12,5 ft." is fine). A point alone stays a decimal point ("2.5").
+ */
+function normaliseDecimalComma(text: string): string | null {
+  const commas = text.split(',').length - 1;
+  const comma = text.indexOf(',');
+  if (commas !== 1 || /\d\./.test(text.slice(comma + 1))) return null;
+  const whole = text.slice(0, comma);
+  const grouped = whole.includes('.') ? whole.replace(THOUSANDS_POINT, '') : whole;
+  if (grouped.includes('.')) return null;
+  return `${grouped}.${text.slice(comma + 1)}`;
 }
 
 /**
@@ -180,10 +222,11 @@ function normaliseCommas(text: string, unit: LengthUnit): string | null {
  * `12' 6"`, `12'-6"`, `12' 6 1/2"`, `6 1/2"`, `12.5 ft`, `12 ft 6 in`,
  * `150"`, `3.5 m`, `350 cm`. A bare number is in the viewer's unit: metres,
  * or feet. A leading minus is kept. Twelve inches or more after feet
- * (`12'13"`) is refused, not carried.
+ * (`12'13"`) is refused, not carried. In German and Turkish a comma is the
+ * decimal mark (#1042): "3,5 m", "1.250,5 cm".
  */
-export function parseLength(text: string, unit: LengthUnit = displayUnit): number | null {
-  let source = normaliseCommas(normaliseMarks(text.trim().toLowerCase()), unit);
+export function parseLength(text: string, unit: LengthUnit = displayUnit, lang: Lang = getLanguage()): number | null {
+  let source = normaliseCommas(normaliseMarks(text.trim().toLowerCase()), unit, lang);
   if (source === null) return null;
   let sign = 1;
   if (source.startsWith('-') || source.startsWith('−')) {
@@ -212,42 +255,87 @@ export function parseLength(text: string, unit: LengthUnit = displayUnit): numbe
 /** Why a typed length was refused, with forms that work in the unit. */
 export function lengthRefusal(text: string, unit: LengthUnit = displayUnit): string {
   const shown = text.trim().slice(0, 24);
-  const examples = unit === 'imperial' ? `12' 6", 12.5 ft or 3.8 m` : '3.8 m, 380 cm or 12\' 6"';
-  return `"${shown}" isn't a length this field can read: try ${examples}.`;
+  return unit === 'imperial' ? t('format.lengthRefusalImperial', { text: shown }) : t('format.lengthRefusalMetric', { text: shown });
 }
 
-/** "14:05" today, "28 Oct, 14:05" on another day, in the viewer's locale and time zone. */
-export function formatClock(at: number, now: number = Date.now()): string {
+// The locale a date is written in: the browser's own in English (as ever),
+// else the shown language's.
+const DATE_LOCALES: Readonly<Record<Lang, string[]>> = { en: [], de: ['de-DE'], tr: ['tr-TR'] };
+
+/**
+ * "14:05" today, "28 Oct, 14:05" on another day, in the viewer's time zone
+ * and locale; in German and Turkish, that language's ("28. Okt., 14:05").
+ */
+export function formatClock(at: number, now: number = Date.now(), lang: Lang = getLanguage()): string {
   const date = new Date(at);
   const time = { hour: '2-digit', minute: '2-digit' } as const;
+  const locales = DATE_LOCALES[lang];
   return date.toDateString() === new Date(now).toDateString()
-    ? date.toLocaleTimeString([], time)
-    : date.toLocaleString([], { day: 'numeric', month: 'short', ...time });
+    ? date.toLocaleTimeString(locales, time)
+    : date.toLocaleString(locales, { day: 'numeric', month: 'short', ...time });
 }
 
-/** "just now", "40 s ago", "3 min ago", "2 h ago", "4 days ago". */
+/**
+ * A date and time, as `Date#toLocaleString()` writes it in English (the
+ * browser's own locale, as ever); in German and Turkish that language's
+ * ("28.10.2026, 14:05:00"). For panels that showed `toLocaleString()`.
+ */
+export function formatDateTime(at: number | Date, lang: Lang = getLanguage()): string {
+  return new Date(at).toLocaleString(DATE_LOCALES[lang]);
+}
+
+/** A date alone, as `Date#toLocaleDateString()`; per language like `formatDateTime`. */
+export function formatDate(at: number | Date, lang: Lang = getLanguage()): string {
+  return new Date(at).toLocaleDateString(DATE_LOCALES[lang]);
+}
+
+/**
+ * A plain number, as `Number#toLocaleString()` writes it in English (the
+ * browser's locale, as ever); "1.234,5" in German and Turkish. Money that
+ * must group the same everywhere goes through `formatAmount`/`formatMoney`.
+ */
+export function formatNumber(value: number, lang: Lang = getLanguage()): string {
+  if (!usesDecimalComma(lang)) return value.toLocaleString();
+  const sign = value < 0 ? '-' : '';
+  const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');
+  return `${sign}${groupDigits(whole, '.')}${fraction ? `,${fraction}` : ''}`;
+}
+
+/**
+ * "just now", "40 s ago", "3 min ago", "2 h ago", "4 days ago"; in the shown
+ * language ("vor 3 Min.", "3 dk önce", #1042).
+ */
 export function formatAge(ms: number, options: { seconds?: boolean } = {}): string {
   const threshold = options.seconds ? 5_000 : 60_000;
-  if (ms < threshold) return 'just now';
-  if (ms < 60_000) return `${Math.floor(ms / 1000)} s ago`;
-  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} min ago`;
-  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)} h ago`;
-  const days = Math.floor(ms / 86_400_000);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  if (ms < threshold) return t('format.justNow');
+  if (ms < 60_000) return t('format.secondsAgo', { count: Math.floor(ms / 1000) });
+  if (ms < 3_600_000) return t('format.minutesAgo', { count: Math.floor(ms / 60_000) });
+  if (ms < 86_400_000) return t('format.hoursAgo', { count: Math.floor(ms / 3_600_000) });
+  return t('format.daysAgo', { count: Math.floor(ms / 86_400_000) });
 }
 
-/** "25,000": a whole amount, grouped the same way whatever the browser's locale (#609). */
-export function formatAmount(value: number): string {
-  return Math.round(value).toLocaleString('en-GB');
+/**
+ * "25,000": a whole amount, grouped the same way whatever the browser's
+ * locale (#609); "25.000" in German and Turkish (#1042).
+ */
+export function formatAmount(value: number, lang: Lang = getLanguage()): string {
+  if (!usesDecimalComma(lang)) return Math.round(value).toLocaleString('en-GB');
+  const whole = Math.round(value);
+  const sign = whole < 0 ? '-' : '';
+  return `${sign}${groupDigits(String(Math.abs(whole)), '.')}`;
 }
 
 /**
  * "$1,200", "−$1,200", or with `signed` "+$960". With `compact`, a million
- * and up shortens to "$1.25M", so a big amount fits a narrow readout.
+ * and up shortens to "$1.25M", so a big amount fits a narrow readout. The
+ * grouping and the million follow the language ("$1.200", "$1,25 Mio.").
  */
 export function formatMoney(amount: number, options: { signed?: boolean; compact?: boolean } = {}): string {
   const sign = amount < 0 ? '−' : options.signed ? '+' : '';
   const size = Math.abs(amount);
-  const text = options.compact && size >= 1_000_000 ? `${Number((size / 1_000_000).toFixed(2))}M` : formatAmount(size);
+  const text =
+    options.compact && size >= 1_000_000
+      ? t('format.millions', { amount: localiseDecimal(String(Number((size / 1_000_000).toFixed(2)))) })
+      : formatAmount(size);
   return `${sign}${CURRENCY_SYMBOL}${text}`;
 }

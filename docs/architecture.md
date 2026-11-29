@@ -131,7 +131,7 @@ components/
     │   ├── groups.ts                    Persistent group selection helpers (#154)
     │   ├── history-floor.ts             Which storey undo/redo lands on: same floor id, or the one other floor the swap changes (#578)
     │   ├── item-cycle.ts                Keyboard selection on the scene: the floor's items in plan order, Tab's next and previous, the status line (#650)
-    │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932)
+    │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
@@ -197,7 +197,15 @@ components/
     │   ├── floor-plan-fit.ts            Floor-plan image placement per fit mode or calibration, the one rectangle the 2D plan, blueprint and 3D floor paint (#191, #726); two-point calibration maths; `planIsDrawing` (drawing vs underlay, #920)
     │   ├── file-io.ts                   JSON / image / PNG / CSV + schedule / GLB I/O
     │   ├── file-drop.ts                 A file dropped on the page: files in the drag, JSON or not, backup or house, why a drop is refused (#934)
-    │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609)
+    │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609); numbers, ages and dates follow the shown language ("1.234,5", "vor 3 Min.", a decimal comma in parseLength; formatDateTime, formatDate and formatNumber for panels that used toLocaleString, #1042)
+    │   ├── language.ts                  The language preference (#1038): stored choice (validated) else the browser's, boot load beside the editor chunk, the picker's choice (held until a share-link tour ends, nothing stored when the dictionary can't load)
+    │   ├── language-boot.ts             The language storage key and the inline <head> script that sets `<html lang>` before the first paint (light, for app/layout.tsx)
+    │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr), index.ts (typed `ns.key` ids); en/, de/, tr/ hold one file per namespace with the same keys
+    │   │   ├── common.ts                Words shared across the interface (one per language folder)
+    │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
+    │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
+    │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
+    │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041)
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589)
     │       ├── plan-geometry.ts         Shared plan-space maths (corners, grid, openings, stairs, coverage, dimensions and pinned dimensions, schedule, bounds)
     │       ├── svg.ts                   Vector SVG plan emitter, one floor or the whole building (pure)
@@ -336,6 +344,7 @@ components/
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)

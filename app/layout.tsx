@@ -1,3 +1,4 @@
+import { LANGUAGE_BOOT_SCRIPT } from '@/components/room-organizer/lib/language-boot';
 import { CHUNK_RECOVERY_SCRIPT } from './chunk-recovery';
 import { fontVariables } from './fonts/fonts';
 import type { Metadata, Viewport } from 'next';
@@ -108,8 +109,11 @@ function NoScriptNotice(): JSX.Element {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={fontVariables}>
+    // The exported page says "en"; the language script sets the visitor's
+    // before the first paint (#1038), hence no hydration warning for it.
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: CHUNK_RECOVERY_SCRIPT }} />
       </head>
       <body>

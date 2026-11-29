@@ -6,8 +6,16 @@
  * the sheet can't drift from the code. Shown platform-aware: ⌘ on a Mac,
  * Ctrl elsewhere (the handlers take either).
  *
+ * Keyboard layouts (#1043): a shortcut named by its letter matches
+ * `event.key` (Ctrl+Z is the key marked Z, also on a German QWERTZ or a
+ * Turkish Q keyboard); a key that matters by its place matches `event.code`
+ * (the walker's WASD, the clock's bracket keys beside P). Labels and key
+ * names follow the shown language, read when they are shown ("Strg" in
+ * German; a Mac keeps ⌘).
+ *
  * Pure: no React, no DOM.
  */
+import { t, type MessageId } from './i18n';
 
 /**
  * `event.key` values the editor's window shortcuts match
@@ -53,6 +61,41 @@ export const GHOST_KEYS = {
   end: EDIT_KEYS.escape.toLowerCase(),
 } as const;
 
+/**
+ * The clock's keys by place (#1043): the two keys right of P, `[` `]` on a
+ * US keyboard, Ü + on a German one, Ğ Ü on a Turkish Q. `[` and `]` by
+ * character work too, however they are typed (AltGr+8 on QWERTZ, ⌥5 on a
+ * German Mac).
+ */
+export const TIME_CODES = { earlier: 'BracketLeft', later: 'BracketRight' } as const;
+
+interface TimeKeyEvent {
+  key: string;
+  code: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey?: boolean;
+  /** AltGr held (Windows reports it as Ctrl+Alt). */
+  altGraph?: boolean;
+}
+
+/**
+ * -1 (earlier), 1 (later) or 0: whether a key press moves the clock. The
+ * bracket characters count with ⌥ or AltGr (that is how some layouts type
+ * them), never with Ctrl or ⌘ alone; the keys by place count bare.
+ */
+export function timeKeyStep(event: TimeKeyEvent): -1 | 0 | 1 {
+  const chord = !event.altGraph && (event.ctrlKey || event.metaKey);
+  if (chord) return 0;
+  if (event.key === EDIT_KEYS.earlier) return -1;
+  if (event.key === EDIT_KEYS.later) return 1;
+  if (event.altKey || event.shiftKey || event.altGraph) return 0;
+  if (event.code === TIME_CODES.earlier) return -1;
+  if (event.code === TIME_CODES.later) return 1;
+  return 0;
+}
+
 /** `event.code` values that walk (hooks/use-walkthrough via lib/walk-input). */
 export const WALK_MOVE_CODES: readonly string[] = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 /** Held while walking: a sprint. */
@@ -70,8 +113,8 @@ export type KeyName = string;
 
 export interface KeyBinding {
   id: string;
-  /** What it does, as the sheet says it. */
-  label: string;
+  /** What it does, as the sheet says it, in the shown language (read when shown). */
+  readonly label: string;
   /** Alternatives, each a chord: `[['Mod', 'Y'], ['Mod', 'Shift', 'Z']]`. */
   keys: ReadonlyArray<readonly KeyName[]>;
   /** Only where a Mac's keys differ beyond ⌘ for Ctrl. */
@@ -79,47 +122,65 @@ export interface KeyBinding {
   context: KeyContext;
 }
 
-export const KEYMAP: readonly KeyBinding[] = [
-  { id: 'undo', label: 'Undo', keys: [['Mod', 'Z']], context: 'edit' },
-  { id: 'redo', label: 'Redo', keys: [['Mod', 'Shift', 'Z'], ['Mod', 'Y']], context: 'edit' },
-  { id: 'delete', label: 'Delete item or wall', keys: [['Delete'], ['Backspace']], context: 'edit' },
-  { id: 'duplicate', label: 'Duplicate', keys: [['Mod', 'D']], context: 'edit' },
-  { id: 'copy', label: 'Copy', keys: [['Mod', 'C']], context: 'edit' },
-  { id: 'paste', label: 'Paste', keys: [['Mod', 'V']], context: 'edit' },
-  { id: 'rotate', label: 'Rotate (Shift: 15°)', keys: [['R'], ['Shift', 'R']], context: 'edit' },
-  { id: 'nudge', label: 'Nudge', keys: [['Arrows'], ['Shift', 'Arrows']], context: 'edit' },
-  { id: 'lock', label: 'Lock / unlock', keys: [['U']], context: 'edit' },
-  { id: 'focus', label: 'Focus on item', keys: [['F']], context: 'edit' },
-  { id: 'step', label: 'Next / previous item (scene focused)', keys: [['Tab'], ['Shift', 'Tab']], context: 'edit' },
-  { id: 'open', label: "Open the item's editor (scene focused)", keys: [['Enter']], context: 'edit' },
-  { id: 'multi', label: 'Multi-select', keys: [['Mod', 'click']], context: 'edit' },
-  { id: 'escape', label: 'Close the top menu, cancel, then deselect', keys: [['Escape']], context: 'edit' },
-  { id: 'single', label: 'Select one item of a group', keys: [['Alt', 'click']], context: 'edit' },
-  { id: 'place-keys', label: 'Confirm a keyboard placement', keys: [['Enter']], context: 'edit' },
-  { id: 'place-ghost', label: 'Put down the item on the pointer', keys: [['Enter'], ['Space']], context: 'edit' },
-  { id: 'place-more', label: 'Put it down and keep placing', keys: [['Shift', 'Enter'], ['Shift', 'Space']], context: 'edit' },
-  { id: 'ghost-turn', label: 'Turn the item on the pointer (Shift: the other way)', keys: [['R'], ['Shift', 'R']], context: 'edit' },
-  { id: 'photo-leave', label: 'Leave photo mode', keys: [['Escape']], context: 'edit' },
-  { id: 'plan', label: '2D plan / 3D view', keys: [['2']], context: 'edit' },
-  { id: 'measurements', label: 'Dimension labels', keys: [['M']], context: 'edit' },
-  { id: 'snap', label: 'Snap to grid', keys: [['G']], context: 'edit' },
-  { id: 'signals', label: 'Signals / coverage', keys: [['W']], context: 'edit' },
-  { id: 'time', label: 'Time of day', keys: [['['], [']']], context: 'edit' },
-  { id: 'floor', label: 'Switch floor', keys: [['PageUp'], ['PageDown']], context: 'edit' },
-  { id: 'panels', label: 'Show / hide panels', keys: [['P']], context: 'edit' },
-  { id: 'shortcuts', label: 'Show / hide these shortcuts', keys: [['?']], context: 'edit' },
-  { id: 'wall-free', label: 'Draw free of the angle steps and grid', keys: [['Shift']], context: 'plan' },
-  { id: 'wall-length', label: 'Type a wall length', keys: [['0–9']], context: 'plan' },
-  { id: 'walk', label: 'Walk', keys: [['WASD'], ['Arrows']], context: 'walk' },
-  { id: 'sprint', label: 'Sprint', keys: [['Shift']], context: 'walk' },
-  { id: 'sit', label: 'Sit down / stand up', keys: [['E']], context: 'walk' },
-  { id: 'leave-walk', label: 'Free the mouse, again to leave', keys: [['Escape']], context: 'walk' },
+interface KeyRow extends Omit<KeyBinding, 'label'> {
+  label: MessageId;
+}
+
+const ROWS: readonly KeyRow[] = [
+  { id: 'undo', label: 'keys.undo', keys: [['Mod', 'Z']], context: 'edit' },
+  { id: 'redo', label: 'keys.redo', keys: [['Mod', 'Shift', 'Z'], ['Mod', 'Y']], context: 'edit' },
+  { id: 'delete', label: 'keys.delete', keys: [['Delete'], ['Backspace']], context: 'edit' },
+  { id: 'duplicate', label: 'keys.duplicate', keys: [['Mod', 'D']], context: 'edit' },
+  { id: 'copy', label: 'keys.copy', keys: [['Mod', 'C']], context: 'edit' },
+  { id: 'paste', label: 'keys.paste', keys: [['Mod', 'V']], context: 'edit' },
+  { id: 'rotate', label: 'keys.rotate', keys: [['R'], ['Shift', 'R']], context: 'edit' },
+  { id: 'nudge', label: 'keys.nudge', keys: [['Arrows'], ['Shift', 'Arrows']], context: 'edit' },
+  { id: 'lock', label: 'keys.lock', keys: [['U']], context: 'edit' },
+  { id: 'focus', label: 'keys.focus', keys: [['F']], context: 'edit' },
+  { id: 'step', label: 'keys.step', keys: [['Tab'], ['Shift', 'Tab']], context: 'edit' },
+  { id: 'open', label: 'keys.open', keys: [['Enter']], context: 'edit' },
+  { id: 'multi', label: 'keys.multi', keys: [['Mod', 'click']], context: 'edit' },
+  { id: 'escape', label: 'keys.escape', keys: [['Escape']], context: 'edit' },
+  { id: 'single', label: 'keys.single', keys: [['Alt', 'click']], context: 'edit' },
+  { id: 'place-keys', label: 'keys.placeKeys', keys: [['Enter']], context: 'edit' },
+  { id: 'place-ghost', label: 'keys.placeGhost', keys: [['Enter'], ['Space']], context: 'edit' },
+  { id: 'place-more', label: 'keys.placeMore', keys: [['Shift', 'Enter'], ['Shift', 'Space']], context: 'edit' },
+  { id: 'ghost-turn', label: 'keys.ghostTurn', keys: [['R'], ['Shift', 'R']], context: 'edit' },
+  { id: 'photo-leave', label: 'keys.photoLeave', keys: [['Escape']], context: 'edit' },
+  { id: 'plan', label: 'keys.plan', keys: [['2']], context: 'edit' },
+  { id: 'measurements', label: 'keys.measurements', keys: [['M']], context: 'edit' },
+  { id: 'snap', label: 'keys.snap', keys: [['G']], context: 'edit' },
+  { id: 'signals', label: 'keys.signals', keys: [['W']], context: 'edit' },
+  { id: 'time', label: 'keys.time', keys: [['['], [']']], context: 'edit' },
+  { id: 'floor', label: 'keys.floor', keys: [['PageUp'], ['PageDown']], context: 'edit' },
+  { id: 'panels', label: 'keys.panels', keys: [['P']], context: 'edit' },
+  { id: 'shortcuts', label: 'keys.shortcuts', keys: [['?']], context: 'edit' },
+  { id: 'wall-free', label: 'keys.wallFree', keys: [['Shift']], context: 'plan' },
+  { id: 'wall-length', label: 'keys.wallLength', keys: [['0–9']], context: 'plan' },
+  { id: 'walk', label: 'keys.walk', keys: [['WASD'], ['Arrows']], context: 'walk' },
+  { id: 'sprint', label: 'keys.sprint', keys: [['Shift']], context: 'walk' },
+  { id: 'sit', label: 'keys.sit', keys: [['E']], context: 'walk' },
+  { id: 'leave-walk', label: 'keys.leaveWalk', keys: [['Escape']], context: 'walk' },
 ];
 
+/** A row with its label's message id; `KEYMAP` reads the label when shown. */
+function binding({ label, ...row }: KeyRow): KeyBinding {
+  return Object.defineProperty({ ...row }, 'label', { enumerable: true, get: () => t(label) }) as KeyBinding;
+}
+
+export const KEYMAP: readonly KeyBinding[] = ROWS.map(binding);
+
+/** Each context's heading, in the shown language (read when shown). */
 export const KEY_CONTEXT_TITLES: Readonly<Record<KeyContext, string>> = {
-  edit: 'Editing',
-  plan: 'Drawing walls',
-  walk: 'Walking through',
+  get edit() {
+    return t('keys.contextEdit');
+  },
+  get plan() {
+    return t('keys.contextPlan');
+  },
+  get walk() {
+    return t('keys.contextWalk');
+  },
 };
 
 /** Whether the platform names Apple's keys (⌘, ⇧). */
@@ -128,24 +189,36 @@ export function isApplePlatform(platform: string | undefined, userAgent = ''): b
   return /Mac|iPhone|iPad|iPod/i.test(name) || (name === '' && /Macintosh|iPhone|iPad/i.test(userAgent));
 }
 
-const KEY_LABELS: Readonly<Record<string, { mac: string; other: string }>> = {
-  Mod: { mac: '⌘', other: 'Ctrl' },
-  Shift: { mac: '⇧', other: 'Shift' },
+/**
+ * A key's shown name: a symbol on a Mac where Apple prints one, else the
+ * name in the shown language (a message id), else as written.
+ */
+const KEY_LABELS: Readonly<Record<string, { mac: string | MessageId; other: string | MessageId }>> = {
+  Mod: { mac: '⌘', other: 'keys.nameCtrl' },
+  Shift: { mac: '⇧', other: 'keys.nameShift' },
   Alt: { mac: '⌥', other: 'Alt' },
-  Delete: { mac: 'Del', other: 'Del' },
-  Backspace: { mac: '⌫', other: 'Backspace' },
+  Delete: { mac: 'keys.nameDelete', other: 'keys.nameDelete' },
+  Backspace: { mac: '⌫', other: 'keys.nameBackspace' },
   Escape: { mac: 'Esc', other: 'Esc' },
-  PageUp: { mac: 'PgUp', other: 'PgUp' },
-  PageDown: { mac: 'PgDn', other: 'PgDn' },
-  Enter: { mac: 'Return', other: 'Enter' },
-  Arrows: { mac: 'Arrows', other: 'Arrows' },
+  PageUp: { mac: 'keys.namePageUp', other: 'keys.namePageUp' },
+  PageDown: { mac: 'keys.namePageDown', other: 'keys.namePageDown' },
+  Enter: { mac: 'Return', other: 'keys.nameEnter' },
+  Arrows: { mac: 'keys.nameArrows', other: 'keys.nameArrows' },
+  Space: { mac: 'keys.nameSpace', other: 'keys.nameSpace' },
+  click: { mac: 'keys.nameClick', other: 'keys.nameClick' },
 };
+
+function isMessageId(text: string): text is MessageId {
+  return text.startsWith('keys.name');
+}
 
 const MODIFIERS: ReadonlySet<string> = new Set(['Mod', 'Shift', 'Alt']);
 
 function keyLabel(key: KeyName, mac: boolean): string {
   const label = Object.hasOwn(KEY_LABELS, key) ? KEY_LABELS[key] : undefined;
-  return label ? (mac ? label.mac : label.other) : key;
+  if (!label) return key;
+  const name = mac ? label.mac : label.other;
+  return isMessageId(name) ? t(name) : name;
 }
 
 /** Apple writes modifiers in this order: ⌥ ⇧ ⌘ (⌃ first, unused here). */

@@ -1,0 +1,100 @@
+/**
+ * The language preference (#1038): per browser, never in the house. A first
+ * visit takes the browser's language (`navigator.languages`); a choice in
+ * View options is remembered under its own key, read back validated.
+ *
+ * A share-link tour (lib/tour-session) writes nothing to the visitor's
+ * storage: a choice made in it shows at once and is written when the tour
+ * ends (a kept copy, or back to the visitor's own house).
+ *
+ * A failed dictionary load (offline before the chunk was cached) keeps the
+ * language on screen and remembers nothing.
+ */
+import { asLang, getLanguage, pickLanguage, setLanguage, type Lang } from './i18n';
+import { LANGUAGE_KEY } from './language-boot';
+import { safeGetItem, safeSetItem } from './safe-storage';
+import { isTourSession, subscribeTourPhase } from './tour-session';
+
+export { LANGUAGE_KEY } from './language-boot';
+
+/** The language chosen on this browser, or null (never chosen, or unreadable). */
+export function storedLanguage(storage?: Storage): Lang | null {
+  return asLang(safeGetItem(LANGUAGE_KEY, storage));
+}
+
+/** The browser's language tags, most preferred first. */
+export function browserLanguages(): readonly string[] {
+  if (typeof navigator === 'undefined') return [];
+  if (navigator.languages && navigator.languages.length > 0) return navigator.languages;
+  return navigator.language ? [navigator.language] : [];
+}
+
+/** The language to open in: the one chosen here, else the browser's best. */
+export function initialLanguage(languages: readonly string[] = browserLanguages(), storage?: Storage): Lang {
+  return storedLanguage(storage) ?? pickLanguage(languages);
+}
+
+/** The shown language on the page itself, for screen readers and hyphenation. */
+function markDocument(): void {
+  if (typeof document !== 'undefined') document.documentElement.lang = getLanguage();
+}
+
+/** Give up waiting for a slow dictionary after this; it still applies when it lands. */
+const BOOT_WAIT_MS = 3000;
+
+/**
+ * Boot (app/page.tsx, beside the editor chunk): load the opening language,
+ * resolving when it shows, or after `BOOT_WAIT_MS` so a stalled download
+ * never holds the editor back. Never rejects.
+ */
+export function startLanguage(languages?: readonly string[], storage?: Storage): Promise<void> {
+  const lang = initialLanguage(languages, storage);
+  if (lang === 'en') {
+    markDocument();
+    return Promise.resolve();
+  }
+  const loaded = setLanguage(lang).then(
+    () => markDocument(),
+    () => markDocument()
+  );
+  return Promise.race([loaded, new Promise<void>((resolve) => setTimeout(resolve, BOOT_WAIT_MS))]);
+}
+
+let pending: { lang: Lang; storage: Storage | undefined } | null = null;
+let stopWatchingTour: (() => void) | null = null;
+
+/** Write the choice made during a tour once the tour is over. */
+function writeWhenTourEnds(lang: Lang, storage: Storage | undefined): void {
+  pending = { lang, storage };
+  if (stopWatchingTour) return;
+  stopWatchingTour = subscribeTourPhase(() => {
+    if (isTourSession() || !pending) return;
+    safeSetItem(LANGUAGE_KEY, pending.lang, pending.storage);
+    pending = null;
+    stopWatchingTour?.();
+    stopWatchingTour = null;
+  });
+}
+
+/**
+ * The picker's choice: shows the language and remembers it (after the tour,
+ * in a tour). False when its dictionary couldn't load: the shown language
+ * stays and nothing is stored.
+ */
+export async function chooseLanguage(lang: Lang, storage?: Storage): Promise<boolean> {
+  if (!(await setLanguage(lang))) {
+    markDocument();
+    return false;
+  }
+  markDocument();
+  if (isTourSession()) writeWhenTourEnds(lang, storage);
+  else safeSetItem(LANGUAGE_KEY, lang, storage);
+  return true;
+}
+
+/** Tests only: forget a choice waiting for a tour to end. */
+export function resetLanguageChoiceForTests(): void {
+  pending = null;
+  stopWatchingTour?.();
+  stopWatchingTour = null;
+}

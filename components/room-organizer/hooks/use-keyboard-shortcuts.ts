@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { EDIT_KEYS as K } from '../lib/keymap';
+import { EDIT_KEYS as K, timeKeyStep } from '../lib/keymap';
 import { isPhotoMode } from '../lib/photo-mode';
 import { isTypingTarget } from '../lib/walk-input';
 import type { FurnitureItem } from '../lib/types';
@@ -177,16 +177,18 @@ export function useKeyboardShortcuts({
       // French / Nordic layouts) unreachable. Skip the guard when AltGraph is
       // actually engaged — real Ctrl/Cmd chords never set the AltGraph state.
       const altGraph = event.getModifierState('AltGraph');
-      if (!altGraph && (ctrlOrCmd || event.altKey)) return;
 
       // The clock and the floor only change what you look at, so they work
       // while walking too: day to night with `[`/`]` (#463c), another storey
-      // with PageUp/PageDown, landing at its stairs (#446).
-      if (event.key === K.earlier || event.key === K.later) {
+      // with PageUp/PageDown, landing at its stairs (#446). The clock's keys
+      // also by place, and `[` typed with ⌥ on a German Mac (#1043).
+      const timeStep = timeKeyStep({ key: event.key, code: event.code, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, shiftKey: event.shiftKey, altGraph });
+      if (timeStep !== 0) {
         event.preventDefault();
-        handlers.advanceTime(event.key === K.later ? 1 : -1);
+        handlers.advanceTime(timeStep);
         return;
       }
+      if (!altGraph && (ctrlOrCmd || event.altKey)) return;
       if (event.key === K.floorUp || event.key === K.floorDown) {
         event.preventDefault();
         // One storey per press: a held key would rebuild the scene thirty

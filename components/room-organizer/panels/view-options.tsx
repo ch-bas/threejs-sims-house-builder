@@ -5,10 +5,14 @@ import { useEditorViewActions, useLengthUnit, useViewSettings } from '../context
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { reopenFirstSteps } from '../hooks/use-first-steps';
+import { useRefusal } from '../hooks/use-refusal';
+import { useLanguage, useT } from '../hooks/use-t';
 import { closeWhatsNew, openWhatsNew } from '../hooks/use-whats-new';
 import { APP_VERSION } from '../lib/app-version';
 import { LENGTH_UNITS, type LengthUnit } from '../lib/format';
+import { LANG_NAMES, LANGS, type Lang, type MessageId } from '../lib/i18n';
 import { withShortcut } from '../lib/keymap';
+import { chooseLanguage } from '../lib/language';
 import { enterPhotoMode } from '../lib/photo-mode';
 import { QUALITY_CHOICES, saveQualityChoice, type QualityChoice } from '../lib/render-quality';
 import { openShortcutsOverlay } from '../lib/shortcut-overlay';
@@ -18,29 +22,32 @@ import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 /** Between the menu and its button, and its least distance from the window's top. */
 const MENU_GAP = 8;
 
+/** Message ids, read at render in the shown language (#1038). */
 interface ViewOption {
   key: ViewOptionKey;
-  label: string;
-  hint: string;
+  label: MessageId;
+  hint: MessageId;
   icon: PlotcraftIconName;
 }
 
-const GROUPS: ReadonlyArray<{ title: string; options: readonly ViewOption[] }> = [
+const GROUPS: ReadonlyArray<{ id: string; title: MessageId; options: readonly ViewOption[] }> = [
   {
-    title: 'View',
+    id: 'view',
+    title: 'settings.groupView',
     options: [
-      { key: 'measurementMode', label: 'Distance tool', hint: 'Click two points, in 3D or on the plan', icon: 'ruler' },
-      { key: 'showItemLabels', label: 'Item labels', hint: 'Names above items in 3D', icon: 'tag' },
-      { key: 'showHeatmap', label: 'Cost heatmap', hint: 'Tints the 2D plan by price', icon: 'coin' },
-      { key: 'showFloorBelow', label: 'Floor below', hint: 'Faint guide upstairs in 2D', icon: 'stairs' },
-      { key: 'showOutdoor', label: 'Outdoor scenery', hint: 'Garden, trees and street', icon: 'tree' },
+      { key: 'measurementMode', label: 'settings.measurementLabel', hint: 'settings.measurementHint', icon: 'ruler' },
+      { key: 'showItemLabels', label: 'settings.itemLabelsLabel', hint: 'settings.itemLabelsHint', icon: 'tag' },
+      { key: 'showHeatmap', label: 'settings.heatmapLabel', hint: 'settings.heatmapHint', icon: 'coin' },
+      { key: 'showFloorBelow', label: 'settings.floorBelowLabel', hint: 'settings.floorBelowHint', icon: 'stairs' },
+      { key: 'showOutdoor', label: 'settings.outdoorLabel', hint: 'settings.outdoorHint', icon: 'tree' },
     ],
   },
   {
-    title: 'Snapping',
+    id: 'snapping',
+    title: 'settings.groupSnapping',
     options: [
-      { key: 'snapToWall', label: 'Snap to walls', hint: 'Pull dragged items flush', icon: 'wall' },
-      { key: 'snapToItems', label: 'Snap to items', hint: 'Line up with neighbours', icon: 'magnet' },
+      { key: 'snapToWall', label: 'settings.snapWallLabel', hint: 'settings.snapWallHint', icon: 'wall' },
+      { key: 'snapToItems', label: 'settings.snapItemsLabel', hint: 'settings.snapItemsHint', icon: 'magnet' },
     ],
   },
 ];
@@ -65,6 +72,7 @@ export interface ViewOptionsMenuProps {
  * canvas, so the first distance point can be the click that dismisses it.
  */
 export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOptionsMenuProps): JSX.Element {
+  const t = useT();
   const view = useViewSettings(...VIEW_OPTION_KEYS, 'renderQuality', 'view2D');
   const lengthUnit = useLengthUnit();
   const { setView, setLengthUnit } = useEditorViewActions();
@@ -116,7 +124,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
       ref={menuRef}
       id={id}
       role="group"
-      aria-label="View options"
+      aria-label={t('settings.viewOptions')}
       className="pc-glass pc-glass--dark pc-view-menu"
       style={{
         position: 'absolute',
@@ -133,13 +141,13 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
       }}
     >
       {GROUPS.map((group, index) => (
-        <div key={group.title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div key={group.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {index === 0 ? (
             // Photo mode (#626) and the length unit (#725) share the first
             // heading's row, so the menu keeps its height.
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
-                {group.title}
+                {t(group.title)}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <UnitPicker unit={lengthUnit} onChoose={setLengthUnit} />
@@ -147,20 +155,25 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
                   type="button"
                   className="pc-tile pc-photo-entry"
                   disabled={view.view2D}
-                  title={view.view2D ? 'Photo mode — switch back to 3D view' : 'Photo mode: hide the HUD and save a picture'}
+                  title={view.view2D ? t('settings.photoModeOff') : t('settings.photoModeTitle')}
                   onClick={() => {
                     const opener = anchorRef.current;
                     onClose();
                     enterPhotoMode(opener);
                   }}
                 >
-                  Photo mode
+                  {t('settings.photoMode')}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
-              {group.title}
+            // The language (#1038) shares the second heading's row, so the
+            // menu keeps its height.
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+                {t(group.title)}
+              </div>
+              <LanguagePicker />
             </div>
           )}
           <div className="pc-glass--inset" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -216,41 +229,89 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
  * 900 px window); a touch screen gives the buttons a 44 px row of their own.
  */
 function HelpEntries({ onShow, onShortcuts }: { onShow(card: 'gettingStarted' | 'whatsNew'): void; onShortcuts(): void }): JSX.Element {
+  const t = useT();
   const mac = useAppleKeys();
   return (
-    <div role="group" aria-label="Help" className="pc-help-entries" style={{ gap: 6, whiteSpace: 'nowrap' }}>
+    <div role="group" aria-label={t('settings.help')} className="pc-help-entries" style={{ gap: 6, whiteSpace: 'nowrap' }}>
       <button
         type="button"
         className="pc-tile pc-photo-entry"
         // "Tips" keeps the three on one line; the name says it whole.
-        aria-label="Getting started tips"
-        title="Show the Getting started card and its tips again"
+        aria-label={t('settings.tipsName')}
+        title={t('settings.tipsTitle')}
         onClick={() => onShow('gettingStarted')}
       >
-        Tips
+        {t('settings.tips')}
       </button>
       <button
         type="button"
         className="pc-tile pc-photo-entry"
         // "New" fits the row; the name says it whole.
-        aria-label="What’s new"
-        title={`What’s new in this version (${APP_VERSION})`}
+        aria-label={t('settings.whatsNewName')}
+        title={t('settings.whatsNewTitle', { version: APP_VERSION })}
         onClick={() => onShow('whatsNew')}
       >
-        New
+        {t('settings.whatsNew')}
       </button>
       {/* #932: the shortcut overlay, also on `?`; not on a phone (.pc-help-keys) */}
-      <button type="button" className="pc-tile pc-photo-entry pc-help-keys" title={withShortcut('Show the keyboard shortcuts', 'shortcuts', mac)} onClick={onShortcuts}>
-        Keys
+      <button type="button" className="pc-tile pc-photo-entry pc-help-keys" title={withShortcut(t('settings.keysTitle'), 'shortcuts', mac)} onClick={onShortcuts}>
+        {t('settings.keys')}
       </button>
     </div>
   );
 }
 
-const UNIT_NAMES: Record<LengthUnit, { short: string; name: string }> = {
-  metric: { short: 'm', name: 'Metres' },
-  imperial: { short: 'ft', name: 'Feet and inches' },
+const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: MessageId }> = {
+  metric: { short: 'm', name: 'settings.unitMetric', title: 'settings.unitMetricTitle' },
+  imperial: { short: 'ft', name: 'settings.unitImperial', title: 'settings.unitImperialTitle' },
 };
+
+/** "EN", "DE", "TR": the picker's short names; each says its full name in its own language. */
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR' };
+
+/**
+ * The language (#1038), remembered on this browser, never in the house; a
+ * share-link tour shows it at once and remembers it after (lib/language).
+ * Three small radios in the Snapping heading's row, each named in its own
+ * language: one tab stop, the arrows move and choose (hooks/roving-keys).
+ * A dictionary that can't load (offline) leaves the language as it was.
+ */
+function LanguagePicker(): JSX.Element {
+  const t = useT();
+  const shown = useLanguage();
+  const refuse = useRefusal();
+  const choose = (lang: Lang) => {
+    if (lang === shown) return;
+    void chooseLanguage(lang).then((ok) => {
+      if (!ok) refuse(t('settings.languageUnavailable', { name: LANG_NAMES[lang] }));
+    });
+  };
+  return (
+    <div role="radiogroup" aria-label={t('settings.language')} style={{ display: 'flex', gap: 6 }}>
+      {LANGS.map((option) => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          lang={option}
+          aria-checked={option === shown}
+          aria-label={LANG_NAMES[option]}
+          title={t('settings.languageTitle', { name: LANG_NAMES[option] })}
+          tabIndex={option === shown ? 0 : -1}
+          onClick={() => choose(option)}
+          onKeyDown={(event) => onRovingKeyDown(event, (index) => {
+            const next = LANGS[index];
+            if (next) choose(next);
+          })}
+          className={`pc-tile pc-photo-entry${option === shown ? ' pc-tile--active' : ''}`}
+          style={{ minWidth: 36 }}
+        >
+          {LANG_SHORT[option]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Lengths in metres or in feet and inches (#725), remembered on this
@@ -258,16 +319,17 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: string }> = {
  * one tab stop, the arrows move and choose (hooks/roving-keys).
  */
 function UnitPicker({ unit, onChoose }: { unit: LengthUnit; onChoose(next: LengthUnit): void }): JSX.Element {
+  const t = useT();
   return (
-    <div role="radiogroup" aria-label="Length units" style={{ display: 'flex', gap: 6 }}>
+    <div role="radiogroup" aria-label={t('settings.lengthUnits')} style={{ display: 'flex', gap: 6 }}>
       {LENGTH_UNITS.map((option) => (
         <button
           key={option}
           type="button"
           role="radio"
           aria-checked={option === unit}
-          aria-label={UNIT_NAMES[option].name}
-          title={`Lengths in ${UNIT_NAMES[option].name.toLowerCase()}`}
+          aria-label={t(UNIT_NAMES[option].name)}
+          title={t(UNIT_NAMES[option].title)}
           tabIndex={option === unit ? 0 : -1}
           onClick={() => onChoose(option)}
           onKeyDown={(event) => onRovingKeyDown(event, (index) => {
@@ -284,22 +346,28 @@ function UnitPicker({ unit, onChoose }: { unit: LengthUnit; onChoose(next: Lengt
   );
 }
 
-const QUALITY_LABELS: Record<QualityChoice, string> = { auto: 'Auto', low: 'Low', medium: 'Medium', high: 'High' };
+const QUALITY_LABELS: Record<QualityChoice, MessageId> = {
+  auto: 'settings.qualityAuto',
+  low: 'settings.qualityLow',
+  medium: 'settings.qualityMedium',
+  high: 'settings.qualityHigh',
+};
 
 /**
  * Render quality (#760). Radios rather than a switch: one of four, remembered
  * on this device. One tab stop; the arrows move and choose (hooks/roving-keys).
  */
 function QualityPicker({ choice, onChoose, aside }: { choice: QualityChoice; onChoose(next: QualityChoice): void; aside?: ReactNode }): JSX.Element {
+  const t = useT();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
-          Quality
+          {t('settings.quality')}
         </div>
         {aside}
       </div>
-      <div role="radiogroup" aria-label="Render quality" className="pc-glass--inset" style={{ display: 'flex', gap: 3 }}>
+      <div role="radiogroup" aria-label={t('settings.renderQuality')} className="pc-glass--inset" style={{ display: 'flex', gap: 3 }}>
         {QUALITY_CHOICES.map((option) => (
           <button
             key={option}
@@ -315,7 +383,7 @@ function QualityPicker({ choice, onChoose, aside }: { choice: QualityChoice; onC
             className={`pc-tile${option === choice ? ' pc-tile--active' : ''}`}
             style={{ flex: 1, padding: '6px 2px', borderRadius: 8, cursor: 'pointer', fontSize: 11 }}
           >
-            {QUALITY_LABELS[option]}
+            {t(QUALITY_LABELS[option])}
           </button>
         ))}
       </div>
@@ -332,13 +400,14 @@ function ViewSwitch({
   on: boolean;
   onToggle(): void;
 }): JSX.Element {
+  const t = useT();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={onToggle}
-      title={option.hint}
+      title={t(option.hint)}
       className={`pc-tile${on ? ' pc-tile--active' : ''}`}
       style={{
         display: 'flex',
@@ -361,10 +430,10 @@ function ViewSwitch({
             fontSize: 12,
           }}
         >
-          {option.label}
+          {t(option.label)}
         </span>
         <span className="pc-blurb" style={{ display: 'block', fontSize: 10, lineHeight: 1.3 }}>
-          {option.hint}
+          {t(option.hint)}
         </span>
       </span>
       <span
@@ -399,13 +468,14 @@ export function PlanViewToggle(): JSX.Element {
   const { view2D } = useViewSettings('view2D');
   const { toggle } = useEditorViewActions();
   const mac = useAppleKeys();
+  const t = useT();
   return (
     <button
       type="button"
       aria-pressed={view2D}
-      aria-label="2D plan"
+      aria-label={t('settings.planName')}
       aria-keyshortcuts="2"
-      title={withShortcut(view2D ? 'Back to the 3D view' : 'Show the 2D plan', 'plan', mac)}
+      title={withShortcut(view2D ? t('settings.planBack') : t('settings.planShow'), 'plan', mac)}
       onClick={() => toggle('view2D')}
       className={`pc-tile pc-view-switch${view2D ? ' pc-tile--active' : ''}`}
     >

@@ -1,0 +1,122 @@
+/**
+ * Translation core (#1038). English ships with the app; German and Turkish
+ * load on demand. Messages live per namespace in `en/<ns>.ts`, with a
+ * `de/<ns>.ts` and `tr/<ns>.ts` beside each that must carry the same keys
+ * (the type `Translation` and the missing-key test hold them to it).
+ *
+ * A message is either a string with `{name}` parameters, or a function of
+ * its parameters when the grammar needs more than a slot (German cases,
+ * Turkish suffixes, plurals through `plural`). Never glue a message from
+ * pieces at the call site: give the whole sentence one key.
+ *
+ * No React here: `t` reads the current language, so non-React code (notices,
+ * refusals, labels) translates at the moment it builds its text; React
+ * components re-render on a change through `hooks/use-t.ts`.
+ */
+
+export type Lang = 'en' | 'de' | 'tr';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr'];
+/** The language's own name, for the picker. */
+export const LANG_NAMES: Readonly<Record<Lang, string>> = { en: 'English', de: 'Deutsch', tr: 'Türkçe' };
+
+export type MessageParams = Readonly<Record<string, string | number>>;
+export type Message = string | ((params: MessageParams) => string);
+export type Namespace = Readonly<Record<string, Message>>;
+
+/** A translation of an English namespace: the same keys, any message form. */
+export type Translation<T extends Namespace> = { readonly [K in keyof T]: Message };
+
+type Catalogue = Readonly<Record<string, Namespace>>;
+
+let current: Lang = 'en';
+const dictionaries: Partial<Record<Lang, Catalogue>> = {};
+const listeners = new Set<() => void>();
+
+/** Register a language's namespaces (`en` at import, `de`/`tr` when loaded). */
+export function registerLanguage(lang: Lang, catalogue: Catalogue): void {
+  dictionaries[lang] = catalogue;
+  if (lang === current) emit();
+}
+
+export function getLanguage(): Lang {
+  return current;
+}
+
+/** Whether `value` is a supported language code. */
+export function asLang(value: unknown): Lang | null {
+  return typeof value === 'string' && (LANGS as readonly string[]).includes(value) ? (value as Lang) : null;
+}
+
+/** The best supported language for a list of browser language tags ("de-AT" → de). */
+export function pickLanguage(tags: readonly string[] | undefined): Lang {
+  for (const tag of tags ?? []) {
+    const lang = asLang(tag.toLowerCase().split('-')[0]);
+    if (lang) return lang;
+  }
+  return 'en';
+}
+
+const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Catalogue }>>> = {
+  de: () => import('./de'),
+  tr: () => import('./tr'),
+};
+
+/**
+ * Switch the language. English is always loaded; another language loads its
+ * dictionary first and keeps English on screen until it arrives. A failed
+ * load (offline before it was cached) stays on the language shown.
+ */
+export async function setLanguage(lang: Lang): Promise<boolean> {
+  if (lang !== 'en' && !dictionaries[lang]) {
+    try {
+      registerLanguage(lang, (await loaders[lang]()).default);
+    } catch {
+      return false;
+    }
+  }
+  if (current !== lang) {
+    current = lang;
+    if (typeof document !== 'undefined') document.documentElement.lang = lang;
+    emit();
+  }
+  return true;
+}
+
+export function subscribeLanguage(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+function lookup(lang: Lang, ns: string, key: string): Message | undefined {
+  const space = dictionaries[lang]?.[ns];
+  return space && Object.hasOwn(space, key) ? space[key] : undefined;
+}
+
+/** Fill `{name}` slots; a missing parameter stays visible as `{name}`. */
+export function fill(text: string, params: MessageParams | undefined): string {
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, (slot, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : slot));
+}
+
+/**
+ * The message `ns.key` in the current language, falling back to English,
+ * then to the key itself (a missing key shows, and the test catches it).
+ */
+export function translate(id: string, params?: MessageParams): string {
+  const dot = id.indexOf('.');
+  const ns = id.slice(0, dot);
+  const key = id.slice(dot + 1);
+  const message = lookup(current, ns, key) ?? lookup('en', ns, key);
+  if (message === undefined) return id;
+  return typeof message === 'function' ? message(params ?? {}) : fill(message, params);
+}
+
+/** The plural form for `count` in the current language: `one`, `other`, … (Intl.PluralRules). */
+export function plural(count: number, forms: { one?: string; other: string }, lang: Lang = current): string {
+  const rule = new Intl.PluralRules(lang).select(count);
+  return fill(rule === 'one' && forms.one !== undefined ? forms.one : forms.other, { count });
+}

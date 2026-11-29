@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRef } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { EditorViewProvider } from '../contexts/editor-view-context';
+import { createEditorViewStore } from '../hooks/editor-view-store';
+import { makeViewSettings } from '../lib/__testfixtures__/fixtures';
+import { setLanguage } from '../lib/i18n';
+import { LANGUAGE_KEY } from '../lib/language';
+import { ViewOptionsMenu } from './view-options';
+
+// The language picker in View options (#1038).
+
+function setup() {
+  const store = createEditorViewStore(makeViewSettings());
+  render(
+    <EditorViewProvider store={store}>
+      <ViewOptionsMenu id="menu" anchorRef={createRef<HTMLElement>()} onClose={() => {}} />
+    </EditorViewProvider>
+  );
+}
+
+afterEach(async () => {
+  cleanup();
+  window.localStorage.clear();
+  await act(() => setLanguage('en'));
+});
+
+describe('the language picker', () => {
+  it('switches the menu live, names each language in its own, and remembers the choice', async () => {
+    setup();
+    const group = screen.getByRole('radiogroup', { name: 'Language' });
+    expect(screen.getByRole('radio', { name: 'English' }).getAttribute('aria-checked')).toBe('true');
+    const german = screen.getByRole('radio', { name: 'Deutsch' });
+    expect(group.contains(german)).toBe(true);
+    expect(german.getAttribute('lang')).toBe('de');
+
+    fireEvent.click(german);
+    await waitFor(() => expect(screen.getByRole('switch', { name: /An Wänden einrasten/ })).toBeTruthy());
+    expect(screen.getByRole('radiogroup', { name: 'Sprache' })).toBeTruthy();
+    expect(german.getAttribute('aria-checked')).toBe('true');
+    expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('de');
+    expect(document.documentElement.lang).toBe('de');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Türkçe' }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Duvarlara hizala/ })).toBeTruthy());
+    expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimleri' })).toBeTruthy();
+    expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('tr');
+  });
+});

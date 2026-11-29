@@ -3,6 +3,7 @@
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { useLanguage } from '../hooks/use-t';
 import { getDisplayUnit, type LengthUnit } from '../lib/format';
 import type { EditorViewActions, EditorViewState, EditorViewStore } from '../hooks/editor-view-store';
 import type { ViewSettings } from '../lib/types';
@@ -50,10 +51,12 @@ const subscribeNothing = (): (() => void) => () => {};
 
 /**
  * The unit lengths are shown in (#725); a component that writes one
- * re-renders on a switch. Outside an editor (a panel rendered on its own)
- * it is the display unit, metres unless set.
+ * re-renders on a switch, and on a language switch too, which changes how
+ * numbers are written (#1042). Outside an editor (a panel rendered on its
+ * own) it is the display unit, metres unless set.
  */
 export function useLengthUnit(): LengthUnit {
+  useLanguage();
   const store = useContext(EditorViewContext);
   return useSyncExternalStore(store?.subscribe ?? subscribeNothing, () => (store ? store.getState().lengthUnit : getDisplayUnit()));
 }
