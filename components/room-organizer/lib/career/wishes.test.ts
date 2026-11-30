@@ -51,6 +51,10 @@ describe('wishes (#1022)', () => {
     // Too far from the cooker, or no fridge: no kitchen.
     expect(check('kitchenWithWorktop', house([[cooker, fridge, ...counters, item('counter', 4.5, 3, { width: 1.2 })]])).met).toBe(false);
     expect(check('kitchenWithWorktop', house([[cooker, ...more]])).met).toBe(false);
+    // A kitchen in the garden is no kitchen: the house is 10 × 8.
+    const out = (it: FurnitureItem) => ({ ...it, position: { x: it.position!.x + 9, z: it.position!.z } });
+    expect(check('kitchenWithWorktop', house([[fridge, ...[cooker, ...more].map(out)]])).met).toBe(false);
+    expect(check('kitchenWithWorktop', house([[out(fridge), cooker, ...more]])).met).toBe(false);
   });
 
   it('homeOffice: one desk with a chair per home worker, each chair serving one desk', () => {
@@ -70,13 +74,42 @@ describe('wishes (#1022)', () => {
     expect(check('noStairsNeeded', house([all, []])).met).toBe(true);
     const upstairsBed = house([all.filter((it) => it.type !== 'bed'), [item('bed', 0, 0)]]);
     expect(check('noStairsNeeded', upstairsBed)).toMatchObject({ met: false, have: 4, need: 5 });
+    // All of it in the garden counts for nothing.
+    const garden = all.map((it, i) => ({ ...it, position: { x: 8, z: i } }));
+    expect(check('noStairsNeeded', house([garden, []]))).toMatchObject({ met: false, have: 0 });
   });
 
-  it('kidsShareBedroom: a bunk bed, or two beds close together on one storey', () => {
+  it("kidsShareBedroom: a bunk bed, or two children's beds in one room, indoors", () => {
     expect(check('kidsShareBedroom', house([[item('bunk-bed', 0, 0)]])).met).toBe(true);
     expect(check('kidsShareBedroom', house([[item('single-bed', 0, 0), item('single-bed', 1.2, 0)]])).met).toBe(true);
-    expect(check('kidsShareBedroom', house([[item('single-bed', -4, 0), item('single-bed', 4, 0)]])).met).toBe(false);
+    // No walls: the storey is one room, however far apart.
+    expect(check('kidsShareBedroom', house([[item('single-bed', -4, 0), item('cot', 4, 0)]])).met).toBe(true);
+    // A wall between them makes two rooms.
+    const split = (items: FurnitureItem[]): RoomLayout => {
+      const layout = house([items]);
+      return { ...layout, floors: [{ ...layout.floors[0]!, interiorWalls: [{ id: 'w', x1: 0, z1: -4, x2: 0, z2: 4 }] }] };
+    };
+    expect(check('kidsShareBedroom', split([item('single-bed', -2, 0), item('single-bed', 2, 0)])).met).toBe(false);
+    expect(check('kidsShareBedroom', split([item('single-bed', -2, 0), item('single-bed', -3.5, 0)])).met).toBe(true);
+    // The parents' double bed is not a child's; nor does the garden count; nor two storeys.
+    expect(check('kidsShareBedroom', house([[item('bed', -1.5, 0), item('single-bed', 1.5, 0)]])).met).toBe(false);
+    expect(check('kidsShareBedroom', house([[item('single-bed', 8, 0), item('single-bed', 8, 2.5)]])).met).toBe(false);
+    expect(check('kidsShareBedroom', house([[item('bunk-bed', 0, 7)]])).met).toBe(false);
     expect(check('kidsShareBedroom', house([[item('single-bed', 0, 0)], [item('single-bed', 0, 0)]])).met).toBe(false);
+  });
+
+  it('one chair serves one place: the desk or the table nearer to it, never both', () => {
+    const desk = item('desk', 0, 0, { width: 1.2, depth: 0.6 });
+    const table = item('dining-table', 0, 1.6, { width: 1.8, depth: 1 });
+    const chair = item('chair', 0, 0.6);
+    const host = commission({ residents: [resident('r0', ['worksFromHome'])] });
+    const layout = house([[desk, table, chair]]);
+    // The chair is 0.3 m off the desk and 0.5 m off the table: it is the desk's.
+    expect(check('homeOffice', layout, host).met).toBe(true);
+    expect(check('tableSeatsEveryone', layout, host)).toMatchObject({ met: false, have: 0 });
+    const nearTable = house([[desk, table, item('chair', 0, 0.95)]]);
+    expect(check('homeOffice', nearTable, host).met).toBe(false);
+    expect(check('tableSeatsEveryone', nearTable, host).met).toBe(true);
   });
 
   it('tableSeatsEveryone: seats at one table for the household, two more for a dinner host', () => {
@@ -103,6 +136,8 @@ describe('wishes (#1022)', () => {
     const bath = () => [item('toilet', 0, 0), item('bathroom-sink', 1, 0)];
     expect(check('bathroomEveryFloor', house([bath(), bath()])).met).toBe(true);
     expect(check('bathroomEveryFloor', house([bath(), [item('toilet', 0, 0)]]))).toMatchObject({ met: false, have: 1, need: 2 });
+    const gardenLoo = [item('toilet', 0, 6), item('bathroom-sink', 1, 6)];
+    expect(check('bathroomEveryFloor', house([gardenLoo, bath()]))).toMatchObject({ met: false, have: 1 });
   });
 
   it('bedroomAwayFromLiving: every bed far from the sofa and the TV', () => {
@@ -137,13 +172,19 @@ describe('wishes (#1022)', () => {
     expect(check('brightRooms', house([[]])).met).toBe(false);
   });
 
-  it('underBudget: spend within the thrift share of the funds', () => {
+  it('underBudget: spend within the thrift share of the funds, with the hard budget on', () => {
     const c = commission({ budget: 1_000 });
+    const on = { budget: { writeOff: 0, amount: 1_000 } };
     expect(thriftLimit(c)).toBe(850);
-    expect(check('underBudget', house([[item('sofa', 0, 0, { price: 850 })]]), c).met).toBe(true);
-    expect(check('underBudget', house([[item('sofa', 0, 0, { price: 851 })]]), c).met).toBe(false);
-    // What selling back lost counts as spent.
+    expect(check('underBudget', house([[item('sofa', 0, 0, { price: 850 })]], on), c).met).toBe(true);
+    expect(check('underBudget', house([[item('sofa', 0, 0, { price: 851 })]], on), c).met).toBe(false);
+    // What selling back lost counts as spent, and still does with the budget switched off.
     expect(check('underBudget', house([[item('sofa', 0, 0, { price: 800 })]], { budget: { writeOff: 100, amount: 1_000 } }), c).met).toBe(false);
+    const off = check('underBudget', house([[item('sofa', 0, 0, { price: 800 })]], { budget: { writeOff: 100, amount: 1_000, enabled: false } }), c);
+    expect(off).toMatchObject({ met: false, have: 900 });
+    // The hard budget off breaks the client's terms: no thrift, however little is spent.
+    expect(check('underBudget', house([[]], { budget: { writeOff: 0, amount: 1_000, enabled: false } }), c).met).toBe(false);
+    expect(check('underBudget', house([[]]), c).met).toBe(false);
   });
 
   it('is pure: the same house gives the same answer, and nothing is changed', () => {

@@ -7,10 +7,11 @@
  * takes, which the commission's budget is priced from: a brief must be
  * winnable inside its funds.
  */
-import { budgetSpent } from '../budget';
-import { buildingArea, isInsideBuilding } from '../footprint';
+import { furnitureSpend, isHardBudgetOn } from '../budget';
+import { buildingArea, isInsideBuilding, rotatedHalfExtents } from '../footprint';
 import { formatMetres, formatMoney, getDisplayUnit, type LengthUnit } from '../format';
 import { t } from '../i18n';
+import { floorRooms, pointInRing, type DetectedRoom } from '../room-detect';
 import { residentName, traitLabel } from './names';
 import type { FurnitureItem, RoomLayout, Vec2 } from '../types';
 import type { Commission, Resident, ResidentTrait, WishId, WishResult } from './types';
@@ -24,6 +25,8 @@ export const WORKTOPS: readonly string[] = ['counter', 'kitchen-sink', 'kitchen-
 export const DESKS: readonly string[] = ['desk'];
 export const DESK_SEATS: readonly string[] = ['chair', 'office-chair', 'dining-chair'];
 export const BEDS: readonly string[] = ['bed', 'single-bed', 'bunk-bed', 'cot', 'day-bed'];
+/** Children's beds, two to a shared room; a bunk bed is a shared room on its own. */
+export const KID_BEDS: readonly string[] = ['single-bed', 'cot', 'day-bed'];
 export const TABLES: readonly string[] = ['dining-table', 'round-dining-table', 'farmhouse-table', 'table'];
 /** Seats at a table, and how many each one seats. */
 export const TABLE_SEATS: Readonly<Record<string, number>> = { chair: 1, 'dining-chair': 1, 'high-chair': 1, bench: 2, 'dining-bench': 2 };
@@ -43,12 +46,10 @@ export const WINDOWS: readonly string[] = ['window'];
 export const WORKTOP_LENGTH = 2.4;
 /** How far from the cooker a worktop still counts, centre to centre. */
 export const WORKTOP_REACH = 4;
-/** How far from a desk's centre its chair may stand. */
-export const DESK_SEAT_REACH = 1.2;
-/** Two beds this close (centres) share a room. */
+/** How far from a desk's or a table's edge its chair may stand. */
+export const SEAT_REACH = 0.8;
+/** Two beds this close (centres) share a room, where the walls are too many to find rooms in. */
 export const SHARED_BEDS_REACH = 3.2;
-/** Beyond a table's half-length, how far a seat may stand and still be at it. */
-export const TABLE_SEAT_REACH = 0.8;
 /** Guests a dinner host wants room for, beyond the household. */
 export const DINNER_GUESTS = 2;
 /** Least distance (centres) between any bed and the sofa or TV. */
@@ -133,12 +134,17 @@ export function thriftLimit(commission: Pick<Commission, 'budget'>): number {
   return Math.floor(commission.budget * THRIFT_SHARE);
 }
 
+/** The items standing inside the walls (the footprint, less a cut corner): an indoor wish ignores the garden. */
+function indoors(layout: RoomLayout, items: readonly Placed[]): Placed[] {
+  return items.filter((item) => isInsideBuilding(layout, item.position.x, item.position.z));
+}
+
 function kitchenWithWorktop(layout: RoomLayout): WishCheck {
   let best = 0;
   for (const floor of layout.floors) {
-    if (placed(floor.items, FRIDGES).length === 0) continue;
-    const worktops = placed(floor.items, WORKTOPS);
-    for (const cooker of placed(floor.items, COOKERS)) {
+    if (indoors(layout, placed(floor.items, FRIDGES)).length === 0) continue;
+    const worktops = indoors(layout, placed(floor.items, WORKTOPS));
+    for (const cooker of indoors(layout, placed(floor.items, COOKERS))) {
       const length = worktops.filter((top) => distance(top.position, cooker.position) <= WORKTOP_REACH).reduce((sum, top) => sum + top.width, 0);
       best = Math.max(best, length);
     }
@@ -146,48 +152,86 @@ function kitchenWithWorktop(layout: RoomLayout): WishCheck {
   return result('kitchenWithWorktop', round2(best), WORKTOP_LENGTH, best >= WORKTOP_LENGTH - 1e-9);
 }
 
+/** How far a seat is from an item's footprint (its box as turned), 0 when over it. */
+function gapTo(item: Placed, p: Vec2): number {
+  const { halfW, halfD } = rotatedHalfExtents(item);
+  const dx = Math.max(0, Math.abs(p.x - item.position.x) - halfW);
+  const dz = Math.max(0, Math.abs(p.z - item.position.z) - halfD);
+  return Math.hypot(dx, dz);
+}
+
+const SEAT_TYPES: readonly string[] = [...new Set([...DESK_SEATS, ...Object.keys(TABLE_SEATS)])];
+
+/**
+ * Which desk or table each seat of a storey belongs to: the nearest one
+ * within `SEAT_REACH` of its edge. A chair serves one place only, so the
+ * same chair never counts for the desk and the table both.
+ */
+function seatsByHost(items: readonly FurnitureItem[]): Map<string, Placed[]> {
+  const hosts = [...placed(items, DESKS), ...placed(items, TABLES)];
+  const byHost = new Map<string, Placed[]>();
+  for (const seat of placed(items, SEAT_TYPES)) {
+    let best: Placed | null = null;
+    let bestGap = SEAT_REACH;
+    for (const host of hosts) {
+      const gap = gapTo(host, seat.position);
+      if (gap <= bestGap && (best === null || gap < bestGap)) {
+        best = host;
+        bestGap = gap;
+      }
+    }
+    if (best) byHost.set(best.id, [...(byHost.get(best.id) ?? []), seat]);
+  }
+  return byHost;
+}
+
 function homeOffice(layout: RoomLayout, commission: Commission): WishCheck {
   let desks = 0;
   for (const floor of layout.floors) {
-    const seats = placed(floor.items, DESK_SEATS);
-    const used = new Set<string>();
-    for (const desk of placed(floor.items, DESKS)) {
-      // Each chair serves one desk.
-      const seat = seats.find((candidate) => !used.has(candidate.id) && distance(candidate.position, desk.position) <= DESK_SEAT_REACH);
-      if (!seat) continue;
-      used.add(seat.id);
-      desks += 1;
-    }
+    const seats = seatsByHost(floor.items);
+    desks += placed(floor.items, DESKS).filter((desk) => (seats.get(desk.id) ?? []).some((seat) => DESK_SEATS.includes(seat.type))).length;
   }
   return result('homeOffice', desks, deskCount(commission));
 }
 
-/** What the ground floor must hold for a resident who never climbs: one of each group. */
+/** What the ground floor must hold for a resident who never climbs: one of each group, indoors. */
 const GROUND_FLOOR_NEEDS: readonly (readonly string[])[] = [BEDS, TOILETS, BASINS, FRIDGES, COOKERS];
 
 function noStairsNeeded(layout: RoomLayout): WishCheck {
   const ground = layout.floors[0]?.items ?? [];
-  const have = GROUND_FLOOR_NEEDS.filter((group) => placed(ground, group).length > 0).length;
+  const have = GROUND_FLOOR_NEEDS.filter((group) => indoors(layout, placed(ground, group)).length > 0).length;
   return result('noStairsNeeded', have, GROUND_FLOOR_NEEDS.length);
 }
 
+function inRoom(room: DetectedRoom, p: Vec2): boolean {
+  return pointInRing(room.outline, p.x, p.z) && !(room.holes ?? []).some((hole) => pointInRing(hole, p.x, p.z));
+}
+
+/**
+ * A bunk bed, or two children's beds (single, cot, day bed: a double bed is
+ * the parents') in the same room, indoors. Rooms are the walls' rooms
+ * (`floorRooms`); a storey with too many walls to find rooms in falls back
+ * to beds within `SHARED_BEDS_REACH`.
+ */
 function kidsShareBedroom(layout: RoomLayout): WishCheck {
-  const shared = layout.floors.some((floor) => {
-    const beds = placed(floor.items, BEDS);
-    if (beds.some((bed) => bed.type === 'bunk-bed')) return true;
-    return beds.some((a, i) => beds.some((b, j) => j > i && distance(a.position, b.position) <= SHARED_BEDS_REACH));
+  const shared = layout.floors.some((floor, floorIndex) => {
+    if (indoors(layout, placed(floor.items, ['bunk-bed'])).length > 0) return true;
+    const beds = indoors(layout, placed(floor.items, KID_BEDS));
+    if (beds.length < 2) return false;
+    const rooms = floorRooms(layout, floorIndex);
+    const together = (a: Placed, b: Placed) =>
+      rooms.length > 0 ? rooms.some((room) => inRoom(room, a.position) && inRoom(room, b.position)) : distance(a.position, b.position) <= SHARED_BEDS_REACH;
+    return beds.some((a, i) => beds.some((b, j) => j > i && together(a, b)));
   });
   return result('kidsShareBedroom', shared ? 1 : 0, 1);
 }
 
 function tableSeatsEveryone(layout: RoomLayout, commission: Commission): WishCheck {
   let best = 0;
-  const seatTypes = Object.keys(TABLE_SEATS);
   for (const floor of layout.floors) {
-    const seats = placed(floor.items, seatTypes);
+    const seats = seatsByHost(floor.items);
     for (const table of placed(floor.items, TABLES)) {
-      const reach = Math.max(table.width, table.depth) / 2 + TABLE_SEAT_REACH;
-      const count = seats.filter((seat) => distance(seat.position, table.position) <= reach).reduce((sum, seat) => sum + (TABLE_SEATS[seat.type] ?? 0), 0);
+      const count = (seats.get(table.id) ?? []).reduce((sum, seat) => sum + (Object.hasOwn(TABLE_SEATS, seat.type) ? (TABLE_SEATS[seat.type] ?? 0) : 0), 0);
       best = Math.max(best, count);
     }
   }
@@ -201,7 +245,7 @@ function gardenSeat(layout: RoomLayout): WishCheck {
 }
 
 function bathroomEveryFloor(layout: RoomLayout): WishCheck {
-  const have = layout.floors.filter((floor) => placed(floor.items, TOILETS).length > 0 && placed(floor.items, BASINS).length > 0).length;
+  const have = layout.floors.filter((floor) => indoors(layout, placed(floor.items, TOILETS)).length > 0 && indoors(layout, placed(floor.items, BASINS)).length > 0).length;
   return result('bathroomEveryFloor', have, layout.floors.length);
 }
 
@@ -252,9 +296,11 @@ function brightRooms(layout: RoomLayout): WishCheck {
 }
 
 function underBudget(layout: RoomLayout, commission: Commission): WishCheck {
-  const spent = budgetSpent(layout);
+  // What the hard budget counts as spent, the write-off kept even while it is
+  // off; with the hard budget off the client's terms are broken, so no thrift.
+  const spent = furnitureSpend(layout) + Math.max(0, layout.budget?.writeOff ?? 0);
   const limit = thriftLimit(commission);
-  return result('underBudget', spent, limit, spent <= limit);
+  return result('underBudget', spent, limit, isHardBudgetOn(layout) && spent <= limit);
 }
 
 /** Whether the house meets one wish now, and how far along it is. Pure. */
