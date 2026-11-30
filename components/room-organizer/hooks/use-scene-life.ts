@@ -215,13 +215,22 @@ export function useSceneLife({
       clockRef.current = state.view.timeOfDay;
     });
   }, [viewStore]);
+  // The walkers' sun streaks (#670) follow the hour even with no walk step.
+  const subscribeClock = useCallback(
+    (listener: () => void) =>
+      viewStore.subscribe((state, previous) => {
+        if (state.view.timeOfDay === previous.view.timeOfDay) return;
+        clockRef.current = state.view.timeOfDay;
+        listener();
+      }),
+    [viewStore]
+  );
   const npcShownFrom = activeFloorIndex - walkSpan;
   const npcShownTo = activeFloorIndex + walkSpan;
 
   useNpcs({
     enabled: isReady && view.showNpcs && !view.view2D,
     invalidate,
-    requestShadowUpdate,
     addDecorativeStep,
     threeModuleRef,
     sceneRef,
@@ -231,6 +240,7 @@ export function useSceneLife({
     riggedModelReady: peopleModelReady,
     handOff: npcHandOff,
     clock: clockRef,
+    subscribeClock,
     ...(walkerCards ? { cards: walkerCards } : {}),
     // Photos stay clean (#906).
     hideBubbles: photoActive,
