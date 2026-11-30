@@ -310,6 +310,13 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     let beforeShot: Promise<Blob | null> = Promise.resolve(null);
     let afterTaken = false;
     let afterDue = false;
+    // A Skip before the after photo holds the day at the photo's hour until
+    // it is taken, then lands the rating (round 2 nit: not a 23:00 photo).
+    let skipHold = false;
+    const aspect = () => {
+      const lens = cameraRef.current;
+      return lens && Number.isFinite(lens.aspect) && lens.aspect > 0 ? lens.aspect : 16 / 10;
+    };
     const capture = () => captureScene(rendererRef.current, sceneRef.current, cameraRef.current, invalidateRef.current);
 
     const takeAfter = () => {
@@ -320,21 +327,32 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       const weather = viewStore.getState().view.weather;
       // Kept however the reveal ends from here: the album keeps every hand-over.
       void keepBeforeAfter(beforeShot, after, request.houseId, hour, weather);
+      if (skipHold && !stopped) {
+        skipHold = false;
+        elapsed = Math.max(elapsed, plan.dayEndMs);
+        tick();
+      }
     };
 
     const tick = () => {
       const now = performance.now();
       const delta = Math.min(MAX_TICK_MS, Math.max(0, now - last));
       last = now;
-      if (typeof document === 'undefined' || !document.hidden) elapsed += delta;
+      if (!skipHold && (typeof document === 'undefined' || !document.hidden)) elapsed += delta;
       if (skipAsked) {
         skipAsked = false;
-        elapsed = Math.max(elapsed, plan.dayEndMs);
+        if (afterTaken) {
+          elapsed = Math.max(elapsed, plan.dayEndMs);
+        } else {
+          // The after photo first, at its afternoon hour.
+          skipHold = true;
+          elapsed = Math.max(elapsed, plan.afterPhotoMs);
+        }
       }
       if (!dayShown && elapsed >= plan.dayStartMs) {
         dayShown = true;
         actions.setView((v) => ({ ...v, wallDisplay: dayWalls }));
-        const pose = dayPose(layout);
+        const pose = dayPose(layout, aspect());
         if (!glideCameraTo(controlsRef.current, pose, !reduced)) placeCamera(cameraRef.current, controlsRef.current, pose);
         invalidateRef.current();
       }
@@ -375,7 +393,7 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         if (stopped) return;
-        const pose = frontDoorPose(layout);
+        const pose = frontDoorPose(layout, aspect());
         const eased = !reduced;
         if (!glideCameraTo(controlsRef.current, pose, eased)) placeCamera(cameraRef.current, controlsRef.current, pose);
         invalidateRef.current();

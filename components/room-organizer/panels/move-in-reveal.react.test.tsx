@@ -155,7 +155,7 @@ describe('the move-in reveal (#1030)', () => {
     expect(screen.getByTestId('steps').textContent).toBe('handOver,rated');
   });
 
-  it('Skip goes straight to the rating', () => {
+  it('Skip holds the afternoon for the after photo, then goes to the rating', () => {
     render(<Harness />);
     act(() => {
       playMoveIn({ commission: COMMISSION, result: RESULT });
@@ -163,6 +163,9 @@ describe('the move-in reveal (#1030)', () => {
     advance(1000);
     fireEvent.click(screen.getByRole('button', { name: 'Skip to the rating' }));
     advance(300);
+    // The after photo's hour, not 23:00, while the scene settles for it.
+    expect(store.getState().view.timeOfDay).toBeCloseTo(16, 0);
+    advance(600);
     expect(store.getState().view.timeOfDay).toBe(23);
     expect(screen.getByText('Their rating')).toBeTruthy();
     advance(5000);
@@ -181,7 +184,7 @@ describe('the move-in reveal (#1030)', () => {
       advance(200);
       expect(screen.getByTestId('arrival').textContent).toBe('2@-4.9');
       fireEvent.click(screen.getByRole('button', { name: 'Skip to the rating' }));
-      advance(300);
+      advance(1000);
       expect(cues).toEqual(['success', 'place']);
       expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
       act(() => finishMoveIn());
@@ -223,7 +226,7 @@ describe('the move-in reveal (#1030)', () => {
       expect(store.getState().view.view2D).toBe(false);
       // Escape skips the day; the rating then waits for Continue.
       fireEvent.keyDown(document.body, { key: 'Escape' });
-      advance(300);
+      advance(1000);
       expect(screen.getByText('Their rating')).toBeTruthy();
       fireEvent.keyDown(document.body, { key: 'Escape' });
       advance(6000);

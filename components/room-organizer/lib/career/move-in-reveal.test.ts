@@ -7,6 +7,7 @@ import {
   arrivalSpot,
   clockText,
   dayPose,
+  distanceToFitAcross,
   eventsInOrder,
   frontDoorOf,
   frontDoorPose,
@@ -164,5 +165,28 @@ describe('keys during the reveal (review #2, #9)', () => {
     expect(revealKeyAction(key('z', { metaKey: true }), { onButton: false, playing: true })).toBe('block');
     expect(revealKeyAction(key('2'), { onButton: false, playing: true })).toBe('block');
     expect(revealKeyAction(key('['), { onButton: false, playing: true })).toBe('block');
+  });
+});
+
+describe('the reveal camera on a portrait phone (round 2 nit)', () => {
+  const house = makeLayout({ width: 6, height: 5, floors: [makeFloor({ items: [makeItem({ id: 'd', type: 'door', position: { x: 1.6, z: -2.5 } })] })] });
+  const back = (pose: { position: readonly number[]; target: readonly number[] }) =>
+    Math.hypot(pose.position[0]! - pose.target[0]!, pose.position[1]! - pose.target[1]!, pose.position[2]! - pose.target[2]!);
+
+  it('fits more across a wider view from the same distance', () => {
+    expect(distanceToFitAcross(4, 0.46)).toBeGreaterThan(distanceToFitAcross(4, 1.6) * 2);
+  });
+
+  it('keeps the desktop pose and stands back far enough on an iPhone 13 in portrait', () => {
+    const desktop = frontDoorPose(house, 1440 / 900);
+    expect(desktop).toEqual(frontDoorPose(house));
+    const phone = frontDoorPose(house, 390 / 664);
+    // The facade, a metre either side, fits across the phone's view.
+    expect(Math.abs(phone.position[2] - phone.target[2])).toBeGreaterThanOrEqual(distanceToFitAcross(4, 390 / 664) - 1e-9);
+    expect(back(phone)).toBeGreaterThan(back(desktop));
+    expect(back(phone)).toBeLessThanOrEqual(40 * Math.hypot(1, 0.3, 0.35));
+    const dayDesk = dayPose(house, 1440 / 900);
+    expect(dayDesk).toEqual(dayPose(house));
+    expect(back(dayPose(house, 390 / 664))).toBeGreaterThan(back(dayDesk));
   });
 });

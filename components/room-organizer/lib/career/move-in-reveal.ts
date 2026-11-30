@@ -9,6 +9,7 @@
  * quick job (#1029). Reduced motion keeps the day's lines but lands every
  * star and reason at once.
  */
+import { ORBIT_FOV_DEG } from '../scene-insets';
 import { ENTRANCE_DOOR_ID } from '../street';
 import type { CameraPose } from '../camera-tween';
 import type { FurnitureItem, RoomLayout } from '../types';
@@ -54,8 +55,8 @@ const QUICK_PACE: Pace = { arrive: 3000, day: 21_000, starGap: 650, reasonGap: 5
 const BEFORE_STARS_MS = 500;
 /** The pause between the last star and the first reason. */
 const BEFORE_REASONS_MS = 400;
-/** The afternoon hour the after photo is taken at. */
-const AFTER_PHOTO_HOUR = 16;
+/** The afternoon hour the after photo is taken at, a skipped day too. */
+export const AFTER_PHOTO_HOUR = 16;
 
 export interface RevealOptions {
   readonly quick?: boolean;
@@ -172,13 +173,30 @@ export function arrivalSpot(layout: Pick<RoomLayout, 'height' | 'floors' | 'entr
 }
 
 /**
+ * How far back the orbit lens (`ORBIT_FOV_DEG`, lib/scene-insets.ts) must
+ * stand for `halfWidth` metres either side of its target to fit across a
+ * view of `aspect` (width / height): a narrow portrait screen sees far less
+ * across than up and down.
+ */
+export function distanceToFitAcross(halfWidth: number, aspect: number): number {
+  const halfVertical = (ORBIT_FOV_DEG * Math.PI) / 360;
+  const halfAcross = Math.atan(Math.tan(halfVertical) * Math.max(0.1, aspect));
+  return halfWidth / Math.tan(halfAcross);
+}
+
+/** The farthest a reveal pose stands back, however narrow the screen. */
+const MAX_BACK = 40;
+
+/**
  * The camera at the front door: out on the street side, a little to the
  * side and above, looking at the door at about head height. Far enough
- * back for the facade to frame the door on a phone.
+ * back for the facade, a metre either side, to fit across the view: a
+ * portrait phone stands further back (`aspect`: the view's width / height).
  */
-export function frontDoorPose(layout: Pick<RoomLayout, 'width' | 'height' | 'floors' | 'entrance'>): CameraPose {
+export function frontDoorPose(layout: Pick<RoomLayout, 'width' | 'height' | 'floors' | 'entrance'>, aspect = 16 / 10): CameraPose {
   const door = frontDoorOf(layout);
-  const back = Math.max(8, Math.min(14, Math.max(layout.width, layout.height) * 1.2));
+  const base = Math.max(8, Math.min(14, Math.max(layout.width, layout.height) * 1.2));
+  const back = Math.min(MAX_BACK, Math.max(base, distanceToFitAcross(layout.width / 2 + 1, aspect)));
   return {
     target: [door.x, 1.3, door.z],
     position: [door.x + back * 0.3, 1.3 + back * 0.35, door.z - back],
@@ -189,11 +207,15 @@ export function frontDoorPose(layout: Pick<RoomLayout, 'width' | 'height' | 'flo
  * The camera for the day: from the street side, high enough to look down
  * into the house with its walls cut away, the whole footprint in view.
  */
-export function dayPose(layout: Pick<RoomLayout, 'width' | 'height'>): CameraPose {
+export function dayPose(layout: Pick<RoomLayout, 'width' | 'height'>, aspect = 16 / 10): CameraPose {
   const size = Math.max(layout.width, layout.height);
+  const offset: [number, number, number] = [size * 0.35, size * 1.05 + 2, -layout.height / 2 - size * 0.85 - 2];
+  // A portrait phone: the same direction, further out until the house fits across.
+  const reach = Math.hypot(offset[0], offset[1] - 0.6, offset[2]);
+  const scale = Math.min(MAX_BACK / reach, Math.max(1, distanceToFitAcross(size / 2 + 1, aspect) / reach));
   return {
     target: [0, 0.6, 0],
-    position: [size * 0.35, size * 1.05 + 2, -layout.height / 2 - size * 0.85 - 2],
+    position: [offset[0] * scale, 0.6 + (offset[1] - 0.6) * scale, offset[2] * scale],
   };
 }
 
