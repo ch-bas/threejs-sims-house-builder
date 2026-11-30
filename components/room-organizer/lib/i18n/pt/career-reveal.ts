@@ -2,38 +2,37 @@
 import { type MessageParams, plural, type Translation } from '../core';
 import type { careerReveal as en } from '../en/career-reveal';
 
-// Placeholder: the English text until it is translated.
 export const careerReveal: Translation<typeof en> = {
-  region: 'Move-in day',
+  region: 'Dia da mudança',
   /** household: the household's name, as the commission says it. */
-  titleFor: 'Move-in day: {household}',
-  arriving: 'They’re at the front door…',
+  titleFor: 'Dia da mudança: {household}',
+  arriving: 'Eles já estão na porta…',
   /** time: a clock reading, "07:00". */
-  clock: 'It’s {time}',
-  dayProgress: 'Their first day',
-  skip: 'Skip to the rating',
+  clock: 'Agora: {time}',
+  dayProgress: 'O primeiro dia deles',
+  skip: 'Pular para a avaliação',
   /** resident: a resident's first name. */
-  woke: '{resident} woke up.',
-  ate: '{resident} ate at the table.',
-  ateStanding: '{resident} ate standing up.',
-  washed: '{resident} washed.',
-  queued: '{resident} queued for the bathroom.',
-  worked: '{resident} got some work done.',
-  played: '{resident} had some fun.',
-  rested: '{resident} put their feet up.',
-  slept: '{resident} went to bed.',
-  wentOutside: '{resident} went outside.',
+  woke: '{resident} acordou.',
+  ate: '{resident} comeu à mesa.',
+  ateStanding: '{resident} comeu em pé.',
+  washed: '{resident} tomou banho.',
+  queued: '{resident} entrou na fila do banheiro.',
+  worked: '{resident} adiantou o trabalho.',
+  played: '{resident} se divertiu um pouco.',
+  rested: '{resident} descansou um pouco.',
+  slept: '{resident} foi dormir.',
+  wentOutside: '{resident} foi lá para fora.',
   /** resident; text: what they said, a whole sentence. */
   said: '{resident}: “{text}”',
   /** n: 1, 2, … */
-  residentFallback: 'Resident {n}',
-  householdFallback: 'your client',
-  findingGood: 'Something they liked.',
-  findingBad: 'Something that bothered them.',
-  photoBefore: 'Before',
-  photoAfter: 'After',
-  photoKept: 'A before and after photo is in the album.',
-  photoAlbumFull: 'The album is full, so this hand-over has no before and after photo.',
+  residentFallback: 'Morador {n}',
+  householdFallback: 'seu cliente',
+  findingGood: 'Algo de que eles gostaram.',
+  findingBad: 'Algo que os incomodou.',
+  photoBefore: 'Antes',
+  photoAfter: 'Depois',
+  photoKept: 'Uma foto de antes e depois está no álbum.',
+  photoAlbumFull: 'O álbum está cheio, então esta entrega não tem foto de antes e depois.',
   /** stars: 1–3. */
-  announce: (p: MessageParams) => plural(Number(p.stars), { one: 'Rated {count} star of 3.', other: 'Rated {count} stars of 3.' }, 'en'),
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: 'Nota: {count} estrela de 3.', other: 'Nota: {count} estrelas de 3.' }, 'pt'),
 };

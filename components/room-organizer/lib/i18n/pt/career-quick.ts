@@ -1,13 +1,13 @@
 import type { Translation } from '../core';
 import type { careerQuick as en } from '../en/career-quick';
+
 /** The quick first job (#1029): its start and its hint chain. */
-// Placeholder: the English text until it is translated.
 export const careerQuick: Translation<typeof en> = {
-  replaceTitle: 'Start the quick job instead of this house?',
-  hintsLabel: 'Quick job',
+  replaceTitle: 'Começar o trabalho rápido no lugar desta casa?',
+  hintsLabel: 'Trabalho rápido',
   /** n, total: the hint's place in the chain. */
-  step: 'Step {n} of {total}',
-  hintFurnish: 'Your client’s two wishes are on their card. Add what they ask for from the catalogue.',
-  hintHandOver: 'When both wishes have a tick, press Hand over on the card.',
-  hideHints: 'Hide hints',
+  step: 'Passo {n} de {total}',
+  hintFurnish: 'Os dois desejos do seu cliente estão no cartão. Adicione do catálogo o que ele pede.',
+  hintHandOver: 'Quando os dois desejos estiverem marcados, toque em Entregar a casa no cartão.',
+  hideHints: 'Ocultar dicas',
 };
