@@ -137,7 +137,7 @@ export const panelsBBuild: Translation<typeof en> = {
   neighbourWest: 'Oeste',
   neighbourEast: 'Leste',
   neighbourStreet: 'Rua',
-  neighbourAcross: 'Do outro lado da rua',
+  neighbourAcross: 'Em frente',
   siteTitle: '⛰️ Terreno',
   slopedSite: 'Terreno inclinado',
   streetLevel: 'Nível da rua ({unit})',
@@ -152,7 +152,7 @@ export const panelsBBuild: Translation<typeof en> = {
   pavementNote: 'A calçada vai até a parede da frente.',
   porchNote: 'A varanda de entrada dá para o andar no nível da rua; a porta fica na parede do fundo.',
   siteNote:
-    'As alturas são relativas ao térreo; a rua passa pelo lado norte. Oeste e Leste são casas geminadas que dividem as suas paredes de divisa, construídas até o seu beiral; Rua continua a fileira além delas e Do outro lado da rua acrescenta uma fileira em frente, cada casa diferente.',
+    'As alturas são relativas ao térreo; a rua passa pelo lado norte. Oeste e Leste são casas geminadas que dividem as suas paredes de divisa, construídas até o seu beiral; Rua continua a fileira além delas e Em frente acrescenta uma fileira em frente, cada casa diferente.',
 
   stairNowhere: 'Este lance não leva a lugar nenhum: não há andar acima dele.',
   stairHeadroom: 'Só {clearance} de altura livre neste lance; o mínimo é {minimum}.',

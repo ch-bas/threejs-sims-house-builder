@@ -32,9 +32,9 @@ export const panelsBEdit: Translation<typeof en> = {
   sofaL: 'Sofá em L',
   sofaU: 'Sofá em U',
   // mode-panel
-  modeExplore: 'EXPLORAR',
-  modeDesign: 'PROJETAR',
-  modeFurnish: 'MOBILIAR',
+  modeExplore: 'EXPLO\u00ADRAR',
+  modeDesign: 'PROJE\u00ADTAR',
+  modeFurnish: 'MOBI\u00ADLIAR',
   modeExploreHint: 'Explorar — percorra a casa em primeira pessoa',
   modeDesignHint: 'Projetar — paredes, portas, janelas, escadas',
   modeFurnishHint: 'Mobiliar — o catálogo de móveis',
