@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
+import { openCommissionOffers } from '../hooks/commission-offers-store';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useStartChallenge } from '../hooks/use-start-challenge';
 import { useT } from '../hooks/use-t';
@@ -122,6 +123,18 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
             </li>
           ))}
         </ul>
+        {/* Clients' commissions (#1022): a household's lot, funds and wishes. */}
+        <h3 className="mt-3 text-sm font-semibold">{t('careerOffers.entry')}</h3>
+        <p className="text-xs text-muted-foreground">{t('careerOffers.entryHelp')}</p>
+        <Button
+          variant="outline"
+          className="mt-1 w-full"
+          disabled={exploring}
+          {...(exploring ? { title: notWhileExploring() } : {})}
+          onClick={() => openCommissionOffers()}
+        >
+          {t('careerOffers.entry')}
+        </Button>
         {status && (
           <p role="status" className="mt-2 text-xs text-muted-foreground">
             {status}

@@ -94,7 +94,7 @@ const GOALS_ID = 'pc-challenge-goals';
  * box but hides, so the check has something to measure. Checked once a
  * frame at most, on DOM changes and resizes, and only while shown.
  */
-function useCoveredByTopChip(ref: RefObject<HTMLDivElement>, active: boolean): boolean {
+export function useCoveredByTopChip(ref: RefObject<HTMLDivElement>, active: boolean): boolean {
   const [covered, setCovered] = useState(false);
   useEffect(() => {
     if (!active) {

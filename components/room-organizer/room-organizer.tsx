@@ -93,6 +93,8 @@ import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
 import { CameraPad } from './panels/camera-pad';
 import { ChallengeChip } from './panels/challenge-chip';
+import { CommissionCard } from './panels/commission-card';
+import { CommissionOffersHost } from './panels/commission-offers';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
@@ -1511,10 +1513,14 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      {/* A client's commission (#1022): who, funds, wishes; a house has this or a brief */}
+      {!touring && <CommissionCard />}
       <PlanCalibrationChip />
       <StatusToastHost />
       {/* In-app confirm, instead of window.confirm (#649) */}
       <ConfirmDialogHost />
+      {/* #1022: the three clients' offers, opened through openCommissionOffers() */}
+      {!touring && <CommissionOffersHost />}
       {/* #932: the `?` shortcut overlay, under a confirm */}
       <ShortcutsOverlayHost />
       {fileDragging && <FileDropOverlay lockedReason={fileDropBlocked} />}
