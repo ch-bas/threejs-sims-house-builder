@@ -128,15 +128,56 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     []
   );
 
-  // #760: the settled frame. Its addon code loads on the first rest on the
-  // high tier; the pipeline (GPU buffers) is made on first use, dropped when
-  // the tier turns it off or the context is lost, and rebuilt on demand.
+  // #760: the settled frame. On the high tier its addon code loads and its
+  // programs compile with the first frame's warm-up (or when High is
+  // picked); the pipeline (GPU buffers) is dropped when the tier turns it
+  // off or the context is lost, and rebuilt on demand.
   const settledRef = useRef({
     enabled: false,
     schedule: createSettleSchedule(),
     factory: null as SettledPipelineFactory | null,
-    loading: false,
+    loading: null as Promise<SettledPipelineFactory | null> | null,
     pipeline: null as SettledPipeline | null,
+  });
+  // Refs, like the other loop callbacks: they read only refs, so the
+  // effects that call them need not depend on them.
+  const settledFactoryRef = useRef((): Promise<SettledPipelineFactory | null> => {
+    const settled = settledRef.current;
+    if (settled.factory) return Promise.resolve(settled.factory);
+    settled.loading ??= loadSettledFrame().then(
+      (factory) => {
+        settled.factory = factory;
+        return factory;
+      },
+      () => {
+        // A missing chunk only costs the settled frame; the editor carries
+        // on with the normal one.
+        settled.enabled = false;
+        return null;
+      }
+    );
+    return settled.loading;
+  });
+  // Load, build and compile the settled frame ahead of its first use; a
+  // failure only means the first settle compiles on the main thread.
+  const warmSettledRef = useRef(async (): Promise<void> => {
+    const settled = settledRef.current;
+    const THREE = threeModuleRef.current;
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!settled.enabled || !THREE || !renderer || !scene || !camera) return;
+    const factory = await settledFactoryRef.current();
+    if (!factory || !settled.enabled || rendererRef.current !== renderer) return;
+    if (!settled.pipeline) {
+      settled.pipeline = factory(THREE, renderer);
+      registerStill(renderer, settled.pipeline);
+    }
+    try {
+      await settled.pipeline.warm(scene, camera);
+    } catch {
+      /* compiled on first use instead */
+    }
   });
   const dropSettledPipeline = () => {
     const settled = settledRef.current;
@@ -212,6 +253,9 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     if (applySceneQuality(THREE, scene, renderer, quality)) renderer.shadowMap.needsUpdate = true;
     settledRef.current.enabled = quality.settledFrame;
     if (!quality.settledFrame) dropSettledPipeline();
+    // High picked after the first frame: compile now rather than on the
+    // first rest (the first frame's warm-up covers the start).
+    else if (!warmingShadersRef.current && !settledRef.current.pipeline) void warmSettledRef.current();
     renderer.setPixelRatio(quality.pixelRatio);
     if (canvas.clientWidth > 0 && canvas.clientHeight > 0) renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     dirtyRef.current = true;
@@ -420,17 +464,7 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         if (!settled.schedule.isDue(now)) return;
         if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
         if (!settled.factory) {
-          if (settled.loading) return;
-          settled.loading = true;
-          loadSettledFrame()
-            .then((factory) => {
-              settled.factory = factory;
-            })
-            .catch(() => {
-              // A missing chunk only costs the settled frame; the editor
-              // carries on with the normal one.
-              settled.enabled = false;
-            });
+          void settledFactoryRef.current();
           return;
         }
         const step = settled.schedule.next(now, motionQuery?.matches === true);
@@ -598,7 +632,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     warmingShadersRef.current = true;
     setShadersWarming(true);
     return holdForShaderWarmup(
-      () => renderer.compileAsync(scene, camera),
+      // #760: on the high tier, the settled frame's programs too.
+      () => Promise.all([renderer.compileAsync(scene, camera), warmSettledRef.current()]),
       () => {
         warmingShadersRef.current = false;
         dirtyRef.current = true;

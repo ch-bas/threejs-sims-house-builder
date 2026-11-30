@@ -6,6 +6,7 @@ import {
   aoTargetSize,
   createSettleSchedule,
   occludes,
+  withSwappedMaterials,
 } from './settled-frame';
 
 /** Drive the loop at 60 Hz: a normal frame while `moving(t)`, otherwise ask the schedule. Returns the settled steps. */
@@ -116,5 +117,39 @@ describe('what takes part in the occlusion', () => {
     expect(occludes({ ...lit, type: 'MeshBasicMaterial' })).toBe(false);
     expect(occludes({ ...lit, type: 'SpriteMaterial' })).toBe(false);
     expect(occludes({ ...lit, visible: false })).toBe(false);
+  });
+});
+
+describe('material swap for the depth and normal pass', () => {
+  type Obj = { name: string; material?: unknown };
+  const sceneOf = (objects: Obj[]) => ({ traverseVisible: (cb: (o: unknown) => void) => objects.forEach(cb) });
+
+  it('puts every material back after the draw, arrays and empty slots too', () => {
+    const objects: Obj[] = [{ name: 'a', material: 'A' }, { name: 'b', material: ['B1', undefined, 'B3'] }, { name: 'group' }];
+    const seen: unknown[] = [];
+    withSwappedMaterials<string>(sceneOf(objects), (m) => `n(${m ?? '-'})`, () => seen.push(...objects.map((o) => o.material)));
+    expect(seen).toEqual(['n(A)', ['n(B1)', 'n(-)', 'n(B3)'], undefined]);
+    expect(objects.map((o) => o.material)).toEqual(['A', ['B1', undefined, 'B3'], undefined]);
+  });
+
+  it('puts every material back when a pick throws mid-traversal', () => {
+    const objects: Obj[] = [{ name: 'a', material: 'A' }, { name: 'b', material: 'B' }, { name: 'c', material: 'C' }];
+    const pick = (m: string | null | undefined) => {
+      if (m === 'B') throw new Error('bad material');
+      return 'normal';
+    };
+    expect(() => withSwappedMaterials<string>(sceneOf(objects), pick, () => {})).toThrow('bad material');
+    expect(objects.map((o) => o.material)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('puts every material back when the draw throws', () => {
+    const objects: Obj[] = [{ name: 'a', material: 'A' }, { name: 'b', material: ['B'] }];
+    expect(() => withSwappedMaterials<string>(sceneOf(objects), () => 'normal', () => { throw new Error('lost context'); })).toThrow('lost context');
+    expect(objects.map((o) => o.material)).toEqual(['A', ['B']]);
+  });
+
+  it('reads an empty material slot as left out', () => {
+    expect(occludes(undefined)).toBe(false);
+    expect(occludes(null)).toBe(false);
   });
 });

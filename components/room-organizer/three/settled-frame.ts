@@ -151,7 +151,8 @@ interface MaterialLike {
  * material would draw whole) or not drawn at all. What is left out lets the
  * surface behind it decide.
  */
-export function occludes(material: MaterialLike): boolean {
+export function occludes(material: MaterialLike | null | undefined): boolean {
+  if (!material) return false;
   return (
     OCCLUDING_TYPES.has(material.type) &&
     material.visible &&
@@ -182,6 +183,12 @@ export interface SettledPipeline {
    * computing it first when `computeAo` (or when the canvas changed size).
    */
   render(scene: ThreeNS.Scene, camera: ThreeNS.PerspectiveCamera, strength: number, computeAo: boolean): void;
+  /**
+   * Compile every program the settled frame uses (the scene's normal and
+   * mask variants, the occlusion, denoise and blend passes) off the main
+   * thread, for the first-frame warm-up on the high tier.
+   */
+  warm(scene: ThreeNS.Scene, camera: ThreeNS.PerspectiveCamera): Promise<void>;
   /** Frees every GPU resource. The pipeline is unusable after. */
   dispose(): void;
 }
@@ -203,9 +210,65 @@ export async function loadSettledFrame(): Promise<SettledPipelineFactory> {
 type GTAOPassCtor = typeof GTAOPassType;
 type FullScreenQuadCtor = typeof import('three/examples/jsm/postprocessing/Pass.js').FullScreenQuad;
 
-interface Swapped {
-  object: { material: ThreeNS.Material | ThreeNS.Material[] };
-  material: ThreeNS.Material | ThreeNS.Material[];
+interface MaterialHolder<M> {
+  material?: M | ReadonlyArray<M | null | undefined> | null;
+}
+
+/**
+ * Give every visible object `pick(material, object)` in place of its
+ * material (each slot of an array) while `draw` runs, and put every one
+ * back afterwards, even when a pick or the draw throws: a scene left with
+ * the normal materials on would draw blue for good.
+ */
+export function withSwappedMaterials<M>(
+  root: { traverseVisible(callback: (object: unknown) => void): void },
+  pick: (material: M | null | undefined, object: unknown) => M,
+  draw: () => void
+): void {
+  const swapped: Array<{ holder: MaterialHolder<M>; material: NonNullable<MaterialHolder<M>['material']> }> = [];
+  try {
+    root.traverseVisible((object) => {
+      const holder = object as MaterialHolder<M>;
+      const material = holder.material;
+      if (!material) return;
+      // Noted before the swap, so a pick that throws still restores this one.
+      swapped.push({ holder, material });
+      holder.material = Array.isArray(material)
+        ? (material as ReadonlyArray<M | null | undefined>).map((slot) => pick(slot, object))
+        : pick(material as M, object);
+    });
+    draw();
+  } finally {
+    for (let i = swapped.length - 1; i >= 0; i--) swapped[i]!.holder.material = swapped[i]!.material;
+  }
+}
+
+/**
+ * The blend, with a mask: a pixel whose normal is black was drawn by
+ * something left out of the occlusion (glass, the ghost, outlines, labels,
+ * camera cones), which then keeps its own colour instead of darkening with
+ * the surface behind it. A packed unit normal is never black.
+ */
+const MASKED_BLEND_FRAGMENT = /* glsl */ `
+  uniform float intensity;
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tNormal;
+  varying vec2 vUv;
+
+  void main() {
+    vec4 texel = texture2D( tDiffuse, vUv );
+    vec3 normal = texture2D( tNormal, vUv ).rgb;
+    float occluded = step( 0.004, normal.r + normal.g + normal.b );
+    gl_FragColor = vec4( mix( vec3( 1. ), texel.rgb, intensity * occluded ), texel.a );
+  }`;
+
+/** `three`'s NoBlending, kept here so the masks need no new runtime symbol. */
+const NO_BLENDING = 0;
+
+interface Overlay {
+  isMesh?: boolean;
+  isLine?: boolean;
+  isSprite?: boolean;
 }
 
 function createPipeline(
@@ -217,14 +280,25 @@ function createPipeline(
   // The camera and scene are set per render: the pass reads them as fields.
   let pass: GTAOPassType | null = null;
   let quad: InstanceType<FullScreenQuadCtor> | null = null;
+  let blend: ThreeNS.ShaderMaterial | null = null;
   // One normal material per side, and one that draws nothing.
   let bySide: ThreeNS.Material[] = [];
   let skip: ThreeNS.Material | null = null;
+  // Black masks for what the occlusion leaves out: meshes by side and depth
+  // test, lines by depth test, sprites by their own material (the label's
+  // shape comes from its map).
+  const meshMasks = new Map<number, ThreeNS.Material>();
+  const lineMasks = new Map<boolean, ThreeNS.Material>();
+  let spriteMasks = new WeakMap<ThreeNS.Material, ThreeNS.Material>();
+  const spriteMaskList: ThreeNS.Material[] = [];
   const size = new THREE.Vector2();
   const clearColor = new THREE.Color();
   let width = 0;
   let height = 0;
   let aoValid = false;
+
+  const normalTarget = (gtao: GTAOPassType): ThreeNS.WebGLRenderTarget | undefined =>
+    (gtao as unknown as { normalRenderTarget?: ThreeNS.WebGLRenderTarget }).normalRenderTarget;
 
   const ensure = (scene: ThreeNS.Scene, camera: ThreeNS.PerspectiveCamera): GTAOPassType => {
     renderer.getDrawingBufferSize(size);
@@ -236,7 +310,10 @@ function createPipeline(
       // Our own depth and normal pass fills the pass's own target, which
       // its setSize and dispose keep looking after.
       pass.setGBuffer(pass.depthTexture, pass.normalTexture);
-      quad = new FullScreenQuad(pass.blendMaterial);
+      blend = pass.blendMaterial.clone();
+      blend.fragmentShader = MASKED_BLEND_FRAGMENT;
+      blend.uniforms.tNormal = { value: pass.normalTexture };
+      quad = new FullScreenQuad(blend);
       bySide = [0, 1, 2].map((side) => {
         const material = pass!.normalMaterial.clone();
         material.side = side as ThreeNS.Side;
@@ -259,33 +336,67 @@ function createPipeline(
     return pass;
   };
 
-  // Depth and normals of the occluding surfaces only (`occludes`), into the
-  // pass's target, with every material put back before returning.
-  const renderGBuffer = (gtao: GTAOPassType, scene: ThreeNS.Scene, camera: ThreeNS.PerspectiveCamera) => {
-    const target = (gtao as unknown as { normalRenderTarget?: ThreeNS.WebGLRenderTarget }).normalRenderTarget;
-    if (!target || !skip) return;
-    const swapped: Swapped[] = [];
-    const pick = (material: ThreeNS.Material): ThreeNS.Material =>
-      occludes(material as unknown as MaterialLike) ? (bySide[material.side] ?? bySide[0]!) : skip!;
-    scene.traverseVisible((object) => {
-      const holder = object as unknown as Partial<Swapped['object']>;
-      const material = holder.material;
-      if (!material) return;
-      swapped.push({ object: holder as Swapped['object'], material });
-      holder.material = Array.isArray(material) ? material.map(pick) : pick(material);
-    });
+  const pickOccluder = (material: ThreeNS.Material | null | undefined): ThreeNS.Material =>
+    occludes(material as unknown as MaterialLike | null | undefined) ? (bySide[material!.side] ?? bySide[0]!) : skip!;
+
+  const maskFor = (material: ThreeNS.Material | null | undefined, object: unknown): ThreeNS.Material => {
+    if (!material || !material.visible || !material.colorWrite || occludes(material as unknown as MaterialLike)) return skip!;
+    const kind = object as Overlay;
+    if (kind.isSprite) {
+      let mask = spriteMasks.get(material);
+      if (!mask) {
+        const source = material as ThreeNS.SpriteMaterial;
+        const sprite = new THREE.SpriteMaterial({ color: 0x000000, map: source.map, rotation: source.rotation, sizeAttenuation: source.sizeAttenuation, depthTest: source.depthTest, depthWrite: false, transparent: true, alphaTest: 0.5, fog: false, toneMapped: false });
+        sprite.blending = NO_BLENDING;
+        mask = sprite;
+        spriteMasks.set(material, mask);
+        spriteMaskList.push(mask);
+      }
+      return mask;
+    }
+    if (kind.isLine) {
+      let mask = lineMasks.get(material.depthTest);
+      if (!mask) {
+        mask = new THREE.LineBasicMaterial({ color: 0x000000, depthTest: material.depthTest, depthWrite: false, transparent: true, fog: false, toneMapped: false });
+        mask.blending = NO_BLENDING;
+        lineMasks.set(material.depthTest, mask);
+      }
+      return mask;
+    }
+    if (kind.isMesh) {
+      const key = material.side * 2 + (material.depthTest ? 1 : 0);
+      let mask = meshMasks.get(key);
+      if (!mask) {
+        mask = new THREE.MeshBasicMaterial({ color: 0x000000, side: material.side, depthTest: material.depthTest, depthWrite: false, transparent: true, fog: false, toneMapped: false });
+        mask.blending = NO_BLENDING;
+        meshMasks.set(key, mask);
+      }
+      return mask;
+    }
+    // Points (stars, rain) and anything else: left as they are.
+    return skip!;
+  };
+
+  // Depth and normals of the occluding surfaces only (`occludes`), then the
+  // black masks of what is left out (drawn after, as transparent, so they
+  // test against the occluders' depth without writing their own), into the
+  // pass's target. `run` draws, or compiles for the warm-up.
+  const gbufferPasses = (scene: ThreeNS.Scene, target: ThreeNS.WebGLRenderTarget, run: () => void) => {
     const background = scene.background;
     scene.background = null;
     renderer.getClearColor(clearColor);
     const clearAlpha = renderer.getClearAlpha();
+    const autoClear = renderer.autoClear;
     try {
       renderer.setRenderTarget(target);
       renderer.setClearColor(0x7777ff, 1);
       renderer.clear();
-      renderer.render(scene, camera);
+      renderer.autoClear = false;
+      withSwappedMaterials<ThreeNS.Material>(scene, pickOccluder, run);
+      withSwappedMaterials<ThreeNS.Material>(scene, maskFor, run);
     } finally {
-      for (let i = swapped.length - 1; i >= 0; i--) swapped[i]!.object.material = swapped[i]!.material;
       scene.background = background;
+      renderer.autoClear = autoClear;
       renderer.setClearColor(clearColor, clearAlpha);
       renderer.setRenderTarget(null);
     }
@@ -295,7 +406,7 @@ function createPipeline(
   // single pass, so run the same denoise again, ping-ponging between the
   // pass's two occlusion targets and ending in the one it reads (gtaoMap).
   const denoiseAgain = (gtao: GTAOPassType, passes: number) => {
-    if (!quad || passes <= 0) return;
+    if (!quad || !blend || passes <= 0) return;
     const pd = gtao.pdMaterial;
     const raw = gtao.gtaoRenderTarget;
     const out = gtao.pdRenderTarget;
@@ -311,7 +422,7 @@ function createPipeline(
     }
     pd.uniforms.tDiffuse!.value = raw.texture;
     if (pd.uniforms.index) pd.uniforms.index.value = 0;
-    quad.material = gtao.blendMaterial;
+    quad.material = blend;
   };
 
   return {
@@ -319,16 +430,18 @@ function createPipeline(
       // The normal frame first, exactly as the loop draws it.
       renderer.render(scene, camera);
       const gtao = ensure(scene, camera);
+      const target = normalTarget(gtao);
+      if (!target || !blend) return;
       if (computeAo || !aoValid) {
-        renderGBuffer(gtao, scene, camera);
+        gbufferPasses(scene, target, () => renderer.render(scene, camera));
         // Output Off: the occlusion and its denoise land in gtaoMap only.
         gtao.render(renderer, gtao.pdRenderTarget, gtao.pdRenderTarget, 0, false);
         denoiseAgain(gtao, EXTRA_DENOISE_PASSES);
         renderer.setRenderTarget(null);
         aoValid = true;
       }
-      const blend = gtao.blendMaterial;
       blend.uniforms.tDiffuse!.value = gtao.gtaoMap;
+      blend.uniforms.tNormal!.value = gtao.normalTexture;
       blend.uniforms.intensity!.value = Math.max(0, Math.min(1, strength)) * AO_STRENGTH;
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
@@ -339,16 +452,58 @@ function createPipeline(
         renderer.autoClear = autoClear;
       }
     },
+    async warm(scene, camera) {
+      const gtao = ensure(scene, camera);
+      const target = normalTarget(gtao);
+      if (!target || !blend) return;
+      const compiling: Array<Promise<unknown>> = [];
+      // The scene's normal and mask variants, against the target they draw to.
+      gbufferPasses(scene, target, () => compiling.push(renderer.compileAsync(scene, camera)));
+      // The full-screen passes, each against its own target, so the program
+      // keys (output colour space, tone mapping) match the real draws.
+      // Like FullScreenQuad's triangle, position and uv only: a normal
+      // attribute is part of the program key, and a plane with one compiled
+      // programs the real draws never used.
+      const plane = new THREE.PlaneGeometry(2, 2);
+      plane.deleteAttribute('normal');
+      const compileQuad = (material: ThreeNS.Material, to: ThreeNS.WebGLRenderTarget | null) => {
+        const holder = new THREE.Scene();
+        holder.add(new THREE.Mesh(plane, material));
+        renderer.setRenderTarget(to);
+        compiling.push(renderer.compileAsync(holder, camera));
+      };
+      try {
+        compileQuad(gtao.gtaoMaterial, gtao.gtaoRenderTarget);
+        compileQuad(gtao.pdMaterial, gtao.pdRenderTarget);
+        compileQuad(blend, null);
+      } finally {
+        renderer.setRenderTarget(null);
+      }
+      try {
+        await Promise.all(compiling);
+      } finally {
+        plane.dispose();
+      }
+    },
     dispose() {
       pass?.dispose();
       quad?.dispose();
       for (const material of bySide) material.dispose();
+      for (const material of meshMasks.values()) material.dispose();
+      for (const material of lineMasks.values()) material.dispose();
+      for (const material of spriteMaskList) material.dispose();
+      meshMasks.clear();
+      lineMasks.clear();
+      spriteMasks = new WeakMap();
+      spriteMaskList.length = 0;
       skip?.dispose();
-      // The pass doesn't free its blend material.
+      // The pass doesn't free its blend or occlusion material.
+      blend?.dispose();
       pass?.blendMaterial.dispose();
       pass?.gtaoMaterial.dispose();
       pass = null;
       quad = null;
+      blend = null;
       bySide = [];
       skip = null;
       aoValid = false;
