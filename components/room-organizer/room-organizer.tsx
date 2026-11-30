@@ -75,7 +75,7 @@ import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSid
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
-import { ROOF_EAVE_OVERHANG, roofPeakHeight } from './lib/roof-shape';
+import { ROOF_EAVE_OVERHANG, roofAsBuilt, roofPeakHeight } from './lib/roof-shape';
 import { activeStoreyRoomScores } from './lib/room-score';
 import { focusCoverFor } from './lib/scene-insets';
 import { toggleShortcutsOverlay } from './lib/shortcut-overlay';
@@ -881,7 +881,7 @@ export function RoomOrganizer(): JSX.Element {
   const sceneWalls = sceneWallDisplay(view.wallDisplay, walkthroughActive);
   // A traced ground floor builds no shell walls; an underlay keeps them (#920).
   const tracedGround = planIsDrawing(layout);
-  const roofPeak = roofShows && layout.roof ? roofPeakHeight(layout.roof, layout.width, layout.height, layout.cutout) : 0;
+  const roofPeak = roofShows && layout.roof ? roofPeakHeight(roofAsBuilt(layout.roof, layout), layout.width, layout.height, layout.cutout) : 0;
   const framedRoof = useMemo(
     () => (roofShows ? { peak: roofPeak, overhang: ROOF_EAVE_OVERHANG } : null),
     [roofShows, roofPeak]

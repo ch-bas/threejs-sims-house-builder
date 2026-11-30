@@ -24,6 +24,7 @@ import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLam
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
+import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -1443,6 +1444,8 @@ export function useSceneEffects({
   // A gable's ends wear the top storey's walls (#661): only their finish
   // rebuilds it, and only on a gable roof.
   const gableWallsKey = JSON.stringify(gableWallsOf(roofStyle, layout.floors) ?? null);
+  // Party walls pin an L's main ridge along x (#785).
+  const roofTerrace = partyWallsHoldRidge(layout.neighbours);
   const roofOnStorey =
     activeFloorIndex === layout.floors.length - 1 ||
     (shownTo >= 0 ? shownTo >= layout.floors.length - 1 : allFloors);
@@ -1463,10 +1466,10 @@ export function useSceneEffects({
     }
 
     const baseY = buildingHeight(layout.floors);
-    const buildKey = JSON.stringify([layout.roof, layout.width, layout.height, baseY, layout.cutout ?? null, gableWallsKey]);
+    const buildKey = JSON.stringify([layout.roof, layout.width, layout.height, baseY, layout.cutout ?? null, gableWallsKey, roofTerrace]);
     if (roofOnStorey && scene.userData[ROOF_BUILD_KEY] !== buildKey) {
       const gableWalls = gableWallsOf(layout.roof.style, layout.floors);
-      buildRoof(THREE, { scene, width: layout.width, depth: layout.height, cutout: layout.cutout, baseY, spec: layout.roof, gableWalls });
+      buildRoof(THREE, { scene, width: layout.width, depth: layout.height, cutout: layout.cutout, baseY, spec: layout.roof, gableWalls, terrace: roofTerrace });
       scene.userData[ROOF_BUILD_KEY] = buildKey;
       requestShadowUpdate();
     }
@@ -1484,7 +1487,7 @@ export function useSceneEffects({
     // wallDisplay is read for the initial visibility only: the cutaway effect
     // re-applies it on change, so a display flip needn't rebuild the roof.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, layout.roof, layout.width, layout.height, cutoutKey, layout.floors.length, storeyHeightsKey, roofOnStorey, gableWallsKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, layout.roof, layout.width, layout.height, cutoutKey, layout.floors.length, storeyHeightsKey, roofOnStorey, gableWallsKey, roofTerrace]);
 
   // Walkthrough attic (#487): walking indoors where the top storey shows,
   // the roof's shingled underside gives way to a plain ceiling that opens

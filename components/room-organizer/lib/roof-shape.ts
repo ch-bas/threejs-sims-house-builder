@@ -90,7 +90,7 @@ export function roofPitchDegrees(roof: RoofShapeInput, width: number, depth: num
   if (shape.style !== 'gable' && shape.style !== 'hipped') return 0;
   // An L names its main wing's slope, which the other wing shares unless it is the wider one (#785).
   const main = cutout ? lRoofWings(shape, { width, height: depth, cutout })?.[0] : undefined;
-  if (main) return (Math.atan2(main.peak, main.halfSpan) * 180) / Math.PI;
+  if (main) return (Math.atan(main.slope) * 180) / Math.PI;
   const w = width + ROOF_EAVE_OVERHANG * 2;
   const d = depth + ROOF_EAVE_OVERHANG * 2;
   const run = shape.style === 'gable' ? (ridgeAlongX(shape, width, depth) ? d : w) / 2 : Math.min(w, d) / 2;
@@ -112,6 +112,17 @@ export function roofSlopes(roof: RoofShapeInput, width: number, depth: number, s
  * ridge back returns every dormer to its side.
  */
 export const TURNED_SIDE: Record<WallId, WallId> = { north: 'east', east: 'north', south: 'west', west: 'south' };
+
+/**
+ * The roof as an L builds it on a terrace (#785): with party walls east or
+ * west, a gable's main wing is the one whose ridge runs along x, as on a
+ * rectangle, so no north–south ridge runs gable to gable into the attached
+ * houses. Anything else is `roof` itself.
+ */
+export function roofAsBuilt<R extends RoofShape>(roof: R, house: { cutout?: FootprintCutout | null | undefined; neighbours?: { west?: boolean | undefined; east?: boolean | undefined } | undefined }): R {
+  if (!house.cutout || roof.style !== 'gable' || roof.ridge === 'x' || !partyWallsHoldRidge(house.neighbours)) return roof;
+  return { ...roof, ridge: 'x' };
+}
 
 /**
  * Whether party-wall neighbours stand against our east or west wall (#916).
@@ -150,6 +161,8 @@ export interface RoofWing {
   halfSpan: number;
   /** Rise of the ridge above the eaves. */
   peak: number;
+  /** Rise per metre of run on every slope of the wing; a hip's ends share it, so its ridge is `slope` × its shorter half. */
+  slope: number;
   /**
    * A gable's side wing only: the stretch across it that lies between the
    * main wing's gable walls, and where along it the eaves outside that
@@ -227,8 +240,8 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
     const peak = Math.min(2.2, shorter(main) * 2 * 0.45) * pitch;
     const slope = peak / shorter(main);
     return [
-      { ...main, main: true, gableEnds: [null, null], peak },
-      { ...other, main: false, gableEnds: [null, null], peak: slope * shorter(other) },
+      { ...main, main: true, gableEnds: [null, null], peak, slope },
+      { ...other, main: false, gableEnds: [null, null], peak: slope * shorter(other), slope },
     ];
   }
 
@@ -243,7 +256,7 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
     // The x wing runs west gable to east gable; the z wing from its outer end (the cut's side) into that ridge.
     const ridgeAt = (xz0 + xz1) / 2;
     return [
-      { axis: 'x', main: true, along: [xx0, xx1], gableEnds: ['west', 'east'], ridgeAt, halfSpan: xHalf, peak },
+      { axis: 'x', main: true, along: [xx0, xx1], gableEnds: ['west', 'east'], ridgeAt, halfSpan: xHalf, peak, slope: peak / xHalf },
       {
         axis: 'z',
         main: false,
@@ -252,13 +265,14 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
         ridgeAt: (zx0 + zx1) / 2,
         halfSpan: zHalf,
         peak: otherPeak,
+        slope: otherPeak / zHalf,
         under: { across: [xx0, xx1], eavesFrom: north ? ridgeAt - xHalf : ridgeAt + xHalf },
       },
     ];
   }
   const ridgeAt = (zx0 + zx1) / 2;
   return [
-    { axis: 'z', main: true, along: [zz0, zz1], gableEnds: ['north', 'south'], ridgeAt, halfSpan: zHalf, peak },
+    { axis: 'z', main: true, along: [zz0, zz1], gableEnds: ['north', 'south'], ridgeAt, halfSpan: zHalf, peak, slope: peak / zHalf },
     {
       axis: 'x',
       main: false,
@@ -267,6 +281,7 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
       ridgeAt: (xz0 + xz1) / 2,
       halfSpan: xHalf,
       peak: otherPeak,
+      slope: otherPeak / xHalf,
       under: { across: [zz0, zz1], eavesFrom: east ? ridgeAt + zHalf : ridgeAt - zHalf },
     },
   ];

@@ -3,7 +3,7 @@ import { outsideFinish } from '../lib/facade';
 import { footprintOutline } from '../lib/footprint';
 import { t } from '../lib/i18n';
 import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, type LRoofSlot } from '../lib/l-roof';
-import { FLAT_ROOF_THICKNESS, ROOF_EAVE_OVERHANG, ridgeAlongX as ridgeRunsAlongX, roofPeakHeight } from '../lib/roof-shape';
+import { FLAT_ROOF_THICKNESS, ROOF_EAVE_OVERHANG, ridgeAlongX as ridgeRunsAlongX, roofAsBuilt, roofPeakHeight } from '../lib/roof-shape';
 import { removeAndDispose } from './builder-utils';
 import { buildDormers, buildDormerWell, dormerWells } from './dormers';
 import { shutOutIndoorLampsUnder } from './outdoor-lamps';
@@ -62,6 +62,8 @@ export interface BuildRoofOptions {
    * Dormers stand only on a rectangle's slopes, so an L builds none.
    */
   cutout?: FootprintCutout | undefined;
+  /** Party walls east or west (#785): an L's gable then runs its main ridge along x (`roofAsBuilt`). */
+  terrace?: boolean | undefined;
   /**
    * The top storey's walls (#661): a gable end is the wall carried up to the
    * roof, so it wears that side's colour and pattern. Without it the ends
@@ -474,7 +476,8 @@ const L_ROOF_SLOTS: readonly LRoofSlot[] = ['shingle', 'soffit', 'barge', 'north
  * are soffit and their ends bargeboard.
  */
 function buildLRoof(THREE: ThreeModule, options: BuildRoofOptions, color: string): ThreeNS.Object3D {
-  const { width, depth, baseY, spec, cutout, gableWalls } = options;
+  const { width, depth, baseY, cutout, gableWalls } = options;
+  const spec = roofAsBuilt(options.spec, { cutout, neighbours: options.terrace ? { west: true } : undefined });
   const building = { width, height: depth, cutout };
   const buckets = new Map<LRoofSlot, number[]>();
   for (const face of lRoofFaces(spec, building) ?? []) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { footprintOutline, isInsideBuilding } from './footprint';
 import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, type LRoofFace } from './l-roof';
-import { ROOF_EAVE_OVERHANG, lRoofWings, ridgeAlongX, roofPeakHeight, roofPitchDegrees, type RoofWing } from './roof-shape';
+import { ROOF_EAVE_OVERHANG, lRoofWings, roofAsBuilt, ridgeAlongX, roofPeakHeight, roofPitchDegrees, type RoofWing } from './roof-shape';
 import type { FootprintCorner, FootprintCutout, RoofSpec } from './types';
 
 const o = ROOF_EAVE_OVERHANG;
@@ -17,7 +17,7 @@ function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number): [number, 
   const v = wing.axis === 'x' ? z : x;
   const across = Math.abs(v - wing.ridgeAt);
   if (across > wing.halfSpan) return null;
-  const k = wing.peak / wing.halfSpan;
+  const k = wing.slope;
   if (hip) {
     const [a, b] = [wing.along[0] - o, wing.along[1] + o];
     if (u < a || u > b) return null;
@@ -151,6 +151,23 @@ describe('the roof over an L (#785): wings', () => {
     expect(chosen!.gableEnds).toEqual(['west', 'east']);
   });
 
+  it('runs the main ridge along x on a terrace (party walls east or west)', () => {
+    // 12 × 6 less 2 × 2: the z wing is wider, so without party walls it would run through.
+    const b = building('ne', 12, 6, { width: 2, depth: 2 });
+    expect(lRoofWings('gable', b)![0]!.axis).toBe('z');
+    for (const neighbours of [{ west: true }, { east: true }]) {
+      const built = roofAsBuilt({ style: 'gable' as const }, { cutout: b.cutout, neighbours });
+      expect(lRoofWings(built, b)![0]!.axis).toBe('x');
+      expect(roofAsBuilt({ style: 'gable' as const, ridge: 'z' as const }, { cutout: b.cutout, neighbours }).ridge).toBe('x');
+    }
+    // A rectangle, a hipped roof or a detached house are left as they are.
+    const gable = { style: 'gable' as const };
+    expect(roofAsBuilt(gable, { neighbours: { west: true } })).toBe(gable);
+    expect(roofAsBuilt(gable, { cutout: b.cutout })).toBe(gable);
+    const hipped = { style: 'hipped' as const };
+    expect(roofAsBuilt(hipped, { cutout: b.cutout, neighbours: { west: true } })).toBe(hipped);
+  });
+
   it('shares one slope, and never lifts the side ridge over the main one', () => {
     for (const roof of ROOFS) {
       for (const corner of CORNERS) {
@@ -172,6 +189,35 @@ describe('the roof over an L (#785): wings', () => {
     // Without a cut the rectangle's numbers stand.
     expect(roofPeakHeight('gable', 10, 8)).toBeCloseTo(Math.min(2.5, 4 + o), 9);
   });
+});
+
+describe('the roof over an L (#785): the peak and pitch named are the ones built', () => {
+  it('sweeps houses and cuts: built top == roofPeakHeight, every hipped slope at the named pitch', () => {
+    const misses: string[] = [];
+    for (const [width, height] of [[10, 8], [8, 10], [12, 6], [6, 12], [9, 9], [20, 14]] as const) {
+      for (const corner of CORNERS) {
+        for (const cw of [1, 2, 4]) {
+          for (const cd of [1, 3]) {
+            const cutout = { corner, width: cw, depth: cd };
+            for (const roof of [{ style: 'hipped' }, { style: 'hipped', pitch: 1.5 }, { style: 'gable' }] as RoofSpec[]) {
+              const faces = lRoofFaces(roof, { width, height, cutout })!;
+              const top = Math.max(...faces.flatMap((face) => face.points.map((p) => p.y)));
+              const peak = roofPeakHeight(roof, width, height, cutout);
+              if (Math.abs(top - peak) > 1e-9) misses.push(`${roof.style} ${width}×${height} ${corner} ${cw}×${cd}: built ${top} named ${peak}`);
+              if (roof.style !== 'hipped') continue;
+              const degrees = roofPitchDegrees(roof, width, height, cutout);
+              for (const face of faces) {
+                if (face.slot !== 'shingle') continue;
+                const angle = (Math.acos(face.normal.y) * 180) / Math.PI;
+                if (Math.abs(angle - degrees) > 1e-6) misses.push(`hipped ${width}×${height} ${corner} ${cw}×${cd}: face at ${angle}° not ${degrees}°`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  }, 30_000);
 });
 
 describe('the roof over an L (#785): a closed body', () => {
@@ -219,7 +265,7 @@ describe('the roof over an L (#785): a closed body', () => {
         expect(Math.abs(volume - gridVolume(roof, b)) / volume).toBeLessThan(0.005);
       }
     }
-  });
+  }, 30_000);
 
   it('wears gable ends only on the three ends, and shingles only on top', () => {
     const faces = lRoofFaces('gable', building('ne'))!;

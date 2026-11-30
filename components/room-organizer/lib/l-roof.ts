@@ -79,8 +79,7 @@ function wingPlane(axis: RoofWing['axis'], nu: number, ny: number, nv: number, d
  * gable end the two halves of the verge, as thick as the rectangle's.
  */
 function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number]): Solid[] {
-  const { axis, ridgeAt: vc, halfSpan: s, peak } = wing;
-  const k = peak / s;
+  const { axis, ridgeAt: vc, halfSpan: s, slope: k } = wing;
   const left = (slot: LRoofSlot) => wingPlane(axis, 0, 1, -k, k * (s - vc), slot);
   const right = (slot: LRoofSlot) => wingPlane(axis, 0, 1, k, k * (vc + s), slot);
   const floor = wingPlane(axis, 0, -1, 0, 0, 'soffit');

@@ -266,6 +266,18 @@ describe('the roof over an L (#785)', () => {
     expect(materials.slice(3).map((m) => `#${m.color.getHexString()}`).sort()).toEqual(['#112233', '#445566']);
   });
 
+  it('builds a terrace L’s gable with the main ridge along x (#785)', () => {
+    const peakOf = (terrace: boolean) => {
+      const scene = new THREE.Scene();
+      buildRoof(THREE, { scene, width: 12, depth: 6, baseY: 3, spec: { style: 'gable' }, cutout: { corner: 'ne', width: 2, depth: 2 }, terrace });
+      return new THREE.Box3().setFromObject(bodyOf(scene)).max.y - 3;
+    };
+    const cut = { corner: 'ne' as const, width: 2, depth: 2 };
+    expect(peakOf(false)).toBeCloseTo(roofPeakHeight('gable', 12, 6, cut), 6);
+    expect(peakOf(true)).toBeCloseTo(roofPeakHeight({ style: 'gable', ridge: 'x' }, 12, 6, cut), 6);
+    expect(peakOf(true)).not.toBeCloseTo(peakOf(false), 3);
+  });
+
   it('builds no dormer on an L, and its attic opens no well', () => {
     const spec: RoofSpec = { style: 'gable', dormers: [{ id: 'd', side: 'south', width: 2, window: true }] };
     const scene = build(spec);
