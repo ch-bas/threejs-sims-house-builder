@@ -2583,6 +2583,7 @@ html[data-long-text] .pc-side-tabs {
 }
 html[data-long-text] .pc-side-tabs > [role='tab'] {
   flex: 1 1 auto;
+  min-width: 44px;
 }
 html[data-long-text] .pc-side-tabs > [role='tab'] > span {
   max-width: 100%;
@@ -2661,6 +2662,9 @@ html[data-long-text] .pc-build-tools-label {
 html[data-long-text] .pc-walk-status > .pc-glass {
   max-width: 100%;
 }
+html[data-long-text] .pc-walk-status .pc-walk-exit {
+  flex-shrink: 0;
+}
 html[data-long-text] .pc-walk-hint {
   min-width: 0;
   overflow: hidden;
@@ -2711,6 +2715,7 @@ html:lang(ja) .pc-paint-patterns .pc-tile > span {
      tracking to the longer names (INNEN AUSSEN WAND BODEN), so they stay on
      the title's line instead of wrapping under it and leaving a strip. */
   html[data-long-text] .pc-hud-left .pc-paint-tabs .pc-tile {
+    min-width: 44px;
     padding-left: 5px !important;
     padding-right: 5px !important;
     letter-spacing: 0 !important;
@@ -2762,4 +2767,37 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   html[data-long-text] .pc-floor-pill .pc-tile {
     letter-spacing: 0 !important;
   }
+}
+
+/* The dock's mode pill keeps the full mode names the app's text refers to
+   (#1044): each cell takes the width its name needs, and on a phone of 375px
+   or less a name that still doesn't fit takes a second line, hyphenated, the
+   cell growing past its 44px to hold it. */
+@media (max-width: 768px), (max-width: 1100px) and (max-height: 500px) {
+  html[data-long-text] .pc-mode-pill__cell {
+    flex: 1 1 auto !important;
+  }
+}
+@media (max-width: 375px) {
+  html[data-long-text] .pc-mode-pill__cell {
+    height: auto !important;
+    min-height: 44px;
+  }
+  html[data-long-text] .pc-mode-pill__cell .pc-mode-label {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.1;
+    hyphens: auto;
+  }
+}
+@media (max-width: 500px) {
+  /* The walls pill's tiles keep a 44px width (BAS, BAJO). */
+  html[data-long-text] .pc-wall-pill .pc-tile {
+    min-width: 44px;
+  }
+}
+/* A cut What's new list fades at its bottom edge while more follows. */
+.pc-whats-new__notes[data-more-after] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }

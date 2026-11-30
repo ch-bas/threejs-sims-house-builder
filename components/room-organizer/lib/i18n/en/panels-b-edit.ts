@@ -35,10 +35,6 @@ export const panelsBEdit = {
   modeExplore: 'EXPLORE',
   modeDesign: 'DESIGN',
   modeFurnish: 'FURNISH',
-  /** The phone dock's one-line mode names (#1044): as short as English's, which they equal. */
-  modeExploreShort: 'EXPLORE',
-  modeDesignShort: 'DESIGN',
-  modeFurnishShort: 'FURNISH',
   modeExploreHint: 'Explore — walk through the house in first person',
   modeDesignHint: 'Design — walls, doors, windows, stairs',
   modeFurnishHint: 'Furnish — the furniture catalogue',

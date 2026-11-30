@@ -16,7 +16,7 @@ import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, FURNITURE_CATALOG } fro
 import { lockedNote } from '../lib/editor-notices';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
-import { type MessageId } from '../lib/i18n';
+import { plainLabel, type MessageId } from '../lib/i18n';
 import { itemLabel, openingStyleLabel } from '../lib/i18n/names';
 import { isOpening, isWallMounted } from '../lib/opening-snap';
 import { doorStyle, opensToASide, openingStylePatch, windowStyle } from '../lib/opening-style';
@@ -696,8 +696,9 @@ function ActionTile({ icon, label, onClick, active, disabled, title, className }
       type="button"
       onClick={onClick}
       disabled={disabled}
-      title={title ?? label}
-      aria-label={label}
+      // The visible label may carry break points (U+00AD, #1044); the name and tooltip get the plain word.
+      title={title ?? plainLabel(label)}
+      aria-label={plainLabel(label)}
       className={`pc-tile${active ? ' pc-tile--active' : ''}${className ? ` ${className}` : ''}`}
       style={{
         padding: 6,

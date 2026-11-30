@@ -46,6 +46,15 @@ export function htmlLang(lang: Lang): string {
  */
 const LONG_TEXT_LANGS: ReadonlySet<string> = new Set(['de', 'fr', 'tr', 'id', 'es', 'pt']);
 
+/**
+ * A label without its soft hyphens (U+00AD): the break points a word carries
+ * for a narrow tile are for the eye; an aria-label or a tooltip gets the
+ * plain word (#1044).
+ */
+export function plainLabel(text: string): string {
+  return text.replace(/\u00AD/g, '');
+}
+
 /** Mark the page with the shown language: `lang` for screen readers and hyphenation, `data-long-text` for the layout. */
 export function markDocumentLanguage(lang: Lang): void {
   if (typeof document === 'undefined') return;
