@@ -107,6 +107,29 @@ describe('useFileDrop', () => {
     unsubscribeRestored();
   });
 
+  it('tells a backup too large to read from a house by its first bytes, and says it is a backup (#936)', async () => {
+    const { openHouse } = setup();
+    const backup = json({ format: BACKUP_FORMAT, version: BACKUP_VERSION, library: [] }, 'backup.json');
+    Object.defineProperty(backup, 'size', { value: 40 * 1024 * 1024 });
+    act(() => {
+      window.dispatchEvent(drag('drop', [backup]));
+    });
+    await waitFor(() => expect(notices.map((notice) => notice.message)).toEqual(['This backup is too large to open here (40.0 MB; backups open up to 32 MB).']));
+    expect(openHouse).not.toHaveBeenCalled();
+    expect(confirms.asked).toEqual([]);
+  });
+
+  it('still sends a house file too large to read to the import, which refuses it with its limit', async () => {
+    const { openHouse } = setup();
+    const house = json({ ...INITIAL_LAYOUT, name: 'Huge' });
+    Object.defineProperty(house, 'size', { value: 40 * 1024 * 1024 });
+    act(() => {
+      window.dispatchEvent(drag('drop', [house]));
+    });
+    await waitFor(() => expect(openHouse).toHaveBeenCalledWith(house));
+    expect(notices).toEqual([]);
+  });
+
   it('refuses a drop while a dialog holds the page, and says so while dragging', () => {
     const { hook, openHouse, refuse } = setup();
     const dialog = document.createElement('div');

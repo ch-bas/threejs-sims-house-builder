@@ -333,4 +333,68 @@ describe('useLayoutPersistence and the plan image store (#936)', () => {
     release();
     await waitFor(() => expect(stored().name).toBe('Other tab'));
   });
+
+  // --- per-storey images (#936) ---
+  const UPPER = `data:image/jpeg;base64,${'W'.repeat(20000)}`;
+  const twoStoreys = (): RoomLayout =>
+    makeLayout({
+      id: 'house-2',
+      name: 'Two plans',
+      floorPlanImage: IMAGE,
+      floors: [makeFloor(), makeFloor({ id: 'first', name: 'First', floorPlanImage: UPPER, floorPlanMode: 'underlay', floorPlanOpacity: 0.3 })],
+    });
+
+  it('stores every storey’s image, then the save names each by ref on its own storey', async () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(twoStoreys()));
+    const { result } = mount();
+    const groundRef = await hashPlanImage(IMAGE);
+    const upperRef = await hashPlanImage(UPPER);
+    await waitFor(() => {
+      const saved = stored();
+      expect(saved.floorPlanImageRef).toBe(groundRef);
+      expect((saved.floors as Record<string, unknown>[])[1]?.floorPlanImageRef).toBe(upperRef);
+    });
+    expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('data:image');
+    expect(records.get(upperRef!)).toBe(UPPER);
+    expect(result.current.layout.floors[1]?.floorPlanImage).toBe(UPPER);
+  });
+
+  it('opens a save naming two storeys’ images with both in hand', async () => {
+    const groundRef = (await hashPlanImage(IMAGE))!;
+    const upperRef = (await hashPlanImage(UPPER))!;
+    records.set(groundRef, IMAGE);
+    records.set(upperRef, UPPER);
+    const house2 = twoStoreys();
+    const { floorPlanImage: _g, ...rest } = house2;
+    const { floorPlanImage: _u, ...upper } = house2.floors[1]!;
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...rest, floorPlanImageRef: groundRef, floors: [house2.floors[0], { ...upper, floorPlanImageRef: upperRef }] })
+    );
+    const { hydrated } = mount();
+    await waitFor(() => expect(hydrated).toHaveLength(1));
+    expect(hydrated[0]).toEqual(parseStoredLayout(house2));
+    expect(notices.filter((notice) => notice.tone === 'error')).toEqual([]);
+  });
+
+  it('opens with the storey whose image is gone still naming it, and says so', async () => {
+    const groundRef = (await hashPlanImage(IMAGE))!;
+    const upperRef = (await hashPlanImage(UPPER))!;
+    records.set(groundRef, IMAGE);
+    const house2 = twoStoreys();
+    const { floorPlanImage: _g, ...rest } = house2;
+    const { floorPlanImage: _u, ...upper } = house2.floors[1]!;
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...rest, floorPlanImageRef: groundRef, floors: [house2.floors[0], { ...upper, floorPlanImageRef: upperRef }] })
+    );
+    const { hydrated } = mount();
+    await waitFor(() => expect(hydrated).toHaveLength(1));
+    expect(hydrated[0]?.floorPlanImage).toBe(IMAGE);
+    expect(hydrated[0]?.floors[1]?.floorPlanImageRef).toBe(upperRef);
+    await waitFor(() => expect(notices.some((notice) => notice.tone === 'error')).toBe(true));
+    // The next save still names the lost image: a reload tries again.
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(JSON.stringify(stored())).toContain(upperRef);
+  });
 });

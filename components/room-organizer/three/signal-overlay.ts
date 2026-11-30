@@ -1,4 +1,5 @@
 import { SIGNAL_RING_COUNT, signalRingRadius } from '../lib/plan-export/plan-geometry';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { ROOM_OBJECT_TAGS } from './room-builder';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -49,7 +50,7 @@ function addRings(
       toneMapped: false,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = markOcclusionOverlay(new THREE.Mesh(geometry, material));
     mesh.position.set(position.x, yOffset + 0.01, position.z);
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 980;

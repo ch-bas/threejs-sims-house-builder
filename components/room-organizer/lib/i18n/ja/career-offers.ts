@@ -1,0 +1,32 @@
+import type { Translation } from '../core';
+import type { careerOffers as en } from '../en/career-offers';
+
+export const careerOffers: Translation<typeof en> = {
+  offersTitle: '建築家を探している依頼主',
+  offersIntro: '依頼主を選んでください。建築費は依頼主の資金から出て、予算制限がオンになります。入居日の満足度が高いほど報酬が増えます。',
+  level: 'レベル {level}',
+  funds: '資金 {amount}',
+  fee: '報酬 最大 {amount}',
+  wishes: '希望',
+  residents: '住人',
+  take: 'この依頼を受ける',
+  takeFor: '{names}の依頼を受ける',
+  close: '閉じる',
+  otherClients: 'ほかの依頼主',
+  replaceTitle: '{names}の依頼を始めますか？',
+  fundsNote: '依頼主の資金 {funds} がこの家の予算になり、予算制限がオンになります。',
+  started: '依頼を始めました：{names}。元に戻すと、前の家が戻ります。',
+  entry: '依頼主からの依頼…',
+  entryHelp: '資金と希望を持った世帯が、家の設計を依頼しています。',
+  cardLabel: '{names}の依頼',
+  fold: '依頼を畳む',
+  show: '依頼を表示',
+  wishesMet: '希望 {total} 個中 {met} 個を達成',
+  wishMet: '（達成）',
+  wishNotYet: '（未達成）',
+  fundsLeft: '{funds} 中 残り {amount}',
+  handOver: '家を引き渡す',
+  handOverLater: '引き渡しは入居日とともに始まります',
+  outsideTerms: '依頼主の条件から外れています：{terms}。',
+  termsFewerStoreys: '依頼は {count} 階建てですが、家の階数が足りません',
+};

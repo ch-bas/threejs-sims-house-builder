@@ -53,8 +53,8 @@ export const refusals = {
     `It ${p.hung ? 'hangs' : 'stands'} where the ${String(p.names)} ${opens(p.how, Number(p.count) > 1)}.`,
 
   // The corner cut-out (lib/cutout)
-  pitchedRoofOnL: 'A gable or hipped roof can’t cover an L-shaped house yet. Choose a flat roof or no roof first.',
-  pitchedOverCutout: 'A gable or hipped roof can’t cover an L-shaped house yet. Remove the corner cut-out first.',
+  dormersOnL: 'Dormers stand only on a rectangular house’s roof. Remove the dormers before cutting the corner.',
+  dormersNeedRectangle: 'Dormers stand only on a rectangular house’s roof: fill in the corner cut-out to add one.',
   cutoutThroughEntrance: 'That corner would cut through the recessed entrance. Move the entrance first.',
   stairsInCorner: 'The {item} stands in that corner. Move it first.',
   noClearSpot: 'There is no clear spot left for the {item}. Make room or remove it first.',
@@ -109,6 +109,7 @@ export const refusals = {
   noFreeSpotBecause: "There's no free spot for the copy here or beside it. {reason}",
 
   // Moving walls (lib/wall-edit, hooks/use-wall-edit, hooks/use-wall-draft)
+  openingOnWallAxis: '{item} stays lined up with its wall: it can only be turned round.',
   wallItemWontFit: "{item} wouldn't fit on that wall any more: move it first.",
   wallBothWontFit: "{first} and {second} wouldn't both fit on that wall any more: move one first.",
   wallDecorOverOpening: '{decor} would end up over {opening}: move one first.',
@@ -130,6 +131,7 @@ export const refusals = {
   // The catalogue, files and EXPLORE
   gardenOnGround: 'Garden items go on the ground floor',
   closeDialogFirst: 'Close the open dialog first, then try the file again.',
+  backupTooLarge: 'This backup is too large to open here ({size} MB; backups open up to {limit} MB).',
   dropOneFile: 'Drop one file at a time.',
   openOneFile: 'Open one file at a time.',
   dropNotHouseFile: '“{file}” isn’t a house file. Drop a .json house or backup.',

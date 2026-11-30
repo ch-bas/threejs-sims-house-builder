@@ -1,6 +1,7 @@
 'use client';
 
 import { useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
+import { useCareerLocks } from '../hooks/use-career';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { MAX_FLOORS } from '../lib/constants';
@@ -19,7 +20,13 @@ export function FloorPill(): JSX.Element {
   const view = useViewSettings('showAllFloors', 'view2D');
   const { toggle } = useEditorViewActions();
   const floors = layout.floors;
-  const canAdd = floors.length < MAX_FLOORS;
+  // The career's storey limit in game mode (#1026), the app's otherwise.
+  const { floorLimit } = useCareerLocks();
+  const canAdd = floors.length < floorLimit.max;
+  const maxTitle =
+    floorLimit.nextLevel !== null && floors.length < MAX_FLOORS
+      ? t('careerProgress.floorsLocked', { level: floorLimit.nextLevel })
+      : t('aHeader.maxFloors', { max: MAX_FLOORS });
   // Adding a floor edits the house: not while exploring (#643).
   const exploring = useExploring();
   const notWhileExploring = useNotWhileExploring();
@@ -102,7 +109,7 @@ export function FloorPill(): JSX.Element {
         type="button"
         onClick={() => actions.addFloor()}
         disabled={!canAdd || exploring}
-        title={exploring ? notWhileExploring : canAdd ? t('aHeader.addAFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
+        title={exploring ? notWhileExploring : canAdd ? t('aHeader.addAFloor') : maxTitle}
         aria-label={t('aHeader.addFloor')}
         className="pc-tile"
         style={{

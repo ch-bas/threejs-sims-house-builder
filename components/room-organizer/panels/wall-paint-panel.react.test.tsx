@@ -22,7 +22,8 @@ function setup(floor: FloorLayout, selectedWall: Wall) {
     setFacadeColor: vi.fn(),
     clearFacade: vi.fn(),
   };
-  const value = { activeFloor: floor, actions } as unknown as RoomEditorContextValue;
+  const history = { commitNow: vi.fn(), undo: vi.fn() };
+  const value = { activeFloor: floor, actions, history } as unknown as RoomEditorContextValue;
   render(
     <RoomEditorProvider value={value}>
       <WallPaintPanel selectedWall={selectedWall} onSelectedWallChange={() => {}} />
@@ -38,7 +39,7 @@ function setup(floor: FloorLayout, selectedWall: Wall) {
       .queryAllByRole('button', { pressed: true })
       .map((button) => button.getAttribute('aria-label'))
       .filter((label) => label?.startsWith('Use colour'));
-  return { actions, checkedChips, ringedSwatches };
+  return { actions, history, checkedChips, ringedSwatches };
 }
 
 describe('WallPaintPanel — Apply-to truthfulness (#221)', () => {
@@ -379,9 +380,11 @@ describe('WallPaintPanel — Demolish wall (#564)', () => {
 
   it('demolishes the selected interior wall', () => {
     const floor = makeFloor({ interiorWalls: [{ id: 'iw-1', x1: 0, z1: 0, x2: 2, z2: 0 }] });
-    const { actions } = setup(floor, { id: 'iw-1', kind: 'interior' });
+    const { actions, history } = setup(floor, { id: 'iw-1', kind: 'interior' });
     fireEvent.click(screen.getByRole('button', { name: 'Demolish wall' }));
     expect(actions.removeInteriorWall).toHaveBeenCalledWith('iw-1');
+    // Its own undo step, so a notice's Undo takes back just the wall and what was on it (#740).
+    expect(history.commitNow).toHaveBeenCalledTimes(1);
   });
 
   it('offers nothing for the porch back wall, which the reducer refuses', () => {

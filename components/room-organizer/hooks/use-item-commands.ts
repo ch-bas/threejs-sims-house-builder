@@ -1,13 +1,14 @@
 import { useCallback } from 'react';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { careerLockRefusal } from '../lib/career/career-store';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
-import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage } from '../lib/editor-notices';
+import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage, removedNames, wallsGoneMessage } from '../lib/editor-notices';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
-import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
+import { isOpening, reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
 import { doorTrackRefusalIn } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
@@ -27,6 +28,30 @@ function itemExists(id: string): boolean {
 /** A garden surface (#924) chimes like an item: placed, or refused by the reducer. */
 function groundExists(id: string): boolean {
   return layoutStore.getState().layout.grounds?.some((ground) => ground.id === id) ?? false;
+}
+
+/**
+ * Takes down interior walls through `remove` (one dispatch, its own undo
+ * step) and, when doors, windows or decor went with them (#740), says so
+ * with an Undo and plays the one `remove` cue for what went.
+ */
+export function removeWallsWithNotice(
+  remove: () => void,
+  history: { commitNow(): void; undo(): void },
+  walls: 'one' | 'all',
+  playCue: (cue: SoundCue) => void
+): void {
+  history.commitNow();
+  const before = layoutStore.getState();
+  remove();
+  const after = layoutStore.getState();
+  if (after.layout === before.layout) return;
+  const beforeItems = before.layout.floors[before.activeFloorIndex]?.items ?? [];
+  const afterItems = after.layout.floors[after.activeFloorIndex]?.items ?? [];
+  const message = wallsGoneMessage(removedNames(beforeItems, afterItems), walls);
+  if (!message) return;
+  notifyWithUndo(message, { current: () => layoutStore.getState().layout, undo: history.undo });
+  playCue('remove');
 }
 
 export interface UseItemCommandsOptions {
@@ -143,7 +168,10 @@ export function useItemCommands({
         playCue('rotate');
         return true;
       }
-      const next = ((item.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+      // A door or window stays on its wall's axis (#740): R turns it round,
+      // to open from the other side; anything else quarter-turns.
+      const step = isOpening(item.type) ? Math.PI : Math.PI / 2;
+      const next = ((item.rotation ?? 0) + step) % (Math.PI * 2);
       // A barn or pocket door turned round runs its track the other way (#1034).
       const refusal = doorTrackRefusalIn({ ...item, rotation: next }, layout);
       if (refusal !== null) {
@@ -179,6 +207,12 @@ export function useItemCommands({
       if (!item) return;
       if (item.locked) {
         refuseLocked(itemLabel(item));
+        return;
+      }
+      // A door or window only faces along its wall (#740): a 15° turn would
+      // stand it across it, so it turns nothing, as in a selection (#583).
+      if (isOpening(item.type)) {
+        notifyRefused(t('refusals.openingOnWallAxis', { item: itemLabel(item) }), playCue);
         return;
       }
       // In [0, 2π): a twist turns both ways.
@@ -308,6 +342,12 @@ export function useItemCommands({
         allSelectedIds.size > 1 && allSelectedIds.has(primaryId)
           ? activeFloor.items.filter((item) => allSelectedIds.has(item.id))
           : activeFloor.items.filter((item) => item.id === primaryId);
+      // Career unlocks (#1026): game mode only, as paste and the catalogue tiles.
+      const locked = careerLockRefusal(copying.map((item) => item.type));
+      if (locked !== null) {
+        notifyRefusedOnce(locked, playCue);
+        return;
+      }
       if (refuseOverBudget(purchasePrice(copying))) return;
       // A barn or pocket door's copy lands half a metre along: it needs room
       // for its track there, as the reducer checks (#1034). All or none, with the reason.
@@ -382,6 +422,12 @@ export function useItemCommands({
       floorIndex: activeFloorIndex,
     });
     if (built.length === 0) return false;
+    // Career unlocks (#1026): game mode only, as the catalogue tiles.
+    const locked = careerLockRefusal(built.map((item) => item.type));
+    if (locked !== null) {
+      notifyRefusedOnce(locked, playCue);
+      return false;
+    }
     if (refuseOverBudget(purchasePrice(built))) return false;
     commitHistoryNow();
     actions.addItems(built);
@@ -447,10 +493,11 @@ export function useItemCommands({
         notifyRefusedOnce(t('refusals.porchWallGoes'), playCue);
         return;
       }
-      actions.removeInteriorWall(id);
+      // The selection guard drops a door that went with the wall.
+      removeWallsWithNotice(() => actions.removeInteriorWall(id), { commitNow: commitHistoryNow, undo: undoHistory }, 'one', playCue);
       setSelectedWall(null);
     },
-    [actions, playCue, setSelectedWall]
+    [actions, commitHistoryNow, playCue, setSelectedWall, undoHistory]
   );
 
   // Keep the selection (and the auto-opened paint panel) after hiding an

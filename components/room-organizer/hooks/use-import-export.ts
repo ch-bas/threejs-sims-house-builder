@@ -18,6 +18,7 @@ import {
   houseFile,
 } from '../lib/share-delivery';
 import { countEvent } from '../lib/visit-count';
+import { renderStill } from '../three/settled-frame';
 import { markLayoutLoaded } from './use-achievements';
 import { markFirstStep } from './use-first-steps';
 import { layoutStore } from './use-layout-store';
@@ -72,7 +73,8 @@ export function useImportExport({
     // The renderer runs without preserveDrawingBuffer, so render a fresh
     // frame synchronously — the buffer is valid within the same task.
     if (!view2D && rendererRef.current && sceneRef.current && cameraRef.current) {
-      rendererRef.current.render(sceneRef.current, cameraRef.current);
+      // The settled frame (#760) where the tier draws one.
+      renderStill(rendererRef.current, sceneRef.current, cameraRef.current);
     }
     // The plan shows one floor, so its file says which (#427). It is
     // transparent outside the house — the lawn is the canvas's CSS

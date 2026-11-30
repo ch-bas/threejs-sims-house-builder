@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
-import { addFloorPlanRepaintHandler, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
+import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { planContactShadow } from '../lib/contact-shadow';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut, type KeepOutBuilding } from '../lib/floor-keep-out';
-import { drawnFloorPlanImage, planIsDrawing } from '../lib/floor-plan-fit';
+import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
 import { cutoutRect } from '../lib/footprint';
 import {
   diffFurniture,
@@ -23,13 +23,17 @@ import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
+import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
+import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
+import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/street';
 import { generateStreet } from '../lib/street-row';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
+import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
 import { zoneFinishesKey, zoneFloorPatches } from '../lib/zones';
 import { disposeObject, removeAndDispose } from '../three/builder-utils';
@@ -56,10 +60,11 @@ import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSkyProfile, isLa
 import { clearMeasurement, renderMeasurement } from '../three/measurement';
 import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
+import { markOcclusionOverlay } from '../three/occlusion-overlays';
 import { setOutdoorVisible } from '../three/outdoor';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
-import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, clearFloorPlanImageCache, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
+import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
 import { applyTvScreens } from '../three/tv-screens';
@@ -344,11 +349,38 @@ export function useSceneEffects({
   // Which outer walls each storey builds: a door or window in one stands back
   // in its reveal (#758).
   // #920: only a plan that is the drawing reaches the 3D shell; an underlay is 2D only.
-  const planDrawn = planIsDrawing(layout);
-  const drawnPlan = planDrawn ? layout : undefined;
+  // Each storey its own (#936): what each traced storey's floor wears, by
+  // image fingerprint (never the multi-MB image itself) and placement.
+  const tracedPlansKey = useMemo(
+    () =>
+      JSON.stringify(
+        layout.floors.map((_, index) => {
+          const image = drawnFloorPlanImage(layout, index);
+          if (!image) return null;
+          const plan = storeyPlan(layout, index);
+          return [floorPlanFingerprint(image), plan.floorPlanOpacity ?? null, plan.floorPlanFitMode ?? null, plan.floorPlanTransform ?? null];
+        })
+      ),
+    // The plan fields of the house (the ground floor's) and of every floor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.floors, layout.floorPlanImage, layout.floorPlanMode, layout.floorPlanOpacity, layout.floorPlanFitMode, layout.floorPlanTransform]
+  );
+  // Every image the house holds, on any storey (#936), by fingerprint: the
+  // 2D plan's decoded copies of any other go, and all of them at unmount.
+  const heldPlansKey = useMemo(
+    () => JSON.stringify(heldPlanImages(layout).map((image) => floorPlanFingerprint(image))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.floors, layout.floorPlanImage]
+  );
+  useEffect(() => {
+    keepFloorPlanDecodes(new Set(heldPlanImages(layout)));
+    // Keyed on the images, not the layout's identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heldPlansKey]);
+  useEffect(() => clearFloorPlanDecodes, []);
   const revealWallsKey = useMemo(
-    () => JSON.stringify([planDrawn, layout.floors.map((floor) => floor.hiddenWalls ?? [])]),
-    [planDrawn, layout.floors]
+    () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? [])]),
+    [tracedPlansKey, layout.floors]
   );
 
   const interiorWallsKey = useMemo(
@@ -457,10 +489,10 @@ export function useSceneEffects({
 
     removeTagged(scene, ROOM_OBJECT_TAGS.Floor, ROOM_OBJECT_TAGS.Wall);
 
-    // The building no longer has a floor plan: release the decoded multi-MB
-    // image. (Only here — see clearFloorPlanImageCache for why buildRoom must
-    // not drop it per image-less call.)
-    if (!planDrawn) clearFloorPlanImageCache();
+    // Release the decoded multi-MB images no storey wears any more. (Only
+    // here — see clearFloorPlanImageCache for why buildRoom must not drop
+    // them per image-less call.)
+    keepFloorPlanImages(new Set(layout.floors.flatMap((_, index) => drawnFloorPlanImage(layout, index) ?? [])));
 
     const floorsToRender = allFloors
       ? layout.floors.map((floor, index) => ({ floor, index }))
@@ -510,10 +542,11 @@ export function useSceneEffects({
         ...(floor.hiddenWalls ? { hiddenWalls: floor.hiddenWalls } : {}),
         floorOpenings,
         zonePatches: zoneFloorPatches(floor, floorKeepOut(entranceBuilding, index)),
+        // The storey's own plan (#936).
         floorPlanImage: drawnFloorPlanImage(layout, index),
-        floorPlanOpacity: layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY,
-        floorPlanFitMode: layout.floorPlanFitMode ?? 'stretch',
-        floorPlanTransform: layout.floorPlanTransform,
+        floorPlanOpacity: storeyPlan(layout, index).floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY,
+        floorPlanFitMode: storeyPlan(layout, index).floorPlanFitMode ?? 'stretch',
+        floorPlanTransform: storeyPlan(layout, index).floorPlanTransform,
         floorPlan3DEffect: view.floorPlan3DEffect,
         yOffset: floorElevation(layout.floors, index),
         wallHeight: storeyHeight(floor),
@@ -525,8 +558,8 @@ export function useSceneEffects({
       // exactly when that wall is: not on the traced ground floor (buildRoom
       // builds no walls there) and not when the north wall is hidden — the
       // plan dashes the recess then, like the rest of the wall (#392).
-      const tracedGround = index === 0 && planDrawn;
-      if (entrance && index === entrance.floorIndex && !tracedGround) {
+      const traced = storeyIsTraced(layout, index);
+      if (entrance && index === entrance.floorIndex && !traced) {
         const northHidden = floor.hiddenWalls?.includes('north') ?? false;
         for (const group of buildEntrance(THREE, {
           geometry: entrance,
@@ -564,7 +597,7 @@ export function useSceneEffects({
     // when interior walls do — without this dep a door claimed by a new
     // interior wall stays double-cut into the exterior wall (#119).
     layout.width, layout.height, cutoutKey, shellFinishesKey, wallOpeningsKey, interiorWallsKey, storeyHeightsKey, layout.terrain, layout.entrance,
-    drawnPlan?.floorPlanImage, drawnPlan?.floorPlanOpacity, drawnPlan?.floorPlanFitMode, drawnPlan?.floorPlanTransform,
+    tracedPlansKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
   ]);
@@ -702,7 +735,7 @@ export function useSceneEffects({
         depth: layout.height,
         cutout: layout.cutout,
         hiddenWalls: floor?.hiddenWalls,
-        noWalls: index === 0 && planDrawn,
+        noWalls: storeyIsTraced(layout, index),
       };
       const setbacks = revealSetbacks(items, owners, revealContext, storeyH);
       // The footprint and this storey's porch gap: where wall-face parts go (#1034).
@@ -916,6 +949,7 @@ export function useSceneEffects({
       // Around the frame where it stands, back in its reveal (#758).
       outline.position.z = (group.userData.revealSetback as number | undefined) ?? 0;
       outline.userData.type = 'selection-outline';
+      markOcclusionOverlay(outline);
       outline.userData.signature = wanted.signature;
       // Decoration, not a pointer target: the furniture raycast is recursive
       // and a line's pick threshold would give the item a hit halo (#333).
@@ -1294,6 +1328,7 @@ export function useSceneEffects({
       outline.scale.copy(wallMesh.scale);
       outline.renderOrder = 999;
       outline.userData.type = 'wall-selection';
+      markOcclusionOverlay(outline);
       // Owner reference + initial visibility: applyWallDisplay keeps the
       // outline in lockstep with its wall on every orbit, and a wall already
       // hidden by cutaway must not spawn a visible ghost outline (#133).
@@ -1328,7 +1363,7 @@ export function useSceneEffects({
     shellFinishesKey, wallOpeningsKey, interiorWallsKey, storeyHeightsKey,
     layout.width, layout.height, cutoutKey, allFloors, ghostOtherFloors,
     // The rest of the shell rebuild's keys: any rebuild makes new wall meshes.
-    layout.terrain, layout.entrance, drawnPlan?.floorPlanImage, drawnPlan?.floorPlanOpacity, drawnPlan?.floorPlanFitMode, drawnPlan?.floorPlanTransform,
+    layout.terrain, layout.entrance, tracedPlansKey,
     view.floorPlan3DEffect, shellActiveKey,
   ]);
 
@@ -1449,6 +1484,9 @@ export function useSceneEffects({
   // A gable's ends wear the top storey's walls (#661): only their finish
   // rebuilds it, and only on a gable roof.
   const gableWallsKey = JSON.stringify(gableWallsOf(roofStyle, layout.floors) ?? null);
+  // Party walls pin an L gable's main ridge along x (#785); only there does a party-wall change rebuild the roof.
+  const roofTerrace =
+    !!layout.cutout && layout.roof?.style === 'gable' && layout.roof.ridge !== 'x' && partyWallsHoldRidge(layout.neighbours);
   const roofOnStorey =
     activeFloorIndex === layout.floors.length - 1 ||
     (shownTo >= 0 ? shownTo >= layout.floors.length - 1 : allFloors);
@@ -1469,10 +1507,10 @@ export function useSceneEffects({
     }
 
     const baseY = buildingHeight(layout.floors);
-    const buildKey = JSON.stringify([layout.roof, layout.width, layout.height, baseY, layout.cutout ?? null, gableWallsKey]);
+    const buildKey = JSON.stringify([layout.roof, layout.width, layout.height, baseY, layout.cutout ?? null, gableWallsKey, roofTerrace]);
     if (roofOnStorey && scene.userData[ROOF_BUILD_KEY] !== buildKey) {
       const gableWalls = gableWallsOf(layout.roof.style, layout.floors);
-      buildRoof(THREE, { scene, width: layout.width, depth: layout.height, cutout: layout.cutout, baseY, spec: layout.roof, gableWalls });
+      buildRoof(THREE, { scene, width: layout.width, depth: layout.height, cutout: layout.cutout, baseY, spec: layout.roof, gableWalls, terrace: roofTerrace });
       scene.userData[ROOF_BUILD_KEY] = buildKey;
       requestShadowUpdate();
     }
@@ -1490,7 +1528,7 @@ export function useSceneEffects({
     // wallDisplay is read for the initial visibility only: the cutaway effect
     // re-applies it on change, so a display flip needn't rebuild the roof.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, layout.roof, layout.width, layout.height, cutoutKey, layout.floors.length, storeyHeightsKey, roofOnStorey, gableWallsKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, layout.roof, layout.width, layout.height, cutoutKey, layout.floors.length, storeyHeightsKey, roofOnStorey, gableWallsKey, roofTerrace]);
 
   // Walkthrough attic (#487): walking indoors where the top storey shows,
   // the roof's shingled underside gives way to a plain ceiling that opens

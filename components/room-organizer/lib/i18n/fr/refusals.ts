@@ -50,8 +50,8 @@ export const refusals: Translation<typeof en> = {
       Number(p.count) > 1 ? `ces portes ${opens(p.how, true)}` : `cette porte ${opens(p.how, false)}`
     } : ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Choisissez d’abord un toit plat ou aucun toit.',
-  pitchedOverCutout: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Retirez d’abord la découpe d’angle.',
+  dormersOnL: 'Les lucarnes ne se posent que sur le toit d’une maison rectangulaire. Retirez les lucarnes avant de découper l’angle.',
+  dormersNeedRectangle: 'Les lucarnes ne se posent que sur le toit d’une maison rectangulaire : comblez la découpe d’angle pour en ajouter une.',
   cutoutThroughEntrance: 'Cet angle couperait l’entrée en retrait. Déplacez d’abord l’entrée.',
   stairsInCorner: 'L’objet « {item} » se trouve dans cet angle. Déplacez-le d’abord.',
   noClearSpot: 'Il ne reste aucune place libre pour l’objet « {item} ». Faites de la place ou retirez-le d’abord.',
@@ -102,6 +102,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Il n’y a pas de place libre pour la copie, ni ici ni à côté.',
   noFreeSpotBecause: 'Il n’y a pas de place libre pour la copie, ni ici ni à côté. {reason}',
 
+  openingOnWallAxis: 'L’objet « {item} » reste aligné sur son mur : on peut seulement le retourner.',
   wallItemWontFit: 'L’objet « {item} » ne tiendrait plus sur ce mur : déplacez-le d’abord.',
   wallBothWontFit: '« {first} » et « {second} » ne tiendraient plus tous les deux sur ce mur : déplacez d’abord l’un des deux.',
   wallDecorOverOpening: '« {decor} » finirait devant « {opening} » : déplacez d’abord l’un des deux.',
@@ -121,6 +122,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Les objets de jardin vont au rez-de-chaussée',
   closeDialogFirst: 'Fermez d’abord la boîte de dialogue ouverte, puis réessayez avec le fichier.',
+  backupTooLarge: 'Cette sauvegarde est trop volumineuse pour être ouverte ici ({size} Mo ; les sauvegardes s’ouvrent jusqu’à {limit} Mo).',
   dropOneFile: 'Déposez un seul fichier à la fois.',
   openOneFile: 'Ouvrez un seul fichier à la fois.',
   dropNotHouseFile: '« {file} » n’est pas un fichier de maison. Déposez une maison ou une sauvegarde au format .json.',

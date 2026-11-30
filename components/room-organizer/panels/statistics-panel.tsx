@@ -7,6 +7,7 @@ import { useActiveFloorIndex, useLayout } from '../hooks/use-layout-store';
 import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
+import { floorKeepOut } from '../lib/floor-keep-out';
 import { buildingArea } from '../lib/footprint';
 import { formatArea, formatNumber } from '../lib/format';
 import { footprintArea, itemCountByCategory } from '../lib/geometry';
@@ -14,7 +15,7 @@ import { categoryLabel, floorLabel } from '../lib/i18n/names';
 import { householdLacks, NEED_KINDS, NEED_LACK_LABELS } from '../lib/npc-needs';
 import { floorRooms, hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { houseRoomScores, ROOM_CHECKS, ROOM_TYPE_LABELS, roomCheckLabel, type RoomType } from '../lib/room-score';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entrancePlanOutline } from '../lib/street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from '../lib/street';
 import { zoneContains, zoneStats } from '../lib/zones';
 
 /** A row's name with its storey's once the house has several (the storey in the current language). */
@@ -68,7 +69,7 @@ export function StatisticsPanel(): JSX.Element {
           label: zone.name,
           storeyName: layout.floors.length > 1 ? floor.name : null,
           color: zone.color,
-          ...zoneStats(zone, floor.items, entrancePlanOutline(layout, index)),
+          ...zoneStats(zone, floor.items, floorKeepOut(layout, index)),
         }))
       ),
     [layout]

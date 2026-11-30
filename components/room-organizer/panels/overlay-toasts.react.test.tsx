@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { finishMoveIn, mountMoveInDriverForTests, playMoveIn, resetMoveInRevealForTests } from '../hooks/use-move-in-reveal';
 import { notify, notifyWithUndo, UNDO_STALE_MESSAGE } from '../lib/editor-notices';
 import { AchievementToast } from './achievement-toast';
 import { StatusToastHost } from './status-toast';
@@ -501,5 +502,47 @@ describe('the link to copy by hand (#632)', () => {
       notify('Saved', 'info');
     });
     expect(screen.getByRole('status').hasAttribute('data-focus-companion')).toBe(false);
+  });
+});
+
+describe('notices under the move-in reveal (#1030, round 2 review)', () => {
+  const COMMISSION = {
+    id: 'c-1', seed: 1, level: 1, householdKey: 'solo', residents: [{ id: 'r0', nameKey: 'ada', age: 30, traits: [] }],
+    lot: { kind: 'starter', width: 6, depth: 5, floors: 1 }, budget: 3000, fee: 500, wishes: [], quick: true,
+  } as const;
+  const RESULT = { stars: 2, score: 60, wishes: [], findings: [], events: [], leftover: 0 } as const;
+
+  it.each([
+    ['phones (the overlay stack)', true],
+    ['desktop', false],
+  ])('drops a notice with an Undo as the reveal starts, on %s, and takes none while it plays', (_where, small) => {
+    resetMoveInRevealForTests();
+    const unmountDriver = mountMoveInDriverForTests();
+    try {
+      setCompact(small);
+      const undo = vi.fn();
+      render(<StatusToastHost />);
+      act(() => {
+        notify('Removed the sofa', 'info', { action: { label: 'Undo', run: undo } });
+      });
+      expect(screen.queryByRole('button', { name: /Undo/ })).not.toBeNull();
+      act(() => {
+        playMoveIn({ commission: COMMISSION, result: RESULT });
+      });
+      expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
+      act(() => {
+        notify('Moved', 'info', { action: { label: 'Undo', run: undo } });
+        notify('A plain notice');
+      });
+      expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
+      expect(shown('A plain notice')).toBe(true);
+      act(() => finishMoveIn());
+      // The dropped Undo doesn't come back after the reveal.
+      expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull();
+      expect(undo).not.toHaveBeenCalled();
+    } finally {
+      unmountDriver();
+      resetMoveInRevealForTests();
+    }
   });
 });

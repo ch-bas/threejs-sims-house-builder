@@ -1,0 +1,32 @@
+import type { Translation } from '../core';
+import type { careerOffers as en } from '../en/career-offers';
+
+export const careerOffers: Translation<typeof en> = {
+  offersTitle: 'Mimar arayan müşteriler',
+  offersIntro: 'Bir müşteri seçin. Yapının parasını katı bütçe açık olarak müşteri öder; ücretiniz, taşınma gününde ne kadar memnun kaldıklarına göre artar.',
+  level: 'Seviye {level}',
+  funds: 'Bütçe {amount}',
+  fee: 'En fazla {amount} ücret',
+  wishes: 'İstekler',
+  residents: 'Sakinler',
+  take: 'Bu işi alın',
+  takeFor: '{names} için işi alın',
+  close: 'Kapat',
+  otherClients: 'Diğer müşteriler',
+  replaceTitle: '{names} için iş başlasın mı?',
+  fundsNote: ' Müşterinin {funds} tutarındaki bütçesi, katı bütçe açık olarak evin bütçesi olur.',
+  started: 'İş başladı: {names}. Geri alarak önceki evinizi geri getirebilirsiniz.',
+  entry: 'Müşteri işleri…',
+  entryHelp: 'Bütçesi ve istekleri olan bir hane, evini sizin yapmanızı istiyor.',
+  cardLabel: '{names} için iş',
+  fold: 'İşi katla',
+  show: 'İşi göster',
+  wishesMet: '{met}/{total} istek karşılandı',
+  wishMet: ' (tamam)',
+  wishNotYet: ' (henüz değil)',
+  fundsLeft: '{funds} bütçeden {amount} kaldı',
+  handOver: 'Evi teslim edin',
+  handOverLater: 'Teslim, taşınma günüyle birlikte gelecek',
+  outsideTerms: 'Müşterinin koşulları dışında: {terms}.',
+  termsFewerStoreys: 'iş {count} kat istiyor, evde daha az kat var',
+};

@@ -29,6 +29,14 @@ export const MAX_SNIFFED_FILE_BYTES = 32 * 1024 * 1024;
 
 export type DroppedFileKind = 'backup' | 'house';
 
+/** How much of a file too large to read whole is read to tell a backup (its format comes first). */
+export const SNIFFED_HEADER_BYTES = 4096;
+
+/** Whether the first bytes of a file are a backup's: its `format` key, as a backup writes it first. */
+export function headerIsBackup(head: string): boolean {
+  return new RegExp(`^\\s*\\{\\s*"format"\\s*:\\s*"${BACKUP_FORMAT}"`).test(head);
+}
+
 /** A backup bundle or, for anything else, a house to import (which validates it). */
 export function droppedFileKind(text: string): DroppedFileKind {
   try {

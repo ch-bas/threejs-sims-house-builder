@@ -158,6 +158,16 @@ export function removedMessage(names: readonly string[], from?: string): string 
   return from === undefined ? t('editor.removedMany', { count }) : t('editor.removedManyFrom', { count, floor: from });
 }
 
+/**
+ * What taking down one wall, or all of them, says when the doors, windows or
+ * decor on it went too (#740); null when nothing went with it.
+ */
+export function wallsGoneMessage(names: readonly string[], walls: 'one' | 'all'): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1) return t(walls === 'one' ? 'editor.wallGoneWithOne' : 'editor.wallsGoneWithOne', { item: names[0]! });
+  return t(walls === 'one' ? 'editor.wallGoneWithMany' : 'editor.wallsGoneWithMany', { count: names.length });
+}
+
 /** Names of the items in `before` that `after` no longer holds, as shown (`itemLabel` when the type is known). */
 export function removedNames(
   before: readonly { id: string; name: string; type?: string }[],

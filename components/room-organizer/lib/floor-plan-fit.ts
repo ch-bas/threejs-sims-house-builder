@@ -1,5 +1,6 @@
 import { MAX_ROOM_DIMENSION } from './constants';
-import type { FloorPlanFitMode, FloorPlanMode, FloorPlanTransform, RoomLayout, Vec2 } from './types';
+import { storeyPlan } from './storey-plans';
+import type { FloorPlanFields, FloorPlanFitMode, FloorPlanMode, FloorPlanTransform, RoomLayout, Vec2 } from './types';
 
 /**
  * Where to paint the tracing image inside the room rectangle for a fit mode.
@@ -65,19 +66,37 @@ export function isFloorPlanMode(value: unknown): value is FloorPlanMode {
 }
 
 /**
- * The ground floor's tracing image IS the finished floor (#920): the 3D floor
- * wears it, and the storey builds no shell walls, foundation, porch, reveals
- * or room floors over it. False with no image, and for an underlay, which is
- * only a guide on the 2D plan under a house built as usual. The one test for
- * every "traced ground floor" branch.
+ * A storey's tracing image IS its finished floor (#920): the 3D floor wears
+ * it, and the storey builds no shell walls, foundation, porch, reveals or
+ * room floors over it. False with no image, and for an underlay, which is
+ * only a guide on the 2D plan under a house built as usual. Takes one
+ * storey's plan fields (`storeyPlan`); `storeyIsTraced` is the one test for
+ * every "traced storey" branch.
  */
-export function planIsDrawing(layout: Pick<RoomLayout, 'floorPlanImage' | 'floorPlanMode'>): boolean {
-  return !!layout.floorPlanImage && layout.floorPlanMode !== 'underlay';
+export function planIsDrawing(plan: Pick<FloorPlanFields, 'floorPlanImage' | 'floorPlanMode'>): boolean {
+  return !!plan.floorPlanImage && plan.floorPlanMode !== 'underlay';
 }
 
-/** The image the 3D floor of storey `index` wears: the ground floor's drawing only (#920). */
-export function drawnFloorPlanImage(layout: Pick<RoomLayout, 'floorPlanImage' | 'floorPlanMode'>, index: number): string | null {
-  return index === 0 && planIsDrawing(layout) ? layout.floorPlanImage ?? null : null;
+/** Whether storey `index` is its own tracing image (#920, per storey since #936). */
+export function storeyIsTraced(layout: RoomLayout, index: number): boolean {
+  return planIsDrawing(storeyPlan(layout, index));
+}
+
+/** The image the 3D floor of storey `index` wears: its own drawing, never an underlay (#920, #936). */
+export function drawnFloorPlanImage(layout: RoomLayout, index: number): string | null {
+  const plan = storeyPlan(layout, index);
+  return planIsDrawing(plan) ? plan.floorPlanImage ?? null : null;
+}
+
+/** The fit storey `index` paints its tracing image with. */
+export function storeyPlanFit(layout: RoomLayout, index: number): FloorPlanFit {
+  const plan = storeyPlan(layout, index);
+  return floorPlanFitOf({
+    width: layout.width,
+    height: layout.height,
+    ...(plan.floorPlanFitMode ? { floorPlanFitMode: plan.floorPlanFitMode } : {}),
+    ...(plan.floorPlanTransform ? { floorPlanTransform: plan.floorPlanTransform } : {}),
+  });
 }
 
 /** The fit a layout paints its tracing image with. */

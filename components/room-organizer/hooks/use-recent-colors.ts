@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { subscribeBackupRestored } from '../lib/backup-file';
 import { useTourPhase } from './use-tour-phase';
 
 const STORAGE_KEY = 'standalone-room-organizer-recent-colors';
@@ -35,6 +36,10 @@ export function useRecentColors({ max = 8 }: UseRecentColorsOptions = {}): UseRe
       /* ignore quota errors */
     }
   }, [recent, touring]);
+
+  // A backup restore can replace the stored list (#707): show it, and pick
+  // from it, instead of writing this tab's old list back.
+  useEffect(() => subscribeBackupRestored(() => setRecent(loadInitial(max))), [max]);
 
   const pushColor = useCallback(
     (color: string) => {

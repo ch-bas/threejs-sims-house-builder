@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Achievement, achievementsEarned, loadUnlocked, saveUnlocked } from '../lib/achievements';
+import { subscribeBackupRestored } from '../lib/backup-file';
 import { layoutStore } from './use-layout-store';
 import type { KnownCollisions } from '../lib/room-score';
 import type { RoomLayout } from '../lib/types';
@@ -46,6 +47,18 @@ export function useAchievements(layout: RoomLayout, known: KnownCollisions): Use
   const knownRef = useRef(known);
   knownRef.current = known;
   const lastKnownRef = useRef<KnownCollisions | undefined>(undefined);
+
+  // A backup restore can replace the stored unlocks (#707): read them again,
+  // or the next save would merge this tab's old set back over them.
+  useEffect(
+    () =>
+      subscribeBackupRestored(() => {
+        const stored = loadUnlocked();
+        unlockedRef.current = stored;
+        setUnlocked(stored);
+      }),
+    []
+  );
 
   useEffect(() => {
     const before = lastRef.current;

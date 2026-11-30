@@ -60,6 +60,7 @@ export const panelsBView = {
   closePanels: 'Close panels',
   sidePanels: 'Side panels',
   uploadFailed: 'Failed to upload image.',
+  uploadHouseChanged: 'The floor plan wasn’t added: the house or its storey changed while the image was being read.',
   setAllGarden: 'The {set} is all garden items, and garden items go on the ground floor.',
   setNoFreeSpot: 'No free spot for the {set} — make some room first.',
   // Status toast

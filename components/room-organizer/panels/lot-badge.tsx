@@ -1,10 +1,111 @@
 'use client';
 
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
-import { useT } from '../hooks/use-t';
+import { useLanguage, useT } from '../hooks/use-t';
 import { floorLabel, houseLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
+import { HOUSE_MENU_ID, HouseMenu } from './house-menu';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
+
+/** The attribute on <html> that moves the 🌐 house menu into the drawer. */
+export const HOUSE_MENU_FOLDED_ATTRIBUTE = 'data-house-menu-folded';
+/** Clear space kept between the badge and the top-right pills. */
+const BADGE_CLEARANCE = 4;
+
+export interface BadgeFitBoxes {
+  /** The "Open panels" toggle, the badge's last box. */
+  toggle: { left: number; right: number; top: number; bottom: number };
+  /** The 🌐 button's width, whether it shows now or not. */
+  menuWidth: number;
+  /** The gap between the badge's boxes. */
+  gap: number;
+  /** The painted pills (and anything else) at the top right. */
+  pills: readonly { left: number; right: number; top: number; bottom: number }[];
+}
+
+/**
+ * Whether the 🌐 button fits in the badge (#1036): the badge with it must
+ * end clear of every top-right box on the toggle's row. Measured, not a
+ * breakpoint: the pills' width depends on the language and the floor count.
+ * The answer is the same whether the button shows now or not, so showing or
+ * folding it can't flip the answer back.
+ */
+export function houseMenuFits({ toggle, menuWidth, gap, pills }: BadgeFitBoxes, menuShown: boolean): boolean {
+  // The toggle sits after the 🌐 button: without it, it moves left by one slot.
+  const end = menuShown ? toggle.right : toggle.right + menuWidth + gap;
+  return pills.every(
+    (pill) =>
+      pill.right <= pill.left ||
+      pill.top >= toggle.bottom ||
+      pill.bottom <= toggle.top ||
+      pill.right <= toggle.left ||
+      pill.left >= end + BADGE_CLEARANCE
+  );
+}
+
+const PILLS_SELECTOR = '.pc-top-right';
+
+/**
+ * Folds the 🌐 button into the drawer (`html[data-house-menu-folded]`, see
+ * `.pc-house-menu-card`) whenever the badge with it would run into the
+ * pills, as measured before paint and again whenever either side resizes.
+ */
+function useHouseMenuFit(toggleRef: RefObject<HTMLElement>, menuRef: RefObject<HTMLElement>, language: string): boolean {
+  const [folded, setFolded] = useState(false);
+  const menuWidth = useRef(0);
+  useLayoutEffect(() => {
+    const toggle = toggleRef.current;
+    const badge = toggle?.parentElement;
+    if (!toggle || !badge) return undefined;
+    const root = document.documentElement;
+    const update = () => {
+      const menu = menuRef.current;
+      const menuShown = !!menu && menu.getClientRects().length > 0;
+      if (menu && menuShown) menuWidth.current = menu.offsetWidth;
+      const container = document.querySelector(PILLS_SELECTOR);
+      const fits = houseMenuFits(
+        {
+          toggle: toggle.getBoundingClientRect(),
+          // Before the button was ever shown, it is the toggle's size.
+          menuWidth: menuWidth.current || toggle.offsetWidth,
+          gap: parseFloat(getComputedStyle(badge).columnGap) || 0,
+          pills: container ? [...container.children].map((child) => child.getBoundingClientRect()) : [],
+        },
+        menuShown
+      );
+      if (fits) root.removeAttribute(HOUSE_MENU_FOLDED_ATTRIBUTE);
+      else root.setAttribute(HOUSE_MENU_FOLDED_ATTRIBUTE, '');
+      setFolded(!fits);
+    };
+    update();
+    // The pills grow with the floor count and the language; the badge with
+    // the house name (desktop) and the breakpoint.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    const container = document.querySelector(PILLS_SELECTOR);
+    const observeAll = () => {
+      observer?.disconnect();
+      observer?.observe(badge);
+      if (!container) return;
+      observer?.observe(container);
+      for (const child of container.children) observer?.observe(child);
+    };
+    observeAll();
+    const children = container && typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
+      observeAll();
+      update();
+    }) : null;
+    children?.observe(container as Element, { childList: true });
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      children?.disconnect();
+      window.removeEventListener('resize', update);
+      root.removeAttribute(HOUSE_MENU_FOLDED_ATTRIBUTE);
+    };
+  }, [toggleRef, menuRef, language]);
+  return folded;
+}
 
 export interface LotBadgeProps {
   sidebarCollapsed: boolean;
@@ -18,6 +119,18 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   const floorCount = useLayoutStore((s) => s.layout.floors.length);
   const activeFloor = useActiveFloor();
   const t = useT();
+  // A language change measures again: the pills' words have new widths.
+  const language = useLanguage();
+  // The house menu (#1036): language and mode, on phones too (the name hides there).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const folded = useHouseMenuFit(toggleRef, menuButtonRef, language);
+  // A turn of the phone can fold the button away under its open menu.
+  useEffect(() => {
+    if (folded) setMenuOpen(false);
+  }, [folded]);
 
   return (
     <div
@@ -27,7 +140,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
         position: 'absolute',
         top: 16,
         left: 16,
-        zIndex: 30,
+        // Over the phone's touch controls (32) while the house menu is open.
+        zIndex: menuOpen ? 41 : 30,
         display: 'flex',
         alignItems: 'center',
         gap: 8,
@@ -87,6 +201,29 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
         </div>
       </div>
       <button
+        ref={menuButtonRef}
+        type="button"
+        onClick={() => setMenuOpen((open) => !open)}
+        title={t('careerMode.menuButton')}
+        aria-label={t('careerMode.menuButton')}
+        aria-expanded={menuOpen}
+        aria-controls={menuOpen ? HOUSE_MENU_ID : undefined}
+        className={`pc-glass pc-glass--dark pc-tile pc-house-menu-button${menuOpen ? ' pc-tile--active' : ''}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '10px 12px',
+          borderRadius: 14,
+          fontSize: 16,
+          lineHeight: 1,
+        }}
+      >
+        <span aria-hidden>🌐</span>
+      </button>
+      {menuOpen && !folded && <HouseMenu anchorRef={menuButtonRef} onClose={closeMenu} />}
+      <button
+        ref={toggleRef}
         type="button"
         onClick={onToggleSidebar}
         title={sidebarCollapsed ? t('panelsBEdit.openPanels') : t('panelsBEdit.closePanels')}

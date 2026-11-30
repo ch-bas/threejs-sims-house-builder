@@ -46,8 +46,8 @@ export const refusals: Translation<typeof en> = {
   itemInDoorSwing: (p: MessageParams) =>
     `它${p.hung ? '挂' : '放'}在${String(p.names)}${opens(p.how)}的范围内。`,
 
-  pitchedRoofOnL: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先选择平屋顶或不要屋顶。',
-  pitchedOverCutout: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先移除切角。',
+  dormersOnL: '老虎窗只能设在矩形房屋的屋顶上。请先移除老虎窗，再切角。',
+  dormersNeedRectangle: '老虎窗只能设在矩形房屋的屋顶上：请先填补切角，再添加老虎窗。',
   cutoutThroughEntrance: '这个切角会穿过凹入式入口。请先移动入口。',
   stairsInCorner: '“{item}”在那个角落里。请先移动它。',
   noClearSpot: '已经没有空位可以放“{item}”了。请先腾出空间或移除它。',
@@ -98,6 +98,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: '这里和旁边都没有空位放副本。',
   noFreeSpotBecause: '这里和旁边都没有空位放副本。{reason}',
 
+  openingOnWallAxis: '“{item}”必须与所在墙对齐：只能整体翻转。',
   wallItemWontFit: '“{item}”放不下那面墙了：请先移动它。',
   wallBothWontFit: '“{first}”和“{second}”无法同时放在那面墙上了：请先移动其中一个。',
   wallDecorOverOpening: '“{decor}”会挡住“{opening}”：请先移动其中一个。',
@@ -117,6 +118,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: '花园物品只能放在底层',
   closeDialogFirst: '请先关闭打开的对话框，再试一次这个文件。',
+  backupTooLarge: '此备份过大，无法在此打开（{size} MB；备份最大 {limit} MB）。',
   dropOneFile: '一次只能拖入一个文件。',
   openOneFile: '一次只能打开一个文件。',
   dropNotHouseFile: '“{file}”不是房屋文件。请拖入 .json 房屋文件或备份。',

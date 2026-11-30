@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { resizeRefusal } from '../hooks/layout-reducer';
 import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from '../hooks/plan-calibration';
+import { useToolShown } from '../hooks/use-app-mode';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
@@ -21,6 +22,7 @@ import { formatMetres, formatNumber, imperialStep, lengthInputValue, lengthRefus
 import { floorLabel } from '../lib/i18n/names';
 import { planImagePending, planImageProblem, planImageProblemText } from '../lib/plan-image-ref';
 import { MAX_NAME_LENGTH } from '../lib/schema';
+import { storeyPlan } from '../lib/storey-plans';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FloorPlanFitMode, type FootprintCorner, type FootprintCutout } from '../lib/types';
 import { isComposingKey } from '../lib/walk-input';
@@ -161,20 +163,23 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
   const unit = useLengthUnit();
   const t = useT();
   const calibrating = usePlanCalibration() !== null;
-  const transform = layout.floorPlanTransform;
+  // The active storey's own image (#936).
+  const transform = storeyPlan(layout, activeFloorIndex).floorPlanTransform;
 
   const start = async (phase: CalibrationPhase) => {
-    const url = layout.floorPlanImage;
+    const floorIndex = activeFloorIndex;
+    const url = storeyPlan(layout, floorIndex).floorPlanImage;
     if (!url || exploring) return;
     const size = await imageSize(url);
-    // Read the house again after the wait: the image may be gone or replaced.
-    if (!size || layoutStore.getState().layout.floorPlanImage !== url) {
+    // Read the house again after the wait: the image may be gone or replaced,
+    // or another storey may show now.
+    const state = layoutStore.getState();
+    if (!size || state.activeFloorIndex !== floorIndex || storeyPlan(state.layout, floorIndex).floorPlanImage !== url) {
       refuse(t('panelsBBuild.planUnreadable'));
       return;
     }
-    if (activeFloorIndex !== 0) actions.setActiveFloorIndex(0);
     setView((v) => ({ ...v, view2D: true, drawZoneMode: false, drawWallMode: false, measurementMode: false }));
-    startPlanCalibration(size, phase);
+    startPlanCalibration(size, phase, floorIndex);
     onStart?.();
   };
 
@@ -236,7 +241,7 @@ export interface RoomSettingsPanelProps {
 }
 
 export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomSettingsPanelProps): JSX.Element {
-  const { layout, activeFloor, actions } = useRoomEditor();
+  const { layout, activeFloor, activeFloorIndex, actions } = useRoomEditor();
   const refuse = useRefusal();
   const unit = useLengthUnit();
   const t = useT();
@@ -254,7 +259,12 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const fileInputId = useId();
   const planModeId = useId();
   const exploring = useExploring();
-  const underlay = layout.floorPlanMode === 'underlay';
+  // Each storey traces its own image (#936): the plan below is the active storey's.
+  const plan = storeyPlan(layout, activeFloorIndex);
+  const ground = activeFloorIndex === 0;
+  const underlay = plan.floorPlanMode === 'underlay';
+  // Game mode leaves tracing out (#1028); a plan already on this storey can still be removed.
+  const tracing = useToolShown('floorPlanTracing') || plan.floorPlanImage !== undefined || planImagePending(plan);
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -345,15 +355,17 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           />
         </div>
 
+        {tracing && (
         <div className="pt-2 border-t">
           <Label className="text-sm font-medium">{t('panelsBBuild.floorPlanImage')}</Label>
+          <p className="mt-1 text-xs text-muted-foreground">{t('panelsBBuild.planForStorey', { floor: floorLabel(activeFloor) })}</p>
           <div className="mt-2 space-y-2">
-            {layout.floorPlanImage ? (
+            {plan.floorPlanImage ? (
               <>
                 <div className="text-xs text-muted-foreground bg-green-50 p-2 rounded">{t('panelsBBuild.planUploaded')}</div>
                 <div>
                   <Label htmlFor={opacityId} className="text-xs">
-                    {t('panelsBBuild.opacity', { percent: ((layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0) })}
+                    {t('panelsBBuild.opacity', { percent: ((plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0) })}
                   </Label>
                   <Input
                     id={opacityId}
@@ -361,7 +373,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                     min="0"
                     max="1"
                     step="0.05"
-                    value={layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY}
+                    value={plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY}
                     onChange={(e) => actions.setFloorPlanOpacity(parseFloat(e.target.value))}
                     className="w-full"
                   />
@@ -377,7 +389,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                       onChange={() => actions.setFloorPlanMode('drawing')}
                       className="w-4 h-4"
                     />
-                    {t('panelsBBuild.planAsGround')}
+                    {t(ground ? 'panelsBBuild.planAsGround' : 'panelsBBuild.planAsStorey')}
                   </label>
                   <label className="flex items-center gap-2 text-xs cursor-pointer">
                     <input
@@ -392,7 +404,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                   <p className="text-xs text-muted-foreground">
                     {underlay
                       ? t('panelsBBuild.planGuideNote')
-                      : t('panelsBBuild.planGroundNote')}
+                      : t(ground ? 'panelsBBuild.planGroundNote' : 'panelsBBuild.planStoreyNote')}
                   </p>
                 </fieldset>
                 {!underlay && (
@@ -417,14 +429,14 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
 
                 <TracingScale {...(onCalibrateStart ? { onStart: onCalibrateStart } : {})} />
 
-                {!layout.floorPlanTransform && (
+                {!plan.floorPlanTransform && (
                 <div>
                   <Label htmlFor={fitModeId} className="text-xs">
                     {t('panelsBBuild.fitMode')}
                   </Label>
                   <Select
                     id={fitModeId}
-                    value={layout.floorPlanFitMode ?? 'stretch'}
+                    value={plan.floorPlanFitMode ?? 'stretch'}
                     onValueChange={(value) => actions.setFloorPlanFitMode(value as FloorPlanFitMode)}
                     className="w-full text-xs"
                   >
@@ -433,7 +445,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                     <option value="contain">{t('panelsBBuild.fitContain')}</option>
                   </Select>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {t(FIT_MODE_HINTS[layout.floorPlanFitMode ?? 'stretch'])}
+                    {t(FIT_MODE_HINTS[plan.floorPlanFitMode ?? 'stretch'])}
                   </p>
                 </div>
                 )}
@@ -445,10 +457,10 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
             ) : (
               <>
                 {/* #936: a stored image this browser couldn't read back. */}
-                {planImagePending(layout) && (
+                {planImagePending(plan) && (
                   <>
                     <p role="status" className="text-xs text-muted-foreground">
-                      {planImageProblemText(planImageProblem(layout.floorPlanImageRef))}
+                      {planImageProblemText(planImageProblem(plan.floorPlanImageRef))}
                     </p>
                     <Button onClick={() => actions.setFloorPlan(null)} variant="outline" size="sm" className="w-full text-xs">
                       {t('panelsBBuild.removePlan')}
@@ -476,6 +488,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
             )}
           </div>
         </div>
+        )}
       </CardContent>
     </Card>
   );

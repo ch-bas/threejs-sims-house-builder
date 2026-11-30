@@ -295,8 +295,8 @@ export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
     material = buildFloorPlanMaterial(THREE, options, options.floorPlanImage);
   } else {
     // Note: an image-less call must NOT drop the decoded-image cache here —
-    // only floor 0 carries the plan, so in a multi-floor rebuild every upper
-    // floor would wipe the cache floor 0 just warmed and the multi-MB data
+    // only traced storeys carry a plan, so in a multi-floor rebuild every other
+    // floor would wipe the cache a traced one just warmed and the multi-MB data
     // URL would re-decode on every other rebuild (#119). The caller clears
     // the cache via clearFloorPlanImageCache() when the plan is truly gone.
     material = buildFloorMaterial(THREE, {
@@ -538,8 +538,8 @@ function addFoundation(
 
 // Data-URL floor plans are multi-MB and decoding them dominates a shell
 // rebuild. Cache the decoded image element (not the Texture — textures are
-// disposed along with their meshes) keyed on the URL; single entry, since a
-// building has one floor plan. `image` is null while the one decode is in
+// disposed along with their meshes) keyed on the URL; one entry per storey's
+// image (#936). `image` is null while the one decode is in
 // flight: rebuilds that land meanwhile (opacity slider, fit mode) queue on it
 // instead of starting another decode. The fitted composites sit beside it,
 // one per texture role.
@@ -553,7 +553,7 @@ interface FloorPlanImageEntry {
 }
 type FloorPlanRole = 'map' | 'displacement';
 
-let floorPlanImageCache: FloorPlanImageEntry | null = null;
+const floorPlanImageCache = new Map<string, FloorPlanImageEntry>();
 
 /**
  * Drop the decoded floor-plan cache. Call when the building no longer has a
@@ -561,7 +561,12 @@ let floorPlanImageCache: FloorPlanImageEntry | null = null;
  * buildRoom call, which would thrash the cache in multi-floor rebuilds (#119).
  */
 export function clearFloorPlanImageCache(): void {
-  floorPlanImageCache = null;
+  floorPlanImageCache.clear();
+}
+
+/** Drop every decoded plan but the images in `urls` (the storeys' still traced, #936). */
+export function keepFloorPlanImages(urls: ReadonlySet<string>): void {
+  for (const url of [...floorPlanImageCache.keys()]) if (!urls.has(url)) floorPlanImageCache.delete(url);
 }
 
 function withFloorPlanImage(
@@ -570,16 +575,17 @@ function withFloorPlanImage(
   onReady: (image: HTMLImageElement) => void,
   onFail?: () => void
 ): void {
-  if (floorPlanImageCache?.url === url) {
-    if (floorPlanImageCache.image) onReady(floorPlanImageCache.image);
+  const cached = floorPlanImageCache.get(url);
+  if (cached) {
+    if (cached.image) onReady(cached.image);
     else {
-      floorPlanImageCache.waiters.push(onReady);
-      if (onFail) floorPlanImageCache.failures.push(onFail);
+      cached.waiters.push(onReady);
+      if (onFail) cached.failures.push(onFail);
     }
     return;
   }
   const entry: FloorPlanImageEntry = { url, image: null, waiters: [onReady], failures: onFail ? [onFail] : [], composites: {} };
-  floorPlanImageCache = entry;
+  floorPlanImageCache.set(url, entry);
   new THREE.ImageLoader().load(
     url,
     (image) => {
@@ -595,7 +601,7 @@ function withFloorPlanImage(
       entry.waiters = [];
       const failures = entry.failures;
       entry.failures = [];
-      if (floorPlanImageCache === entry) floorPlanImageCache = null;
+      if (floorPlanImageCache.get(url) === entry) floorPlanImageCache.delete(url);
       for (const failure of failures) failure();
     }
   );
@@ -605,8 +611,8 @@ function withFloorPlanImage(
  * Decode the floor plan into the shared cache and resolve once it is ready
  * (null if it fails to decode). A buildRoom call made after this resolves
  * gets the plan synchronously. The GLB export awaits it (#373): the cache
- * holds one entry and is only warmed when the ground floor is on screen, so
- * an export built cold would carry the placeholder floor instead.
+ * is only warmed for the storeys on screen, so an export built cold would
+ * carry the placeholder floor instead.
  */
 export function loadFloorPlanImage(THREE: ThreeModule, url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => withFloorPlanImage(THREE, url, resolve, () => resolve(null)));
@@ -635,7 +641,7 @@ function fittedFloorPlan(
   const key = role === 'map'
     ? `${mode}|${roomAspect}|${placed}|${options.floorColor}|${options.floorPlanOpacity}`
     : `${mode}|${roomAspect}|${placed}`;
-  const cache = floorPlanImageCache?.image === image ? floorPlanImageCache : null;
+  const cache = [...floorPlanImageCache.values()].find((entry) => entry.image === image) ?? null;
   const cached = cache?.composites[role];
   if (cached?.key === key) return cached.canvas;
 

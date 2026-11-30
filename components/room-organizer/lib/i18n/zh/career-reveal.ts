@@ -1,0 +1,31 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerReveal as en } from '../en/career-reveal';
+
+export const careerReveal: Translation<typeof en> = {
+  region: '入住日',
+  titleFor: '入住日：{household}',
+  arriving: '他们到门口了……',
+  clock: '现在 {time}',
+  dayProgress: '他们的第一天',
+  skip: '跳到评分',
+  woke: '{resident}起床了。',
+  ate: '{resident}在餐桌旁吃饭。',
+  ateStanding: '{resident}站着吃饭。',
+  washed: '{resident}洗漱了。',
+  queued: '{resident}排队等卫生间。',
+  worked: '{resident}做了些工作。',
+  played: '{resident}玩得很开心。',
+  rested: '{resident}歇了歇脚。',
+  slept: '{resident}上床睡觉了。',
+  wentOutside: '{resident}出门了。',
+  said: '{resident}：“{text}”',
+  residentFallback: '住户 {n}',
+  householdFallback: '你的客户',
+  findingGood: '他们喜欢的一点。',
+  findingBad: '让他们不满的一点。',
+  photoBefore: '之前',
+  photoAfter: '之后',
+  photoKept: '一张前后对比照片已存入相册。',
+  photoAlbumFull: '相册已满，这次交房没有前后对比照片。',
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: '评分：3 星中的 {count} 星。', other: '评分：3 星中的 {count} 星。' }, 'zh'),
+};

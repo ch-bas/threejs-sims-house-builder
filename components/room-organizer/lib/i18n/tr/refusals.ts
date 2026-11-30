@@ -46,8 +46,8 @@ export const refusals: Translation<typeof en> = {
   itemInDoorSwing: (p: MessageParams) =>
     `Bu eşya, ${Number(p.count) > 1 ? 'şu kapıların' : 'şu kapının'} ${opens(p.how)} alanda ${p.hung ? 'asılı' : 'duruyor'}: ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce düz çatı ya da çatısız seçin.',
-  pitchedOverCutout: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce köşe kesimini kaldırın.',
+  dormersOnL: 'Çatı pencereleri yalnızca dikdörtgen bir evin çatısına konabilir. Köşeyi kesmeden önce çatı pencerelerini kaldırın.',
+  dormersNeedRectangle: 'Çatı pencereleri yalnızca dikdörtgen bir evin çatısına konabilir: Eklemek için köşe kesimini kapatın.',
   cutoutThroughEntrance: 'Bu köşe, içeri çekik girişi keser. Önce girişi taşıyın.',
   stairsInCorner: '“{item}” eşyası o köşede duruyor. Önce onu taşıyın.',
   noClearSpot: '“{item}” eşyası için boş yer kalmadı. Yer açın ya da önce onu kaldırın.',
@@ -98,6 +98,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Kopya için ne burada ne de yanında boş yer var.',
   noFreeSpotBecause: 'Kopya için ne burada ne de yanında boş yer var. {reason}',
 
+  openingOnWallAxis: '“{item}” duvarıyla hizalı kalır: yalnızca ters çevrilebilir.',
   wallItemWontFit: '“{item}” artık o duvara sığmıyor: önce onu taşıyın.',
   wallBothWontFit: '“{first}” ve “{second}” artık o duvara birlikte sığmıyor: önce birini taşıyın.',
   wallDecorOverOpening: '“{decor}”, “{opening}” eşyasının önüne gelecek: önce birini taşıyın.',
@@ -117,6 +118,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Bahçe eşyaları zemin kata konur',
   closeDialogFirst: 'Önce açık pencereyi kapatın, sonra dosyayı yeniden deneyin.',
+  backupTooLarge: 'Bu yedek burada açılamayacak kadar büyük ({size} MB; yedekler en fazla {limit} MB olabilir).',
   dropOneFile: 'Bir seferde tek dosya bırakın.',
   openOneFile: 'Bir seferde tek dosya açın.',
   dropNotHouseFile: '“{file}” bir ev dosyası değil. Bir .json ev ya da yedek dosyası bırakın.',

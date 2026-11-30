@@ -1,3 +1,4 @@
+import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
@@ -410,7 +411,26 @@ export interface FacadeFinish {
   colors?: Partial<Record<WallId, string>>;
 }
 
-export interface FloorLayout {
+/**
+ * One storey's tracing image (#936): the ground floor's sits on `RoomLayout`
+ * (where saves before per-storey plans keep it), every other storey's on its
+ * `FloorLayout`. Read and write them through lib/storey-plans.ts, never by
+ * field: `storeyPlan(layout, index)`.
+ */
+export interface FloorPlanFields {
+  floorPlanImage?: string;
+  /** The stored image's ref (`sha256-…`) in place of `floorPlanImage`: saves name it, the house on screen holds the image. */
+  floorPlanImageRef?: string;
+  floorPlanOpacity?: number;
+  floorPlanFitMode?: FloorPlanFitMode;
+  /** The traced plan's calibration (#726); wins over the fit mode. */
+  floorPlanTransform?: FloorPlanTransform;
+  /** The tracing image as a finished floor or an underlay (#920); absent is 'drawing'. */
+  floorPlanMode?: FloorPlanMode;
+}
+
+/** A storey. Its plan fields (`FloorPlanFields`) are used on every storey but the ground floor's, which are the house's (#936). */
+export interface FloorLayout extends FloorPlanFields {
   id: string;
   name: string;
   items: FurnitureItem[];
@@ -584,6 +604,8 @@ export interface RoomLayout {
   budget?: HardBudget;
   /** The challenge brief this house is played under (#909); see lib/challenges.ts. */
   challenge?: LayoutChallenge;
+  /** The client's commission this house is built for (#1022); see lib/career/commissions.ts. Never with `challenge`. */
+  commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
 }

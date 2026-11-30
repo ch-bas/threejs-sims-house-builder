@@ -286,7 +286,7 @@ export function isUntouchedChallengeLot(layout: RoomLayout): boolean {
 }
 
 /** JSON with every object's keys sorted: the schema and the store rebuild objects in their own key order. */
-function canonicalJson(value: unknown): string {
+export function canonicalJson(value: unknown): string {
   return JSON.stringify(value, (_key, inner: unknown) => {
     if (inner === null || typeof inner !== 'object' || Array.isArray(inner)) return inner;
     const record = inner as Record<string, unknown>;

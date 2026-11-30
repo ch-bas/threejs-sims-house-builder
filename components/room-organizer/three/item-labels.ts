@@ -2,6 +2,7 @@ import { itemLabel } from '../lib/i18n/names';
 import { mountBand } from '../lib/mount-band';
 import { itemForStorey, storeyHeight } from '../lib/storeys';
 import { disposeObject } from './builder-utils';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { DisposableLruCache } from './texture-lru';
 import type { FloorLayout, FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -71,7 +72,7 @@ function createLabelSprite(THREE: ThreeModule, text: string): ThreeNS.Sprite {
   const texture = master.clone();
 
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
-  const sprite = new THREE.Sprite(material);
+  const sprite = markOcclusionOverlay(new THREE.Sprite(material));
   sprite.scale.set(1.2, 0.3, 1);
   return sprite;
 }

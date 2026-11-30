@@ -15,6 +15,7 @@ import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
+import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { wallSideAt, type WallSide } from '../lib/wall-sides';
@@ -524,7 +525,9 @@ export function useCanvas2DInteraction(
     const paintGhost = (): void => {
       rafId = null;
       const { layout: committed, activeFloor, view, selectedItemId, extraSelectedIds, selectedZoneId, selectedWallId, roomsToName, roomScores } = paramsRef.current;
-      const layout = imageDrag ? { ...committed, floorPlanTransform: imageDrag.latest } : committed;
+      // The image dragged is the active storey's own (#936).
+      const dragged = imageDrag?.latest;
+      const layout = dragged ? withStoreyPlan(committed, planFloorIndex(committed.floors, activeFloor), (plan) => ({ ...plan, floorPlanTransform: dragged })) : committed;
       const session = gesture?.started ? gesture : null;
       const wallMove = wallHold?.started ? paramsRef.current.wallMovePreview?.() : null;
       const items = session ? overlayGhostPlacements(activeFloor.items, session.latest) : (wallMove?.items ?? activeFloor.items);
@@ -768,7 +771,7 @@ export function useCanvas2DInteraction(
       // point if it is a tap; placing, it takes the image.
       const calibration = getPlanCalibration();
       if (calibration && !p.exploring) {
-        const transform = p.layout.floorPlanTransform;
+        const transform = storeyPlan(p.layout, planFloorIndex(p.layout.floors, p.activeFloor)).floorPlanTransform;
         if (calibration.phase !== 'move' || !transform) {
           const at = local(event);
           pan = { pointerId: event.pointerId, last: at, down: at, threshold: dragThresholdPx(event.pointerType), started: false, tapBefore: null, touch: event.pointerType === 'touch', calibrating: true };
