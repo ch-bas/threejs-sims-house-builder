@@ -25,16 +25,20 @@ const result = runMoveIn(familyHouse(), commission, {
 
 describe('the move-in rating card (#1023)', () => {
   it('shows the stars, the score, the reasons, the wishes and the money', () => {
-    render(<MoveInCard result={result} commission={commission} onDone={vi.fn()} residentName={(r) => (r.id === 'r3' ? 'Mia' : r.id)} />);
+    render(<MoveInCard result={result} commission={commission} onDone={vi.fn()} residentName={(r) => `Mia-${r.id}`} />);
     expect(screen.getByRole('dialog', { name: 'Move-in day' })).toBeTruthy();
     expect(screen.getByRole('img', { name: `Rated ${result.stars} stars out of 3` })).toBeTruthy();
     expect(screen.getByText(`Score ${result.score} of 100`)).toBeTruthy();
     expect(screen.getByText('What they loved')).toBeTruthy();
     expect(screen.getByText('Everyone ate at the table')).toBeTruthy();
-    expect(screen.getByText(/^Mia queued \d+ min for the bathroom$/)).toBeTruthy();
+    expect(screen.getByText(/^Mia-r\d queued \d+ min for the bathroom$/)).toBeTruthy();
     expect(screen.getByText('A home office')).toBeTruthy();
     expect(screen.getByText('Somewhere to sit in the garden')).toBeTruthy();
+    // Paid as the career store pays: the fee by stars, a tenth of the leftover up to half the fee.
+    expect(screen.getByText('Fee (3 of 3 stars)')).toBeTruthy();
     expect(screen.getByText('$5,000')).toBeTruthy();
+    expect(screen.getByText('$2,500')).toBeTruthy();
+    expect(screen.getByText('$7,500')).toBeTruthy();
   });
 
   it('lists at most three of each, the weightiest first', () => {
@@ -47,6 +51,8 @@ describe('the move-in rating card (#1023)', () => {
     );
     const { loved, bothered } = cardReasons(flawed.findings);
     expect(bothered).toHaveLength(MOVE_IN_REASONS);
+    // One line per kind.
+    expect(new Set(bothered.map((f) => f.kind)).size).toBe(bothered.length);
     expect(loved.length).toBeLessThanOrEqual(MOVE_IN_REASONS);
     expect(bothered.map((f) => Math.abs(f.weight))).toEqual([...bothered.map((f) => Math.abs(f.weight))].sort((a, b) => b - a));
   });

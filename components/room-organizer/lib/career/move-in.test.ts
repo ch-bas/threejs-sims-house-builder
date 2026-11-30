@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from '../__testfixtures__/cpu-time';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
-import { door, familyCommission, familyHouse, item, resident, spoilt, without } from './__testfixtures__/houses';
+import { big as bigHouse, door, familyCommission, familyHouse, item, resident, shed, spoilt, without } from './__testfixtures__/houses';
 import { CRITIC_KINDS } from './critic';
 import { DAY_FROM, DAY_KINDS, DAY_TO, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
 import type { RoomLayout } from '../types';
@@ -116,13 +116,14 @@ describe('what the day finds', () => {
     expect(noTable.events.some((e) => e.what === 'ateStanding')).toBe(true);
   });
 
-  it('queuedBathroom / noBathroomQueue: four for one bathroom queue; three with staggered mornings do not', () => {
+  it('queuedBathroom / noBathroomQueue: four for one bathroom queue; a household up at different hours does not', () => {
     const queue = goodDay.findings.find((f) => f.kind === 'queuedBathroom');
     expect(queue?.params.minutes).toBeGreaterThanOrEqual(10);
     expect(goodDay.events.some((e) => e.what === 'queued')).toBe(true);
-    const staggered = familyCommission({ residents: [resident('r0', 40, ['earlyRiser']), resident('r1', 30, ['nightOwl']), resident('r2', 70)] });
-    const calm = day(familyHouse(), staggered);
+    const small = familyCommission({ residents: [resident('r0', 40), resident('r1', 30, ['nightOwl']), resident('r2', 70, ['nightOwl'])] });
+    const calm = day(familyHouse(), small);
     expect(kindsOf(calm)).not.toContain('queuedBathroom');
+    expect(kindsOf(calm)).toContain('noBathroomQueue');
   });
 
   it('longTrip: a long walk to the fridge', () => {
@@ -202,6 +203,81 @@ describe('what the day finds', () => {
     expect(empty.stars).toBe(1);
     expect(kindsOf(empty)).toEqual(expect.arrayContaining(['couldNotEat', 'couldNotWash', 'sleptOnFloor']));
   });
+});
+
+describe('a fair rating (#1023 review)', () => {
+  /** A deterministic shuffle: the same `n` always gives the same order. */
+  function shuffle<T>(list: T[], n: number): T[] {
+    const random = seededRandom(n);
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j]!, list[i]!];
+    }
+    return list;
+  }
+
+  it('gives the same result whatever order the house stores its things in', () => {
+    const base = JSON.stringify(goodDay);
+    for (let n = 1; n <= 20; n++) {
+      const layout = spoilt((f) => {
+        shuffle(f.ground, n);
+        shuffle(f.upper, n + 100);
+        shuffle(f.groundWalls, n + 200);
+        shuffle(f.upperWalls, n + 300);
+      });
+      expect(JSON.stringify(runMoveIn(layout, family)), `shuffle ${n}`).toBe(base);
+    }
+  });
+
+  it('barely moves with the seed: the stars never do', () => {
+    const scores = Array.from({ length: 30 }, (_, i) => runMoveIn(familyHouse(), familyCommission({ seed: i + 1 })));
+    const values = scores.map((r) => r.score);
+    expect(Math.max(...values) - Math.min(...values)).toBeLessThanOrEqual(2);
+    expect(new Set(scores.map((r) => r.stars)).size).toBe(1);
+  }, 60000);
+
+  it('gives the reviewer’s degenerate houses one star at most', () => {
+    const degenerate: Record<string, RoomLayout> = {
+      shed: shed(),
+      noToilet: spoilt(({ upper }) => without(upper, 'toilet')),
+      noFrontDoor: spoilt(({ ground }) => without(ground, 'front-door')),
+      noDoors: spoilt((f) => {
+        for (const list of [f.ground, f.upper]) for (const id of list.filter((it) => it.type === 'door').map((it) => it.id)) without(list, id);
+      }),
+      noStairs: spoilt(({ ground }) => without(ground, 'stairs')),
+      empty: makeLayout({ width: 10, height: 8, floors: [makeFloor({ items: [door('front', 0, 4, Math.PI)] })] }),
+    };
+    for (const [name, layout] of Object.entries(degenerate)) expect(day(layout).stars, name).toBe(1);
+  });
+
+  it('counts a bunk bed as two beds', () => {
+    const bunk = day(spoilt(({ upper }) => {
+      without(upper, 'kid-bed-1', 'kid-bed-2');
+      upper.push(item({ id: 'bunk', type: 'bunk-bed', width: 1.0, depth: 2.0, height: 1.65, position: { x: -3.9, z: 2.5 }, rotation: Math.PI / 2 }));
+    }));
+    expect(kindsOf(bunk)).toContain('everyoneHasBed');
+    expect(kindsOf(bunk)).not.toContain('sleptOnSofa');
+  });
+
+  it('taking the basin out never raises the score', () => {
+    const noBasin = day(spoilt(({ upper }) => without(upper, 'basin')));
+    expect(noBasin.score).toBeLessThanOrEqual(goodDay.score);
+  });
+
+  it('rates a footprint that is not a number one star instead of throwing', () => {
+    for (const width of [Number.NaN, Number.POSITIVE_INFINITY, 0, -4]) {
+      const result = day(familyHouse({ width }));
+      expect(result.stars).toBe(1);
+      expect(result.events).toEqual([]);
+    }
+  });
+
+  it('lives a day in the reviewer’s big four-storey house within 400 ms of CPU', () => {
+    const big = bigHouse();
+    runMoveIn(big, family);
+    const { cpuMs } = measureCpu(() => runMoveIn(big, family));
+    expect(cpuMs).toBeLessThan(400);
+  }, 30000);
 });
 
 describe('score and stars', () => {

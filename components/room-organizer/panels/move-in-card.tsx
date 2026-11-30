@@ -3,6 +3,7 @@
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useT } from '../hooks/use-t';
+import { moveInPay, rankedReasons } from '../lib/career/move-in';
 import { findingText, residentNamer, wishLabel } from '../lib/career/move-in-text';
 import { formatMoney } from '../lib/format';
 import type { Commission, HouseFinding, MoveInResult, Resident } from '../lib/career/types';
@@ -21,8 +22,10 @@ export interface MoveInCardProps {
 
 /** The best and the worst points the card lists: findings that move the rating, most important first. */
 export function cardReasons(findings: readonly HouseFinding[]): { loved: HouseFinding[]; bothered: HouseFinding[] } {
-  const loved = findings.filter((f) => f.tone === 'good' && f.weight !== 0).slice(0, MOVE_IN_REASONS);
-  const bothered = findings.filter((f) => f.tone === 'bad' && f.weight !== 0).slice(0, MOVE_IN_REASONS);
+  // One line per kind, ranked by what the kind moved the score.
+  const ranked = rankedReasons(findings);
+  const loved = ranked.filter((r) => r.total > 0).slice(0, MOVE_IN_REASONS).map((r) => r.finding);
+  const bothered = ranked.filter((r) => r.total < 0).slice(0, MOVE_IN_REASONS).map((r) => r.finding);
   return { loved, bothered };
 }
 
@@ -40,6 +43,7 @@ export function MoveInCard({ result, commission, onDone, residentName }: MoveInC
   const continueRef = useRef<HTMLButtonElement>(null);
   const nameOf = useMemo(() => residentNamer(commission.residents, residentName), [commission.residents, residentName]);
   const { loved, bothered } = cardReasons(result.findings);
+  const pay = moveInPay(commission, result);
 
   useDialogFocus(true, dialogRef, { initialFocusRef: continueRef, onEscape: onDone, trap: true, takeFocus: true });
 
@@ -108,12 +112,16 @@ export function MoveInCard({ result, commission, onDone, residentName }: MoveInC
 
         <dl style={MONEY}>
           <div style={MONEY_ROW}>
-            <dt>{t('careerMoveIn.fee')}</dt>
-            <dd style={MONEY_VALUE}>{formatMoney(commission.fee)}</dd>
+            <dt>{t('careerMoveIn.fee', { stars: result.stars })}</dt>
+            <dd style={MONEY_VALUE}>{formatMoney(pay.fee)}</dd>
           </div>
           <div style={MONEY_ROW}>
-            <dt>{t('careerMoveIn.leftover')}</dt>
-            <dd style={MONEY_VALUE}>{formatMoney(result.leftover)}</dd>
+            <dt>{t('careerMoveIn.bonus')}</dt>
+            <dd style={MONEY_VALUE}>{formatMoney(pay.bonus)}</dd>
+          </div>
+          <div style={{ ...MONEY_ROW, borderTop: '1px solid var(--pc-glass-stroke)', paddingTop: 4 }}>
+            <dt style={{ fontWeight: 700 }}>{t('careerMoveIn.paid')}</dt>
+            <dd style={MONEY_VALUE}>{formatMoney(pay.paid)}</dd>
           </div>
         </dl>
 

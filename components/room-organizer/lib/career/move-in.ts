@@ -23,8 +23,8 @@ import { gardenOpen } from '../npc-garden';
 import { type NeedKind, type NeedSpot, type NpcNeeds, NEED_KINDS, pickMealSpot, sitsToEat, urgency } from '../npc-needs';
 import { isMealHour, needBias } from '../npc-schedule';
 import { isBedType, type NpcSeat } from '../npc-seats';
-import { critiqueHouse, homePlace } from './critic';
-import { buildHouseWorld, spotPlace, type HouseWorld, type Place } from './house-world';
+import { DEALBREAKERS, critiqueHouse, homePlace } from './critic';
+import { buildHouseWorld, spotPlace, walkableFootprint, type HouseWorld, type Place } from './house-world';
 import type { RoomLayout } from '../types';
 import type { Commission, HouseFinding, MoveInEvent, MoveInResult, Resident, ResidentTrait, WishResult } from './types';
 
@@ -58,6 +58,10 @@ const KIND_CAP_GOOD = 6;
 const WALK_PER_HOUR = 4320;
 /** Waits for the bathroom this long (minutes) or longer are a queue worth a word. */
 export const QUEUE_MINUTES = 10;
+/** A wait for the bathroom counts against the house from this many minutes. */
+const QUEUE_FROM = 5;
+/** How many days the household lives for the rating; the first is played back. */
+export const DAYS = 6;
 /** A single walk to something this long (m) is remembered. */
 export const LONG_TRIP = 30;
 /** At most one line per resident per this many in-game hours (#1024). */
@@ -216,6 +220,21 @@ function shareBeds(world: HouseWorld, home: Place | null, residents: readonly Li
       beds.push({ itemId: seat.itemId, floor: storey.index, seat, places: seat.places, sleepers: [] });
     }
   }
+  // A bunk bed sleeps two, one a level (the walkers never climb into one; the rating counts it).
+  for (const storey of world.storeys) {
+    for (const item of storey.floor.items) {
+      if (item.type !== 'bunk-bed' || !item.position) continue;
+      const r = item.rotation ?? 0;
+      const gap = item.depth / 2 + 0.35;
+      const seat: NpcSeat = {
+        key: `${item.id}:0`, itemId: item.id, itemType: item.type, x: item.position.x, z: item.position.z, rotation: r,
+        seatHeight: 0.5, approachX: item.position.x + Math.sin(r) * gap, approachZ: item.position.z + Math.cos(r) * gap, places: 2,
+      };
+      const place = { floor: storey.index, x: seat.approachX, z: seat.approachZ };
+      if (home && !world.reaches(home, place)) continue;
+      beds.push({ itemId: item.id, floor: storey.index, seat, places: 2, sleepers: [] });
+    }
+  }
   const adults = residents.filter((life) => !life.child);
   const children = residents.filter((life) => life.child);
   const take = (life: Life, bed: Bed) => {
@@ -239,10 +258,27 @@ function shareBeds(world: HouseWorld, home: Place | null, residents: readonly Li
   for (const life of children) {
     const bed =
       beds.find((b) => free(b) && b.places === 1) ??
-      beds.find((b) => b.places >= 2 && b.sleepers.length === 1 && residents.some((other) => other.child && other.resident.id === b.sleepers[0])) ??
+      beds.find((b) => b.places >= 2 && b.sleepers.length === 1 && (b.seat.itemType === 'bunk-bed' || residents.some((other) => other.child && other.resident.id === b.sleepers[0]))) ??
       beds.find(free);
     if (bed) take(life, bed);
   }
+}
+
+/**
+ * A resident's habits: when it wakes and how it wakes. The same every day
+ * and for every seed, so the morning rush is the house's, not the dice's
+ * (#1023 review: the rating mustn't swing with the seed).
+ */
+function habitsOf(resident: Resident, index: number): () => number {
+  let hash = 0x811c9dc5 ^ index;
+  for (let i = 0; i < resident.id.length; i++) hash = Math.imul(hash ^ resident.id.charCodeAt(i), 0x01000193);
+  return seededRandom(hash);
+}
+
+function wakingNeeds(resident: Resident, index: number): NpcNeeds {
+  const habits = habitsOf(resident, index);
+  habits();
+  return { hunger: 0.3 + habits() * 0.1, energy: 0.95, fun: 0.7 + habits() * 0.2, hygiene: 0.15 + habits() * 0.1 };
 }
 
 function wakeHour(life: Life, random: () => number): number {
@@ -298,7 +334,46 @@ export function scoreOf(findings: readonly HouseFinding[], wishes: readonly Wish
   let score = BASE_SCORE;
   for (const total of perKind.values()) score += Math.max(KIND_CAP_BAD, Math.min(KIND_CAP_GOOD, total));
   for (const wish of wishes) score += wish.met ? WISH_MET : WISH_MISSED;
+  // A house without a way in, a toilet, a kitchen or a wash, or with a storey out of reach, earns one star at most.
+  if (findings.some((f) => DEALBREAKERS.has(f.kind))) score = Math.min(score, TWO_STARS - 1);
   return Math.max(0, Math.min(100, Math.round(score)));
+}
+
+/** A kind of finding as the card lists it: its strongest instance, weighed by the kind's capped total. */
+export interface RankedReason {
+  readonly finding: HouseFinding;
+  /** The kind's capped total: what it moved the score. */
+  readonly total: number;
+  readonly count: number;
+}
+
+/** The findings one per kind, ranked by what each kind moved the score: the card's reasons (#1024 review). */
+export function rankedReasons(findings: readonly HouseFinding[]): RankedReason[] {
+  const kinds = new Map<string, { finding: HouseFinding; sum: number; count: number }>();
+  for (const f of findings) {
+    const known = kinds.get(f.kind);
+    if (!known) kinds.set(f.kind, { finding: f, sum: f.weight, count: 1 });
+    else kinds.set(f.kind, { finding: Math.abs(f.weight) > Math.abs(known.finding.weight) ? f : known.finding, sum: known.sum + f.weight, count: known.count + 1 });
+  }
+  return [...kinds.values()]
+    .map(({ finding, sum, count }) => ({ finding, total: Math.max(KIND_CAP_BAD, Math.min(KIND_CAP_GOOD, sum)), count }))
+    .filter((reason) => reason.total !== 0)
+    .sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || byWeight(a.finding, b.finding));
+}
+
+/** What the fee pays by stars (the career store's rule): 40 %, 75 %, all of it. */
+export const STAR_PAY: Readonly<Record<1 | 2 | 3, number>> = { 1: 0.4, 2: 0.75, 3: 1 };
+/** A tenth of the unspent budget is paid as a bonus, up to half the fee. */
+export const LEFTOVER_BONUS_RATE = 0.1;
+
+/** What the hand-over pays, as the career store settles it (K4's `payFor`): shown on the card. */
+export function moveInPay(commission: Pick<Commission, 'fee' | 'budget'>, result: Pick<MoveInResult, 'stars' | 'leftover'>): { fee: number; bonus: number; paid: number } {
+  const positive = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const base = positive(commission.fee);
+  const fee = Math.round(base * STAR_PAY[result.stars]);
+  const leftover = Math.min(positive(result.leftover), positive(commission.budget));
+  const bonus = Math.min(Math.round(leftover * LEFTOVER_BONUS_RATE), Math.round(base / 2));
+  return { fee, bonus, paid: fee + bonus };
 }
 
 export function starsFor(score: number): 1 | 2 | 3 {
@@ -316,10 +391,107 @@ function leftoverOf(layout: RoomLayout, commission: Commission): number {
  * `options.wishes` checks the commission's wishes (lib/career/wishes.ts).
  */
 export function runMoveIn(layout: RoomLayout, commission: Commission, options: MoveInOptions = {}): MoveInResult {
+  const wishes = options.wishes ? options.wishes(layout, commission) : [];
+  const leftover = leftoverOf(layout, commission);
+  // A footprint the walk can't be laid on (not a number, or past any lot): one star, nothing lived.
+  if (!walkableFootprint(layout)) return { stars: 1, score: 0, wishes, findings: [], events: [], leftover };
   const world = buildHouseWorld(layout);
-  const random = seededRandom(commission.seed);
-  const household = commission.residents.length;
-  const critic = critiqueHouse(world, household);
+  const critic = critiqueHouse(world, commission.residents.length);
+  // Several days, the first the one played back: one lucky morning in the bathroom doesn't make the rating (#1023 review).
+  const days = Array.from({ length: DAYS }, (_, i) => liveDay(world, critic, commission, daySeed(commission.seed, i)));
+  const findings = [...critic, ...morningQueue(world, commission, averageFindings(days.map((day) => day.findings)))].sort(byWeight);
+  const score = scoreOf(findings, wishes);
+  return { stars: starsFor(score), score, wishes, findings, events: days[0]!.events, leftover };
+}
+
+/** Minutes one wash takes in the morning rush. */
+const MORNING_WASH_MINUTES = 18;
+/** Queue minutes (in the rush, per bathroom) that cost a point. */
+const QUEUE_MINUTES_PER_POINT = 12;
+
+/**
+ * The bathroom queue weighed by the house, not the dice (#1023 review): the
+ * residents up together in the morning (night owls sleep on) against the
+ * bathrooms they can reach. The days still say who queued and how long.
+ */
+function morningQueue(world: HouseWorld, commission: Commission, found: HouseFinding[]): HouseFinding[] {
+  const home = homePlace(world);
+  const bathrooms = new Set<string>();
+  for (const storey of world.storeys) {
+    for (const spot of storey.spots) {
+      if (spot.need !== 'hygiene' || !WASH_TYPES.has(spot.itemType)) continue;
+      const place = spotPlace(storey.index, spot);
+      if (!home || !world.reaches(home, place)) continue;
+      const room = world.roomAt(place);
+      bathrooms.add(room ? `room:${room.key}` : `spot:${spot.key}`);
+    }
+  }
+  const rest = found.filter((f) => f.kind !== 'queuedBathroom' && f.kind !== 'noBathroomQueue');
+  const rush = commission.residents.filter((r) => !r.traits.includes('nightOwl')).length;
+  if (bathrooms.size === 0 || commission.residents.length === 0) return rest;
+  const waiting = (Math.max(0, rush - bathrooms.size) * MORNING_WASH_MINUTES) / bathrooms.size;
+  if (waiting <= 0) return commission.residents.length >= 3 ? [...rest, dayFinding('noBathroomQueue', 'good', 2, { count: commission.residents.length })] : rest;
+  const day = found.find((f) => f.kind === 'queuedBathroom');
+  const weight = -Math.min(8, Math.round((waiting / QUEUE_MINUTES_PER_POINT) * 10) / 10);
+  return [...rest, dayFinding('queuedBathroom', 'bad', weight, { minutes: Number(day?.params.minutes ?? Math.round(waiting)) }, day?.residentId)];
+}
+
+/** The seed of the `i`th day a commission's household lives: the first is the commission's own. */
+function daySeed(seed: number, i: number): number {
+  return i === 0 ? seed : (Math.imul(seed ^ 0x5bd1e995, 31) + Math.imul(i, 0x27d4eb2d)) | 0;
+}
+
+/** Kinds said of one resident, kept apart per resident when the days are averaged; the rest are the household's. */
+const PER_RESIDENT: ReadonlySet<string> = new Set(['sleptOnSofa', 'sleptOnFloor', 'stairsForAvoider', 'enjoyedGarden', 'noGarden', 'workedAtDesk', 'noDesk']);
+/** An averaged finding weighing less than this is noise and dropped. */
+const MIN_WEIGHT = 0.5;
+
+/**
+ * The days' findings as one set: each kind (per resident where it is one
+ * resident's) weighs the mean over all the days, its numbers the mean of
+ * the days it was found on, its resident the one most often named.
+ */
+export function averageFindings(runs: readonly (readonly HouseFinding[])[]): HouseFinding[] {
+  const groups = new Map<string, HouseFinding[]>();
+  for (const run of runs) {
+    for (const f of run) {
+      const key = PER_RESIDENT.has(f.kind) ? `${f.kind}:${f.residentId ?? ''}` : f.kind;
+      groups.set(key, [...(groups.get(key) ?? []), f]);
+    }
+  }
+  const out: HouseFinding[] = [];
+  for (const members of groups.values()) {
+    const weight = members.reduce((sum, f) => sum + f.weight, 0) / Math.max(1, runs.length);
+    const first = members[0]!;
+    if (Math.abs(weight) < MIN_WEIGHT && first.weight !== 0) continue;
+    const params: Record<string, string | number> = {};
+    for (const [name, value] of Object.entries(first.params)) {
+      if (typeof value !== 'number') {
+        params[name] = value;
+        continue;
+      }
+      const values = members.map((f) => f.params[name]).filter((v): v is number => typeof v === 'number');
+      params[name] = Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+    }
+    const named = new Map<string, number>();
+    for (const f of members) if (f.residentId) named.set(f.residentId, (named.get(f.residentId) ?? 0) + 1);
+    let residentId: string | undefined;
+    for (const [id, n] of named) if (residentId === undefined || n > named.get(residentId)!) residentId = id;
+    out.push({
+      kind: first.kind,
+      tone: first.tone,
+      weight: Math.round(weight * 100) / 100,
+      params,
+      ...(residentId ? { residentId } : {}),
+      ...(first.itemIds ? { itemIds: first.itemIds } : {}),
+    });
+  }
+  return out;
+}
+
+/** One day of the household in the house: what happened, and what the day itself found. */
+function liveDay(world: HouseWorld, critic: readonly HouseFinding[], commission: Commission, seed: number): { events: MoveInEvent[]; findings: HouseFinding[] } {
+  const random = seededRandom(seed);
   const home = homePlace(world);
   const events: MoveInEvent[] = [];
 
@@ -327,7 +499,8 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
     storey.spots.map((spot) => {
       const place = spotPlace(storey.index, spot);
       const room = world.roomAt(place);
-      const bathroom = spot.need === 'hygiene' && room?.type === 'bathroom';
+      // Whatever the room is called, the toilet, shower and basin in it are one bathroom: one at a time.
+      const bathroom = spot.need === 'hygiene' && room !== null;
       return {
         floor: storey.index,
         spot,
@@ -347,7 +520,7 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
     traits: new Set(resident.traits),
     child: resident.age < 18 || resident.traits.includes('child'),
     place: home ?? { floor: 0, x: 0, z: 0 },
-    needs: { hunger: 0.3 + random() * 0.1, energy: 0.95, fun: 0.7 + random() * 0.2, hygiene: 0.15 + random() * 0.1 },
+    needs: wakingNeeds(resident, index),
     at: DAY_FROM,
     needsAt: DAY_FROM,
     asleep: true,
@@ -368,7 +541,7 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   shareBeds(world, home, lives);
   for (const life of lives) {
     if (life.bed) life.place = { floor: life.bed.floor, x: life.bed.seat.approachX, z: life.bed.seat.approachZ };
-    life.at = wakeHour(life, random);
+    life.at = wakeHour(life, habitsOf(life.resident, life.index));
     life.needsAt = life.at;
   }
 
@@ -596,7 +769,7 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
     step(next);
   }
 
-  const findings: HouseFinding[] = [...critic];
+  const findings: HouseFinding[] = [];
   // Beds.
   const unbedded = lives.filter((life) => life.slept !== 'bed');
   for (const life of unbedded) {
@@ -614,8 +787,9 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   }
   // The bathroom.
   const queuer = [...lives].sort((a, b) => b.queued - a.queued || a.index - b.index)[0];
-  if (queuer && queuer.queued >= QUEUE_MINUTES) {
-    findings.push(dayFinding('queuedBathroom', 'bad', -Math.min(8, Math.round(queuer.queued / 5)), { minutes: Math.round(queuer.queued) }, queuer.resident.id));
+  if (queuer && queuer.queued >= QUEUE_FROM) {
+    // Grows with the wait, without steps: a few minutes more is a little worse, not a point.
+    findings.push(dayFinding('queuedBathroom', 'bad', -Math.min(8, (queuer.queued - QUEUE_FROM) / 4), { minutes: Math.round(queuer.queued) }, queuer.resident.id));
   } else if (lives.length >= 3 && lives.every((life) => life.queued < 5)) {
     findings.push(dayFinding('noBathroomQueue', 'good', 2, { count: lives.length }));
   }
@@ -641,11 +815,8 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   const kid = lives.find((life) => life.child && life.played > 0);
   if (kid) findings.push(dayFinding('kidsPlayed', 'good', 2, {}, kid.resident.id));
 
-  findings.sort(byWeight);
-  const wishes = options.wishes ? options.wishes(layout, commission) : [];
-  const score = scoreOf(findings, wishes);
   events.sort((a, b) => a.hour - b.hour || lifeIndex(lives, a.residentId) - lifeIndex(lives, b.residentId));
-  return { stars: starsFor(score), score, wishes, findings, events, leftover: leftoverOf(layout, commission) };
+  return { events, findings };
 }
 
 function lifeIndex(lives: readonly Life[], id: string): number {
