@@ -83,12 +83,11 @@ export function markCareerStep(id: CareerStepId): void {
   if (done.has(id)) return;
   const next = new Set([...done, id]);
   const current = stored();
-  if (current) {
-    record = { ...current, career: next };
-    saveFirstSteps(record);
-  } else {
-    sessionCareer = next;
-  }
+  // Kept for good even before the card is offered: a record that only
+  // holds them, which never shows the card (review #10).
+  record = current ? { ...current, career: next } : { card: 'unoffered', done: sessionDone, career: next };
+  sessionCareer = next;
+  saveFirstSteps(record);
   changed.emit();
 }
 
@@ -109,8 +108,11 @@ export function markFirstStep(id: FirstStepId): void {
  * dismissed) before.
  */
 export function offerFirstSteps(): void {
-  if (stored() !== null) return;
-  record = { card: 'offered', done: sessionDone, ...(sessionCareer.size > 0 ? { career: sessionCareer } : {}) };
+  const current = stored();
+  if (current !== null && current.card !== 'unoffered') return;
+  const done = current?.done ?? sessionDone;
+  const career = current?.career ?? sessionCareer;
+  record = { card: 'offered', done, ...(career.size > 0 ? { career } : {}) };
   saveFirstSteps(record);
   showing = true;
   changed.emit();

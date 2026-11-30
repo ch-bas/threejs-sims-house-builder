@@ -135,8 +135,12 @@ const WELCOME_TIPS_FOR: Readonly<Record<FirstStepId, readonly WelcomeTipId[]>> =
   share: [],
 };
 
-/** Whether the card was offered (by the start chooser) or dismissed. */
-export type FirstStepsCardState = 'offered' | 'dismissed';
+/**
+ * Whether the card was offered (by the start chooser) or dismissed;
+ * `unoffered`: never offered, the record only keeps career steps (#1029).
+ * An older build reads `unoffered` as no record at all.
+ */
+export type FirstStepsCardState = 'offered' | 'dismissed' | 'unoffered';
 
 export const FIRST_STEPS_STORAGE_KEY = 'standalone-room-organizer-first-steps';
 
@@ -177,7 +181,7 @@ export function loadFirstSteps(storage?: Storage): FirstStepsRecord | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const card = record.card;
-  if (card !== 'offered' && card !== 'dismissed') return null;
+  if (card !== 'offered' && card !== 'dismissed' && card !== 'unoffered') return null;
   const career = new Set(CAREER_STEP_IDS.filter((id) => Object.hasOwn(record, id) && record[id] === true));
   return {
     card,

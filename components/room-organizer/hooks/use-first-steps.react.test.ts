@@ -114,4 +114,18 @@ describe('Getting started session (#721)', () => {
     const again = renderHook(() => useCareerStepsDone());
     expect([...again.result.current].sort()).toEqual(['handOver', 'quickJob']);
   });
+
+  it('keeps career steps for good with no card offered, never showing the card, and an offer later keeps them (review #10)', () => {
+    const { result } = renderHook(() => ({ career: useCareerStepsDone(), offered: useFirstStepsOffered() }));
+    act(() => markCareerStep('quickJob'));
+    expect(JSON.parse(window.localStorage.getItem(FIRST_STEPS_STORAGE_KEY)!)).toMatchObject({ card: 'unoffered', quickJob: true });
+    expect(result.current.offered).toBe(false);
+    resetFirstStepsForTests();
+    const again = renderHook(() => ({ career: useCareerStepsDone(), offered: useFirstStepsOffered() }));
+    expect([...again.result.current.career]).toEqual(['quickJob']);
+    expect(again.result.current.offered).toBe(false);
+    act(() => offerFirstSteps());
+    expect(again.result.current.offered).toBe(true);
+    expect([...again.result.current.career]).toEqual(['quickJob']);
+  });
 });

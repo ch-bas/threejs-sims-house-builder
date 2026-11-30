@@ -147,6 +147,9 @@ describe('first steps (#721)', () => {
     expect([...(read?.done ?? [])]).toEqual(['room']);
     // Career steps are never on the card.
     expect(FIRST_STEPS.map((step) => step.id)).not.toContain('quickJob');
+    // A record that only keeps career steps (no card offered yet) reads back.
+    storage.set(FIRST_STEPS_STORAGE_KEY, JSON.stringify({ card: 'unoffered', quickJob: true }));
+    expect(loadFirstSteps(fake)?.card).toBe('unoffered');
     storage.set(FIRST_STEPS_STORAGE_KEY, JSON.stringify({ card: 'offered', handOver: 'yes', rated: true }));
     expect([...(loadFirstSteps(fake)?.career ?? [])]).toEqual(['rated']);
   });
