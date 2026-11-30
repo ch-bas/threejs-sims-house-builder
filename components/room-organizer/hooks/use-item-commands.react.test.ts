@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { subscribeNotices, type Notice } from '../lib/editor-notices';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { useItemCommands, type UseItemCommandsOptions } from './use-item-commands';
 import type { LayoutActions } from './use-layout-state';
@@ -92,8 +93,14 @@ describe('useItemCommands', () => {
     expect(actions.setRotation).toHaveBeenCalledWith('d', Math.PI);
     expect(options.playCue).toHaveBeenLastCalledWith('rotate');
     vi.mocked(actions.setRotation).mockClear();
+    vi.mocked(options.playCue).mockClear();
+    const seen: Notice[] = [];
+    const stop = subscribeNotices((notice) => seen.push(notice));
     act(() => result.current.rotateItemByHandler('d', Math.PI / 12));
+    stop();
     expect(actions.setRotation).not.toHaveBeenCalled();
-    expect(options.playCue).toHaveBeenLastCalledWith('refused');
+    // One cue, one reason.
+    expect(vi.mocked(options.playCue).mock.calls).toEqual([['refused']]);
+    expect(seen.map((notice) => notice.message)).toEqual(['Door stays lined up with its wall: it can only be turned round.']);
   });
 });

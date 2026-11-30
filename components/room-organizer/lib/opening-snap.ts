@@ -66,7 +66,15 @@ export interface SnapOpeningOptions {
   frontGap?: WallGap | null;
   /** The corner cut out of the building (#727): the walls it takes and the two it adds. */
   cutout?: FootprintCutout | undefined;
+  /**
+   * The item's current rotation: of walls just as near (a crossing), the one
+   * lined up with it wins, never the one drawn first (#740).
+   */
+  preferRotation?: number;
 }
+
+/** Walls this much nearer than another are no nearer: a crossing, where a lined-up wall wins. */
+const SNAP_TIE = 1e-9;
 
 /** Each side's exterior candidate: the rotation that faces an opening or a camera into the house. */
 const EXTERIOR_ROTATIONS: ReadonlyArray<readonly [WallId, number]> = [
@@ -129,7 +137,9 @@ export function snapOpeningToWall(options: SnapOpeningOptions): OpeningSnap {
     });
   }
 
-  candidates.sort((a, b) => a.distance - b.distance);
+  const prefer = options.preferRotation;
+  const lined = (candidate: OpeningSnap): number => (prefer !== undefined && isOnWallAxis(prefer, candidate.rotation) ? 0 : 1);
+  candidates.sort((a, b) => (Math.abs(a.distance - b.distance) <= SNAP_TIE ? lined(a) - lined(b) : a.distance - b.distance));
   // The south, east and west walls are always candidates, so this is safe.
   return candidates[0]!;
 }
@@ -331,6 +341,8 @@ export function settleWallMountedItem(
   frontGap?: WallGap | null,
   cutout?: FootprintCutout
 ): SettledPlacement | null {
+  // At a crossing, the wall it is lined up with keeps it (a bracketed camera pans freely: no say).
+  const prefer = item.rotation !== undefined && !item.cameraBracket ? { preferRotation: item.rotation } : {};
   if (isOpening(item.type)) {
     const snapped = snapOpeningToWall({
       position,
@@ -340,6 +352,7 @@ export function settleWallMountedItem(
       interiorWalls,
       cutout,
       ...(frontGap ? { frontGap } : {}),
+      ...prefer,
     });
     const patch: SettledPlacement = { position: snapped.position };
     // A 180° flip is still wall-aligned (it picks the hinge/facing side) —
@@ -358,6 +371,7 @@ export function settleWallMountedItem(
       interiorWalls,
       cutout,
       ...(frontGap ? { frontGap } : {}),
+      ...prefer,
     });
     if (item.cameraBracket) {
       const reseated = reseatWallMountedItem({
@@ -369,6 +383,8 @@ export function settleWallMountedItem(
         interiorWalls,
         cutout,
         ...(frontGap ? { frontGap } : {}),
+        ...prefer,
+      ...prefer,
         rotation: item.rotation ?? snapped.rotation,
         bracketArm: CAMERA_BRACKET_ARM,
       });
@@ -392,12 +408,29 @@ export function settleWallMountedItem(
       interiorWalls,
       cutout,
       ...(frontGap ? { frontGap } : {}),
+      ...prefer,
       rotation,
     });
     const patch: SettledPlacement = { position: reseated, wallRotation: snapped.rotation };
     if (Math.abs((item.rotation ?? 0) - rotation) > 1e-3) patch.rotation = rotation;
     return patch;
   }
+  return null;
+}
+
+/** Half a degree: what a typed whole-degree angle may miss an opening's axis by. */
+const TYPED_TURN_SLACK = Math.PI / 360;
+
+/**
+ * The rotation a typed angle gives a door or window on its wall (#740): its
+ * own, or turned round, whichever the angle is within half a degree of; null
+ * for an angle off its wall's axis.
+ */
+export function openingTurn(current: number, typed: number): number | null {
+  const TAU = Math.PI * 2;
+  const off = (((typed - current) % TAU) + TAU) % TAU;
+  if (off <= TYPED_TURN_SLACK || off >= TAU - TYPED_TURN_SLACK) return current;
+  if (Math.abs(off - Math.PI) <= TYPED_TURN_SLACK) return (((current + Math.PI) % TAU) + TAU) % TAU;
   return null;
 }
 

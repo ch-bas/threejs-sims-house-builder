@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { settleWallMountedItem } from '../lib/opening-snap';
+import { openingTurn, settleWallMountedItem } from '../lib/opening-snap';
 import { parseStoredLayout } from '../lib/schema';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { layoutReducer, type LayoutState } from './layout-reducer';
@@ -253,5 +253,41 @@ describe('R and Shift+R keep a door or window on its wall (#740 review 2)', () =
     const cam = makeItem({ id: 'c', type: 'security-camera', name: 'Camera', width: 0.25, depth: 0.2, position: { x: 0.2, z: -2 }, rotation: Math.PI / 2, cameraBracket: true });
     const s: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors: [makeFloor({ interiorWalls: [A], items: [cam] })] }), activeFloorIndex: 0 };
     expect(floor(layoutReducer(s, { type: 'setRotation', id: 'c', rotation: 0.4 })).items[0]?.rotation).toBe(0.4);
+  });
+});
+
+describe('at a crossing, the wall an opening is lined up with keeps it (#740 review 3)', () => {
+  const A: InteriorWall = { id: 'A', x1: 0, z1: -4, x2: 0, z2: 0 };
+  const B: InteriorWall = { id: 'B', x1: -3, z1: -2, x2: 3, z2: -2 };
+  const onA = makeItem({ id: 'onA', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: -Math.PI / 2 });
+  const onB = makeItem({ id: 'onB', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: 0 });
+  const axisOf = (rotation: number) => Math.abs(Math.sin(rotation));
+
+  it.each([
+    ['A then B', [A, B]],
+    ['B then A', [B, A]],
+  ])('R turns each round on its own wall, %s', (_order, walls) => {
+    for (const door of [onA, onB]) {
+      const s: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors: [makeFloor({ interiorWalls: walls, items: [door] })] }), activeFloorIndex: 0 };
+      const turned = floor(layoutReducer(s, { type: 'setRotation', id: door.id, rotation: door.rotation! + Math.PI })).items[0]!;
+      expect(turned.position).toEqual({ x: 0, z: -2 });
+      expect(axisOf(turned.rotation!)).toBeCloseTo(axisOf(door.rotation!), 9);
+      expect(turned.rotation).toBeCloseTo(door.rotation! + Math.PI, 9);
+    }
+  });
+
+  it('a drop on the crossing keeps the wall it is lined up with, in either order', () => {
+    for (const walls of [[A, B], [B, A]]) {
+      expect(settleWallMountedItem(onA, { x: 0, z: -2 }, 10, 8, walls)?.rotation).toBeUndefined();
+      expect(settleWallMountedItem(onB, { x: 0, z: -2 }, 10, 8, walls)?.rotation).toBeUndefined();
+    }
+  });
+
+  it('a typed angle: the door\'s own, turned round within half a degree, or none', () => {
+    const r = -0.6747409422235527;
+    expect(openingTurn(r, r + 0.005)).toBe(r);
+    expect(openingTurn(r, (141 * Math.PI) / 180)).toBeCloseTo(r + Math.PI, 12);
+    expect(openingTurn(0, Math.PI / 4)).toBeNull();
+    expect(openingTurn(0, Math.PI / 2)).toBeNull();
   });
 });

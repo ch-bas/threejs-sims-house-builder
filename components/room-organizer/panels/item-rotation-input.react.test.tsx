@@ -7,6 +7,7 @@ import { RoomEditorProvider, type RoomEditorContextValue } from '../contexts/roo
 import { SelectionProvider, type SelectionContextValue } from '../contexts/selection-context';
 import { createEditorViewStore } from '../hooks/editor-view-store';
 import { makeItem, makeViewSettings } from '../lib/__testfixtures__/fixtures';
+import { subscribeNotices, type Notice } from '../lib/editor-notices';
 import { ItemResizePanel } from './item-resize-panel';
 import type { FurnitureItem } from '../lib/types';
 
@@ -117,5 +118,51 @@ describe('the rotation field keeps what is typed (#548)', () => {
     type('30');
     act(() => setFromOutside(Math.PI));
     expect(field().value).toBe('180');
+  });
+});
+
+describe('a door\'s rotation field turns it round only (#740)', () => {
+  const seen: Notice[] = [];
+  let stop = (): void => {};
+  afterEach(() => {
+    stop();
+    seen.length = 0;
+  });
+  function setupDoor(rotation: number): void {
+    written.length = 0;
+    stop = subscribeNotices((notice) => seen.push(notice));
+    render(<Harness start={makeItem({ id: 'd', type: 'door', name: 'Door', rotation })} />);
+  }
+
+  it('sends 180 on the way, holds back 1 and 18, and refuses nothing', () => {
+    setupDoor(0);
+    fireEvent.focus(field());
+    type('1');
+    type('18');
+    expect(written).toEqual([]);
+    type('180');
+    expect(written).toEqual([180]);
+    fireEvent.blur(field());
+    expect(seen.filter((notice) => notice.tone === 'error')).toEqual([]);
+  });
+
+  it('refuses an angle across its wall with a reason when the field is left', () => {
+    setupDoor(0);
+    fireEvent.focus(field());
+    type('45');
+    expect(written).toEqual([]);
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    expect(seen.map((notice) => notice.message)).toEqual(['Door stays lined up with its wall: it can only be turned round.']);
+    expect(field().value).toBe('0');
+  });
+
+  it("takes the whole degree nearest a diagonal wall's turn round as that turn", () => {
+    // 180° from −38.66° is 141.34°: the field's 141 means that turn.
+    setupDoor(-0.6747409422235527);
+    fireEvent.focus(field());
+    type('141');
+    expect(written).toEqual([141]);
+    fireEvent.blur(field());
+    expect(seen).toEqual([]);
   });
 });

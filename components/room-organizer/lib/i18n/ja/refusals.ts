@@ -97,6 +97,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'ここにも、その隣にも、コピーを置く空きがありません。',
   noFreeSpotBecause: 'ここにも、その隣にも、コピーを置く空きがありません。{reason}',
 
+  openingOnWallAxis: '「{item}」は壁に沿ったままです。反転だけできます。',
   wallItemWontFit: '「{item}」がその壁に収まらなくなります。先に移動してください。',
   wallBothWontFit: '「{first}」と「{second}」の両方はその壁に収まらなくなります。先にどちらかを移動してください。',
   wallDecorOverOpening: '「{decor}」が「{opening}」にかかってしまいます。先にどちらかを移動してください。',

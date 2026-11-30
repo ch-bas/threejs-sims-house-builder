@@ -102,6 +102,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Il n’y a pas de place libre pour la copie, ni ici ni à côté.',
   noFreeSpotBecause: 'Il n’y a pas de place libre pour la copie, ni ici ni à côté. {reason}',
 
+  openingOnWallAxis: 'L’objet « {item} » reste aligné sur son mur : on peut seulement le retourner.',
   wallItemWontFit: 'L’objet « {item} » ne tiendrait plus sur ce mur : déplacez-le d’abord.',
   wallBothWontFit: '« {first} » et « {second} » ne tiendraient plus tous les deux sur ce mur : déplacez d’abord l’un des deux.',
   wallDecorOverOpening: '« {decor} » finirait devant « {opening} » : déplacez d’abord l’un des deux.',

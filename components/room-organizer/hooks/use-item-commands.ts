@@ -211,7 +211,7 @@ export function useItemCommands({
       // A door or window only faces along its wall (#740): a 15° turn would
       // stand it across it, so it turns nothing, as in a selection (#583).
       if (isOpening(item.type)) {
-        playCue('refused');
+        notifyRefused(t('refusals.openingOnWallAxis', { item: itemLabel(item) }), playCue);
         return;
       }
       // In [0, 2π): a twist turns both ways.
