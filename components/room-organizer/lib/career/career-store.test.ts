@@ -26,6 +26,7 @@ import {
   subscribeCareer,
   updateCareer,
 } from './career-store';
+import { levelFor } from './levels';
 import type { CareerState, Commission, CommissionRef, FinishedCommission, MoveInResult } from './types';
 
 const COMMISSION: Commission = {
@@ -232,6 +233,33 @@ describe('settling a hand-over', () => {
     expect(payFor(COMMISSION, result(2, 900_000))).toEqual({ fee: 3_000, bonus: 1_000, paid: 4_000 });
     expect(payFor(COMMISSION, result(1, 5_000))).toEqual({ fee: 1_600, bonus: 0, paid: 1_600 });
     expect(payFor(COMMISSION, result(3, -50))).toEqual({ fee: 4_000, bonus: 0, paid: 4_000 });
+  });
+
+  it('pays nothing for a dealbreaker, fee and bonus, whatever the stars', () => {
+    const unlivable = (stars: 1 | 2 | 3) => ({ ...result(stars, COMMISSION.budget), dealbreaker: true as const });
+    for (const stars of [1, 2, 3] as const) expect(payFor(COMMISSION, unlivable(stars))).toEqual({ fee: 0, bonus: 0, paid: 0 });
+  });
+
+  it('a dealbreaker costs the 1-star reputation, may drop the level, never goes below zero', () => {
+    const atLevel2: CareerState = { ...EMPTY_CAREER, money: 9_000, reputation: 30 };
+    const after = settle(atLevel2, COMMISSION, ref(1), { ...result(3, 5_000), dealbreaker: true }, 'l', 10);
+    expect(after.money).toBe(9_000);
+    expect(after.reputation).toBe(20);
+    expect(levelFor(after.reputation).level).toBe(1);
+    expect(after.history[0]).toMatchObject({ stars: 1, paid: 0, reputationDelta: -10 });
+    // Can't be farmed: a second unlivable plot pays nothing again, and reputation stops at zero.
+    const low = settle({ ...EMPTY_CAREER, reputation: 5 }, COMMISSION, ref(2), { ...result(1, COMMISSION.budget), dealbreaker: true }, 'l', 11);
+    expect(low).toMatchObject({ money: 0, reputation: 0 });
+    expect(low.history[0]?.reputationDelta).toBe(-5);
+  });
+
+  it('records a dealbreaker hand-over through finishCommission, paying nothing', () => {
+    saveCareer({ ...EMPTY_CAREER, money: 100, reputation: 30 });
+    const outcome = finishCommission({ layout: makeLayout({ id: 'empty-plot' }), commission: COMMISSION, ref: ref(7), result: { ...result(1, COMMISSION.budget), dealbreaker: true }, name: 'Empty' });
+    expect(outcome.ok).toBe(true);
+    expect(loadCareer()).toMatchObject({ money: 100, reputation: 20 });
+    const odd = finishCommission({ layout: makeLayout({ id: 'odd' }), commission: COMMISSION, ref: ref(8), result: { ...result(1), dealbreaker: 'yes' as unknown as true }, name: 'Odd' });
+    expect(odd).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('pays an empty plot handed over (all the budget left, one star) only 0.4 × the fee', () => {

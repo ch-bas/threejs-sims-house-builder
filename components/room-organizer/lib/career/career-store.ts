@@ -444,6 +444,8 @@ export interface Pay {
  * the unspent budget, up to half the fee, scaled by stars (0 / 0.5 / 1).
  */
 export function payFor(commission: Commission, result: MoveInResult): Pay {
+  // An unlivable house earns nothing, so an empty plot can't be farmed.
+  if (result.dealbreaker === true) return { fee: 0, bonus: 0, paid: 0 };
   const feeBase = nonNegative(commission.fee);
   const stars = isStars(result.stars) ? result.stars : 1;
   const fee = Math.round(feeBase * STAR_PAY[stars]);
@@ -470,13 +472,17 @@ export function hasFinished(state: CareerState, ref: CommissionRef): boolean {
  */
 function finishedEntry(state: CareerState, commission: Commission, ref: CommissionRef, result: MoveInResult, libraryId: string, at: number, houseId?: string): FinishedCommission | null {
   if (!isStars(result.stars) || !finite(result.score) || !finite(result.leftover)) return null;
+  if (result.dealbreaker !== undefined && result.dealbreaker !== true) return null;
   if (!finite(commission.fee) || !finite(commission.budget)) return null;
   const { paid } = payFor(commission, result);
   if (state.money + paid > MAX_CAREER_MONEY) return null;
-  const reputation = Math.min(MAX_REPUTATION, Math.max(0, state.reputation + STAR_REPUTATION[result.stars]));
+  // A dealbreaker counts as a 1-star hand-over, whatever the score: the
+  // 1-star penalty, which may drop the level but never goes below zero.
+  const stars = result.dealbreaker === true ? 1 : result.stars;
+  const reputation = Math.min(MAX_REPUTATION, Math.max(0, state.reputation + STAR_REPUTATION[stars]));
   return parseFinishedCommission({
     ref,
-    stars: result.stars,
+    stars,
     score: Math.min(100, Math.max(0, Math.round(result.score))),
     paid,
     reputationDelta: reputation - state.reputation,

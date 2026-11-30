@@ -140,6 +140,12 @@ export interface MoveInResult {
   readonly events: readonly MoveInEvent[];
   /** Funds the build left unspent. */
   readonly leftover: number;
+  /**
+   * The house can't be lived in (no toilet, no way in, a storey cut off,
+   * couldn't eat or wash): the hand-over pays nothing and costs the 1-star
+   * reputation (#1023, #1025).
+   */
+  readonly dealbreaker?: true;
 }
 
 /** A finished commission in the career history (#1025). */
