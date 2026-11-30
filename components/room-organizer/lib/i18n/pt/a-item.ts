@@ -17,7 +17,7 @@ export const aItem: Translation<typeof en> = {
   unlock: 'Destravar',
   lock: 'Travar',
   copy: 'Copiar',
-  centre: 'Centralizar',
+  centre: 'Centra\u00ADlizar',
   wallMounted: 'Fixado na parede — arraste ao longo da parede',
   lockedMove: 'Travado — destrave para mover',
   demolish: 'Demolir',

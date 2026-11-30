@@ -104,6 +104,6 @@ export const panelsBWalk: Translation<typeof en> = {
   placeUp: 'Pasang dinding ke atas',
   placeDown: 'Pasang dinding ke bawah',
   placeRight: 'Pasang dinding ke kanan',
-  firstPointTouch: 'Ketuk untuk menaruh titik dinding pertama',
+  firstPointTouch: 'Ketuk untuk titik dinding pertama',
   firstPointMouse: 'Klik untuk menaruh titik dinding pertama',
 };
