@@ -111,10 +111,35 @@ describe('the streak', () => {
     expect(recordDaily(two, '2026-11-30').daily).toEqual({ lastDate: '2026-11-30', streak: 1 });
   });
 
-  it('the same day twice, or an older day, changes nothing', () => {
+  it('the same day twice changes nothing', () => {
     const state = recordDaily(EMPTY, '2026-11-29');
     expect(recordDaily(state, '2026-11-29')).toBe(state);
-    expect(recordDaily(state, '2026-11-20')).toBe(state);
+  });
+
+  it('a stored date after today is a clock change: the streak is kept and today records', () => {
+    const ahead: CareerState = { ...EMPTY, daily: { lastDate: '2026-12-25', streak: 5 } };
+    expect(dailyStreak(ahead, '2026-11-29')).toBe(5);
+    const back = recordDaily(ahead, '2026-11-29');
+    expect(back.daily).toEqual({ lastDate: '2026-11-29', streak: 5 });
+    // Not frozen: the next day counts again.
+    expect(recordDaily(back, '2026-11-30').daily).toEqual({ lastDate: '2026-11-30', streak: 6 });
+  });
+
+  it('a corrupt stored record never freezes the streak: it starts again at 1', () => {
+    for (const daily of [
+      { lastDate: '9999-99-99', streak: 4 },
+      { lastDate: 'tomorrow', streak: 4 },
+      { lastDate: '2026-11-28', streak: -2 },
+      { lastDate: '2026-11-28', streak: 1.5 },
+    ]) {
+      const state: CareerState = { ...EMPTY, daily };
+      expect(dailyStreak(state, '2026-11-29')).toBe(0);
+      expect(recordDaily(state, '2026-11-29').daily).toEqual({ lastDate: '2026-11-29', streak: 1 });
+    }
+  });
+
+  it('refuses a date that is not one', () => {
+    expect(recordDaily(EMPTY, 'nope')).toBe(EMPTY);
   });
 
   it('keeps the rest of the career', () => {

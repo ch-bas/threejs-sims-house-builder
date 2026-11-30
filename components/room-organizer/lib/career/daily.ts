@@ -8,7 +8,7 @@
  */
 import { loadCareer, saveCareer } from './career-store';
 import { generateCommission } from './commissions';
-import { makeDailyResult, previousDateKey, type DailyResult } from './daily-result';
+import { isDateKey, makeDailyResult, previousDateKey, type DailyResult } from './daily-result';
 import type { CareerState, Commission, FinishedCommission, MoveInResult } from './types';
 
 export { localDateKey, previousDateKey } from './daily-result';
@@ -52,23 +52,37 @@ export function tryDailyCommission(date: string, generate: GenerateCommission = 
   }
 }
 
+/** The stored daily record, or null when it is missing or corrupt (a bad date or streak counts as none). */
+function storedDaily(state: CareerState): { readonly lastDate: string; readonly streak: number } | null {
+  const last = state.daily;
+  if (!last || !isDateKey(last.lastDate) || !Number.isInteger(last.streak) || last.streak < 1) return null;
+  return last;
+}
+
 /**
  * The career after finishing the brief of `date`: a day after the last one
- * adds to the streak, a gap starts it again at 1. The same day twice, or an
- * older day, changes nothing and returns the same state.
+ * adds to the streak, a gap starts it again at 1, and the same day twice
+ * changes nothing (the same state back). A stored date later than `date` is
+ * a clock that moved back: the streak is kept, and `date` is recorded so it
+ * can't freeze the streak. A corrupt record starts again at 1.
  */
 export function recordDaily(state: CareerState, date: string): CareerState {
-  const last = state.daily;
-  if (last && date <= last.lastDate) return state;
-  const streak = last && previousDateKey(date) === last.lastDate ? last.streak + 1 : 1;
+  if (!isDateKey(date)) return state;
+  const last = storedDaily(state);
+  if (last && date === last.lastDate) return state;
+  const streak = !last ? 1 : date < last.lastDate ? last.streak : previousDateKey(date) === last.lastDate ? last.streak + 1 : 1;
   return { ...state, daily: { lastDate: date, streak } };
 }
 
-/** The streak as it stands on `today`: kept while yesterday's or today's brief was finished, else 0. */
+/**
+ * The streak as it stands on `today`: kept while yesterday's or today's
+ * brief was finished, and while the stored date is later than today (a
+ * clock change); 0 after a gap or for a corrupt record.
+ */
 export function dailyStreak(state: CareerState, today: string): number {
-  const last = state.daily;
-  if (!last) return 0;
-  return last.lastDate === today || last.lastDate === previousDateKey(today) ? last.streak : 0;
+  const last = storedDaily(state);
+  if (!last || !isDateKey(today)) return 0;
+  return last.lastDate >= today || last.lastDate === previousDateKey(today) ? last.streak : 0;
 }
 
 /** Today's finished brief from the career history, if there is one (the best, if played twice). */
