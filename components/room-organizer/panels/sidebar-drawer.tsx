@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
 import { openCommissionOffers } from '../hooks/commission-offers-store';
@@ -34,7 +34,7 @@ import { AchievementsPanel } from './achievements-panel';
 import { ActionsPanel } from './actions-panel';
 import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
-import { CareerPanel } from './career-panel';
+import { LazyCareerPanel } from './career-lazy';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -444,21 +444,23 @@ const DrawerBody = memo(function DrawerBody({
 
           {/* The architect career (#1025): game mode only, never in a tour or on a walk */}
           {appMode === 'game' && !isTourSession() && !view.walkthroughMode && (
-            <CareerPanel
-              currentLayout={layout}
-              onLoad={openHouse}
-              actions={
-                <Button
-                  variant="outline"
-                  className="mt-2 w-full"
-                  disabled={exploring}
-                  {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
-                  onClick={() => openCommissionOffers()}
-                >
-                  {t('careerOffers.entry')}
-                </Button>
-              }
-            />
+            <Suspense fallback={null}>
+              <LazyCareerPanel
+                currentLayout={layout}
+                onLoad={openHouse}
+                actions={
+                  <Button
+                    variant="outline"
+                    className="mt-2 w-full"
+                    disabled={exploring}
+                    {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
+                    onClick={() => openCommissionOffers()}
+                  >
+                    {t('careerOffers.entry')}
+                  </Button>
+                }
+              />
+            </Suspense>
           )}
 
           <EditLock locked={exploring}>

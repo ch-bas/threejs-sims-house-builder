@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
 import { openCommissionOffers } from '../hooks/commission-offers-store';
+import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { useAppMode } from '../hooks/use-app-mode';
 import { useCareer } from '../hooks/use-career';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { closeDailyOutcome, useDailyOutcome, useHandOver } from '../hooks/use-hand-over';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { useMoveInPlaying } from '../hooks/use-move-in-reveal';
 import { useStartCommission } from '../hooks/use-start-commission';
 import { useT } from '../hooks/use-t';
 import { hasFinishedId } from '../lib/career/career-store';

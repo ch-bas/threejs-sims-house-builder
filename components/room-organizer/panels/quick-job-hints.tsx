@@ -2,10 +2,9 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
+import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { markCareerStep, useCareerStepsDone } from '../hooks/use-first-steps';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { useMoveInPlaying } from '../hooks/use-move-in-reveal';
-import { useQuickJobStarter } from '../hooks/use-quick-job';
 import { useT } from '../hooks/use-t';
 import { isQuickJobHouse, quickJobAdded } from '../lib/career/quick-job';
 import { createChannel } from '../lib/editor-notices';
@@ -21,12 +20,11 @@ import type { MessageId } from '../lib/i18n';
  * hand it over. A step is done for good (first steps' career steps), so a
  * reload or a second quick job doesn't teach it again. Out of the way on a
  * walk, in EXPLORE and while the move-in reveal plays; Hide hints puts the
- * chain away for this tab. It also connects `startQuickJob()` to the
- * editor, so it is mounted whenever the house can be played.
+ * chain away for this tab. Game mode only, loaded with the career
+ * (`career-layer.tsx`); `startQuickJob()` reaches the editor through the
+ * orchestrator's `useQuickJobStarter`.
  */
 export function QuickJobHints(): JSX.Element | null {
-  // Mounted with the editor (outside a tour): `startQuickJob` reaches it from here.
-  useQuickJobStarter();
   const t = useT();
   const { layout } = useRoomEditor();
   const view = useViewSettings('walkthroughMode', 'view2D');

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useRoomEditor, useSelection } from '../contexts';
-import { quickJobCommission, quickJobLayout } from '../lib/career/quick-job';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
 import { markLayoutLoaded } from './use-achievements';
@@ -30,11 +29,16 @@ export function startQuickJob(commission?: Commission): Promise<boolean> {
   return starter ? starter(commission) : Promise.resolve(false);
 }
 
-/** Lets `startQuickJob` reach this editor: once, in the orchestrator. */
+/** Lets `startQuickJob` reach this editor: once, in the orchestrator, in either mode (the chooser starts game mode and the job together). */
 export function useQuickJobStarter(): void {
   const { actions, history } = useRoomEditor();
   const { selectOnly } = useSelection();
   const start = useEvent(async (given?: Commission) => {
+    // The studio and its brief load with the career, on the first quick job.
+    // A failed load (offline before it was cached) starts nothing.
+    const quickJob = await import('../lib/career/quick-job').catch(() => null);
+    if (!quickJob) return false;
+    const { quickJobCommission, quickJobLayout } = quickJob;
     const commission = given ?? quickJobCommission();
     if (!(await confirmReplace(layoutStore.getState().layout, { title: t('careerQuick.replaceTitle') }))) return false;
     // The house on screen now: asking takes time, and another tab's
@@ -53,4 +57,13 @@ export function useQuickJobStarter(): void {
       if (starter === start) starter = null;
     };
   }, [start]);
+}
+
+/**
+ * `useQuickJobStarter` as a render-nothing component, for the orchestrator
+ * to mount inside the editor's providers, in either mode and outside a tour.
+ */
+export function QuickJobStarter(): null {
+  useQuickJobStarter();
+  return null;
 }

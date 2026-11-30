@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { finishMoveIn, skipMoveIn, useMoveInRevealView, type RevealTexts } from '../hooks/move-in-reveal-store';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
-import { finishMoveIn, skipMoveIn, useMoveInRevealView, type RevealTexts } from '../hooks/use-move-in-reveal';
 import { useT } from '../hooks/use-t';
 import { announce } from '../lib/announce';
 import {

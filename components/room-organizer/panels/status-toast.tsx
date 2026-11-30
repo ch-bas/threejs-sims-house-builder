@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useMediaQuery } from '../hooks/use-media-query';
-import { useMoveInPlaying } from '../hooks/use-move-in-reveal';
 import { usePausableTimeout } from '../hooks/use-pausable-timeout';
 import { useT } from '../hooks/use-t';
 import { noticeActionName, noticeDuration, subscribeNotices, type Notice, type NoticeAction, type NoticeTone } from '../lib/editor-notices';

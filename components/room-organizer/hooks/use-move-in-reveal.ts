@@ -3,22 +3,33 @@ import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
 import { hasFinishedId, loadCareer } from '../lib/career/career-store';
 import { commissionFromRef } from '../lib/career/commissions';
 import { runMoveIn } from '../lib/career/move-in';
-import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
+import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount } from '../lib/career/move-in-reveal';
 import { wishResults } from '../lib/career/wishes';
 import { confirmOpen } from '../lib/confirm-dialog';
-import { createChannel, notify } from '../lib/editor-notices';
+import { notify } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { subscribeHouseReplaced } from '../lib/restore-point';
 import { isTourSession } from '../lib/tour-session';
+import {
+  cancelMoveIn,
+  playMoveIn,
+  readRevealView,
+  registerRevealDriver,
+  revealDriven,
+  setRevealArrival,
+  setRevealView,
+  skipMoveIn,
+  subscribeReveal,
+  takeSkipAsked,
+  type HandOverOptions,
+  type HandOverRefusal,
+} from './move-in-reveal-store';
 import { glideCameraTo, settleCameraMove } from './use-camera-presets';
-import { markCareerStep } from './use-first-steps';
 import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
 import type { EditorViewStore } from './editor-view-store';
-import type { NpcArrival } from './use-npcs';
-import type { Commission, CommissionRef, HouseFinding, MoveInResult, Resident, WishId } from '../lib/career/types';
 import type { SoundCue } from '../lib/sounds';
-import type { GameMode, RoomLayout, ViewSettings } from '../lib/types';
+import type { GameMode, ViewSettings } from '../lib/types';
 import type * as ThreeNS from 'three';
 
 /*
@@ -33,99 +44,29 @@ import type * as ThreeNS from 'three';
  * day first); the editor drives it (`useMoveInReveal`) and the panel shows
  * it (`panels/move-in-reveal.tsx`). While it plays the editor is in EXPLORE,
  * so nothing edits the house; the view it found comes back at the end.
+ *
+ * This module (the day, the critic, the driver) loads with the career, in
+ * game mode only; the reveal's state lives in `move-in-reveal-store.ts`,
+ * which the first load carries.
  */
 
-/**
- * Names and reasons as the other career modules say them, read at render
- * time (a language switch re-reads them). Each falls back to a plain line
- * of this module's own when absent.
- */
-export interface RevealTexts {
-  resident?(resident: Resident): string;
-  household?(householdKey: string): string;
-  finding?(finding: HouseFinding): string;
-  wish?(id: WishId): string;
-}
-
-export interface MoveInRequest {
-  /** Unique per reveal in this tab. */
-  readonly id: number;
-  readonly commission: Commission;
-  readonly result: MoveInResult;
-  readonly texts: RevealTexts;
-  /** The house it is for (`layout.id`): another house loaded ends the reveal. */
-  readonly houseId: string | undefined;
-  readonly onDone?: (result: MoveInResult) => void;
-}
-
-/** What the panel shows: the reveal under way and how far it is. */
-export interface RevealView {
-  readonly request: MoveInRequest | null;
-  readonly plan: RevealPlan | null;
-  /** Ms of the reveal played (paused while the tab is hidden). */
-  readonly elapsed: number;
-}
-
-const IDLE: RevealView = { request: null, plan: null, elapsed: 0 };
-let view: RevealView = IDLE;
-let arrival: NpcArrival | null = null;
-let nextId = 1;
-/** Whether an editor is mounted to drive a reveal. */
-let drivers = 0;
-/** Set by Skip; the driver jumps to the rating on its next tick. */
-let skipAsked = false;
-const changed = createChannel<void>();
-
-function subscribe(listener: () => void): () => void {
-  return changed.subscribe(listener);
-}
-
-function setView(next: RevealView): void {
-  view = next;
-  changed.emit();
-}
-
-function setArrival(next: NpcArrival | null): void {
-  arrival = next;
-  changed.emit();
-}
-
-export interface PlayMoveInInput {
-  readonly commission: Commission;
-  readonly result: MoveInResult;
-  readonly texts?: RevealTexts;
-  /** After Continue: settle the career, show the rating card, … */
-  readonly onDone?: (result: MoveInResult) => void;
-}
-
-/**
- * Play the reveal for a result. False (nothing happens) while one is
- * already playing or no editor is mounted.
- */
-export function playMoveIn({ commission, result, texts = {}, onDone }: PlayMoveInInput): boolean {
-  if (view.request || drivers === 0) return false;
-  skipAsked = false;
-  markCareerStep('handOver');
-  setView({ request: { id: nextId++, commission, result, texts, houseId: layoutStore.getState().layout.id, ...(onDone ? { onDone } : {}) }, plan: null, elapsed: 0 });
-  return true;
-}
-
-/** The house handed over, as it stood when the day began: what the career settles. */
-export interface HandedOver {
-  readonly layout: RoomLayout;
-  readonly commission: Commission;
-  readonly ref: CommissionRef;
-}
-
-/** Why a hand-over didn't start: one playing, no editor, no commission, paid before, a tour. */
-export type HandOverRefusal = 'busy' | 'noCommission' | 'already' | 'touring';
-
-export interface HandOverOptions {
-  /** The reveal's words for the commission handed over. */
-  readonly texts?: (commission: Commission) => RevealTexts;
-  /** After the rating's Continue: settle the career with the result (`finishCommission`). */
-  readonly onDone?: (result: MoveInResult, handed: HandedOver) => void;
-}
+export {
+  finishMoveIn,
+  mountMoveInDriverForTests,
+  playMoveIn,
+  resetMoveInRevealForTests,
+  skipMoveIn,
+  useMoveInArrival,
+  useMoveInPlaying,
+  useMoveInRevealView,
+  type HandedOver,
+  type HandOverOptions,
+  type HandOverRefusal,
+  type MoveInRequest,
+  type PlayMoveInInput,
+  type RevealTexts,
+  type RevealView,
+} from './move-in-reveal-store';
 
 /**
  * Hand the house on screen over (the commission card's Hand over): its
@@ -137,7 +78,7 @@ export interface HandOverOptions {
  * the same commission. Null when the reveal started.
  */
 export function handOverCommission(options: HandOverOptions = {}): HandOverRefusal | null {
-  if (view.request || drivers === 0) return 'busy';
+  if (readRevealView().request || !revealDriven()) return 'busy';
   if (isTourSession()) return 'touring';
   const layout = layoutStore.getState().layout;
   const ref = layout.commission;
@@ -150,52 +91,9 @@ export function handOverCommission(options: HandOverOptions = {}): HandOverRefus
     commission,
     result,
     ...(options.texts ? { texts: options.texts(commission) } : {}),
-    ...(onDone ? { onDone: (rated: MoveInResult) => onDone(rated, { layout, commission, ref }) } : {}),
+    ...(onDone ? { onDone: (rated) => onDone(rated, { layout, commission, ref }) } : {}),
   });
   return started ? null : 'busy';
-}
-
-/** Skip the rest of the day: straight to the rating. */
-export function skipMoveIn(): void {
-  if (!view.request) return;
-  skipAsked = true;
-  changed.emit();
-}
-
-/** Continue after the rating: the reveal ends and `onDone` runs. */
-export function finishMoveIn(): void {
-  const request = view.request;
-  if (!request) return;
-  setView(IDLE);
-  markCareerStep('rated');
-  request.onDone?.(request.result);
-}
-
-/** End the reveal without `onDone`: another house was loaded over it. */
-function cancelMoveIn(): void {
-  if (view.request) setView(IDLE);
-}
-
-function readView(): RevealView {
-  return view;
-}
-
-function readArrival(): NpcArrival | null {
-  return arrival;
-}
-
-export function useMoveInRevealView(): RevealView {
-  return useSyncExternalStore(subscribe, readView, () => IDLE);
-}
-
-/** Whether a reveal is playing (other HUD steps aside meanwhile). */
-export function useMoveInPlaying(): boolean {
-  return useSyncExternalStore(subscribe, () => view.request !== null, () => false);
-}
-
-/** The household walking in, for the walkers (`useNpcs`'s `arrival`). */
-export function useMoveInArrival(): NpcArrival | null {
-  return useSyncExternalStore(subscribe, readArrival, () => null);
 }
 
 /** How often the reveal's clock ticks: the scene's hour and the panel follow it. */
@@ -248,9 +146,9 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
   invalidateRef.current = invalidate;
 
   useEffect(() => {
-    drivers++;
+    const unregister = registerRevealDriver();
     return () => {
-      drivers--;
+      unregister();
       cancelMoveIn();
     };
   }, []);
@@ -264,12 +162,12 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     []
   );
 
-  const request = useSyncExternalStore(subscribe, () => view.request, () => null);
+  const request = useSyncExternalStore(subscribeReveal, () => readRevealView().request, () => null);
   useEffect(() => {
     if (!request) return undefined;
     const reduced = reducedRef.current;
     const plan = revealPlan(request.result, { quick: request.commission.quick === true, reducedMotion: reduced });
-    setView({ ...view, plan });
+    setRevealView({ ...readRevealView(), plan });
     const { actions } = viewStore.getState();
     const state = viewStore.getState();
     const before: ViewBefore = {
@@ -377,8 +275,7 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       const delta = Math.min(MAX_TICK_MS, Math.max(0, now - last));
       last = now;
       if (!skipHold && (typeof document === 'undefined' || !document.hidden)) elapsed += delta;
-      if (skipAsked) {
-        skipAsked = false;
+      if (takeSkipAsked()) {
         if (afterTaken) {
           elapsed = Math.max(elapsed, plan.dayEndMs);
         } else {
@@ -411,14 +308,14 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
         starsCued = landed;
         cueRef.current('place');
       }
-      if (view.request?.id === request.id) setView({ ...view, elapsed });
+      if (readRevealView().request?.id === request.id) setRevealView({ ...readRevealView(), elapsed });
       if (elapsed >= plan.settledMs && afterTaken) window.clearInterval(interval);
     };
 
     const arrive = () => {
       if (stopped) return;
       beforeShot = capture();
-      setArrival({ key: request.id, count: Math.max(1, request.commission.residents.length), at: arrivalSpot(layout) });
+      setRevealArrival({ key: request.id, count: Math.max(1, request.commission.residents.length), at: arrivalSpot(layout) });
       // The household is at the door: a short chime.
       cueRef.current('success');
       last = performance.now();
@@ -450,7 +347,7 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       root.removeAttribute(REVEAL_ATTRIBUTE);
       // A reveal ended before the rating still keeps its photo, if the day got that far.
       if (elapsed > plan.dayStartMs && !afterTaken) takeAfter();
-      setArrival(null);
+      setRevealArrival(null);
       const back = viewStore.getState().actions;
       back.setView((v) => ({ ...v, ...before.view }));
       back.setGameMode(before.gameMode);
@@ -566,20 +463,4 @@ async function keepBeforeAfter(
   } catch {
     // No photo is no reason to spoil the hand-over.
   }
-}
-
-/** Tests only: no reveal, no driver. */
-export function resetMoveInRevealForTests(): void {
-  view = IDLE;
-  arrival = null;
-  drivers = 0;
-  skipAsked = false;
-}
-
-/** Tests only: pretend an editor drives reveals. */
-export function mountMoveInDriverForTests(): () => void {
-  drivers++;
-  return () => {
-    drivers--;
-  };
 }

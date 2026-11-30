@@ -6,7 +6,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider, useEditorView } from './contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
-import { installCareerFixtures } from './hooks/career-fixtures';
 import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
@@ -33,9 +32,9 @@ import { useSaveStatus, type SaveStatus, type SaveStatusStore } from './hooks/us
 import { useLayoutState } from './hooks/use-layout-state';
 import { layoutStore } from './hooks/use-layout-store';
 import { useMeasureTool } from './hooks/use-measure-tool';
-import { useMoveInReveal } from './hooks/use-move-in-reveal';
 import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementGhost } from './hooks/use-placement-ghost';
+import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
 import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
@@ -97,9 +96,8 @@ import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
 import { CameraPad } from './panels/camera-pad';
-import { CareerHud, GameCommissionCard } from './panels/career-hud';
+import { LazyCareerOffers, LazyCareerReveal, LazyCareerSceneCards, useCareerChunks } from './panels/career-lazy';
 import { ChallengeChip } from './panels/challenge-chip';
-import { CommissionOffersHost } from './panels/commission-offers';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
@@ -109,10 +107,8 @@ import { GroundDrawChip } from './panels/ground-draw-chip';
 import { HeaderStats, type HeaderStatsProps } from './panels/header-stats';
 import { ItemContextPopover } from './panels/item-context-popover';
 import { LotBadge } from './panels/lot-badge';
-import { MoveInReveal } from './panels/move-in-reveal';
 import { PlacementHint } from './panels/placement-hint';
 import { PlanCalibrationChip } from './panels/plan-calibration-chip';
-import { QuickJobHints } from './panels/quick-job-hints';
 import { ShortcutsOverlayHost } from './panels/shortcuts-overlay';
 import { SidebarDrawer } from './panels/sidebar-drawer';
 import { StatusToastHost } from './panels/status-toast';
@@ -836,19 +832,20 @@ export function RoomOrganizer(): JSX.Element {
     walkerCards,
   });
 
-  // The move-in reveal (#1030): the hand-over played in the scene.
-  useMoveInReveal({
-    viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue,
-    // As EXPLORE starts: no selection, hover, armed wall or placement left behind.
-    onEnter: () => {
-      deselectAll();
-      setSelectedWall(null);
-      setHover(null);
-      endGhost();
-    },
+  // The career's chunks (#1036): game mode only, after the first frame.
+  const careerShown = useCareerChunks(isReady && !shadersWarming);
+  // The move-in reveal (#1030): as EXPLORE starts, no selection, hover, armed wall or placement left behind.
+  const onRevealEnter = useEvent(() => {
+    deselectAll();
+    setSelectedWall(null);
+    setHover(null);
+    endGhost();
   });
   // Runtime checks only: a build made for them has hooks for fixture data (#1029, #1030).
-  useEffect(() => installCareerFixtures(), []);
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_CAREER_FIXTURES !== '1') return;
+    void import('./hooks/career-fixtures').then((module) => module.installCareerFixtures());
+  }, []);
 
   const tourTogglePlan = useEvent(() => toggle('view2D'));
   // A refused Keep a copy plays the refused cue (#722).
@@ -1544,17 +1541,38 @@ export function RoomOrganizer(): JSX.Element {
       {!touring && <ChallengeChip />}
       {/* Game mode (#1036): a client's commission (#1022) with its Hand over, else the
           daily brief and the clients' offers (#1027); a house has a commission or a brief */}
-      {!touring && <GameCommissionCard />}
-      {!touring && <CareerHud />}
-      {/* The quick job's hints (#1029) and the move-in reveal (#1030) */}
-      {!touring && <QuickJobHints />}
-      <MoveInReveal />
+      {/* The quick job (#1029): the start chooser starts game mode and the job together */}
+      {!touring && <QuickJobStarter />}
+      {/* The quick job's hints (#1029) and the move-in reveal with its driver (#1030), all loaded with the career */}
+      {careerShown && !touring && (
+        <Suspense fallback={null}>
+          <LazyCareerSceneCards />
+        </Suspense>
+      )}
+      {careerShown && (
+        <Suspense fallback={null}>
+          <LazyCareerReveal
+            viewStore={viewStore}
+            rendererRef={rendererRef}
+            sceneRef={sceneRef}
+            cameraRef={cameraRef}
+            controlsRef={controlsRef}
+            invalidate={invalidate}
+            playCue={playCue}
+            onEnter={onRevealEnter}
+          />
+        </Suspense>
+      )}
       <PlanCalibrationChip />
       <StatusToastHost />
       {/* In-app confirm, instead of window.confirm (#649) */}
       <ConfirmDialogHost />
       {/* #1022: the three clients' offers, opened through openCommissionOffers() */}
-      {!touring && <CommissionOffersHost />}
+      {careerShown && !touring && (
+        <Suspense fallback={null}>
+          <LazyCareerOffers />
+        </Suspense>
+      )}
       {/* #932: the `?` shortcut overlay, under a confirm */}
       <ShortcutsOverlayHost />
       {fileDragging && <FileDropOverlay lockedReason={fileDropBlocked} />}

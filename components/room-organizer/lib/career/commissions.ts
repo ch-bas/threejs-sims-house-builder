@@ -21,7 +21,7 @@ import { t } from '../i18n';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { CAREER_LEVELS } from './levels';
 import { FIRST_NAME_KEYS, isHouseholdKey, residentNameEnglish, type HouseholdKey } from './names';
-import { BASINS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_IDS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wishes';
+import { BASINS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_IDS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wish-data';
 import type { FloorLayout, NeighbourSpec, RoomLayout } from '../types';
 import type { CareerLevel, Commission, CommissionBrief, CommissionRef, LotKind, LotSpec, Resident, ResidentTrait, WishId } from './types';
 

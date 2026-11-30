@@ -1,4 +1,4 @@
-import { finishMoveIn, playMoveIn, skipMoveIn } from './use-move-in-reveal';
+import { finishMoveIn, playMoveIn, skipMoveIn } from './move-in-reveal-store';
 import { startQuickJob } from './use-quick-job';
 
 /**

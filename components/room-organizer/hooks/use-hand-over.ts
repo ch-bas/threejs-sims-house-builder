@@ -11,7 +11,8 @@ import { createChannel, notify, notifyRefused, type RefusedCue } from '../lib/ed
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { useEvent } from './use-event';
-import { handOverCommission, type HandedOver, type HandOverRefusal, type RevealTexts } from './use-move-in-reveal';
+import { handOverCommission } from './use-move-in-reveal';
+import type { HandedOver, HandOverRefusal, RevealTexts } from './move-in-reveal-store';
 import type { DailyResult } from '../lib/career/daily-result';
 import type { Commission, MoveInResult } from '../lib/career/types';
 import type { RoomLayout } from '../lib/types';
