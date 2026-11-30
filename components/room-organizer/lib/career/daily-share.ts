@@ -8,7 +8,16 @@ import { notify } from '../editor-notices';
 import { formatDate, formatMoney } from '../format';
 import { t } from '../i18n';
 import { encodeShareUrl } from '../share';
-import { browserShareChannels, deliverShareLink, type ShareChannels, type ShareOutcome } from '../share-delivery';
+import {
+  browserFileChannels,
+  browserShareChannels,
+  deliverHouseFile,
+  deliverShareLink,
+  houseFile,
+  type FileChannels,
+  type ShareChannels,
+  type ShareOutcome,
+} from '../share-delivery';
 import type { RoomLayout } from '../types';
 import type { DailyResult } from './daily-result';
 
@@ -40,16 +49,41 @@ function pageOrigin(): string {
 }
 
 /**
- * Send the result. Call it straight from the click: the encoding starts
- * before the first `await`, inside the tap. Says how it went in a notice.
+ * The notice action that hands over the house as a file, when the link left
+ * the floor-plan image out (#934): as the main Share link offers it.
  */
-export async function shareDailyResult(
-  layout: RoomLayout,
-  result: DailyResult,
-  channels: ShareChannels = withShareText(browserShareChannels(), dailyShareText(result), (data) => navigator.share(data)),
-  origin: string = pageOrigin()
-): Promise<ShareOutcome> {
-  const outcome = await deliverShareLink(encodeShareUrl(layout, origin, { daily: result }), channels);
+function fileAction(layout: RoomLayout, files: FileChannels) {
+  return {
+    action: {
+      label: t(files.shareFile ? 'notices.shareFileButton' : 'notices.downloadFileButton'),
+      name: files.shareFile ? t('notices.shareFileName') : t('notices.downloadFileName'),
+      run: () => {
+        // Called in the click: the sheet opens inside the tap.
+        void deliverHouseFile(houseFile(layout), files).then((sent) => {
+          if (sent === 'shared') notify(t('notices.houseFileSent'), 'success');
+        });
+      },
+    },
+  };
+}
+
+export interface DailyShareOptions {
+  readonly channels?: ShareChannels;
+  readonly origin?: string;
+  /** Where the house file goes when the link leaves the floor-plan image out; the browser's by default. */
+  readonly files?: FileChannels;
+}
+
+/**
+ * Send the result. Call it straight from the click: the encoding starts
+ * before the first `await`, inside the tap. Says how it went in a notice,
+ * as the main Share link does: the left-out floor plan with the file
+ * offered, and a fresh tap on the sheet when only copying by hand is left.
+ */
+export async function shareDailyResult(layout: RoomLayout, result: DailyResult, options: DailyShareOptions = {}): Promise<ShareOutcome> {
+  const channels = options.channels ?? withShareText(browserShareChannels(), dailyShareText(result), (data) => navigator.share(data));
+  const outcome = await deliverShareLink(encodeShareUrl(layout, options.origin ?? pageOrigin(), { daily: result }), channels);
+  const files = (): FileChannels => options.files ?? browserFileChannels();
   switch (outcome.kind) {
     case 'cancelled':
       break;
@@ -57,14 +91,38 @@ export async function shareDailyResult(
       notify(t('careerDaily.tooLarge'), 'error');
       break;
     case 'shared':
-      notify(t('careerDaily.sent'), 'success');
+      if (outcome.strippedFloorPlan) notify(t('notices.linkSentPlanLeftOut'), 'success', fileAction(layout, files()));
+      else notify(t('careerDaily.sent'), 'success');
       break;
     case 'copied':
-      notify(t('careerDaily.copied'), 'success');
+      if (outcome.strippedFloorPlan) notify(t('notices.linkCopiedPlanLeftOut'), 'success', fileAction(layout, files()));
+      else notify(t('careerDaily.copied'), 'success');
       break;
-    case 'manual':
-      notify(t('notices.copyLink'), 'info', { copyText: outcome.url });
+    case 'manual': {
+      // The notice and its link stay until the sheet has really taken it.
+      const { url, share } = outcome;
+      notify(t('notices.copyLink'), 'info', {
+        copyText: url,
+        ...(share
+          ? {
+              action: {
+                label: t('notices.shareAction'),
+                name: t('notices.shareActionName'),
+                keepOpen: true as const,
+                run: () =>
+                  share().then(
+                    () => {
+                      notify(t('careerDaily.sent'), 'success');
+                      return true;
+                    },
+                    () => false
+                  ),
+              },
+            }
+          : {}),
+      });
       break;
+    }
   }
   return outcome;
 }
