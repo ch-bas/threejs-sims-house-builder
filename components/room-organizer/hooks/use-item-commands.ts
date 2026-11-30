@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { careerLockRefusal } from '../lib/career/career-store';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
 import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage } from '../lib/editor-notices';
@@ -382,6 +383,12 @@ export function useItemCommands({
       floorIndex: activeFloorIndex,
     });
     if (built.length === 0) return false;
+    // Career unlocks (#1026): game mode only, as the catalogue tiles.
+    const locked = careerLockRefusal(built.map((item) => item.type));
+    if (locked !== null) {
+      notifyRefusedOnce(locked, playCue);
+      return false;
+    }
     if (refuseOverBudget(purchasePrice(built))) return false;
     commitHistoryNow();
     actions.addItems(built);
