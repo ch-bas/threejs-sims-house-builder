@@ -159,8 +159,9 @@ export interface MoveInResult {
   /** Funds the build left unspent. */
   readonly leftover: number;
   /**
-   * The house can't be lived in (no toilet, no way in, a storey cut off,
-   * couldn't eat or wash): the hand-over pays nothing and costs the 1-star
+   * The house can't be lived in (no way in, no toilet, nothing to cook or
+   * wash with, a storey out of reach): the clients refuse it, nothing is
+   * paid, fee or bonus, stars stay at one and it costs the 1-star
    * reputation (#1023, #1025).
    */
   readonly dealbreaker?: true;

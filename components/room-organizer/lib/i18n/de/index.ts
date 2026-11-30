@@ -6,6 +6,7 @@ import { aItem } from './a-item';
 import { aTools } from './a-tools';
 import { careerClients } from './career-clients';
 import { careerMode } from './career-mode';
+import { careerMoveIn } from './career-move-in';
 import { careerOffers } from './career-offers';
 import { careerProgress } from './career-progress';
 import { catalogue } from './catalogue';
@@ -40,6 +41,7 @@ const DE: LanguageCatalogue = {
   aTools,
   careerClients,
   careerMode,
+  careerMoveIn,
   careerOffers,
   careerProgress,
   catalogue,
