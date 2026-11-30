@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import { measureCpu } from '../__testfixtures__/cpu-time';
+import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
+import { door, familyCommission, familyHouse, item, resident, spoilt, without } from './__testfixtures__/houses';
+import { CRITIC_KINDS } from './critic';
+import { DAY_FROM, DAY_KINDS, DAY_TO, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
+import type { RoomLayout } from '../types';
+import type { Commission, MoveInResult } from './types';
+
+const family = familyCommission();
+const goodDay = runMoveIn(familyHouse(), family);
+
+function kindsOf(result: MoveInResult): string[] {
+  return result.findings.map((f) => f.kind);
+}
+
+function day(layout: RoomLayout, commission: Commission = family): MoveInResult {
+  return runMoveIn(layout, commission);
+}
+
+describe('the move-in day (#1023)', () => {
+  it('rates a well-planned house three stars, with reasons', () => {
+    expect(goodDay.stars).toBe(3);
+    expect(goodDay.score).toBeGreaterThanOrEqual(80);
+    expect(kindsOf(goodDay)).toEqual(expect.arrayContaining(['ateAtTable', 'everyoneHasBed', 'workedAtDesk', 'kidsPlayed']));
+    // Most important first.
+    const weights = goodDay.findings.map((f) => Math.abs(f.weight));
+    expect([...weights].sort((a, b) => b - a)).toEqual(weights);
+  });
+
+  it('is deterministic: the same house and commission give the same day', () => {
+    expect(runMoveIn(familyHouse(), familyCommission())).toEqual(goodDay);
+  });
+
+  it('draws from the commission’s seed, never Math.random', () => {
+    const random = Math.random;
+    Math.random = () => {
+      throw new Error('Math.random');
+    };
+    try {
+      expect(() => runMoveIn(familyHouse(), family)).not.toThrow();
+    } finally {
+      Math.random = random;
+    }
+    const other = runMoveIn(familyHouse(), familyCommission({ seed: 7 }));
+    expect(other.events).not.toEqual(goodDay.events);
+  });
+
+  it('runs a two-storey family day in well under a second of CPU', () => {
+    const { cpuMs } = measureCpu(() => runMoveIn(familyHouse(), family));
+    expect(cpuMs).toBeLessThan(1000);
+  });
+
+  it('lives the day from 07:00 to 23:00: everyone wakes and goes to bed', () => {
+    for (const event of goodDay.events) {
+      expect(event.hour).toBeGreaterThanOrEqual(DAY_FROM);
+      expect(event.hour).toBeLessThanOrEqual(DAY_TO);
+    }
+    for (const r of family.residents) {
+      const own = goodDay.events.filter((e) => e.residentId === r.id);
+      expect(own[0]?.what).toBe('woke');
+      expect(own.at(-1)?.what).toBe('slept');
+    }
+    const hours = goodDay.events.map((e) => e.hour);
+    expect([...hours].sort((a, b) => a - b)).toEqual(hours);
+  });
+
+  it('voices findings when residents meet them, at most one line an hour each (#1024)', () => {
+    const said = goodDay.events.filter((e) => e.what === 'said');
+    expect(said.length).toBeGreaterThan(0);
+    for (const line of said) {
+      expect(line.finding?.residentId).toBe(line.residentId);
+      expect([...CRITIC_KINDS, ...DAY_KINDS]).toContain(line.finding?.kind);
+    }
+    for (const r of family.residents) {
+      const hours = said.filter((e) => e.residentId === r.id).map((e) => e.hour);
+      for (let i = 1; i < hours.length; i++) expect(hours[i]! - hours[i - 1]!).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('a flawed plan scores lower than the good one, with the flaws as its reasons', () => {
+    const flawed = spoilt(({ ground, upper }) => {
+      without(ground, 'table', 'chair-n1', 'chair-n2', 'chair-s1', 'chair-s2', 'counter', 'sink');
+      without(upper, 'w-bed', 'kid-bed-2');
+    });
+    const result = day(flawed);
+    expect(result.score).toBeLessThan(goodDay.score - 20);
+    expect(result.stars).toBeLessThan(goodDay.stars);
+    expect(kindsOf(result)).toEqual(expect.arrayContaining(['ateStanding', 'noTable', 'worktopShort', 'darkRoom', 'sleptOnSofa']));
+    expect(kindsOf(result)).not.toContain('ateAtTable');
+  });
+
+  it('pays the leftover: the hard budget’s remainder, else the brief less the spend', () => {
+    const priced = familyHouse({ floors: familyHouse().floors.map((f) => ({ ...f, items: f.items.map((it) => ({ ...it, price: 100 })) })) });
+    const count = priced.floors.reduce((n, f) => n + f.items.length, 0);
+    expect(day(priced).leftover).toBe(family.budget - 100 * count);
+    expect(day({ ...priced, budget: { writeOff: 0, amount: 10000 } }).leftover).toBe(10000 - 100 * count);
+  });
+
+  it('counts the wishes when given an evaluator', () => {
+    const wishes: WishEvaluator = (_layout, commission) => commission.wishes.map((id) => ({ id, met: id === 'homeOffice' }));
+    const withWishes = familyCommission({ wishes: ['homeOffice', 'gardenSeat'] });
+    const result = runMoveIn(familyHouse(), withWishes, { wishes });
+    expect(result.wishes).toEqual([{ id: 'homeOffice', met: true }, { id: 'gardenSeat', met: false }]);
+    expect(result.score).toBe(scoreOf(result.findings, result.wishes));
+    expect(runMoveIn(familyHouse(), withWishes).wishes).toEqual([]);
+  });
+});
+
+describe('what the day finds', () => {
+  it('ateAtTable / ateStanding: meals at the table, or standing for want of one', () => {
+    expect(kindsOf(goodDay)).toContain('ateAtTable');
+    const noTable = day(spoilt(({ ground }) => without(ground, 'table', 'chair-n1', 'chair-n2', 'chair-s1', 'chair-s2')));
+    const standing = noTable.findings.find((f) => f.kind === 'ateStanding');
+    expect(standing?.params.count).toBeGreaterThan(0);
+    expect(noTable.events.some((e) => e.what === 'ateStanding')).toBe(true);
+  });
+
+  it('queuedBathroom / noBathroomQueue: four for one bathroom queue; three with staggered mornings do not', () => {
+    const queue = goodDay.findings.find((f) => f.kind === 'queuedBathroom');
+    expect(queue?.params.minutes).toBeGreaterThanOrEqual(10);
+    expect(goodDay.events.some((e) => e.what === 'queued')).toBe(true);
+    const staggered = familyCommission({ residents: [resident('r0', 40, ['earlyRiser']), resident('r1', 30, ['nightOwl']), resident('r2', 70)] });
+    const calm = day(familyHouse(), staggered);
+    expect(kindsOf(calm)).not.toContain('queuedBathroom');
+  });
+
+  it('longTrip: a long walk to the fridge', () => {
+    const long = makeLayout({
+      width: 42,
+      height: 4,
+      floors: [
+        makeFloor({
+          items: [
+            item({ id: 'bed', type: 'bed', width: 1.6, depth: 2.0, height: 0.6, position: { x: -19.5, z: -0.6 }, rotation: Math.PI / 2 }),
+            item({ id: 'fridge', type: 'fridge', width: 0.7, depth: 0.7, height: 1.8, position: { x: 20, z: -1.4 }, rotation: 0 }),
+            item({ id: 'shower', type: 'shower', width: 0.9, depth: 0.9, height: 2, position: { x: -16, z: -1.3 }, rotation: 0 }),
+            item({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 16, z: -1.2 }, rotation: 0, sofaShape: 'standard' }),
+          ],
+        }),
+      ],
+    });
+    const trip = day(long, familyCommission({ residents: [resident('r0', 30)] })).findings.find((f) => f.kind === 'longTrip');
+    expect(trip?.params.metres).toBeGreaterThanOrEqual(30);
+    expect(trip?.params.item).toBe('fridge');
+    expect(trip?.residentId).toBe('r0');
+  });
+
+  it('everyoneHasBed / sleptOnSofa / sleptOnFloor', () => {
+    expect(kindsOf(goodDay)).toContain('everyoneHasBed');
+    const sofa = day(spoilt(({ upper }) => without(upper, 'kid-bed-2')));
+    expect(sofa.findings.filter((f) => f.kind === 'sleptOnSofa').map((f) => f.residentId)).toEqual(['r3']);
+    const floor = day(spoilt(({ ground, upper }) => {
+      without(upper, 'kid-bed-1', 'kid-bed-2');
+      without(ground, 'sofa');
+    }));
+    expect(floor.findings.filter((f) => f.kind === 'sleptOnFloor').map((f) => f.residentId).sort()).toEqual(['r2', 'r3']);
+  });
+
+  it('couldNotEat / couldNotWash / nothingToDo: what the house lacks altogether', () => {
+    const bare = day(spoilt(({ ground, upper }) => {
+      without(ground, 'fridge', 'stove', 'tv', 'bookshelf');
+      without(upper, 'shower', 'basin', 'toys');
+    }));
+    expect(kindsOf(bare)).toEqual(expect.arrayContaining(['couldNotEat', 'couldNotWash', 'nothingToDo']));
+    expect(bare.stars).toBe(1);
+    for (const kind of ['couldNotEat', 'couldNotWash', 'nothingToDo']) expect(kindsOf(goodDay)).not.toContain(kind);
+  });
+
+  it('stairsForAvoider: someone who avoids stairs sleeping upstairs', () => {
+    const avoider = familyCommission({ residents: [resident('r0', 80, ['avoidsStairs'])] });
+    const result = day(familyHouse(), avoider);
+    expect(result.findings.find((f) => f.kind === 'stairsForAvoider')?.residentId).toBe('r0');
+  });
+
+  it('enjoyedGarden / noGarden: a gardener with a bench out of the front door, or none', () => {
+    const gardener = familyCommission({ residents: [resident('r0', 50, ['gardener'])] });
+    expect(kindsOf(day(familyHouse(), gardener))).toContain('noGarden');
+    const garden = spoilt(({ ground }) => {
+      ground.push(item({ id: 'bench', type: 'garden-bench', width: 1.5, depth: 0.6, height: 0.8, position: { x: -1.5, z: 6.5 }, rotation: Math.PI }));
+      ground.push(item({ id: 'bbq', type: 'bbq', width: 1.0, depth: 0.6, height: 1.0, position: { x: 2, z: 6.5 }, rotation: Math.PI }));
+    });
+    const result = day(garden, gardener);
+    expect(kindsOf(result)).toContain('enjoyedGarden');
+    expect(result.events.some((e) => e.what === 'wentOutside')).toBe(true);
+  });
+
+  it('workedAtDesk / noDesk', () => {
+    expect(goodDay.findings.find((f) => f.kind === 'workedAtDesk')?.residentId).toBe('r0');
+    const noDesk = day(spoilt(({ ground }) => without(ground, 'desk', 'desk-chair')));
+    expect(noDesk.findings.find((f) => f.kind === 'noDesk')?.residentId).toBe('r0');
+  });
+
+  it('kidsPlayed', () => {
+    expect(kindsOf(goodDay)).toContain('kidsPlayed');
+    const adults = day(familyHouse(), familyCommission({ residents: [resident('r0', 30), resident('r1', 31)] }));
+    expect(kindsOf(adults)).not.toContain('kidsPlayed');
+  });
+
+  it('a house no one can enter still gives a day: nobody washes, eats or sleeps in a bed', () => {
+    const empty = day(makeLayout({ width: 6, height: 5, floors: [makeFloor({ items: [door('d', 0, 2.5, Math.PI)] })] }));
+    expect(empty.stars).toBe(1);
+    expect(kindsOf(empty)).toEqual(expect.arrayContaining(['couldNotEat', 'couldNotWash', 'sleptOnFloor']));
+  });
+});
+
+describe('score and stars', () => {
+  it('caps each kind and maps scores to stars', () => {
+    const many = Array.from({ length: 10 }, () => ({ kind: 'darkRoom', tone: 'bad' as const, weight: -3, params: {} }));
+    expect(scoreOf(many, [])).toBe(60 - 15);
+    expect(starsFor(80)).toBe(3);
+    expect(starsFor(79)).toBe(2);
+    expect(starsFor(55)).toBe(2);
+    expect(starsFor(54)).toBe(1);
+  });
+
+  it('the generator repeats for a seed', () => {
+    const a = seededRandom(5);
+    const b = seededRandom(5);
+    const draws = Array.from({ length: 5 }, () => a());
+    expect(draws).toEqual(Array.from({ length: 5 }, () => b()));
+    for (const draw of draws) expect(draw >= 0 && draw < 1).toBe(true);
+  });
+});
