@@ -19,6 +19,8 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: 'Heute erledigt: {score} Punkte. Morgen kommt ein neuer Kunde.',
   notReady: 'Der heutige Auftrag ist noch nicht bereit.',
   close: 'Tagesauftrag schließen',
+  fold: 'Tagesauftrag einklappen',
+  show: 'Tagesauftrag anzeigen',
   // A daily brief played again (practice: never paid, never counted)
   practiceHint: 'Ein zweites Spiel ist Übung: nicht bezahlt und nicht gezählt.',
   practiceCard: 'Übungsrunde: Dieses Haus wird nicht bezahlt und zählt nicht für deine Karriere.',

@@ -11,6 +11,7 @@ import { t } from '../lib/i18n';
 import { subscribeHouseReplaced } from '../lib/restore-point';
 import { isTourSession } from '../lib/tour-session';
 import {
+  afterReveal,
   cancelMoveIn,
   playMoveIn,
   readRevealView,
@@ -441,7 +442,8 @@ function label(context: CanvasRenderingContext2D, text: string, x: number, y: nu
 /**
  * Keep the before/after photo in the house's album (#912). The album is
  * loaded on demand; a full album is left as it is (nothing old goes
- * without asking, and a question mid-reveal would cut in), and says so.
+ * without asking, and a question mid-reveal would cut in), and says so,
+ * once the reveal has ended.
  */
 async function keepBeforeAfter(
   beforeShot: Promise<Blob | null>,
@@ -459,6 +461,9 @@ async function keepBeforeAfter(
     const copy = await album.encodeForAlbum(composed);
     const takenAt = Date.now();
     const result = await album.keepInAlbum({ id: album.newPhotoId(takenAt), houseId, takenAt, hour, weather, ...copy }, () => Promise.resolve(false));
+    // The photo is kept as the day ends, under the rating card: its notice
+    // waits until the card closes (on a phone it would sit on the card).
+    await afterReveal();
     if (result.kind === 'saved') notify(t('careerReveal.photoKept'), 'success');
     else if (result.kind === 'declined' || result.kind === 'full') notify(t('careerReveal.photoAlbumFull'), 'info');
   } catch {

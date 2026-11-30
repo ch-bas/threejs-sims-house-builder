@@ -20,6 +20,8 @@ export const careerDaily = {
   doneToday: 'Done today: score {score}. A new client comes tomorrow.',
   notReady: 'Today’s brief isn’t ready yet.',
   close: 'Close the daily brief',
+  fold: 'Fold the daily brief',
+  show: 'Show the daily brief',
   // A daily brief played again (practice: never paid, never counted)
   practiceHint: 'Played again, it’s practice: not paid and not counted.',
   practiceCard: 'Practice run: this house isn’t paid and doesn’t count in your career.',

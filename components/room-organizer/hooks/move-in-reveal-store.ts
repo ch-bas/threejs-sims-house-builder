@@ -155,6 +155,22 @@ export function cancelMoveIn(): void {
   if (view.request) setRevealView(IDLE);
 }
 
+/**
+ * Resolves once no reveal plays (at once when none does): a notice raised
+ * mid-reveal waits for the rating card to close (phones: one slot, and the
+ * card covers it).
+ */
+export function afterReveal(): Promise<void> {
+  if (!view.request) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = changed.subscribe(() => {
+      if (view.request) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
 function readArrival(): NpcArrival | null {
   return arrival;
 }

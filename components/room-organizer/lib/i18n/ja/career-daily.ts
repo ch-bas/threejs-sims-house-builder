@@ -19,6 +19,8 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: '今日は完了しました（スコア {score}）。明日は新しい依頼主が来ます。',
   notReady: '今日の依頼はまだ準備できていません。',
   close: 'デイリー依頼を閉じる',
+  fold: 'デイリー依頼を畳む',
+  show: 'デイリー依頼を表示',
   // A daily brief played again (practice: never paid, never counted)
   practiceHint: 'もう一度プレイすると練習になります。報酬はなく、記録にも残りません。',
   practiceCard: '練習です。この家には報酬がなく、キャリアにも数えられません。',

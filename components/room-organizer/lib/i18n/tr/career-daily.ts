@@ -19,6 +19,8 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: 'Bugün tamamlandı: {score} puan. Yarın yeni bir müşteri gelecek.',
   notReady: 'Bugünün işi henüz hazır değil.',
   close: 'Günün işini kapatın',
+  fold: 'Günün işini katlayın',
+  show: 'Günün işini gösterin',
   // A daily brief played again (practice: never paid, never counted)
   practiceHint: 'Yeniden oynandığında alıştırmadır: Ödenmez ve sayılmaz.',
   practiceCard: 'Alıştırma turu: Bu ev için ödeme yapılmaz ve kariyerinizde sayılmaz.',

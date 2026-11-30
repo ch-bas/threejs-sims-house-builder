@@ -65,6 +65,16 @@ describe('DailyCardView (#1027)', () => {
     expect(screen.getByText('Played again, it’s practice: not paid and not counted.')).toBeTruthy();
   });
 
+  it('starts folded to its title on phones, and opens on a tap', () => {
+    render(<DailyCardView today="2026-11-29" brief={BRIEF} streak={0} played={null} onStart={vi.fn()} compact />);
+    const toggle = screen.getByRole('button', { name: 'Daily brief' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Start today’s brief' })).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Start today’s brief' })).toBeTruthy();
+  });
+
   it('reads in German', async () => {
     await setLanguage('de');
     render(<DailyCardView today="2026-11-29" brief={BRIEF} streak={2} played={null} onStart={vi.fn()} />);
