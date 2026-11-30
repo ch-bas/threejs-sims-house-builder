@@ -51,7 +51,7 @@ import {
   entranceWithinStorey,
   sameEntrance,
 } from '../lib/street';
-import { planWallMove, type WallPatch } from '../lib/wall-edit';
+import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
 import type {
@@ -1003,13 +1003,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     }
 
     // The porch's back wall belongs to the recess: it goes when the entrance
-    // does, never on its own (#357).
+    // does, never on its own (#357). The doors, windows and decor on a wall go
+    // with it, sold back like Demolish, in the same step (#740).
     case 'removeInteriorWall':
-      return withActiveFloor(state, (floor) => {
-        const walls = floor.interiorWalls;
-        if (action.id === ENTRANCE_WALL_ID || !walls?.some((wall) => wall.id === action.id)) return floor;
-        return { ...floor, interiorWalls: walls.filter((wall) => wall.id !== action.id) };
-      });
+      if (action.id === ENTRANCE_WALL_ID) return state;
+      return withoutWalls(state, new Set([action.id]));
 
     case 'toggleExteriorWall':
       return withActiveFloor(state, (floor) => {
@@ -1023,12 +1021,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         };
     });
 
-    case 'clearInteriorWalls':
-      return withActiveFloor(state, (floor) => {
-        const walls = floor.interiorWalls ?? [];
-        const kept = walls.filter((wall) => wall.id === ENTRANCE_WALL_ID);
-        return kept.length === walls.length ? floor : { ...floor, interiorWalls: kept };
-      });
+    case 'clearInteriorWalls': {
+      const walls = state.layout.floors[state.activeFloorIndex]?.interiorWalls ?? [];
+      return withoutWalls(state, new Set(walls.filter((wall) => wall.id !== ENTRANCE_WALL_ID).map((wall) => wall.id)));
+    }
 
     // -- floor / building operations ----------------------------------------
     case 'setActiveFloorIndex': {
@@ -1303,6 +1299,30 @@ function withSale(state: LayoutState, next: LayoutState, sold: readonly Furnitur
   if (next === state) return state;
   const layout = bookSale(next.layout, sold);
   return layout === next.layout ? next : { ...next, layout };
+}
+
+/**
+ * The active storey without the interior walls `ids`, and without what hung
+ * on them (`itemsOnRemovedWalls`), sold back under the hard budget (#740).
+ * The same state when none of the walls is there.
+ */
+function withoutWalls(state: LayoutState, ids: ReadonlySet<string>): LayoutState {
+  const floor = state.layout.floors[state.activeFloorIndex];
+  const walls = floor?.interiorWalls;
+  if (!floor || !walls?.some((wall) => ids.has(wall.id))) return state;
+  const gone = itemsOnRemovedWalls(floor, ids, {
+    roomWidth: state.layout.width,
+    roomDepth: state.layout.height,
+    cutout: state.layout.cutout,
+    porch: entrancePlanOutline(state.layout, state.activeFloorIndex),
+  });
+  const goneIds = new Set(gone.map((item) => item.id));
+  const next = withActiveFloor(state, (current) => ({
+    ...current,
+    interiorWalls: walls.filter((wall) => !ids.has(wall.id)),
+    ...(gone.length > 0 ? { items: current.items.filter((item) => !goneIds.has(item.id)) } : {}),
+  }));
+  return withSale(state, next, gone);
 }
 
 function withActiveFloor(state: LayoutState, update: (floor: FloorLayout) => FloorLayout): LayoutState {

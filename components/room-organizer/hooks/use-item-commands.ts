@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
-import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage } from '../lib/editor-notices';
+import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage, removedNames, wallsGoneMessage } from '../lib/editor-notices';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
@@ -27,6 +27,23 @@ function itemExists(id: string): boolean {
 /** A garden surface (#924) chimes like an item: placed, or refused by the reducer. */
 function groundExists(id: string): boolean {
   return layoutStore.getState().layout.grounds?.some((ground) => ground.id === id) ?? false;
+}
+
+/**
+ * Takes down interior walls through `remove` (one dispatch, its own undo
+ * step) and, when doors, windows or decor went with them (#740), says so
+ * with an Undo.
+ */
+export function removeWallsWithNotice(remove: () => void, history: { commitNow(): void; undo(): void }, walls: 'one' | 'all'): void {
+  history.commitNow();
+  const before = layoutStore.getState();
+  remove();
+  const after = layoutStore.getState();
+  if (after.layout === before.layout) return;
+  const beforeItems = before.layout.floors[before.activeFloorIndex]?.items ?? [];
+  const afterItems = after.layout.floors[after.activeFloorIndex]?.items ?? [];
+  const message = wallsGoneMessage(removedNames(beforeItems, afterItems), walls);
+  if (message) notifyWithUndo(message, { current: () => layoutStore.getState().layout, undo: history.undo });
 }
 
 export interface UseItemCommandsOptions {
@@ -447,10 +464,11 @@ export function useItemCommands({
         notifyRefusedOnce(t('refusals.porchWallGoes'), playCue);
         return;
       }
-      actions.removeInteriorWall(id);
+      // The selection guard drops a door that went with the wall.
+      removeWallsWithNotice(() => actions.removeInteriorWall(id), { commitNow: commitHistoryNow, undo: undoHistory }, 'one');
       setSelectedWall(null);
     },
-    [actions, playCue, setSelectedWall]
+    [actions, commitHistoryNow, playCue, setSelectedWall, undoHistory]
   );
 
   // Keep the selection (and the auto-opened paint panel) after hiding an

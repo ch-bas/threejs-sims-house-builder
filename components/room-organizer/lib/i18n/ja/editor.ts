@@ -22,6 +22,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: '「{floor}」から「{item}」を削除しました',
   removedManyFrom: '「{floor}」からアイテム {count} 個を削除しました',
   removedUnnamed: 'アイテム',
+  wallGoneWithOne: '壁と「{item}」を解体しました',
+  wallGoneWithMany: '壁とその上のアイテム {count} 個を解体しました',
+  wallsGoneWithOne: '間仕切り壁と「{item}」を削除しました',
+  wallsGoneWithMany: '間仕切り壁とその上のアイテム {count} 個を削除しました',
   undoStale: 'その後、家が変更されています。戻すには、ツールバーの「元に戻す」（Ctrl+Z）を使ってください。',
   undoButton: '元に戻す',
 

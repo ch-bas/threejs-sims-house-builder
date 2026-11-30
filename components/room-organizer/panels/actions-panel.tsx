@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
+import { removeWallsWithNotice } from '../hooks/use-item-commands';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
@@ -228,7 +229,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 confirmLabel: t('aTools.clearWallsConfirm'),
                 danger: true,
               }).then((ok) => {
-                if (ok) actions.clearInteriorWalls();
+                if (ok) removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all');
               });
             }}
             variant="outline"

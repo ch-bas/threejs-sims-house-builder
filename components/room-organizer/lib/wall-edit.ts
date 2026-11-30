@@ -285,7 +285,7 @@ export function footprintEdges(roomWidth: number, roomDepth: number, cutout?: Fo
     );
 }
 
-interface WallMoveContext {
+export interface WallMoveContext {
   roomWidth: number;
   roomDepth: number;
   /** The corner cut out of the building (#727): no wall stands in it. */
@@ -399,6 +399,42 @@ function followWalls(
   const covered = decorNewlyOverOpening(floor.items, items, storeyHeight(floor));
   if (covered) return { refusal: t('refusals.wallDecorOverOpening', { decor: itemLabel(covered.decor), opening: itemLabel(covered.opening) }) };
   return { items };
+}
+
+/** An opening another wall still holds lies this near its seat there, in metres. */
+const STILL_SEATED = 0.01;
+
+/**
+ * What goes with interior walls taken down (#740): the doors, windows and
+ * cameras seated on them and the decor hung on them, the items a move of
+ * those walls would carry (`followWalls`). Left behind they would stand in
+ * the room with no wall around them. One that another wall still holds where
+ * it is (a wall drawn twice, the shell) stays. Locks don't keep an item: a
+ * lock pins it against drags, not against its wall going (#358).
+ */
+export function itemsOnRemovedWalls(floor: FloorLayout, removed: ReadonlySet<string>, context: WallMoveContext): FurnitureItem[] {
+  const before = floor.interiorWalls ?? [];
+  if (!before.some((wall) => removed.has(wall.id))) return [];
+  const after = before.filter((wall) => !removed.has(wall.id));
+  const { roomWidth, roomDepth, porch, cutout } = context;
+  return floor.items.filter((item) => {
+    const position = item.position;
+    if (!position || item.id === ENTRANCE_DOOR_ID) return false;
+    if (isWallMounted(item.type)) {
+      const owner = seatedOn(item, position, before, context);
+      if (!owner || !removed.has(owner.id)) return false;
+      const seat = snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls: after, cutout, ...(porch ? { frontGap: porch } : {}) });
+      return Math.hypot(seat.position.x - position.x, seat.position.z - position.z) > STILL_SEATED;
+    }
+    if (!isWallHung(item.type) || isCeilingHung(item.type)) return false;
+    const owner = hungOn(item, position, before, context);
+    if (!owner || !removed.has(owner.id)) return false;
+    // Still on the shell, or on another wall within reach.
+    const reach = item.depth / 2 + INTERIOR_WALL_THICKNESS / 2 + HUNG_SLOP;
+    const notchWalls = footprintEdges(roomWidth, roomDepth, cutout).slice(4);
+    const toShell = Math.min(roomWidth / 2 - Math.abs(position.x), roomDepth / 2 - Math.abs(position.z), ...notchWalls.map((wall) => projectOntoSegment(position, wall, 0)?.distance ?? Infinity));
+    return toShell > reach && !after.some((wall) => (projectOntoSegment(position, wall, 0)?.distance ?? Infinity) <= reach);
+  });
 }
 
 export type WallMovePlan = { walls: InteriorWall[]; items: FurnitureItem[] } | { refusal: string };

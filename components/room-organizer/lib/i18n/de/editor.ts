@@ -26,6 +26,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: '„{item}“ entfernt ({floor})',
   removedManyFrom: '{count} Objekte entfernt ({floor})',
   removedUnnamed: 'Objekt',
+  wallGoneWithOne: 'Wand mit „{item}“ abgerissen',
+  wallGoneWithMany: 'Wand mit {count} Objekten darauf abgerissen',
+  wallsGoneWithOne: 'Innenwände mit „{item}“ entfernt',
+  wallsGoneWithMany: 'Innenwände mit {count} Objekten darauf entfernt',
   undoStale: 'Das Haus hat sich seitdem geändert. Nutze Rückgängig in der Werkzeugleiste (Strg+Z), um zurückzugehen.',
   undoButton: 'Rückgängig',
 
