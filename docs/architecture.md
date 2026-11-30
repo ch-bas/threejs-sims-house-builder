@@ -208,7 +208,10 @@ components/
     │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022)
     │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
     │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
-    │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode (#1036)
+    │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
+    │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
+    │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
+    │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
     │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
@@ -235,6 +238,7 @@ components/
     │   │   ├── editor.ts                Undo/redo labels, removal and lock notices, screen-reader lines (#1040; one per language folder)
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
+    │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
@@ -383,6 +387,7 @@ components/
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)
     │   ├── use-refusal.ts               `refuse(message)` for store-reading panels: the refused cue (muted with the sounds) and an error notice (#588, #642)
     │   ├── use-media-query.ts           matchMedia as a hook (false on the server)
+    │   ├── use-app-mode.ts              The mode in React (#1036): useAppMode, useToolShown / useToolFilter / useCatalogShown (#1028), useSwitchAppMode (parks the shown house, opens the other mode's by the load rules), useSettleParkedHouses
     │   ├── use-apple-keys.ts            Whether keys are written the Mac way (⌘, ⇧); false on the server (#932)
     │   ├── use-reduced-motion.ts        The OS reduce-motion setting as a hook (gates weather, walkers, cone sweep)
     │   ├── use-pausable-timeout.ts      Countdown that pauses and resumes with the time left (toasts)
@@ -392,7 +397,9 @@ components/
     │   ├── use-house-loading.ts         The loads the editor makes on its own: the opening house (a share link's as a tour), a toured house kept (#722), another tab's save (#123), each by the load rules
     │   └── use-layout-persistence.ts    Hydrate (share → local) + auto-save + cross-tab notice; save status in its own store
     └── panels/                          Presentation (most use context)
-        ├── lot-badge.tsx                Top-left lot name + sidebar toggle
+        ├── lot-badge.tsx                Top-left lot name, the house menu's 🌐 button + sidebar toggle
+        ├── house-menu.tsx               The house menu (#1036): language, Game or Home builder, game mode's "show every tool" (#1028)
+        ├── language-picker.tsx          The language controls (#1038): LanguageRadios (View options' own row), LanguageSelect (start chooser, house menu)
         ├── sidebar-drawer.tsx           Full sidebar with 4-tab panel layout
         ├── sidebar-tabs.tsx             Build / Buy / Style / Manage tabs
         ├── build-tools-panel.tsx        Bottom-left glass panel (mode's categories + wall tool)
@@ -444,7 +451,7 @@ components/
         ├── shortcuts-panel.tsx          Shortcut sheet, drawn from the key table (lib/keymap) by context, platform-aware (#932)
         ├── shortcuts-overlay.tsx        The `?` overlay's host (state in lib/shortcut-overlay); loads the dialog on first use (#932)
         ├── shortcuts-dialog.tsx         The `?` overlay: the key table in a focus-trapped modal, closed by ?, Escape, back or the backdrop (#932)
-        ├── welcome-banner.tsx           First-run start chooser: start empty, a template (with its plan), or a random one (#721)
+        ├── welcome-banner.tsx           First-run start chooser: the language and Game or Home builder first (#1036), then start empty, a template (with its plan), or a random one (#721)
         ├── first-steps-card.tsx         Getting started checklist: each step arms its tool, the next one shows its tips; a thin occluding line on phones (#721)
         ├── whats-new-card.tsx           What's new card (#931): loads the lines when it opens and shows them in Getting started's place (which steps aside); closes quietly when nothing is news
         ├── hud-card.tsx                 The card frame Getting started and What's new share: heading, note, close button, a scene occluder

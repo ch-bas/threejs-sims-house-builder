@@ -2513,3 +2513,25 @@ html:lang(ja) {
 html:lang(ja) [role="tab"] {
   word-break: keep-all;
 }
+
+/* The house menu (#1036): on the narrowest phones the badge has no room for
+   its 🌐 button beside the floor and wall pills, so the drawer the badge
+   opens carries the menu instead. */
+.pc-house-menu-card {
+  display: none;
+}
+@media (max-width: 380px) {
+  .pc-house-menu-button {
+    display: none !important;
+  }
+  .pc-house-menu-card {
+    display: flex;
+  }
+}
+
+/* The View menu scrolls when the window is too short for it: its bottom
+   edge fades while more is below (#1036). */
+.pc-view-menu[data-more-after] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useEditorView, useEditorViewActions } from '../contexts';
+import { useCatalogShown } from '../hooks/use-app-mode';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
@@ -48,11 +49,14 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
   // subscribing here keeps a keystroke from re-rendering the drawer (#148).
   const query = useEditorView((state) => state.catalogQuery);
   const { setCatalogQuery: setQuery } = useEditorViewActions();
+  // Game mode leaves CCTV and Wi-Fi out (#1028).
+  const shown = useCatalogShown();
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return FURNITURE_CATALOG.filter((item: CatalogItem) => {
       if (filter !== 'all' && item.category !== filter) return false;
+      if (!shown.item(item)) return false;
       if (!normalizedQuery) return true;
       // The shown name matches too, in the language shown (#1039).
       return (
@@ -63,7 +67,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
     });
     // The shown names change with the language, which `catalogueName` reads itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, query, language]);
+  }, [filter, query, language, shown]);
 
   // Keyboard placement (#168): one tile in the Tab order, arrows rove the grid.
   const { gridRef, tileProps } = useRovingTiles(filtered.length, COLUMNS);
@@ -87,7 +91,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
         <CategoryRail filter={filter} onSelect={setFilter} />
       </CardHeader>
       <CardContent className="pt-3">
-        {filter === 'security' ? (
+        {filter === 'security' && shown.category('security') ? (
           <CctvMenu variant="panel" onAdd={onAdd} />
         ) : filtered.length === 0 ? (
           <p className="text-xs text-muted-foreground py-8 text-center">
@@ -138,16 +142,17 @@ interface CategoryRailProps {
 
 function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
   const t = useT();
+  const shown = useCatalogShown();
   return (
     <div className="grid grid-cols-6 gap-1">
       <CategoryButton
         active={filter === 'all'}
         icon="✨"
         label={t('aCatalogue.all')}
-        count={FURNITURE_CATALOG.length}
+        count={FURNITURE_CATALOG.filter((item) => shown.item(item)).length}
         onClick={() => onSelect('all')}
       />
-      {CATEGORIES.map((category) => (
+      {CATEGORIES.filter((category) => shown.category(category.key)).map((category) => (
         <CategoryButton
           key={category.key}
           active={filter === category.key}

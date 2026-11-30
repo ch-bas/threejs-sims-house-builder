@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { resizeRefusal } from '../hooks/layout-reducer';
 import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from '../hooks/plan-calibration';
+import { useToolShown } from '../hooks/use-app-mode';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
@@ -255,6 +256,8 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const planModeId = useId();
   const exploring = useExploring();
   const underlay = layout.floorPlanMode === 'underlay';
+  // Game mode leaves tracing out (#1028); a plan already there can still be removed.
+  const tracing = useToolShown('floorPlanTracing') || layout.floorPlanImage !== undefined || planImagePending(layout);
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -345,6 +348,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           />
         </div>
 
+        {tracing && (
         <div className="pt-2 border-t">
           <Label className="text-sm font-medium">{t('panelsBBuild.floorPlanImage')}</Label>
           <div className="mt-2 space-y-2">
@@ -476,6 +480,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
             )}
           </div>
         </div>
+        )}
       </CardContent>
     </Card>
   );

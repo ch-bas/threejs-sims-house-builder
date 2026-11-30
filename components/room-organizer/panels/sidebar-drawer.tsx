@@ -32,6 +32,7 @@ import { CameraPresetsPanel } from './camera-presets-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
+import { HouseMenuCard } from './house-menu';
 import { ItemResizePanel } from './item-resize-panel';
 import { LibraryPanel } from './library-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
@@ -217,6 +218,8 @@ export const SidebarDrawer = memo(function SidebarDrawer({
           }}
         >
           <HeldEditorContexts hold={collapsed}>
+            {/* The house menu, where the badge has no room for its button (#1036). */}
+            <HouseMenuCard />
             <DrawerBody sidebarTab={sidebarTab} onCollapse={onCollapse} {...bodyProps} />
           </HeldEditorContexts>
         </div>

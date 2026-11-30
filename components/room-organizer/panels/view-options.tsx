@@ -5,20 +5,20 @@ import { useEditorViewActions, useLengthUnit, useViewSettings } from '../context
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { reopenFirstSteps } from '../hooks/use-first-steps';
-import { useRefusal } from '../hooks/use-refusal';
-import { useLanguage, useT } from '../hooks/use-t';
+import { useScrollCue } from '../hooks/use-scroll-cue';
+import { useT } from '../hooks/use-t';
 import { closeWhatsNew, openWhatsNew } from '../hooks/use-whats-new';
 import { APP_VERSION } from '../lib/app-version';
 import { LENGTH_UNITS, type LengthUnit } from '../lib/format';
-import { LANG_NAMES, LANGS, htmlLang, type Lang, type MessageId } from '../lib/i18n';
+import { type MessageId } from '../lib/i18n';
 import { qualityLabel } from '../lib/i18n/names';
 import { withShortcut } from '../lib/keymap';
-import { chooseLanguage } from '../lib/language';
 import { enterPhotoMode } from '../lib/photo-mode';
 import { QUALITY_CHOICES, saveQualityChoice, type QualityChoice } from '../lib/render-quality';
 import { openShortcutsOverlay } from '../lib/shortcut-overlay';
 import { toggleViewOption, VIEW_OPTION_KEYS, type ViewOptionKey } from '../lib/view-options';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { LanguageRadios } from './language-picker';
 
 /** Between the menu and its button, and its least distance from the window's top. */
 const MENU_GAP = 8;
@@ -79,6 +79,8 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
   const { setView, setLengthUnit } = useEditorViewActions();
   const menuRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState<number | null>(null);
+  // Capped by the window, the menu scrolls: its edge fades while more is below (#1036's language row).
+  useScrollCue(menuRef, String(maxHeight), 'y');
 
   // Never off the top of the window, nor over the top-right pills: past
   // that the menu scrolls inside itself.
@@ -168,15 +170,8 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
               </div>
             </div>
           ) : (
-            // The language (#1038) shares the second heading's row, so the
-            // menu keeps its height; with more languages than fit beside the
-            // heading, the picker wraps to a row of its own (#1048), and wraps
-            // itself past four or five (#1050).
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8, rowGap: 4 }}>
-              <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                {t(group.title)}
-              </div>
-              <LanguagePicker />
+            <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+              {t(group.title)}
             </div>
           )}
           <div className="pc-glass--inset" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -191,6 +186,14 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
           </div>
         </div>
       ))}
+      {/* The language (#1038) has a labelled row of its own, so it is easy
+          to find and its six radios never wrap. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+          {t('settings.language')}
+        </div>
+        <LanguageRadios />
+      </div>
       <QualityPicker
         choice={view.renderQuality ?? 'auto'}
         onChoose={(renderQuality) => {
@@ -268,59 +271,6 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
   metric: { short: 'm', name: 'settings.unitMetric', title: 'settings.unitMetricTitle' },
   imperial: { short: 'ft', name: 'settings.unitImperial', title: 'settings.unitImperialTitle' },
 };
-
-/** "EN", "DE", "TR", "FR", "中文", "JA": the picker's short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA' };
-
-/**
- * The language (#1038), remembered on this browser, never in the house; a
- * share-link tour shows it at once and remembers it after (lib/language).
- * Small radios in the Snapping heading's row (or under it, when there are
- * more than fit beside it, wrapping to a second line past four or five,
- * #1048, #1050), each named in its own
- * language: one tab stop, the arrows move and choose (hooks/roving-keys).
- * A dictionary that can't load (offline) leaves the language as it was.
- */
-function LanguagePicker(): JSX.Element {
-  const t = useT();
-  const shown = useLanguage();
-  const refuse = useRefusal();
-  const choose = (lang: Lang) => {
-    if (lang === shown) return;
-    void chooseLanguage(lang).then((ok) => {
-      if (!ok) refuse(t('settings.languageUnavailable', { name: LANG_NAMES[lang] }));
-    });
-  };
-  return (
-    <div
-      role="radiogroup"
-      aria-label={t('settings.language')}
-      style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, marginLeft: 'auto' }}
-    >
-      {LANGS.map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="radio"
-          lang={htmlLang(option)}
-          aria-checked={option === shown}
-          aria-label={LANG_NAMES[option]}
-          title={t('settings.languageTitle', { name: LANG_NAMES[option] })}
-          tabIndex={option === shown ? 0 : -1}
-          onClick={() => choose(option)}
-          onKeyDown={(event) => onRovingKeyDown(event, (index) => {
-            const next = LANGS[index];
-            if (next) choose(next);
-          })}
-          className={`pc-tile pc-photo-entry${option === shown ? ' pc-tile--active' : ''}`}
-          style={{ minWidth: 36 }}
-        >
-          {LANG_SHORT[option]}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /**
  * Lengths in metres or in feet and inches (#725), remembered on this

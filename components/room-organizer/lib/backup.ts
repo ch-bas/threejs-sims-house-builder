@@ -1,3 +1,6 @@
+import { APP_MODE_KEY, readAppMode } from './career/app-mode';
+import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
+import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { t } from './i18n';
@@ -27,10 +30,12 @@ import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_STORAGE_KEY,
   importKeptVersions,
+  setItemEvictingSnapshots,
   importSnapshots,
   listSnapshots,
   readKeptEntriesForBackup,
 } from './version-history';
+import type { AppMode } from './career/types';
 import type { RoomLayout } from './types';
 
 /**
@@ -56,6 +61,8 @@ export const BACKUP_VERSION = 1;
  */
 export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   'standalone-room-organizer-achievements',
+  // Game or Home builder (#1036); restored only where none is stored.
+  APP_MODE_KEY,
   'standalone-room-organizer-first-steps',
   'standalone-room-organizer-recent-colors',
   'standalone-room-organizer-sidebar-tab',
@@ -103,9 +110,14 @@ export interface BackupBundle {
   received: BackupReceivedEntry[];
   customSets: unknown[];
   settings: Record<string, string>;
+  /**
+   * The house the other mode keeps (#1036), as stored. Files written before
+   * it lack the part, which reads as empty; an older editor ignores it.
+   */
+  modeHouses?: { mode: AppMode; layout: unknown }[];
 }
 
-type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets';
+type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses';
 
 /** A file read and validated: what a restore works from. */
 export interface ParsedBackup {
@@ -121,6 +133,8 @@ export interface ParsedBackup {
   received: { name: string; receivedAt: number; layout: RoomLayout }[];
   customSets: CustomFurnitureSet[];
   settings: Record<string, string>;
+  /** The other mode's houses (#1036): `stored` as the file holds it, `layout` as it opens. */
+  modeHouses: { mode: AppMode; stored: RoomLayout; layout: RoomLayout }[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -182,6 +196,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     received: listReceivedLayouts().map(({ name, receivedAt, layout }) => ({ name, receivedAt, layout })),
     customSets: listCustomSets(),
     settings,
+    modeHouses: storage ? storedModeHouses(storage) : [],
   };
 }
 
@@ -194,13 +209,14 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   if (!backupNamesPlanImages(bundle)) return bundle;
   const { inlinePlanImageRefs, inlineRawPlanImages } = await import('./plan-image-store');
-  const [main, library, received, recoveryCopies] = await Promise.all([
+  const [main, library, received, recoveryCopies, modeHouses] = await Promise.all([
     inlinePlanImageRefs(bundle.main),
     inlinePlanImageRefs(bundle.library) as Promise<BackupLibraryEntry[]>,
     inlinePlanImageRefs(bundle.received) as Promise<BackupReceivedEntry[]>,
     Promise.all(bundle.recoveryCopies.map(async (copy) => ({ ...copy, raw: await inlineRawPlanImages(copy.raw) }))),
+    inlinePlanImageRefs(bundle.modeHouses ?? []) as Promise<{ mode: AppMode; layout: unknown }[]>,
   ]);
-  return { ...bundle, main, library, received, recoveryCopies };
+  return { ...bundle, main, library, received, recoveryCopies, modeHouses };
 }
 
 /** Said when a backup went out with a floor-plan image it couldn't read (#936), in the language shown. */
@@ -358,6 +374,17 @@ export function parseBackup(text: string): BackupParseResult {
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
+  const modeHouses: ParsedBackup['modeHouses'] = [];
+  for (const entry of part('modeHouses')) {
+    const layout = isRecord(entry) ? parseStoredLayout(entry.layout) : null;
+    const mode = isRecord(entry) ? entry.mode : null;
+    if (layout && isRecord(entry) && (mode === 'home' || mode === 'game') && !modeHouses.some((kept) => kept.mode === mode)) {
+      modeHouses.push({ mode, stored: entry.layout as RoomLayout, layout });
+    } else {
+      invalid += 1;
+    }
+  }
+
   return {
     ok: true,
     bundle: {
@@ -370,6 +397,7 @@ export function parseBackup(text: string): BackupParseResult {
       received,
       customSets,
       settings,
+      modeHouses,
       invalid,
     },
   };
@@ -390,7 +418,8 @@ export interface BackupSummary {
 export function summarizeBackup(backup: ParsedBackup): BackupSummary {
   return {
     hasHouse: backup.house !== null,
-    library: backup.library.length,
+    // The other mode's houses come back as saved layouts or as that mode's house (#1036).
+    library: backup.library.length + backup.modeHouses.length,
     restorePoints: backup.restorePoints.length,
     keptVersions: backup.keptVersions.length,
     received: backup.received.length,
@@ -408,6 +437,8 @@ export interface RestoreReport {
   received: number;
   customSets: number;
   settings: number;
+  /** The other mode's houses put back as that mode's house (#1036); absent in reports made before. */
+  modeHouses?: number;
   /** Entries or parts of the file that failed validation and were left out. */
   invalid: number;
   /** Left out for lack of room under a cap, beside what this browser keeps. */
@@ -479,6 +510,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
     received: 0,
     customSets: 0,
     settings: 0,
+    modeHouses: 0,
     invalid: backup.invalid,
     skipped: { restorePoints: 0, keptVersions: 0, recoveryCopies: 0, customSets: 0, received: [] },
     failed: [],
@@ -487,6 +519,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   const localPoints = listSnapshots().map((summary) => summary.id);
 
   restoreLibrary(backup, current, report);
+  restoreModeHouses(backup, current, report);
 
   const received = importReceivedLayouts(backup.received);
   if (received === null) report.failed.push(t('storage.failedReceivedHouses'));
@@ -578,6 +611,38 @@ function restoreRecoveryCopies(copies: readonly BackupRecoveryCopy[], report: Re
   }
 }
 
+/**
+ * The other mode's houses (#1036), add-only: into the mode's empty slot when
+ * that mode isn't the one on screen; otherwise, unless this browser already
+ * holds that house, into the library as "name (backup)". A parked house is
+ * never written over.
+ */
+function restoreModeHouses(backup: ParsedBackup, current: RoomLayout, report: RestoreReport): void {
+  const storage = localStorageOrNull();
+  if (!storage) return;
+  const shown = getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home';
+  for (const { mode, stored, layout } of backup.modeHouses) {
+    const parked = readParkedHouse(mode, storage);
+    if (sameHouseContent(layout, current) || (parked !== null && sameHouseContent(layout, parked)) || libraryHolds(layout)) continue;
+    if (mode !== shown && !hasParkedHouse(mode, storage)) {
+      try {
+        setItemEvictingSnapshots(storage, parkedHouseKey(mode), JSON.stringify(stored));
+        report.modeHouses = (report.modeHouses ?? 0) + 1;
+        continue;
+      } catch {
+        // No room as that mode's house: the library rule below decides.
+      }
+    }
+    if (isUntouched(layout)) continue;
+    batchLibraryChanges(() => {
+      const name = freeLibraryName(layout.name || 'Untitled');
+      const outcome = saveNamedLayout(stored, name, {});
+      if (outcome.ok) report.library += 1;
+      else report.failed.push(t('storage.failedSavedLayout', { name }));
+    });
+  }
+}
+
 /** A setting is written only where this browser has none. */
 function restoreSettings(settings: Record<string, string>, report: RestoreReport): void {
   const storage = localStorageOrNull();
@@ -586,6 +651,11 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
     if (!BACKUP_SETTINGS_KEYS.includes(key)) continue;
     try {
       if (storage.getItem(key) !== null) continue;
+      // A mode chosen for the first time here: the house on screen keeps its
+      // mode, so the save is stamped with it before the mode changes (#1036).
+      if (key === APP_MODE_KEY && storage.getItem(MAIN_MODE_KEY) === null && storage.getItem(STORAGE_KEY) !== null) {
+        storage.setItem(MAIN_MODE_KEY, getShownMode() ?? readAppMode()?.mode ?? 'home');
+      }
       storage.setItem(key, value);
       report.settings += 1;
     } catch {
@@ -608,6 +678,7 @@ export function describeRestore(report: RestoreReport): string {
   if (report.received > 0) added.push(t('storage.countReceivedHouses', { count: report.received }));
   if (report.customSets > 0) added.push(t('storage.countCustomSets', { count: report.customSets }));
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
+  if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
 
   const { skipped } = report;
   const left: string[] = [];

@@ -72,6 +72,11 @@ let openingHouse: RoomLayout | null = null;
 export function setOpeningHouse(house: RoomLayout | null): void {
   openingHouse = house;
 }
+
+/** The saved house still opening, if any: a mode switch (#1036) waits for it. */
+export function openingHouseNow(): RoomLayout | null {
+  return openingHouse;
+}
 // --- end #936 ---
 
 /** Runs whenever a whole-house load starts: a note about the last load is out of date (#647). */
