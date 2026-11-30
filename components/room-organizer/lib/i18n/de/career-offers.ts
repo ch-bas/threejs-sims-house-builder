@@ -1,0 +1,31 @@
+import type { Translation } from '../core';
+import type { careerOffers as en } from '../en/career-offers';
+
+export const careerOffers: Translation<typeof en> = {
+  offersTitle: 'Kunden suchen ein Architekturbüro',
+  offersIntro: 'Wähle einen Auftrag. Die Mittel der Kundschaft bezahlen den Bau, mit festem Budget; dein Honorar wächst damit, wie zufrieden sie am Einzugstag sind.',
+  level: 'Stufe {level}',
+  funds: 'Mittel {amount}',
+  fee: 'Honorar bis {amount}',
+  wishes: 'Wünsche',
+  residents: 'Bewohner',
+  take: 'Auftrag annehmen',
+  takeFor: 'Auftrag annehmen: {household}',
+  close: 'Schließen',
+  otherClients: 'Andere Kundschaft',
+  replaceTitle: 'Auftrag starten: {household}?',
+  fundsNote: ' Die Mittel der Kundschaft, {funds}, werden zum Budget des Hauses, mit festem Budget.',
+  started: 'Auftrag gestartet: {household}. Rückgängig holt dein bisheriges Haus zurück.',
+  entry: 'Aufträge von Kundschaft …',
+  entryHelp: 'Ein Haushalt mit Mitteln und Wünschen bittet dich, sein Haus zu bauen.',
+  cardLabel: 'Auftrag: {household}',
+  fold: 'Auftrag einklappen',
+  show: 'Auftrag anzeigen',
+  wishesMet: '{met} von {total} Wünschen erfüllt',
+  wishMet: ' (erfüllt)',
+  wishNotYet: ' (noch nicht)',
+  fundsLeft: '{amount} von {funds} übrig',
+  handOver: 'Haus übergeben',
+  handOverLater: 'Die Übergabe kommt mit dem Einzugstag',
+  outsideTerms: 'Außerhalb der Vorgaben der Kundschaft: {terms}.',
+};
