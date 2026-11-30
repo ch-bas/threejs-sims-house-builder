@@ -272,7 +272,15 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       renderer.toneMappingExposure = 0.9;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       rendererRef.current = renderer;
-      cleanup.push(() => renderer.dispose());
+      cleanup.push(() => {
+        renderer.dispose();
+        // A real unmount (the canvas is gone, as under the error screen) lets
+        // the context go now rather than at garbage collection, so remounts
+        // don't run toward the browser's context limit (#559). A StrictMode or
+        // hot-reload re-run keeps the canvas, and getContext would hand the
+        // next renderer this context back lost.
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      });
       // Runs after the scene is freed: placed people and walkers share the
       // cached people.glb geometry, which no disposeObject call frees (#284).
       cleanup.push(() => releasePeopleGeometry());
@@ -576,7 +584,11 @@ export function currentQuality(choice: QualityChoice | undefined): QualityProfil
 function supportsWebGL(): boolean {
   try {
     const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl') ?? probe.getContext('experimental-webgl'));
+    const gl = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    // Free the probe's context at once: it would count toward the browser's
+    // context limit until collected (#559).
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }
