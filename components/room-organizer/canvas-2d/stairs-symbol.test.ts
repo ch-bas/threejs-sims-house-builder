@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { isInsideBuilding } from '../lib/footprint';
 import { STAIR_STEP_COUNT, computeFloorOpenings } from '../lib/stairs';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { buildFloorGeometryWithOpenings } from '../three/room-builder';
@@ -225,8 +226,11 @@ describe('drawStairwellHoles draws the hole the 3D floor is cut with (#559)', ()
         if (outlines.some((outline) => nearEdge(outline, x, z))) continue;
         const inVoid = outlines.some((outline) => inside(outline, x, z));
         const plate = plateCovers(geometry, x, z);
-        // Off the footprint (the notch) the plate is absent and the plan draws no void either.
-        if (layout.cutout && !plate && !inVoid) continue;
+        // Off the footprint (the notch) there is no plate, and the plan must draw no void either.
+        if (!isInsideBuilding(layout, x, z)) {
+          if (inVoid || plate) found.push({ x, z, void: inVoid, plate });
+          continue;
+        }
         if (inVoid === plate) found.push({ x, z, void: inVoid, plate });
       }
     }
