@@ -19,7 +19,7 @@ import { footprintArea } from '../geometry';
 import { isBedType } from '../npc-seats';
 import { doorSwings, openingAxes, type DoorSwing, type PlacedItem } from '../plan-export/plan-geometry';
 import { MAX_ROOM_COVERAGE, type RoomType } from '../room-score';
-import { entrancePlanOutline } from '../street';
+import { ENTRANCE_DOOR_ID, entrancePlanOutline } from '../street';
 import { segmentsCross, spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
 import type { NeedSpot } from '../npc-needs';
 import type { FurnitureItem } from '../types';
@@ -260,10 +260,23 @@ function toilets(world: HouseWorld, household: number): HouseFinding[] {
  */
 function wayIn(world: HouseWorld): HouseFinding[] {
   const layout = world.layout;
-  if (layout.floors.some((_floor, index) => entrancePlanOutline(layout, index) !== null)) return [];
   const home = homePlace(world);
   const ground = world.storeys[0];
   if (!home || !ground) return [finding('noFrontDoor', 'bad', -15)];
+  // The porch is a way in only while its door stands and leads to rooms the household reaches (#1024 review).
+  const porchDoor = world.storeys.some((storey) => {
+    const recess = entrancePlanOutline(layout, storey.index);
+    const door = storey.floor.items.find((item) => item.id === ENTRANCE_DOOR_ID && item.type === 'door' && item.position);
+    if (!recess || !door) return false;
+    const { into } = openingAxes(door as PlacedItem);
+    const inPorch = (p: { x: number; z: number }) =>
+      p.x >= Math.min(recess.x0, recess.x1) && p.x <= Math.max(recess.x0, recess.x1) && p.z >= Math.min(recess.frontZ, recess.backZ) && p.z <= Math.max(recess.frontZ, recess.backZ);
+    return [1, -1].some((sign) => {
+      const p = { x: door.position!.x + into.x * DOOR_REACH * sign, z: door.position!.z + into.z * DOOR_REACH * sign };
+      return isInsideBuilding(layout, p.x, p.z) && !inPorch(p) && world.reaches(home, { floor: storey.index, ...p });
+    });
+  });
+  if (porchDoor) return [];
   const party = (x: number) => (x > layout.width / 2 && layout.neighbours?.east === true) || (x < -layout.width / 2 && layout.neighbours?.west === true);
   const open = ground.floor.items.some((door) => {
     if (door.type !== 'door' || !door.position) return false;
