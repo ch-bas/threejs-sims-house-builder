@@ -1,5 +1,5 @@
 import { type ContactClearing, type ContactPlan, rectCorners } from '../lib/contact-shadow';
-import { removeAndDispose, type ThreeModule } from './builder-utils';
+import { markSharedGeometry, markSharedTexture, removeAndDispose, type ThreeModule } from './builder-utils';
 import { drawsForPhone } from './texture-settings';
 import type * as ThreeNS from 'three';
 
@@ -34,6 +34,8 @@ interface Layer {
 
 const SOLID_LAYERS: readonly Layer[] = [{ blur: 0.5, alpha: 0.42 }, { blur: 0.16, alpha: 0.6 }];
 const RAISED_LAYERS: readonly Layer[] = [{ blur: 0.4, alpha: 0.34 }];
+/** A placed person or pet (#670): a small soft pool with a darker core at the feet. */
+const FIGURE_LAYERS: readonly Layer[] = [{ blur: 0.24, alpha: 0.4 }, { blur: 0.08, alpha: 0.38 }];
 const WALL_BAND = { width: 0.12, blur: 0.3, alpha: 0.5 };
 
 /** Canvas shadows are drawn from a shape this far off the canvas, so only the blur lands on it. */
@@ -107,7 +109,7 @@ export function paintContactPlan(ctx: PaintContext, plan: ContactPlan, { width, 
 
   ctx.shadowOffsetX = OFFSCREEN;
   for (const blob of plan.blobs) {
-    for (const layer of blob.raised ? RAISED_LAYERS : SOLID_LAYERS) {
+    for (const layer of blob.figure ? FIGURE_LAYERS : blob.raised ? RAISED_LAYERS : SOLID_LAYERS) {
       shade(layer);
       trace(rectCorners(blob), -OFFSCREEN);
       ctx.fill();
@@ -186,4 +188,97 @@ export function removeContactShadows(scene: ThreeNS.Scene): void {
   for (const obj of scene.children.filter((child) => child.userData.type === CONTACT_SHADOW_TAG)) {
     removeAndDispose(scene, obj);
   }
+}
+
+/**
+ * Walkers' contact shadows (#670): a small soft disc under each one's feet,
+ * moved with the walker like any child, instead of a cast shadow. Walkers
+ * cast none, so their steps never recompute the static shadow map. The baked
+ * storey map can't carry them: it is repainted only at a drag's start and
+ * drop, never per move.
+ */
+
+/** Over the storey's baked map, which is at CONTACT_PLANE_GAP, and the rug. */
+export const FIGURE_CONTACT_GAP = 0.022;
+/** Across the disc, in metres: about a shoulder's width, so it reads as standing, not hovering. */
+export const FIGURE_CONTACT_SIZE = 0.66;
+const FIGURE_CONTACT_TEXELS = 64;
+const FIGURE_CONTACT_ALPHA = 0.62;
+
+/** The disc under each walker, by the walker's root group. */
+const figureContacts = new WeakMap<ThreeNS.Object3D, ThreeNS.Mesh>();
+
+export interface FigureContacts {
+  /** Put a disc under a walker's root, whose origin is at its feet. */
+  attach(root: ThreeNS.Object3D): void;
+  /** Free the shared geometry, texture and material, once every walker is gone. */
+  dispose(): void;
+}
+
+/** A radial falloff from `alpha` at the centre to clear at the rim, eased so the rim has no edge. */
+export function paintFigureContact(ctx: Pick<CanvasRenderingContext2D, 'createRadialGradient' | 'fillRect' | 'fillStyle'>, size: number, alpha: number): void {
+  const half = size / 2;
+  const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+  for (const stop of [0, 0.25, 0.5, 0.75, 1]) {
+    const fade = (1 - stop) ** 1.5;
+    gradient.addColorStop(stop, `rgba(0,0,0,${(alpha * fade).toFixed(3)})`);
+  }
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+}
+
+/** One shared disc geometry, texture and material for all walkers. */
+export function createFigureContacts(THREE: ThreeModule): FigureContacts {
+  const canvas = document.createElement('canvas');
+  canvas.width = FIGURE_CONTACT_TEXELS;
+  canvas.height = FIGURE_CONTACT_TEXELS;
+  const ctx = canvas.getContext('2d');
+  if (ctx) paintFigureContact(ctx, FIGURE_CONTACT_TEXELS, FIGURE_CONTACT_ALPHA);
+  const texture = markSharedTexture(new THREE.CanvasTexture(canvas));
+  texture.generateMipmaps = false;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  const geometry = new THREE.PlaneGeometry(FIGURE_CONTACT_SIZE, FIGURE_CONTACT_SIZE);
+  geometry.rotateX(-Math.PI / 2);
+  markSharedGeometry(geometry);
+  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+  return {
+    attach(root) {
+      if (figureContacts.has(root)) return;
+      const disc = new THREE.Mesh(geometry, material);
+      disc.name = 'figure-contact';
+      disc.castShadow = false;
+      disc.receiveShadow = false;
+      // Never in the way of a tap on the walker.
+      disc.raycast = () => {};
+      root.add(disc);
+      figureContacts.set(root, disc);
+      groundFigureContact(root, root.position.y);
+    },
+    dispose() {
+      geometry.dispose();
+      material.dispose();
+      texture.dispose();
+    },
+  };
+}
+
+/** Take a walker's disc off before the walker is disposed: the disc's geometry and material are shared. */
+export function detachFigureContact(root: ThreeNS.Object3D): void {
+  const disc = figureContacts.get(root);
+  if (!disc) return;
+  disc.removeFromParent();
+  figureContacts.delete(root);
+}
+
+/**
+ * Keep a walker's disc on the ground at `groundY` (world) while its root
+ * rises off it: lifted into a seat, bobbing in its stride. Cheap enough to
+ * call every step; it changes only the disc's own offset.
+ */
+export function groundFigureContact(root: ThreeNS.Object3D, groundY: number): void {
+  const disc = figureContacts.get(root);
+  if (!disc) return;
+  const scale = root.scale.y || 1;
+  disc.position.y = (groundY + FIGURE_CONTACT_GAP - root.position.y) / scale;
 }

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { measureCpu } from '../lib/__testfixtures__/cpu-time';
-import { buildContactShadow, CONTACT_PLANE_GAP, CONTACT_SHADOW_TAG, contactCanvasSize, DESKTOP_DENSITY, liftContactPatches, paintContactPlan, PHONE_DENSITY, removeContactShadows } from './contact-shadow';
+import { buildContactShadow, CONTACT_PLANE_GAP, CONTACT_SHADOW_TAG, contactCanvasSize, createFigureContacts, DESKTOP_DENSITY, detachFigureContact, FIGURE_CONTACT_GAP, groundFigureContact, liftContactPatches, paintContactPlan, paintFigureContact, PHONE_DENSITY, removeContactShadows } from './contact-shadow';
 import type { ContactPlan } from '../lib/contact-shadow';
 
 const plan = (over: Partial<ContactPlan> = {}): ContactPlan => ({
@@ -84,6 +84,16 @@ describe('paintContactPlan (#754)', () => {
     expect(blurs).toHaveLength(3);
     expect(Math.min(...blurs)).toBeLessThan(Math.max(...blurs));
     expect(blurs.at(-1)).toBeGreaterThan(blurs[1]!);
+  });
+
+  it('paints a placed person a small patch, softer than a sofa (#670)', () => {
+    const { ctx, calls } = recorder();
+    const person = { id: 'p', x: 0, z: 0, width: 0.3, depth: 0.2, rotation: 0, raised: false, figure: true as const };
+    paintContactPlan(ctx, plan({ walls: [], doors: [], holes: [], blobs: [person] }), size);
+    const blurs = filled(calls, 'source-over').map((call) => Number(call.split(':')[2]));
+    expect(blurs).toHaveLength(2);
+    // Tighter than the solid layers (0.5 m and 0.16 m of blur).
+    expect(Math.max(...blurs)).toBeLessThan(0.5 * size.scale);
   });
 
   // The intent is no blow-up (about 1 ms of CPU today); measured in CPU
@@ -173,5 +183,76 @@ describe('buildContactShadow (#754)', () => {
     removeContactShadows(scene);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(scene.children.some((child) => child.userData.type === CONTACT_SHADOW_TAG)).toBe(false);
+  });
+});
+
+describe('walker contact discs (#670)', () => {
+  const THREE_RUNTIME = THREE as unknown as typeof import('./three-runtime');
+  // The map tests above stub the canvas without a gradient.
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('paints a radial falloff, darkest at the centre and clear at the rim', () => {
+    const stops: Array<[number, string]> = [];
+    const ctx = {
+      fillStyle: '' as unknown,
+      createRadialGradient: () => ({ addColorStop: (at: number, colour: string) => stops.push([at, colour]) }),
+      fillRect: vi.fn(),
+    };
+    paintFigureContact(ctx as unknown as Parameters<typeof paintFigureContact>[0], 64, 0.6);
+    const alpha = (colour: string) => Number(/,([\d.]+)\)$/.exec(colour)![1]);
+    expect(stops[0]).toEqual([0, 'rgba(0,0,0,0.600)']);
+    expect(alpha(stops.at(-1)![1])).toBe(0);
+    for (let i = 1; i < stops.length; i++) expect(alpha(stops[i]![1])).toBeLessThan(alpha(stops[i - 1]![1]));
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 64, 64);
+  });
+
+  it('keeps the disc on the ground while the walker is lifted or scaled', () => {
+    const contacts = createFigureContacts(THREE_RUNTIME);
+    const walker = new THREE.Group();
+    walker.position.set(1, 3, 2);
+    walker.scale.setScalar(0.96);
+    contacts.attach(walker);
+    const disc = walker.getObjectByName('figure-contact') as THREE.Mesh;
+    const world = () => {
+      walker.updateMatrixWorld(true);
+      return disc.getWorldPosition(new THREE.Vector3());
+    };
+    expect(world().y).toBeCloseTo(3 + FIGURE_CONTACT_GAP, 6);
+    // Into a seat 0.2 m higher than the clip's, then a stride's bob.
+    walker.position.y = 3.2;
+    groundFigureContact(walker, 3);
+    expect(world().y).toBeCloseTo(3 + FIGURE_CONTACT_GAP, 6);
+    expect(world().x).toBeCloseTo(1, 6);
+    // Never a pointer target, never a caster.
+    expect(disc.castShadow).toBe(false);
+    const hits: THREE.Intersection[] = [];
+    disc.raycast(new THREE.Raycaster(new THREE.Vector3(1, 5, 2), new THREE.Vector3(0, -1, 0)), hits);
+    expect(hits).toHaveLength(0);
+    contacts.dispose();
+  });
+
+  it('shares one geometry and material, and leaves them alone when a walker goes', () => {
+    const contacts = createFigureContacts(THREE_RUNTIME);
+    const a = new THREE.Group();
+    const b = new THREE.Group();
+    contacts.attach(a);
+    contacts.attach(b);
+    contacts.attach(a);
+    expect(a.children).toHaveLength(1);
+    const discA = a.children[0] as THREE.Mesh;
+    const discB = b.children[0] as THREE.Mesh;
+    expect(discA.geometry).toBe(discB.geometry);
+    expect(discA.material).toBe(discB.material);
+    const disposed = vi.fn();
+    (discA.material as THREE.Material).addEventListener('dispose', disposed);
+    detachFigureContact(a);
+    expect(a.children).toHaveLength(0);
+    // A detached walker no longer has a disc to ground.
+    groundFigureContact(a, 0);
+    expect(disposed).not.toHaveBeenCalled();
+    contacts.dispose();
+    expect(disposed).toHaveBeenCalledTimes(1);
   });
 });

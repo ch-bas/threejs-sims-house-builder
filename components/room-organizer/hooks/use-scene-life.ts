@@ -221,7 +221,6 @@ export function useSceneLife({
   useNpcs({
     enabled: isReady && view.showNpcs && !view.view2D,
     invalidate,
-    requestShadowUpdate,
     addDecorativeStep,
     threeModuleRef,
     sceneRef,

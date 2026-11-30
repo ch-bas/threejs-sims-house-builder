@@ -40,6 +40,7 @@ import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
+import { type FigureContacts, createFigureContacts, detachFigureContact, groundFigureContact } from '../three/contact-shadow';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
   PEOPLE_CLIPS,
@@ -208,34 +209,12 @@ const SEAT_SPOT_REACHED = 0.01;
 export const NPC_STILL = 0;
 /** A pose changed: repaint. */
 export const NPC_REPAINT = 1;
-/** A caster moved: repaint and recompute the shadow map. */
+/**
+ * A walker moved: repaint. Walkers cast no shadow (#670), so a move no
+ * longer recomputes the shadow map, which only static casters fill.
+ */
 export const NPC_SHADOW = 2;
 type NpcChange = typeof NPC_STILL | typeof NPC_REPAINT | typeof NPC_SHADOW;
-
-/**
- * Walkers refresh the shadow map at most this often (#668): about 0.12 m of
- * walking between passes, instead of a 2048² pass at display rate.
- */
-export const NPC_SHADOW_INTERVAL_MS = 100;
-/** Frames arrive with jitter: a pass this close to the interval is on time. */
-const NPC_SHADOW_SLACK_MS = 8;
-
-/**
- * Paces the walkers' shadow passes: call it every frame with whether a caster
- * moved; true when this frame should recompute the shadow map. A move inside
- * the interval stays owed, so the last pose always gets its shadow.
- */
-export function npcShadowPacer(intervalMs = NPC_SHADOW_INTERVAL_MS): (now: number, moved: boolean) => boolean {
-  let owed = false;
-  let last = Number.NEGATIVE_INFINITY;
-  return (now, moved) => {
-    if (moved) owed = true;
-    if (!owed || now - last < intervalMs - NPC_SHADOW_SLACK_MS) return false;
-    owed = false;
-    last = now;
-    return true;
-  };
-}
 
 export interface UseNpcsOptions {
   enabled: boolean;
@@ -265,11 +244,6 @@ export interface UseNpcsOptions {
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
   addDecorativeStep: FrameBudget['add'];
-  /**
-   * Recompute the static shadow map. NPCs cast shadows, so while they're
-   * actually walking their shadows must keep updating — but only then.
-   */
-  requestShadowUpdate?: () => void;
   /**
    * Shared with the walkthrough (#585): the walkers read where the player
    * stands and sits, and publish their own bodies for the player's resolve.
@@ -327,6 +301,8 @@ interface NpcStage {
   people: PeopleModel | null;
   /** The thought bubbles' atlas (#906), freed with the walkers. */
   bubbles: NeedBubbleAtlas | null;
+  /** The discs under the walkers' feet (#670), freed with the walkers. */
+  contacts: FigureContacts | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
   nextSeed: number;
 }
@@ -342,7 +318,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, invalidate, requestShadowUpdate, addDecorativeStep, handOff, clock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, cards, hideBubbles = false, weather,
   } = options;
   const reducedMotion = useReducedMotion();
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
@@ -351,8 +327,8 @@ export function useNpcs(options: UseNpcsOptions): void {
   const hideBubblesRef = useRef(hideBubbles);
   hideBubblesRef.current = hideBubbles;
   // Read by `sync`, which runs from both effects below.
-  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, requestShadowUpdate, handOff, clock, cards, weather });
-  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, requestShadowUpdate, handOff, clock, cards, weather };
+  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, handOff, clock, cards, weather });
+  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, handOff, clock, cards, weather };
 
   // Brings the storeys' walkers in line with the building and the storeys
   // drawn: spawn, re-route, re-seat, lift or lower, show or park, remove.
@@ -365,7 +341,6 @@ export function useNpcs(options: UseNpcsOptions): void {
     // Garden walkers (#913): spawned and re-routed with the garden as it is now.
     const open = gardenOpen(inputs.weather, inputs.clock?.current ?? Number.NaN);
     if (syncNpcStoreys(storeysRef.current, stage, inputs.building, inputs.shownFrom, inputs.shownTo, inputs.count, player, open)) {
-      inputs.requestShadowUpdate?.();
       inputs.invalidate?.();
     }
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
@@ -381,13 +356,13 @@ export function useNpcs(options: UseNpcsOptions): void {
     const storeys = storeysRef.current;
     const bubbles = createNeedBubbleAtlas(THREE);
     bubbles.hidden = hideBubblesRef.current;
-    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, nextSeed: 0 };
+    const contacts = createFigureContacts(THREE);
+    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, nextSeed: 0 };
     // Spawns, and poses, the walkers of the storeys drawn now, outside the
     // budget: a paused one (a hidden tab adopting another tab's house) would
     // leave them unposed and shadowless until it runs.
     syncRef.current();
 
-    const shadowDue = npcShadowPacer();
     // The open walker card (#906): filled at once on a tap, then twice a second.
     let cardClock = 0;
     const fillCard = () => {
@@ -421,10 +396,8 @@ export function useNpcs(options: UseNpcsOptions): void {
           const shared = inputsRef.current.handOff;
           if (shared) publishBodies(shared, storeys);
         }
-        // Repaint only when a pose changed, and recompute the 2048² shadow map
-        // only when a walker moved: a rigged figure idles (breathes) every
-        // frame, and re-rendering every caster for that pinned the GPU (#400).
-        // A moving walker's shadow follows at NPC_SHADOW_INTERVAL_MS (#668).
+        // Repaint only when a pose changed. Walkers cast no shadow (#670):
+        // their steps never recompute the shadow map (#400, #668).
         if (storey.shown) {
           change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour)) as NpcChange;
           continue;
@@ -441,7 +414,6 @@ export function useNpcs(options: UseNpcsOptions): void {
           if (shared) publishBodies(shared, storeys);
         }
       }
-      if (shadowDue(performance.now(), change === NPC_SHADOW)) inputsRef.current.requestShadowUpdate?.();
       cardClock += delta;
       if (cardClock >= WALKER_CARD_INTERVAL) {
         cardClock = 0;
@@ -460,16 +432,16 @@ export function useNpcs(options: UseNpcsOptions): void {
       for (const storey of storeys.values()) removeNpcs(scene, storey.npcs);
       storeys.clear();
       bubbles.dispose();
+      contacts.dispose();
       const shared = inputsRef.current.handOff;
       if (shared) shared.bodies = [];
       stageRef.current = null;
-      // Nothing else consumes showNpcs, so without an explicit repaint (and a
-      // shadow-map refresh — walkers cast) the removed NPCs stay painted in
-      // the last frame until something unrelated invalidates (#119).
-      requestShadowUpdate?.();
+      // Nothing else consumes showNpcs, so without an explicit repaint the
+      // removed NPCs stay painted in the last frame until something
+      // unrelated invalidates (#119).
       invalidate?.();
     };
-  }, [enabled, riggedModelReady, invalidate, requestShadowUpdate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
+  }, [enabled, riggedModelReady, invalidate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
 
   // Declared after the lifecycle effect: a re-spawn (the rigged model
   // arriving) has already happened when this runs.
@@ -658,7 +630,7 @@ function syncNpcStoreys(
     } else if (shown && storey.npcs.length === 0) {
       const npcs: NpcState[] = [];
       // Seeded in order across the house, so no two walkers look or are named alike (#906).
-      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles));
+      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles, stage.contacts));
       for (const npc of npcs) refreshStranded(npc, nav, usable.spots);
       storey.npcs = npcs;
       stepNpcs(npcs, 0, nav, floorY, Math.random, usable.seats, null, usable.spots);
@@ -697,6 +669,7 @@ let nextWalkerId = 1;
 function removeNpcs(scene: ThreeNS.Scene, npcs: readonly NpcState[]): void {
   for (const npc of npcs) {
     npc.anim?.mixer.stopAllAction();
+    detachFigureContact(npc.group);
     scene.remove(npc.group);
     disposeObject(npc.group);
   }
@@ -712,7 +685,8 @@ function createNpc(
   people: PeopleModel | null,
   others: readonly NpcState[],
   avoid: PlayerBody | null = null,
-  bubbles: NeedBubbleAtlas | null = null
+  bubbles: NeedBubbleAtlas | null = null,
+  contacts: FigureContacts | null = null
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
@@ -771,6 +745,11 @@ function createNpc(
     group.scale.setScalar(heightScale);
   }
   group.userData.type = NPC_TAG;
+  // #670: a walker casts no shadow (its steps would recompute the static
+  // shadow map); a soft disc under its feet grounds it instead.
+  group.traverse((node) => {
+    node.castShadow = false;
+  });
   // #906: what a tap finds, and the thought bubble over the head.
   const id = nextWalkerId++;
   group.userData.walkerId = id;
@@ -786,6 +765,7 @@ function createNpc(
   const position = { x: cellX(nav, spawn), z: cellZ(nav, spawn) };
   group.position.set(position.x, floorY, position.z);
   group.rotation.y = Math.random() * Math.PI * 2;
+  contacts?.attach(group);
   scene.add(group);
 
   const speed = 0.6 + Math.random() * 0.5;
@@ -1144,8 +1124,8 @@ const targetScratch: WalkerPosition = { x: 0, z: 0 };
 
 /**
  * Advances every NPC one frame and reports the biggest change: a walker that
- * moved needs the shadow map recomputed, a rigged one idling needs only a
- * repaint, and procedural walkers standing still need nothing.
+ * moved (NPC_SHADOW) or a rigged one idling needs a repaint, and procedural
+ * walkers standing still need nothing.
  * Allocation-free: routes are planned into each walker's own buffer.
  */
 export function stepNpcs(
@@ -1395,6 +1375,8 @@ export function stepNpcs(
     npc.body.seatX = sitting ? sitting.x : Number.NaN;
     npc.body.seatZ = sitting ? sitting.z : Number.NaN;
     npc.body.bedId = sitting ? bedOf(sitting) : null;
+    // #670: the disc under the feet stays on the ground through a seat's lift and the stride's bob.
+    groundFigureContact(npc.group, storeyY + npcGroundY(nav, npc.position.x, npc.position.z));
     // #906: a bubble over a walker whose most pressing need nothing it can reach meets.
     if (refreshBubble(npc) && change === NPC_STILL) change = NPC_REPAINT;
   }
