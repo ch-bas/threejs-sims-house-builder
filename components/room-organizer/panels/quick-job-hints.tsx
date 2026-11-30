@@ -3,11 +3,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
 import { markCareerStep, useCareerStepsDone } from '../hooks/use-first-steps';
+import { useMediaQuery } from '../hooks/use-media-query';
 import { useMoveInPlaying } from '../hooks/use-move-in-reveal';
 import { useQuickJobStarter } from '../hooks/use-quick-job';
 import { useT } from '../hooks/use-t';
 import { isQuickJobHouse, quickJobAdded } from '../lib/career/quick-job';
 import { createChannel } from '../lib/editor-notices';
+import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton } from './chip-controls';
 import type { CareerStepId } from '../lib/first-steps';
@@ -30,6 +32,7 @@ export function QuickJobHints(): JSX.Element | null {
   const view = useViewSettings('walkthroughMode', 'view2D');
   const done = useCareerStepsDone();
   const playing = useMoveInPlaying();
+  const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   const hidden = useSyncExternalStore(hints.subscribe, readHidden, () => false);
   const quick = isQuickJobHouse(layout);
   const added = quick ? quickJobAdded(layout) : 0;
@@ -39,12 +42,16 @@ export function QuickJobHints(): JSX.Element | null {
     if (added > 0) markCareerStep('furnishJob');
   }, [added]);
 
-  const step = HINTS.findIndex((hint) => !done.has(hint.done));
+  // The chain goes on from the last step done: a hand-over ends it, whatever was skipped.
+  let step = 0;
+  HINTS.forEach((hint, index) => {
+    if (done.has(hint.done)) step = index + 1;
+  });
   const walking = view.walkthroughMode && !view.view2D;
-  if (!quick || hidden || playing || walking || step < 0) return null;
+  if (!quick || hidden || playing || walking || step >= HINTS.length) return null;
   const hint = HINTS[step]!;
   return (
-    <div style={SLOT} role="status">
+    <div style={compact ? SLOT_COMPACT : SLOT} role="status">
       <div className="pc-glass pc-glass--dark" style={BODY} data-scene-occluder="">
         <Icon name="target" size={14} />
         <span style={{ flex: 1 }}>
@@ -83,6 +90,15 @@ const SLOT: React.CSSProperties = {
   zIndex: 31,
   width: 'max-content',
   maxWidth: 'min(380px, calc(100vw - 32px))',
+};
+
+/** Phones: clear of the camera pad down the left edge. */
+const SLOT_COMPACT: React.CSSProperties = {
+  position: 'absolute',
+  top: 'calc(var(--pc-top-pills-bottom, 60px) + 8px)',
+  left: 76,
+  right: 12,
+  zIndex: 31,
 };
 
 const BODY: React.CSSProperties = {
