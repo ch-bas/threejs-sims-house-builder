@@ -4,7 +4,7 @@ import type { keys as en } from '../en/keys';
 export const keys: Translation<typeof en> = {
   undo: 'Deshacer',
   redo: 'Rehacer',
-  delete: 'Eliminar objeto o pared',
+  delete: 'Quitar objeto o pared',
   duplicate: 'Duplicar',
   copy: 'Copiar',
   paste: 'Pegar',

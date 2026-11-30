@@ -260,11 +260,11 @@ export const catalogue: Translation<typeof en> = {
   'set:home-office:description': 'Escritorio + silla + PC + lámpara',
   'set:kitchen-line': 'Cocina lineal',
   'set:kitchen-line:description': 'Refrigerador + cocina con horno + encimera + fregadero',
-  'set:lounge': 'Conjunto de salón',
+  'set:lounge': 'Conjunto de sala de estar',
   'set:lounge:description': 'Sofá + mesa de centro + TV + planta',
 
   'template:bedroom': 'Dormitorio',
-  'template:livingRoom': 'Salón',
+  'template:livingRoom': 'Sala de estar',
   'template:office': 'Despacho en casa',
   'template:kitchen': 'Cocina',
   'template:bathroom': 'Baño',

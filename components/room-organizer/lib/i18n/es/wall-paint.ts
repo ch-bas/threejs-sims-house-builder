@@ -30,7 +30,7 @@ export const wallPaint: Translation<typeof en> = {
   // Floor finishes
   floorWood: 'Madera',
   floorTile: 'Baldosa',
-  floorCarpet: 'Moqueta',
+  floorCarpet: 'Alfombra',
   floorConcrete: 'Hormigón',
   floorSolid: 'Liso',
 

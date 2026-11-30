@@ -77,7 +77,7 @@ export const panelsBBuild: Translation<typeof en> = {
   move: 'Mover',
   fitToHouse: 'Ajustar a la casa',
   roomSettings: 'Ajustes de la habitación',
-  layoutName: 'Nombre del diseño',
+  layoutName: 'Nombre de la distribución',
   namePlaceholder: 'Mi habitación',
   storeyHeightIn: 'Altura de planta ({unit})',
   storeyReset: 'Restablecer',
@@ -100,7 +100,7 @@ export const panelsBBuild: Translation<typeof en> = {
   fitContain: 'Contener (mostrar todo)',
   removePlan: 'Quitar el plano',
   uploadPlan: '📤 Subir un plano',
-  uploadPlanNote: 'Sube una imagen para superponerla a tu diseño',
+  uploadPlanNote: 'Sube una imagen para superponerla a tu distribución',
 
   pasteRoomTitle: 'Pega aquí la habitación copiada, donde estaba o a su lado',
   pasteRoom: 'Pegar habitación',
@@ -132,7 +132,7 @@ export const panelsBBuild: Translation<typeof en> = {
   neighbourWest: 'Oeste',
   neighbourEast: 'Este',
   neighbourStreet: 'Calle',
-  neighbourAcross: 'Al otro lado de la calle',
+  neighbourAcross: 'Enfrente',
   siteTitle: '⛰️ Terreno',
   slopedSite: 'Terreno en pendiente',
   streetLevel: 'Nivel de la calle ({unit})',
@@ -147,7 +147,7 @@ export const panelsBBuild: Translation<typeof en> = {
   pavementNote: 'La acera llega hasta la pared delantera.',
   porchNote: 'El porche da a la planta que está a nivel de la calle; su puerta está en la pared del fondo.',
   siteNote:
-    'Las alturas son relativas a la planta baja; la calle pasa por el lado norte. Oeste y Este son casas adosadas que comparten tus paredes medianeras, construidas hasta tus aleros; Calle continúa la hilera más allá de ellas y Al otro lado de la calle añade una hilera enfrente, cada casa distinta.',
+    'Las alturas son relativas a la planta baja; la calle pasa por el lado norte. «Oeste» y «Este» son casas adosadas que comparten tus paredes medianeras, construidas hasta tus aleros; «Calle» continúa la hilera más allá de ellas y «Enfrente» añade una hilera al otro lado de la calle, cada casa distinta.',
 
   stairNowhere: 'Este tramo no lleva a ninguna parte: no hay ninguna planta encima.',
   stairHeadroom: 'Este tramo solo tiene {clearance} de altura libre; el mínimo es {minimum}.',
@@ -175,7 +175,7 @@ export const panelsBBuild: Translation<typeof en> = {
   furnitureFootprint: 'Superficie ocupada por muebles',
   coverage: 'Ocupación',
   collisionsOn: 'Colisiones en {floor}',
-  cost: 'Coste',
+  cost: 'Costo',
   budget: 'Presupuesto',
   byCategory: 'Por categoría',
   roomsCapped: 'No se listan habitaciones en una planta con más de {count} paredes.',
@@ -184,7 +184,7 @@ export const panelsBBuild: Translation<typeof en> = {
   roomScores: 'Puntuación de habitaciones',
   moreStars: 'Para más estrellas: {checks}',
   zoneBecomesRoom:
-    'Una zona se convierte en habitación por sus muebles: una cama, un sofá, un escritorio, una mesa de comedor, un refrigerador con cocina y encimera, o un inodoro con lavabo.',
+    'Una zona se convierte en habitación por sus muebles: una cama, un sofá, un escritorio, una mesa de comedor, un refrigerador junto a una cocina con horno y una encimera, o un inodoro con lavabo.',
   household: 'Hogar',
   householdFine: 'Los residentes encuentran dónde comer, descansar y asearse, y algo que hacer.',
   householdFineEveryFloor: 'Los residentes encuentran dónde comer, descansar y asearse, y algo que hacer, en cada planta.',

@@ -14,9 +14,9 @@ export const aCatalogue: Translation<typeof en> = {
   hideCatalogue: 'Ocultar catálogo',
   overBudget: 'Fuera de presupuesto',
   stripTileHint:
-    '{item} — {price}. Haz clic para tomarlo y vuelve a hacer clic para colocarlo, arrástralo a la vista o pulsa Intro para colocarlo y moverlo con el teclado.',
+    '{item} — {price}. Haz clic para tomar el objeto y otra vez para colocarlo, arrástralo a la vista o pulsa Intro para colocarlo y moverlo con el teclado.',
   panelTileHint:
-    '{item} — haz clic para tomarlo y vuelve a hacer clic para colocarlo, arrástralo a la vista o pulsa Intro para colocarlo y moverlo con el teclado',
+    '{item} — haz clic para tomar el objeto y otra vez para colocarlo, arrástralo a la vista o pulsa Intro para colocarlo y moverlo con el teclado',
   modelCount: (p) => plural(count(p), { one: '{count} modelo', other: '{count} modelos' }, 'es'),
   cameraTypeHint: 'Cámara {type} — {blurb} ({models})',
   typeCamera: 'Cámara {type}',

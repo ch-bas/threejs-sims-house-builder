@@ -10,7 +10,7 @@ const restorePoints = (count: number): string =>
 const keptVersions = (count: number): string =>
   plural(count, { one: '{count} versión conservada', other: '{count} versiones conservadas' }, 'es');
 const recoveryCopies = (count: number): string =>
-  plural(count, { one: '{count} copia de recuperación', other: '{count} copias de recuperación' }, 'es');
+  plural(count, { one: '{count} copia recuperada', other: '{count} copias recuperadas' }, 'es');
 const receivedHouses = (count: number): string =>
   plural(count, { one: '{count} casa recibida', other: '{count} casas recibidas' }, 'es');
 const customSets = (count: number): string =>
@@ -39,16 +39,16 @@ export const storage: Translation<typeof en> = {
     'La copia de seguridad se descargó, pero no se pudo leer una imagen de plano del almacenamiento de este navegador, así que el archivo la menciona sin contenerla. Recarga y vuelve a hacer la copia de seguridad; hasta entonces, esta copia no cuenta.',
   backupNotJson: 'Este archivo no es una copia de seguridad: no es JSON.',
   backupNotOurs:
-    'Este archivo no es una copia de seguridad hecha con este editor. Para abrir una sola casa, usa Importar en Acciones de distribución.',
+    'Este archivo no es una copia de seguridad hecha con este editor. Para abrir una sola casa, usa «Importar» en Acciones de distribución.',
   backupNewerVersion:
     'Esta copia de seguridad se hizo con una versión más reciente del editor. Recarga para actualizar y vuelve a intentarlo.',
   failedReceivedHouses: 'casas recibidas',
   failedCustomSets: 'conjuntos personalizados',
   failedSavedLayout: 'la distribución guardada «{name}»',
-  failedRecoveryCopy: 'una copia de recuperación',
+  failedRecoveryCopy: 'una copia recuperada',
   failedSetting: 'un ajuste',
   quotedName: '«{name}»',
-  skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}): la bandeja está llena`,
+  skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}): el tablón de casas está lleno`,
   skippedCustomSets: (p) => `${customSets(n(p))}: no caben más conjuntos`,
   skippedRestorePoints: (p) => `${restorePoints(n(p))}: no hay espacio junto a los tuyos`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))}: no hay espacio junto a las tuyas`,
@@ -160,7 +160,7 @@ export const storage: Translation<typeof en> = {
   tenantLibrary: 'Distribuciones guardadas',
   tenantRestorePoints: 'Puntos de restauración',
   tenantKeptVersions: 'Versiones conservadas',
-  tenantRecovery: 'Copias de recuperación',
+  tenantRecovery: 'Copias recuperadas',
   tenantPasteboard: 'Casas recibidas',
   tenantCustomSets: 'Conjuntos personalizados',
   tenantSettings: 'Ajustes',
@@ -195,6 +195,6 @@ export const storage: Translation<typeof en> = {
   soundMute: 'Silenciar los sonidos y el ambiente',
   // lib/file-io.ts: why a file didn't open (inside importFailedBecause)
   fileTooLarge:
-    'Este archivo ocupa {size} MB, mucho más que cualquier distribución de casa (el límite es {limit} MB), así que no se abrió.',
+    'Este archivo ocupa {size} MB, mucho más que cualquier casa (el límite es {limit} MB), así que no se abrió.',
   fileNotLayout: 'Archivo de distribución no válido: su estructura no coincide con el esquema esperado.',
 };

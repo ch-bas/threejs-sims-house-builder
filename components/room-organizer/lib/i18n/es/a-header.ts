@@ -47,7 +47,7 @@ export const aHeader: Translation<typeof en> = {
     'Haz doble clic en un nombre para renombrarlo. Cada planta apila su altura sobre la de abajo: {height} hasta el alero.',
   items: 'Objetos',
   room: 'Habitación',
-  cost: 'Coste',
+  cost: 'Costo',
   shareLink: 'Compartir un enlace a esta casa',
   shareLinkHint: 'Compartir un enlace a esta casa: se abre como visita',
   changedElsewhere: 'Cambiada en otra pestaña',
@@ -57,7 +57,7 @@ export const aHeader: Translation<typeof en> = {
   dismiss: 'Descartar',
   quotaLabel: 'Almacenamiento lleno: cambios sin guardar',
   quotaDetail:
-    'El almacenamiento del navegador está lleno. Quita la imagen del plano, elimina diseños guardados o elimina copias recuperadas en Gestionar → Diseños guardados → Historial, o conserva tu trabajo con Gestionar → Exportar / compartir → JSON.',
+    'El almacenamiento del navegador está lleno. Quita la imagen del plano, elimina distribuciones guardadas o copias recuperadas en Gestionar → Distribuciones guardadas → Historial, o conserva tu trabajo con Gestionar → Exportar / compartir → JSON.',
   blockedLabel: 'Guardar está bloqueado en este navegador: exporta un JSON para conservar tu trabajo',
   blockedDetail:
     'Este navegador bloquea el almacenamiento del sitio (modo privado, cookies bloqueadas o un ajuste de privacidad), así que aquí no se puede guardar nada. Gestionar → Exportar / compartir → JSON descarga tu casa.',
@@ -65,7 +65,7 @@ export const aHeader: Translation<typeof en> = {
   unknownDetail: 'El navegador se negó a guardar la casa. Gestionar → Exportar / compartir → JSON conserva tu trabajo.',
   newerLabel: 'Sin guardar: una versión más reciente guardó esta casa',
   newerDetail:
-    'Una versión más reciente del editor guardó esta casa por última vez. Guardar aquí puede perder detalles que solo esa versión conoce, así que esta espera a que decidas: Guardar aquí de todos modos sigue guardando en esta versión, y Gestionar → Exportar / compartir → JSON conserva lo que ves en pantalla en cualquier caso.',
+    'Una versión más reciente del editor guardó esta casa por última vez. Guardar aquí puede perder detalles que solo esa versión conoce, así que esta espera a que decidas: «Guardar aquí de todos modos» sigue guardando en esta versión, y Gestionar → Exportar / compartir → JSON conserva lo que ves en pantalla en cualquier caso.',
   autoSaveOn: 'Autoguardado activado',
   saving: 'Guardando…',
   savedAgo: 'Guardado {age}',

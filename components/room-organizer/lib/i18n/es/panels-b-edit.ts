@@ -38,7 +38,7 @@ export const panelsBEdit: Translation<typeof en> = {
   modeExploreHint: 'Explorar: recorre la casa en primera persona',
   modeDesignHint: 'Diseñar: paredes, puertas, ventanas, escaleras',
   modeFurnishHint: 'Amueblar: el catálogo de muebles',
-  cost: 'Coste',
+  cost: 'Costo',
   fundsLeft: 'Fondos restantes',
   fundsLeftShort: 'Restante',
   hardBudget: 'Presupuesto estricto',

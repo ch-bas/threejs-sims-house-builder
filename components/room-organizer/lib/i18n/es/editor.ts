@@ -13,12 +13,12 @@ const wallName = (p: MessageParams): string =>
 
 export const editor: Translation<typeof en> = {
   // lib/editor-notices.ts
-  lockedNoteTouch: 'Fijado en su sitio. Toca Desbloquear para moverlo o girarlo.',
-  lockedNotePointer: 'Fijado en su sitio. Pulsa U o Desbloquear para moverlo o girarlo.',
-  lockedOneTouch: '«{item}» está bloqueado. Toca Desbloquear para moverlo o girarlo.',
-  lockedOnePointer: '«{item}» está bloqueado. Pulsa U o Desbloquear para moverlo o girarlo.',
-  lockedManyTouch: 'Estos {count} objetos están bloqueados. Toca Desbloquear para moverlos o girarlos.',
-  lockedManyPointer: 'Estos {count} objetos están bloqueados. Pulsa U o Desbloquear para moverlos o girarlos.',
+  lockedNoteTouch: 'Fijado en su sitio. Toca «Desbloquear» para moverlo o girarlo.',
+  lockedNotePointer: 'Fijado en su sitio. Pulsa U o «Desbloquear» para moverlo o girarlo.',
+  lockedOneTouch: 'El objeto «{item}» está bloqueado. Toca «Desbloquear» para moverlo o girarlo.',
+  lockedOnePointer: 'El objeto «{item}» está bloqueado. Pulsa U o «Desbloquear» para moverlo o girarlo.',
+  lockedManyTouch: 'Estos {count} objetos están bloqueados. Toca «Desbloquear» para moverlos o girarlos.',
+  lockedManyPointer: 'Estos {count} objetos están bloqueados. Pulsa U o «Desbloquear» para moverlos o girarlos.',
   removedOne: 'Objeto quitado: «{item}»',
   removedMany: '{count} objetos quitados',
   removedOneFrom: 'Objeto quitado de «{floor}»: «{item}»',
@@ -42,7 +42,7 @@ export const editor: Translation<typeof en> = {
   stepWalls: (p) => `cambiar las paredes${on(p)}`,
   stepWallShown: (p) => `mostrar u ocultar una pared${on(p)}`,
   stepZones: (p) => `cambiar las zonas${on(p)}`,
-  stepDimension: (p) => `fijar o soltar una cota${on(p)}`,
+  stepDimension: (p) => `fijar o desfijar una cota${on(p)}`,
   stepStoreyHeight: (p) => `cambiar la altura de la planta${on(p)}`,
   stepFinish: (p) => `cambiar el acabado${on(p)}`,
   stepFloorEdit: (p) => `editar la planta${on(p)}`,
@@ -69,7 +69,7 @@ export const editor: Translation<typeof en> = {
   placeOutside: 'fuera',
   placeGardenFromWall: (p) => `en el jardín, a ${p.distance} de ${wallName(p)}`,
   placeOutsideFromWall: (p) => `fuera, a ${p.distance} de ${wallName(p)}`,
-  placeTurned: 'girado {degrees}°',
+  placeTurned: 'con un giro de {degrees}°',
   groupTurned: (p) => {
     const turned = plural(Number(p.count), { one: '{count} objeto girado', other: '{count} objetos girados' });
     const locked = Number(p.locked);
@@ -79,8 +79,8 @@ export const editor: Translation<typeof en> = {
         : '';
     return `${turned} ${p.degrees}°${stayed}.`;
   },
-  lockedOne: '«{item}» bloqueado.',
-  unlockedOne: '«{item}» desbloqueado.',
+  lockedOne: 'Objeto bloqueado: «{item}».',
+  unlockedOne: 'Objeto desbloqueado: «{item}».',
   lockedMany: '{count} objetos bloqueados.',
   unlockedMany: '{count} objetos desbloqueados.',
   undone: 'Deshecho.',
@@ -88,8 +88,8 @@ export const editor: Translation<typeof en> = {
   undoneStep: 'Deshecho: {label}.',
   redoneStep: 'Rehecho: {label}.',
   // lib/item-cycle.ts
-  selectedOf: '«{item}» seleccionado, {index} de {count}.',
-  selectedOfLocked: '«{item}» seleccionado, {index} de {count}. Bloqueado.',
+  selectedOf: 'Objeto seleccionado: «{item}», {index} de {count}.',
+  selectedOfLocked: 'Objeto seleccionado: «{item}», {index} de {count}. Bloqueado.',
 
   // three/roof.ts and lib/dormers.ts
   roofNone: 'Sin tejado',
@@ -98,19 +98,19 @@ export const editor: Translation<typeof en> = {
   roofHipped: 'A cuatro aguas',
   dormerRibbon: 'Ventana corrida',
   dormerCasements: 'Par de ventanas abatibles',
-  dormerFrench: 'Puertas balconeras + ventanas laterales',
-  dormerJuliet: 'Puertas balconeras + balcón francés',
+  dormerFrench: 'Puertas ventana + ventanas laterales',
+  dormerJuliet: 'Puertas ventana + balcón francés',
   // lib/modes.ts
   toolStructure: 'Aberturas',
   toolWalls: 'Paredes',
   toolSeating: 'Asientos',
   toolTables: 'Mesas',
-  toolBedroom: 'Dormitorio',
-  toolStorage: 'Almacenaje',
+  toolBedroom: 'Dormir',
+  toolStorage: 'Almacén',
   toolKitchen: 'Cocina',
   toolBathroom: 'Baño',
-  toolDecor: 'Decoración',
-  toolElectronics: 'Tecnología',
+  toolDecor: 'Deco',
+  toolElectronics: 'Aparatos',
   toolSecurity: 'Seguridad',
   toolOutdoor: 'Exterior',
   toolPeople: 'Personas',
