@@ -30,4 +30,6 @@ export const careerMode: Translation<typeof en> = {
   otherModeDetail: 'Otra pestaña muestra ahora la casa del otro modo. Cárgala o recarga esta página; hasta entonces, esta casa se conserva.',
   copyNotSavedOtherMode: 'No se guardó nada: otra pestaña cambió de modo. Recarga esta página y vuelve a intentarlo.',
   countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: 'la casa del otro modo', other: 'la casa del otro modo' }, 'es'),
+  restoredHomeToLibrary: 'Tu casa del constructor libre de la copia de seguridad se añadió a Distribuciones guardadas como «{name}».',
+  restoredGameToLibrary: 'Tu casa del juego de la copia de seguridad se añadió a Distribuciones guardadas como «{name}».',
 };

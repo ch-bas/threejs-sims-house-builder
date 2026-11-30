@@ -529,6 +529,12 @@ export interface RestoreReport {
   modeHouses?: number;
   /** Finished houses the career gained (#1025); absent when the file held no career. */
   career?: number;
+  /**
+   * A mode's house from the file saved as a library house instead of that
+   * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
+   * The notice names where it went. Absent in reports made before.
+   */
+  filedModeHouses?: { mode: AppMode; name: string }[];
   /** Entries or parts of the file that failed validation and were left out. */
   invalid: number;
   /** Left out for lack of room under a cap, beside what this browser keeps. */
@@ -601,12 +607,15 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
     customSets: 0,
     settings: 0,
     modeHouses: 0,
+    filedModeHouses: [],
     invalid: backup.invalid,
     skipped: { restorePoints: 0, keptVersions: 0, recoveryCopies: 0, customSets: 0, received: [] },
     failed: [],
     restorePointsDropped: 0,
   };
   const localPoints = listSnapshots().map((summary) => summary.id);
+  // Read before anything is written: the settings restore may store a mode.
+  const sayFiled = modesMatter(backup);
 
   // The main house of the other mode goes into that mode's slot, not the library.
   const parkMain = mainModeSlot(backup, current);
@@ -647,7 +656,25 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   restoreRecoveryCopies(backup.recoveryCopies, report);
   const remaining = new Set(listSnapshots().map((summary) => summary.id));
   report.restorePointsDropped = localPoints.filter((id) => !remaining.has(id)).length;
+  // A plain backup in a plain browser reads as it always did: no mode talk.
+  if (!sayFiled) report.filedModeHouses = [];
   return report;
+}
+
+/**
+ * Whether modes matter to this restore (#1036): the file carries the other
+ * mode's houses or a career, or this browser has chosen a mode or stamped
+ * its save with one. Only then does the notice name a mode's house.
+ */
+function modesMatter(backup: ParsedBackup): boolean {
+  if (backup.modeHouses.length > 0 || backup.career !== undefined) return true;
+  const storage = localStorageOrNull();
+  if (!storage) return false;
+  try {
+    return storage.getItem(APP_MODE_KEY) !== null || storage.getItem(MAIN_MODE_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function restoreLibrary(backup: ParsedBackup, current: RoomLayout, report: RestoreReport, skipMain: boolean): void {
@@ -656,10 +683,11 @@ function restoreLibrary(backup: ParsedBackup, current: RoomLayout, report: Resto
 }
 
 function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report: RestoreReport, skipMain: boolean): void {
-  const save = (stored: RoomLayout, name: string, savedAt?: number): void => {
+  const save = (stored: RoomLayout, name: string, savedAt?: number): boolean => {
     const outcome = saveNamedLayout(stored, name, savedAt === undefined ? {} : { savedAt });
     if (outcome.ok) report.library += 1;
     else report.failed.push(t('storage.failedSavedLayout', { name }));
+    return outcome.ok;
   };
   for (const entry of backup.library) {
     if (libraryHolds(entry.layout)) continue;
@@ -668,7 +696,8 @@ function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report:
   }
   const house = backup.house;
   if (!skipMain && house && !isUntouched(house) && !sameHouseContent(house, current) && !libraryHolds(house)) {
-    save(house, freeLibraryName(house.name || 'Untitled'));
+    const name = freeLibraryName(house.name || 'Untitled');
+    if (save(house, name) && backup.mainMode !== null) noteFiled(report, backup.mainMode, name);
   }
 }
 
@@ -704,9 +733,16 @@ function restoreMainModeHouse(backup: ParsedBackup, mode: AppMode, report: Resto
   batchLibraryChanges(() => {
     const name = freeLibraryName(house.name || 'Untitled');
     const outcome = saveNamedLayout(house, name, {});
-    if (outcome.ok) report.library += 1;
-    else report.failed.push(t('storage.failedSavedLayout', { name }));
+    if (outcome.ok) {
+      report.library += 1;
+      noteFiled(report, mode, name);
+    } else report.failed.push(t('storage.failedSavedLayout', { name }));
   });
+}
+
+/** A mode's house went to the library under `name`, not into its slot: the notice says where. */
+function noteFiled(report: RestoreReport, mode: AppMode, name: string): void {
+  (report.filedModeHouses ??= []).push({ mode, name });
 }
 
 /**
@@ -768,8 +804,10 @@ function restoreModeHouses(backup: ParsedBackup, current: RoomLayout, report: Re
     batchLibraryChanges(() => {
       const name = freeLibraryName(layout.name || 'Untitled');
       const outcome = saveNamedLayout(stored, name, {});
-      if (outcome.ok) report.library += 1;
-      else report.failed.push(t('storage.failedSavedLayout', { name }));
+      if (outcome.ok) {
+        report.library += 1;
+        noteFiled(report, mode, name);
+      } else report.failed.push(t('storage.failedSavedLayout', { name }));
     });
   }
 }
@@ -850,6 +888,10 @@ export function describeRestore(report: RestoreReport): string {
   if (added.length > 0) lines.push(t('storage.restoreAdded', { list: listPlain(added) }));
   else if (nothingMissed) lines.push(t('storage.restoreNothingNew'));
   else lines.push(t('storage.restoreNothingAdded'));
+  // Where a mode's house went when it couldn't go into its slot (#1036).
+  for (const { mode, name } of report.filedModeHouses ?? []) {
+    lines.push(t(mode === 'home' ? 'careerMode.restoredHomeToLibrary' : 'careerMode.restoredGameToLibrary', { name }));
+  }
   if (left.length > 0) lines.push(t('storage.restoreNotAdded', { list: listSemicolon(left) }));
   if (report.failed.length > 0) lines.push(t('storage.restoreDidntFit', { list: listPlain(report.failed) }));
   if (report.invalid > 0) lines.push(t('storage.restoreInvalid', { count: report.invalid }));
