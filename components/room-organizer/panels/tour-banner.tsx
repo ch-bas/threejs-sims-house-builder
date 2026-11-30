@@ -1,7 +1,9 @@
 'use client';
 
 import { useT } from '../hooks/use-t';
+import { localDateKey } from '../lib/career/daily-result';
 import { Icon } from '../plotcraft/icon';
+import { DailyScoreToBeat } from './daily-score-to-beat';
 import type { KeyboardEvent } from 'react';
 
 export interface TourBannerProps {
@@ -75,6 +77,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
             >
               {shownName}
             </span>
+            <DailyScoreToBeat today={localDateKey()} />
           </span>
         </div>
       </div>
@@ -90,6 +93,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
           <span className="pc-tour-bar__name" aria-hidden>
             {shownName}
           </span>
+          <DailyScoreToBeat today={localDateKey()} variant="bar" />
           <button
             type="button"
             className={`pc-tile pc-tour-button pc-tour-plan${plan ? ' pc-tile--active' : ''}`}

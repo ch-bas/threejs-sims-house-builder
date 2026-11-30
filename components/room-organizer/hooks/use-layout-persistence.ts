@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { setScoreToBeat } from '../lib/career/daily-result';
 import { AUTOSAVE_DEBOUNCE_MS, STORAGE_KEY } from '../lib/constants';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
 import { ENGLISH, t } from '../lib/i18n';
@@ -439,6 +440,8 @@ export function useLayoutPersistence({
         try {
           onHydrate(result.layout);
           setTourHouse(result.layout);
+          // A daily-brief result in the link: the tour shows it as the score to beat (#1027).
+          setScoreToBeat(result.daily ?? null);
         } catch (error) {
           console.warn('Failed to apply shared layout:', error);
           clearShareHash();
