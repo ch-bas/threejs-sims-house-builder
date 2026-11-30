@@ -9,7 +9,7 @@
  */
 import { parseLayoutJson } from '../persistence';
 import { isUntouched } from '../restore-point';
-import { safeGetItem, safeSetItem } from '../safe-storage';
+import { safeGetItem, safeRemoveItem, safeSetItem } from '../safe-storage';
 import { STORAGE_KEY as HOUSE_KEY } from '../saved-house';
 import { isTourSession } from '../tour-session';
 import { MAIN_MODE_KEY, setShownMode } from './mode-guard';
@@ -77,10 +77,13 @@ const listeners = new Set<() => void>();
 let cached: { value: StoredAppMode | null } | null = null;
 /** A tour's choice: shown for the page, never stored. */
 let tourChoice: StoredAppMode | null = null;
+/** A choice storage refused: shown for the page, never stored. */
+let memoryChoice: StoredAppMode | null = null;
 let watchingStorage = false;
 
 function current(): StoredAppMode | null {
   if (tourChoice) return tourChoice;
+  if (memoryChoice) return memoryChoice;
   if (cached === null) cached = { value: typeof window === 'undefined' ? null : readAppMode() };
   return cached.value;
 }
@@ -116,13 +119,28 @@ function store(next: StoredAppMode): boolean {
     emit();
     return true;
   }
-  // A refused write changes nothing: the mode shown is the mode stored.
-  if (!safeSetItem(APP_MODE_KEY, JSON.stringify(next))) return false;
-  // No house changes hands here (a first choice): the save on screen is this mode's.
-  if (before?.mode !== next.mode) {
-    safeSetItem(MAIN_MODE_KEY, next.mode);
-    setShownMode(next.mode);
+  // Storage refused: the choice lasts for the page only, and nothing reads as
+  // another tab's switch (no stamp to disagree with).
+  const inMemory = (): boolean => {
+    memoryChoice = next;
+    setShownMode(null);
+    emit();
+    return false;
+  };
+  const modeChanges = before?.mode !== next.mode;
+  // No house changes hands here (a first choice): the save on screen becomes
+  // this mode's, stamped first, so a stored mode never lacks its stamp.
+  const stampBefore = safeGetItem(MAIN_MODE_KEY);
+  if (modeChanges && !safeSetItem(MAIN_MODE_KEY, next.mode)) return inMemory();
+  if (!safeSetItem(APP_MODE_KEY, JSON.stringify(next))) {
+    if (modeChanges) {
+      if (stampBefore === null) safeRemoveItem(MAIN_MODE_KEY);
+      else safeSetItem(MAIN_MODE_KEY, stampBefore);
+    }
+    return inMemory();
   }
+  if (modeChanges) setShownMode(next.mode);
+  memoryChoice = null;
   cached = { value: next };
   emit();
   return true;
@@ -131,6 +149,7 @@ function store(next: StoredAppMode): boolean {
 /** Read the stored mode again (a switch or a reconcile wrote it) and tell subscribers. */
 export function refreshAppMode(): void {
   cached = null;
+  memoryChoice = null;
   emit();
 }
 
@@ -170,4 +189,5 @@ export function subscribeAppMode(listener: () => void): () => void {
 export function resetAppModeForTests(): void {
   cached = null;
   tourChoice = null;
+  memoryChoice = null;
 }

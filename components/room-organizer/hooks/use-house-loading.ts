@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { getShownMode, readModeStamp, setShownMode } from '../lib/career/mode-guard';
+import { getShownMode, readModeStamp, readStoredModeChoice, setShownMode } from '../lib/career/mode-guard';
 import { notify, type RefusedCue } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { snapshotBeforeReplace } from '../lib/restore-point';
@@ -75,8 +75,8 @@ export function useHouseLoading({
         markLayoutLoaded();
         clearTransientSelection();
         // The kept copy is the stamped mode's house now (#1036).
-        // A chosen mode always stamps the save; no stamp is an existing player's home.
-        setShownMode(readModeStamp() ?? 'home');
+        // The save's stamp, else the mode chosen, else an existing player's home.
+        setShownMode(readModeStamp() ?? readStoredModeChoice() ?? 'home');
         // The tour had nothing to undo, and an undo step back to the same
         // house would change nothing: the history starts at the copy.
         clearHistory(layoutStore.getState().layout);

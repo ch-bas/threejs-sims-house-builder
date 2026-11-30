@@ -14,6 +14,7 @@ import {
   setShowAllTools,
   subscribeAppMode,
 } from './app-mode';
+import { getShownMode, MAIN_MODE_KEY, resetModeGuardForTests, saveBelongsElsewhere } from './mode-guard';
 
 const HOUSE = 'standalone-room-organizer-layout';
 const WELCOME = 'standalone-room-organizer-welcome-dismissed';
@@ -106,5 +107,46 @@ describe('app mode (#1036)', () => {
     window.localStorage.setItem(WELCOME, 'x');
     window.localStorage.setItem(HOUSE, '{"floors": 3}');
     expect(getAppMode()).toBe('home');
+  });
+});
+
+describe('the first choice when storage refuses (#1036)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetAppModeForTests();
+    resetModeGuardForTests();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const refuse = (key: string) => {
+    const real = Storage.prototype.setItem;
+    return vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k === key) throw new DOMException('full', 'QuotaExceededError');
+      real.call(this, k, v);
+    });
+  };
+
+  it('stamps the save first, then stores the mode', () => {
+    expect(setAppMode('game')).toBe(true);
+    expect(window.localStorage.getItem(MAIN_MODE_KEY)).toBe('game');
+    expect(getShownMode()).toBe('game');
+  });
+
+  it('a refused stamp stores no mode: the choice lasts for the page, nothing reads as stale', () => {
+    refuse(MAIN_MODE_KEY);
+    expect(setAppMode('game')).toBe(false);
+    expect(getAppMode()).toBe('game');
+    expect(window.localStorage.getItem(APP_MODE_KEY)).toBeNull();
+    expect(getShownMode()).toBeNull();
+    expect(saveBelongsElsewhere()).toBe(false);
+  });
+
+  it('a refused mode puts the stamp back', () => {
+    window.localStorage.setItem(MAIN_MODE_KEY, 'home');
+    refuse(APP_MODE_KEY);
+    expect(setAppMode('game')).toBe(false);
+    expect(window.localStorage.getItem(MAIN_MODE_KEY)).toBe('home');
+    expect(getAppMode()).toBe('game');
+    expect(saveBelongsElsewhere()).toBe(false);
   });
 });
