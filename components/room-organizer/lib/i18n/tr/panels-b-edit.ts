@@ -32,7 +32,7 @@ export const panelsBEdit: Translation<typeof en> = {
   sofaL: 'L kanepe',
   sofaU: 'U kanepe',
   modeExplore: 'KEŞFET',
-  modeDesign: 'TASARLA',
+  modeDesign: 'TASAR\u00ADLA',
   modeFurnish: 'DÖŞE',
   modeExploreHint: 'Keşfet — evin içinde birinci şahıs gözüyle dolaşın',
   modeDesignHint: 'Tasarla — duvarlar, kapılar, pencereler, merdivenler',

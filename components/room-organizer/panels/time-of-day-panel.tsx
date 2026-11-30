@@ -64,7 +64,7 @@ export function TimeOfDayPanel(): JSX.Element {
               variant="outline"
               disabled={disabled}
               onClick={() => setView((v) => ({ ...v, timeOfDay: TIME_PRESETS[preset.key] }))}
-              className="text-[10px] h-8 px-1 flex flex-col"
+              className="pc-fit-button pc-fit-button--sm text-[10px] h-8 px-1 flex flex-col"
             >
               <span>{preset.icon}</span>
               <span>{timePresetLabel(preset.key)}</span>
@@ -98,7 +98,7 @@ export function TimeOfDayPanel(): JSX.Element {
                   const next = WEATHERS[index];
                   if (next) setView((v) => ({ ...v, weather: next.key }));
                 })}
-                className="text-[10px] h-8 px-1 flex flex-col"
+                className="pc-fit-button pc-fit-button--sm text-[10px] h-8 px-1 flex flex-col"
               >
                 <span>{option.icon}</span>
                 <span>{weatherLabel(option.key)}</span>

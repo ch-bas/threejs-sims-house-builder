@@ -81,6 +81,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span
           id={labelId}
+          className="pc-row-label"
           style={{
             width: 48,
             fontFamily: 'var(--pc-font-display)',

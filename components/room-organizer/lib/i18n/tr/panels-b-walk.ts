@@ -109,6 +109,6 @@ export const panelsBWalk: Translation<typeof en> = {
   placeUp: 'Duvarı yukarı doğru yerleştirin',
   placeDown: 'Duvarı aşağı doğru yerleştirin',
   placeRight: 'Duvarı sağa doğru yerleştirin',
-  firstPointTouch: 'İlk duvar noktasını yerleştirmek için dokunun',
+  firstPointTouch: 'İlk duvar noktası için dokunun',
   firstPointMouse: 'İlk duvar noktasını yerleştirmek için tıklayın',
 };

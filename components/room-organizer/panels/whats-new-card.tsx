@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useLanguage, useT } from '../hooks/use-t';
 import { closeWhatsNew, useWhatsNewState, whatsNewSeenBefore, whatsNewShown } from '../hooks/use-whats-new';
@@ -85,6 +85,29 @@ export function WhatsNewCard(): JSX.Element | null {
   // A phone: a sheet over the dock, capped and scrolling inside (#931).
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
 
+  // Whether the phone's notes are cut (a longer language's capped card,
+  // #1044): only then is the scroller a Tab stop, and it fades at the bottom
+  // while more follows.
+  const notesRef = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState({ scrolls: false, more: false });
+  useLayoutEffect(() => {
+    const notes = notesRef.current;
+    if (!notes) return undefined;
+    const check = () => {
+      const scrolls = notes.scrollHeight > notes.clientHeight + 1;
+      const more = scrolls && notes.scrollTop + notes.clientHeight < notes.scrollHeight - 1;
+      setCut((was) => (was.scrolls === scrolls && was.more === more ? was : { scrolls, more }));
+    };
+    check();
+    notes.addEventListener('scroll', check, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(check);
+    observer?.observe(notes);
+    return () => {
+      notes.removeEventListener('scroll', check);
+      observer?.disconnect();
+    };
+  }, [compact, visible, content, lang]);
+
   if (!content || !visible) return null;
 
   const dismiss = (): void => {
@@ -95,15 +118,8 @@ export function WhatsNewCard(): JSX.Element | null {
     if (hadFocus) focusModePanel();
   };
 
-  return (
-    <HudCard
-      ref={cardRef}
-      {...(compact ? { className: 'pc-whats-new--compact' } : {})}
-      titleId="pc-whats-new-title"
-      title={t('whatsNew.title')}
-      aside={t('whatsNew.version', { version: content.version })}
-      label={t('whatsNew.dismiss')}
-      onClick={dismiss}>
+  const notes = (
+    <>
       <ul className="pc-first-steps__tips" style={{ margin: 0, paddingLeft: 16, listStyle: 'disc' }}>
         {content.items.map((item) => (
           <li key={item}>{item}</li>
@@ -113,6 +129,33 @@ export function WhatsNewCard(): JSX.Element | null {
         <p className="pc-blurb" style={{ fontSize: 11, margin: '8px 0 0' }}>
           {t('whatsNew.bringBack')}
         </p>
+      )}
+    </>
+  );
+
+  return (
+    <HudCard
+      ref={cardRef}
+      {...(compact ? { className: 'pc-whats-new--compact' } : {})}
+      titleId="pc-whats-new-title"
+      title={t('whatsNew.title')}
+      aside={t('whatsNew.version', { version: content.version })}
+      label={t('whatsNew.dismiss')}
+      onClick={dismiss}>
+      {compact ? (
+        // On a phone the notes scroll under the card's own heading (#1044):
+        // a longer language's card stays as tall as English's. A cut scroller
+        // takes the keyboard, so the arrows read on.
+        <div
+          ref={notesRef}
+          className="pc-whats-new__notes"
+          {...(cut.scrolls ? { tabIndex: 0, role: 'group', 'aria-labelledby': 'pc-whats-new-title' } : {})}
+          {...(cut.more ? { 'data-more-after': '' } : {})}
+        >
+          {notes}
+        </div>
+      ) : (
+        notes
       )}
     </HudCard>
   );

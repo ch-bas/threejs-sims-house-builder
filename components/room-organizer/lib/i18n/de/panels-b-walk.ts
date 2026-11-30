@@ -109,6 +109,6 @@ export const panelsBWalk: Translation<typeof en> = {
   placeUp: 'Wand nach oben setzen',
   placeDown: 'Wand nach unten setzen',
   placeRight: 'Wand nach rechts setzen',
-  firstPointTouch: 'Tippe, um den ersten Wandpunkt zu setzen',
+  firstPointTouch: 'Tippe für den ersten Wandpunkt',
   firstPointMouse: 'Klicke, um den ersten Wandpunkt zu setzen',
 };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useViewSettings } from '../contexts';
 import { settleCameraMove } from '../hooks/use-camera-presets';
 import { useTopBarSlot } from '../hooks/use-edge-var';
@@ -151,11 +151,34 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
   onClick(): void;
 }): JSX.Element {
   const color = active ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)';
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const captionRef = useRef<HTMLSpanElement>(null);
+  // A caption wider than the round button (a longer language, #1044) steps
+  // out of sight: the button keeps its size and its icon, and still says its
+  // name through aria-label and the tooltip.
+  useLayoutEffect(() => {
+    const check = () => {
+      const button = buttonRef.current;
+      const shown = captionRef.current;
+      if (!button || !shown) return;
+      button.removeAttribute('data-caption-hidden');
+      if (shown.getBoundingClientRect().width > button.clientWidth) button.setAttribute('data-caption-hidden', '');
+    };
+    check();
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) check();
+    });
+    return () => {
+      live = false;
+    };
+  }, [caption]);
   return (
     <button
+      ref={buttonRef}
       type="button"
       onClick={onClick}
-      className={`pointer-events-auto pc-tile${active ? ' pc-tile--active' : ''}`}
+      className={`pointer-events-auto pc-tile pc-touch-button${active ? ' pc-tile--active' : ''}`}
       style={{
         width: 44,
         height: 44,
@@ -192,6 +215,7 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
         </svg>
       )}
       <span
+        ref={captionRef}
         style={{
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 600,
