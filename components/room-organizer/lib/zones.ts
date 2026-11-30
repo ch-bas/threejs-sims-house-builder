@@ -5,6 +5,7 @@ import { t } from './i18n';
 import {
   type DetectedRoom,
   floorRooms,
+  keepOutRing,
   largestBand,
   onRing,
   type PlanRegion,
@@ -309,7 +310,7 @@ export function itemsInZone(zone: ZoneShape, items: readonly FurnitureItem[]): F
  * The part of a zone's rectangle over the storey's recessed porch, or null.
  * One drawn across the front of the house keeps its shape, but the porch is
  * outside (#285): the plan clears it over the tint, and the area leaves it
- * out (#582).
+ * out (#582, through the keep-out since #774).
  */
 function zonePorchOverlap(zone: ZoneRect, recess: EntrancePlanOutline | null): ZoneRect | null {
   if (!recess) return null;
@@ -320,62 +321,99 @@ function zonePorchOverlap(zone: ZoneRect, recess: EntrancePlanOutline | null): Z
   return x1 > x0 && z1 > z0 ? { x: x0, z: z0, w: x1 - x0, d: z1 - z0 } : null;
 }
 
+interface Box {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+function boxOf(ring: readonly Vec2[]): Box {
+  const xs = ring.map((point) => point.x);
+  const zs = ring.map((point) => point.z);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+}
+
+/** Whether two boxes share more than an edge (float noise along a shared edge doesn't count). */
+function boxesOverlap(a: Box, b: Box): boolean {
+  const e = 1e-9;
+  return a.x0 < b.x1 - e && b.x0 < a.x1 - e && a.z0 < b.z1 - e && b.z0 < a.z1 - e;
+}
+
 /**
- * The part of a ring inside an axis-aligned rectangle, in m², clipping side
- * by side. A concave ring clips to a polygon that doubles back along the
- * rectangle's edge, which leaves its area right.
+ * The part of a ring inside a convex polygon, in m², clipping edge by edge.
+ * A concave ring clips to a polygon that doubles back along the clip's edge,
+ * which leaves its area right.
  */
-function ringAreaIn(ring: readonly Vec2[], rect: ZoneRect): number {
-  const x1 = rect.x + rect.w;
-  const z1 = rect.z + rect.d;
-  const sides: ReadonlyArray<(point: Vec2) => number> = [
-    (point) => point.x - rect.x,
-    (point) => x1 - point.x,
-    (point) => point.z - rect.z,
-    (point) => z1 - point.z,
-  ];
+function ringAreaIn(ring: readonly Vec2[], convex: readonly Vec2[]): number {
   let clipped: readonly Vec2[] = ring;
-  for (const side of sides) {
+  convex.forEach((a, index) => {
+    const b = convex[(index + 1) % convex.length]!;
+    // Counter-clockwise: the inside is on the left of each edge.
+    const side = (point: Vec2): number => (b.x - a.x) * (point.z - a.z) - (b.z - a.z) * (point.x - a.x);
     const kept: Vec2[] = [];
-    clipped.forEach((from, index) => {
-      const to = clipped[(index + 1) % clipped.length]!;
-      const a = side(from);
-      const b = side(to);
-      if (a >= 0) kept.push(from);
-      if (a >= 0 !== b >= 0) {
-        const t = a / (a - b);
+    clipped.forEach((from, i) => {
+      const to = clipped[(i + 1) % clipped.length]!;
+      const p = side(from);
+      const q = side(to);
+      if (p >= 0) kept.push(from);
+      if (p >= 0 !== q >= 0) {
+        const t = p / (p - q);
         kept.push({ x: from.x + t * (to.x - from.x), z: from.z + t * (to.z - from.z) });
       }
     });
     clipped = kept;
-  }
+  });
   return clipped.length >= 3 ? ringArea(clipped) : 0;
 }
 
-/** The floor inside a polygon zone, net of its holes, less what lies in `rect`. */
-function polygonFloor(zone: ZoneShape, rect: ZoneRect | null): number {
-  const holes = zone.holes ?? [];
-  const net = (measure: (ring: readonly Vec2[]) => number): number =>
-    measure(zone.outline!) - holes.reduce((sum, hole) => sum + measure(hole), 0);
-  return net(ringArea) - (rect ? net((ring) => ringAreaIn(ring, rect)) : 0);
-}
-
-/** The room floor a zone covers, in m²: its rectangle or polygon, less the porch. */
-export function zoneArea(zone: ZoneShape, recess: EntrancePlanOutline | null): number {
-  const porch = zonePorchOverlap(zone, recess);
+/**
+ * The room floor a zone covers, in m² (#774): its rectangle or polygon, less
+ * what the storey's `keepOut` takes out of the floor (the porch, the
+ * stairwells, a cut corner: `floorKeepOut`). One rule for both kinds of zone,
+ * and the floor its finish patch covers (`zoneFloorPatches`): a polygon made
+ * from a detected room already leaves the stairwell out, so it loses nothing
+ * more, and a rectangle drawn over one stops counting the hole.
+ *
+ * The usual keep-out is a few rects that don't overlap one another, which
+ * clip off exactly and cheaply (the plan measures every label on a paint);
+ * keep-out that overlaps itself goes through the planar regions instead.
+ */
+export function zoneArea(zone: ZoneShape, keepOut: readonly KeepOutRect[] = []): number {
+  const [outline, ...holes] = zoneRings(zone);
+  const net = (measure: (ring: readonly Vec2[]) => number): number => measure(outline!) - holes.reduce((sum, hole) => sum + measure(hole), 0);
+  // A rectangle's own w × d: the shoelace's float noise would print 2 m² as 1.99….
+  const whole = zone.outline ? net(ringArea) : zone.w * zone.d;
+  const box = boxOf(outline!);
+  const cuts = keepOut.map(keepOutRing).filter((corners) => boxesOverlap(box, boxOf(corners)));
+  if (cuts.length === 0) return Math.max(0, whole);
+  const boxes = cuts.map(boxOf);
+  const disjoint = boxes.every((a, i) => boxes.every((b, j) => j <= i || !boxesOverlap(a, b)));
+  const floor = disjoint
+    ? whole - cuts.reduce((sum, corners) => sum + net((ring) => ringAreaIn(ring, corners)), 0)
+    : regionsOutside(outline!, holes, keepOut).reduce((sum, region) => sum + region.area, 0);
   // Float noise must not print a zone that is all porch as "-0.0 m²".
-  if (zone.outline) return Math.max(0, polygonFloor(zone, porch));
-  return Math.max(0, zone.w * zone.d - (porch ? porch.w * porch.d : 0));
+  return Math.max(0, floor);
 }
 
-/** Whether all a zone would hold is porch: less room left than the smallest zone drawn (#582). */
+/** The porch of a storey as keep-out, for the measures that look at the porch alone. */
+function porchKeepOut(recess: EntrancePlanOutline | null): KeepOutRect[] {
+  return recess ? [{ x0: recess.x0, x1: recess.x1, z0: recess.frontZ, z1: recess.backZ }] : [];
+}
+
+/**
+ * Whether all a zone would hold is porch: it touches the porch and leaves
+ * less room than the smallest zone drawn (#582). The porch alone: a zone
+ * over a stairwell is a zone on the floor.
+ */
 export function zoneInPorch(zone: ZoneShape, recess: EntrancePlanOutline | null): boolean {
-  return zonePorchOverlap(zone, recess) !== null && zoneArea(zone, recess) < MIN_ZONE_SIZE * MIN_ZONE_SIZE;
+  return zonePorchOverlap(zone, recess) !== null && zoneArea(zone, porchKeepOut(recess)) < MIN_ZONE_SIZE * MIN_ZONE_SIZE;
 }
 
-export function zoneStats(zone: ZoneShape, items: readonly FurnitureItem[], recess: EntrancePlanOutline | null): ZoneStats {
+/** A zone's items, their cost and its floor (`zoneArea` with the storey's `floorKeepOut`). */
+export function zoneStats(zone: ZoneShape, items: readonly FurnitureItem[], keepOut: readonly KeepOutRect[] = []): ZoneStats {
   const inside = itemsInZone(zone, items);
-  return { itemCount: inside.length, cost: totalCost(inside), area: zoneArea(zone, recess) };
+  return { itemCount: inside.length, cost: totalCost(inside), area: zoneArea(zone, keepOut) };
 }
 
 /** A zone's own floor, ready to draw: the storey's finish stands in for what the zone doesn't set. */
@@ -464,7 +502,7 @@ function roomOffStrips(room: DetectedRoom, strips: readonly Vec2[][]): number {
 
 /** A zone's floor outside the strips, in m². */
 function zoneOffStrips(zone: RoomZone, strips: readonly Vec2[][]): number {
-  if (strips.length === 0) return zoneArea(zone, null);
+  if (strips.length === 0) return zoneArea(zone);
   let hits = 0;
   for (let i = 0.5; i < OVERLAP_SAMPLES; i++) {
     for (let j = 0.5; j < OVERLAP_SAMPLES; j++) {
@@ -524,7 +562,7 @@ export function refitZonesToRooms(
   const measured = new Map(
     polygons.map((zone) => {
       const area = zoneOffStrips(zone, swept);
-      return [zone, area > 0 ? { strips: swept, area } : { strips: [], area: zoneArea(zone, null) }];
+      return [zone, area > 0 ? { strips: swept, area } : { strips: [], area: zoneArea(zone) }];
     })
   );
   const measure = (zone: RoomZone): { strips: readonly Vec2[][]; area: number } => measured.get(zone)!;
