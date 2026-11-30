@@ -79,23 +79,27 @@ describe('wishes (#1022)', () => {
     expect(check('noStairsNeeded', house([garden, []]))).toMatchObject({ met: false, have: 0 });
   });
 
-  it("kidsShareBedroom: a bunk bed, or two children's beds in one room, indoors", () => {
-    expect(check('kidsShareBedroom', house([[item('bunk-bed', 0, 0)]])).met).toBe(true);
-    expect(check('kidsShareBedroom', house([[item('single-bed', 0, 0), item('single-bed', 1.2, 0)]])).met).toBe(true);
-    // No walls: the storey is one room, however far apart.
-    expect(check('kidsShareBedroom', house([[item('single-bed', -4, 0), item('cot', 4, 0)]])).met).toBe(true);
-    // A wall between them makes two rooms.
+  it("kidsShareBedroom: a bunk bed, or two children's beds close together in one room, indoors", () => {
+    const kids = commission({ householdKey: 'family', residents: [resident('r0', []), resident('r1', ['child'], 6), resident('r2', ['child'], 8)] });
+    const share = (layout: RoomLayout) => check('kidsShareBedroom', layout, kids).met;
+    expect(share(house([[item('bunk-bed', 0, 0)]]))).toBe(true);
+    expect(share(house([[item('single-bed', 0, 0), item('cot', 1.2, 0)]]))).toBe(true);
+    // Open plan, beds in opposite corners: one room, but not a shared bedroom.
+    expect(share(house([[item('single-bed', -4, -3), item('single-bed', 4, 3)]]))).toBe(false);
+    // A wall between them makes two rooms, however close.
     const split = (items: FurnitureItem[]): RoomLayout => {
       const layout = house([items]);
       return { ...layout, floors: [{ ...layout.floors[0]!, interiorWalls: [{ id: 'w', x1: 0, z1: -4, x2: 0, z2: 4 }] }] };
     };
-    expect(check('kidsShareBedroom', split([item('single-bed', -2, 0), item('single-bed', 2, 0)])).met).toBe(false);
-    expect(check('kidsShareBedroom', split([item('single-bed', -2, 0), item('single-bed', -3.5, 0)])).met).toBe(true);
+    expect(share(split([item('single-bed', -0.6, 0), item('single-bed', 0.6, 0)]))).toBe(false);
+    expect(share(split([item('single-bed', -2, 0), item('single-bed', -3.5, 0)]))).toBe(true);
     // The parents' double bed is not a child's; nor does the garden count; nor two storeys.
-    expect(check('kidsShareBedroom', house([[item('bed', -1.5, 0), item('single-bed', 1.5, 0)]])).met).toBe(false);
-    expect(check('kidsShareBedroom', house([[item('single-bed', 8, 0), item('single-bed', 8, 2.5)]])).met).toBe(false);
-    expect(check('kidsShareBedroom', house([[item('bunk-bed', 0, 7)]])).met).toBe(false);
-    expect(check('kidsShareBedroom', house([[item('single-bed', 0, 0)], [item('single-bed', 0, 0)]])).met).toBe(false);
+    expect(share(house([[item('bed', -0.8, 0), item('single-bed', 0.8, 0)]]))).toBe(false);
+    expect(share(house([[item('single-bed', 8, 0), item('single-bed', 8, 1.2)]]))).toBe(false);
+    expect(share(house([[item('bunk-bed', 0, 7)]]))).toBe(false);
+    expect(share(house([[item('single-bed', 0, 0)], [item('single-bed', 0, 0)]]))).toBe(false);
+    // No child in the household: no children's room to share.
+    expect(check('kidsShareBedroom', house([[item('bunk-bed', 0, 0)]]), C).met).toBe(false);
   });
 
   it('one chair serves one place: the desk or the table nearer to it, never both', () => {

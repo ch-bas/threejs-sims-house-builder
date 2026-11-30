@@ -48,7 +48,7 @@ export const WORKTOP_LENGTH = 2.4;
 export const WORKTOP_REACH = 4;
 /** How far from a desk's or a table's edge its chair may stand. */
 export const SEAT_REACH = 0.8;
-/** Two beds this close (centres) share a room, where the walls are too many to find rooms in. */
+/** Two children's beds share a room only this close (centres), and in the same room. */
 export const SHARED_BEDS_REACH = 3.2;
 /** Guests a dinner host wants room for, beyond the household. */
 export const DINNER_GUESTS = 2;
@@ -208,20 +208,22 @@ function inRoom(room: DetectedRoom, p: Vec2): boolean {
 }
 
 /**
- * A bunk bed, or two children's beds (single, cot, day bed: a double bed is
- * the parents') in the same room, indoors. Rooms are the walls' rooms
- * (`floorRooms`); a storey with too many walls to find rooms in falls back
- * to beds within `SHARED_BEDS_REACH`.
+ * For a household with children: a bunk bed, or two children's beds (single,
+ * cot, day bed: a double bed is the parents') within `SHARED_BEDS_REACH` of
+ * each other AND in the same room (the walls' rooms, `floorRooms`; a storey
+ * with too many walls to find rooms in goes by the distance alone). Indoors
+ * only: beds in opposite corners of an open-plan storey are not a shared room.
  */
-function kidsShareBedroom(layout: RoomLayout): WishCheck {
+function kidsShareBedroom(layout: RoomLayout, commission: Commission): WishCheck {
+  if (!commission.residents.some((resident) => resident.traits.includes('child'))) return result('kidsShareBedroom', 0, 1, false);
   const shared = layout.floors.some((floor, floorIndex) => {
     if (indoors(layout, placed(floor.items, ['bunk-bed'])).length > 0) return true;
     const beds = indoors(layout, placed(floor.items, KID_BEDS));
-    if (beds.length < 2) return false;
+    const close = (a: Placed, b: Placed) => distance(a.position, b.position) <= SHARED_BEDS_REACH;
+    if (!beds.some((a, i) => beds.some((b, j) => j > i && close(a, b)))) return false;
     const rooms = floorRooms(layout, floorIndex);
-    const together = (a: Placed, b: Placed) =>
-      rooms.length > 0 ? rooms.some((room) => inRoom(room, a.position) && inRoom(room, b.position)) : distance(a.position, b.position) <= SHARED_BEDS_REACH;
-    return beds.some((a, i) => beds.some((b, j) => j > i && together(a, b)));
+    const sameRoom = (a: Placed, b: Placed) => rooms.length === 0 || rooms.some((room) => inRoom(room, a.position) && inRoom(room, b.position));
+    return beds.some((a, i) => beds.some((b, j) => j > i && close(a, b) && sameRoom(a, b)));
   });
   return result('kidsShareBedroom', shared ? 1 : 0, 1);
 }
@@ -313,7 +315,7 @@ export function checkWish(id: WishId, layout: RoomLayout, commission: Commission
     case 'noStairsNeeded':
       return noStairsNeeded(layout);
     case 'kidsShareBedroom':
-      return kidsShareBedroom(layout);
+      return kidsShareBedroom(layout, commission);
     case 'tableSeatsEveryone':
       return tableSeatsEveryone(layout, commission);
     case 'gardenSeat':
