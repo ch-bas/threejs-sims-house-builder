@@ -112,9 +112,35 @@ function useCareer(): CareerState {
   return career;
 }
 
+/** Milliseconds from `at` to the next local midnight (a little after, so the date has turned). */
+export function msToNextLocalMidnight(at: Date): number {
+  const midnight = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1);
+  return Math.max(1_000, midnight.getTime() - at.getTime() + 500);
+}
+
+/**
+ * Today's local date key, turning at local midnight: one timer at a time,
+ * cleared on unmount, so an open card never offers yesterday's brief.
+ */
+function useToday(now: (() => Date) | undefined): string {
+  const read = useEvent(() => (now ? now() : new Date()));
+  const [today, setToday] = useState(() => localDateKey(read()));
+  useEffect(() => {
+    let timer = 0;
+    const schedule = () => {
+      const at = read();
+      setToday(localDateKey(at));
+      timer = window.setTimeout(schedule, msToNextLocalMidnight(at));
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [read]);
+  return today;
+}
+
 /** The daily card with today's brief and the stored streak. */
 export function DailyCard({ onStart, onClose, now, generate }: DailyCardProps): JSX.Element {
-  const today = localDateKey(now ? now() : new Date());
+  const today = useToday(now);
   const career = useCareer();
   const brief = useMemo(() => tryDailyCommission(today, generate), [today, generate]);
   return (

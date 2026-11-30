@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeLayout } from '../lib/__testfixtures__/fixtures';
 import { setScoreToBeat, type DailyResult } from '../lib/career/daily-result';
 import { setLanguage } from '../lib/i18n';
-import { DailyCard, DailyCardView } from './daily-card';
+import { DailyCard, DailyCardView, msToNextLocalMidnight } from './daily-card';
 import { DailyResultCard } from './daily-result-card';
 import { TourBanner } from './tour-banner';
 import type { GenerateCommission } from '../lib/career/daily';
@@ -83,6 +83,34 @@ describe('DailyCard', () => {
     };
     render(<DailyCard onStart={vi.fn()} now={() => new Date(2026, 10, 29)} generate={refusing} />);
     expect(screen.getByText('Today’s brief isn’t ready yet.')).toBeTruthy();
+  });
+});
+
+describe('DailyCard at midnight', () => {
+  it('times the turn of the local date', () => {
+    expect(msToNextLocalMidnight(new Date(2026, 10, 29, 23, 59, 0))).toBe(60_500);
+    expect(msToNextLocalMidnight(new Date(2026, 10, 29, 23, 59, 59, 900))).toBe(1_000);
+  });
+
+  it('offers the new day’s brief once the date turns, with one timer, cleared on unmount', () => {
+    vi.useFakeTimers();
+    try {
+      let clock = new Date(2026, 10, 29, 23, 59, 0);
+      const generate = vi.fn<GenerateCommission>((seed, _level, options = {}) => ({ ...BRIEF, seed, ...(options.daily ? { daily: options.daily } : {}) }));
+      const view = render(<DailyCard onStart={vi.fn()} now={() => clock} generate={generate} />);
+      expect(generate).toHaveBeenLastCalledWith(expect.any(Number), 2, { daily: '2026-11-29' });
+      expect(vi.getTimerCount()).toBe(1);
+      clock = new Date(2026, 10, 30, 0, 0, 1);
+      act(() => {
+        vi.advanceTimersByTime(60_500);
+      });
+      expect(generate).toHaveBeenLastCalledWith(expect.any(Number), 2, { daily: '2026-11-30' });
+      expect(vi.getTimerCount()).toBe(1);
+      view.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
