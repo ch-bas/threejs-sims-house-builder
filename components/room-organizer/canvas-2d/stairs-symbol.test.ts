@@ -1,8 +1,12 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { STAIR_STEP_COUNT } from '../lib/stairs';
+import { isInsideBuilding } from '../lib/footprint';
+import { STAIR_STEP_COUNT, computeFloorOpenings } from '../lib/stairs';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
+import { buildFloorGeometryWithOpenings } from '../three/room-builder';
 import { drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
+import type { FootprintCutout, FurnitureItem, RoomLayout } from '../lib/types';
 
 type Call = { op: string; args: number[] };
 
@@ -140,5 +144,125 @@ describe('drawStairwellHoles (#290)', () => {
     expect(Math.max(...xs)).toBeCloseTo(260 + 32.5);
     expect(Math.max(...ys)).toBeCloseTo(260 + 60 + 2.5);
     expect(Math.min(...ys)).toBeGreaterThan(260 - 60);
+  });
+});
+
+describe('drawStairwellHoles draws the hole the 3D floor is cut with (#559)', () => {
+  const W = 8;
+  const D = 8;
+  const flight = (overrides: Partial<FurnitureItem> = {}) =>
+    makeItem({ id: 's', type: 'stairs', width: 1.2, depth: 2.4, height: 3, position: { x: 0, z: 0 }, rotation: 0, ...overrides });
+  const building = (items: FurnitureItem[], cutout?: FootprintCutout): RoomLayout =>
+    makeLayout({ width: W, height: D, floors: [makeFloor({ id: 'g', items, height: 3 }), makeFloor({ id: 'f', height: 3 })], ...(cutout ? { cutout } : {}) });
+
+  /** The canvas outlines, back in world metres. */
+  function drawn(layout: RoomLayout): { outlines: Array<Array<[number, number]>>; labels: number } {
+    const { ctx, calls, texts } = recordingContext();
+    drawStairwellHoles(ctx, layout, 1, view);
+    // Each void is a moveTo and three or more lineTos; the rail's runs that
+    // follow are single moveTo/lineTo pairs.
+    const runs: Call[][] = [];
+    for (const call of calls) {
+      if (call.op === 'moveTo') runs.push([call]);
+      else if (call.op === 'lineTo') runs.at(-1)?.push(call);
+    }
+    const outlines = runs
+      .filter((run) => run.length >= 4)
+      .map((run) => run.map(({ args: [x, y] }): [number, number] => [(x! - view.offsetX) / view.scale - W / 2, (y! - view.offsetY) / view.scale - D / 2]));
+    return { outlines, labels: texts.length };
+  }
+
+  /** Whether the 3D floor plate (shape space [x, -z]) covers world (x, z). */
+  function plateCovers(geometry: THREE.BufferGeometry, x: number, z: number): boolean {
+    const position = geometry.getAttribute('position');
+    const index = geometry.getIndex();
+    const count = index ? index.count : position.count;
+    const at = (i: number) => (index ? index.getX(i) : i);
+    const y = -z;
+    for (let t = 0; t < count; t += 3) {
+      const [a, b, c] = [at(t), at(t + 1), at(t + 2)];
+      const ax = position.getX(a), ay = position.getY(a);
+      const bx = position.getX(b), by = position.getY(b);
+      const cx = position.getX(c), cy = position.getY(c);
+      const d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by);
+      const d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy);
+      const d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+      const negative = d1 < 0 || d2 < 0 || d3 < 0;
+      const positive = d1 > 0 || d2 > 0 || d3 > 0;
+      if (!(negative && positive)) return true;
+    }
+    return false;
+  }
+
+  function inside(outline: ReadonlyArray<readonly [number, number]>, x: number, z: number): boolean {
+    let hit = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [xi, zi] = outline[i]!;
+      const [xj, zj] = outline[j]!;
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+    }
+    return hit;
+  }
+
+  function nearEdge(outline: ReadonlyArray<readonly [number, number]>, x: number, z: number): boolean {
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+      const [x1, z1] = outline[j]!;
+      const [x2, z2] = outline[i]!;
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const t = Math.max(0, Math.min(1, ((x - x1) * dx + (z - z1) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(x - (x1 + t * dx), z - (z1 + t * dz)) < 0.01) return true;
+    }
+    return false;
+  }
+
+  /** Grid points inside the footprint where the plan's void and the 3D plate disagree. */
+  function disagreements(layout: RoomLayout): Array<{ x: number; z: number; void: boolean; plate: boolean }> {
+    const { outlines } = drawn(layout);
+    const geometry = buildFloorGeometryWithOpenings(THREE, W, D, computeFloorOpenings(layout.floors[0]), layout.cutout);
+    const found: Array<{ x: number; z: number; void: boolean; plate: boolean }> = [];
+    for (let x = -W / 2 + 0.0123; x < W / 2; x += 0.05) {
+      for (let z = -D / 2 + 0.0071; z < D / 2; z += 0.05) {
+        if (outlines.some((outline) => nearEdge(outline, x, z))) continue;
+        const inVoid = outlines.some((outline) => inside(outline, x, z));
+        const plate = plateCovers(geometry, x, z);
+        // Off the footprint (the notch) there is no plate, and the plan must draw no void either.
+        if (!isInsideBuilding(layout, x, z)) {
+          if (inVoid || plate) found.push({ x, z, void: inVoid, plate });
+          continue;
+        }
+        if (inVoid === plate) found.push({ x, z, void: inVoid, plate });
+      }
+    }
+    geometry.dispose();
+    return found;
+  }
+
+  it('stops a stair against a wall at the wall, as the 3D hole does', () => {
+    // The raw hole (5 cm margin) would run to x = 4.05, past the 4 m wall.
+    const layout = building([flight({ position: { x: 3.4, z: 0 } })]);
+    const { outlines, labels } = drawn(layout);
+    expect(outlines).toHaveLength(1);
+    expect(Math.max(...outlines[0]!.map(([x]) => x))).toBeLessThan(W / 2);
+    expect(labels).toBe(1);
+    expect(disagreements(layout)).toEqual([]);
+  });
+
+  it('draws two overlapping stairs as the one void the 3D floor cuts, with one label', () => {
+    const layout = building([flight({ id: 'a' }), flight({ id: 'b', position: { x: 0.8, z: 0.4 } })]);
+    const { outlines, labels } = drawn(layout);
+    expect(outlines).toHaveLength(1);
+    expect(labels).toBe(1);
+    expect(disagreements(layout)).toEqual([]);
+  });
+
+  it('agrees for a winder turned a quarter beside a flight, and by the notch of an L', () => {
+    const winderAndFlight = building([
+      flight({ id: 'a' }),
+      flight({ id: 'w', width: 2, depth: 2.6, stairsShape: 'winder', rotation: Math.PI / 2, position: { x: 1.4, z: 0.6 } }),
+    ]);
+    expect(disagreements(winderAndFlight)).toEqual([]);
+    const byNotch = building([flight({ position: { x: 0.9, z: -2.4 } })], { corner: 'ne', width: 3, depth: 3 });
+    expect(disagreements(byNotch)).toEqual([]);
   });
 });
