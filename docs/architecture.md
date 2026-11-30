@@ -301,6 +301,7 @@ components/
     │   ├── weather.ts                   Rain / snow particle field (one InstancedMesh; the fall runs in the vertex shader, #669)
     │   ├── frame-budget.ts              One capped, focus-paused frame budget for the decorative loops (#671)
     │   ├── settled-frame.ts             The settled frame: ambient occlusion multiplied over the normal frame once the scene rests, explicit High only; GTAO loaded lazily; stills for PNG and photo capture (#760)
+    │   ├── occlusion-overlays.ts        WeakSet tags for what the settled frame's occlusion leaves undarkened: outlines, ghost, cones, labels, glass (#760)
     │   ├── ground-surfaces.ts           Generated grass, paving, asphalt, gravel and deck tiles, laid by world position with a macro layer on grass (#761, #924)
     │   ├── ground-patches.ts            Garden surfaces as low slabs on the ground line, one merged mesh per kind, weather tint; the lot and the GLB build them (#924)
     │   ├── night-glow.ts                Night material values: lit window glass, lamp shades, the street's lit panes (#759)

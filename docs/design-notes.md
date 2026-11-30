@@ -65,10 +65,15 @@ to respect.
   offscreen colour target or second tone-mapping path. The depth and normal
   pass is our own: each mesh's material is swapped for a normal material
   of the same side, and unlit, transparent, cut-out, clipped and non-mesh
-  objects draw nothing there; then the visible non-occluders (glass, the
-  placement ghost, selection outlines, camera cones, labels) draw black into
-  the same target, and the blend leaves black pixels alone, so whatever is
-  drawn on top keeps its colour. Every swapped material is put back in a
+  objects draw nothing there; then the overlays tagged in
+  `three/occlusion-overlays.ts` (selection and wall outlines, the placement
+  ghost, camera cones, labels, need bubbles, window and door glass) draw
+  black into the same target, and the blend leaves black pixels alone, so
+  they keep their colour. An allow-list, not "every non-occluder": the sky
+  dome draws full-screen without a depth test and the contact shadows cover
+  the floor, and masking those turned the occlusion off altogether. Sky,
+  clouds, contact shadows and grids take the occlusion of what lies under
+  them. Every swapped material is put back in a
   `finally`, even when a pick or the draw throws. On High the first frame's
   shader warm-up also loads the pass and compiles its programs (the normal
   and mask variants, occlusion, denoise, blend) against the targets they draw
