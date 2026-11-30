@@ -2513,3 +2513,194 @@ html:lang(ja) {
 html:lang(ja) [role="tab"] {
   word-break: keep-all;
 }
+
+/* ================================================================
+   Longer languages (#1044): German runs about 30% longer than English,
+   French and Turkish close behind, and Japanese katakana compounds take
+   no spaces. Every rule here is keyed on the shown language, so English
+   keeps its layout to the pixel; none shrinks a font or a tap target.
+   ================================================================ */
+
+/* A name that would end in "…" takes a second line instead, hyphenated
+   where the language allows. */
+html:not(:lang(en)) .pc-fit-clamp {
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* The Buy tab's narrow category chips: a third line (Auf-be-wah-rung). */
+html:not(:lang(en)) .pc-fit-clamp--3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* The phone catalogue strip's two-line names break a long compound. */
+html:not(:lang(en)) .pc-strip-name {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* A button whose label outgrows its line wraps inside it and grows taller. */
+html:not(:lang(en)) .pc-fit-button {
+  white-space: normal;
+  height: auto;
+  min-height: 2.25rem;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* A row's label column (sliders, choices, colour) keeps its width, so the
+   rows' controls stay lined up: a longer word breaks onto a second line,
+   hyphenated (REICH-WEITE, COU-LEUR). */
+html:not(:lang(en)) .pc-row-label {
+  flex-shrink: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* Drawer tabs: the tiles give their side padding to the label. */
+html:not(:lang(en)) .pc-side-tabs > [role='tab'] {
+  padding-left: 2px !important;
+  padding-right: 2px !important;
+}
+
+/* Floor switcher heading: the buttons wrap under the title. */
+html:not(:lang(en)) .pc-floor-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+html:not(:lang(en)) .pc-floor-head > div {
+  margin-left: auto;
+}
+
+/* Item actions: equal columns that never grow past the row; a long label
+   loses the side padding first, then breaks. */
+html:not(:lang(en)) .pc-item-actions {
+  grid-template-columns: none !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+html:not(:lang(en)) .pc-item-actions > .pc-tile {
+  padding-left: 1px !important;
+  padding-right: 1px !important;
+  min-width: 0;
+}
+html:not(:lang(en)) .pc-item-actions > .pc-tile > span {
+  letter-spacing: 0 !important;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+/* Build tool labels: two lines in the desktop rail's tiles. */
+html:not(:lang(en)) .pc-build-tools-label {
+  white-space: normal !important;
+  text-overflow: clip !important;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  line-height: 1.1 !important;
+  max-height: 2.2em;
+}
+
+/* Touch camera buttons: a round button stretches into a pill around a
+   longer caption, still 44px tall. */
+html:not(:lang(en)) .pc-touch-button {
+  width: auto !important;
+  min-width: 44px;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+/* The walk's status chip wraps onto a second line rather than push its
+   close button off the screen; each part keeps its own line. */
+html:not(:lang(en)) .pc-walk-status > .pc-glass {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 4px;
+  max-width: 100%;
+}
+
+@media (min-width: 769px) and (min-height: 501px) {
+  /* The mode panel grows to its longest mode name (EINRICHTEN, CONCEVOIR)
+     instead of pushing the pill past the screen's edge. */
+  html:not(:lang(en)) .pc-mode-panel {
+    width: fit-content !important;
+    min-width: 248px;
+  }
+}
+
+/* A floor's row: where the name and its item count don't share a line,
+   the count goes under the name, and a name longer than the row breaks,
+   hyphenated, rather than run under the buttons. */
+html:not(:lang(en)) .pc-floor-row > button.pc-tile > span {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+html:not(:lang(en)) .pc-floor-row > button.pc-tile > span > span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+html:not(:lang(en)) .pc-floor-row > button.pc-tile > span > span:last-child {
+  margin-left: auto;
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+  /* The dock's mode pill shares its width by the length of each name; on
+     the narrowest phones a name that still doesn't fit takes a second line,
+     and the cell grows from its 44px to hold it. */
+  html:not(:lang(en)) .pc-mode-pill__cell {
+    flex: 1 1 auto !important;
+    height: auto !important;
+    min-height: 44px;
+  }
+  html:not(:lang(en)) .pc-mode-pill__cell .pc-mode-label {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  /* Phone dock chips: wide enough for the label, in the sideways row. */
+  html:not(:lang(en)) .pc-build-tools-grid .pc-tile {
+    width: auto !important;
+    flex-shrink: 0;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  html:not(:lang(en)) .pc-build-tools-label {
+    white-space: nowrap !important;
+    max-height: none;
+  }
+}
+
+/* Wall pattern tiles: a two-word or long finish name takes two lines
+   (PAPIER / PEINT, CARRE-LAGE) inside the tile's 36px. */
+html:not(:lang(en)) .pc-paint-patterns .pc-tile > span {
+  white-space: normal !important;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+@media (max-width: 768px), (max-width: 1100px) and (max-height: 500px) {
+  /* The paint panel's face and surface toggles give their side padding and
+     tracking to the longer names (INNEN AUSSEN WAND BODEN), so they stay on
+     the title's line instead of wrapping under it and leaving a strip. */
+  html:not(:lang(en)) .pc-hud-left .pc-paint-tabs .pc-tile {
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+    letter-spacing: 0 !important;
+  }
+}
