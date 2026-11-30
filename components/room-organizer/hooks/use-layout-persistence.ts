@@ -20,9 +20,11 @@ import {
   saveOverStoredHouse,
 } from '../lib/persistence';
 import {
+  anyPlanImagePending,
   comparablePlanImage,
-  pinPlanImage,
-  planImagePending,
+  heldPlanImages,
+  pendingPlanImageRef,
+  pinPlanImages,
   planImageProblem,
   planImageProblemText,
   refreshPlanStoragePersisted,
@@ -30,6 +32,7 @@ import {
   storePlanImage,
   storedPlanImageRef,
   subscribePlanImageStored,
+  sweepPlanImageOrphans,
 } from '../lib/plan-image-ref';
 import { isUntouched, setOpeningHouse, snapshotBeforeReplace, subscribeHouseReplaced } from '../lib/restore-point';
 import { subscribeSaveHereChosen } from '../lib/saved-by';
@@ -144,6 +147,17 @@ function copyNotSaved(reason: SaveFailureReason): string {
 function clearShareHash(): void {
   if (!isShareHash(window.location.hash)) return;
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+/** How long after the editor mounts the orphan sweep runs (#936). */
+const PLAN_IMAGE_SWEEP_DELAY_MS = 30_000;
+
+/** `list`, or the last one returned when it holds the same strings in the same order. */
+function useSameList(list: string[]): readonly string[] {
+  const ref = useRef<readonly string[]>(list);
+  const previous = ref.current;
+  if (previous.length !== list.length || previous.some((entry, index) => entry !== list[index])) ref.current = list;
+  return ref.current;
 }
 
 export function useLayoutPersistence({
@@ -275,7 +289,7 @@ export function useLayoutPersistence({
       try {
         const parsed = parseStoredLayout(JSON.parse(event.newValue));
         if (!parsed) return;
-        if (!planImagePending(parsed)) {
+        if (!anyPlanImagePending(parsed)) {
           compare(parsed);
           return;
         }
@@ -322,7 +336,7 @@ export function useLayoutPersistence({
   const hydrateFromLocalSave = useCallback((): boolean => {
     const saved = loadLayout();
     const hydration = ++hydrationRef.current;
-    if (saved && planImagePending(saved)) {
+    if (saved && anyPlanImagePending(saved)) {
       // The save names its floor-plan image (#936): open the house once the
       // image is read, saving nothing meanwhile. An image that can't be read
       // in time leaves the house without it, still naming it, so the next
@@ -353,8 +367,9 @@ export function useLayoutPersistence({
           return;
         }
         if (editedMeanwhile) notify(t('notices.editsWhileOpening'), 'info');
-        if (planImagePending(resolved)) {
-          notify(t('notices.openedWithoutPlan', { reason: planImageProblemText(planImageProblem(resolved.floorPlanImageRef)) }), 'error');
+        const missing = pendingPlanImageRef(resolved);
+        if (missing !== undefined) {
+          notify(t('notices.openedWithoutPlan', { reason: planImageProblemText(planImageProblem(missing)) }), 'error');
         }
       });
       return true;
@@ -541,7 +556,7 @@ export function useLayoutPersistence({
         if (!isUntouched(layout)) recordSnapshot(layout);
         // Storage may have become persistent (the storage-care ask): then
         // the stored image's inline copy can go (#936).
-        if (layout.floorPlanImage) refreshPlanStoragePersisted();
+        if (heldPlanImages(layout).length > 0) refreshPlanStoragePersisted();
       } else {
         // Keep `saving`/pending truthy and flag the error so the HUD reports
         // the failure instead of a false "Saved". A later successful edit
@@ -594,13 +609,24 @@ export function useLayoutPersistence({
       }),
     [saveStatus]
   );
-  const planImage = layout.floorPlanImage;
-  // The image on screen stays confirmed, however many others are stored.
-  useEffect(() => pinPlanImage(planImage ?? null), [planImage]);
+  // Every storey's image (#936), as one key that only changes with them.
+  const planImages = useSameList(heldPlanImages(layout));
+  // The images on screen stay confirmed, however many others are stored.
+  useEffect(() => pinPlanImages(planImages), [planImages]);
   useEffect(() => {
-    if (!planImage || isTourSession() || storedPlanImageRef(planImage)) return;
-    void storePlanImage(planImage);
-  }, [planImage]);
+    if (isTourSession()) return;
+    for (const image of planImages) if (!storedPlanImageRef(image)) void storePlanImage(image);
+  }, [planImages]);
+  // Once a session, after the editor settled: delete the stored images
+  // nothing names any more (lib/plan-image-store.ts has the rules). Never in
+  // a tour, which reads nothing of the visitor's storage.
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      if (isTourSession() || resolvingRef.current) return;
+      void sweepPlanImageOrphans();
+    }, PLAN_IMAGE_SWEEP_DELAY_MS);
+    return () => window.clearTimeout(handle);
+  }, []);
   // --- end #936 ---
 
   useEffect(() => {

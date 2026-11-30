@@ -587,6 +587,7 @@ describe('version-history — gate hygiene (#297)', () => {
         hadFloorPlan: false,
         floorPlanFingerprint: null,
         floorPlanRef: null,
+        storeyPlans: {},
       },
     ]);
     // Validation happens on restore.

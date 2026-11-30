@@ -20,7 +20,7 @@ import {
   readRecoveryCopies,
   sameLayoutContent,
 } from './persistence';
-import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, storePlanImage } from './plan-image-ref';
+import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, heldPlanImages, storePlanImage } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { parseStoredLayout } from './schema';
 import {
@@ -226,7 +226,8 @@ export function backupNamesPlanImages(bundle: BackupBundle): boolean {
 export async function storeBackupPlanImages(backup: ParsedBackup): Promise<void> {
   const images = new Set<string>();
   for (const house of [backup.house, ...backup.library.map((entry) => entry.layout)]) {
-    if (house?.floorPlanImage) images.add(house.floorPlanImage);
+    // Every storey's (#936).
+    if (house) for (const image of heldPlanImages(house)) images.add(image);
   }
   // Bounded: a store that never opens can't hold up the restore.
   await Promise.all([...images].map((image) => storePlanImage(image, PLAN_IMAGE_WAIT_MS)));

@@ -69,7 +69,8 @@ export interface LayoutActions {
   setFacadePattern(pattern: WallPattern | null): void;
   setFacadeColor(wall: WallId, color: string | null): void;
   clearFacade(): void;
-  setFloorPlan(image: string | null): void;
+  /** On the active storey, or on the storey `floorId` names (#936). */
+  setFloorPlan(image: string | null, floorId?: string): void;
   setFloorPlanOpacity(opacity: number): void;
   setFloorPlanFitMode(mode: FloorPlanFitMode): void;
   /** The tracing image as the finished floor or an underlay under built walls (#920). */

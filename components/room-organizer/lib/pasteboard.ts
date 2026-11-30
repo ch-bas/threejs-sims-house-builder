@@ -1,6 +1,7 @@
 import { STORAGE_KEY } from './constants';
 import { parseStoredLayout } from './schema';
 import { isShareHash } from './share';
+import { withoutPlanImages } from './storey-plans';
 import { setItemEvictingSnapshots } from './version-history';
 import type { RoomLayout } from './types';
 import type { VersionHistoryStore } from './version-history';
@@ -228,9 +229,8 @@ export function addReceivedLayout(
 ): AddReceivedResult | null {
   const storage = opts.storage ?? defaultStorage();
   if (!storage) return null;
-  const stored: RoomLayout = { ...layout };
-  delete stored.floorPlanImage;
-  delete stored.floorPlanImageRef; // #936: nor its ref
+  // No storey's image, nor its ref (#936).
+  const stored = withoutPlanImages(layout);
   const json = JSON.stringify(stored);
 
   const board = readBoard(storage);
@@ -302,9 +302,7 @@ export function importReceivedLayouts(
   const skipped: string[] = [];
   let added = 0;
   for (const { name, layout, receivedAt } of [...houses].sort((a, b) => b.receivedAt - a.receivedAt)) {
-    const stored: RoomLayout = { ...layout };
-    delete stored.floorPlanImage;
-    delete stored.floorPlanImageRef; // #936: nor its ref
+    const stored = withoutPlanImages(layout);
     const json = JSON.stringify(stored);
     if (seen.has(json)) continue;
     if (entries.length >= MAX_RECEIVED_LAYOUTS) {

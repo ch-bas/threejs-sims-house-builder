@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { addFloorPlanRepaintHandler, render2DTopDown } from '../canvas-2d/render';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { hasCollisions } from '../lib/geometry';
+import { mapPlanHolders } from '../lib/plan-image-ref';
 import { planViewFit } from '../lib/plan-view-fit';
+import { withoutHeldImage } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { planFloorIndex } from '../lib/street';
 import type { FloorLayout, RoomLayout } from '../lib/types';
@@ -106,8 +108,8 @@ export function PlanThumb({
     if (!resolved) return undefined;
     // Never let a thumbnail touch the shared floor-plan image cache — see
     // `showFloorPlan`.
-    const building: RoomLayout = { ...resolved };
-    if (!showFloorPlan) delete building.floorPlanImage;
+    // No storey's image (#936).
+    const building: RoomLayout = showFloorPlan ? resolved : mapPlanHolders(resolved, withoutHeldImage);
     const shown = floor ?? building.floors[0];
     if (!shown) return undefined;
     const keepOut = floorKeepOut(building, planFloorIndex(building.floors, shown));

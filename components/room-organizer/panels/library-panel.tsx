@@ -32,7 +32,7 @@ import {
   removeReceivedLayout,
   shareHashFromText,
 } from '../lib/pasteboard';
-import { planImagePending, planImageProblem, planImageProblemText, resolvePlanImage } from '../lib/plan-image-ref';
+import { pendingPlanImageRef, planImageProblem, planImageProblemText, resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace, subscribeHouseReplaced } from '../lib/restore-point';
 import { newerLibraryNote } from '../lib/saved-by';
 import { MAX_NAME_LENGTH } from '../lib/schema';
@@ -42,7 +42,6 @@ import {
   KEPT_LABEL_MAX_LENGTH,
   VERSION_HISTORY_STORAGE_KEY,
   VERSION_KEPT_STORAGE_KEY,
-  floorPlanFingerprint,
   getKeptVersion,
   getSnapshot,
   keepLayout,
@@ -56,6 +55,7 @@ import {
   subscribeSnapshots,
   unkeepOutcome,
   unkeepVersion,
+  withSnapshotPlans,
 } from '../lib/version-history';
 import { isComposingKey } from '../lib/walk-input';
 import { PlanThumb } from './plan-thumb';
@@ -315,7 +315,9 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     const fresh = await resolvePlanImage(read);
     onLoad(fresh);
     // Written by a newer version (#933): say what may be missing.
-    const imageProblem = planImagePending(fresh) ? planImageProblem(fresh.floorPlanImageRef) : null;
+    // Any storey's (#936).
+    const pendingRef = pendingPlanImageRef(fresh);
+    const imageProblem = pendingRef === undefined ? null : planImageProblem(pendingRef);
     setLoaded({
       section: 'saved',
       text: () => {
@@ -343,26 +345,12 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       return;
     }
-    // Snapshots are stored without the floor-plan image to spare the
-    // localStorage quota (#231). The current image is put back only when it
-    // is the very image the snapshot was taken with — matching on the house
-    // isn't enough, since unrenamed houses all share one name (#296).
-    // The house on screen after the answer, not when it asked.
-    const shown = layoutStore.getState().layout;
-    let restored: RoomLayout =
-      shown.floorPlanImage &&
-      summary.floorPlanFingerprint !== null &&
-      summary.floorPlanFingerprint === floorPlanFingerprint(shown.floorPlanImage)
-        ? { ...snapshot, floorPlanImage: shown.floorPlanImage }
-        : snapshot;
-    // The point names its image's ref (#936): fetch it from the image store.
-    // A ref that can't be read now is kept unless the image is gone for good
-    // (and kept always when it is the house on screen's), so a save keeps it.
-    const ref = summary.floorPlanRef;
-    if (restored === snapshot && ref !== null) {
-      const resolved = await resolvePlanImage({ ...snapshot, floorPlanImageRef: ref });
-      if (!planImagePending(resolved) || shown.floorPlanImageRef === ref || planImageProblem(ref) !== 'gone') restored = resolved;
-    }
+    // Snapshots are stored without the floor-plan images to spare the
+    // localStorage quota (#231): each storey's comes back from the house on
+    // screen when it is the very image the snapshot was taken with (#296),
+    // or from the image store by ref (#936). The house on screen after the
+    // answer, not when it asked.
+    const restored = await withSnapshotPlans(snapshot, summary, layoutStore.getState().layout);
     // `onLoad` takes the forced restore point of the house on screen (#298,
     // #352) and applies via the same undoable path as a library/template
     // load (applyLayout without history.clear, #222) — one Ctrl+Z away.

@@ -22,7 +22,7 @@ import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap }
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
-import { hasPlanImage } from '../lib/plan-image-ref';
+import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
 import { floorRooms } from '../lib/room-detect';
 import { planRoomTransfer, type RoomTransfer } from '../lib/room-transfer';
@@ -37,6 +37,7 @@ import {
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
+import { floorWithoutPlan, plansFollowFloors, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
 import {
   ENTRANCE_DOOR_ID,
@@ -142,7 +143,8 @@ export type LayoutAction =
   | { type: 'removeFloor'; index: number }
   | { type: 'renameFloor'; index: number; name: string }
   | { type: 'reorderFloor'; from: number; to: number }
-  | { type: 'setFloorPlan'; image: string | null }
+  /** On the active storey, or on the storey `floorId` names (an upload that was read meanwhile; gone, a no-op). */
+  | { type: 'setFloorPlan'; image: string | null; floorId?: string }
   | { type: 'setFloorPlanOpacity'; opacity: number }
   | { type: 'setFloorPlanFitMode'; mode: FloorPlanFitMode }
   | { type: 'setFloorPlanTransform'; transform: FloorPlanTransform | null }
@@ -418,13 +420,17 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
 
     // -- floor plan ---------------------------------------------------------
+    // Each storey's own (#936): every case below edits the active storey's
+    // plan fields (`withStoreyPlan`), the house's for the ground floor.
     case 'setFloorPlan': {
       const { image } = action;
+      const index = action.floorId === undefined ? state.activeFloorIndex : state.layout.floors.findIndex((floor) => floor.id === action.floorId);
+      if (index < 0) return state;
       // A calibration belongs to its image (#726): another image, or none, drops it.
       if (image === null) {
-        return withLayout(state, (layout) => {
-          if (layout.floorPlanImage === undefined && layout.floorPlanImageRef === undefined && layout.floorPlanTransform === undefined && layout.floorPlanMode === undefined) return layout;
-          const next = { ...layout };
+        return withPlan(state, index, (plan) => {
+          if (plan.floorPlanImage === undefined && plan.floorPlanImageRef === undefined && plan.floorPlanTransform === undefined && plan.floorPlanMode === undefined) return plan;
+          const next = { ...plan };
           delete next.floorPlanImage;
           // A stored image's ref goes with it (#936).
           delete next.floorPlanImageRef;
@@ -434,9 +440,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           return next;
         });
       }
-      return withLayout(state, (layout) => {
-        if (layout.floorPlanImage === image) return layout;
-        const next = { ...layout, floorPlanImage: image };
+      return withPlan(state, index, (plan) => {
+        if (plan.floorPlanImage === image) return plan;
+        const next = { ...plan, floorPlanImage: image };
         delete next.floorPlanTransform;
         // The ref named the image this one replaces (#936).
         delete next.floorPlanImageRef;
@@ -444,38 +450,41 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     }
     case 'setFloorPlanTransform':
-      return withLayout(state, (layout) => {
+      return withPlan(state, state.activeFloorIndex, (plan) => {
         if (action.transform === null) {
-          if (layout.floorPlanTransform === undefined) return layout;
-          const next = { ...layout };
+          if (plan.floorPlanTransform === undefined) return plan;
+          const next = { ...plan };
           delete next.floorPlanTransform;
           return next;
         }
         // Through the schema's repair, so the store never holds what a load would drop.
         const transform = repairFloorPlanTransform(action.transform);
-        if (!transform || !hasPlanImage(layout)) return layout;
-        const current = layout.floorPlanTransform;
-        if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return layout;
-        return { ...layout, floorPlanTransform: transform };
+        if (!transform || !hasPlanImage(plan)) return plan;
+        const current = plan.floorPlanTransform;
+        if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return plan;
+        return { ...plan, floorPlanTransform: transform };
       });
     // Clamped like every other channel the schema bounds (#418).
     case 'setFloorPlanOpacity':
-      return withLayout(state, (layout) => {
-        if (!Number.isFinite(action.opacity)) return layout;
+      return withPlan(state, state.activeFloorIndex, (plan) => {
+        if (!Number.isFinite(action.opacity)) return plan;
         const opacity = Math.min(1, Math.max(0, action.opacity));
-        return layout.floorPlanOpacity === opacity ? layout : { ...layout, floorPlanOpacity: opacity };
+        return plan.floorPlanOpacity === opacity ? plan : { ...plan, floorPlanOpacity: opacity };
       });
     case 'setFloorPlanFitMode':
-      return withLayout(state, (layout) =>
-        layout.floorPlanFitMode === action.mode ? layout : { ...layout, floorPlanFitMode: action.mode }
+      return withPlan(state, state.activeFloorIndex, (plan) =>
+        plan.floorPlanFitMode === action.mode ? plan : { ...plan, floorPlanFitMode: action.mode }
       );
     // The drawing or an underlay (#920): 'drawing' is stored as no key, as old saves have it.
     case 'setFloorPlanMode':
-      return withLayout(state, (layout) => {
-        if (!hasPlanImage(layout)) return layout;
-        if (action.mode === 'underlay') return layout.floorPlanMode === 'underlay' ? layout : { ...layout, floorPlanMode: 'underlay' };
+      return withPlan(state, state.activeFloorIndex, (plan) => {
+        if (!hasPlanImage(plan)) return plan;
+        if (action.mode === 'underlay') return plan.floorPlanMode === 'underlay' ? plan : { ...plan, floorPlanMode: 'underlay' };
         // An explicit 'drawing' (a file can carry one) is the same picture: no change, no undo entry.
-        return layout.floorPlanMode === undefined || layout.floorPlanMode === 'drawing' ? layout : withoutKey(layout, 'floorPlanMode');
+        if (plan.floorPlanMode === undefined || plan.floorPlanMode === 'drawing') return plan;
+        const next = { ...plan };
+        delete next.floorPlanMode;
+        return next;
       });
 
     // -- roof ---------------------------------------------------------------
@@ -1079,8 +1088,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         .filter((dimension) => dimensionOutsideWalls(state.layout, dimension, PIN_INDOOR_TOLERANCE) === 0)
         .map((dimension, idx) => ({ ...dimension, id: `dim-${action.idSuffix}-${idx}` }));
       const { dimensions: _sourcePins, ...sourceRest } = source;
+      // Its plan stays with its storey (#936): the copy traces nothing until it gets its own.
       const floor: FloorLayout = {
-        ...sourceRest,
+        ...floorWithoutPlan(sourceRest),
         id: action.newId,
         name: capName(`${source.name} copy`),
         items: clonedItems,
@@ -1101,7 +1111,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         action.index < state.activeFloorIndex ? state.activeFloorIndex - 1 : state.activeFloorIndex;
       // The storey's furniture is sold back under the hard budget (#534).
       return {
-        layout: bookSale({ ...state.layout, floors }, state.layout.floors[action.index]?.items ?? []),
+        // The plans stay on their storeys (#936), whichever is the ground floor now.
+        layout: bookSale(plansFollowFloors(state.layout, { ...state.layout, floors }), state.layout.floors[action.index]?.items ?? []),
         activeFloorIndex: clampActiveIndex(nextActive, floors.length),
       };
     }
@@ -1132,7 +1143,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (to <= active) active += 1;
       }
       return {
-        layout: { ...state.layout, floors },
+        // Each plan moves with its storey (#936).
+        layout: plansFollowFloors(state.layout, { ...state.layout, floors }),
         activeFloorIndex: clampActiveIndex(active, floors.length),
       };
     }
@@ -1287,6 +1299,11 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** `state` with storey `index`'s plan fields run through `update` (lib/storey-plans.ts, #936). */
+function withPlan(state: LayoutState, index: number, update: PlanFieldsMapper): LayoutState {
+  return withLayout(state, (layout) => withStoreyPlan(layout, index, update));
+}
 
 function withLayout(state: LayoutState, update: (layout: RoomLayout) => RoomLayout): LayoutState {
   const next = update(state.layout);
@@ -1694,9 +1711,9 @@ function normaliseLayout(input: RoomLayout): RoomLayout {
   // the image, for the History panel to re-attach both; a house that arrives
   // without its image leaves it behind here, on every whole-house load.
   // A house naming its stored image (#936) still has it.
-  const calibrated = input.floorPlanTransform && !hasPlanImage(input) ? withoutKey(input, 'floorPlanTransform') : input;
   // Its mode too (#920): restore points keep it for the re-attach, done before this load.
-  const layout = calibrated.floorPlanMode !== undefined && !hasPlanImage(calibrated) ? withoutKey(calibrated, 'floorPlanMode') : calibrated;
+  // On every storey (#936).
+  const layout = mapPlanHolders(input, withoutImagelessPlan);
   const width = clampRoomDimension(layout.width);
   const height = clampRoomDimension(layout.height);
   return {
@@ -1708,11 +1725,14 @@ function normaliseLayout(input: RoomLayout): RoomLayout {
   };
 }
 
-function withoutKey<K extends keyof RoomLayout>(layout: RoomLayout, key: K): RoomLayout {
-  const next = { ...layout };
-  delete next[key];
+/** A storey's plan fields without a calibration or mode its missing image would own. */
+const withoutImagelessPlan: PlanFieldsMapper = (plan) => {
+  if (hasPlanImage(plan) || (plan.floorPlanTransform === undefined && plan.floorPlanMode === undefined)) return plan;
+  const next = { ...plan };
+  delete next.floorPlanTransform;
+  delete next.floorPlanMode;
   return next;
-}
+};
 
 function normaliseFloors(floors: FloorLayout[]): FloorLayout[] {
   if (floors.length === 0) return [INITIAL_GROUND_FLOOR];

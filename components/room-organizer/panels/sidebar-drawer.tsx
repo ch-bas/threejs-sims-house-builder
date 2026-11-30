@@ -261,9 +261,11 @@ const DrawerBody = memo(function DrawerBody({
   });
 
   const handleFloorPlanUpload = async (file: File) => {
+    // The storey it was picked for (#936), whichever shows once it is read.
+    const floorId = layoutStore.getState().layout.floors[layoutStore.getState().activeFloorIndex]?.id;
     try {
       const dataUrl = await readImageAsDataUrl(file);
-      actions.setFloorPlan(dataUrl);
+      actions.setFloorPlan(dataUrl, floorId);
     } catch (uploadError) {
       notify(uploadError instanceof Error ? uploadError.message : t('panelsBView.uploadFailed'), 'error');
     }

@@ -1,9 +1,10 @@
 import { STORAGE_KEY } from './constants';
 import { t } from './i18n';
 import { randomId } from './ids';
-import { isPlanImageRef, storedPlanImageRef } from './plan-image-ref';
+import { isPlanImageRef, planImageProblem, resolvePlanImage, storedPlanImageRef } from './plan-image-ref';
 import { parseStoredLayout } from './schema';
 import { classifyStorageError } from './storage-errors';
+import { anyStoreyPlan, withoutPlanImages } from './storey-plans';
 import type { RoomLayout } from './types';
 
 /**
@@ -66,9 +67,19 @@ interface StoredEntry {
   floorPlan?: string | undefined;
   /** Its ref in the image store (#936): a restore can fetch it back. Never the image. */
   floorPlanRef?: string | undefined;
+  /** The other storeys' images by floor id (#936), as the ground floor's: fingerprint and ref, never the image. */
+  storeyPlans?: Record<string, StoreyPlanNote> | undefined;
   itemCount?: number | undefined;
   floorCount?: number | undefined;
   layout: unknown;
+}
+
+/** What a restore point notes of an upper storey's image (#936). */
+export interface StoreyPlanNote {
+  /** `floorPlanFingerprint` of the image. */
+  print?: string | undefined;
+  /** Its ref in the image store. */
+  ref?: string | undefined;
 }
 
 /** A stored entry together with its serialised form, for size accounting. */
@@ -95,6 +106,8 @@ export interface VersionSummary {
   floorPlanFingerprint: string | null;
   /** That image's ref in the image store (#936), or null. */
   floorPlanRef: string | null;
+  /** The other storeys' images by floor id (#936); empty when none had one. */
+  storeyPlans: Readonly<Record<string, StoreyPlanNote>>;
 }
 
 /** The slice of the Storage API this module needs; injectable for tests. */
@@ -160,10 +173,49 @@ function hashString(value: string): number {
 
 const FINGERPRINT_SAMPLE = 4096;
 
-/** The ref of the house's floor-plan image, when it is in the image store (#936). */
-function planImageRefOf(layout: RoomLayout): string | undefined {
-  if (layout.floorPlanImage) return storedPlanImageRef(layout.floorPlanImage) ?? undefined;
-  return isPlanImageRef(layout.floorPlanImageRef) ? layout.floorPlanImageRef : undefined;
+/** The ref of a storey's floor-plan image, when it is in the image store (#936). */
+function planImageRefOf(plan: Pick<RoomLayout, 'floorPlanImage' | 'floorPlanImageRef'>): string | undefined {
+  if (plan.floorPlanImage) return storedPlanImageRef(plan.floorPlanImage) ?? undefined;
+  return isPlanImageRef(plan.floorPlanImageRef) ? plan.floorPlanImageRef : undefined;
+}
+
+/**
+ * What a restore point's header says of the house's images (#936): the
+ * ground floor's fingerprint and ref as before, and each other storey's by
+ * floor id. Never an image: the snapshot itself holds none
+ * (`withoutPlanImages`).
+ */
+function planHeaderOf(layout: RoomLayout): Pick<StoredEntry, 'hadFloorPlan' | 'floorPlan' | 'floorPlanRef' | 'storeyPlans'> {
+  const storeyPlans: Record<string, StoreyPlanNote> = {};
+  layout.floors.forEach((floor, index) => {
+    if (index === 0) return;
+    const print = floorPlanFingerprint(floor.floorPlanImage) ?? undefined;
+    const ref = planImageRefOf(floor);
+    if (print === undefined && ref === undefined) return;
+    storeyPlans[floor.id] = { ...(print !== undefined ? { print } : {}), ...(ref !== undefined ? { ref } : {}) };
+  });
+  return {
+    hadFloorPlan: anyStoreyPlan(layout),
+    floorPlan: floorPlanFingerprint(layout.floorPlanImage) ?? undefined,
+    floorPlanRef: planImageRefOf(layout),
+    ...(Object.keys(storeyPlans).length > 0 ? { storeyPlans } : {}),
+  };
+}
+
+/** A header's storey notes as read back: only well-formed ones, by floor id. */
+function readStoreyPlans(value: unknown): Record<string, StoreyPlanNote> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const notes: Record<string, StoreyPlanNote> = {};
+  for (const [id, note] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof note !== 'object' || note === null || Array.isArray(note)) continue;
+    const { print, ref } = note as Record<string, unknown>;
+    const clean: StoreyPlanNote = {
+      ...(typeof print === 'string' ? { print } : {}),
+      ...(isPlanImageRef(ref) ? { ref } : {}),
+    };
+    if (clean.print !== undefined || clean.ref !== undefined) notes[id] = clean;
+  }
+  return Object.keys(notes).length > 0 ? notes : undefined;
 }
 
 /**
@@ -266,6 +318,7 @@ function readRawEntries(
         hadFloorPlan: candidate.hadFloorPlan === true,
         floorPlan: optionalString(candidate.floorPlan),
         floorPlanRef: isPlanImageRef(candidate.floorPlanRef) ? candidate.floorPlanRef : undefined,
+        storeyPlans: readStoreyPlans(candidate.storeyPlans),
         itemCount: optionalCount(candidate.itemCount),
         floorCount: optionalCount(candidate.floorCount),
         layout,
@@ -385,9 +438,8 @@ export function recordSnapshot(
     return false;
   }
 
-  const snapshotted: RoomLayout = { ...layout };
-  delete snapshotted.floorPlanImage;
-  delete snapshotted.floorPlanImageRef; // #936: nor its ref
+  // No storey's image nor its ref (#936): the header names them.
+  const snapshotted = withoutPlanImages(layout);
   const layoutJson = JSON.stringify(snapshotted);
   // A kept version newer than the ring's newest of this house counts as the
   // newest (#935): keeping the newest point and leaving must not record the
@@ -417,9 +469,7 @@ export function recordSnapshot(
     savedAt: newest ? Math.max(at, newest.entry.savedAt + 1) : at,
     layoutId: layout.id,
     name: layout.name,
-    hadFloorPlan: Boolean(layout.floorPlanImage || layout.floorPlanImageRef),
-    floorPlan: floorPlanFingerprint(layout.floorPlanImage) ?? undefined,
-    floorPlanRef: planImageRefOf(layout),
+    ...planHeaderOf(layout),
     itemCount: layout.floors.reduce((sum, floor) => sum + floor.items.length, 0),
     floorCount: layout.floors.length,
   };
@@ -469,6 +519,7 @@ function summarise(entry: StoredEntry, at: number): VersionSummary | null {
     hadFloorPlan: entry.hadFloorPlan === true,
     floorPlanFingerprint: entry.floorPlan ?? null,
     floorPlanRef: entry.floorPlanRef ?? null,
+    storeyPlans: entry.storeyPlans ?? {},
   };
 }
 
@@ -527,10 +578,53 @@ export function snapshotIsLayout(id: string, layout: RoomLayout, opts: VersionHi
   if (!storage) return false;
   const stored = readSlots(storage).find((slot) => slot.entry.id === id);
   if (!stored) return false;
-  const shown: RoomLayout = { ...layout };
-  delete shown.floorPlanImage;
-  delete shown.floorPlanImageRef; // #936: nor its ref
+  // No storey's image nor its ref (#936): the header names them.
+  const shown = withoutPlanImages(layout);
   return JSON.stringify(stored.entry.layout) === JSON.stringify(shown);
+}
+
+/**
+ * A restore point's house with its images put back (#296, #936). The
+ * snapshot holds none; for each storey the header names, the image comes
+ * from the house on screen when one of its storeys holds the very image the
+ * point was taken with (by fingerprint: matching on the house isn't enough,
+ * #296), or else from the image store by ref. A ref that can't be read now
+ * is kept unless the image is gone for good (and kept always when the house
+ * on screen names it too), so a save keeps naming it.
+ */
+export async function withSnapshotPlans(
+  snapshot: RoomLayout,
+  summary: Pick<VersionSummary, 'floorPlanFingerprint' | 'floorPlanRef' | 'storeyPlans'>,
+  shown: RoomLayout
+): Promise<RoomLayout> {
+  const shownImages = new Map<string, string>();
+  const shownRefs = new Set<string>();
+  for (const holder of [shown, ...shown.floors.slice(1)]) {
+    const print = floorPlanFingerprint(holder.floorPlanImage);
+    if (print !== null && holder.floorPlanImage) shownImages.set(print, holder.floorPlanImage);
+    if (holder.floorPlanImageRef !== undefined) shownRefs.add(holder.floorPlanImageRef);
+  }
+  const attach = <F extends Pick<RoomLayout, 'floorPlanImage' | 'floorPlanImageRef'>>(fields: F, print: string | null | undefined, ref: string | null | undefined): F => {
+    const image = print ? shownImages.get(print) : undefined;
+    if (image) return { ...fields, floorPlanImage: image };
+    return ref ? { ...fields, floorPlanImageRef: ref } : fields;
+  };
+  const named: RoomLayout = {
+    ...attach(snapshot, summary.floorPlanFingerprint, summary.floorPlanRef),
+    floors: snapshot.floors.map((floor, index) => {
+      const note = index === 0 ? undefined : summary.storeyPlans[floor.id];
+      return note ? attach(floor, note.print, note.ref) : floor;
+    }),
+  };
+  const resolved = await resolvePlanImage(named);
+  const keep = (ref: string | undefined): boolean => ref === undefined || shownRefs.has(ref) || planImageProblem(ref) !== 'gone';
+  const drop = <F extends Pick<RoomLayout, 'floorPlanImage' | 'floorPlanImageRef'>>(fields: F): F => {
+    if (fields.floorPlanImage || keep(fields.floorPlanImageRef)) return fields;
+    const next = { ...fields };
+    delete next.floorPlanImageRef;
+    return next;
+  };
+  return { ...drop(resolved), floors: resolved.floors.map((floor, index) => (index === 0 ? floor : drop(floor))) };
 }
 
 /**
@@ -596,9 +690,7 @@ function importRingSnapshots(candidates: readonly unknown[], opts: VersionHistor
       continue;
     }
     if (ids.has(entry.id)) continue;
-    const stored: RoomLayout = { ...layout };
-    delete stored.floorPlanImage;
-    delete stored.floorPlanImageRef; // #936: nor its ref
+    const stored = withoutPlanImages(layout);
     const layoutJson = JSON.stringify(stored);
     const held = [...local, ...keptSlots, ...incoming].some(
       (slot) => sameHouse(slot.entry, entry) && JSON.stringify(slot.entry.layout) === layoutJson
@@ -1025,9 +1117,8 @@ export function keepLayout(layout: RoomLayout, opts: KeepOptions = {}): KeepResu
   if (!storage) return { ok: false, reason: 'storage' };
   const at = (opts.now ?? Date.now)();
   const ref: HouseRef = { layoutId: layout.id, name: layout.name };
-  const shown: RoomLayout = { ...layout };
-  delete shown.floorPlanImage;
-  delete shown.floorPlanImageRef; // #936: nor its ref
+  // No storey's image nor its ref (#936): the header names them.
+  const shown = withoutPlanImages(layout);
   const json = JSON.stringify(shown);
   const kept = readKept(storage);
   if (kept.some((entry) => sameHouse(entry, ref) && JSON.stringify(entry.layout) === json)) {
@@ -1039,9 +1130,7 @@ export function keepLayout(layout: RoomLayout, opts: KeepOptions = {}): KeepResu
     savedAt: at,
     layoutId: layout.id,
     name: layout.name,
-    hadFloorPlan: Boolean(layout.floorPlanImage || layout.floorPlanImageRef),
-    floorPlan: floorPlanFingerprint(layout.floorPlanImage) ?? undefined,
-    floorPlanRef: planImageRefOf(layout),
+    ...planHeaderOf(layout),
     itemCount: layout.floors.reduce((sum, floor) => sum + floor.items.length, 0),
     floorCount: layout.floors.length,
     layout: shown,
@@ -1241,9 +1330,7 @@ export function importKeptVersions(candidates: readonly unknown[], opts: KeepOpt
       continue;
     }
     if (ids.has(entry.id)) continue;
-    const stored: RoomLayout = { ...layout };
-    delete stored.floorPlanImage;
-    delete stored.floorPlanImageRef; // #936: nor its ref
+    const stored = withoutPlanImages(layout);
     const layoutJson = JSON.stringify(stored);
     if ([...local, ...incoming].some((held) => sameHouse(held, entry) && JSON.stringify(held.layout) === layoutJson)) continue;
     const next: KeptEntry = { ...entry, savedAt: Math.min(entry.savedAt, at), keptAt: Math.min(entry.keptAt, at), layout: stored };

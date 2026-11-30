@@ -1,11 +1,12 @@
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { drawnFloorPlanImage, planIsDrawing } from '../lib/floor-plan-fit';
+import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
 import { shownGrounds } from '../lib/grounds';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { gardenGroundY, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
+import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/street';
 import { zoneFloorPatches } from '../lib/zones';
@@ -33,9 +34,10 @@ type ThreeModule = typeof import('./three-runtime');
  * otherwise paint in after the export has been written and disposed.
  */
 export async function prepareExportBuilding(THREE: ThreeModule, layout: RoomLayout): Promise<void> {
-  // An underlay (#920) never reaches the 3D floor, so the file never carries it.
-  const image = drawnFloorPlanImage(layout, 0);
-  if (image) await loadFloorPlanImage(THREE, image);
+  // An underlay (#920) never reaches the 3D floor, so the file never carries
+  // it. Every traced storey's (#936).
+  const images = new Set(layout.floors.flatMap((_, index) => drawnFloorPlanImage(layout, index) ?? []));
+  await Promise.all([...images].map((image) => loadFloorPlanImage(THREE, image)));
 }
 
 /**
@@ -102,16 +104,16 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
       floorOpenings: computeFloorOpenings(index > 0 ? layout.floors[index - 1] : undefined),
       zonePatches: zoneFloorPatches(floor, floorKeepOut(layout, index)),
       floorPlanImage: drawnFloorPlanImage(layout, index),
-      floorPlanOpacity: layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY,
-      floorPlanFitMode: layout.floorPlanFitMode ?? 'stretch',
-      floorPlanTransform: layout.floorPlanTransform,
+      floorPlanOpacity: storeyPlan(layout, index).floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY,
+      floorPlanFitMode: storeyPlan(layout, index).floorPlanFitMode ?? 'stretch',
+      floorPlanTransform: storeyPlan(layout, index).floorPlanTransform,
       // The relief is a view effect; the file gets the flat plan.
       floorPlan3DEffect: false,
       yOffset: floorY,
       wallHeight: storeyH,
       groundY: lowestGround(layout.terrain),
     });
-    const tracedGround = index === 0 && planIsDrawing(layout);
+    const tracedGround = storeyIsTraced(layout, index);
     if (entrance && index === entrance.floorIndex && !tracedGround) {
       const northHidden = floor.hiddenWalls?.includes('north') ?? false;
       for (const group of buildEntrance(THREE, {
