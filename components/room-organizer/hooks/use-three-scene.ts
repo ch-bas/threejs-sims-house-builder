@@ -8,6 +8,7 @@ import { holdForShaderWarmup } from '../lib/shader-warmup';
 import { disposeScene } from '../three/builder-utils';
 import { attachDragHandlers } from '../three/drag-handlers';
 import { createFrameBudget, type DecorativeStep, type FrameBudget } from '../three/frame-budget';
+import { releaseDetailTextures } from '../three/furniture-materials';
 import { releaseGroundTextures } from '../three/ground-surfaces';
 import { addLights, applyShadowQuality, bakeStudioEnvironment, installEnvironment, type SceneEnvironment } from '../three/lighting';
 import { releaseRoomLightTexture } from '../three/night-glow';
@@ -275,7 +276,15 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       renderer.toneMappingExposure = 0.9;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       rendererRef.current = renderer;
-      cleanup.push(() => renderer.dispose());
+      cleanup.push(() => {
+        renderer.dispose();
+        // A real unmount (the canvas is gone, as under the error screen) lets
+        // the context go now rather than at garbage collection, so remounts
+        // don't run toward the browser's context limit (#559). A hot-reload
+        // re-run of this effect keeps the canvas, and getContext would hand
+        // the next renderer this context back lost.
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      });
       // Runs after the scene is freed: placed people and walkers share the
       // cached people.glb geometry, which no disposeObject call frees (#284).
       cleanup.push(() => releasePeopleGeometry());
@@ -283,6 +292,11 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       // material that uses them and skipped by disposeObject.
       cleanup.push(() => releaseGroundTextures());
       cleanup.push(() => releaseRoomLightTexture());
+      // And the furniture's wood and fabric detail, with the renderer that
+      // uploaded it: freed only by the scene effects' unmount, a re-run of
+      // this effect alone (a hot reload) left two 512 px textures on the
+      // GPU per run (#559).
+      cleanup.push(() => releaseDetailTextures());
       // Cleanups run last-in-first-out, so this frees the whole graph (stars,
       // moon, furniture, shell, instanced outdoor meshes, sky background)
       // while the renderer still tracks their GL handles (#213).
@@ -579,7 +593,11 @@ export function currentQuality(choice: QualityChoice | undefined): QualityProfil
 function supportsWebGL(): boolean {
   try {
     const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl') ?? probe.getContext('experimental-webgl'));
+    const gl = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    // Free the probe's context at once: it would count toward the browser's
+    // context limit until collected (#559).
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }
