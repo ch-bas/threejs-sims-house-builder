@@ -1,5 +1,6 @@
 import { dormerFrame, dormerOpeningRects, julietRailSpan, type DormerFrame, type DormerOpeningRect } from '../lib/dormers';
 import { withOutsideFace } from './builder-utils';
+import { markOcclusionOverlayMaterial } from './occlusion-overlays';
 import { shutOutIndoorLamps, shutOutIndoorLampsOutside } from './outdoor-lamps';
 import type { RoofShapeInput } from '../lib/roof-shape';
 import type { DormerSpec } from '../lib/types';
@@ -134,14 +135,14 @@ function buildDormer(THREE: ThreeModule, dormer: DormerSpec, frame: DormerFrame,
 function addOpenings(THREE: ThreeModule, group: ThreeNS.Group, rects: readonly DormerOpeningRect[], frame: DormerFrame): void {
   if (rects.length === 0) return;
   const frameMat = new THREE.MeshStandardMaterial({ color: FRAME_COLOR, roughness: 0.6 });
-  const glassMat = new THREE.MeshStandardMaterial({
+  const glassMat = markOcclusionOverlayMaterial(new THREE.MeshStandardMaterial({
     color: GLASS_COLOR,
     roughness: 0.15,
     metalness: 0.1,
     transparent: true,
     opacity: 0.45,
     side: THREE.DoubleSide,
-  });
+  }));
   const z = frame.faceZ;
   const bar = (w: number, h: number, x: number, y: number, depth = FRAME_DEPTH, dz = 0) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), frameMat);

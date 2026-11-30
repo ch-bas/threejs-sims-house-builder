@@ -19,6 +19,7 @@
  * draws nothing once the blend is done.
  */
 
+import { isOcclusionOverlay, isOcclusionOverlayMaterial } from './occlusion-overlays';
 import type * as ThreeNS from 'three';
 import type { GTAOPass as GTAOPassType } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
@@ -245,7 +246,7 @@ export function withSwappedMaterials<M>(
 
 /**
  * The blend, with a mask: a pixel whose normal is black was drawn by
- * something left out of the occlusion (glass, the ghost, outlines, labels,
+ * something tagged as an overlay (glass, the ghost, outlines, labels,
  * camera cones), which then keeps its own colour instead of darkening with
  * the surface behind it. A packed unit normal is never black.
  */
@@ -255,10 +256,23 @@ const MASKED_BLEND_FRAGMENT = /* glsl */ `
   uniform sampler2D tNormal;
   varying vec2 vUv;
 
+  // The mask is one texel wider all round: the normal target is in CSS
+  // pixels, so a one-pixel outline there covers only part of the device
+  // pixels the canvas drew it on.
+  float occludedAt( vec2 uv ) {
+    vec3 normal = texture2D( tNormal, uv ).rgb;
+    return step( 0.004, normal.r + normal.g + normal.b );
+  }
+
   void main() {
     vec4 texel = texture2D( tDiffuse, vUv );
-    vec3 normal = texture2D( tNormal, vUv ).rgb;
-    float occluded = step( 0.004, normal.r + normal.g + normal.b );
+    vec2 texelSize = 1.0 / vec2( textureSize( tNormal, 0 ) );
+    float occluded = 1.0;
+    for ( int y = -1; y <= 1; y++ ) {
+      for ( int x = -1; x <= 1; x++ ) {
+        occluded = min( occluded, occludedAt( vUv + vec2( float( x ), float( y ) ) * texelSize ) );
+      }
+    }
     gl_FragColor = vec4( mix( vec3( 1. ), texel.rgb, intensity * occluded ), texel.a );
   }`;
 
@@ -339,8 +353,13 @@ function createPipeline(
   const pickOccluder = (material: ThreeNS.Material | null | undefined): ThreeNS.Material =>
     occludes(material as unknown as MaterialLike | null | undefined) ? (bySide[material!.side] ?? bySide[0]!) : skip!;
 
+  // Only what is tagged as drawn over the world (three/occlusion-overlays.ts)
+  // masks: outlines, the ghost, cones, labels and glass. The sky dome draws
+  // full-screen with no depth test and contact shadows lie over the whole
+  // floor, so "every non-occluder" masked the occlusion away entirely.
   const maskFor = (material: ThreeNS.Material | null | undefined, object: unknown): ThreeNS.Material => {
     if (!material || !material.visible || !material.colorWrite || occludes(material as unknown as MaterialLike)) return skip!;
+    if (!isOcclusionOverlayMaterial(material) && !isOcclusionOverlay(object as { parent?: unknown })) return skip!;
     const kind = object as Overlay;
     if (kind.isSprite) {
       let mask = spriteMasks.get(material);
