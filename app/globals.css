@@ -2614,17 +2614,20 @@ html[data-long-text] .pc-floor-row > button.pc-tile > span > span:last-child {
 }
 
 /* Item actions: equal columns that never grow past the row; a long label
-   gives up the tracking and the side padding first, then hyphenates. */
+   gives up the tracking and the side padding first, then hyphenates onto a
+   second line that fits the tile's English height (45px), so the sheet
+   covers no more of the scene. */
 html[data-long-text] .pc-item-actions {
   grid-template-columns: none !important;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
 }
 html[data-long-text] .pc-item-actions > .pc-tile {
-  padding-left: 1px !important;
-  padding-right: 1px !important;
+  padding: 3px 1px !important;
+  min-height: 45px;
 }
 html[data-long-text] .pc-item-actions > .pc-tile > span {
+  line-height: 1;
   letter-spacing: 0 !important;
   max-width: 100%;
   text-align: center;
