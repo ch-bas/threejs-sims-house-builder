@@ -2,13 +2,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { fill } from './core';
 import DE from './de';
 import { EN } from './en';
+import ES from './es';
 import FR from './fr';
+import ID from './id';
 import JA from './ja';
+import PT from './pt';
 import TR from './tr';
 import ZH from './zh';
 import { LANGS, type Lang, asLang, htmlLang, pickLanguage, plural, setLanguage, t } from './index';
 
-const CATALOGUES = { de: DE, tr: TR, fr: FR, zh: ZH, ja: JA } as const;
+const CATALOGUES = { de: DE, tr: TR, fr: FR, zh: ZH, ja: JA, id: ID, es: ES, pt: PT } as const;
 
 /** The `{name}` slots a string message uses. */
 function slots(message: unknown): string[] {
@@ -65,6 +68,9 @@ describe('translations (#1038)', () => {
     expect(htmlLang('de')).toBe('de');
     expect(htmlLang('fr')).toBe('fr');
     expect(htmlLang('ja')).toBe('ja');
+    expect(htmlLang('id')).toBe('id');
+    expect(htmlLang('es')).toBe('es');
+    expect(htmlLang('pt')).toBe('pt-BR');
   });
 
   it('writes Chinese without plurals and with full-width punctuation (#1049)', async () => {
@@ -89,10 +95,21 @@ describe('translations (#1038)', () => {
     expect(pickLanguage(['fr-CA', 'en'])).toBe('fr');
     expect(pickLanguage(['FR-be'])).toBe('fr');
     expect(pickLanguage(['ja-JP', 'en-US'])).toBe('ja');
-    expect(pickLanguage(['pt-BR'])).toBe('en');
+    expect(pickLanguage(['id-ID', 'en'])).toBe('id');
+    expect(pickLanguage(['id'])).toBe('id');
+    // Indonesian's old code, still sent by some Android and Java browsers.
+    expect(pickLanguage(['in-ID'])).toBe('id');
+    expect(pickLanguage(['in'])).toBe('id');
+    expect(pickLanguage(['es-ES'])).toBe('es');
+    expect(pickLanguage(['es-MX', 'en'])).toBe('es');
+    expect(pickLanguage(['es-419'])).toBe('es');
+    expect(pickLanguage(['pt-BR'])).toBe('pt');
+    expect(pickLanguage(['pt-PT'])).toBe('pt');
+    expect(pickLanguage(['nl-NL', 'en'])).toBe('en');
+    expect(pickLanguage(['constructor'])).toBe('en');
     expect(pickLanguage(undefined)).toBe('en');
     expect(asLang('xx')).toBeNull();
-    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr', 'zh', 'ja'] satisfies Lang[]);
+    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] satisfies Lang[]);
   });
 
   it('fills parameters and plurals', () => {

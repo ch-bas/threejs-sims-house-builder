@@ -1,0 +1,61 @@
+/** Spanish, loaded on demand. Same namespaces as `en/index.ts`. */
+import { aCatalogue } from './a-catalogue';
+import { aGame } from './a-game';
+import { aHeader } from './a-header';
+import { aItem } from './a-item';
+import { aTools } from './a-tools';
+import { catalogue } from './catalogue';
+import { common } from './common';
+import { editor } from './editor';
+import { exports } from './exports';
+import { format } from './format';
+import { game } from './game';
+import { keys } from './keys';
+import { notices } from './notices';
+import { panelsB } from './panels-b';
+import { panelsBBuild } from './panels-b-build';
+import { panelsBEdit } from './panels-b-edit';
+import { panelsBHouse } from './panels-b-house';
+import { panelsBView } from './panels-b-view';
+import { panelsBWalk } from './panels-b-walk';
+import { plan } from './plan';
+import { refusals } from './refusals';
+import { settings } from './settings';
+import { storage } from './storage';
+import { tail } from './tail';
+import { wallPaint } from './wall-paint';
+import { whatsNew } from './whats-new';
+import { wiring } from './wiring';
+import type { LanguageCatalogue } from '../index';
+
+const ES: LanguageCatalogue = {
+  aCatalogue,
+  aGame,
+  aHeader,
+  aItem,
+  aTools,
+  catalogue,
+  common,
+  editor,
+  exports,
+  format,
+  game,
+  keys,
+  notices,
+  panelsBBuild,
+  panelsBEdit,
+  panelsBHouse,
+  panelsBView,
+  panelsBWalk,
+  panelsB,
+  plan,
+  refusals,
+  settings,
+  storage,
+  tail,
+  wallPaint,
+  whatsNew,
+  wiring,
+};
+
+export default ES;

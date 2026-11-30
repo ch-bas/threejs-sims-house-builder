@@ -40,6 +40,10 @@ const LANGUAGE_FORMATS: Readonly<Record<Lang, LanguageFormat>> = {
   // "10月28日 14:05" and "1,234.5" whatever the browser's locale.
   zh: { locales: ['zh-CN'], wideInput: true },
   ja: { locales: ['ja-JP'], wideInput: true },
+  // "1.234,5" as German writes it; dates "28/10/2026", times "14.05".
+  id: { group: '.', locales: ['id-ID'] },
+  es: { group: '.', locales: ['es-ES'] },
+  pt: { group: '.', locales: ['pt-BR'] },
 };
 
 /** Whether the language writes a decimal comma (and groups with a point, or a space in French). */

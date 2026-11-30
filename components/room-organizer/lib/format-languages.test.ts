@@ -24,7 +24,7 @@ afterEach(async () => {
   await setLanguage('en');
 });
 
-describe.each(['de', 'tr'] as const)('in %s', (lang) => {
+describe.each(['de', 'tr', 'id', 'es', 'pt'] as const)('in %s', (lang) => {
   it('writes a decimal comma and groups with a point', async () => {
     await setLanguage(lang);
     expect(formatMetres(2, 2)).toBe('2,00 m');
@@ -176,6 +176,26 @@ describe('dates and plain numbers for the panels', () => {
     expect(formatNumber(-1234567)).toBe('-1.234.567');
     await setLanguage('tr');
     expect(formatNumber(999.125)).toBe('999,125');
+  });
+});
+
+describe('dates and numbers in Indonesian, Spanish and Portuguese', () => {
+  it('write the language’s dates and a decimal comma', async () => {
+    const at = new Date(2026, 9, 28, 14, 5, 9).getTime();
+    const now = new Date(2026, 10, 2, 9, 0).getTime();
+    expect(formatDate(at, 'id')).toBe('28/10/2026');
+    expect(formatDate(at, 'es')).toBe('28/10/2026');
+    expect(formatDate(at, 'pt')).toBe('28/10/2026');
+    // Indonesian writes the time with a point.
+    expect(formatClock(at, at, 'id')).toBe('14.05');
+    expect(formatClock(at, now, 'id')).toMatch(/^28 Okt,? 14\.05$/);
+    expect(formatClock(at, at, 'es')).toBe('14:05');
+    expect(formatClock(at, at, 'pt')).toBe('14:05');
+    for (const lang of ['id', 'es', 'pt'] as const) {
+      await setLanguage(lang);
+      expect(formatNumber(1234.5), lang).toBe('1.234,5');
+      expect(formatMoney(25_000), lang).toBe('$25.000');
+    }
   });
 });
 

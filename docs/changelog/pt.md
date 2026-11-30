@@ -1,0 +1,17 @@
+# Novidades (português)
+
+As linhas “Added” das versões do CHANGELOG.md em português do Brasil, para o cartão Novidades (#1047). Cada versão tem exatamente tantos itens quanto o changelog em inglês, na mesma ordem; links e parênteses somem no cartão, e uma linha com mais de 110 caracteres é cortada numa palavra. Versões não traduzidas aparecem em inglês.
+
+## [2.0.0] - 2026-11-29
+
+### Added
+- 80 itens novos no catálogo, 158 no total: assentos e mesas, camas e armários, cozinha, banheiro e lavanderia ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Móveis de parede: coifa, armário aéreo, toalheiro térmico, espelheira, aquecedor e aquecedor a gás ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- Portas novas: francesa, de vidro, de celeiro, embutida, camarão, de entrada com visores e portão de garagem ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- Lareira, fogão a lenha, coluna, divisória de ambientes, e nova decoração, luminárias e peças de jardim ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Os moradores sentam, dormem, comem e brincam nas peças novas: sofás de dois lugares, camas de solteiro, bancos ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- Janelas novas: redonda, de abrir, em arco, em fita e com venezianas; portas de correr pedem espaço no trilho ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- O app em inglês, alemão, turco, francês, chinês simplificado e japonês: Opções de visualização → Idioma ([#1038](https://github.com/ch-bas/threejs-sims-house-builder/issues/1038), [#1039](https://github.com/ch-bas/threejs-sims-house-builder/issues/1039), [#1040](https://github.com/ch-bas/threejs-sims-house-builder/issues/1040), [#1041](https://github.com/ch-bas/threejs-sims-house-builder/issues/1041), [#1045](https://github.com/ch-bas/threejs-sims-house-builder/issues/1045), [#1046](https://github.com/ch-bas/threejs-sims-house-builder/issues/1046), [#1048](https://github.com/ch-bas/threejs-sims-house-builder/issues/1048), [#1049](https://github.com/ch-bas/threejs-sims-house-builder/issues/1049), [#1050](https://github.com/ch-bas/threejs-sims-house-builder/issues/1050))
+- A primeira visita abre no idioma do navegador, com os formatos de número, data e dinheiro dele ([#1042](https://github.com/ch-bas/threejs-sims-house-builder/issues/1042))
+- Os atalhos se adaptam a teclados QWERTZ, turco e AZERTY, e respeitam as teclas de um método de entrada ([#1043](https://github.com/ch-bas/threejs-sims-house-builder/issues/1043))
+- Novidades e as plantas em SVG e impressas vêm no idioma exibido; arquivos DXF continuam em inglês ([#1047](https://github.com/ch-bas/threejs-sims-house-builder/issues/1047))

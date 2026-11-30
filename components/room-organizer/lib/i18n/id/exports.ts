@@ -1,0 +1,40 @@
+import type { MessageParams, Translation } from '../core';
+import type { exports as en } from '../en/exports';
+
+const items = (p: MessageParams): string => `${p.count} barang`;
+
+export const exports: Translation<typeof en> = {
+  scheduleTitle: 'Daftar barang',
+  scheduleItem: 'Barang',
+  scheduleSizeMetric: 'L × D × T (m)',
+  scheduleSizeImperial: 'L × D × T',
+  scheduleQty: 'Jml',
+  schedulePrice: 'Harga',
+  scheduleTotal: 'Total',
+  north: 'U',
+  printTitle: '{title} — Denah lantai',
+  allFloors: '{house} — Semua lantai',
+  floorOfFloors: '{floor} ({index} dari {count})',
+  itemsDrawn: items,
+  itemsDrawnOmitted: (p: MessageParams): string => `${items(p)} (${p.omitted} di luar dinding tidak digambar)`,
+  project: 'Proyek',
+  floor: 'Lantai',
+  footprint: 'Tapak',
+  scale: 'Skala',
+  date: 'Tanggal',
+  drawnBy: 'Digambar oleh',
+  blueprintTitle: '{title} — Cetak biru',
+  planImage: 'Denah lantai',
+  blueprintSubtitle: '{size} · {count} barang · {cost}',
+  statistics: 'Statistik',
+  statItems: 'Barang: {count}',
+  statFloorArea: 'Luas lantai: {area}',
+  statFootprint: 'Tapak perabot: {area}',
+  statCost: 'Biaya: {cost}',
+  byCategory: 'Menurut kategori',
+  categoryCount: '{category}: {count}',
+  byZone: 'Menurut zona',
+  zoneLine: '{zone}: {count} barang · {cost} · {area}',
+  offThePlan: 'Di luar denah (terlalu jauh untuk digambar)',
+  outsideTheWalls: '{icon} {item}: {distance} di luar dinding',
+};
