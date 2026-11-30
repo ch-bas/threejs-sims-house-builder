@@ -127,3 +127,63 @@ export function residentLine(resident: Pick<Resident, 'nameKey' | 'age'>): strin
 export function residentNames(residents: readonly Pick<Resident, 'nameKey'>[]): string {
   return listAnd(residents.map((resident) => residentName(resident.nameKey)));
 }
+
+// --- House names --------------------------------------------------------------
+
+/** The English name the quick job's house is saved under. */
+export const QUICK_JOB_HOUSE_NAME = 'Quick job';
+
+const HOUSE_FOR = 'House for ';
+const AND_FAMILY = ' & family';
+
+/**
+ * The English name a commission's house is saved under: "House for Ada &
+ * Ben", "House for Ada & family", or the quick job's. Saved names stay
+ * English; `houseNameShown` is the same name in the language shown.
+ */
+export function houseNameEnglish(residents: readonly Pick<Resident, 'nameKey'>[], quick = false): string {
+  if (quick) return QUICK_JOB_HOUSE_NAME;
+  const [first, second] = residents;
+  const a = residentNameEnglish(first?.nameKey ?? '');
+  if (residents.length === 2 && second) return `${HOUSE_FOR}${a} & ${residentNameEnglish(second.nameKey)}`;
+  return `${HOUSE_FOR}${a}${AND_FAMILY}`;
+}
+
+/** `houseNameEnglish` in the language shown, with each resident's first name in that language. */
+export function houseNameShown(residents: readonly Pick<Resident, 'nameKey'>[], quick = false): string {
+  if (quick) return t('careerQuick.houseName');
+  const [first, second] = residents;
+  const a = residentName(first?.nameKey ?? '');
+  if (residents.length === 2 && second) return t('careerClients.houseForTwo', { a, b: residentName(second.nameKey) });
+  return t('careerClients.houseForFamily', { a });
+}
+
+let englishKeys: Map<string, FirstNameKey> | null = null;
+
+/** The first-name key whose English name is `english`, or null. */
+function firstNameKeyOf(english: string): FirstNameKey | null {
+  if (!englishKeys) englishKeys = new Map(FIRST_NAME_KEYS.map((key) => [residentNameEnglish(key), key]));
+  return englishKeys.get(english) ?? null;
+}
+
+/**
+ * The residents and kind a saved English house name was generated from, or
+ * null when it isn't one `houseNameEnglish` makes (a name the player typed).
+ * Lets a name without its house (a library or restore-point list) be shown
+ * in the language shown.
+ */
+export function parseHouseName(name: string): { residents: Pick<Resident, 'nameKey'>[]; quick: boolean } | null {
+  if (name === QUICK_JOB_HOUSE_NAME) return { residents: [], quick: true };
+  if (!name.startsWith(HOUSE_FOR)) return null;
+  const rest = name.slice(HOUSE_FOR.length);
+  if (rest.endsWith(AND_FAMILY)) {
+    const key = firstNameKeyOf(rest.slice(0, -AND_FAMILY.length));
+    // "& family" is also the name of a household of one or of three and more.
+    return key === null ? null : { residents: [{ nameKey: key }], quick: false };
+  }
+  const parts = rest.split(' & ');
+  if (parts.length !== 2) return null;
+  const a = firstNameKeyOf(parts[0] ?? '');
+  const b = firstNameKeyOf(parts[1] ?? '');
+  return a === null || b === null ? null : { residents: [{ nameKey: a }, { nameKey: b }], quick: false };
+}

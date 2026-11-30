@@ -28,6 +28,7 @@ import { signalCustomSetsChanged } from './custom-sets';
 import { createChannel, notify } from './editor-notices';
 import { formatAge } from './format';
 import { t } from './i18n';
+import { houseLabel } from './i18n/names';
 import { listPlain, listSemicolon, sentences } from './message-lists';
 import { localStorageOrNull } from './persistence';
 import { MAX_REPLACE_RECOVERY_RECORDS, recoveryVault, type RecoveryVault } from './replace-recovery';
@@ -118,7 +119,7 @@ function leftOutText(plan: ReplacePlan): string | null {
   const left: string[] = [];
   const { received, customSets } = plan.skipped;
   if (received.length > 0) {
-    left.push(t('storage.skippedReceived', { count: received.length, names: listPlain(received.map((name) => t('storage.quotedName', { name }))) }));
+    left.push(t('storage.skippedReceived', { count: received.length, names: listPlain(received.map((name) => t('storage.quotedName', { name: houseLabel(name) }))) }));
   }
   if (customSets > 0) left.push(t('storage.skippedCustomSets', { count: customSets }));
   // Never in a Replace's reach (#1025, #1036): this browser keeps its own.

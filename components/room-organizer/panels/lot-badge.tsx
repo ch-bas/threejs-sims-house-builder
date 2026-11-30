@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
-import { floorLabel, houseLabel } from '../lib/i18n/names';
+import { floorLabel, shownHouseName } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import { HOUSE_MENU_ID, HouseMenu } from './house-menu';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
@@ -17,6 +17,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   // Atomic selectors: this badge re-renders only when the name, the floor count,
   // or the active floor changes — NOT when furniture moves on the canvas.
   const name = useLayoutStore((s) => s.layout.name);
+  // The brief names a commission house's clients (#1022): the same names as its card.
+  const commission = useLayoutStore((s) => s.layout.commission);
   const floorCount = useLayoutStore((s) => s.layout.floors.length);
   const activeFloor = useActiveFloor();
   const t = useT();
@@ -81,7 +83,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
               whiteSpace: 'nowrap',
             }}
           >
-            {name ? houseLabel(name) : t('panelsBEdit.untitledHome')}
+            {name ? shownHouseName(name, commission) : t('panelsBEdit.untitledHome')}
           </p>
           <p
             className="pc-hud-header"

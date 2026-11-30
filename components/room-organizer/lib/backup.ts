@@ -5,6 +5,7 @@ import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } fro
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { t } from './i18n';
+import { houseLabel } from './i18n/names';
 import {
   LIBRARY_KEY_PREFIX,
   batchLibraryChanges,
@@ -818,7 +819,7 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
 }
 
 function quoted(names: readonly string[]): string {
-  return listPlain(names.map((name) => t('storage.quotedName', { name })));
+  return listPlain(names.map((name) => t('storage.quotedName', { name: houseLabel(name) })));
 }
 
 /** What a restore did, in words, for the notice after it. Says only what happened. */

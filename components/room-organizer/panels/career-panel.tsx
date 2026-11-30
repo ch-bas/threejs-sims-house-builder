@@ -12,7 +12,7 @@ import { nextUnlocks, unlockList } from '../lib/career/unlocks';
 import { notify } from '../lib/editor-notices';
 import { formatDate, formatMoney } from '../lib/format';
 import { t as translate } from '../lib/i18n';
-import { houseLabel } from '../lib/i18n/names';
+import { houseLabel, shownHouseName } from '../lib/i18n/names';
 import { withHouseId } from '../lib/ids';
 import { librarySaveFailureMessage, listSavedLayouts, loadNamedLayout, saveNamedLayout, subscribeLibrary } from '../lib/library';
 import { resolvePlanImage } from '../lib/plan-image-ref';
@@ -108,8 +108,10 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
         refuse(translate('careerProgress.houseGone'));
         return;
       }
-      const name = names.get(slot) ?? translate('careerProgress.commissionFallback');
-      if (!(await confirmReplace(currentLayout, { title: translate('careerProgress.copyQuestion', { name: houseLabel(name) }) }))) return;
+      const listed = names.get(slot);
+      // The name as shown: a copy is named in the language it was made in.
+      const name = listed === undefined ? translate('careerProgress.commissionFallback') : shownHouseName(listed, entry.ref);
+      if (!(await confirmReplace(currentLayout, { title: translate('careerProgress.copyQuestion', { name }) }))) return;
       // Read again: another tab may have changed it while it asked.
       const again = currentSlot(entry);
       const read = again === null || isTourSession() ? null : loadNamedLayout(again);
@@ -220,7 +222,7 @@ function HistoryRow({ entry, slot, name: listedName, onView, onCopy }: HistoryRo
   const t = useT();
   const load = useCallback(() => (slot === null ? null : loadNamedLayout(slot)), [slot]);
   const name = slot === null ? null : listedName;
-  const shown = name === null ? t('careerProgress.commissionFallback') : houseLabel(name);
+  const shown = name === null ? t('careerProgress.commissionFallback') : shownHouseName(name, entry.ref);
   const kind = entry.ref.daily ? t('careerProgress.dailyTag') : entry.ref.quick ? t('careerProgress.quickTag') : null;
   return (
     <li className="flex items-start gap-2 rounded border p-2 text-xs">
