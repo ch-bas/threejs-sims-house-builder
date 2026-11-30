@@ -229,7 +229,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 confirmLabel: t('aTools.clearWallsConfirm'),
                 danger: true,
               }).then((ok) => {
-                if (ok) removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all');
+                if (ok) removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all', playCue);
               });
             }}
             variant="outline"

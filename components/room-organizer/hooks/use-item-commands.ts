@@ -32,9 +32,14 @@ function groundExists(id: string): boolean {
 /**
  * Takes down interior walls through `remove` (one dispatch, its own undo
  * step) and, when doors, windows or decor went with them (#740), says so
- * with an Undo.
+ * with an Undo and plays the one `remove` cue for what went.
  */
-export function removeWallsWithNotice(remove: () => void, history: { commitNow(): void; undo(): void }, walls: 'one' | 'all'): void {
+export function removeWallsWithNotice(
+  remove: () => void,
+  history: { commitNow(): void; undo(): void },
+  walls: 'one' | 'all',
+  playCue: (cue: SoundCue) => void
+): void {
   history.commitNow();
   const before = layoutStore.getState();
   remove();
@@ -43,7 +48,9 @@ export function removeWallsWithNotice(remove: () => void, history: { commitNow()
   const beforeItems = before.layout.floors[before.activeFloorIndex]?.items ?? [];
   const afterItems = after.layout.floors[after.activeFloorIndex]?.items ?? [];
   const message = wallsGoneMessage(removedNames(beforeItems, afterItems), walls);
-  if (message) notifyWithUndo(message, { current: () => layoutStore.getState().layout, undo: history.undo });
+  if (!message) return;
+  notifyWithUndo(message, { current: () => layoutStore.getState().layout, undo: history.undo });
+  playCue('remove');
 }
 
 export interface UseItemCommandsOptions {
@@ -465,7 +472,7 @@ export function useItemCommands({
         return;
       }
       // The selection guard drops a door that went with the wall.
-      removeWallsWithNotice(() => actions.removeInteriorWall(id), { commitNow: commitHistoryNow, undo: undoHistory }, 'one');
+      removeWallsWithNotice(() => actions.removeInteriorWall(id), { commitNow: commitHistoryNow, undo: undoHistory }, 'one', playCue);
       setSelectedWall(null);
     },
     [actions, commitHistoryNow, playCue, setSelectedWall, undoHistory]

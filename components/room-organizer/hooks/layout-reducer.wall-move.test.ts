@@ -151,7 +151,7 @@ describe('what is on a wall is told by its lining up with it (#740 review)', () 
     }
     // A move of A carries its own door, whichever wall was drawn first.
     const slid = layoutReducer(on([onA], [B, A]), { type: 'updateInteriorWalls', walls: [{ ...A, x1: 1, x2: 1 }] });
-    expect(floor(slid).items[0]?.position.x).toBeCloseTo(1, 6);
+    expect(floor(slid).items[0]?.position?.x).toBeCloseTo(1, 6);
   });
 
   it('decor flush in a T-junction goes with its wall, not kept by the wall across it', () => {

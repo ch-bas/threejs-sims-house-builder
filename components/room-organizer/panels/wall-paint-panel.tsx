@@ -165,7 +165,7 @@ export interface WallPaintPanelProps {
  * floors) — roughly 48 wall colours and 24 floor colours one click away.
  */
 export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
-  const { activeFloor: floor, actions, history } = useRoomEditor();
+  const { activeFloor: floor, actions, history, playCue } = useRoomEditor();
   const t = useT();
   const fold = useDockFold(props.fold);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -363,7 +363,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               onClick={(event) => {
                 // A keyboard click (detail 0) keeps the panel, as Apply To does.
                 onHoldOpen?.(event.detail === 0);
-                removeWallsWithNotice(() => actions.removeInteriorWall(selectedInteriorId), history, 'one');
+                removeWallsWithNotice(() => actions.removeInteriorWall(selectedInteriorId), history, 'one', playCue);
                 props.onSelectedWallChange(null);
               }}
             >
