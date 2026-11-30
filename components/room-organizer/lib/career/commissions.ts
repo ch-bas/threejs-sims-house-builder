@@ -370,7 +370,23 @@ function quickCommission(seed: number): Commission {
   return { id: 'quick', seed: normalSeed(seed), level: 1, ...base, budget, fee: feeFor(budget, 1), quick: true };
 }
 
-function feeFor(budget: number, level: number): number {
+/**
+ * The most funds a level's brief can ever be given, from the generator's own
+ * rules: the largest household (5 residents, none sharing a bed, every
+ * trait), every wish at once, the level's most storeys on a lot bigger than
+ * any it makes, times the level's slack. A stored brief may hold at most
+ * twice this (`repairBrief`).
+ */
+export function budgetCeiling(level: number): number {
+  const clean = normalLevel(level);
+  const spec = levelSpec(clean);
+  const residents: Resident[] = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, nameKey: 'ada', age: 40, traits: [...ADULT_TRAITS] }));
+  const draft = { householdKey: 'flatmates' as const, residents, lot: { kind: 'starter' as const, width: 16, depth: 12, floors: Math.max(1, spec.maxFloors) }, wishes: WISH_IDS };
+  return roundUp(cheapestBuild(draft) * slackFor(clean), 500);
+}
+
+/** The architect's fee for a brief's funds: always worked out, never read from a save. */
+export function feeFor(budget: number, level: number): number {
   return roundUp(budget * 0.1 + normalLevel(level) * 150, 50);
 }
 
@@ -532,7 +548,6 @@ const LOT_KINDS: readonly LotKind[] = ['starter', 'narrow', 'corner', 'sloped', 
 const MAX_RESIDENTS = 8;
 const MAX_WISHES = 8;
 const MAX_TRAITS = 4;
-const MAX_MONEY = 100_000_000;
 const KEY_TEXT = /^[A-Za-z][A-Za-z0-9-]{0,31}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -567,25 +582,32 @@ function repairLot(value: unknown): LotSpec | undefined {
 }
 
 /**
- * A stored brief, checked: known household and lot kinds, 1–8 residents with
- * sane ages and known traits, money in range, known wishes (unknown ones and
- * repeats dropped, at most 8). Undefined when it can't be trusted; returns
- * `value` itself when it is already clean.
+ * A stored brief, checked against the level it was offered at: known
+ * household and lot kinds, 1–8 residents with sane ages and known traits,
+ * known wishes (unknown ones and repeats dropped, at most 8), and at least
+ * the level's wish count unless it is the quick job. The funds may be at
+ * most twice the most the level can generate (`budgetCeiling`); the fee is
+ * always worked out from them (`feeFor`), never trusted from the save.
+ * Undefined when it can't be trusted (the caller generates the brief
+ * again); returns `value` itself when it is already clean.
  */
-export function repairBrief(value: unknown): CommissionBrief | undefined {
+export function repairBrief(value: unknown, level: number, quick = false): CommissionBrief | undefined {
   if (!isRecord(value)) return undefined;
+  const feeLevel = quick ? 1 : normalLevel(level);
   const { householdKey, residents, lot, budget, fee, wishes } = value;
   if (typeof householdKey !== 'string' || !isHouseholdKey(householdKey)) return undefined;
   if (!Array.isArray(residents) || residents.length < 1 || residents.length > MAX_RESIDENTS) return undefined;
-  if (!wholeIn(budget, 100, MAX_MONEY) || !wholeIn(fee, 0, MAX_MONEY) || !Array.isArray(wishes) || wishes.length > MAX_WISHES * 2) return undefined;
+  if (!wholeIn(budget, 100, 2 * budgetCeiling(feeLevel)) || !Array.isArray(wishes) || wishes.length > MAX_WISHES * 2) return undefined;
   const people = residents.map(repairResident);
   if (people.some((person) => person === undefined)) return undefined;
   const cleanLot = repairLot(lot);
   if (!cleanLot) return undefined;
   const known = [...new Set(wishes.filter((wish): wish is WishId => typeof wish === 'string' && (WISH_IDS as readonly string[]).includes(wish)))].slice(0, MAX_WISHES);
-  const clean = onlyKeys(value, BRIEF_KEYS) && cleanLot === lot && people.every((person, i) => person === residents[i]) && known.length === wishes.length;
+  if (!quick && known.length < Math.min(5, levelSpec(feeLevel).wishes)) return undefined;
+  const cleanFee = feeFor(budget, feeLevel);
+  const clean = onlyKeys(value, BRIEF_KEYS) && cleanLot === lot && people.every((person, i) => person === residents[i]) && known.length === wishes.length && fee === cleanFee;
   if (clean) return value as unknown as CommissionBrief;
-  return { householdKey, residents: people as Resident[], lot: cleanLot, budget, fee, wishes: known };
+  return { householdKey, residents: people as Resident[], lot: cleanLot, budget, fee: cleanFee, wishes: known };
 }
 
 /**
@@ -609,7 +631,7 @@ export function repairCommission(value: unknown): CommissionRef | undefined {
   const cleanId = commissionId(seed, cleanLevel, options);
   if (id !== cleanId && id !== commissionId(seed, level, options) && id !== `c-${seed}-${level}`) return undefined;
   const start = typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt >= 0 ? startedAt : 0;
-  const cleanBrief = brief === undefined ? undefined : repairBrief(brief);
+  const cleanBrief = brief === undefined ? undefined : repairBrief(brief, cleanLevel, quick === true);
   const clean = id === cleanId && level === cleanLevel && start === startedAt && cleanBrief !== undefined && cleanBrief === brief && onlyKeys(value, REF_KEYS);
   if (clean) return value as unknown as CommissionRef;
   const base = { id: cleanId, seed, level: cleanLevel, ...options, startedAt: start };

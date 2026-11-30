@@ -7,12 +7,14 @@ import { parseStoredLayout } from '../schema';
 import { decodeShareUrl, encodeShareUrl } from '../share';
 import {
   BASIC_TYPES,
+  budgetCeiling,
   commissionBrief,
   commissionFromRef,
   commissionLayout,
   commissionRef,
   commissionTermsBroken,
   dailySeed,
+  feeFor,
   generateCommission,
   houseCommission,
   isUntouchedCommissionLot,
@@ -258,10 +260,10 @@ describe('a stored brief (#1022)', () => {
     const c = generateCommission(77, 2);
     const ref = commissionRef(c, 5);
     const brief = commissionBrief(c);
-    expect(repairBrief(brief)).toBe(brief);
-    const unknownWish = repairBrief({ ...brief, wishes: [...brief.wishes, 'flyingCar', brief.wishes[0]] });
+    expect(repairBrief(brief, 2)).toBe(brief);
+    const unknownWish = repairBrief({ ...brief, wishes: [...brief.wishes, 'flyingCar', brief.wishes[0]] }, 2);
     expect(unknownWish?.wishes).toEqual(brief.wishes);
-    const unknownTrait = repairBrief({ ...brief, residents: [{ ...brief.residents[0]!, traits: ['cook', 'juggler'] }, ...brief.residents.slice(1)] });
+    const unknownTrait = repairBrief({ ...brief, residents: [{ ...brief.residents[0]!, traits: ['cook', 'juggler'] }, ...brief.residents.slice(1)] }, 2);
     expect(unknownTrait?.residents[0]?.traits).toEqual(['cook']);
     for (const bad of [
       { ...brief, householdKey: 'castle' },
@@ -274,13 +276,67 @@ describe('a stored brief (#1022)', () => {
       { ...brief, lot: { ...brief.lot, floors: 40 } },
       { ...brief, budget: -5 },
       { ...brief, budget: 1e12 },
-      { ...brief, fee: 0.5 },
+      { ...brief, budget: 2 * budgetCeiling(2) + 500 },
+      { ...brief, wishes: brief.wishes.slice(0, 1) },
       { ...brief, wishes: Array.from({ length: 50 }, () => 'gardenSeat') },
       'brief',
     ]) {
-      expect(repairBrief(bad), JSON.stringify(bad).slice(0, 80)).toBeUndefined();
+      expect(repairBrief(bad, 2), JSON.stringify(bad).slice(0, 80)).toBeUndefined();
       expect(repairCommission({ ...ref, brief: bad })?.brief).toEqual(brief);
     }
+  });
+});
+
+describe('the money in a stored brief (#1022)', () => {
+  it('never pays a fee the save names: it is worked out from the funds', () => {
+    const c = generateCommission(3, 1);
+    const crafted = { ...commissionRef(c, 1), brief: { ...commissionBrief(c), fee: 100_000_000 } };
+    expect(repairCommission(JSON.parse(JSON.stringify(crafted)))?.brief?.fee).toBe(c.fee);
+    const quick = generateCommission(0, 1, { quick: true });
+    const craftedQuick = { ...commissionRef(quick, 1), brief: { ...commissionBrief(quick), fee: 9_999_999 } };
+    expect(repairCommission(craftedQuick)?.brief?.fee).toBe(quick.fee);
+    // Funds changed within the cap: the fee follows them.
+    const richer = repairCommission({ ...commissionRef(c, 1), brief: { ...commissionBrief(c), budget: c.budget + 1000 } });
+    expect(richer?.brief).toMatchObject({ budget: c.budget + 1000, fee: feeFor(c.budget + 1000, 1) });
+  });
+
+  it('caps the funds at twice what the level can generate, worked out from the rules', () => {
+    for (const level of LEVELS) {
+      const ceiling = budgetCeiling(level);
+      for (const seed of SEEDS) expect(generateCommission(seed, level).budget).toBeLessThanOrEqual(ceiling);
+      if (level > 1) expect(ceiling).toBeGreaterThanOrEqual(budgetCeiling(level - 1) / 1.6);
+    }
+    expect(generateCommission(0, 1, { quick: true }).budget).toBeLessThanOrEqual(budgetCeiling(1));
+    // The crafted 1e8 with no wishes: generated again, not kept.
+    const c = generateCommission(3, 1);
+    const crafted = { ...commissionRef(c, 1), brief: { ...commissionBrief(c), fee: 100_000_000, budget: 100_000_000, wishes: [] } };
+    expect(repairCommission(JSON.parse(JSON.stringify(crafted)))?.brief).toEqual(commissionBrief(c));
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify({ ...commissionLayout(c, 1), commission: crafted })));
+    expect(loaded?.commission?.brief).toEqual(commissionBrief(c));
+  });
+
+  it("asks for at least the level's wishes, except on the quick job", () => {
+    const c = generateCommission(31, 4);
+    const few = { ...commissionRef(c, 1), brief: { ...commissionBrief(c), wishes: c.wishes.slice(0, 2) } };
+    expect(repairCommission(few)?.brief?.wishes).toEqual(c.wishes);
+    const quick = generateCommission(0, 1, { quick: true });
+    const oneWish = { ...commissionRef(quick, 1), brief: { ...commissionBrief(quick), wishes: ['gardenSeat'] } };
+    expect(repairCommission(oneWish)?.brief?.wishes).toEqual(['gardenSeat']);
+  });
+
+  it('gives a ref with no brief the same brief on every load, and keeps it once saved', () => {
+    const legacy = { id: 'c-77-2', seed: 77, level: 2, startedAt: 5 };
+    const first = repairCommission(JSON.parse(JSON.stringify(legacy)))!;
+    const second = repairCommission(JSON.parse(JSON.stringify(legacy)))!;
+    expect(second.brief).toEqual(first.brief);
+    // Saved and loaded again, it reads back exactly as it is.
+    const saved = JSON.parse(JSON.stringify(first)) as unknown;
+    expect(repairCommission(saved)).toBe(saved);
+    const house = { ...commissionLayout(generateCommission(77, 2), 5), commission: legacy };
+    const a = parseStoredLayout(JSON.parse(JSON.stringify(house)));
+    const b = parseStoredLayout(JSON.parse(JSON.stringify(house)));
+    expect(a?.commission).toEqual(b?.commission);
+    expect(parseStoredLayout(JSON.parse(JSON.stringify(a)))?.commission).toEqual(a?.commission);
   });
 });
 
