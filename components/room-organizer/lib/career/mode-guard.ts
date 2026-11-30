@@ -7,6 +7,7 @@
  * this module.
  */
 import type { AppMode } from './types';
+import type { RoomLayout } from '../types';
 
 /** The mode the main save's house belongs to: 'home' or 'game'. Absent: never switched (the stored mode's). */
 export const MAIN_MODE_KEY = 'standalone-room-organizer-layout-mode';
@@ -60,8 +61,39 @@ export function flushPendingSave(): SaveFlushOutcome {
   return flusher ? flusher() : 'saved';
 }
 
+/** The stored mode choice's `mode` alone (the full record is app-mode.ts's), or null. */
+export function readStoredModeChoice(storage?: Pick<Storage, 'getItem'> | null): AppMode | null {
+  try {
+    const target = storage ?? (typeof window === 'undefined' ? null : window.localStorage);
+    const raw = target?.getItem('standalone-room-organizer-app-mode') ?? null;
+    if (raw === null) return null;
+    const value: unknown = JSON.parse(raw);
+    const mode = typeof value === 'object' && value !== null ? (value as { mode?: unknown }).mode : null;
+    return mode === 'home' || mode === 'game' ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
+let settledSetter: ((layout: RoomLayout) => void) | null = null;
+
+/**
+ * The persistence registers how to mark a layout as the one the editor
+ * survived: a crash flush writes only that one (#568). A switch marks the
+ * incoming house at once, so a crash before it draws can never flush the
+ * outgoing house under the new stamp.
+ */
+export function registerSettledSetter(setter: ((layout: RoomLayout) => void) | null): void {
+  settledSetter = setter;
+}
+
+export function noteSwitchedHouse(layout: RoomLayout): void {
+  settledSetter?.(layout);
+}
+
 /** Tests only. */
 export function resetModeGuardForTests(): void {
   shown = null;
   flusher = null;
+  settledSetter = null;
 }

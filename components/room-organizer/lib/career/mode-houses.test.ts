@@ -7,11 +7,13 @@ import { APP_MODE_KEY, getAppMode, resetAppModeForTests } from './app-mode';
 import { getShownMode, MAIN_MODE_KEY, resetModeGuardForTests, setShownMode } from './mode-guard';
 import {
   commitModeSwitch,
+  dropSwitchedCopy,
   hasParkedHouse,
   parkedHouseKey,
   parkHouse,
   readParkedHouse,
   reconcileModeSave,
+  resetModeHousesForTests,
   settleParkedHouse,
   storedModeHouses,
 } from './mode-houses';
@@ -52,6 +54,7 @@ describe('each mode keeps its own house (#1036)', () => {
     window.localStorage.clear();
     resetAppModeForTests();
     resetModeGuardForTests();
+    resetModeHousesForTests();
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -69,10 +72,17 @@ describe('each mode keeps its own house (#1036)', () => {
     expect(commitModeSwitch('home', 'game', home, game)).toEqual({ ok: true });
     expect(nameOf(MAIN)).toBe('GAME-HOUSE');
     expect(nameOf(parkedHouseKey('home'))).toBe('HOME-HOUSE');
-    expect(hasParkedHouse('game')).toBe(false);
     expect(window.localStorage.getItem(MAIN_MODE_KEY)).toBe('game');
     expect(getAppMode()).toBe('game');
     expect(getShownMode()).toBe('game');
+    // The incoming copy stays until this tab's first save after the switch is read back.
+    expect(hasParkedHouse('game')).toBe(true);
+    expect(settleParkedHouse('game')).toBe(false);
+    expect(dropSwitchedCopy('{"something":"else"}')).toBe(false);
+    expect(hasParkedHouse('game')).toBe(true);
+    const saved = saveLayout({ ...game, name: 'GAME-EDITED' });
+    expect(saved.ok && dropSwitchedCopy(saved.json)).toBe(true);
+    expect(hasParkedHouse('game')).toBe(false);
   });
 
   it('storage full for the incoming save: rolled back, mode and both houses as they were', () => {

@@ -117,6 +117,8 @@ export function commitModeSwitch(
 
   const mainRaw = readRaw(HOUSE_KEY, store);
   const stampRaw = readRaw(MAIN_MODE_KEY, store);
+  // Leaving the mode whose copy was kept: parking overwrites that copy anyway.
+  if (copyKeptUntilSaved === from) copyKeptUntilSaved = null;
   const parkedFromRaw = readRaw(parkedHouseKey(from), store);
   const parkedToRaw = readRaw(parkedHouseKey(to), store);
 
@@ -162,9 +164,33 @@ export function commitModeSwitch(
     return { ok: false, reason: 'quota' };
   }
   refreshAppMode();
-  // 5. The incoming house's parked copy, now that the save is that house.
-  if (parkedToRaw !== null && readRaw(HOUSE_KEY, store) === saved.json) restore(store, parkedHouseKey(to), null);
+  // 5. The incoming house's parked copy stays until this tab's first save
+  // after the switch has landed (`dropSwitchedCopy`): a belt beside the save.
+  copyKeptUntilSaved = parkedToRaw !== null ? to : null;
   return { ok: true };
+}
+
+/** The mode whose parked copy waits for the first save after a switch, if any. */
+let copyKeptUntilSaved: AppMode | null = null;
+
+/**
+ * After a save of this tab landed (`savedJson`, what it wrote): the switched-to
+ * mode's parked copy goes once the save is read back as exactly that, under
+ * that mode's stamp. Returns whether it was dropped.
+ */
+export function dropSwitchedCopy(savedJson: string, storage?: RawStore): boolean {
+  const mode = copyKeptUntilSaved;
+  const store = target(storage);
+  if (mode === null || !store) return false;
+  if (readRaw(HOUSE_KEY, store) !== savedJson || readModeStamp(store) !== mode) return false;
+  if (!restore(store, parkedHouseKey(mode), null)) return false;
+  copyKeptUntilSaved = null;
+  return true;
+}
+
+/** Tests only. */
+export function resetModeHousesForTests(): void {
+  copyKeptUntilSaved = null;
 }
 
 /**
@@ -251,6 +277,8 @@ export function reconcileModeSave(storage?: RawStore): AppMode {
 export function settleParkedHouse(shown: AppMode, storage?: RawStore): boolean {
   const store = target(storage);
   if (!store) return false;
+  // Kept on purpose until the first save after a switch.
+  if (copyKeptUntilSaved === shown) return false;
   if (readModeStamp(store) !== null && readModeStamp(store) !== shown) return false;
   const parked = readParkedHouse(shown, store);
   if (parked === null) return false;

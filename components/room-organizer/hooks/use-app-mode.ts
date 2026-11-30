@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useRoomEditor, useSelection } from '../contexts';
 import { getAppMode, getShowAllTools, subscribeAppMode } from '../lib/career/app-mode';
-import { flushPendingSave, getShownMode, readModeStamp } from '../lib/career/mode-guard';
+import { flushPendingSave, getShownMode, noteSwitchedHouse, readModeStamp } from '../lib/career/mode-guard';
 import { commitModeSwitch, hasParkedHouse, parkedHouseKey, readParkedHouse, settleParkedHouse, type SwitchRefusal } from '../lib/career/mode-houses';
 import { categoryShown, catalogItemShown, toolShown, type ModeTool } from '../lib/career/mode-tools';
 import { notify, notifyRefused } from '../lib/editor-notices';
@@ -159,6 +159,8 @@ export function useSwitchAppMode(): (next: AppMode) => Promise<boolean> {
     snapshotBeforeReplace(outgoing);
     history.commitNow();
     actions.applyLayout(opening);
+    // The house a crash flush may write is the incoming one from here on.
+    noteSwitchedHouse(layoutStore.getState().layout);
     markLayoutLoaded();
     // A mode is a history boundary: undo must not bring the other mode's house back.
     history.clear(layoutStore.getState().layout);

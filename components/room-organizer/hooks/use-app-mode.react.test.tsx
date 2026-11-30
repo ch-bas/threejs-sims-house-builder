@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAppMode, resetAppModeForTests, setAppMode } from '../lib/career/app-mode';
 import { MAIN_MODE_KEY, registerSaveFlush, resetModeGuardForTests, setShownMode } from '../lib/career/mode-guard';
-import { hasParkedHouse, parkedHouseKey, readParkedHouse } from '../lib/career/mode-houses';
+import { hasParkedHouse, parkedHouseKey, readParkedHouse, resetModeHousesForTests } from '../lib/career/mode-houses';
 import { ROOM_TEMPLATES } from '../lib/constants';
 import { isUntouched } from '../lib/restore-point';
 import { useSwitchAppMode } from './use-app-mode';
@@ -30,6 +30,7 @@ describe('switching Game ⇄ Home builder keeps both houses (#1036)', () => {
     window.localStorage.clear();
     resetAppModeForTests();
     resetModeGuardForTests();
+    resetModeHousesForTests();
     commitNow.mockClear();
     clear.mockClear();
     playCue.mockClear();
@@ -65,7 +66,6 @@ describe('switching Game ⇄ Home builder keeps both houses (#1036)', () => {
     expect(layoutStore.getState().layout.name).toBe('HOME-HOUSE');
     expect(savedName(MAIN)).toBe('HOME-HOUSE');
     expect(readParkedHouse('game')?.name).toBe('Client job');
-    expect(hasParkedHouse('home')).toBe(false);
   });
 
   it('saves a pending edit before parking, and refuses when it can’t', async () => {

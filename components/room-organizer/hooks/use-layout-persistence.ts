@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { registerSaveFlush } from '../lib/career/mode-guard';
-import { reconcileModeSave } from '../lib/career/mode-houses';
+import { registerSaveFlush, registerSettledSetter } from '../lib/career/mode-guard';
+import { dropSwitchedCopy, reconcileModeSave } from '../lib/career/mode-houses';
 import { AUTOSAVE_DEBOUNCE_MS, STORAGE_KEY } from '../lib/constants';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
 import { ENGLISH, t } from '../lib/i18n';
@@ -535,6 +535,8 @@ export function useLayoutPersistence({
       const result = saveLayout(layout);
       if (result.ok) {
         lastSavedJsonRef.current = result.json;
+        // A mode switch's incoming copy goes once this save is read back (#1036).
+        dropSwitchedCopy(result.json);
         // Only mark the edit persisted on a real success — otherwise the HUD
         // would show "Saved" for a layout that never reached localStorage.
         pendingRef.current = false;
@@ -663,8 +665,12 @@ export function useLayoutPersistence({
       if (!pendingRef.current || isTourSession()) return 'saved';
       return failed === 'newer' ? 'newer' : 'failed';
     };
-    // A mode switch (#1036) saves a pending edit before it parks the house.
+    // A mode switch (#1036) saves a pending edit before it parks the house,
+    // and marks the incoming house as the one a crash flush may write.
     registerSaveFlush(() => flushNowRef.current());
+    registerSettledSetter((switched) => {
+      settledRef.current = switched;
+    });
     // A crash has already removed these listeners: pagehide is never a crash.
     const onPageHide = () => {
       flush(layoutRef.current, true);
@@ -679,6 +685,7 @@ export function useLayoutPersistence({
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       registerSaveFlush(null);
+      registerSettledSetter(null);
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       // A crash before any layout settled saves nothing: the stored house
