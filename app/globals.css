@@ -2668,8 +2668,9 @@ html[data-long-text] .pc-walk-hint {
 }
 
 /* Wall pattern tiles: a two-word or long finish name takes two lines
-   (PAPIER / PEINT, CARRE-LAGE) inside the tile. */
-html[data-long-text] .pc-paint-patterns .pc-tile > span {
+   (PAPIER / PEINT, CARRE-LAGE, サイディング) inside the tile. */
+html[data-long-text] .pc-paint-patterns .pc-tile > span,
+html:lang(ja) .pc-paint-patterns .pc-tile > span {
   white-space: normal !important;
   max-width: 100%;
   text-align: center;
