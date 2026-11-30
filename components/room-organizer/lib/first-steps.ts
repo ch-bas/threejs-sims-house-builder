@@ -143,9 +143,21 @@ export const FIRST_STEPS_STORAGE_KEY = 'standalone-room-organizer-first-steps';
 export interface FirstStepsRecord {
   card: FirstStepsCardState;
   done: ReadonlySet<FirstStepId>;
+  /** The career steps done (#1029); absent reads as none. */
+  career?: ReadonlySet<CareerStepId>;
 }
 
 const STEP_IDS: readonly FirstStepId[] = ['room', 'door', 'furnish', 'walk', 'share'];
+
+/**
+ * The architect career's first steps (#1029), learnt by the quick job's
+ * hint chain: start a job, add something for the client, hand it over,
+ * see the rating. Kept in the same record as the build steps, never on the
+ * Getting started card.
+ */
+export type CareerStepId = 'quickJob' | 'furnishJob' | 'handOver' | 'rated';
+
+export const CAREER_STEP_IDS: readonly CareerStepId[] = ['quickJob', 'furnishJob', 'handOver', 'rated'];
 
 /**
  * The stored card; null when it was never offered: a player from before
@@ -166,11 +178,18 @@ export function loadFirstSteps(storage?: Storage): FirstStepsRecord | null {
   const record = value as Record<string, unknown>;
   const card = record.card;
   if (card !== 'offered' && card !== 'dismissed') return null;
-  return { card, done: new Set(STEP_IDS.filter((id) => Object.hasOwn(record, id) && record[id] === true)) };
+  const career = new Set(CAREER_STEP_IDS.filter((id) => Object.hasOwn(record, id) && record[id] === true));
+  return {
+    card,
+    done: new Set(STEP_IDS.filter((id) => Object.hasOwn(record, id) && record[id] === true)),
+    ...(career.size > 0 ? { career } : {}),
+  };
 }
 
 export function saveFirstSteps(record: FirstStepsRecord, storage?: Storage): void {
   const stored: Record<string, unknown> = { card: record.card };
   for (const id of STEP_IDS) stored[id] = record.done.has(id);
+  // Only the career steps done: a record from before them stays as it was.
+  for (const id of CAREER_STEP_IDS) if (record.career?.has(id)) stored[id] = true;
   safeSetItem(FIRST_STEPS_STORAGE_KEY, JSON.stringify(stored), storage);
 }
