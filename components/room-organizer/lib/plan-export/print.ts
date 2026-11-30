@@ -14,7 +14,7 @@
 import { CURRENCY_SYMBOL } from '../constants';
 import { formatAmount, formatDate, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { escapeHtml } from '../html-escape';
-import { getLanguage, t } from '../i18n';
+import { getLanguage, htmlLang as languageTag, t } from '../i18n';
 import { floorLabel, houseLabel } from '../i18n/names';
 import { itemSchedule, scheduleSizeHeading, scheduleSizeText, shownSchedule, type ScheduleRow } from './plan-geometry';
 import { openPrintPopup, printWhenLoaded } from './print-popup';
@@ -152,7 +152,7 @@ interface PrintHtmlInput {
  */
 function htmlLang(): string {
   const lang = getLanguage();
-  return lang === 'en' ? '' : ` lang="${lang}"`;
+  return lang === 'en' ? '' : ` lang="${languageTag(lang)}"`;
 }
 
 function renderPrintHtml(input: PrintHtmlInput): string {

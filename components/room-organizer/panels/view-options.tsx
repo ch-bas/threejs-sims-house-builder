@@ -269,8 +269,8 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
   imperial: { short: 'ft', name: 'settings.unitImperial', title: 'settings.unitImperialTitle' },
 };
 
-/** "EN", "DE", "TR", "FR", "中文", "JA": the picker's short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA' };
+/** "EN", "DE", "TR", "FR", "中文", "JA", "ID", "ES", "PT": the picker's short names; each says its full name in its own language. */
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA', id: 'ID', es: 'ES', pt: 'PT' };
 
 /**
  * The language (#1038), remembered on this browser, never in the house; a

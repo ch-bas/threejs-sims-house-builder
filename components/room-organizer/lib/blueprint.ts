@@ -7,7 +7,7 @@ import { formatAmount, formatArea, formatMetres, formatSize, getDisplayUnit, loc
 import { footprintArea, hasCollisions, itemCountByCategory } from './geometry';
 import { escapeHtml } from './html-escape';
 import { COARSE_POINTER_QUERY } from './hud-layout';
-import { getLanguage, t } from './i18n';
+import { getLanguage, htmlLang as languageTag, t } from './i18n';
 import { categoryLabel, floorLabel, houseLabel, itemLabel } from './i18n/names';
 import { onLotRun } from './item-run';
 import { planContentBounds, type PlanBounds } from './plan-export/plan-geometry';
@@ -314,7 +314,7 @@ interface BlueprintHtmlInput {
 /** The document's language outside English (#1047); an English sheet stays as it was. */
 function htmlLang(): string {
   const lang = getLanguage();
-  return lang === 'en' ? '' : ` lang="${lang}"`;
+  return lang === 'en' ? '' : ` lang="${languageTag(lang)}"`;
 }
 
 function renderBlueprintHtml({ title, subtitle, imageUrl, imageSize, legendHtml, zonesHtml, omittedHtml, stats }: BlueprintHtmlInput): string {

@@ -1,6 +1,7 @@
 /**
  * Translation core (#1038). English ships with the app; German, Turkish and
- * French (#1048), Chinese (#1049) and Japanese (#1050) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
+ * French (#1048), Chinese (#1049), Japanese (#1050), Indonesian, Spanish and
+ * Portuguese (Brazil) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
  * `de/<ns>.ts` and `tr/<ns>.ts` beside each that must carry the same keys
  * (the type `Translation` and the missing-key test hold them to it).
  *
@@ -14,8 +15,8 @@
  * components re-render on a change through `hooks/use-t.ts`.
  */
 
-export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh' | 'ja';
-export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh', 'ja'];
+export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh' | 'ja' | 'id' | 'es' | 'pt';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'];
 /** The language's own name, for the picker. */
 export const LANG_NAMES: Readonly<Record<Lang, string>> = {
   en: 'English',
@@ -24,15 +25,18 @@ export const LANG_NAMES: Readonly<Record<Lang, string>> = {
   fr: 'Français',
   zh: '中文',
   ja: '日本語',
+  id: 'Bahasa Indonesia',
+  es: 'Español',
+  pt: 'Português',
 };
 
 /**
  * The `lang` attribute for a language. Chinese is Simplified (#1049): `zh-Hans`
  * makes the browser pick Simplified Chinese glyph forms and fonts for the
- * Han characters it shares with Japanese and Traditional Chinese. The others
- * are their own code.
+ * Han characters it shares with Japanese and Traditional Chinese. Portuguese
+ * is Brazilian, `pt-BR`. The others are their own code.
  */
-export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans', ja: 'ja' };
+export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans', ja: 'ja', id: 'id', es: 'es', pt: 'pt-BR' };
 
 export function htmlLang(lang: Lang): string {
   return LANG_TAGS[lang];
@@ -67,13 +71,23 @@ export function asLang(value: unknown): Lang | null {
 }
 
 /**
+ * Old language codes some browsers still send, as the code the app uses:
+ * Indonesian's `in` (ISO 639 until 1989, still Java's and old Android's).
+ * Mirrored in lib/language-boot's script.
+ */
+export const LEGACY_LANG_CODES: Readonly<Record<string, Lang>> = { in: 'id' };
+
+/**
  * The best supported language for a list of browser language tags ("de-AT" →
  * de). Every Chinese tag (zh-CN, zh-Hans, zh-TW, zh-HK) opens in Simplified
- * Chinese, the one Chinese the app has.
+ * Chinese, the one Chinese the app has; `id-ID` and the legacy `in` open in
+ * Indonesian, every Spanish tag in Spanish and every Portuguese tag (pt-PT
+ * too) in Brazilian Portuguese.
  */
 export function pickLanguage(tags: readonly string[] | undefined): Lang {
   for (const tag of tags ?? []) {
-    const lang = asLang(tag.toLowerCase().split('-')[0]);
+    const code = tag.toLowerCase().split('-')[0] ?? '';
+    const lang = asLang(Object.hasOwn(LEGACY_LANG_CODES, code) ? LEGACY_LANG_CODES[code] : code);
     if (lang) return lang;
   }
   return 'en';
@@ -85,6 +99,9 @@ const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Cat
   fr: () => import('./fr'),
   zh: () => import('./zh'),
   ja: () => import('./ja'),
+  id: () => import('./id'),
+  es: () => import('./es'),
+  pt: () => import('./pt'),
 };
 
 /**
