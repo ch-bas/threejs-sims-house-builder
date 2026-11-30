@@ -5,6 +5,8 @@ type ThreeModule = typeof import('./three-runtime');
 
 /** The line of three's lighting chunk that fills in one point light's contribution. */
 const POINT_LIGHT_LINE = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+/** The line that adds the hemisphere's sky fill. */
+const HEMI_LIGHT_LINE = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
 
 /**
  * Per pool slot: 1 when the lamp stands outdoors, 0 when a wall stands between
@@ -30,18 +32,41 @@ export function applyOutdoorLampMask(plan: LampPoolPlan): void {
   });
 }
 
+/**
+ * The hemisphere's plain sky fill, linear and scaled by its intensity (#953).
+ * Indoors at night the hemisphere leans over to a lit room's warm bounce
+ * (`applyIndoorFill`); outdoor surfaces keep this instead, or the lawn seen
+ * through a window shone like dusk. Shared by every outdoor material, so the
+ * lean only writes it.
+ */
+const outdoorHemiSky = { value: [0, 0, 0] };
+const outdoorHemiGround = { value: [0, 0, 0] };
+
+/** What the sky alone gives outdoors: the hemisphere's colours times its intensity, in linear. */
+export function setOutdoorSkyFill(sky: Readonly<{ r: number; g: number; b: number }>, ground: Readonly<{ r: number; g: number; b: number }>): void {
+  outdoorHemiSky.value = [sky.r, sky.g, sky.b];
+  outdoorHemiGround.value = [ground.r, ground.g, ground.b];
+}
+
 /** For a compile with the pool shown ahead of time (`prewarmLampPool`). */
 export function setOutdoorLampMaskLive(live: boolean): void {
   maskLive = live;
 }
 
 /**
- * three's light chunk with each point light scaled by its slot of the mask:
+ * three's light chunk with each point light scaled by its slot of the mask,
+ * and the hemisphere's fill taken from the plain sky (`setOutdoorSkyFill`):
  * everywhere, or (`perFace`) on the outside face only.
  */
 export function maskedLightsChunk(chunk: string, perFace = false): string {
   const scale = perFace ? 'mix( 1.0, lampReachesOutdoors[ i ], vOutsideFace )' : 'lampReachesOutdoors[ i ]';
-  return chunk.replace(POINT_LIGHT_LINE, `${POINT_LIGHT_LINE}\n\t\tdirectLight.color *= ${scale};`);
+  const sky = 'mix( outdoorHemiGround, outdoorHemiSky, 0.5 * dot( geometryNormal, hemisphereLights[ i ].direction ) + 0.5 )';
+  const hemi = perFace
+    ? `irradiance += mix( getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ), ${sky}, vOutsideFace );`
+    : `irradiance += ${sky};`;
+  return chunk
+    .replace(POINT_LIGHT_LINE, `${POINT_LIGHT_LINE}\n\t\tdirectLight.color *= ${scale};`)
+    .replace(HEMI_LIGHT_LINE, hemi);
 }
 
 /**
@@ -82,10 +107,16 @@ function maskLamps(THREE: ThreeModule, material: ThreeNS.Material, perFace: bool
   const previousKey = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
-    if (!maskLive) return;
+    // Before the day's early return: three keeps the uniforms of a material's
+    // first compile of a program, so a pane compiled by day and lit by night
+    // (or the reverse) would otherwise lose them and keep a stale sky (#953).
+    // Uniforms the shader doesn't declare cost nothing and change no key.
     shader.uniforms.lampReachesOutdoors = lampReachesOutdoors;
+    shader.uniforms.outdoorHemiSky = outdoorHemiSky;
+    shader.uniforms.outdoorHemiGround = outdoorHemiGround;
+    if (!maskLive) return;
     const lights = maskedLightsChunk(THREE.ShaderChunk.lights_fragment_begin, perFace);
-    shader.fragmentShader = `uniform float lampReachesOutdoors[ ${LAMP_POOL_SIZE} ];\n${perFace ? 'varying float vOutsideFace;\n' : ''}${shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform float lampReachesOutdoors[ ${LAMP_POOL_SIZE} ];\nuniform vec3 outdoorHemiSky;\nuniform vec3 outdoorHemiGround;\n${perFace ? 'varying float vOutsideFace;\n' : ''}${shader.fragmentShader.replace(
       '#include <lights_fragment_begin>',
       lights
     )}`;
