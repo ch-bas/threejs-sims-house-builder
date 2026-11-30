@@ -14,7 +14,7 @@ import { t } from '../lib/i18n';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
 import { openingWallContext } from '../lib/opening-walls';
-import { floorBelowUnderlay, type PlanSegment } from '../lib/plan-export/plan-geometry';
+import { floorBelowUnderlay, signalRingRadii, type PlanSegment } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, offPlanMarkers, PLAN_PADDING_PX, planLegendSpot, regionFitScale, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { roomScoreLine, type RoomScore } from '../lib/room-score';
@@ -1008,8 +1008,9 @@ function drawSignalRings(
     const cx = offsetX + (item.position.x + layout.width / 2) * scale;
     const cy = offsetY + (item.position.z + layout.height / 2) * scale;
 
-    for (let ring = 3; ring >= 1; ring--) {
-      const radius = (item.signalRange * ring * scale) / 3;
+    const radii = signalRingRadii(item.signalRange);
+    for (let ring = radii.length; ring >= 1; ring--) {
+      const radius = radii[ring - 1]! * scale;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fillStyle = fills[ring - 1] ?? 'transparent';
