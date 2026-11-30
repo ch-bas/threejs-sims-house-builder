@@ -95,15 +95,8 @@ export function WhatsNewCard(): JSX.Element | null {
     if (hadFocus) focusModePanel();
   };
 
-  return (
-    <HudCard
-      ref={cardRef}
-      {...(compact ? { className: 'pc-whats-new--compact' } : {})}
-      titleId="pc-whats-new-title"
-      title={t('whatsNew.title')}
-      aside={t('whatsNew.version', { version: content.version })}
-      label={t('whatsNew.dismiss')}
-      onClick={dismiss}>
+  const notes = (
+    <>
       <ul className="pc-first-steps__tips" style={{ margin: 0, paddingLeft: 16, listStyle: 'disc' }}>
         {content.items.map((item) => (
           <li key={item}>{item}</li>
@@ -113,6 +106,28 @@ export function WhatsNewCard(): JSX.Element | null {
         <p className="pc-blurb" style={{ fontSize: 11, margin: '8px 0 0' }}>
           {t('whatsNew.bringBack')}
         </p>
+      )}
+    </>
+  );
+
+  return (
+    <HudCard
+      ref={cardRef}
+      {...(compact ? { className: 'pc-whats-new--compact' } : {})}
+      titleId="pc-whats-new-title"
+      title={t('whatsNew.title')}
+      aside={t('whatsNew.version', { version: content.version })}
+      label={t('whatsNew.dismiss')}
+      onClick={dismiss}>
+      {compact ? (
+        // On a phone the notes scroll under the card's own heading (#1044):
+        // a longer language's card stays as tall as English's. The scroller
+        // takes the keyboard, so the arrows read on.
+        <div className="pc-whats-new__notes" tabIndex={0} role="group" aria-labelledby="pc-whats-new-title">
+          {notes}
+        </div>
+      ) : (
+        notes
       )}
     </HudCard>
   );

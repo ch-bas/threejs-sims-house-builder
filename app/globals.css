@@ -2711,3 +2711,36 @@ html:lang(ja) .pc-paint-patterns .pc-tile > span {
     letter-spacing: 0 !important;
   }
 }
+
+/* What's new on a phone (#1044): in a longer language the card keeps
+   English's height for these notes and the notes scroll under its heading
+   (the scroller takes the keyboard), so the card covers no more scene. */
+html[data-long-text] .pc-whats-new--compact,
+html:lang(ja) .pc-whats-new--compact {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html[data-long-text] .pc-whats-new__notes,
+html:lang(ja) .pc-whats-new__notes {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 500px) {
+  html[data-long-text] .pc-whats-new--compact,
+  html:lang(ja) .pc-whats-new--compact {
+    max-height: min(calc(var(--pc-dock-top, 100dvh) - var(--pc-top-pills-bottom, 120px) - 20px), 267px);
+  }
+}
+@media (min-width: 501px) and (max-width: 768px) {
+  html[data-long-text] .pc-whats-new--compact,
+  html:lang(ja) .pc-whats-new--compact {
+    max-height: min(calc(var(--pc-dock-top, 100dvh) - var(--pc-top-pills-bottom, 120px) - 20px), 183px);
+  }
+}
+html[data-long-text] .pc-whats-new__notes:focus-visible,
+html:lang(ja) .pc-whats-new__notes:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: 2px;
+}
