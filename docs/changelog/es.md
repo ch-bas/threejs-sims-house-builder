@@ -2,6 +2,20 @@
 
 Las líneas «Added» de las versiones de CHANGELOG.md en español, para la tarjeta Novedades (#1047). Cada versión tiene exactamente tantos puntos como el changelog en inglés, en el mismo orden; los enlaces y los paréntesis desaparecen en la tarjeta, y una línea de más de 110 caracteres se corta en una palabra. Las versiones sin traducir se muestran en inglés.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Juega o solo construye una casa: elige al empezar, cambia en el menú de la casa; cada modo guarda su casa ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Los clientes traen encargos con presupuesto, terreno y deseos; un primer encargo rápido se valora en minutos ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Día de la mudanza: los clientes viven un día en tu casa, dicen qué piensan y le dan de una a tres estrellas ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Cada entrega da honorarios y reputación; los niveles abren terrenos, objetos, plantas y clientes más exigentes ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Encargo del día: el mismo cliente para todos cada día, con racha y un resultado para compartir ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- La pantalla Carrera de arquitecto, en Gestionar, muestra tus ganancias, tu nivel y tus casas terminadas ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- La app en indonesio, español y portugués de Brasil: nueve idiomas en total
+- Reemplazar desde una copia de seguridad iguala casas guardadas y ajustes; Deshacer el reemplazo los devuelve ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Tejados a dos aguas y a cuatro aguas en casas en forma de L, en pantalla y en cada exportación ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Cada planta se puede calcar de su propia imagen de plano ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-30
+
+The **Architect career** turns the builder into a game, if you want one. Choose Game or Home builder at the start: in the game, clients bring commissions with a budget, a lot and a list of wishes, the household moves in and lives a day in the house you built, and their verdict earns stars, pay and reputation that open new lots, pieces and storeys. A daily brief gives everyone the same client each day. Home builder stays the free builder with every tool, and each mode keeps its own house. The app now speaks Indonesian, Spanish and Brazilian Portuguese too, nine languages in all, and longer text fits on every screen. Gable and hipped roofs reach L-shaped houses, each storey can be traced from its own floor plan, a backup can replace what is in the browser with an Undo, and the picture settles into soft shading when the camera rests.
+
+### Added
+- Play the game or just build a home: pick at the start, switch in the house menu; each mode keeps its house ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Clients bring commissions with a budget, a lot and wishes; a quick first job reaches a rating in minutes ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Move-in day: the clients live a day in your house, say what they think and give it one to three stars ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Each house handed over pays a fee and earns reputation; levels open lots, pieces, storeys and harder clients ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- A daily brief: the same client for everyone each day, with a streak and a result to share ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- The career screen under Manage shows your earnings, level and finished houses ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- The app in Indonesian, Spanish and Brazilian Portuguese: nine languages in all
+- Replace from a backup makes this browser's saved houses and settings match it; Undo replace puts them back ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Gable and hipped roofs on L-shaped houses, on screen and in every export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Each storey can be traced from its own floor plan image ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
+### Changed
+- In the game, plan exports, dimensions, cameras, Wi-Fi and floor-plan tracing step aside; Show every tool in the house menu brings them back ([#1028](https://github.com/ch-bas/threejs-sims-house-builder/issues/1028))
+- Backups carry your career and the other mode's house, and restoring one only adds to what is there ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Removing a wall takes its doors, windows and wall decor with it, sold back in one step you can undo ([#740](https://github.com/ch-bas/threejs-sims-house-builder/issues/740))
+- R turns a door or window round on its own wall, and says why when a turn would take it off the wall ([#740](https://github.com/ch-bas/threejs-sims-house-builder/issues/740))
+- On High quality the picture settles into soft shading in corners and under furniture when the camera rests; photos and PNGs use it ([#760](https://github.com/ch-bas/threejs-sims-house-builder/issues/760))
+- Residents and placed people stand on a soft contact shadow, and walkers lay a soft streak in the sun ([#670](https://github.com/ch-bas/threejs-sims-house-builder/issues/670))
+- The 3D engine is three.js r187; reflections and studio lighting look slightly different ([#735](https://github.com/ch-bas/threejs-sims-house-builder/issues/735))
+- Labels, tabs, tiles and the phone dock fit the longer languages without spilling over ([#1044](https://github.com/ch-bas/threejs-sims-house-builder/issues/1044))
+- The README lists nine languages and the architect career
+
+### Fixed
+- At night the view through a window in EXPLORE is dark, no longer lit like dusk ([#953](https://github.com/ch-bas/threejs-sims-house-builder/issues/953))
+- Doors and windows no longer float in the room after their interior wall is removed ([#740](https://github.com/ch-bas/threejs-sims-house-builder/issues/740))
+- A rectangle zone over a stairwell no longer counts the stairwell in its area, so it agrees with the room's own outline ([#774](https://github.com/ch-bas/threejs-sims-house-builder/issues/774))
+- The 2D plan draws the stairwell exactly where the 3D floor cuts it, and closing the editor frees its textures ([#559](https://github.com/ch-bas/threejs-sims-house-builder/issues/559))
+
 ## [2.0.0] - 2026-11-29
 
 Two milestones make version 2. **Catalogue II** doubles the catalogue: 80 new items, 158 in all, from single beds and wall-hung kitchen units to barn doors, shuttered windows, a fireplace and a trampoline, and the residents sit, sleep, eat and play on them. **Languages** brings the app to German, Turkish, French, Simplified Chinese and Japanese, with each language's number, date and money formats, shortcuts that fit its keyboards, and What's new and the exported plans in the same language. The live site also counts visits now, anonymously and without cookies, and one switch turns it off. The wiki stays in English.
@@ -1130,7 +1163,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.1...v2.0.0
 [1.39.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.0...v1.39.1
 [1.39.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.38.0...v1.39.0

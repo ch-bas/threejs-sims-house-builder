@@ -2,6 +2,20 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Main atau bangun rumah saja: pilih di awal, ganti di Menu rumah; setiap mode menyimpan rumahnya sendiri ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Klien membawa proyek berisi anggaran, lahan, dan keinginan; pekerjaan singkat pertama cepat dinilai ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Hari pindahan: klien tinggal sehari di rumah Anda, berkomentar, dan memberi satu sampai tiga bintang ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Rumah yang diserahkan memberi honor dan reputasi; level membuka lahan, barang, lantai, dan klien lebih sulit ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Proyek harian: klien yang sama untuk semua orang setiap hari, dengan rangkaian hari dan hasil untuk dibagikan ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- Layar Karier arsitek di Kelola menampilkan penghasilan, level, dan rumah yang selesai ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- Aplikasi dalam bahasa Indonesia, Spanyol, dan Portugis Brasil: total sembilan bahasa
+- Ganti dari cadangan menyamakan rumah dan pengaturan tersimpan; Urungkan penggantian mengembalikannya ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Atap pelana dan perisai pada rumah berbentuk L, di layar dan di setiap ekspor ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Setiap lantai bisa dijiplak dari gambar denah lantainya sendiri ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

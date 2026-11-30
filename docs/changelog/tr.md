@@ -2,6 +2,20 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Oyunu oynayın ya da sadece bir ev yapın: başta seçin, Ev menüsünden değiştirin; her mod kendi evini saklar ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Müşteriler bütçe, arsa ve isteklerle iş getirir; hızlı ilk iş birkaç dakikada puana ulaşır ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Taşınma günü: müşteriler evinizde bir gün yaşar, düşüncelerini söyler ve bir ile üç yıldız arasında puan verir ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Teslim edilen her ev ücret ve itibar kazandırır; seviyeler arsa, eşya, kat ve zorlu müşteriler açar ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Günün işi: her gün herkese aynı müşteri, bir seri ve paylaşılacak bir sonuçla ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- Yönet altındaki mimarlık kariyeri ekranı kazancınızı, seviyenizi ve tamamlanan evleri gösterir ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- Uygulama artık Endonezce, İspanyolca ve Brezilya Portekizcesinde de var: toplam dokuz dil
+- Bir yedekten Değiştir, kayıtlı evleri ve ayarları yedeğe eşitler; Değiştirmeyi geri al eskisini geri getirir ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- L biçimli evlerde beşik ve kırma çatı, ekranda ve her dışa aktarmada ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Her kat kendi kat planı görselinden çizilebilir ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

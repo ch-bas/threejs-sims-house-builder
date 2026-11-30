@@ -2,6 +2,20 @@
 
 As linhas “Added” das versões do CHANGELOG.md em português do Brasil, para o cartão Novidades (#1047). Cada versão tem exatamente tantos itens quanto o changelog em inglês, na mesma ordem; links e parênteses somem no cartão, e uma linha com mais de 110 caracteres é cortada numa palavra. Versões não traduzidas aparecem em inglês.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Jogue ou só construa uma casa: escolha no início, troque no menu da casa; cada modo guarda a sua casa ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Clientes trazem encomendas com orçamento, terreno e desejos; um primeiro trabalho rápido é avaliado em minutos ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Dia da mudança: os clientes vivem um dia na sua casa, dizem o que acham e dão de uma a três estrelas ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Cada entrega dá honorários e reputação; os níveis liberam terrenos, itens, andares e clientes mais exigentes ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Encomenda do dia: o mesmo cliente para todos a cada dia, com sequência e um resultado para compartilhar ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- A tela Carreira de arquiteto, em Gerenciar, mostra seus ganhos, seu nível e as casas concluídas ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- O app em indonésio, espanhol e português do Brasil: nove idiomas no total
+- Substituir a partir de um backup iguala casas salvas e configurações; Desfazer substituição as traz de volta ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Telhados de duas águas e de quatro águas em casas em L, na tela e em toda exportação ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Cada andar pode ser traçado a partir da sua própria imagem de planta ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

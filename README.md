@@ -8,7 +8,8 @@
 A lightweight, open-source Sims-like house builder that runs entirely in the
 browser. Lay out a lot, raise walls, add floors, stairs and a roof, furnish
 every room, then walk through it in first person or export the plan for print
-and CAD.
+and CAD. Play it as a game, building homes for clients who move in and rate
+them, or just build your own. The app speaks nine languages.
 
 Built with Next.js 15, React 18, raw Three.js and Tailwind CSS. No backend and
 no account: your house is saved in your browser, and you share it by sending a
@@ -25,16 +26,25 @@ link.
 
 ## Features
 
+- **Game or Home builder**: choose at the start and switch in the house
+  menu; each mode keeps its own house.
+- **Architect career**: clients bring commissions with a budget, a lot and
+  wishes; on move-in day the household lives a day in the house and rates it
+  from one to three stars. Fees and reputation open new lots, catalogue pieces
+  and storeys, and a daily brief gives everyone the same client each day.
+- **Nine languages**: English, German, Turkish, French, Simplified Chinese,
+  Japanese, Indonesian, Spanish and Brazilian Portuguese, with each language's
+  number, date and money formats.
 - **A real building**: up to four floors, each with its own height, straight
-  or winder stairs that cut their own stairwells, and a flat, gable or hipped
-  roof with dormers.
+  or winder stairs that cut their own stairwells, a rectangular or L-shaped
+  plan, and a flat, gable or hipped roof with dormers.
 - **Walls and openings**: exterior and drawn interior walls, doors and windows
   that cut through them, per-wall paint and procedural floor and wall patterns.
 - **158 furniture items** in 12 categories, ready-made and your own furniture
   sets, themes, room templates and a budget you can make strict.
 - **Editing in 3D and on the 2D plan**: drag with snapping, multi-select,
   groups, align and distribute, copy and paste, locks, and undo/redo for
-  everything.
+  everything. Trace each storey over its own floor plan image.
 - **A street around the house**: a sloped site, party-wall neighbours, a
   seeded row of houses and a recessed entrance.
 - **Walkthrough**: walk the house in first person, up the stairs and out onto
@@ -43,8 +53,9 @@ link.
   garden.
 - **Light and weather**: a continuous time of day with sun shadows, a night sky
   and lamps, plus rain and snow. Wi-Fi and CCTV coverage overlays.
-- **Saving and sharing**: autosave, a saved-house library, share links and
-  automatic restore points.
+- **Saving and sharing**: autosave, a saved-house library, share links,
+  automatic restore points, and backups that can add to or replace what the
+  browser holds.
 - **Garden**: patios, gravel, decks and lawns, fences round the whole lot,
   pools, ponds and planting.
 - **Export**: JSON, inventory CSV, PNG, GLB, USDZ, SVG and DXF plans, print to
