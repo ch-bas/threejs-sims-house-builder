@@ -50,8 +50,8 @@ export function storeyPlanOf(layout: RoomLayout, floor: FloorLayout): FloorPlanF
   return index < 0 ? NO_PLAN : storeyPlan(layout, index);
 }
 
-/** Only the plan fields of `fields` (a house or a floor), for comparing and moving. */
-export function planFieldsOf(fields: FloorPlanFields): FloorPlanFields {
+/** Only the plan fields of `fields` (a house or a floor), for moving them. */
+function planFieldsOf(fields: FloorPlanFields): FloorPlanFields {
   const picked: Record<string, unknown> = {};
   for (const key of STOREY_PLAN_KEYS) if (fields[key] !== undefined) picked[key] = fields[key];
   return picked as FloorPlanFields;
@@ -103,7 +103,7 @@ export function plansFollowFloors(before: RoomLayout, after: RoomLayout): RoomLa
 }
 
 /** Whether storey `index` has an image, held or only named. */
-export function storeyHasPlan(layout: RoomLayout, index: number): boolean {
+function storeyHasPlan(layout: RoomLayout, index: number): boolean {
   const plan = storeyPlan(layout, index);
   return !!plan.floorPlanImage || plan.floorPlanImageRef !== undefined;
 }
@@ -111,11 +111,6 @@ export function storeyHasPlan(layout: RoomLayout, index: number): boolean {
 /** Whether any storey of `layout` has an image, held or only named. */
 export function anyStoreyPlan(layout: RoomLayout): boolean {
   return layout.floors.some((_, index) => storeyHasPlan(layout, index));
-}
-
-/** The storeys (by index) that hold their image, ground floor first. */
-export function storeysWithImage(layout: RoomLayout): number[] {
-  return layout.floors.flatMap((_, index) => (storeyPlan(layout, index).floorPlanImage ? [index] : []));
 }
 
 /**
