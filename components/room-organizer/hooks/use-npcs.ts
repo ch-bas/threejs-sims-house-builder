@@ -41,7 +41,7 @@ import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
-import { type FigureContacts, createFigureContacts, detachFigureContact, groundFigureContact } from '../three/contact-shadow';
+import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
 import { computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
@@ -257,6 +257,12 @@ export interface UseNpcsOptions {
    * spawn effect. NaN or absent: no clock.
    */
   clock?: { readonly current: number };
+  /**
+   * Calls `listener` whenever the hour changes, after `clock` has it (#670):
+   * the walkers' sun streaks follow the hour even with no walk step running
+   * (reduced motion). Returns the unsubscribe.
+   */
+  subscribeClock?: (listener: () => void) => () => void;
   /** The walker card (#906): a tap selects a walker, and the walk publishes its needs at 2 Hz. */
   cards?: WalkerCards;
   /** Photo mode (#906): the thought bubbles stay hidden, so photos stay clean. */
@@ -320,7 +326,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
   } = options;
   const reducedMotion = useReducedMotion();
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
@@ -329,8 +335,12 @@ export function useNpcs(options: UseNpcsOptions): void {
   const hideBubblesRef = useRef(hideBubbles);
   hideBubblesRef.current = hideBubbles;
   // Read by `sync`, which runs from both effects below.
-  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, handOff, clock, cards, weather });
-  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, handOff, clock, cards, weather };
+  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather });
+  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather };
+
+  // #670: points the walkers' sun streaks at the sun of the hour and the
+  // weather now; true when they changed (repaint). Set by the lifecycle effect.
+  const sunRef = useRef<() => boolean>(() => false);
 
   // Brings the storeys' walkers in line with the building and the storeys
   // drawn: spawn, re-route, re-seat, lift or lower, show or park, remove.
@@ -345,6 +355,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     if (syncNpcStoreys(storeysRef.current, stage, inputs.building, inputs.shownFrom, inputs.shownTo, inputs.count, player, open)) {
       inputs.invalidate?.();
     }
+    // The hour may have moved on with no step to see it (reduced motion).
+    if (sunRef.current()) inputs.invalidate?.();
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
     // A walker parked or gone closes its card, with or without a step (reduced motion).
     if (inputs.cards && inputs.cards.selected() !== null) publishCard(inputs.cards, storeysRef.current);
@@ -361,7 +373,9 @@ export function useNpcs(options: UseNpcsOptions): void {
     const contacts = createFigureContacts(THREE);
     stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, nextSeed: 0 };
     // #670: the walkers' sun streaks follow the hour and the weather, set
-    // only when either changes.
+    // only when either changes: from the walk step, the clock's own
+    // subscription and the weather (so reduced motion's standing walkers
+    // follow too), each streak cut to where it can reach from its walker.
     let sunKey = '';
     const followSun = (): boolean => {
       const hour = inputsRef.current.clock?.current ?? Number.NaN;
@@ -369,9 +383,17 @@ export function useNpcs(options: UseNpcsOptions): void {
       const key = `${hour}|${weather}`;
       if (key === sunKey) return false;
       sunKey = key;
-      return contacts.setSun(walkerSun(hour, weather));
+      if (!contacts.setSun(walkerSun(hour, weather))) return false;
+      for (const storey of storeys.values()) {
+        if (storey.nav) for (const npc of storey.npcs) groundContact(npc, storey.nav, storey.floorY);
+      }
+      return true;
     };
+    sunRef.current = followSun;
     followSun();
+    const stopClock = inputsRef.current.subscribeClock?.(() => {
+      if (followSun()) inputsRef.current.invalidate?.();
+    });
     // Spawns, and poses, the walkers of the storeys drawn now, outside the
     // budget: a paused one (a hidden tab adopting another tab's house) would
     // leave them unposed until it runs.
@@ -442,6 +464,8 @@ export function useNpcs(options: UseNpcsOptions): void {
 
     return () => {
       removeStep();
+      stopClock?.();
+      sunRef.current = () => false;
       stopCards?.();
       inputsRef.current.cards?.close();
       for (const storey of storeys.values()) removeNpcs(scene, storey.npcs);
@@ -463,6 +487,11 @@ export function useNpcs(options: UseNpcsOptions): void {
   useEffect(() => {
     syncRef.current();
   }, [building, shownFrom, shownTo, count]);
+
+  // #670: a weather change turns the sun streaks at once, step or no step.
+  useEffect(() => {
+    if (sunRef.current()) inputsRef.current.invalidate?.();
+  }, [weather]);
 
   // Photo mode hides the bubbles (#906) at once, step or no step.
   useEffect(() => {
@@ -1153,6 +1182,58 @@ function contactSlopeScale(nav: NpcNav, x: number, z: number, groundY: number): 
   return figureSlopeScale(rise / r);
 }
 
+/**
+ * How far a walker's sun streak may run (#670): nowhere indoors or on a
+ * storey with no lot (upstairs, where the roof and walls shade the floor and
+ * a streak past the slab's edge would hang in the air); outdoors, up to the
+ * house's footprint along the streak, so it never climbs a wall.
+ */
+export function streakReach(nav: NpcNav, x: number, z: number, sun: FigureSun): number {
+  const lot = nav.outdoor;
+  if (!lot || sun.strength <= 0 || sun.length <= 0 || lot.indoors(x, z)) return 0;
+  const dx = Math.sin(sun.yaw);
+  const dz = Math.cos(sun.yaw);
+  for (let t = STREAK_REACH_STEP; t < sun.length; t += STREAK_REACH_STEP) {
+    if (lot.indoors(x + dx * t, z + dz * t)) return t - STREAK_REACH_STEP;
+  }
+  return sun.length;
+}
+
+/** The step the streak's reach is walked out in, in metres. */
+const STREAK_REACH_STEP = 0.1;
+/** A walker's slope and streak reach are worked out again only past this move (or a new sun). */
+const CONTACT_CELL = 0.15;
+
+/** What a walker's ground patches were last worked out from (#670). */
+interface ContactMemo {
+  nav: NpcNav;
+  cx: number;
+  cz: number;
+  sun: FigureSun;
+  slope: number;
+  reach: number;
+}
+const contactMemos = new WeakMap<NpcState, ContactMemo>();
+
+/**
+ * A walker's ground patches where it stands now (#670). The slope samples
+ * and the streak's reach are worked out only when it reaches a new
+ * CONTACT_CELL, the sun moves or the floor is re-planned.
+ */
+function groundContact(npc: NpcState, nav: NpcNav, storeyY: number): void {
+  const { x, z } = npc.position;
+  const groundY = npcGroundY(nav, x, z);
+  const sun = figureSunOf(npc.group);
+  const cx = Math.floor(x / CONTACT_CELL);
+  const cz = Math.floor(z / CONTACT_CELL);
+  let memo = contactMemos.get(npc);
+  if (!memo || memo.nav !== nav || memo.cx !== cx || memo.cz !== cz || memo.sun !== sun) {
+    memo = { nav, cx, cz, sun, slope: contactSlopeScale(nav, x, z, groundY), reach: streakReach(nav, x, z, sun) };
+    contactMemos.set(npc, memo);
+  }
+  groundFigureContact(npc.group, storeyY + groundY, memo.slope, memo.reach);
+}
+
 /** The clear noon sun's intensity: a streak's full strength. */
 const NOON_SUN = computeSkyProfile(12).sun.intensity;
 
@@ -1426,9 +1507,9 @@ export function stepNpcs(
     npc.body.seatZ = sitting ? sitting.z : Number.NaN;
     npc.body.bedId = sitting ? bedOf(sitting) : null;
     // #670: the disc under the feet stays on the ground through a seat's lift
-    // and the stride's bob, and shrinks on a slope or a step.
-    const groundY = npcGroundY(nav, npc.position.x, npc.position.z);
-    groundFigureContact(npc.group, storeyY + groundY, contactSlopeScale(nav, npc.position.x, npc.position.z, groundY));
+    // and the stride's bob, shrinks on a slope or a step, and the sun streak
+    // keeps outdoors.
+    groundContact(npc, nav, storeyY);
     // #906: a bubble over a walker whose most pressing need nothing it can reach meets.
     if (refreshBubble(npc) && change === NPC_STILL) change = NPC_REPAINT;
   }

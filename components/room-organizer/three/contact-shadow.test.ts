@@ -312,6 +312,21 @@ describe('walker contact discs (#670)', () => {
     contacts.dispose();
   });
 
+  it('cuts the streak at its reach, and draws none where it has none (indoors, upstairs)', () => {
+    const contacts = createFigureContacts(THREE_RUNTIME);
+    contacts.setSun({ yaw: 0, length: 2.5, strength: 1 });
+    const walker = new THREE.Group();
+    contacts.attach(walker);
+    groundFigureContact(walker, 0, 1, 1.2);
+    expect(streakOf(walker).length).toBeCloseTo(1.2, 5);
+    expect(streakOf(walker).streak.visible).toBe(true);
+    groundFigureContact(walker, 0, 1, 0);
+    expect(streakOf(walker).streak.visible).toBe(false);
+    // The disc stays.
+    expect(walker.getObjectByName('figure-contact')!.visible).toBe(true);
+    contacts.dispose();
+  });
+
   it('paints the streak dark at the feet, clear at the tip and soft across', () => {
     const along: Array<[number, string]> = [];
     const across: Array<[number, string]> = [];

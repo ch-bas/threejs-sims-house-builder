@@ -7,7 +7,7 @@ import { findGardenSeats, findGardenSpots, gardenNavInput, indoorOnly } from '..
 import { findNeedSpots } from '../lib/npc-needs';
 import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, isFreeAt } from '../lib/npc-path';
 import { findNpcSeats } from '../lib/npc-seats';
-import { type NpcState, rehomeNpcs, stepNpcs } from './use-npcs';
+import { type NpcState, rehomeNpcs, stepNpcs, streakReach } from './use-npcs';
 import type { FurnitureItem, RoomLayout } from '../lib/types';
 
 const FRAME = 1 / 60;
@@ -205,5 +205,32 @@ describe('fun in the garden (#913)', () => {
     }
     expect(sat).toBe(true);
     expect(npc.needs.fun).toBeGreaterThan(0.5);
+  });
+});
+
+describe('the walkers\' sun streak reach (#670)', () => {
+  const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: ITEMS })] });
+  const { nav } = garden(layout);
+  const toward = (dx: number, dz: number, length = 3) => ({ yaw: Math.atan2(dx, dz), length, strength: 1 });
+
+  it('casts none indoors: the roof and walls shade the floor', () => {
+    expect(streakReach(nav, 0, 0, toward(0, 1))).toBe(0);
+  });
+
+  it('runs its full length outdoors away from the house', () => {
+    expect(streakReach(nav, 0, 6, toward(0, 1))).toBe(3);
+  });
+
+  it('stops at the footprint rather than climbing the wall', () => {
+    // 2 m from the back wall, a 3 m streak toward it.
+    const reach = streakReach(nav, 0, 6, toward(0, -1));
+    expect(reach).toBeGreaterThan(1.7);
+    expect(reach).toBeLessThanOrEqual(2);
+  });
+
+  it('casts none on a storey with no lot (upstairs) or with no sun', () => {
+    const upstairs = buildNpcNav({ items: [], interiorWalls: [], keepOut: [], roomWidth: 8, roomDepth: 8 }) as NpcNav;
+    expect(streakReach(upstairs, 0, 0, toward(0, 1))).toBe(0);
+    expect(streakReach(nav, 0, 6, { yaw: 0, length: 0, strength: 0 })).toBe(0);
   });
 });

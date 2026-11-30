@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { createNpcHandOff } from '../lib/npc-bodies';
+import { FIGURE_STREAK_NAME } from '../three/contact-shadow';
 import { useNpcs, type UseNpcsOptions } from './use-npcs';
 import type { RoomLayout } from '../lib/types';
 
@@ -88,6 +89,55 @@ describe('walker contact shadows (#670)', () => {
     expect(materials.size).toBe(1);
     unmount();
     expect(walkersIn(scene)).toHaveLength(0);
+  });
+});
+
+describe('walker sun streaks with no walk step (#670 review)', () => {
+  it('follow the hour from the clock subscription and the weather, and repaint', () => {
+    const scene = new THREE.Scene();
+    const invalidate = vi.fn();
+    const clock = { current: 12 };
+    const listeners: Array<() => void> = [];
+    const subscribeClock = vi.fn((listener: () => void) => {
+      listeners.push(listener);
+      return () => listeners.splice(listeners.indexOf(listener), 1);
+    });
+    // Reduced motion: the step is never registered, so it never runs.
+    const props = {
+      enabled: true,
+      threeModuleRef,
+      sceneRef: { current: scene },
+      building: makeLayout({ width: 6, height: 6 }),
+      shownFrom: 0,
+      shownTo: 0,
+      invalidate,
+      addDecorativeStep: () => () => {},
+      clock,
+      subscribeClock,
+    };
+    const { rerender, unmount } = renderHook((weather: 'clear' | 'rain') => useNpcs({ ...props, weather }), { initialProps: 'clear' });
+    const streakMaterial = () =>
+      (walkersIn(scene)[0]!.getObjectByName(FIGURE_STREAK_NAME) as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    const noon = streakMaterial().opacity;
+    expect(noon).toBeGreaterThan(0.9);
+    expect(listeners).toHaveLength(1);
+
+    // Night falls with no step to see it: the subscription turns the streaks off.
+    invalidate.mockClear();
+    clock.current = 23;
+    listeners[0]!();
+    expect(streakMaterial().visible).toBe(false);
+    expect(invalidate).toHaveBeenCalled();
+
+    // Back to noon, then rain: paler at once.
+    clock.current = 12;
+    listeners[0]!();
+    expect(streakMaterial().opacity).toBeCloseTo(noon, 6);
+    rerender('rain');
+    expect(streakMaterial().opacity).toBeLessThan(noon);
+
+    unmount();
+    expect(listeners).toHaveLength(0);
   });
 });
 

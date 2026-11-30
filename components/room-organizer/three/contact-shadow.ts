@@ -218,7 +218,12 @@ interface FigureGround {
   disc: ThreeNS.Mesh;
   streak: ThreeNS.Mesh;
   owner: FigureOwner;
+  /** How far the streak may run from the feet, in metres: 0 where the sun can't reach (indoors, upstairs). */
+  reach: number;
 }
+
+/** A streak shorter than this isn't drawn. */
+const FIGURE_STREAK_MIN = 0.2;
 
 /** What every walker's patches share: the sun they follow, and who carries them. */
 interface FigureOwner {
@@ -336,7 +341,7 @@ export function createFigureContacts(THREE: ThreeModule): FigureContacts {
       const disc = patch(discGeometry, discMaterial, FIGURE_CONTACT_NAME);
       const streak = patch(streakGeometry, streakMaterial, FIGURE_STREAK_NAME);
       root.add(disc, streak);
-      figureContacts.set(root, { disc, streak, owner });
+      figureContacts.set(root, { disc, streak, owner, reach: Number.POSITIVE_INFINITY });
       owner.roots.add(root);
       groundFigureContact(root, root.position.y);
     },
@@ -376,24 +381,37 @@ export function detachFigureContact(root: ThreeNS.Object3D): void {
   figureContacts.delete(root);
 }
 
-/** The streak away from the sun in world terms, whichever way the walker faces. */
-function aimStreak(root: ThreeNS.Object3D, { streak, owner, disc }: FigureGround): void {
+/**
+ * The streak away from the sun in world terms, whichever way the walker
+ * faces, no longer than its reach; none where it can't reach at all.
+ */
+function aimStreak(root: ThreeNS.Object3D, { streak, owner, disc, reach }: FigureGround): void {
+  const length = Math.min(owner.sun.length, reach);
+  streak.visible = owner.sun.strength > 0 && length >= FIGURE_STREAK_MIN;
+  if (!streak.visible) return;
   const scale = root.scale.y || 1;
   const shrink = disc.scale.x;
   streak.rotation.y = owner.sun.yaw - root.rotation.y;
-  streak.scale.set(shrink / scale, 1, (Math.max(owner.sun.length, 0.01) * shrink) / scale);
+  streak.scale.set(shrink / scale, 1, (length * shrink) / scale);
+}
+
+/** The sun a walker's streak follows now (none before `attach`). */
+export function figureSunOf(root: ThreeNS.Object3D): FigureSun {
+  return figureContacts.get(root)?.owner.sun ?? NO_FIGURE_SUN;
 }
 
 /**
  * Keep a walker's patches on the ground at `groundY` (world) while its root
  * rises off it: lifted into a seat, bobbing in its stride; shrunk by
  * `slopeScale` on a slope or a step (`figureSlopeScale`), and the streak
- * turned against the walker's own heading. Cheap enough to call every step:
- * it sets a few numbers and paints nothing.
+ * turned against the walker's own heading and cut at `reach` metres (0: no
+ * streak, as indoors and upstairs). Cheap enough to call every step: it sets
+ * a few numbers and paints nothing.
  */
-export function groundFigureContact(root: ThreeNS.Object3D, groundY: number, slopeScale = 1): void {
+export function groundFigureContact(root: ThreeNS.Object3D, groundY: number, slopeScale = 1, reach = Number.POSITIVE_INFINITY): void {
   const ground = figureContacts.get(root);
   if (!ground) return;
+  ground.reach = reach;
   const scale = root.scale.y || 1;
   const y = (groundY + FIGURE_CONTACT_GAP - root.position.y) / scale;
   ground.disc.position.y = y;
