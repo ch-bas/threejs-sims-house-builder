@@ -2783,6 +2783,7 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   html[data-long-text] .pc-mode-pill__cell {
     height: auto !important;
     min-height: 44px;
+    padding: 2px 0 !important;
   }
   /* Two lines of the 10px name fit the 44px cell with its icon. */
   html[data-long-text] .pc-mode-pill__cell .pc-mode-label {
