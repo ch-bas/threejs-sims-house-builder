@@ -13,13 +13,13 @@ import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAmount, formatMoney } from '../lib/format';
 import { canVibrate, saveHapticsChoice } from '../lib/haptics';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { plainLabel, type MessageId } from '../lib/i18n';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { nextSoundSetting, soundTileLabel } from '../lib/view-options';
 import { isComposingKey } from '../lib/walk-input';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
 import { ViewOptionsMenu } from './view-options';
 import { DISABLED_TILE } from './wall-display-pill';
-import { plainLabel, type MessageId } from '../lib/i18n';
 import type { GameMode } from '../lib/types';
 
 export type { GameMode };
