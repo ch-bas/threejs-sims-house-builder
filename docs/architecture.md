@@ -180,7 +180,8 @@ components/
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
-    │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916)
+    │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
+    │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
@@ -281,7 +282,7 @@ components/
     │   ├── measurement.ts               Distance-tool spheres + line (3D; the plan draws its own, canvas-2d/plan-measure.ts)
     │   ├── item-labels.ts               Floating sprite labels above items
     │   ├── need-bubbles.ts              Walkers' thought bubbles: one canvas atlas (a cell per need, views marked shared) and a sprite per walker, toggled in the step (#906)
-    │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts); walkthrough attic ceiling (#487)
+    │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts), over an L as two wings (lib/l-roof.ts, #785); walkthrough attic ceiling (#487)
     │   ├── ceiling.ts                   Walkthrough ceiling + stairwell shafts up and down (#359)
     │   ├── dormers.ts                   Dormer boxes, joinery, Juliet rails; attic wells (#487)
     │   ├── neighbours.ts                The street's houses from their specs (merged + instanced)

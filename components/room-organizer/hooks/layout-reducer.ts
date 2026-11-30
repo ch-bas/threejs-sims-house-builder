@@ -7,7 +7,7 @@ import {
   MAX_ITEM_DIMENSION,
   MAX_ROOM_DIMENSION,
 } from '../lib/constants';
-import { clipWallToCutout, fitNewShape, roofCoversCutout, withCutout } from '../lib/cutout';
+import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
@@ -484,8 +484,13 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'setRoofStyle':
       return withLayout(state, (layout) => {
         if ((layout.roof?.style ?? 'none') === action.style) return layout;
-        if (layout.cutout && !roofCoversCutout(action.style)) return layout;
-        return { ...layout, roof: roofWithStyle(layout.roof ?? { style: 'none' }, action.style, layout.width, layout.height) };
+        const roof = roofWithStyle(layout.roof ?? { style: 'none' }, action.style, layout.width, layout.height);
+        // A gable or hipped roof over an L builds no dormers (#785): kept ones go in the same step.
+        if (layout.cutout && roofDormersBlockCutout(roof)) {
+          const { dormers: _gone, ...rest } = roof;
+          return { ...layout, roof: rest };
+        }
+        return { ...layout, roof };
       });
     case 'setRoofColor':
       return withLayout(state, (layout) => {
@@ -518,7 +523,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'addDormer':
       return withLayout(state, (layout) => {
         const dormers = layout.roof?.dormers ?? [];
-        if (dormers.length >= MAX_DORMERS) return layout;
+        // A dormer stands only on a rectangle's slope: an L takes none (#785).
+        if (dormers.length >= MAX_DORMERS || layout.cutout) return layout;
         const roof = layout.roof ?? DEFAULT_ROOF;
         return { ...layout, roof: { ...roof, dormers: [...dormers, clampDormer(action.dormer)] } };
       });

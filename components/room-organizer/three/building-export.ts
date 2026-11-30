@@ -4,6 +4,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, planIsDrawing } from '../lib/floor-plan-fit';
 import { shownGrounds } from '../lib/grounds';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
+import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { gardenGroundY, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -201,6 +202,7 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
     const scratch = new THREE.Scene();
     buildRoof(THREE, {
       scene: scratch, width, depth, cutout, baseY: buildingHeight(layout.floors), spec: layout.roof,
+      terrace: partyWallsHoldRidge(layout.neighbours),
       gableWalls: gableWallsOf(layout.roof.style, layout.floors),
     });
     const roof = new THREE.Group();

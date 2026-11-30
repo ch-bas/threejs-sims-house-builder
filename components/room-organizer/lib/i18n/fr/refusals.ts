@@ -50,8 +50,8 @@ export const refusals: Translation<typeof en> = {
       Number(p.count) > 1 ? `ces portes ${opens(p.how, true)}` : `cette porte ${opens(p.how, false)}`
     } : ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Choisissez d’abord un toit plat ou aucun toit.',
-  pitchedOverCutout: 'Un toit à deux ou quatre pans ne peut pas encore couvrir une maison en L. Retirez d’abord la découpe d’angle.',
+  dormersOnL: 'Les lucarnes ne se posent que sur le toit d’une maison rectangulaire. Retirez les lucarnes avant de découper l’angle.',
+  dormersNeedRectangle: 'Les lucarnes ne se posent que sur le toit d’une maison rectangulaire : comblez la découpe d’angle pour en ajouter une.',
   cutoutThroughEntrance: 'Cet angle couperait l’entrée en retrait. Déplacez d’abord l’entrée.',
   stairsInCorner: 'L’objet « {item} » se trouve dans cet angle. Déplacez-le d’abord.',
   noClearSpot: 'Il ne reste aucune place libre pour l’objet « {item} ». Faites de la place ou retirez-le d’abord.',

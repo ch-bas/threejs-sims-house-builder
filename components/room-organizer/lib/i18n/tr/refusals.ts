@@ -46,8 +46,8 @@ export const refusals: Translation<typeof en> = {
   itemInDoorSwing: (p: MessageParams) =>
     `Bu eşya, ${Number(p.count) > 1 ? 'şu kapıların' : 'şu kapının'} ${opens(p.how)} alanda ${p.hung ? 'asılı' : 'duruyor'}: ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce düz çatı ya da çatısız seçin.',
-  pitchedOverCutout: 'Beşik ya da kırma çatı henüz L biçimli bir evi örtemez. Önce köşe kesimini kaldırın.',
+  dormersOnL: 'Çatı pencereleri yalnızca dikdörtgen bir evin çatısına konabilir. Köşeyi kesmeden önce çatı pencerelerini kaldırın.',
+  dormersNeedRectangle: 'Çatı pencereleri yalnızca dikdörtgen bir evin çatısına konabilir: Eklemek için köşe kesimini kapatın.',
   cutoutThroughEntrance: 'Bu köşe, içeri çekik girişi keser. Önce girişi taşıyın.',
   stairsInCorner: '“{item}” eşyası o köşede duruyor. Önce onu taşıyın.',
   noClearSpot: '“{item}” eşyası için boş yer kalmadı. Yer açın ya da önce onu kaldırın.',

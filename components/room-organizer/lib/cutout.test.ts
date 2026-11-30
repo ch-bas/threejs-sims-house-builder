@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layoutReducer, resizeRefusal, type LayoutState } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { ENTRANCE_CLASH_REFUSAL, cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, withCutout } from './cutout';
+import { DORMERS_NEED_RECTANGLE_NOTE, DORMERS_ON_L_REFUSAL, ENTRANCE_CLASH_REFUSAL, cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, withCutout } from './cutout';
 import { floorKeepOut } from './floor-keep-out';
 import { collisionReason, snapToWall } from './geometry';
 import { snapOpeningToWall } from './opening-snap';
@@ -107,20 +107,45 @@ describe('cutting a corner (#727)', () => {
     expect(ground!.zones![1]).toBe(layout.floors[0]!.zones![2]);
   });
 
-  it('is refused, same state, under a pitched roof', () => {
+  it('is made under a gable or hipped roof (#785), refused only while it keeps dormers', () => {
     for (const style of ['gable', 'hipped'] as const) {
-      const layout = house({ roof: { style } });
-      expect(cutoutRefusal(layout, cutout)).toContain('flat roof');
-      const current = state(layout);
+      expect(cutoutRefusal(house({ roof: { style } }), cutout)).toBeNull();
+      expect(run(house({ roof: { style } }), { type: 'setCutout', cutout }).cutout).toEqual(cutout);
+      const dormered = house({ roof: { style, dormers: [{ id: 'd', side: 'south', width: 2 }] } });
+      expect(cutoutRefusal(dormered, cutout)).toBe(DORMERS_ON_L_REFUSAL);
+      const current = state(dormered);
       expect(layoutReducer(current, { type: 'setCutout', cutout })).toBe(current);
     }
+    // A flat roof's kept dormers aren't built: they don't stand in the way.
+    expect(cutoutRefusal(house({ roof: { style: 'flat', dormers: [{ id: 'd', side: 'south', width: 2 }] } }), cutout)).toBeNull();
   });
 
-  it('refuses a pitched roof on an L, same state', () => {
+  it('takes a gable or hipped roof on an L, its pitch and its ridge, but no dormer (#785)', () => {
     const current = state(house({ cutout }));
-    expect(layoutReducer(current, { type: 'setRoofStyle', style: 'gable' })).toBe(current);
-    expect(layoutReducer(current, { type: 'setRoofStyle', style: 'hipped' })).toBe(current);
-    expect(layoutReducer(current, { type: 'setRoofStyle', style: 'none' }).layout.roof?.style).toBe('none');
+    for (const style of ['gable', 'hipped'] as const) {
+      expect(layoutReducer(current, { type: 'setRoofStyle', style }).layout.roof?.style).toBe(style);
+    }
+    const gable = run(house({ cutout }), { type: 'setRoofStyle', style: 'gable' });
+    expect(run(gable, { type: 'setRoofPitch', pitch: 1.3 }).roof?.pitch).toBe(1.3);
+    expect(run(gable, { type: 'setRoofRidge', ridge: 'x' }).roof?.ridge).toBe('x');
+    const onL = state(gable);
+    expect(layoutReducer(onL, { type: 'addDormer', dormer: { id: 'd', side: 'south', width: 2 } })).toBe(onL);
+    expect(DORMERS_NEED_RECTANGLE_NOTE).toContain('rectangular');
+  });
+
+  it('keeps the dormer gates consistent on an L (#785)', () => {
+    const dormers = [{ id: 'd', side: 'south' as const, width: 2 }];
+    // A flat L that kept its dormers: going gable or hipped drops them in the same step.
+    const flatL = house({ cutout, roof: { style: 'flat', dormers } });
+    for (const style of ['gable', 'hipped'] as const) {
+      expect(run(flatL, { type: 'setRoofStyle', style }).roof).toEqual({ style });
+    }
+    // Flat or none keeps them, as on a rectangle.
+    expect(run(flatL, { type: 'setRoofStyle', style: 'none' }).roof?.dormers).toEqual(dormers);
+    // Resizing an existing cut is never refused for dormers: even a stored one under a pitched roof.
+    const loaded = house({ cutout, roof: { style: 'gable', dormers } });
+    expect(cutoutRefusal(loaded, { ...cutout, width: 3 })).toBeNull();
+    expect(run(loaded, { type: 'setCutout', cutout: { ...cutout, width: 3 } }).cutout).toEqual({ ...cutout, width: 3 });
   });
 
   it('refuses a cut that leaves no wing, or moves a locked item', () => {

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { roofSlope, roofSlopeSides } from '../lib/dormers';
+import { lRoofFaces } from '../lib/l-roof';
+import { roofPeakHeight } from '../lib/roof-shape';
 import {
   ATTIC_CEILING_GAP,
   ATTIC_TAG,
@@ -217,3 +219,109 @@ describe('walkthrough attic ceiling (#487)', () => {
     scene.traverse((obj) => expect(Object.keys(obj.userData).every((key) => key === 'type')).toBe(true));
   });
 });
+
+describe('the roof over an L (#785)', () => {
+  const cutout = { corner: 'ne' as const, width: 4, depth: 3 };
+  const build = (spec: RoofSpec, gableWalls?: Parameters<typeof buildRoof>[1]['gableWalls']) => {
+    const scene = new THREE.Scene();
+    buildRoof(THREE, { scene, width: 10, depth: 8, baseY: 3, spec, cutout, ...(gableWalls ? { gableWalls } : {}) });
+    return scene;
+  };
+  const bodyOf = (scene: THREE.Scene): THREE.Mesh => {
+    const found: THREE.Mesh[] = [];
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.name === 'Roof') found.push(obj);
+    });
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+
+  it.each(['gable', 'hipped'] as const)('builds a %s roof over the L, out to the eaves and up to its peak', (style) => {
+    const scene = build({ style });
+    const body = bodyOf(scene);
+    expectMetreUvs(body.geometry);
+    const box = new THREE.Box3().setFromObject(body);
+    expect(box.min.x).toBeCloseTo(-5.35, 5);
+    expect(box.max.x).toBeCloseTo(5.35, 5);
+    expect(box.min.z).toBeCloseTo(-4.35, 5);
+    expect(box.max.z).toBeCloseTo(4.35, 5);
+    expect(box.min.y).toBeCloseTo(3, 5);
+    expect(box.max.y).toBeCloseTo(3 + roofPeakHeight(style, 10, 8, cutout), 5);
+    // Nothing stands over the cut corner: a ray down through it meets no roof.
+    const ray = new THREE.Raycaster(new THREE.Vector3(4, 10, -3.2), new THREE.Vector3(0, -1, 0));
+    expect(ray.intersectObject(body).length).toBe(0);
+    // In the valley the ray meets the slope it should, once on the way down.
+    const down = new THREE.Raycaster(new THREE.Vector3(0.6, 10, -0.2), new THREE.Vector3(0, -1, 0));
+    const hits = down.intersectObject(body).map((hit) => hit.point.y);
+    expect(hits[0]).toBeCloseTo(3 + topAt(style, 0.6, -0.2), 5);
+  });
+
+  it('wears each gable end in its wall’s finish, one draw per finish', () => {
+    const one = bodyOf(build({ style: 'gable' })).material as THREE.Material[];
+    // Shingles, soffit, bargeboard and the ends in one finish.
+    expect(one).toHaveLength(4);
+    const scene = build({ style: 'gable' }, { colors: { north: '#112233', south: '#445566', east: '#112233' } });
+    const materials = bodyOf(scene).material as THREE.MeshStandardMaterial[];
+    expect(materials).toHaveLength(5);
+    expect(materials.slice(3).map((m) => `#${m.color.getHexString()}`).sort()).toEqual(['#112233', '#445566']);
+  });
+
+  it('builds a terrace L’s gable with the main ridge along x (#785)', () => {
+    const peakOf = (terrace: boolean) => {
+      const scene = new THREE.Scene();
+      buildRoof(THREE, { scene, width: 12, depth: 6, baseY: 3, spec: { style: 'gable' }, cutout: { corner: 'ne', width: 2, depth: 2 }, terrace });
+      return new THREE.Box3().setFromObject(bodyOf(scene)).max.y - 3;
+    };
+    const cut = { corner: 'ne' as const, width: 2, depth: 2 };
+    expect(peakOf(false)).toBeCloseTo(roofPeakHeight('gable', 12, 6, cut), 6);
+    expect(peakOf(true)).toBeCloseTo(roofPeakHeight({ style: 'gable', ridge: 'x' }, 12, 6, cut), 6);
+    expect(peakOf(true)).not.toBeCloseTo(peakOf(false), 3);
+  });
+
+  it('builds no dormer on an L, and its attic opens no well', () => {
+    const spec: RoofSpec = { style: 'gable', dormers: [{ id: 'd', side: 'south', width: 2, window: true }] };
+    const scene = build(spec);
+    const dormers: THREE.Object3D[] = [];
+    scene.traverse((obj) => {
+      if (obj.userData.dormerId !== undefined) dormers.push(obj);
+    });
+    expect(dormers).toHaveLength(0);
+    expect(buildAtticCeiling(THREE, { scene, width: 10, depth: 8, baseY: 3, spec, cutout })).toBe(0);
+  });
+
+  it('hides its shingled body for the walkthrough attic like any roof', () => {
+    const scene = build({ style: 'hipped' });
+    setRoofShellHidden(scene, true);
+    const materials = bodyOf(scene).material as THREE.Material[];
+    expect(materials.every((m) => !m.colorWrite && !m.depthWrite)).toBe(true);
+    setRoofShellHidden(scene, false);
+    expect(materials.every((m) => m.colorWrite && m.depthWrite)).toBe(true);
+  });
+
+  it('runs fascia boards along the eaves, every board tagged with the roof', () => {
+    const scene = build({ style: 'hipped' });
+    const boards: THREE.Mesh[] = [];
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.name === 'Fascia') boards.push(obj);
+    });
+    expect(boards).toHaveLength(6);
+    for (const board of boards) expect(board.userData.type).toBe('roof');
+  });
+});
+
+/** The L roof's top straight above a plan point, from lib/l-roof's faces. */
+function topAt(style: 'gable' | 'hipped', x: number, z: number): number {
+  const faces = lRoofFaces(style, { width: 10, height: 8, cutout: { corner: 'ne', width: 4, depth: 3 } })!;
+  let top = -Infinity;
+  for (const face of faces) {
+    if (face.normal.y <= 1e-6) continue;
+    const inside = face.points.every((a, i) => {
+      const c = face.points[(i + 1) % face.points.length]!;
+      return (c.x - a.x) * (z - a.z) - (c.z - a.z) * (x - a.x) <= 1e-12;
+    });
+    if (!inside) continue;
+    const p = face.points[0]!;
+    top = Math.max(top, p.y - (face.normal.x * (x - p.x) + face.normal.z * (z - p.z)) / face.normal.y);
+  }
+  return top;
+}

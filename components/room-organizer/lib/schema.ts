@@ -830,12 +830,8 @@ function repairFields(layout: RoomLayout): RoomLayout {
     const problem = entranceProblem(entrance, context);
     if (problem === 'too-low' || problem === 'cutout-clash') patch.floors = mapSame(patch.floors ?? layout.floors, withoutPorchParts);
   }
-  // A pitched roof can't cover an L, so a file that says both gets a flat one
-  // rather than a rectangle over the notch (#727).
-  if (layout.cutout !== undefined) {
-    patch.cutout = pick(layout.cutout, CUTOUT_KEYS);
-    if (patch.roof && (patch.roof.style === 'gable' || patch.roof.style === 'hipped')) patch.roof = { ...patch.roof, style: 'flat' };
-  }
+  // A gable or hipped roof covers an L as two wings (#785): it loads as stored.
+  if (layout.cutout !== undefined) patch.cutout = pick(layout.cutout, CUTOUT_KEYS);
   // The hard budget (#463e) is repaired, never refused: anything that isn't
   // an object switches it off rather than costing the user their house.
   let source = layout;

@@ -45,8 +45,8 @@ export const refusals: Translation<typeof en> = {
   doorSwingBlocked: (p: MessageParams) => `${String(p.names)}が、ドアの${opens(p.how)}範囲にあります。`,
   itemInDoorSwing: (p: MessageParams) => `${p.hung ? '掛けた位置' : '置いた位置'}が、${String(p.names)}の${opens(p.how)}範囲にかかっています。`,
 
-  pitchedRoofOnL: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に陸屋根か屋根なしを選んでください。',
-  pitchedOverCutout: '切妻屋根や寄棟屋根は、まだ L 字型の家には架けられません。先に角の切り欠きを取り除いてください。',
+  dormersOnL: 'ドーマーは長方形の家の屋根にしか付けられません。角を切り欠く前にドーマーを取り除いてください。',
+  dormersNeedRectangle: 'ドーマーは長方形の家の屋根にしか付けられません。追加するには角の切り欠きを元に戻してください。',
   cutoutThroughEntrance: 'その角は奥まった玄関にかかってしまいます。先に玄関を移動してください。',
   stairsInCorner: '「{item}」がその角にあります。先に移動してください。',
   noClearSpot: '「{item}」を置ける空きがもうありません。場所を空けるか、先に削除してください。',

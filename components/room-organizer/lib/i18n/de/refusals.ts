@@ -50,8 +50,8 @@ export const refusals: Translation<typeof en> = {
       ? `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Türen ${opens(p.how, true)}: ${String(p.names)}.`
       : `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Tür ${opens(p.how, false)}: ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Wähle zuerst ein Flachdach oder kein Dach.',
-  pitchedOverCutout: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Entferne zuerst die Eckaussparung.',
+  dormersOnL: 'Gauben passen nur auf das Dach eines rechteckigen Hauses. Entferne die Gauben, bevor du die Ecke ausschneidest.',
+  dormersNeedRectangle: 'Gauben passen nur auf das Dach eines rechteckigen Hauses: Schließe die Eckaussparung, um eine hinzuzufügen.',
   cutoutThroughEntrance: 'Diese Ecke würde durch den zurückgesetzten Eingang schneiden. Verschieb zuerst den Eingang.',
   stairsInCorner: '„{item}“ steht in dieser Ecke. Verschieb sie zuerst.',
   noClearSpot: 'Für „{item}“ ist kein freier Platz mehr. Schaff Platz oder entferne es zuerst.',

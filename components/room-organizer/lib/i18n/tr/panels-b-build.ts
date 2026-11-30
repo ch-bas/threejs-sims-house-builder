@@ -55,7 +55,8 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: 'Dikdörtgen',
   cutWidth: 'Kesik genişliği',
   cutDepth: 'Kesik derinliği',
-  cutoutNote: 'Her katta. İki yeni duvar baktıkları tarafın rengini alır. Düz çatı veya çatısız.',
+  cutoutNote: 'Her katta. İki yeni duvar baktıkları tarafın rengini alır. Düz, beşik ya da kırma çatı; çatı pencereleri için ev dikdörtgen olmalıdır.',
+  dormersRemovedOnL: 'Çatı pencereleri kaldırıldı: L biçimli bir evin çatısı çatı penceresi almaz.',
   cutoutHint: 'Her katta L şekli için binadan bir köşe kesin.',
 
   fitStretchHint: '↔️ Görseli tüm odayı dolduracak şekilde uzatır',
