@@ -14,6 +14,7 @@ import { levelFor } from '../lib/career/levels';
 import { householdLabel, lotLabel, residentLine, residentNames, traitLabel } from '../lib/career/names';
 import { wishForLine, wishLabel } from '../lib/career/wishes';
 import { formatMoney, formatSize, type LengthUnit } from '../lib/format';
+import { EDIT_KEYS } from '../lib/keymap';
 import { Icon } from '../plotcraft/icon';
 import type { Commission } from '../lib/career/types';
 
@@ -84,7 +85,7 @@ function CommissionOffers({ request }: { request: OffersRequest }): JSX.Element 
         lang={language}
         onKeyDown={(event) => {
           // Escape and Tab belong to useDialogFocus; nothing else reaches the editor.
-          if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
+          if (event.key !== EDIT_KEYS.escape && event.key !== EDIT_KEYS.tab) event.stopPropagation();
         }}
         style={DIALOG}
       >

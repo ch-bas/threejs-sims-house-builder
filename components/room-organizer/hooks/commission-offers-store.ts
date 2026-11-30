@@ -35,6 +35,18 @@ export function commissionOffersRequest(): OffersRequest | null {
   return open;
 }
 
+const startedListeners = new Set<() => void>();
+
+/** A brief (a commission or a challenge) has just replaced the house: the phone drawer steps aside to show it. */
+export function notifyBriefStarted(): void {
+  for (const listener of startedListeners) listener();
+}
+
+export function subscribeBriefStarted(listener: () => void): () => void {
+  startedListeners.add(listener);
+  return () => startedListeners.delete(listener);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

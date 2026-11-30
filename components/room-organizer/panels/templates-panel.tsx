@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
@@ -8,6 +8,7 @@ import { openCommissionOffers } from '../hooks/commission-offers-store';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useStartChallenge } from '../hooks/use-start-challenge';
 import { useT } from '../hooks/use-t';
+import { getAppMode, subscribeAppMode } from '../lib/career/app-mode';
 import { CHALLENGES, challengeAchievementId, goalLabel, zoneHint } from '../lib/challenges';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
 import { formatMoney } from '../lib/format';
@@ -55,6 +56,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
   // "Undo brings back …" stops being true once another house replaces this one.
   useEffect(() => subscribeHouseReplaced(() => setStatus(null)), []);
   const startChallenge = useStartChallenge();
+  const gameMode = useSyncExternalStore(subscribeAppMode, getAppMode, () => null) === 'game';
   const start = (index: number) => {
     const challenge = CHALLENGES[index];
     if (!challenge) return;
@@ -123,7 +125,8 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
             </li>
           ))}
         </ul>
-        {/* Clients' commissions (#1022): a household's lot, funds and wishes. */}
+        {/* Clients' commissions (#1022): a household's lot, funds and wishes. Game mode only. */}
+        {gameMode && (<>
         <h3 className="mt-3 text-sm font-semibold">{t('careerOffers.entry')}</h3>
         <p className="text-xs text-muted-foreground">{t('careerOffers.entryHelp')}</p>
         <Button
@@ -135,6 +138,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
         >
           {t('careerOffers.entry')}
         </Button>
+        </>)}
         {status && (
           <p role="status" className="mt-2 text-xs text-muted-foreground">
             {status}

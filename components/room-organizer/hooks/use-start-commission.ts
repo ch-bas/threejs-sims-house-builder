@@ -1,11 +1,11 @@
 import { useRoomEditor, useSelection } from '../contexts';
-import { loadCareer, saveCareer } from '../lib/career/career-store';
-import { commissionLayout, commissionRef, isUntouchedCommissionLot } from '../lib/career/commissions';
+import { commissionLayout, isUntouchedCommissionLot } from '../lib/career/commissions';
 import { residentNames } from '../lib/career/names';
 import { isUntouchedChallengeLot } from '../lib/challenges';
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
+import { notifyBriefStarted } from './commission-offers-store';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
 import { layoutStore } from './use-layout-store';
@@ -14,8 +14,8 @@ import type { Commission } from '../lib/career/types';
 /**
  * Take a client's commission (#1022): an empty house of its lot with the
  * client's funds and the hard budget on, through the whole-house load path,
- * as a challenge brief starts (#909). The career records it as the active
- * commission. Resolves true once the commission replaced the house, false
+ * as a challenge brief starts (#909). The house's `layout.commission` is
+ * the only record of it. Resolves true once the commission replaced the house, false
  * when the replace question was declined.
  */
 export function useStartCommission(): (commission: Commission) => Promise<boolean> {
@@ -36,7 +36,7 @@ export function useStartCommission(): (commission: Commission) => Promise<boolea
     actions.applyLayout(commissionLayout(commission, startedAt));
     markLayoutLoaded();
     selectOnly(null);
-    saveCareer({ ...loadCareer(), active: commissionRef(commission, startedAt) });
+    notifyBriefStarted();
     return true;
   });
 }
