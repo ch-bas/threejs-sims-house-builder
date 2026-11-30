@@ -63,13 +63,12 @@ describe('quality tiers (#760)', () => {
     expect(qualityProfile(desktop, 'low').richScenery).toBe(false);
   });
 
-  it('draws the settled frame on high only: desktops by default, never phones or tablets (#760)', () => {
-    expect(qualityProfile(desktop).settledFrame).toBe(true);
-    expect(qualityProfile(tablet).settledFrame).toBe(false);
-    expect(qualityProfile(phone).settledFrame).toBe(false);
+  it('draws the settled frame on an explicit high only, never on auto (#760)', () => {
+    for (const device of [desktop, tablet, phone]) expect(qualityProfile(device).settledFrame).toBe(false);
+    expect(qualityProfile(desktop, 'high').settledFrame).toBe(true);
+    expect(qualityProfile(phone, 'high').settledFrame).toBe(true);
     expect(qualityProfile(desktop, 'medium').settledFrame).toBe(false);
     expect(qualityProfile(desktop, 'low').settledFrame).toBe(false);
-    expect(qualityProfile(phone, 'high').settledFrame).toBe(true);
   });
 
   it('lets the choice override the device, and never raises the ratio past the display', () => {

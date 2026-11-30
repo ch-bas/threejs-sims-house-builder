@@ -10,9 +10,8 @@
  * scenery; high spends GPU memory on a sharper shadow, which only renders when
  * a caster or the sun moves. Auto keeps the shadow map and anisotropy every
  * device had before the tiers, so the default picture doesn't change; only an
- * explicit choice moves them. The settled frame follows the tier, Auto
- * included: a desktop gets it at rest, a phone or tablet never by default, and
- * no frame drawn while something moves changes.
+ * explicit choice moves them. The settled frame too: only an explicit High
+ * draws it, so Auto's resting picture stays what it was on every device.
  */
 
 import { safeGetItem, safeSetItem } from './safe-storage';
@@ -53,7 +52,8 @@ export interface QualityProfile {
    * Once the camera, the scene and every drag have rested, draw one more
    * frame with ambient occlusion (three/settled-frame.ts). High only: the
    * frame costs tens of milliseconds on a laptop GPU, so a weak device never
-   * runs it. Frames while anything moves are the same on every tier.
+   * runs it. Off on Auto, so only a person who picks High sees it. Frames
+   * while anything moves are the same on every tier.
    */
   settledFrame: boolean;
 }
@@ -90,8 +90,8 @@ export function autoTier(input: Pick<QualityInput, 'coarsePointer' | 'screenShor
 
 /**
  * The settings for `choice` on this device. Auto takes the device's tier for
- * the pixel ratio, ground tiles and scenery, and the pre-tier shadow map and
- * anisotropy on every device.
+ * the pixel ratio, ground tiles and scenery, and the pre-tier shadow map,
+ * anisotropy and no settled frame on every device.
  */
 export function qualityProfile(input: QualityInput, choice: QualityChoice = 'auto'): QualityProfile {
   const tier = choice === 'auto' ? autoTier(input) : choice;
@@ -99,7 +99,7 @@ export function qualityProfile(input: QualityInput, choice: QualityChoice = 'aut
   const dpr = input.devicePixelRatio > 0 ? input.devicePixelRatio : 1;
   const profile = { tier, pixelRatio: Math.min(dpr, pixelRatioCap), ...settings };
   if (choice !== 'auto') return profile;
-  return { ...profile, shadowMapSize: AUTO_SHADOW_MAP_SIZE, shadowRadius: AUTO_SHADOW_RADIUS, maxAnisotropy: Infinity };
+  return { ...profile, shadowMapSize: AUTO_SHADOW_MAP_SIZE, shadowRadius: AUTO_SHADOW_RADIUS, maxAnisotropy: Infinity, settledFrame: false };
 }
 
 const CHOICE_KEY = 'render-quality';

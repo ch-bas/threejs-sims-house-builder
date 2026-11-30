@@ -55,8 +55,8 @@ to respect.
   faster than 2048²), high's 4096² (about 64 MB of depth, against 16 MB)
   costs only on the passes that redraw it. A new anisotropy cap reaches the
   textures already built, cached ones included (`three/texture-settings.ts`).
-  The settled frame (`three/settled-frame.ts`) follows the tier, Auto
-  included: desktops get it, phones and tablets don't by default. After
+  The settled frame (`three/settled-frame.ts`) is drawn only on an
+  explicit High: Auto keeps every device's resting picture too. After
   150 ms with no frame drawn, no pointer held on the scene, no frame job and
   no walk, the loop draws the normal frame again and multiplies GTAO's
   occlusion over it, fading in over six frames (one under reduced motion).
