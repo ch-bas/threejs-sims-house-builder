@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { offerBackupRestore } from '../lib/backup-file';
 import { notify } from '../lib/editor-notices';
-import { dragHasFiles, droppedFileKind, dropRefusal, MAX_SNIFFED_FILE_BYTES, modalBlocksFiles } from '../lib/file-drop';
+import { dragHasFiles, droppedFileKind, dropRefusal, headerIsBackup, MAX_SNIFFED_FILE_BYTES, modalBlocksFiles, SNIFFED_HEADER_BYTES } from '../lib/file-drop';
+import { formatNumber, localiseDecimal } from '../lib/format';
 import { t } from '../lib/i18n';
 import { layoutStore } from './use-layout-store';
 
@@ -137,6 +138,26 @@ export function useLaunchedFiles({ lockedReason, openHouse, refuse }: UseFileDro
 }
 
 async function openDropped(file: File, openHouse: (file: File) => Promise<boolean>): Promise<void> {
+  // Too large to read whole: its first bytes tell a backup from a house, so
+  // a backup isn't refused with a house's size limit.
+  if (file.size > MAX_SNIFFED_FILE_BYTES) {
+    let head = '';
+    try {
+      head = await file.slice(0, SNIFFED_HEADER_BYTES).text();
+    } catch {
+      /* read as a house: the import refuses it */
+    }
+    if (headerIsBackup(head)) {
+      notify(
+        t('refusals.backupTooLarge', {
+          size: localiseDecimal((file.size / (1024 * 1024)).toFixed(1)),
+          limit: formatNumber(MAX_SNIFFED_FILE_BYTES / (1024 * 1024)),
+        }),
+        'error'
+      );
+      return;
+    }
+  }
   if (file.size <= MAX_SNIFFED_FILE_BYTES) {
     let text: string;
     try {

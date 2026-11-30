@@ -116,6 +116,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: '庭のアイテムは 1 階に置きます',
   closeDialogFirst: '開いているダイアログを閉じてから、もう一度ファイルをお試しください。',
+  backupTooLarge: 'このバックアップは大きすぎて開けません（{size} MB。開けるのは {limit} MB までです）。',
   dropOneFile: 'ファイルは 1 つずつドロップしてください。',
   openOneFile: 'ファイルは 1 つずつ開いてください。',
   dropNotHouseFile: '「{file}」は家のファイルではありません。.json の家またはバックアップをドロップしてください。',

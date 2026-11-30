@@ -117,6 +117,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Bahçe eşyaları zemin kata konur',
   closeDialogFirst: 'Önce açık pencereyi kapatın, sonra dosyayı yeniden deneyin.',
+  backupTooLarge: 'Bu yedek burada açılamayacak kadar büyük ({size} MB; yedekler en fazla {limit} MB olabilir).',
   dropOneFile: 'Bir seferde tek dosya bırakın.',
   openOneFile: 'Bir seferde tek dosya açın.',
   dropNotHouseFile: '“{file}” bir ev dosyası değil. Bir .json ev ya da yedek dosyası bırakın.',

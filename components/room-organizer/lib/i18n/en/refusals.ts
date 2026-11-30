@@ -130,6 +130,7 @@ export const refusals = {
   // The catalogue, files and EXPLORE
   gardenOnGround: 'Garden items go on the ground floor',
   closeDialogFirst: 'Close the open dialog first, then try the file again.',
+  backupTooLarge: 'This backup is too large to open here ({size} MB; backups open up to {limit} MB).',
   dropOneFile: 'Drop one file at a time.',
   openOneFile: 'Open one file at a time.',
   dropNotHouseFile: '“{file}” isn’t a house file. Drop a .json house or backup.',

@@ -14,7 +14,7 @@ import {
   storePlanImage,
 } from './plan-image-store';
 import { planUploadLanding } from './storey-plans';
-import { getSnapshot, keepLayout, listKeptVersions, listSnapshots, recordSnapshot, withSnapshotPlans } from './version-history';
+import { MAX_STORAGE_ENTRY_CHARS, getSnapshot, keepLayout, listKeptVersions, listSnapshots, recordSnapshot, withSnapshotPlans } from './version-history';
 import type { RoomLayout } from './types';
 
 const GROUND = `data:image/jpeg;base64,${'G'.repeat(4000)}`;
@@ -89,6 +89,18 @@ describe('backups carry the images restore points and kept versions name (#936)'
     resetPlanImageStoreForTests();
     setPlanImageBackendForTests(createMemoryPlanImageBackend(records));
     expect(backupNamesPlanImages(await inlineBackupPlanImages(createBackup(null)))).toBe(true);
+  });
+
+  it('an image past the restore cap is left out, and the backup counts as partial', async () => {
+    const huge = `data:image/jpeg;base64,${'H'.repeat(MAX_STORAGE_ENTRY_CHARS)}`;
+    await storePlanImage(huge);
+    recordSnapshot(twoStoreys('h1', huge), { now: () => 1000 });
+    const bundle = await inlineBackupPlanImages(createBackup(null));
+    expect(Object.values(bundle.planImages ?? {})).not.toContain(huge);
+    expect(backupNamesPlanImages(bundle)).toBe(true);
+    // Even a file that carries it counts as partial: a restore would leave it out.
+    const ref = (await hashPlanImage(huge))!;
+    expect(backupNamesPlanImages({ ...bundle, planImages: { ...bundle.planImages, [ref]: huge } })).toBe(true);
   });
 
   it('a file’s image part is validated entry by entry', () => {

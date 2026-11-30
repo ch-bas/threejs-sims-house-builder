@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BACKUP_FORMAT } from './backup';
 import { CATALOG_DRAG_MIME } from './catalog-drag';
 import { askConfirm, cancelPendingConfirms } from './confirm-dialog';
-import { dragHasFiles, droppedFileKind, dropRefusal, isJsonFile, MODAL_OPEN_MESSAGE, modalBlocksFiles } from './file-drop';
+import { dragHasFiles, droppedFileKind, dropRefusal, headerIsBackup, isJsonFile, MODAL_OPEN_MESSAGE, modalBlocksFiles } from './file-drop';
 
 // Dropping a house file on the page (#934).
 
@@ -65,5 +65,15 @@ describe('modalBlocksFiles', () => {
     expect(modalBlocksFiles(page(false))).toBe(MODAL_OPEN_MESSAGE);
     cancelPendingConfirms();
     expect(modalBlocksFiles(null)).toBeNull();
+  });
+});
+
+describe('headerIsBackup (#936)', () => {
+  it('reads a backup from its first bytes, compact or pretty-printed', () => {
+    expect(headerIsBackup('{"format":"house-builder-backup","version":1,"main":')).toBe(true);
+    expect(headerIsBackup('{\n  "format": "house-builder-backup",\n')).toBe(true);
+    expect(headerIsBackup('{"name":"House","format":"house-builder-backup"')).toBe(false);
+    expect(headerIsBackup('{"name":"House","floors":[')).toBe(false);
+    expect(headerIsBackup('')).toBe(false);
   });
 });

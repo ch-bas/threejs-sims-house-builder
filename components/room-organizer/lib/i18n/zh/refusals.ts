@@ -117,6 +117,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: '花园物品只能放在底层',
   closeDialogFirst: '请先关闭打开的对话框，再试一次这个文件。',
+  backupTooLarge: '此备份过大，无法在此打开（{size} MB；备份最大 {limit} MB）。',
   dropOneFile: '一次只能拖入一个文件。',
   openOneFile: '一次只能打开一个文件。',
   dropNotHouseFile: '“{file}”不是房屋文件。请拖入 .json 房屋文件或备份。',

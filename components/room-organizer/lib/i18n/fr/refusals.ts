@@ -121,6 +121,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Les objets de jardin vont au rez-de-chaussée',
   closeDialogFirst: 'Fermez d’abord la boîte de dialogue ouverte, puis réessayez avec le fichier.',
+  backupTooLarge: 'Cette sauvegarde est trop volumineuse pour être ouverte ici ({size} Mo ; les sauvegardes s’ouvrent jusqu’à {limit} Mo).',
   dropOneFile: 'Déposez un seul fichier à la fois.',
   openOneFile: 'Ouvrez un seul fichier à la fois.',
   dropNotHouseFile: '« {file} » n’est pas un fichier de maison. Déposez une maison ou une sauvegarde au format .json.',

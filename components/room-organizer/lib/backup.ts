@@ -215,7 +215,8 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
       for (const ref of snapshotPlanRefs(bundle)) {
         if (images[ref] !== undefined) continue;
         const image = await within(loadPlanImage(ref), PLAN_IMAGE_WAIT_MS, () => null);
-        if (image !== null) images[ref] = image;
+        // One a restore would refuse as too large stays out: the backup then counts as partial.
+        if (image !== null && image.length <= MAX_STORAGE_ENTRY_CHARS) images[ref] = image;
       }
       return images;
     })(),
@@ -248,7 +249,8 @@ export const PLAN_IMAGES_NOT_IN_BACKUP =
 /** Whether a backup holds a floor-plan image only by ref (`inlineBackupPlanImages` then has work). */
 export function backupNamesPlanImages(bundle: BackupBundle): boolean {
   // A restore point or kept version naming an image the file doesn't carry (#936).
-  if (snapshotPlanRefs(bundle).some((ref) => bundle.planImages?.[ref] === undefined)) return true;
+  // A restore leaves out an image past its cap: that one counts as missing too.
+  if (snapshotPlanRefs(bundle).some((ref) => (bundle.planImages?.[ref]?.length ?? Infinity) > MAX_STORAGE_ENTRY_CHARS)) return true;
   // No quotes: a recovered copy's raw text holds them escaped.
   return JSON.stringify({ ...bundle, planImages: undefined }).includes('floorPlanImageRef');
 }
