@@ -41,10 +41,15 @@ describe('the household moving in (#1030)', () => {
     expect(first.some((walker) => second.includes(walker))).toBe(false);
   });
 
-  it('leave the usual walkers to spawn once they are in', () => {
+  it('give way to the usual walkers, on every storey, once the move-in ends (review #4)', () => {
     const { scene, rerender } = mount({ key: 1, count: 2, at: { x: 0, z: -3.9 } }, 1);
+    const household = walkersIn(scene);
+    expect(household).toHaveLength(2);
     rerender({ arrival: null, shownTo: 1 });
-    // The household stays; the upper storey gets its walkers now.
-    expect(walkersIn(scene)).toHaveLength(5);
+    const after = walkersIn(scene);
+    // Three per storey shown, as the player had them; the household is gone.
+    expect(after).toHaveLength(6);
+    expect(household.some((walker) => after.includes(walker))).toBe(false);
+    expect(after.filter((walker) => walker.position.y < 1)).toHaveLength(3);
   });
 });

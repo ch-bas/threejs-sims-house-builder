@@ -499,10 +499,23 @@ export function useNpcs(options: UseNpcsOptions): void {
   const arrivalKey = arrival?.key ?? null;
   const arrivalRef = useRef(arrival);
   arrivalRef.current = arrival;
+  // The key the household last came in under: when the arrival ends, the
+  // ground storey's walkers go back to the usual ones (review #4).
+  const arrivedRef = useRef<number | null>(null);
   useEffect(() => {
     const coming = arrivalRef.current;
     const stage = stageRef.current;
-    if (!enabled || !coming || !stage) return;
+    if (!enabled || !stage) {
+      arrivedRef.current = null;
+      return;
+    }
+    if (!coming) {
+      if (arrivedRef.current === null) return;
+      arrivedRef.current = null;
+      if (departHousehold(storeysRef.current, stage, inputsRef.current.building)) syncRef.current();
+      return;
+    }
+    arrivedRef.current = coming.key;
     if (arriveHousehold(storeysRef.current, stage, inputsRef.current.building, coming)) {
       const shared = inputsRef.current.handOff;
       if (shared) publishBodies(shared, storeysRef.current);
@@ -756,6 +769,19 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
   }
   for (const npc of npcs) planRoute(npc, nav, Math.random, npcs);
   storey.npcs = npcs;
+  return true;
+}
+
+/**
+ * The move-in is over (#1030): the household leaves the ground storey, so
+ * the next sync spawns the usual walkers there. True when any were removed.
+ */
+function departHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, building: NpcBuilding): boolean {
+  const ground = building.floors[0];
+  const storey = ground ? storeys.get(ground.id) : undefined;
+  if (!storey || storey.npcs.length === 0) return false;
+  removeNpcs(stage.scene, storey.npcs);
+  storey.npcs = [];
   return true;
 }
 
