@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import { formatDateTime } from '../lib/format';
+import { shownHouseName } from '../lib/i18n/names';
 import {
   discardRecoveryCopy,
   downloadStoredHouse,
@@ -138,7 +139,7 @@ function RecoveryCopyRow({ copy, onRestore, onDiscard, onDownloaded }: RecoveryC
         <div className="font-medium">{t('panelsBHouse.recoveredCopy')}</div>
         {layout ? (
           <div className="text-muted-foreground truncate">
-            {t('panelsBHouse.recoveredSummary', { name: layout.name, count: countItems(layout) })}
+            {t('panelsBHouse.recoveredSummary', { name: shownHouseName(layout.name, layout.commission), count: countItems(layout) })}
           </div>
         ) : (
           <div className="text-muted-foreground">{t('panelsBHouse.cantOpenCopy')}</div>

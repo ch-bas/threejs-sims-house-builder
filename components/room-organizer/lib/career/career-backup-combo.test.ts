@@ -180,6 +180,10 @@ describe('a backup with the career, the modes’ houses, images and kept version
     }
     const said = notices.map((notice) => notice.message).join(' ');
     expect(said).toContain('your architect career: a Replace keeps this browser’s');
-    expect(said).toContain('the other mode’s house: a Replace keeps this browser’s');
+    expect(said).toContain('the other mode’s house: a Replace keeps this browser’s');    // Said in the question too, before the player confirms.
+    expect(answers.asked).toHaveLength(1);
+    const asked = answers.asked[0]?.body ?? '';
+    expect(asked).toContain('Not added: your architect career: a Replace keeps this browser’s');
+    expect(asked).toContain('the other mode’s house: a Replace keeps this browser’s');
   });
 });

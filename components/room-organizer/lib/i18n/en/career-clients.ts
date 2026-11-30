@@ -36,6 +36,10 @@ export const careerClients = {
   householdThreeGenerations: 'Three generations under one roof',
   /** A resident in the household list: "Ada, 34". */
   residentAge: '{name}, {age}',
+  /** A commission house's name: "House for Ada & Ben" (a, b: first names). Saved houses keep the English. */
+  houseForTwo: 'House for {a} & {b}',
+  /** A commission house's name for one resident or three and more: "House for Ada & family". */
+  houseForFamily: 'House for {a} & family',
   // Traits.
   traitCook: 'Loves cooking',
   traitWorksFromHome: 'Works from home',

@@ -14,6 +14,7 @@ import { askConfirm } from '../lib/confirm-dialog';
 import { subscribeCustomSets } from '../lib/custom-sets';
 import { notify, notifyWithUndo } from '../lib/editor-notices';
 import { formatAge, formatDateTime } from '../lib/format';
+import { houseLabel } from '../lib/i18n/names';
 import { LIBRARY_KEY_PREFIX, deleteNamedLayout, deleteUnlistedLayout, listSavedLayouts, putBackUnlistedLayout, subscribeLibrary } from '../lib/library';
 import { localStorageOrNull } from '../lib/persistence';
 import {
@@ -150,7 +151,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   };
 
   const handleDeleteLibraryHouse = async (slot: string): Promise<void> => {
-    const name = names.get(slot) ?? slot;
+    const name = shownName(names, slot);
     if (!names.has(slot)) {
       await deleteUnlisted(slot, name);
       return;
@@ -271,15 +272,15 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <ul className="space-y-1 text-xs">
               {usage.libraryHouses.map(({ slot, chars }) => (
                 <li key={slot} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate" title={names.get(slot) ?? slot}>
-                    {names.get(slot) ?? slot}
+                  <span className="min-w-0 flex-1 truncate" title={shownName(names, slot)}>
+                    {shownName(names, slot)}
                   </span>
                   <span className="tabular-nums text-muted-foreground">{formatStorageSize(chars)}</span>
                   <Button
                     variant="outline"
                     size="sm"
                     className="h-8 min-w-8 px-2 text-xs"
-                    aria-label={t('panelsBHouse.deleteSavedNamed', { name: names.get(slot) ?? slot })}
+                    aria-label={t('panelsBHouse.deleteSavedNamed', { name: shownName(names, slot) })}
                     disabled={exploring}
                     title={editHint ?? t('panelsBHouse.deleteSavedHint')}
                     onClick={() => void handleDeleteLibraryHouse(slot)}
@@ -395,4 +396,10 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
       </CardContent>
     </Card>
   );
+}
+
+/** A library house's name as shown (a default or career name in the language shown), or its slot once it is gone from the list. */
+function shownName(names: ReadonlyMap<string, string>, slot: string): string {
+  const name = names.get(slot);
+  return name === undefined ? slot : houseLabel(name);
 }

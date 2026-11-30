@@ -5,6 +5,7 @@ import type { careerQuick as en } from '../en/career-quick';
 export const careerQuick: Translation<typeof en> = {
   replaceTitle: 'Começar o trabalho rápido no lugar desta casa?',
   hintsLabel: 'Trabalho rápido',
+  houseName: 'Trabalho rápido',
   /** n, total: the hint's place in the chain. */
   step: 'Passo {n} de {total}',
   hintFurnish: 'Os dois desejos do seu cliente estão no cartão. Adicione do catálogo o que ele pede.',

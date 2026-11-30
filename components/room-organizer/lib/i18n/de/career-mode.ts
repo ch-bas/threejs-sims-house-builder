@@ -29,4 +29,6 @@ export const careerMode: Translation<typeof en> = {
   otherModeDetail: 'Ein anderer Tab zeigt jetzt das Haus des anderen Modus. Lade es oder lade diese Seite neu; dieses Haus bleibt bis dahin erhalten.',
   copyNotSavedOtherMode: 'Nichts wurde gespeichert: Ein anderer Tab hat den Modus gewechselt. Lade diese Seite neu und versuch es noch einmal.',
   countModeHouses: (p) => plural(Number(p.count ?? 0), { one: 'das Haus des anderen Modus', other: 'das Haus des anderen Modus' }),
+  restoredHomeToLibrary: 'Dein Hausbau-Haus aus der Sicherung wurde als „{name}“ zu den gespeicherten Layouts hinzugefügt.',
+  restoredGameToLibrary: 'Dein Spielhaus aus der Sicherung wurde als „{name}“ zu den gespeicherten Layouts hinzugefügt.',
 };

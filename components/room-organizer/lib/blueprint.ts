@@ -8,7 +8,7 @@ import { footprintArea, hasCollisions, itemCountByCategory } from './geometry';
 import { escapeHtml } from './html-escape';
 import { COARSE_POINTER_QUERY } from './hud-layout';
 import { getLanguage, htmlLang as languageTag, t } from './i18n';
-import { categoryLabel, floorLabel, houseLabel, itemLabel } from './i18n/names';
+import { categoryLabel, floorLabel, itemLabel, shownHouseName } from './i18n/names';
 import { onLotRun } from './item-run';
 import { planContentBounds, type PlanBounds } from './plan-export/plan-geometry';
 import { abandonPrintPopup, openPrintPopup, printWhenLoaded } from './plan-export/print-popup';
@@ -279,7 +279,7 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
     .join('');
 
   return renderBlueprintHtml({
-    title: `${houseLabel(layout.name)} — ${floorLabel(floor)}`,
+    title: `${shownHouseName(layout.name, layout.commission)} — ${floorLabel(floor)}`,
     subtitle: t('exports.blueprintSubtitle', {
       size: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
       count: stats.items,

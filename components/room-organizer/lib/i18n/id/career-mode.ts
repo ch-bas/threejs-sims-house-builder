@@ -36,4 +36,6 @@ export const careerMode: Translation<typeof en> = {
   copyNotSavedOtherMode: 'Tidak ada yang disimpan: tab lain berganti mode. Muat ulang halaman ini dan coba lagi.',
   /** A backup restore: the other mode’s houses put back. */
   countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { other: 'rumah dari mode lain' }, 'id'),
+  restoredHomeToLibrary: 'Rumah mode Pembangun rumah Anda dari cadangan ditambahkan ke Tata letak tersimpan sebagai “{name}”.',
+  restoredGameToLibrary: 'Rumah mode Permainan Anda dari cadangan ditambahkan ke Tata letak tersimpan sebagai “{name}”.',
 };

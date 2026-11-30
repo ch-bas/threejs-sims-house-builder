@@ -35,4 +35,7 @@ export const careerMode = {
   copyNotSavedOtherMode: 'Nothing was saved: another tab switched modes. Reload this page and try again.',
   /** A backup restore: the other mode’s houses put back. */
   countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: 'the other mode’s house', other: 'the other mode’s house' }),
+  /** A backup restore: a mode’s house saved as a library house, not into its slot. */
+  restoredHomeToLibrary: 'Your home-builder house from the backup was added to Saved layouts as “{name}”.',
+  restoredGameToLibrary: 'Your game house from the backup was added to Saved layouts as “{name}”.',
 } as const;

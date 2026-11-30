@@ -29,4 +29,6 @@ export const careerMode: Translation<typeof en> = {
   otherModeDetail: 'Başka bir sekme artık diğer modun evini gösteriyor. Onu yükleyin ya da bu sayfayı yeniden yükleyin; bu ev o zamana kadar korunur.',
   copyNotSavedOtherMode: 'Hiçbir şey kaydedilmedi: başka bir sekme modu değiştirdi. Bu sayfayı yeniden yükleyip tekrar deneyin.',
   countModeHouses: (p) => plural(Number(p.count ?? 0), { other: 'diğer modun evi' }),
+  restoredHomeToLibrary: 'Yedekteki ev yapımı eviniz Kayıtlı düzenler’e “{name}” adıyla eklendi.',
+  restoredGameToLibrary: 'Yedekteki oyun eviniz Kayıtlı düzenler’e “{name}” adıyla eklendi.',
 };

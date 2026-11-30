@@ -13,6 +13,7 @@
 import { DEFAULT_ROOF } from '../constants';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { commissionRef, generateCommission } from './commissions';
+import { QUICK_JOB_HOUSE_NAME } from './names';
 import type { FurnitureItem, RoomLayout } from '../types';
 import type { Commission, CommissionRef } from './types';
 
@@ -109,7 +110,7 @@ export function quickJobLayout(commission: Commission, startedAt: number): Commi
   const items = quickJobItems(width, depth);
   const budget = Math.max(0, Math.round(commission.budget));
   return {
-    name: 'Quick job',
+    name: QUICK_JOB_HOUSE_NAME,
     width,
     height: depth,
     floors: [{ ...INITIAL_GROUND_FLOOR, items }],
