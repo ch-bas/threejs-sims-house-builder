@@ -73,7 +73,7 @@ export const panelsBBuild: Translation<typeof en> = {
   calibrateTitle: 'Clique em dois pontos da planta e digite o comprimento entre eles',
   measureAgain: 'Medir de novo',
   calibrateScale: 'Calibrar escala',
-  moveTitle: 'Arraste a planta para o lugar na vista 2D',
+  moveTitle: 'Arraste a planta para o lugar na planta 2D',
   move: 'Mover',
   fitToHouse: 'Ajustar à casa',
   roomSettings: 'Configurações do cômodo',

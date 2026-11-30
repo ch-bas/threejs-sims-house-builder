@@ -15,8 +15,8 @@ export const editor: Translation<typeof en> = {
   // lib/editor-notices.ts
   lockedNoteTouch: 'Travado no lugar. Toque em Destravar para mover ou girar.',
   lockedNotePointer: 'Travado no lugar. Pressione U ou Destravar para mover ou girar.',
-  lockedOneTouch: '“{item}” está travado. Toque em Destravar para mover ou girar.',
-  lockedOnePointer: '“{item}” está travado. Pressione U ou Destravar para mover ou girar.',
+  lockedOneTouch: 'O item “{item}” está travado. Toque em Destravar para mover ou girar.',
+  lockedOnePointer: 'O item “{item}” está travado. Pressione U ou Destravar para mover ou girar.',
   lockedManyTouch: 'Estes {count} itens estão travados. Toque em Destravar para movê-los ou girá-los.',
   lockedManyPointer: 'Estes {count} itens estão travados. Pressione U ou Destravar para movê-los ou girá-los.',
   removedOne: 'Item removido: “{item}”',
@@ -79,8 +79,8 @@ export const editor: Translation<typeof en> = {
         : '';
     return `${turned} ${p.degrees}°${stayed}.`;
   },
-  lockedOne: '“{item}” travado.',
-  unlockedOne: '“{item}” destravado.',
+  lockedOne: 'Item travado: “{item}”.',
+  unlockedOne: 'Item destravado: “{item}”.',
   lockedMany: '{count} itens travados.',
   unlockedMany: '{count} itens destravados.',
   undone: 'Desfeito.',
@@ -88,8 +88,8 @@ export const editor: Translation<typeof en> = {
   undoneStep: 'Desfeito: {label}.',
   redoneStep: 'Refeito: {label}.',
   // lib/item-cycle.ts: Tab selects an item
-  selectedOf: '“{item}” selecionado, {index} de {count}.',
-  selectedOfLocked: '“{item}” selecionado, {index} de {count}. Travado.',
+  selectedOf: 'Selecionado: “{item}”, {index} de {count}.',
+  selectedOfLocked: 'Selecionado: “{item}”, {index} de {count}. Travado.',
 
   // three/roof.ts and lib/dormers.ts
   roofNone: 'Sem telhado',
@@ -106,13 +106,13 @@ export const editor: Translation<typeof en> = {
   toolSeating: 'Assentos',
   toolTables: 'Mesas',
   toolBedroom: 'Quarto',
-  toolStorage: 'Armazenamento',
+  toolStorage: 'Armários',
   toolKitchen: 'Cozinha',
   toolBathroom: 'Banheiro',
-  toolDecor: 'Decoração',
-  toolElectronics: 'Eletrônicos',
-  toolSecurity: 'Segurança',
-  toolOutdoor: 'Área externa',
+  toolDecor: 'Decor',
+  toolElectronics: 'Aparelhos',
+  toolSecurity: 'Câmeras',
+  toolOutdoor: 'Jardim',
   toolPeople: 'Pessoas',
   toolsFurniture: 'Móveis',
   toolsBuild: 'Ferramentas de construção',

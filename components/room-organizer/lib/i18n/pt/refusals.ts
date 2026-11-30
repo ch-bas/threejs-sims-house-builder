@@ -136,7 +136,7 @@ export const refusals: Translation<typeof en> = {
   dropNotHouseFile: '“{file}” não é um arquivo de casa. Solte uma casa ou um backup em .json.',
   openNotHouseFile: '“{file}” não é um arquivo de casa. Abra uma casa ou um backup em .json.',
   notWhileExploring: 'Não durante a exploração — mude para PROJETAR ou MOBILIAR para alterar a casa',
-  notWhileTouring: 'Uma casa compartilhada — use Manter uma cópia para editá-la',
+  notWhileTouring: 'Uma casa compartilhada — use Ficar com uma cópia para editá-la',
 
   // Zones drawn on the plan (hooks/use-canvas-2d-interaction)
   zoneOnPorch: 'A varanda fica fora da casa, então não pode ser uma zona.',

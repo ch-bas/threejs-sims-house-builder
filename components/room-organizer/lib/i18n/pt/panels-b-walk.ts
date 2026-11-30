@@ -56,7 +56,7 @@ export const panelsBWalk: Translation<typeof en> = {
   hintExitAgain: 'de novo para sair',
   hintWalk: 'andar',
   hintSprint: 'correr',
-  hintFloor: 'andar',
+  hintFloor: 'trocar de andar',
   hintTime: 'hora',
   hintRelease: 'soltar',
   dragToLook: 'Arraste para olhar',

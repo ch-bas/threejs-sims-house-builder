@@ -13,7 +13,7 @@ const ROOMS: Readonly<Record<string, { one: string; many: string; feminine: bool
 
 export const game: Translation<typeof en> = {
   // lib/achievements.ts
-  achFirstStepsName: 'Primeiros passos',
+  achFirstStepsName: 'O primeiro passo',
   achFirstStepsDesc: 'Você colocou seu primeiro móvel.',
   achFurnishedName: 'Mobiliado',
   achFurnishedDesc: 'Você colocou 10 itens ou mais no prédio.',
@@ -106,13 +106,13 @@ export const game: Translation<typeof en> = {
   tipDragTitle: 'Arraste do catálogo',
   tipDragBody: 'Solte qualquer item do catálogo no terreno para colocá-lo exatamente onde você soltar.',
   tipMoveTitle: 'Mova em 3D',
-  tipMoveBody: 'Os itens ficam travados depois de colocados: pressione U, depois arraste ou ajuste com as setas — segure Shift para passos de {step}.',
+  tipMoveBody: 'Os itens ficam travados depois de colocados: pressione U, depois arraste ou desloque com as setas — segure Shift para passos de {step}.',
   tipGridTitle: 'Encaixe na grade',
   tipGridPointer: 'Pressione G para encaixar os itens que você arrasta em uma grade de {grid}. Portas e janelas se encaixam nas paredes sozinhas.',
   tipGridTouch: 'O botão de grade (em ⋯ no celular, ao lado do botão da planta 2D) encaixa os itens em {grid}. Portas e janelas se encaixam nas paredes sozinhas.',
   tipThemesTitle: 'Temas e conjuntos',
-  tipThemesPointer: 'Modelos com um clique reconstroem o cômodo. A Biblioteca salva layouts com nome.',
-  tipThemesTouch: 'Abra o botão de painéis para modelos com um clique, e a Biblioteca para salvar layouts com nome.',
+  tipThemesPointer: 'Modelos com um clique reconstroem o cômodo. Em Layouts salvos, você salva layouts com nome.',
+  tipThemesTouch: 'Abra o botão de painéis para modelos com um clique, e Layouts salvos para salvar layouts com nome.',
   tipWalkTitle: 'Passeio',
   tipWalkBody: 'Mude para EXPLORAR para passear pela sua casa com {keys} + Shift para correr.',
   tipMultiTitle: 'Seleção múltipla',
@@ -122,7 +122,7 @@ export const game: Translation<typeof en> = {
   tipDragMoveTitle: 'Arraste para mover',
   tipDragMoveBody: 'Os itens ficam travados depois de colocados: toque em um, toque em Destravar e arraste-o. A mesma folha gira, copia e exclui.',
   tipLookTitle: 'Olhe em volta',
-  tipLookBody: 'Um dedo gira, pinça aproxima, dois dedos deslocam. Deslocar faz um dedo deslocar; Enquadrar enquadra a casa.',
+  tipLookBody: 'Um dedo gira a vista, a pinça aproxima, dois dedos a movem. Mover faz um dedo só mover a vista; Focar enquadra a casa.',
 
   // lib/room-score.ts
   roomBathroom: 'Banheiro',

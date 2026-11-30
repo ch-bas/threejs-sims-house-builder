@@ -7,5 +7,5 @@ export const wiring: Translation<typeof en> = {
   layDeck: 'Arraste do lado de fora da casa para montar um deck de madeira',
   layLawn: 'Arraste do lado de fora da casa para plantar gramado',
   escToStop: 'Esc para parar',
-  itemLocked: 'Bloqueado',
+  itemLocked: 'Travado',
 };

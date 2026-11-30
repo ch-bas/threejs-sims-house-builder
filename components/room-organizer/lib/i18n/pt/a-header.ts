@@ -48,7 +48,7 @@ export const aHeader: Translation<typeof en> = {
   room: 'Cômodo',
   cost: 'Custo',
   shareLink: 'Compartilhar um link desta casa',
-  shareLinkHint: 'Compartilhar um link desta casa: ele abre como um passeio',
+  shareLinkHint: 'Compartilhar um link desta casa: ele abre como uma visita só para olhar',
   changedElsewhere: 'Alterado em outra aba',
   loadOtherHint: 'Carregar a versão da outra aba (Ctrl+Z desfaz)',
   load: 'Carregar',

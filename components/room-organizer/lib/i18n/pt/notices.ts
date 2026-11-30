@@ -47,21 +47,21 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-house-loading.ts
   sharedHouseName: 'a casa compartilhada',
-  keptTourCopy: 'Uma cópia de “{name}” foi guardada: ela agora é salva aqui.',
+  keptTourCopy: 'Você ficou com uma cópia de “{name}”: ela agora é salva aqui.',
   keptTourCopyAside:
-    'Uma cópia de “{name}” foi guardada: ela agora é salva aqui. Sua casa anterior fica guardada como cópia recuperada em Gerenciar → Layouts salvos → Histórico.',
+    'Você ficou com uma cópia de “{name}”: ela agora é salva aqui. Sua casa anterior fica guardada como cópia recuperada em Gerenciar → Layouts salvos → Histórico.',
 
   // hooks/use-layout-persistence.ts
   openingHouseKept: 'Sua casa salva ainda estava abrindo, então uma cópia dela fica guardada em Gerenciar → Layouts salvos → Histórico.',
   editsWhileOpening: 'Sua casa salva terminou de abrir, então as alterações feitas durante o carregamento não foram mantidas.',
   noRoomToKeepYours:
-    'Não há espaço para guardar antes uma cópia da sua própria casa, então nada foi alterado. Libere espaço em Gerenciar → Armazenamento (Construir a sua abre a sua casa) e abra o link novamente.',
+    'Não há espaço para guardar antes uma cópia da sua própria casa, então nada foi alterado. Libere espaço em Gerenciar → Armazenamento e backup (Construir a sua abre a sua casa) e abra o link novamente.',
   copyNotSavedQuota:
-    'Armazenamento cheio: a cópia não pôde ser salva, então nada foi alterado. Libere espaço em Gerenciar → Armazenamento e abra o link novamente.',
+    'Armazenamento cheio: a cópia não pôde ser salva, então nada foi alterado. Libere espaço em Gerenciar → Armazenamento e backup e abra o link novamente.',
   copyNotSavedBlocked: 'Este navegador bloqueia o armazenamento do site, então não é possível guardar uma cópia aqui. Nada foi alterado.',
   copyNotSavedUnknown: 'A cópia não pôde ser salva, então nada foi alterado. Tente novamente em instantes.',
   copyNotSavedNewer:
-    'Uma versão mais recente do editor salvou sua casa, então esta não a substituiu. Escolha Salvar aqui mesmo assim quando for perguntado (ou no status de salvamento) e guarde a cópia novamente.',
+    'Uma versão mais recente do editor salvou sua casa, então esta não a substituiu. Escolha Salvar aqui mesmo assim quando for perguntado (ou no status de salvamento) e use Ficar com uma cópia novamente.',
   savedHouseUnreadable: 'Não foi possível abrir sua casa salva, então uma cópia foi guardada em Gerenciar → Layouts salvos → Histórico.',
   openedWithoutPlan: 'A casa abriu sem a planta. {reason}',
   sharedHouseCrashed: 'A casa compartilhada encontrou um erro e não pôde ser exibida, então sua própria casa está aberta.',
@@ -102,7 +102,7 @@ export const notices: Translation<typeof en> = {
   setSaved: '“{name}” foi salvo em Conjuntos de móveis.',
 
   // hooks/use-room-transfer.ts
-  roomCopied: '{name} copiado: Colar cômodo o coloca em qualquer andar.',
+  roomCopied: 'Cômodo copiado: {name}. Colar cômodo o coloca em qualquer andar.',
 
   // hooks/use-backup-reminder.ts
   backupFailed: 'Não foi possível gravar o arquivo de backup. Nada foi registrado como salvo em backup.',
