@@ -161,6 +161,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ すべてバックアップ',
   restoreFileHint: 'バックアップファイルから、このブラウザーにないものを追加します',
   restoreFile: '⬆ 復元…',
+  replaceFileHint: 'このブラウザーの保存したレイアウト、受け取った家、セット、設定をバックアップファイルと同じにします',
+  replaceFile: '⬆ 置き換え…',
+  undoReplace: '↩ 置き換えを取り消す（{age}）',
+  undoPutBack: '↩ 取り消しを元に戻す（{age}）',
+  undoReplaceHint: '安全用のコピーから、前の状態に戻します',
   usageCount: '匿名の利用カウント',
   usageCountHelp: '訪問といくつかの操作を匿名で数えます。Cookie も家のデータも使いません。',
 

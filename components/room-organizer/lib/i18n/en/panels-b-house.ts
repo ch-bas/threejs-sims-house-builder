@@ -190,6 +190,11 @@ export const panelsBHouse = {
   backupAll: '⬇ Back up all',
   restoreFileHint: 'Add what this browser lacks from a backup file',
   restoreFile: '⬆ Restore…',
+  replaceFileHint: 'Make this browser’s saved layouts, received houses, sets and settings match a backup file',
+  replaceFile: '⬆ Replace…',
+  undoReplace: '↩ Undo replace ({age})',
+  undoPutBack: '↩ Undo put-back ({age})',
+  undoReplaceHint: 'Put back what was here before, from the safety copy',
   usageCount: 'Anonymous usage count',
   usageCountHelp: 'Counts visits and a few actions, anonymously: no cookies, no house data.',
 

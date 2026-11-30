@@ -160,6 +160,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ 全部备份',
   restoreFileHint: '从备份文件中添加此浏览器缺少的内容',
   restoreFile: '⬆ 恢复…',
+  replaceFileHint: '让此浏览器的已保存布局、收到的房屋、套装和设置与备份文件一致',
+  replaceFile: '⬆ 替换…',
+  undoReplace: '↩ 撤销替换（{age}）',
+  undoPutBack: '↩ 撤销放回（{age}）',
+  undoReplaceHint: '从安全副本放回之前的内容',
   usageCount: '匿名使用统计',
   usageCountHelp: '匿名统计访问次数和少量操作：不使用 Cookie，不含房屋数据。',
 

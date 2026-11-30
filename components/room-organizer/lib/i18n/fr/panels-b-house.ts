@@ -186,6 +186,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Tout sauvegarder',
   restoreFileHint: 'Ajouter depuis un fichier de sauvegarde ce qui manque à ce navigateur',
   restoreFile: '⬆ Restaurer…',
+  replaceFileHint: 'Aligner les dispositions enregistrées, maisons reçues, ensembles et réglages de ce navigateur sur un fichier de sauvegarde',
+  replaceFile: '⬆ Remplacer…',
+  undoReplace: '↩ Annuler le remplacement ({age})',
+  undoPutBack: '↩ Annuler le retour ({age})',
+  undoReplaceHint: 'Remettre ce qui était là avant, depuis la copie de sécurité',
   usageCount: 'Comptage d’usage anonyme',
   usageCountHelp: 'Compte les visites et quelques actions, anonymement : aucun cookie, aucune donnée de maison.',
 

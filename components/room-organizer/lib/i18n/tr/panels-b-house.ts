@@ -181,6 +181,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Tümünü yedekle',
   restoreFileHint: 'Bu tarayıcıda eksik olanları bir yedek dosyasından ekleyin',
   restoreFile: '⬆ Geri yükle…',
+  replaceFileHint: 'Bu tarayıcıdaki kayıtlı düzenleri, alınan evleri, setleri ve ayarları bir yedek dosyasıyla aynı yapın',
+  replaceFile: '⬆ Değiştir…',
+  undoReplace: '↩ Değiştirmeyi geri al ({age})',
+  undoPutBack: '↩ Geri koymayı geri al ({age})',
+  undoReplaceHint: 'Önceki hâli güvenlik kopyasından geri getirin',
   usageCount: 'Anonim kullanım sayımı',
   usageCountHelp: 'Ziyaretleri ve birkaç işlemi anonim olarak sayar: çerez yok, ev verisi yok.',
 
