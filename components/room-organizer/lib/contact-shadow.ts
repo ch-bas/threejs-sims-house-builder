@@ -19,6 +19,8 @@ export interface ContactBlob {
   depth: number;
   rotation: number;
   raised: boolean;
+  /** A person or a pet (#670): only the feet touch, so a small, soft patch. */
+  figure?: true;
 }
 
 export interface ContactLine {
@@ -86,11 +88,30 @@ const RAISED_TYPES: ReadonlySet<string> = new Set([
   'wood-stove',
 ]);
 
+/**
+ * Placed people and pets (#670). Their box is the space they take, wider
+ * than where their feet meet the floor: the patch is this share of it.
+ */
+const FIGURE_TYPES: ReadonlySet<string> = new Set(['person', 'pet']);
+const FIGURE_FOOT_SHARE = { width: 0.6, depth: 0.7 } as const;
+
 /** How far a doorway's clearing reaches either side of its wall. */
 const DOOR_REACH = 0.3;
 
 export function contactBlob(item: FurnitureItem): ContactBlob | null {
   if (!item.position) return null;
+  if (FIGURE_TYPES.has(item.type)) {
+    return {
+      id: item.id,
+      x: item.position.x,
+      z: item.position.z,
+      width: item.width * FIGURE_FOOT_SHARE.width,
+      depth: item.depth * FIGURE_FOOT_SHARE.depth,
+      rotation: item.rotation ?? 0,
+      raised: false,
+      figure: true,
+    };
+  }
   const raised = RAISED_TYPES.has(item.type);
   if (!raised && !SOLID_TYPES.has(item.type)) return null;
   return {

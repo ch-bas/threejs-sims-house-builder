@@ -21,8 +21,20 @@ describe('contactBlob (#754)', () => {
     expect(contactBlob(item('dining-table'))?.raised).toBe(true);
   });
 
-  it.each(['rug', 'painting', 'pendant-light', 'door', 'window', 'computer', 'person', 'no-such-type'])('leaves %s out', (type) => {
+  it.each(['rug', 'painting', 'pendant-light', 'door', 'window', 'computer', 'no-such-type'])('leaves %s out', (type) => {
     expect(contactBlob(item(type))).toBeNull();
+  });
+
+  it.each(['person', 'pet'])('gives a placed %s a small patch at the feet, inside its box (#670)', (type) => {
+    const blob = contactBlob(item(type, { width: 0.5, depth: 0.3, rotation: 1 }))!;
+    expect(blob).toMatchObject({ x: 1, z: 2, rotation: 1, raised: false, figure: true });
+    expect(blob.width).toBeLessThan(0.5);
+    expect(blob.depth).toBeLessThan(0.3);
+  });
+
+  it('marks nothing but people and pets as a figure', () => {
+    expect(contactBlob(item('sofa'))).not.toHaveProperty('figure');
+    expect(contactBlob(item('dining-table'))).not.toHaveProperty('figure');
   });
 
   it('leaves an unplaced item out', () => {
