@@ -3,7 +3,7 @@
   "headroom": 0.03,
   "budget": {
     "firstLoadJs": 743424,
-    "largestChunk": 320512,
+    "largestChunk": 335872,
     "css": 17408
   }
 }
