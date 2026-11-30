@@ -7,9 +7,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { layoutStore } from '../hooks/use-layout-store';
 import { type MessageId, useT } from '../hooks/use-t';
 import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
-import { dormersNeedRectangleNote } from '../lib/cutout';
+import { dormersNeedRectangleNote, roofDormersBlockCutout } from '../lib/cutout';
 import {
   DORMER_PRESET_LABELS,
   MAX_DORMER_WIDTH,
@@ -23,8 +24,9 @@ import {
   unfittedDormers,
   type DormerPreset,
 } from '../lib/dormers';
+import { notifyWithUndo } from '../lib/editor-notices';
 import { lengthUnitSymbol } from '../lib/format';
-import { DEFAULT_ROOF_PITCH, MAX_ROOF_PITCH, MIN_ROOF_PITCH, partyWallsHoldRidge, ridgeAlongX, roofPitchDegrees } from '../lib/roof-shape';
+import { DEFAULT_ROOF_PITCH, MAX_ROOF_PITCH, MIN_ROOF_PITCH, partyWallsHoldRidge, ridgeAlongX, roofAsBuilt, roofPitchDegrees } from '../lib/roof-shape';
 import { buildingHeight } from '../lib/storeys';
 import { ROOF_LABELS } from '../three/roof';
 import { RoomDimensionInput } from './room-settings-panel';
@@ -33,7 +35,7 @@ import type { DormerSpec, RoofRidge, RoofStyle, WallId } from '../lib/types';
 const ROOF_STYLES: ReadonlyArray<RoofStyle> = ['none', 'flat', 'gable', 'hipped'];
 
 export function RoofPanel(): JSX.Element {
-  const { layout, actions } = useRoomEditor();
+  const { layout, actions, history } = useRoomEditor();
   const view = useViewSettings('view2D');
   const style = layout.roof?.style ?? 'none';
   // Show what the roof actually renders in when it has no colour of its own.
@@ -60,7 +62,14 @@ export function RoofPanel(): JSX.Element {
           <Select
             id={`${id}-style`}
             value={style}
-            onValueChange={(value) => actions.setRoofStyle(value as RoofStyle)}
+            onValueChange={(value) => {
+              const next = value as RoofStyle;
+              // An L takes no dormers on a gable or hipped roof: the reducer drops kept ones, and says so (#785).
+              const dropped = !!layout.cutout && roofDormersBlockCutout({ style: next, ...(layout.roof?.dormers ? { dormers: layout.roof.dormers } : {}) });
+              if (dropped) history.commitNow();
+              actions.setRoofStyle(next);
+              if (dropped) notifyWithUndo(t('panelsBBuild.dormersRemovedOnL'), { current: () => layoutStore.getState().layout, undo: history.undo });
+            }}
             className="text-xs"
             aria-label={t('panelsBBuild.roofStyleAria')}
           >
@@ -104,8 +113,9 @@ function RoofShapeControls(): JSX.Element | null {
   if (!roof) return null;
   const pitch = roof.pitch ?? DEFAULT_ROOF_PITCH;
   // On an L the pitch is the main wing's, and the ridge the one that runs through (#785).
-  const degrees = `${Math.round(roofPitchDegrees(roof, layout.width, layout.height, layout.cutout))}°`;
-  const longer: RoofRidge = ridgeAlongX('gable', layout.width, layout.height, layout.cutout) ? 'x' : 'z';
+  const built = roofAsBuilt(roof, layout);
+  const degrees = `${Math.round(roofPitchDegrees(built, layout.width, layout.height, layout.cutout))}°`;
+  const longer: RoofRidge = ridgeAlongX(roofAsBuilt({ style: 'gable' }, layout), layout.width, layout.height, layout.cutout) ? 'x' : 'z';
   // Attached houses east or west rule out a north–south ridge (the reducer refuses it).
   const terrace = partyWallsHoldRidge(layout.neighbours);
   // An L builds no dormers at all, which the dormer section says instead.

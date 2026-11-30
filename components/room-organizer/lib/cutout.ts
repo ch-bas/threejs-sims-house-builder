@@ -379,7 +379,8 @@ export function cutoutRefusal(layout: RoomLayout, cutout: FootprintCutout | null
   if (!cutoutFits(cutout, layout.width, layout.height)) {
     return t('refusals.cutoutWings', { length: formatMetres(MIN_WING_SIZE) });
   }
-  if (roofDormersBlockCutout(layout.roof)) return dormersOnLRefusal();
+  // Only a new cut: an L's gable or hipped roof keeps no dormers, so resizing the cut never meets one.
+  if (!layout.cutout && roofDormersBlockCutout(layout.roof)) return dormersOnLRefusal();
   return fitNewShape(layout, { ...layout, cutout }).refusal;
 }
 

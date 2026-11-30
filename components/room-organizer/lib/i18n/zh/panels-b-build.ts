@@ -57,7 +57,8 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: '矩形',
   cutWidth: '切角宽度',
   cutDepth: '切角深度',
-  cutoutNote: '作用于所有楼层。两面新墙采用其所朝向那一侧的颜色。只能用平屋顶或无屋顶。',
+  cutoutNote: '作用于所有楼层。两面新墙采用其所朝向那一侧的颜色。可用平屋顶、双坡屋顶或四坡屋顶；老虎窗需要矩形房屋。',
+  dormersRemovedOnL: '老虎窗已移除：L 形房屋的屋顶不能设老虎窗。',
   cutoutHint: '从房屋切去一个角，使所有楼层成为 L 形。',
 
   fitStretchHint: '↔️ 拉伸图片填满整个房间',

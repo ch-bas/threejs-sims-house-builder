@@ -7,7 +7,7 @@ import {
   MAX_ITEM_DIMENSION,
   MAX_ROOM_DIMENSION,
 } from '../lib/constants';
-import { clipWallToCutout, fitNewShape, withCutout } from '../lib/cutout';
+import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
@@ -484,7 +484,13 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'setRoofStyle':
       return withLayout(state, (layout) => {
         if ((layout.roof?.style ?? 'none') === action.style) return layout;
-        return { ...layout, roof: roofWithStyle(layout.roof ?? { style: 'none' }, action.style, layout.width, layout.height) };
+        const roof = roofWithStyle(layout.roof ?? { style: 'none' }, action.style, layout.width, layout.height);
+        // A gable or hipped roof over an L builds no dormers (#785): kept ones go in the same step.
+        if (layout.cutout && roofDormersBlockCutout(roof)) {
+          const { dormers: _gone, ...rest } = roof;
+          return { ...layout, roof: rest };
+        }
+        return { ...layout, roof };
       });
     case 'setRoofColor':
       return withLayout(state, (layout) => {

@@ -63,7 +63,8 @@ export const panelsBBuild = {
   rectangle: 'Rectangle',
   cutWidth: 'Cut width',
   cutDepth: 'Cut depth',
-  cutoutNote: 'On every floor. The two new walls take the colour of the side they face. A flat roof or none.',
+  cutoutNote: 'On every floor. The two new walls take the colour of the side they face. A flat, gable or hipped roof; dormers need a rectangular house.',
+  dormersRemovedOnL: 'The dormers are gone: an L-shaped house’s roof takes none.',
   cutoutHint: 'Cut a corner out of the house to make an L, on every floor.',
 
   // Room settings: floor plan image

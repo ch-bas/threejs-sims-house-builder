@@ -68,7 +68,8 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: 'Rechteck',
   cutWidth: 'Breite des Ausschnitts',
   cutDepth: 'Tiefe des Ausschnitts',
-  cutoutNote: 'Auf jeder Etage. Die zwei neuen Wände bekommen die Farbe der Seite, zu der sie zeigen. Ein Flachdach oder keins.',
+  cutoutNote: 'Auf jeder Etage. Die zwei neuen Wände bekommen die Farbe der Seite, zu der sie zeigen. Flach-, Sattel- oder Walmdach; Gauben brauchen ein rechteckiges Haus.',
+  dormersRemovedOnL: 'Die Gauben sind entfernt: Das Dach eines L-förmigen Hauses trägt keine.',
   cutoutHint: 'Schneide auf jeder Etage eine Ecke aus dem Haus, sodass ein L entsteht.',
 
   fitStretchHint: '↔️ Dehnt das Bild über den ganzen Raum',

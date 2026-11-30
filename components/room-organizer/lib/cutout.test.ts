@@ -133,6 +133,21 @@ describe('cutting a corner (#727)', () => {
     expect(DORMERS_NEED_RECTANGLE_NOTE).toContain('rectangular');
   });
 
+  it('keeps the dormer gates consistent on an L (#785)', () => {
+    const dormers = [{ id: 'd', side: 'south' as const, width: 2 }];
+    // A flat L that kept its dormers: going gable or hipped drops them in the same step.
+    const flatL = house({ cutout, roof: { style: 'flat', dormers } });
+    for (const style of ['gable', 'hipped'] as const) {
+      expect(run(flatL, { type: 'setRoofStyle', style }).roof).toEqual({ style });
+    }
+    // Flat or none keeps them, as on a rectangle.
+    expect(run(flatL, { type: 'setRoofStyle', style: 'none' }).roof?.dormers).toEqual(dormers);
+    // Resizing an existing cut is never refused for dormers: even a stored one under a pitched roof.
+    const loaded = house({ cutout, roof: { style: 'gable', dormers } });
+    expect(cutoutRefusal(loaded, { ...cutout, width: 3 })).toBeNull();
+    expect(run(loaded, { type: 'setCutout', cutout: { ...cutout, width: 3 } }).cutout).toEqual({ ...cutout, width: 3 });
+  });
+
   it('refuses a cut that leaves no wing, or moves a locked item', () => {
     expect(cutoutRefusal(house(), { corner: 'ne', width: 9, depth: 3 })).toContain('2 m');
     const locked = house({ floors: [makeFloor({ items: [makeItem({ id: 'a', name: 'Piano', locked: true, position: { x: 3, z: -3 } })] })] });

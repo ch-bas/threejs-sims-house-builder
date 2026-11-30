@@ -55,7 +55,8 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: '長方形',
   cutWidth: '切り欠きの幅',
   cutDepth: '切り欠きの奥行き',
-  cutoutNote: 'すべての階に適用されます。新しい 2 枚の壁は向いている側の色になります。屋根は陸屋根かなしのみです。',
+  cutoutNote: 'すべての階に適用されます。新しい 2 枚の壁は向いている側の色になります。陸屋根、切妻屋根、寄棟屋根にできます。ドーマーは長方形の家にしか付けられません。',
+  dormersRemovedOnL: 'ドーマーを取り除きました。L 字型の家の屋根にはドーマーを付けられません。',
   cutoutHint: '家の角を切り欠いて、すべての階を L 字にします。',
 
   fitStretchHint: '↔️ 画像を部屋全体に引き伸ばします',

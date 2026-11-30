@@ -64,7 +64,8 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: 'Rectangle',
   cutWidth: 'Largeur de la découpe',
   cutDepth: 'Profondeur de la découpe',
-  cutoutNote: 'À chaque étage. Les deux nouveaux murs prennent la couleur du côté qu’ils regardent. Toit plat ou aucun.',
+  cutoutNote: 'À chaque étage. Les deux nouveaux murs prennent la couleur du côté qu’ils regardent. Toit plat, à deux pans ou à quatre pans ; les lucarnes demandent une maison rectangulaire.',
+  dormersRemovedOnL: 'Les lucarnes ont été retirées : le toit d’une maison en L n’en porte pas.',
   cutoutHint: 'Découpez un angle de la maison pour former un L, à chaque étage.',
 
   fitStretchHint: '↔️ Étire l’image pour remplir toute la pièce',
