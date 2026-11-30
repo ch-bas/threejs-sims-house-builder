@@ -266,10 +266,10 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
     .join('');
   // Per-room cost and area from the floor's zones (#155) — the printout is
   // where "what does the bedroom cost" gets asked.
-  const recess = entrancePlanOutline(layout, floorIndex);
+  const zoneKeepOut = floorKeepOut(layout, floorIndex);
   const zonesHtml = (floor.zones ?? [])
     .map((zone) => {
-      const zs = zoneStats(zone, floor.items, recess);
+      const zs = zoneStats(zone, floor.items, zoneKeepOut);
       const line = t('exports.zoneLine', { zone: zone.name, count: zs.itemCount, cost: `${CURRENCY_SYMBOL}${amount(zs.cost)}`, area: formatArea(zs.area, unit) });
       return `<li>${escapeHtml(line)}</li>`;
     })

@@ -109,6 +109,7 @@ export const refusals = {
   noFreeSpotBecause: "There's no free spot for the copy here or beside it. {reason}",
 
   // Moving walls (lib/wall-edit, hooks/use-wall-edit, hooks/use-wall-draft)
+  openingOnWallAxis: '{item} stays lined up with its wall: it can only be turned round.',
   wallItemWontFit: "{item} wouldn't fit on that wall any more: move it first.",
   wallBothWontFit: "{first} and {second} wouldn't both fit on that wall any more: move one first.",
   wallDecorOverOpening: '{decor} would end up over {opening}: move one first.',

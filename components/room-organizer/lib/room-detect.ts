@@ -102,8 +102,8 @@ export function ringCrossesItself(ring: readonly Vec2[]): boolean {
   );
 }
 
-/** The corners of a keep-out rect, with its rotation about its centre (see `itemEntersRect`). */
-function keepOutRing(rect: KeepOutRect): Vec2[] {
+/** The corners of a keep-out rect, with its rotation about its centre (see `itemEntersRect`), counter-clockwise in x–z. */
+export function keepOutRing(rect: KeepOutRect): Vec2[] {
   const cx = (rect.x0 + rect.x1) / 2;
   const cz = (rect.z0 + rect.z1) / 2;
   const hw = (rect.x1 - rect.x0) / 2;

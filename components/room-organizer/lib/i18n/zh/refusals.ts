@@ -98,6 +98,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: '这里和旁边都没有空位放副本。',
   noFreeSpotBecause: '这里和旁边都没有空位放副本。{reason}',
 
+  openingOnWallAxis: '“{item}”必须与所在墙对齐：只能整体翻转。',
   wallItemWontFit: '“{item}”放不下那面墙了：请先移动它。',
   wallBothWontFit: '“{first}”和“{second}”无法同时放在那面墙上了：请先移动其中一个。',
   wallDecorOverOpening: '“{decor}”会挡住“{opening}”：请先移动其中一个。',

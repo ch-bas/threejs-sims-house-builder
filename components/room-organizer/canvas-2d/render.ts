@@ -598,7 +598,8 @@ function drawZoneLabels(
   const lines: RoomScoreLine[] = [];
   const zones = floor.zones ?? [];
   if (zones.length === 0 || (thumbnail && scale < ZONE_LABEL_MIN_SCALE)) return lines;
-  const recess = entrancePlanOutline(layout, planFloorIndex(layout.floors, floor));
+  // The floor each label measures is the floor its patch covers: less the porch and the stairwells (#774).
+  const keepOut = showArea ? floorKeepOut(layout, planFloorIndex(layout.floors, floor)) : [];
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -613,7 +614,7 @@ function drawZoneLabels(
     // Along the top edge rather than the centre: the centre of a room is
     // where its bed or table sits, and the furniture paints over labels.
     const cx = x + w / 2;
-    const area = showArea ? formatArea(zoneArea(zone, recess), unit) : null;
+    const area = showArea ? formatArea(zoneArea(zone, keepOut), unit) : null;
     ctx.font = 'bold 12px Arial';
     // A name wider than its zone would spill over the neighbouring rooms.
     if (ctx.measureText(zone.name).width > w - 4) continue;

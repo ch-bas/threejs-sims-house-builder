@@ -21,6 +21,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: '已从“{floor}”移除“{item}”',
   removedManyFrom: '已从“{floor}”移除 {count} 件物品',
   removedUnnamed: '物品',
+  wallGoneWithOne: '已拆除墙及其上的“{item}”',
+  wallGoneWithMany: '已拆除墙及其上的 {count} 件物品',
+  wallsGoneWithOne: '已清除内墙及其上的“{item}”',
+  wallsGoneWithMany: '已清除内墙及其上的 {count} 件物品',
   undoStale: '房屋在此之后已有更改。请使用工具栏中的“撤销”（Ctrl+Z）逐步返回。',
   undoButton: '撤销',
 

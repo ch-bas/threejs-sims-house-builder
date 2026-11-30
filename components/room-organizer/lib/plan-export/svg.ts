@@ -24,7 +24,7 @@ import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
-import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
+import { entrancePlanOutline, planFloorIndex } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
 import {
   buildingFrameBounds,
@@ -64,6 +64,7 @@ import {
   type PlanPoint,
   type ScheduleRow,
 } from './plan-geometry';
+import type { KeepOutRect } from '../geometry';
 import type { FloorLayout, RoomLayout, Vec2, WallId } from '../types';
 
 export { DEFAULT_SVG_MARGIN } from './plan-geometry';
@@ -389,7 +390,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     `<rect x="${fmt(margin)}" y="${fmt(margin)}" width="${fmt(roomW)}" height="${fmt(roomD)}" fill="${escapeHtml(floor.floorColor)}"/>`,
     renderZoneFloors(layout, floor, px, py),
     renderGrid(layout, margin, scale, theme),
-    renderZones(floor, entrancePlanOutline(layout, planFloorIndex(layout.floors, floor)), px, py, scale, theme, unit),
+    renderZones(floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)), px, py, scale, theme, unit),
     renderRoomOutline(layout, floor, margin, scale, theme),
     renderGrounds(layout, floor, px, py, scale, theme, `${idPrefix}grounds`),
     renderInteriorWalls(floor, px, py, scale, theme),
@@ -510,7 +511,7 @@ const CUTOUT_OUTER_BLEED_PX = 3;
  */
 function renderZones(
   floor: FloorLayout,
-  recess: EntrancePlanOutline | null,
+  keepOut: readonly KeepOutRect[],
   px: (x: number) => string,
   py: (z: number) => string,
   scale: number,
@@ -534,7 +535,7 @@ function renderZones(
           ? `<path d="${zoneRings(zone).map((ring) => ringPath(ring, px, py)).join(' ')}" fill-rule="evenodd" ${paint}/>`
           : `<rect x="${px(zone.x)}" y="${py(zone.z)}" width="${fmt(zone.w * scale)}" height="${fmt(zone.d * scale)}" ${paint}/>`,
         `<text x="${cx}" y="${top}" font-size="12" font-weight="bold" text-anchor="middle" fill="${theme.label}"${halo}>${escapeHtml(zone.name)}</text>`,
-        `<text x="${cx}" y="${top}" dy="1.2em" font-size="10" text-anchor="middle" fill="${theme.label}"${halo}>${formatArea(zoneArea(zone, recess), unit)}</text>`,
+        `<text x="${cx}" y="${top}" dy="1.2em" font-size="10" text-anchor="middle" fill="${theme.label}"${halo}>${formatArea(zoneArea(zone, keepOut), unit)}</text>`,
         `</g>`,
       ].join('');
     })

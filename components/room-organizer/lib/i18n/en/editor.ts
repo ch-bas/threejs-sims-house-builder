@@ -21,6 +21,10 @@ export const editor = {
   removedOneFrom: 'Removed {item} from {floor}',
   removedManyFrom: 'Removed {count} items from {floor}',
   removedUnnamed: 'item',
+  wallGoneWithOne: 'Removed the wall and its {item}',
+  wallGoneWithMany: 'Removed the wall and the {count} items on it',
+  wallsGoneWithOne: 'Removed the walls and the {item} on them',
+  wallsGoneWithMany: 'Removed the walls and the {count} items on them',
   undoStale: 'The house has changed since. Use Undo in the toolbar (Ctrl+Z) to step back.',
   undoButton: 'Undo',
 

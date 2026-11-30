@@ -6,7 +6,6 @@ import { t, type MessageId } from './i18n';
 import { listPlain } from './message-lists';
 import { isNightLit } from './night-lights';
 import { storeyHeight } from './storeys';
-import { entrancePlanOutline } from './street';
 import { itemsInZone, zoneArea, zoneRings, type ZoneShape } from './zones';
 import type { FootprintBuilding } from './footprint';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone, Vec2 } from './types';
@@ -127,7 +126,7 @@ export interface ScoreZoneInput {
   zone: ZoneShape;
   /** Everything on the zone's storey. */
   floorItems: readonly FurnitureItem[];
-  /** The zone's floor, less any porch, in m² (`zoneArea`). */
+  /** The zone's floor, less the porch and stairwells, in m² (`zoneArea`). */
   area: number;
   /** Whether an item collides where it stands (`hasCollisions` with the storey's context). */
   collides(item: FurnitureItem): boolean;
@@ -274,18 +273,17 @@ function storeyScores(layout: RoomLayout, floorIndex: number, known: KnownCollis
   const floor = layout.floors[floorIndex];
   const zones = floor?.zones ?? [];
   if (!floor || zones.length === 0) return [];
-  const recess = entrancePlanOutline(layout, floorIndex);
+  const keepOut = floorKeepOut(layout, floorIndex);
   const score = (collides: (item: FurnitureItem) => boolean): HouseRoomScore[] => {
     const swingBlockers = storeySwingBlockers(floor.items, { width: layout.width, height: layout.height, cutout: layout.cutout });
     return zones.map((zone) => ({
       floorIndex,
       zone,
-      ...scoreZone({ zone, floorItems: floor.items, area: zoneArea(zone, recess), collides, swingBlockers }),
+      ...scoreZone({ zone, floorItems: floor.items, area: zoneArea(zone, keepOut), collides, swingBlockers }),
     }));
   };
   if (known?.floorIndex === floorIndex) return score((item) => known.ids.has(item.id));
-  const keepOut = floorKeepOut(layout, floorIndex);
-  const key = JSON.stringify([floorIndex, layout.width, layout.height, keepOut, recess]);
+  const key = JSON.stringify([floorIndex, layout.width, layout.height, keepOut]);
   const cached = floorCache.get(floor);
   if (cached?.key === key) return cached.scores;
   const context = { keepOut, interiorWalls: floor.interiorWalls, storeyHeight: storeyHeight(floor) };

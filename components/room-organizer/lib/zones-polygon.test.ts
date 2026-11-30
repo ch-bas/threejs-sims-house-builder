@@ -64,7 +64,7 @@ describe('polygon zones (#719)', () => {
   });
 
   it('zoneStats measures the polygon, not its rectangle', () => {
-    expect(zoneStats(lZone, [], null).area).toBeCloseTo(60);
+    expect(zoneStats(lZone, []).area).toBeCloseTo(60);
   });
 
   it('counts only the items inside the polygon, edges included', () => {
@@ -73,7 +73,7 @@ describe('polygon zones (#719)', () => {
       makeItem({ id: 'notch', position: { x: 3, z: -2 }, price: 100 }),
       makeItem({ id: 'edge', position: { x: 0, z: -2 }, price: 1000 }),
     ];
-    expect(zoneStats(lZone, items, null)).toMatchObject({ itemCount: 2, cost: 1010 });
+    expect(zoneStats(lZone, items)).toMatchObject({ itemCount: 2, cost: 1010 });
   });
 
   it('leaves a hole out of the floor and out of the zone', () => {
@@ -85,16 +85,16 @@ describe('polygon zones (#719)', () => {
     ];
     const outer = floorRooms(building({ interiorWalls: box }), 0).find((room) => room.area === 76)!;
     const zone = zoneFromRoom(outer, 'Hall', '#000');
-    expect(zoneArea(zone, null)).toBeCloseTo(76);
+    expect(zoneArea(zone)).toBeCloseTo(76);
     expect(zoneContains(zone, 0, 0)).toBe(false);
     expect(zoneContains(zone, 3, 3)).toBe(true);
     expect(zoneRings(zone)).toHaveLength(2);
   });
 
   it('takes the porch off a polygon zone drawn before the porch was', () => {
-    const recess = { x0: -2, x1: 2, frontZ: -4, backZ: -3 };
+    const porch = [{ x0: -2, x1: 2, z0: -4, z1: -3 }];
     // The porch runs under the wall at x = 0: half of it is the L's.
-    expect(zoneArea(lZone, recess)).toBeCloseTo(60 - 2);
+    expect(zoneArea(lZone, porch)).toBeCloseTo(60 - 2);
   });
 
   it('labels an L in its largest clear stretch, never in the notch', () => {
@@ -239,7 +239,7 @@ describe('zone floor finishes (#720)', () => {
     const tiled = layoutReducer(state, { type: 'updateZone', id: 'z', patch: { floorPattern: 'tile' } });
     const moved = layoutReducer(tiled, { type: 'addInteriorWall', wall: { id: 'c', x1: -2, z1: -4, x2: -2, z2: 4 } });
     expect(moved.layout.floors[0]!.zones![0]).toMatchObject({ floorPattern: 'tile', name: 'Living' });
-    expect(zoneArea(moved.layout.floors[0]!.zones![0]!, null)).toBeCloseTo(36);
+    expect(zoneArea(moved.layout.floors[0]!.zones![0]!)).toBeCloseTo(36);
   });
 
   it('the schema keeps a finish and refuses a bad one', () => {
@@ -364,9 +364,9 @@ describe('re-fit matching (#719)', () => {
     const right = strip('B', -2, -3, 3, 3);
     const rooms = detectRooms([{ id: 'w', x1: 2, z1: -3, x2: 2, z2: 3 }], footprintOutline({ width: 6, height: 6 }), []);
     const [a, b] = refitZonesToRooms([left, right], rooms, footprintOutline({ width: 6, height: 6 }), 6, 6);
-    expect(zoneArea(a!, null)).toBeCloseTo(30);
+    expect(zoneArea(a!)).toBeCloseTo(30);
     expect(zoneContains(a!, 0, 0)).toBe(true);
-    expect(zoneArea(b!, null)).toBeCloseTo(6);
+    expect(zoneArea(b!)).toBeCloseTo(6);
     expect(zoneContains(b!, 2.5, 0)).toBe(true);
   });
 
@@ -389,14 +389,14 @@ describe('refitZonesToRooms (#719)', () => {
     const split = floorRooms(building({ interiorWalls: [...walls, { id: 'c', x1: -2, z1: -4, x2: -2, z2: 4 }] }), 0);
     const [zone] = fit([lZone], split);
     expect(zone).toMatchObject({ name: 'Living', color: '#3b82f6' });
-    expect(zoneArea(zone!, null)).toBeCloseTo(36);
+    expect(zoneArea(zone!)).toBeCloseTo(36);
   });
 
   it('two zones on a merged room: the larger follows, the other keeps its shape', () => {
     const merged = floorRooms(building({ interiorWalls: [] }), 0);
     const other: RoomZone = { id: 'y', ...zoneFromRoom(small, 'Study', '#000000') };
     const [a, b] = fit([lZone, other], merged);
-    expect(zoneArea(a!, null)).toBeCloseTo(80);
+    expect(zoneArea(a!)).toBeCloseTo(80);
     expect(b).toBe(other);
   });
 
@@ -441,7 +441,7 @@ describe('zones in the reducer (#719)', () => {
   it('a wall edit re-fits the zone in the same step, and a no-op stays a no-op', () => {
     const state = stateOf({ zones: [lZone] });
     const next = layoutReducer(state, { type: 'addInteriorWall', wall: { id: 'c', x1: -2, z1: -4, x2: -2, z2: 4 } });
-    expect(zoneArea(next.layout.floors[0]!.zones![0]!, null)).toBeCloseTo(36);
+    expect(zoneArea(next.layout.floors[0]!.zones![0]!)).toBeCloseTo(36);
     expect(layoutReducer(state, { type: 'removeInteriorWall', id: 'nope' })).toBe(state);
   });
 
@@ -454,7 +454,7 @@ describe('zones in the reducer (#719)', () => {
   it('a footprint change follows the rooms: walls that stop reaching the shell open the room', () => {
     const state = stateOf({ zones: [lZone] });
     const next = layoutReducer(state, { type: 'setWidth', width: 12 });
-    expect(zoneArea(next.layout.floors[0]!.zones![0]!, null)).toBeCloseTo(96);
+    expect(zoneArea(next.layout.floors[0]!.zones![0]!)).toBeCloseTo(96);
   });
 
   it('loads and undo restore verbatim', () => {

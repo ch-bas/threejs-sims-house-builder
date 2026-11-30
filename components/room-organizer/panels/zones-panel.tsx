@@ -10,9 +10,10 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { requestZoneName } from '../lib/editor-notices';
+import { floorKeepOut } from '../lib/floor-keep-out';
 import { formatArea, formatNumber } from '../lib/format';
 import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
-import { entrancePlanOutline, planFloorIndex } from '../lib/street';
+import { planFloorIndex } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
 import { MAX_ZONES, defaultZoneName, hasFloorFinish, nextZoneColor, roomsToName, zoneFromRoom, zoneStats } from '../lib/zones';
 import { FLOOR_PATTERN_NAMES } from './walls-panel';
@@ -87,7 +88,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
   const { setView } = useEditorViewActions();
   const zones = activeFloor.zones ?? [];
   const floorIndex = planFloorIndex(layout.floors, activeFloor);
-  const recess = entrancePlanOutline(layout, floorIndex);
+  const keepOut = useMemo(() => floorKeepOut(layout, floorIndex), [layout, floorIndex]);
   const drawing = view.drawZoneMode;
   const exploring = useExploring();
   const rooms = useMemo(() => roomsToName(layout, floorIndex), [layout, floorIndex]);
@@ -173,7 +174,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
         {zones.length > 0 && (
           <ul className="space-y-1 border-t pt-2" aria-label={t('tail.zonesOnFloor')}>
             {zones.map((zone) => {
-              const stats = zoneStats(zone, activeFloor.items, recess);
+              const stats = zoneStats(zone, activeFloor.items, keepOut);
               return (
                 <li key={zone.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                   <Input

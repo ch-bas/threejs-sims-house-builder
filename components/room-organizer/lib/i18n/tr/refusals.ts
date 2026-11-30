@@ -98,6 +98,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Kopya için ne burada ne de yanında boş yer var.',
   noFreeSpotBecause: 'Kopya için ne burada ne de yanında boş yer var. {reason}',
 
+  openingOnWallAxis: '“{item}” duvarıyla hizalı kalır: yalnızca ters çevrilebilir.',
   wallItemWontFit: '“{item}” artık o duvara sığmıyor: önce onu taşıyın.',
   wallBothWontFit: '“{first}” ve “{second}” artık o duvara birlikte sığmıyor: önce birini taşıyın.',
   wallDecorOverOpening: '“{decor}”, “{opening}” eşyasının önüne gelecek: önce birini taşıyın.',
