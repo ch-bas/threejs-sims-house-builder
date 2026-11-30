@@ -6,9 +6,9 @@
  * the house is its lot with the shell, the openings and a bed already in,
  * and room left (money and floor) for what the wishes ask for.
  *
- * Funds: the hard budget holds the client's budget for what the player
- * buys, plus what the half-built part already cost, so the furniture that
- * came with the studio never eats the player's money.
+ * Funds: the hard budget holds the client's budget alone. What came built
+ * is priced at nothing: it never eats the player's money, and selling it
+ * back (Demolish refunds part of the price) pays nothing either.
  */
 import { DEFAULT_ROOF } from '../constants';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
@@ -54,7 +54,8 @@ export function quickJobLot(commission: Commission): { width: number; depth: num
 
 /**
  * The half-built studio: the front door, a window front and back, and a
- * bed with its nightstand in the corner. Seating, a kitchen and anything
+ * bed with its nightstand in the corner, each priced at nothing (the
+ * client paid for them before the job). Seating, a kitchen and anything
  * else the wishes want are left to the player. Positions follow the
  * opening snap (north wall z = −depth/2, rotation 0; south +depth/2, π);
  * the front door keeps clear of the porch's middle 1.4 m.
@@ -65,30 +66,25 @@ export function quickJobItems(width: number, depth: number): FurnitureItem[] {
   return [
     {
       id: 'quick-door', type: 'door', category: 'structure', name: 'Door', width: 0.9, depth: 0.12, height: 2.05,
-      color: '#6D4C41', icon: '🚪', price: 320, position: { x: Math.min(halfW - 0.8, Math.max(1.2, halfW - 1.4)), z: -halfD }, rotation: 0,
+      color: '#6D4C41', icon: '🚪', price: 0, position: { x: Math.min(halfW - 0.8, Math.max(1.2, halfW - 1.4)), z: -halfD }, rotation: 0,
     },
     {
       id: 'quick-window-front', type: 'window', category: 'structure', name: 'Window', width: 1.2, depth: 0.12, height: 1.2,
-      color: '#90CAF9', icon: '🪟', price: 240, position: { x: -halfW + 1.3, z: -halfD }, rotation: 0,
+      color: '#90CAF9', icon: '🪟', price: 0, position: { x: -halfW + 1.3, z: -halfD }, rotation: 0,
     },
     {
       id: 'quick-window-back', type: 'window', category: 'structure', name: 'Window', width: 1.2, depth: 0.12, height: 1.2,
-      color: '#90CAF9', icon: '🪟', price: 240, position: { x: 0, z: halfD }, rotation: Math.PI,
+      color: '#90CAF9', icon: '🪟', price: 0, position: { x: 0, z: halfD }, rotation: Math.PI,
     },
     {
       id: 'quick-bed', type: 'bed', category: 'bedroom', name: 'Double Bed', width: 2.0, depth: 1.6, height: 0.6,
-      color: '#E8E8E8', icon: '🛏️', price: 800, position: { x: -halfW + 1.05, z: -halfD + 0.85 }, rotation: 0,
+      color: '#E8E8E8', icon: '🛏️', price: 0, position: { x: -halfW + 1.05, z: -halfD + 0.85 }, rotation: 0,
     },
     {
       id: 'quick-nightstand', type: 'nightstand', category: 'bedroom', name: 'Nightstand', width: 0.5, depth: 0.4, height: 0.6,
-      color: '#8B4513', icon: '🕯️', price: 120, position: { x: -halfW + 2.4, z: -halfD + 0.25 }, rotation: 0,
+      color: '#8B4513', icon: '🕯️', price: 0, position: { x: -halfW + 2.4, z: -halfD + 0.25 }, rotation: 0,
     },
   ];
-}
-
-/** What the half-built part cost: added to the funds on top of the client's budget. */
-export function quickJobPrebuiltCost(items: readonly FurnitureItem[]): number {
-  return items.reduce((sum, item) => sum + Math.max(0, item.price ?? 0), 0);
 }
 
 /**
@@ -99,7 +95,7 @@ export function quickJobPrebuiltCost(items: readonly FurnitureItem[]): number {
 export function quickJobLayout(commission: Commission, startedAt: number): CommissionHouse {
   const { width, depth } = quickJobLot(commission);
   const items = quickJobItems(width, depth);
-  const budget = Math.max(0, Math.round(commission.budget)) + quickJobPrebuiltCost(items);
+  const budget = Math.max(0, Math.round(commission.budget));
   return {
     name: 'Quick job',
     width,

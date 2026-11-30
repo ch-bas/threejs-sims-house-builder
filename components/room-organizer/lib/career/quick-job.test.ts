@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { layoutReducer } from '../../hooks/layout-reducer';
 import { budgetRemaining, isHardBudgetOn } from '../budget';
 import { hasCollisions } from '../geometry';
 import { parseStoredLayout } from '../schema';
-import { isQuickJobHouse, quickJobAdded, quickJobCommission, quickJobItems, quickJobLayout, quickJobLot, quickJobPrebuiltCost } from './quick-job';
+import { isQuickJobHouse, quickJobAdded, quickJobCommission, quickJobItems, quickJobLayout, quickJobLot } from './quick-job';
 import type { Commission } from './types';
 
 // The commissions track fills `generateCommission`; the quick job only asks it for its brief.
@@ -41,7 +42,16 @@ describe('the quick job (#1029)', () => {
     expect(isHardBudgetOn(layout)).toBe(true);
     // What came built is on the house, not on the player's money.
     expect(budgetRemaining(layout)).toBe(QUICK.budget);
-    expect(layout.budget?.amount).toBe(QUICK.budget + quickJobPrebuiltCost(layout.floors[0]!.items));
+    expect(layout.budget?.amount).toBe(QUICK.budget);
+  });
+
+  it('selling what came built pays nothing (review #5)', () => {
+    const layout = quickJobLayout(QUICK, 1);
+    const ids = layout.floors[0]!.items.map((item) => item.id);
+    expect(layout.floors[0]!.items.every((item) => item.price === 0)).toBe(true);
+    const sold = layoutReducer({ layout, activeFloorIndex: 0 }, { type: 'sellItems', ids });
+    expect(sold.layout.floors[0]!.items).toHaveLength(0);
+    expect(budgetRemaining(sold.layout)).toBe(QUICK.budget);
   });
 
   it('half built: a front door, windows and a bed, no kitchen or seating yet', () => {
