@@ -402,7 +402,7 @@ export function settleWallMountedItem(
 }
 
 /** True when `rotation` lies on the wall's normal axis (≡ wallRotation mod π). */
-function isOnWallAxis(rotation: number, wallRotation: number): boolean {
+export function isOnWallAxis(rotation: number, wallRotation: number): boolean {
   const TAU = Math.PI * 2;
   const diff = (((rotation - wallRotation) % TAU) + TAU) % TAU;
   return diff < 1e-3 || Math.abs(diff - Math.PI) < 1e-3 || diff > TAU - 1e-3;

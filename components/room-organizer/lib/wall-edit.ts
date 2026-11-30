@@ -4,7 +4,7 @@ import { decorNewlyOverOpening } from './geometry';
 import { t } from './i18n';
 import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
-import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, projectOntoSegment, settleWallMountedItem, snapOpeningToWall } from './opening-snap';
+import { INTERIOR_WALL_THICKNESS, isOnWallAxis, isOpening, isWallMounted, projectOntoSegment, settleWallMountedItem, snapOpeningToWall } from './opening-snap';
 import { storeyHeight } from './storeys';
 import { clipWallToPorch, ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, type EntrancePlanOutline } from './street';
 import { MIN_WALL_LENGTH, reachInLot, snapWallEndpoint, WALL_GRID } from './wall-snap';
@@ -338,10 +338,37 @@ function hungOn(item: FurnitureItem, position: Vec2, walls: readonly InteriorWal
   return toShell < bestDistance ? null : best;
 }
 
-/** The interior wall a door, window or camera sits on. */
-function seatedOn(item: FurnitureItem, position: Vec2, walls: readonly InteriorWall[], context: WallMoveContext): InteriorWall | null {
+/** A wall's yaw as an opening on it takes it (`snapOpeningToWall`): its axis, either way round. */
+const wallYaw = (wall: WallPatch): number => -Math.atan2(wall.z2 - wall.z1, wall.x2 - wall.x1);
+
+/**
+ * The axis a door, window or camera is mounted on, as a yaw (mod π): an
+ * opening's rotation, a camera's `wallRotation`, or a flush camera's own
+ * rotation. Null for a bracketed camera that never stored its wall: it pans
+ * freely, so its rotation says nothing.
+ */
+function mountAxis(item: FurnitureItem): number | null {
+  if (isOpening(item.type)) return item.rotation ?? 0;
+  if (item.wallRotation !== undefined) return item.wallRotation;
+  return item.cameraBracket ? null : (item.rotation ?? 0);
+}
+
+/** Where a door, window or camera would seat among `walls` lined up with it, the shell included. */
+function seatAmong(item: FurnitureItem, position: Vec2, walls: readonly InteriorWall[], context: WallMoveContext) {
   const { roomWidth, roomDepth, porch, cutout } = context;
-  const seat = snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls: walls, cutout, ...(porch ? { frontGap: porch } : {}) }).interiorWall;
+  const axis = mountAxis(item);
+  const aligned = axis === null ? walls : walls.filter((wall) => isOnWallAxis(axis, wallYaw(wall)));
+  return snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls: aligned, cutout, ...(porch ? { frontGap: porch } : {}) });
+}
+
+/**
+ * The interior wall a door, window or camera sits on: the nearest of the
+ * walls it is lined up with. A wall across it doesn't own it, however near:
+ * not the partition a camera on the outer wall stands off past (#740), nor
+ * the other wall of a crossing a door sits in.
+ */
+function seatedOn(item: FurnitureItem, position: Vec2, walls: readonly InteriorWall[], context: WallMoveContext): InteriorWall | null {
+  const seat = seatAmong(item, position, walls, context).interiorWall;
   return (seat && walls.find((wall) => wall.x1 === seat.x1 && wall.z1 === seat.z1 && wall.x2 === seat.x2 && wall.z2 === seat.z2)) ?? null;
 }
 
@@ -416,24 +443,29 @@ export function itemsOnRemovedWalls(floor: FloorLayout, removed: ReadonlySet<str
   const before = floor.interiorWalls ?? [];
   if (!before.some((wall) => removed.has(wall.id))) return [];
   const after = before.filter((wall) => !removed.has(wall.id));
-  const { roomWidth, roomDepth, porch, cutout } = context;
+  const { roomWidth, roomDepth, cutout } = context;
   return floor.items.filter((item) => {
     const position = item.position;
     if (!position || item.id === ENTRANCE_DOOR_ID) return false;
     if (isWallMounted(item.type)) {
       const owner = seatedOn(item, position, before, context);
       if (!owner || !removed.has(owner.id)) return false;
-      const seat = snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls: after, cutout, ...(porch ? { frontGap: porch } : {}) });
-      return Math.hypot(seat.position.x - position.x, seat.position.z - position.z) > STILL_SEATED;
+      // Another wall lined up with it holds it just as close: a wall drawn twice, or the shell.
+      const was = seatAmong(item, position, before, context);
+      const now = seatAmong(item, position, after, context);
+      const axis = mountAxis(item);
+      return !((axis === null || isOnWallAxis(axis, now.rotation)) && Math.abs(now.distance - was.distance) <= STILL_SEATED);
     }
     if (!isWallHung(item.type) || isCeilingHung(item.type)) return false;
     const owner = hungOn(item, position, before, context);
     if (!owner || !removed.has(owner.id)) return false;
-    // Still on the shell, or on another wall within reach.
+    // Still on a wall it faces, within reach: the shell, or another wall. One
+    // across it at a T-junction is no wall to hang on.
     const reach = item.depth / 2 + INTERIOR_WALL_THICKNESS / 2 + HUNG_SLOP;
-    const notchWalls = footprintEdges(roomWidth, roomDepth, cutout).slice(4);
-    const toShell = Math.min(roomWidth / 2 - Math.abs(position.x), roomDepth / 2 - Math.abs(position.z), ...notchWalls.map((wall) => projectOntoSegment(position, wall, 0)?.distance ?? Infinity));
-    return toShell > reach && !after.some((wall) => (projectOntoSegment(position, wall, 0)?.distance ?? Infinity) <= reach);
+    const rotation = item.rotation ?? 0;
+    return ![...after, ...footprintEdges(roomWidth, roomDepth, cutout)].some(
+      (wall) => isOnWallAxis(rotation, wallYaw(wall)) && (projectOntoSegment(position, wall, 0)?.distance ?? Infinity) <= reach
+    );
   });
 }
 
