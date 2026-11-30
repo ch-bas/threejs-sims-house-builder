@@ -1,3 +1,4 @@
+import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } from './career/career-store';
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { t } from './i18n';
@@ -31,6 +32,7 @@ import {
   listSnapshots,
   readKeptEntriesForBackup,
 } from './version-history';
+import type { CareerState } from './career/types';
 import type { RoomLayout } from './types';
 
 /**
@@ -103,6 +105,11 @@ export interface BackupBundle {
   received: BackupReceivedEntry[];
   customSets: unknown[];
   settings: Record<string, string>;
+  /**
+   * The architect career (#1025), as stored; absent when there is none.
+   * Files written before it lack the part; an older editor ignores it.
+   */
+  career?: unknown;
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets';
@@ -121,6 +128,8 @@ export interface ParsedBackup {
   received: { name: string; receivedAt: number; layout: RoomLayout }[];
   customSets: CustomFurnitureSet[];
   settings: Record<string, string>;
+  /** The career the file holds, validated (#1025); absent when it holds none. */
+  career?: CareerState;
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -170,6 +179,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     const value = readKey(storage, key);
     if (value !== null) settings[key] = value;
   }
+  const career = careerForBackup();
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -182,6 +192,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     received: listReceivedLayouts().map(({ name, receivedAt, layout }) => ({ name, receivedAt, layout })),
     customSets: listCustomSets(),
     settings,
+    ...(career !== null ? { career } : {}),
   };
 }
 
@@ -355,6 +366,10 @@ export function parseBackup(text: string): BackupParseResult {
     invalid += 1;
   }
 
+  // The career (#1025): one record, validated whole.
+  const career = json.career === undefined || json.career === null ? null : parseCareer(json.career);
+  if (json.career !== undefined && json.career !== null && !career) invalid += 1;
+
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
@@ -370,6 +385,7 @@ export function parseBackup(text: string): BackupParseResult {
       received,
       customSets,
       settings,
+      ...(career ? { career } : {}),
       invalid,
     },
   };
@@ -383,6 +399,8 @@ export interface BackupSummary {
   keptVersions: number;
   received: number;
   customSets: number;
+  /** Finished houses in the file's career (#1025); absent when it holds no career. */
+  career?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -395,6 +413,7 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     keptVersions: backup.keptVersions.length,
     received: backup.received.length,
     customSets: backup.customSets.length,
+    ...(backup.career ? { career: backup.career.history.length } : {}),
     invalid: backup.invalid,
   };
 }
@@ -408,6 +427,8 @@ export interface RestoreReport {
   received: number;
   customSets: number;
   settings: number;
+  /** Finished houses the career gained (#1025); absent when the file held no career. */
+  career?: number;
   /** Entries or parts of the file that failed validation and were left out. */
   invalid: number;
   /** Left out for lack of room under a cap, beside what this browser keeps. */
@@ -503,6 +524,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   }
 
   restoreSettings(backup.settings, report);
+  restoreCareer(backup.career, current, report);
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the
@@ -578,6 +600,24 @@ function restoreRecoveryCopies(copies: readonly BackupRecoveryCopy[], report: Re
   }
 }
 
+/**
+ * The career (#1025), add-only like the rest (`mergeCareer`): a browser
+ * without one takes the file's, otherwise the finished houses it lacks are
+ * added with their pay and reputation. Stored like any career write:
+ * restore points give way, the open house's save never does.
+ */
+function restoreCareer(career: CareerState | undefined, current: RoomLayout, report: RestoreReport): void {
+  if (!career) return;
+  const local = loadCareer();
+  const merged = mergeCareer(local, career);
+  if (merged.state === local) {
+    report.career = 0;
+    return;
+  }
+  if (saveCareer(merged.state, { house: current })) report.career = merged.added;
+  else report.failed.push(t('careerProgress.failedCareer'));
+}
+
 /** A setting is written only where this browser has none. */
 function restoreSettings(settings: Record<string, string>, report: RestoreReport): void {
   const storage = localStorageOrNull();
@@ -608,6 +648,7 @@ export function describeRestore(report: RestoreReport): string {
   if (report.received > 0) added.push(t('storage.countReceivedHouses', { count: report.received }));
   if (report.customSets > 0) added.push(t('storage.countCustomSets', { count: report.customSets }));
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
+  if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
 
   const { skipped } = report;
   const left: string[] = [];
