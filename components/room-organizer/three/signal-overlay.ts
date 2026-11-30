@@ -1,4 +1,4 @@
-import { signalRingRadii } from '../lib/plan-export/plan-geometry';
+import { SIGNAL_RING_COUNT, signalRingRadius } from '../lib/plan-export/plan-geometry';
 import { ROOM_OBJECT_TAGS } from './room-builder';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -35,9 +35,8 @@ function addRings(
   yOffset: number
 ): void {
   // The same rings as the plan and the exports (#559).
-  const radii = signalRingRadii(range);
-  for (let i = 1; i <= radii.length; i++) {
-    const radius = radii[i - 1]!;
+  for (let i = 1; i <= SIGNAL_RING_COUNT; i++) {
+    const radius = signalRingRadius(range, i);
     const geometry = new THREE.RingGeometry(radius - 0.05, radius + 0.05, 64);
     const material = new THREE.MeshBasicMaterial({
       color: colors[i - 1]!,

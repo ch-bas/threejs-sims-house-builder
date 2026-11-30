@@ -617,13 +617,17 @@ export function growBounds(bounds: PlanBounds, marginM: number): PlanBounds {
   };
 }
 
+/** A signal's rings: at a third, two thirds and the whole of its range (#559). */
+export const SIGNAL_RING_COUNT = 3;
+
 /**
- * The radii of a signal's three rings, inner to outer: a third, two thirds
- * and the whole of `range`. One source for the 3D overlay, the 2D plan and
- * the exports (#559).
+ * Ring `ring` (1 = innermost) of a signal of `range` metres, times `scale`
+ * (px per metre on the plan, 1 in 3D). One source for the 3D overlay and the
+ * 2D plan (#559), in the order they always multiplied, so no radius moves by
+ * a rounding step.
  */
-export function signalRingRadii(range: number): [number, number, number] {
-  return [range / 3, (range * 2) / 3, range];
+export function signalRingRadius(range: number, ring: number, scale = 1): number {
+  return (range * ring * scale) / SIGNAL_RING_COUNT;
 }
 
 /** A coverage disc set: three concentric rings at ⅓, ⅔ and the full range. */
@@ -647,7 +651,8 @@ export function coverageRings(items: readonly FurnitureItem[]): CoverageRings[] 
       if (!item.position || !item.signalRange) continue;
       if (!(kind === 'wifi' ? item.isWiFiAccessPoint : item.isCCTV)) continue;
       const range = item.signalRange;
-      rings.push({ kind, center: { ...item.position }, radii: signalRingRadii(range) });
+      // The outer ring is the range itself, as the exports always drew it.
+      rings.push({ kind, center: { ...item.position }, radii: [signalRingRadius(range, 1), signalRingRadius(range, 2), range] });
     }
   }
   return rings;
