@@ -2,7 +2,7 @@ import type { MessageParams, Translation } from '../core';
 import type { aCatalogue as en } from '../en/a-catalogue';
 
 export const aCatalogue: Translation<typeof en> = {
-  securityCameras: 'Kamera Keamanan',
+  securityCameras: 'Kamera keamanan',
   catalogue: 'Katalog',
   catalogueSelection: 'Pilihan katalog',
   all: 'Semua',

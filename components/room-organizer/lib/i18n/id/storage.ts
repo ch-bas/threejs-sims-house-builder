@@ -7,7 +7,7 @@ const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
 const savedLayouts = (count: number): string => plural(count, { other: '{count} tata letak tersimpan' });
 const restorePoints = (count: number): string => plural(count, { other: '{count} titik pemulihan' });
 const keptVersions = (count: number): string => plural(count, { other: '{count} versi yang dipertahankan' });
-const recoveryCopies = (count: number): string => plural(count, { other: '{count} salinan pemulihan' });
+const recoveryCopies = (count: number): string => plural(count, { other: '{count} salinan yang dipulihkan' });
 const receivedHouses = (count: number): string => plural(count, { other: '{count} rumah yang diterima' });
 const customSets = (count: number): string => plural(count, { other: '{count} set kustom' });
 const parts = (count: number): string => plural(count, { other: '{count} bagian' });
@@ -36,7 +36,7 @@ export const storage: Translation<typeof en> = {
   failedReceivedHouses: 'rumah yang diterima',
   failedCustomSets: 'set kustom',
   failedSavedLayout: 'tata letak tersimpan “{name}”',
-  failedRecoveryCopy: 'sebuah salinan pemulihan',
+  failedRecoveryCopy: 'sebuah salinan yang dipulihkan',
   failedSetting: 'sebuah pengaturan',
   quotedName: '“{name}”',
   skippedReceived: (p: MessageParams) => `${receivedHouses(n(p))} (${String(p.names)}): papan sudah penuh`,
@@ -93,7 +93,7 @@ export const storage: Translation<typeof en> = {
     n(p) === 1
       ? 'Sebuah dinding tanpa panjang, atau dinding belakang teras kedua, tidak disertakan.'
       : `${n(p)} dinding tanpa panjang, atau yang mengulang dinding belakang teras, tidak disertakan.`,
-  trimmedOriginalKept: 'Versi aslinya disimpan di Kelola → Tata Letak Tersimpan → Riwayat.',
+  trimmedOriginalKept: 'Versi aslinya disimpan di Kelola → Tata letak tersimpan → Riwayat.',
   keptVersionEvicted: 'Sebuah versi yang dipertahankan, “{label}”, dihapus agar rumah Anda dapat disimpan.',
   keptVersionsUnreadableEvicted: 'Versi yang dipertahankan dan tidak dapat dibaca dihapus agar rumah Anda dapat disimpan.',
   downloadWithoutPlanImage:
@@ -101,8 +101,8 @@ export const storage: Translation<typeof en> = {
 
   keepMissing: 'Titik pemulihan itu sudah tidak ada: titik itu dihapus untuk memberi ruang.',
   keepUnreadable: 'Titik pemulihan itu tidak dapat dibaca, sehingga tidak dapat dipertahankan.',
-  keepFull: 'Sudah ada {limit} versi yang dipertahankan. Lepaskan salah satunya terlebih dahulu.',
-  keepTooBig: 'Tidak ada ruang untuk mempertahankan versi ini di samping versi lainnya. Lepaskan salah satunya terlebih dahulu.',
+  keepFull: 'Sudah ada {limit} versi yang dipertahankan. Lepaskan sematan salah satunya terlebih dahulu.',
+  keepTooBig: 'Tidak ada ruang untuk mempertahankan versi ini di samping versi lainnya. Lepaskan sematan salah satunya terlebih dahulu.',
   keepAutosaveRoom: 'Mempertahankan versi ini tidak akan menyisakan ruang untuk menyimpan rumah Anda. Kosongkan sebagian ruang di Penyimpanan & cadangan terlebih dahulu.',
   keepStorage: 'Versi ini tidak dapat dipertahankan: penyimpanan browser penuh atau diblokir.',
   keepAlready: 'Versi ini sudah dipertahankan.',
@@ -111,7 +111,7 @@ export const storage: Translation<typeof en> = {
   tenantLibrary: 'Tata letak tersimpan',
   tenantRestorePoints: 'Titik pemulihan',
   tenantKeptVersions: 'Versi yang dipertahankan',
-  tenantRecovery: 'Salinan pemulihan',
+  tenantRecovery: 'Salinan yang dipulihkan',
   tenantPasteboard: 'Rumah yang diterima',
   tenantCustomSets: 'Set kustom',
   tenantSettings: 'Pengaturan',

@@ -4,7 +4,7 @@ import type { settings as en } from '../en/settings';
 export const settings: Translation<typeof en> = {
   viewOptions: 'Opsi tampilan',
   groupView: 'Tampilan',
-  groupSnapping: 'Penjepretan',
+  groupSnapping: 'Jepret',
   quality: 'Kualitas',
   measurementLabel: 'Alat jarak',
   measurementHint: 'Klik dua titik, dalam 3D atau di denah',

@@ -32,8 +32,8 @@ export const notices: Translation<typeof en> = {
   replaceTitleImported: 'Ganti rumah Anda saat ini dengan “{name}” yang diimpor?',
   replaceTitleTemplate: 'Ganti rumah Anda saat ini dengan templat {template}?',
   replaceTitleChallenge: 'Ganti rumah Anda saat ini dengan tantangan {challenge}?',
-  replaceBody: 'Urungkan akan mengembalikannya, dan rumah ini disimpan di Kelola → Tata Letak Tersimpan → Riwayat.{note}',
-  replaceBodyOpening: 'Rumah tersimpan Anda masih dibuka. Rumah itu disimpan di Kelola → Tata Letak Tersimpan → Riwayat.{note}',
+  replaceBody: 'Urungkan akan mengembalikannya, dan rumah ini disimpan di Kelola → Tata letak tersimpan → Riwayat.{note}',
+  replaceBodyOpening: 'Rumah tersimpan Anda masih dibuka. Rumah itu disimpan di Kelola → Tata letak tersimpan → Riwayat.{note}',
   replaceConfirm: 'Ganti',
 
   templateSoldBack: 'Perabot yang diganti dijual kembali seharga {rate}%: {amount} dihapusbukukan.',
@@ -42,19 +42,19 @@ export const notices: Translation<typeof en> = {
   sharedHouseName: 'rumah yang dibagikan',
   keptTourCopy: 'Salinan “{name}” disimpan: rumah ini kini tersimpan di sini.',
   keptTourCopyAside:
-    'Salinan “{name}” disimpan: rumah ini kini tersimpan di sini. Rumah Anda sebelumnya disimpan sebagai salinan yang dipulihkan di Kelola → Tata Letak Tersimpan → Riwayat.',
+    'Salinan “{name}” disimpan: rumah ini kini tersimpan di sini. Rumah Anda sebelumnya disimpan sebagai salinan yang dipulihkan di Kelola → Tata letak tersimpan → Riwayat.',
 
-  openingHouseKept: 'Rumah tersimpan Anda masih dibuka, jadi salinannya disimpan di Kelola → Tata Letak Tersimpan → Riwayat.',
+  openingHouseKept: 'Rumah tersimpan Anda masih dibuka, jadi salinannya disimpan di Kelola → Tata letak tersimpan → Riwayat.',
   editsWhileOpening: 'Rumah tersimpan Anda selesai dibuka, jadi perubahan selama pemuatan tidak disimpan.',
   noRoomToKeepYours:
-    'Tidak ada ruang untuk menyimpan salinan rumah Anda sendiri terlebih dahulu, jadi tidak ada yang diubah. Kosongkan ruang di Kelola → Penyimpanan (Bangun sendiri membuka rumah Anda), lalu buka tautan itu lagi.',
+    'Tidak ada ruang untuk menyimpan salinan rumah Anda sendiri terlebih dahulu, jadi tidak ada yang diubah. Kosongkan ruang di Kelola → Penyimpanan & cadangan (“Bangun rumah Anda sendiri” membuka rumah Anda), lalu buka tautan itu lagi.',
   copyNotSavedQuota:
-    'Penyimpanan penuh: salinan tidak dapat disimpan, jadi tidak ada yang diubah. Kosongkan ruang di Kelola → Penyimpanan, lalu buka tautan itu lagi.',
+    'Penyimpanan penuh: salinan tidak dapat disimpan, jadi tidak ada yang diubah. Kosongkan ruang di Kelola → Penyimpanan & cadangan, lalu buka tautan itu lagi.',
   copyNotSavedBlocked: 'Browser ini memblokir penyimpanan situs, jadi salinan tidak dapat disimpan di sini. Tidak ada yang diubah.',
   copyNotSavedUnknown: 'Salinan tidak dapat disimpan, jadi tidak ada yang diubah. Coba lagi sebentar lagi.',
   copyNotSavedNewer:
-    'Versi editor yang lebih baru menyimpan rumah Anda, jadi versi ini tidak menggantinya. Pilih Tetap simpan di sini saat ditanya (atau di bawah status penyimpanan), lalu simpan salinannya lagi.',
-  savedHouseUnreadable: 'Rumah tersimpan Anda tidak dapat dibuka, jadi salinannya disimpan di Kelola → Tata Letak Tersimpan → Riwayat.',
+    'Versi editor yang lebih baru menyimpan rumah Anda, jadi versi ini tidak menggantinya. Pilih “Tetap simpan di sini” saat ditanya (atau di bawah status penyimpanan), lalu simpan salinannya lagi.',
+  savedHouseUnreadable: 'Rumah tersimpan Anda tidak dapat dibuka, jadi salinannya disimpan di Kelola → Tata letak tersimpan → Riwayat.',
   openedWithoutPlan: 'Rumah dibuka tanpa denahnya. {reason}',
   sharedHouseCrashed: 'Rumah yang dibagikan mengalami galat dan tidak dapat ditampilkan, jadi rumah Anda sendiri yang dibuka.',
   sharedLinkTooLarge: 'Tautan berbagi ini jauh lebih besar dari rumah mana pun, jadi tidak dibuka. Rumah Anda sendiri tidak berubah.',
@@ -66,7 +66,7 @@ export const notices: Translation<typeof en> = {
   updateActionName: 'Muat ulang untuk membuka versi baru',
   updateNotSaved: 'Perubahan terakhir Anda belum disimpan, jadi halaman tidak dimuat ulang. Periksa status penyimpanan, lalu coba lagi.',
   updateNewerSaved:
-    'Tab lain menyimpan versi rumah Anda yang lebih baru, jadi halaman tidak dimuat ulang. Pilih Tetap simpan di sini, atau muat ulang tab itu terlebih dahulu.',
+    'Tab lain menyimpan versi rumah Anda yang lebih baru, jadi halaman tidak dimuat ulang. Pilih “Tetap simpan di sini”, atau muat ulang tab itu terlebih dahulu.',
   updateStuck: 'Versi baru tidak berjalan, jadi tidak ada yang diubah. Coba Muat ulang lagi sebentar lagi.',
   updateNotNow: 'Selesaikan pekerjaan Anda dulu, lalu muat ulang untuk memperbarui.',
 
@@ -80,7 +80,7 @@ export const notices: Translation<typeof en> = {
   albumFullConfirm: 'Simpan dan hapus',
 
   setStorageFull: 'Set tidak dapat disimpan — penyimpanan browser penuh.',
-  setSaved: '“{name}” disimpan ke Set Perabot.',
+  setSaved: '“{name}” disimpan ke Set perabot.',
 
   roomCopied: '{name} disalin: Tempel ruangan menaruhnya di lantai mana pun.',
 

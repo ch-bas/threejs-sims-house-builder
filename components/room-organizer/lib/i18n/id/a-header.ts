@@ -21,7 +21,7 @@ export const aHeader: Translation<typeof en> = {
   showAllSwitcher2D:
     'Tampilkan semua lantai sekaligus (lantai lain tampil tembus pandang, atau padat jika semua dinding naik) — kembali ke tampilan 3D',
   duplicateFloor: 'Duplikat lantai aktif',
-  clone: 'Duplikat',
+  clone: 'Klon',
   addEmptyFloor: 'Tambah lantai kosong baru',
   floorName: 'Nama lantai',
   renameFloor: 'Ganti nama {name}',
@@ -50,7 +50,7 @@ export const aHeader: Translation<typeof en> = {
   dismiss: 'Tutup',
   quotaLabel: 'Penyimpanan penuh — perubahan tidak disimpan',
   quotaDetail:
-    'Penyimpanan browser penuh. Hapus gambar denah, hapus tata letak tersimpan, atau hapus salinan yang dipulihkan di Kelola → Tata Letak Tersimpan → Riwayat — atau simpan pekerjaan Anda dengan Kelola → Ekspor / bagikan → JSON.',
+    'Penyimpanan browser penuh. Hapus gambar denah, hapus tata letak tersimpan, atau hapus salinan yang dipulihkan di Kelola → Tata letak tersimpan → Riwayat — atau simpan pekerjaan Anda dengan Kelola → Ekspor / bagikan → JSON.',
   blockedLabel: 'Penyimpanan diblokir di browser ini — ekspor JSON untuk menyimpan pekerjaan Anda',
   blockedDetail:
     'Browser ini memblokir penyimpanan situs (mode privat, cookie diblokir, atau pengaturan privasi), jadi tidak ada yang dapat disimpan di sini. Kelola → Ekspor / bagikan → JSON mengunduh rumah Anda.',
@@ -58,7 +58,7 @@ export const aHeader: Translation<typeof en> = {
   unknownDetail: 'Browser menolak menyimpan rumah. Kelola → Ekspor / bagikan → JSON menyimpan pekerjaan Anda.',
   newerLabel: 'Tidak disimpan — versi yang lebih baru menyimpan rumah ini',
   newerDetail:
-    'Versi editor yang lebih baru terakhir menyimpan rumah ini. Menyimpan di sini dapat menghilangkan detail yang hanya dikenal versi itu, jadi versi ini menunggu Anda: Tetap simpan di sini terus menyimpan di versi ini, dan Kelola → Ekspor / bagikan → JSON menyimpan apa yang tampil di layar dalam kedua kasus.',
+    'Versi editor yang lebih baru terakhir menyimpan rumah ini. Menyimpan di sini dapat menghilangkan detail yang hanya dikenal versi itu, jadi versi ini menunggu Anda: “Tetap simpan di sini” terus menyimpan di versi ini, dan Kelola → Ekspor / bagikan → JSON menyimpan apa yang tampil di layar dalam kedua kasus.',
   autoSaveOn: 'Simpan otomatis aktif',
   saving: 'Menyimpan…',
   savedAgo: 'Disimpan {age}',

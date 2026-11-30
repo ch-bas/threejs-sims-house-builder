@@ -7,14 +7,14 @@ export const wallPaint: Translation<typeof en> = {
   surfaceWalls: 'Dinding',
   surfaceFloor: 'Lantai',
 
-  wallPattern: 'Pola Dinding',
-  floorPattern: 'Pola Lantai',
+  wallPattern: 'Pola dinding',
+  floorPattern: 'Pola lantai',
   applyTo: 'Terapkan ke',
   interiorWallSelected: '· Dinding dalam dipilih',
   wallSelected: '· Dinding dipilih',
-  wallVisibility: 'Visibilitas Dinding',
-  wallColour: 'Warna Dinding · {palette}',
-  floorColour: 'Warna Lantai · {palette}',
+  wallVisibility: 'Visibilitas dinding',
+  wallColour: 'Warna dinding · {palette}',
+  floorColour: 'Warna lantai · {palette}',
   demolishWall: 'Bongkar dinding',
 
   wallSolid: 'Polos',
@@ -82,6 +82,6 @@ export const wallPaint: Translation<typeof en> = {
   removeWest: 'Hapus dinding barat (sisi terbuka)',
 
   useColour: 'Gunakan warna {colour}',
-  customColourTitle: 'Pilih warna khusus',
-  customColour: 'Warna khusus',
+  customColourTitle: 'Pilih warna kustom',
+  customColour: 'Warna kustom',
 };

@@ -3,8 +3,8 @@ import type { format as en } from '../en/format';
 
 export const format: Translation<typeof en> = {
   justNow: 'baru saja',
-  secondsAgo: '{count} dtk yang lalu',
-  minutesAgo: '{count} mnt yang lalu',
+  secondsAgo: '{count} detik yang lalu',
+  minutesAgo: '{count} menit yang lalu',
   hoursAgo: '{count} jam yang lalu',
   daysAgo: (p) => plural(Number(p.count), { other: '{count} hari yang lalu' }, 'id'),
   millions: '{amount} jt',
