@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeItem } from './__testfixtures__/fixtures';
-import { contactBlob, planContactShadow, rectCorners, type ContactPlan } from './contact-shadow';
+import { contactBlob, FIGURE_SHADOW_MAX, figureSlopeScale, figureSun, NO_FIGURE_SUN, planContactShadow, rectCorners, type ContactPlan } from './contact-shadow';
 import type { FloorLayout, FurnitureItem } from './types';
 
 const item = (type: string, over: Partial<FurnitureItem> = {}): FurnitureItem =>
@@ -21,8 +21,20 @@ describe('contactBlob (#754)', () => {
     expect(contactBlob(item('dining-table'))?.raised).toBe(true);
   });
 
-  it.each(['rug', 'painting', 'pendant-light', 'door', 'window', 'computer', 'person', 'no-such-type'])('leaves %s out', (type) => {
+  it.each(['rug', 'painting', 'pendant-light', 'door', 'window', 'computer', 'no-such-type'])('leaves %s out', (type) => {
     expect(contactBlob(item(type))).toBeNull();
+  });
+
+  it.each(['person', 'pet'])('gives a placed %s a small patch at the feet, inside its box (#670)', (type) => {
+    const blob = contactBlob(item(type, { width: 0.5, depth: 0.3, rotation: 1 }))!;
+    expect(blob).toMatchObject({ x: 1, z: 2, rotation: 1, raised: false, figure: true });
+    expect(blob.width).toBeLessThan(0.5);
+    expect(blob.depth).toBeLessThan(0.3);
+  });
+
+  it('marks nothing but people and pets as a figure', () => {
+    expect(contactBlob(item('sofa'))).not.toHaveProperty('figure');
+    expect(contactBlob(item('dining-table'))).not.toHaveProperty('figure');
   });
 
   it('leaves an unplaced item out', () => {
@@ -115,5 +127,36 @@ describe('rectCorners (#754)', () => {
     // A mesh's +X end swings to −Z under a quarter turn.
     expect(corners[1]![0]).toBeCloseTo(0, 6);
     expect(corners[1]![1]).toBeCloseTo(-1, 6);
+  });
+});
+
+describe('figureSun (#670)', () => {
+  it('runs a streak away from the sun, the figure over the tangent of its elevation', () => {
+    // 45 degrees up, from the east (+x): 1.75 m long, toward -x.
+    const sun = figureSun([10, 10, 0], 0.9);
+    expect(sun.length).toBeCloseTo(1.75, 6);
+    expect(Math.sin(sun.yaw)).toBeCloseTo(-1, 6);
+    expect(sun.strength).toBeCloseTo(0.9, 6);
+  });
+
+  it('caps a low sun and lengthens as the sun drops', () => {
+    expect(figureSun([10, 9, 0], 1).length).toBeLessThan(figureSun([10, 4, 0], 1).length);
+    expect(figureSun([10, 0.5, 0], 1).length).toBe(FIGURE_SHADOW_MAX);
+  });
+
+  it('casts nothing with the sun under the horizon, overhead, or faded out', () => {
+    expect(figureSun([10, -1, 0], 1)).toBe(NO_FIGURE_SUN);
+    expect(figureSun([0, 10, 0], 1)).toBe(NO_FIGURE_SUN);
+    expect(figureSun([10, 10, 0], 0)).toBe(NO_FIGURE_SUN);
+  });
+});
+
+describe('figureSlopeScale (#670)', () => {
+  it('keeps the patches whole on the level and shrinks them by a step, never to nothing', () => {
+    expect(figureSlopeScale(0)).toBe(1);
+    expect(figureSlopeScale(0.05)).toBeGreaterThan(0.9);
+    expect(figureSlopeScale(0.4)).toBeLessThan(0.6);
+    expect(figureSlopeScale(5)).toBe(0.3);
+    expect(figureSlopeScale(-0.4)).toBe(figureSlopeScale(0.4));
   });
 });
