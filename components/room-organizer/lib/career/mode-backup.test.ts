@@ -91,4 +91,33 @@ describe('backups carry the other mode’s house and the mode (#1036)', () => {
     expect(window.localStorage.getItem(APP_MODE_KEY)).toBe(JSON.stringify({ mode: 'game' }));
     expect(window.localStorage.getItem(MAIN_MODE_KEY)).toBe('home');
   });
+
+  it('puts the main house back as its mode’s house: a game house restored where the home builder shows', () => {
+    window.localStorage.setItem(APP_MODE_KEY, JSON.stringify({ mode: 'game' }));
+    setShownMode('game');
+    parkHouse('home', house('Home', 2));
+    const job = house('Job', 3);
+    const text = JSON.stringify(createBackup(job));
+    expect(reread(text).mainMode).toBe('game');
+    // A fresh browser, on the home builder.
+    window.localStorage.clear();
+    resetAppModeForTests();
+    resetModeGuardForTests();
+    const current = house('Fresh', 1);
+    window.localStorage.setItem(MAIN, JSON.stringify(current));
+    setShownMode('home');
+    const report = restoreBackup(reread(text), current);
+    expect(readParkedHouse('game')?.name).toBe('Job');
+    expect(listSavedLayouts().map((entry) => entry.name)).not.toContain('Job');
+    expect(report.modeHouses).toBe(1);
+    // The home house the file parked is the shown mode's here: the library keeps it.
+    expect(listSavedLayouts().map((entry) => entry.name)).toContain('Home (backup)');
+    // The same file again adds nothing.
+    expect(restoreBackup(reread(text), current).modeHouses).toBe(0);
+  });
+
+  it('a file without the main house’s mode reads it from the mode it was saved in', () => {
+    const text = JSON.stringify({ ...createBackup(house('Job', 1)), mainMode: undefined, settings: { [APP_MODE_KEY]: JSON.stringify({ mode: 'game' }) } });
+    expect(reread(text).mainMode).toBe('game');
+  });
 });

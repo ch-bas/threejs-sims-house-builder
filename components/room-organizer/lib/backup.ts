@@ -1,4 +1,4 @@
-import { APP_MODE_KEY, readAppMode } from './career/app-mode';
+import { APP_MODE_KEY, parseStoredAppMode, readAppMode } from './career/app-mode';
 import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } from './career/career-store';
 import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
@@ -116,6 +116,8 @@ export interface BackupBundle {
    * it lack the part, which reads as empty; an older editor ignores it.
    */
   modeHouses?: { mode: AppMode; layout: unknown }[];
+  /** Which mode the main house belongs to (#1036); files before it lack it (the stored mode is used). */
+  mainMode?: AppMode;
   /**
    * The architect career (#1025), as stored; absent when there is none.
    * Files written before it lack the part; an older editor ignores it.
@@ -141,6 +143,8 @@ export interface ParsedBackup {
   settings: Record<string, string>;
   /** The other mode's houses (#1036): `stored` as the file holds it, `layout` as it opens. */
   modeHouses: { mode: AppMode; stored: RoomLayout; layout: RoomLayout }[];
+  /** The mode the main house belongs to, or null when the file can't say. */
+  mainMode: AppMode | null;
   /** The career the file holds, validated (#1025); absent when it holds none. */
   career?: CareerState;
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
@@ -206,6 +210,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     customSets: listCustomSets(),
     settings,
     modeHouses: storage ? storedModeHouses(storage) : [],
+    mainMode: getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home',
     ...(career !== null ? { career } : {}),
   };
 }
@@ -399,6 +404,10 @@ export function parseBackup(text: string): BackupParseResult {
     }
   }
 
+  // The main house's mode: as the file says, else the mode it was saved in.
+  const mainMode: AppMode | null =
+    json.mainMode === 'home' || json.mainMode === 'game' ? json.mainMode : (parseStoredAppMode(settings[APP_MODE_KEY] ?? null)?.mode ?? null);
+
   return {
     ok: true,
     bundle: {
@@ -412,6 +421,7 @@ export function parseBackup(text: string): BackupParseResult {
       customSets,
       settings,
       modeHouses,
+      mainMode,
       ...(career ? { career } : {}),
       invalid,
     },
@@ -538,8 +548,11 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   };
   const localPoints = listSnapshots().map((summary) => summary.id);
 
-  restoreLibrary(backup, current, report);
+  // The main house of the other mode goes into that mode's slot, not the library.
+  const parkMain = mainModeSlot(backup, current);
+  restoreLibrary(backup, current, report, parkMain !== null);
   restoreModeHouses(backup, current, report);
+  if (parkMain !== null) restoreMainModeHouse(backup, parkMain, report);
 
   const received = importReceivedLayouts(backup.received);
   if (received === null) report.failed.push(t('storage.failedReceivedHouses'));
@@ -577,12 +590,12 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   return report;
 }
 
-function restoreLibrary(backup: ParsedBackup, current: RoomLayout, report: RestoreReport): void {
+function restoreLibrary(backup: ParsedBackup, current: RoomLayout, report: RestoreReport, skipMain: boolean): void {
   // One re-measure for the whole restore, not one per house (#711).
-  batchLibraryChanges(() => restoreLibraryHouses(backup, current, report));
+  batchLibraryChanges(() => restoreLibraryHouses(backup, current, report, skipMain));
 }
 
-function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report: RestoreReport): void {
+function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report: RestoreReport, skipMain: boolean): void {
   const save = (stored: RoomLayout, name: string, savedAt?: number): void => {
     const outcome = saveNamedLayout(stored, name, savedAt === undefined ? {} : { savedAt });
     if (outcome.ok) report.library += 1;
@@ -594,9 +607,46 @@ function restoreLibraryHouses(backup: ParsedBackup, current: RoomLayout, report:
     save(entry.stored, layoutSlugExists(name) ? freeLibraryName(name) : name, entry.savedAt);
   }
   const house = backup.house;
-  if (house && !isUntouched(house) && !sameHouseContent(house, current) && !libraryHolds(house)) {
+  if (!skipMain && house && !isUntouched(house) && !sameHouseContent(house, current) && !libraryHolds(house)) {
     save(house, freeLibraryName(house.name || 'Untitled'));
   }
+}
+
+/**
+ * The mode whose empty slot the file's main house goes into (#1036), or
+ * null: only when it belongs to the mode not on screen here, that slot is
+ * free and the file parks nothing else there, and it isn't the house on
+ * screen. A game house restored into a browser showing the home builder
+ * comes back with a switch, as it would have in the browser it came from.
+ */
+function mainModeSlot(backup: ParsedBackup, current: RoomLayout): AppMode | null {
+  const storage = localStorageOrNull();
+  const { house, mainMode } = backup;
+  if (!storage || !house || mainMode === null || isUntouched(house) || sameHouseContent(house, current)) return null;
+  const shown = getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home';
+  if (mainMode === shown || hasParkedHouse(mainMode, storage) || backup.modeHouses.some((entry) => entry.mode === mainMode)) return null;
+  return mainMode;
+}
+
+/** The file's main house into its mode's slot; failing that (no room), into the library as any house. */
+function restoreMainModeHouse(backup: ParsedBackup, mode: AppMode, report: RestoreReport): void {
+  const storage = localStorageOrNull();
+  const house = backup.house;
+  if (!storage || !house) return;
+  try {
+    setItemEvictingSnapshots(storage, parkedHouseKey(mode), JSON.stringify(house));
+    report.modeHouses = (report.modeHouses ?? 0) + 1;
+    return;
+  } catch {
+    // No room as that mode's house: the library rule decides.
+  }
+  if (libraryHolds(house)) return;
+  batchLibraryChanges(() => {
+    const name = freeLibraryName(house.name || 'Untitled');
+    const outcome = saveNamedLayout(house, name, {});
+    if (outcome.ok) report.library += 1;
+    else report.failed.push(t('storage.failedSavedLayout', { name }));
+  });
 }
 
 /**
