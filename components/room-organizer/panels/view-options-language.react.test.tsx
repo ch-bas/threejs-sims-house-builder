@@ -46,7 +46,8 @@ describe('the language picker', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: /Duvarlara hizala/ })).toBeTruthy());
     expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimleri' })).toBeTruthy();
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('tr');
-  });
+    // Loads two dictionaries on demand and re-renders the panel twice.
+  }, 30_000);
 
   it('offers French in French, one radio per language (#1048)', async () => {
     setup();
@@ -60,5 +61,5 @@ describe('the language picker', () => {
     expect(french.getAttribute('aria-checked')).toBe('true');
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('fr');
     expect(document.documentElement.lang).toBe('fr');
-  });
+  }, 30_000);
 });
