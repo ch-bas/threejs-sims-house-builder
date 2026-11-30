@@ -363,16 +363,18 @@ export function rankedReasons(findings: readonly HouseFinding[]): RankedReason[]
 
 /** What the fee pays by stars (the career store's rule): 40 %, 75 %, all of it. */
 export const STAR_PAY: Readonly<Record<1 | 2 | 3, number>> = { 1: 0.4, 2: 0.75, 3: 1 };
-/** A tenth of the unspent budget is paid as a bonus, up to half the fee. */
+/** A tenth of the unspent budget is paid as a bonus, up to half the fee ... */
 export const LEFTOVER_BONUS_RATE = 0.1;
+/** ... and scaled by the stars: handing over nothing earns no bonus (#1023 review). */
+export const STAR_BONUS: Readonly<Record<1 | 2 | 3, number>> = { 1: 0, 2: 0.5, 3: 1 };
 
-/** What the hand-over pays, as the career store settles it (K4's `payFor`): shown on the card. */
+/** What the hand-over pays, as the career store settles it (K4's `payFor`, same rule): shown on the card. */
 export function moveInPay(commission: Pick<Commission, 'fee' | 'budget'>, result: Pick<MoveInResult, 'stars' | 'leftover'>): { fee: number; bonus: number; paid: number } {
   const positive = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
   const base = positive(commission.fee);
   const fee = Math.round(base * STAR_PAY[result.stars]);
   const leftover = Math.min(positive(result.leftover), positive(commission.budget));
-  const bonus = Math.min(Math.round(leftover * LEFTOVER_BONUS_RATE), Math.round(base / 2));
+  const bonus = Math.round(Math.min(leftover * LEFTOVER_BONUS_RATE, base / 2) * STAR_BONUS[result.stars]);
   return { fee, bonus, paid: fee + bonus };
 }
 
@@ -417,15 +419,20 @@ const QUEUE_MINUTES_PER_POINT = 12;
 function morningQueue(world: HouseWorld, commission: Commission, found: HouseFinding[]): HouseFinding[] {
   const home = homePlace(world);
   const bathrooms = new Set<string>();
+  let washes = false;
   for (const storey of world.storeys) {
     for (const spot of storey.spots) {
       if (spot.need !== 'hygiene' || !WASH_TYPES.has(spot.itemType)) continue;
       const place = spotPlace(storey.index, spot);
       if (!home || !world.reaches(home, place)) continue;
+      // Only a room the critic calls a bathroom is one: a basin in the kitchen eases no morning (#1023 review).
       const room = world.roomAt(place);
-      bathrooms.add(room ? `room:${room.key}` : `spot:${spot.key}`);
+      if (room?.type === 'bathroom') bathrooms.add(room.key);
+      else washes = true;
     }
   }
+  // Washing with no bathroom of its own (an open plan) is still one place to queue at.
+  if (bathrooms.size === 0 && washes) bathrooms.add('open');
   const rest = found.filter((f) => f.kind !== 'queuedBathroom' && f.kind !== 'noBathroomQueue');
   const rush = commission.residents.filter((r) => !r.traits.includes('nightOwl')).length;
   if (bathrooms.size === 0 || commission.residents.length === 0) return rest;

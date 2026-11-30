@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from '../__testfixtures__/cpu-time';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
-import { big as bigHouse, door, familyCommission, familyHouse, item, resident, shed, spoilt, without } from './__testfixtures__/houses';
+import { big as bigHouse, door, familyCommission, familyHouse, gridHouse, item, resident, shed, spoilt, wall, without } from './__testfixtures__/houses';
 import { CRITIC_KINDS } from './critic';
-import { DAY_FROM, DAY_KINDS, DAY_TO, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
+import { DAY_FROM, DAY_KINDS, DAY_TO, moveInPay, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
 import type { RoomLayout } from '../types';
 import type { Commission, MoveInResult } from './types';
 
@@ -278,6 +278,102 @@ describe('a fair rating (#1023 review)', () => {
     const { cpuMs } = measureCpu(() => runMoveIn(big, family));
     expect(cpuMs).toBeLessThan(400);
   }, 30000);
+});
+
+describe('round-two holes (#1023, #1024 review)', () => {
+  const S = Math.PI;
+  const toilet = (id: string, x: number, z: number, r = 0) => item({ id, type: 'toilet', width: 0.4, depth: 0.7, height: 0.8, position: { x, z }, rotation: r });
+  const basin = (id: string, x: number, z: number, r = 0) => item({ id, type: 'bathroom-sink', width: 0.6, depth: 0.45, height: 0.85, position: { x, z }, rotation: r });
+
+  it('a toilet boxed in behind walls is no toilet', () => {
+    const sealed = spoilt((f) => {
+      without(f.upper, 'toilet');
+      f.upperWalls.push(wall('b1', 1.6, -4, 1.6, -3), wall('b2', 1.6, -3, 2.6, -3), wall('b3', 2.6, -3, 2.6, -4));
+      f.upper.push(toilet('sealed', 2.1, -3.6));
+    });
+    const withBasin = spoilt((f) => {
+      without(f.upper, 'toilet');
+      f.upperWalls.push(wall('b1', 1.4, -4, 1.4, -2.8), wall('b2', 1.4, -2.8, 2.8, -2.8), wall('b3', 2.8, -2.8, 2.8, -4));
+      f.upper.push(toilet('sealed', 1.8, -3.6), basin('sb', 2.4, -3.75));
+    });
+    for (const layout of [sealed, withBasin]) {
+      const result = day(layout);
+      expect(kindsOf(result)).toContain('noToilet');
+      expect(result.stars).toBe(1);
+    }
+  });
+
+  it('a door that leads nowhere is no way in', () => {
+    const cases: Record<string, RoomLayout> = {
+      upstairs: spoilt((f) => {
+        without(f.ground, 'front-door');
+        f.upper.push(door('sky-door', -3, -4, 0));
+      }),
+      inGarden: spoilt((f) => {
+        without(f.ground, 'front-door');
+        f.ground.push(door('garden-door', 0, 7, 0));
+      }),
+      intoSealedCloset: spoilt((f) => {
+        without(f.ground, 'front-door');
+        f.groundWalls.push(wall('cl1', -1, 3, 0, 3), wall('cl2', -1, 3, -1, 4));
+        f.ground.push(door('closet-front', -0.5, 4, S));
+      }),
+      partyWall: {
+        ...spoilt((f) => {
+          without(f.ground, 'front-door');
+          f.ground.push(door('party-door', 5, 2.8, -Math.PI / 2));
+        }),
+        neighbours: { east: true },
+      },
+    };
+    for (const [name, layout] of Object.entries(cases)) {
+      const result = day(layout);
+      expect(kindsOf(result), name).toContain('noFrontDoor');
+      expect(result.stars, name).toBe(1);
+    }
+    // The same door on the open side wall is a way in.
+    const side = spoilt((f) => {
+      without(f.ground, 'front-door');
+      f.ground.push(door('side-door', 5, 2.8, -Math.PI / 2));
+    });
+    expect(kindsOf(day(side))).not.toContain('noFrontDoor');
+  });
+
+  it('basins outside the bathroom never shorten the morning queue', () => {
+    const basins = day(spoilt((f) => f.ground.push(basin('kb', -4.6, 2.5, Math.PI / 2), basin('lb', 4.6, 3.6, -Math.PI / 2))));
+    const queue = (r: MoveInResult) => r.findings.find((f) => f.kind === 'queuedBathroom')?.weight;
+    expect(queue(basins)).toBe(queue(goodDay));
+    expect(basins.score).toBeLessThanOrEqual(goodDay.score);
+  });
+
+  it('pays no leftover bonus for handing over an empty plot', () => {
+    const commission = familyCommission({ budget: 50000, fee: 5150 });
+    const plot = makeLayout({ width: 10, height: 8, budget: { writeOff: 0, amount: 50000 }, floors: [makeFloor({ items: [door('front', 0, 4, Math.PI)] })] });
+    const result = runMoveIn(plot, commission);
+    expect(result.stars).toBe(1);
+    expect(moveInPay(commission, result)).toEqual({ fee: Math.round(0.4 * 5150), bonus: 0, paid: Math.round(0.4 * 5150) });
+    expect(moveInPay(commission, { stars: 2, leftover: 10000 }).bonus).toBe(500);
+    expect(moveInPay(commission, { stars: 3, leftover: 100000 }).bonus).toBe(2575);
+  });
+
+  it('keeps a 48 m square house of four storeys and six residents under 400 ms of CPU', () => {
+    const six = familyCommission({
+      residents: [
+        resident('r0', 40, ['worksFromHome', 'gardener']),
+        resident('r1', 38, ['cook', 'hostsDinners', 'bookworm']),
+        resident('r2', 70, ['avoidsStairs', 'earlyRiser']),
+        resident('r3', 12, ['child', 'musician']),
+        resident('r4', 25, ['nightOwl', 'gardener']),
+        resident('r5', 5, ['child']),
+      ],
+    });
+    for (const walls of [false, true]) {
+      const layout = gridHouse(4, 38, 48, 48, walls);
+      runMoveIn(layout, six);
+      const { cpuMs } = measureCpu(() => runMoveIn(layout, six));
+      expect(cpuMs, walls ? 'walls' : 'open').toBeLessThan(400);
+    }
+  }, 60000);
 });
 
 describe('score and stars', () => {
