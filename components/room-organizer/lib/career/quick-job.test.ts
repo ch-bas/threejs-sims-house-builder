@@ -1,28 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { layoutReducer } from '../../hooks/layout-reducer';
 import { budgetRemaining, isHardBudgetOn } from '../budget';
 import { hasCollisions } from '../geometry';
 import { parseStoredLayout } from '../schema';
+import { commissionBrief } from './commissions';
 import { isQuickJobHouse, quickJobAdded, quickJobCommission, quickJobItems, quickJobLayout, quickJobLot } from './quick-job';
 import type { Commission } from './types';
 
-// The commissions track fills `generateCommission`; the quick job only asks it for its brief.
-vi.mock('./commissions', () => ({
-  generateCommission: (seed: number, level: number, options: { quick?: true }) => ({ ...QUICK, seed, level, ...(options.quick ? { quick: true } : {}) }),
-}));
 
-const QUICK: Commission = {
-  id: 'c-1029-1',
-  seed: 1029,
-  level: 1,
-  householdKey: 'solo',
-  residents: [{ id: 'r0', nameKey: 'ada', age: 31, traits: ['cook'] }],
-  lot: { kind: 'starter', width: 6, depth: 5, floors: 1 },
-  budget: 3000,
-  fee: 500,
-  wishes: ['kitchenWithWorktop', 'readingCorner'],
-  quick: true,
-};
+// The commissions module's real quick brief (#1022).
+const QUICK: Commission = quickJobCommission();
 
 describe('the quick job (#1029)', () => {
   it('asks the commissions module for its one quick brief', () => {
@@ -37,7 +24,9 @@ describe('the quick job (#1029)', () => {
     expect(layout.width).toBe(6);
     expect(layout.height).toBe(5);
     expect(layout.floors).toHaveLength(1);
-    expect(layout.commission).toEqual({ id: 'c-1029-1', seed: 1029, level: 1, quick: true, startedAt: 1234 });
+    expect(layout.commission).toEqual({ id: QUICK.id, seed: 1029, level: 1, quick: true, startedAt: 1234, brief: commissionBrief(QUICK) });
+    // The brief survives a load as stored, not regenerated.
+    expect(parseStoredLayout(JSON.parse(JSON.stringify(layout)))?.commission).toEqual(layout.commission);
     expect(isQuickJobHouse(layout)).toBe(true);
     expect(isHardBudgetOn(layout)).toBe(true);
     // What came built is on the house, not on the player's money.

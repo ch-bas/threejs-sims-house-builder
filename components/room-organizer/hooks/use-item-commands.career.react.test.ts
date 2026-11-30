@@ -11,7 +11,12 @@ import type { LayoutActions } from './use-layout-state';
 import type { FloorLayout } from '../lib/types';
 
 const mode = vi.hoisted(() => ({ current: 'game' as 'game' | 'home' | null }));
-vi.mock('../lib/career/app-mode', () => ({ getAppMode: () => mode.current, setAppMode: () => undefined, subscribeAppMode: () => () => undefined }));
+vi.mock('../lib/career/app-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/career/app-mode')>()),
+  getAppMode: () => mode.current,
+  setAppMode: () => undefined,
+  subscribeAppMode: () => () => undefined,
+}));
 
 function setup(floor: FloorLayout, selected: readonly string[]) {
   const actions = { duplicateItem: vi.fn(() => 'copy'), addItems: vi.fn() } as unknown as LayoutActions;

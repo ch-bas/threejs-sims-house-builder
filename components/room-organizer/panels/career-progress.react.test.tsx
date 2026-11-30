@@ -31,7 +31,8 @@ vi.mock('../lib/share', async (importOriginal) => {
 });
 
 const mode: { current: AppMode | null } = { current: 'game' };
-vi.mock('../lib/career/app-mode', () => ({
+vi.mock('../lib/career/app-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/career/app-mode')>()),
   getAppMode: () => mode.current,
   setAppMode: () => undefined,
   subscribeAppMode: () => () => undefined,
@@ -129,7 +130,7 @@ describe('the storey limit (#1026)', () => {
 });
 
 describe('the career panel (#1025)', () => {
-  const job = makeLayout({ id: 'job', name: 'Okafor house', floors: [makeFloor({ items: [makeItem({ id: 'sofa' })] })] });
+  const job = makeLayout({ id: 'job', name: 'Okafor house', commission: { id: 'c-7-1', seed: 7, level: 1, startedAt: 1 }, floors: [makeFloor({ items: [makeItem({ id: 'sofa' })] })] });
 
   function seedCareer(): CareerState {
     const saved = saveNamedLayout({ ...job, commission: { id: 'c-1-1', seed: 1, level: 1, startedAt: 5 } } as RoomLayout, 'Okafor house');

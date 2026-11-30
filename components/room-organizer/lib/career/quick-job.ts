@@ -12,7 +12,7 @@
  */
 import { DEFAULT_ROOF } from '../constants';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
-import { generateCommission } from './commissions';
+import { commissionRef, generateCommission } from './commissions';
 import type { FurnitureItem, RoomLayout } from '../types';
 import type { Commission, CommissionRef } from './types';
 
@@ -34,9 +34,9 @@ export function quickJobCommission(): Commission {
   return generateCommission(QUICK_JOB_SEED, QUICK_JOB_LEVEL, { quick: true });
 }
 
-/** What a quick-job house stores about its brief. */
+/** What a quick-job house stores about its brief: the commissions module's ref, the brief with it. */
 export function quickJobRef(commission: Commission, startedAt: number): CommissionRef {
-  return { id: commission.id, seed: commission.seed, level: commission.level, quick: true, startedAt };
+  return { ...commissionRef(commission, startedAt), quick: true };
 }
 
 /** Whether a house is played as the quick job. */

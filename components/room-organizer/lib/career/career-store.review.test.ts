@@ -33,7 +33,12 @@ import {
 import type { CareerState, Commission, CommissionRef, FinishedCommission, MoveInResult } from './types';
 
 const mode = vi.hoisted(() => ({ current: null as 'game' | 'home' | null }));
-vi.mock('./app-mode', () => ({ getAppMode: () => mode.current, setAppMode: () => undefined, subscribeAppMode: () => () => undefined }));
+vi.mock('./app-mode', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./app-mode')>()),
+  getAppMode: () => mode.current,
+  setAppMode: () => undefined,
+  subscribeAppMode: () => () => undefined,
+}));
 
 const COMMISSION: Commission = {
   id: 'c-7-1', seed: 7, level: 1, householdKey: 'hh0',
@@ -233,10 +238,10 @@ describe('R5/R7: unreadable records', () => {
 
 describe('R6: a row opens only its own house', () => {
   it('never reuses a slot the history names, even once its house was deleted', () => {
-    const a = finishCommission({ layout: makeLayout({ id: 'house-A', name: 'Job' }), commission: COMMISSION, ref: ref(1), result: result(3), name: 'Job' });
+    const a = finishCommission({ layout: makeLayout({ id: 'house-A', name: 'Job', commission: ref(1) }), commission: COMMISSION, ref: ref(1), result: result(3), name: 'Job' });
     if (!a.ok) throw new Error('a');
     deleteNamedLayout(a.libraryId);
-    const b = finishCommission({ layout: makeLayout({ id: 'house-B', name: 'Job' }), commission: COMMISSION, ref: ref(2), result: result(1), name: 'Job' });
+    const b = finishCommission({ layout: makeLayout({ id: 'house-B', name: 'Job', commission: ref(2) }), commission: COMMISSION, ref: ref(2), result: result(1), name: 'Job' });
     if (!b.ok) throw new Error('b');
     expect(b.libraryId).not.toBe(a.libraryId);
     const resolved = resolveFinishedHouses(loadCareer().history);
@@ -254,7 +259,7 @@ describe('R6: a row opens only its own house', () => {
 
   it('finds a house a backup restored under another name', () => {
     const current = makeLayout({ id: 'open', name: 'Open' });
-    const job = makeLayout({ id: 'house-A', name: 'Job', floors: [{ ...makeLayout().floors[0]!, items: [makeItem({ id: 'sofa' })] }] });
+    const job = makeLayout({ id: 'house-A', name: 'Job', commission: ref(1), floors: [{ ...makeLayout().floors[0]!, items: [makeItem({ id: 'sofa' })] }] });
     const a = finishCommission({ layout: job, commission: COMMISSION, ref: ref(1), result: result(3), name: 'Job' });
     if (!a.ok) throw new Error('a');
     const text = JSON.stringify(createBackup(current));
