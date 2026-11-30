@@ -113,9 +113,17 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       db.createObjectStore(META, { autoIncrement: true });
       db.createObjectStore(PAYLOADS);
     };
-    request.onsuccess = () => resolve(request.result);
+    let gaveUp = false;
+    request.onsuccess = () => {
+      // Opened after all, once whatever blocked it closed: nobody waits for it now.
+      if (gaveUp) request.result.close();
+      else resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new DOMException('Blocked', 'VersionError'));
+    request.onblocked = () => {
+      gaveUp = true;
+      reject(new DOMException('Blocked', 'VersionError'));
+    };
   });
 }
 

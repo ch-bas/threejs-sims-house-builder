@@ -470,28 +470,42 @@ export function parseRecoveryRecord(meta: RecoveryMeta, entriesValue: unknown): 
 }
 
 /**
- * Whether a copy's restore changed storage, read from storage itself: once
- * any key it changes no longer holds the value found before, the restore ran
- * (or something since changed it, which a put-back then asks about). A copy
- * whose keys all still hold their values before never changed anything: its
- * restore never ran.
+ * Whether a copy's restore ran, read from storage itself (#707): its
+ * committed mark landed, or some key it changes holds the value the restore
+ * wrote (its digest after, unlike before). A tab that died before the mark
+ * keeps its Undo that way. Any other difference is an ordinary edit since,
+ * which says nothing: a copy whose restore never ran stays never-ran however
+ * the house is edited after.
  */
 export function copyRan(meta: RecoveryMeta, storage: Pick<Storage, 'getItem'>): boolean {
   if (meta.committed) return true;
-  return meta.changes.some(([key, before]) => {
+  return meta.changes.some(([key, before, after]) => {
+    if (after === before) return false;
     try {
-      return valueDigest(storage.getItem(key)) !== before;
+      return valueDigest(storage.getItem(key)) === after;
     } catch {
       return false;
     }
   });
 }
 
-/** The copy Storage & backup offers to put back: the newest one whose restore ran. */
-export function offeredCopy(metas: readonly RecoveryMeta[], storage: Pick<Storage, 'getItem'>): RecoveryMeta | null {
+/** The first day a copy can have been taken: this feature didn't exist before. */
+export const FIRST_COPY_AT = Date.UTC(2026, 10, 1);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a copy may be offered: it changes something, and was taken while
+ * this feature existed and not more than a day ahead of this clock.
+ */
+export function plausibleCopy(meta: RecoveryMeta, now: number = Date.now()): boolean {
+  return meta.changes.length > 0 && meta.takenAt >= FIRST_COPY_AT && meta.takenAt <= now + DAY_MS;
+}
+
+/** The copy Storage & backup offers to put back: the newest plausible one whose restore ran. */
+export function offeredCopy(metas: readonly RecoveryMeta[], storage: Pick<Storage, 'getItem'>, now: number = Date.now()): RecoveryMeta | null {
   for (let i = metas.length - 1; i >= 0; i -= 1) {
     const meta = metas[i];
-    if (meta && copyRan(meta, storage)) return meta;
+    if (meta && plausibleCopy(meta, now) && copyRan(meta, storage)) return meta;
   }
   return null;
 }
@@ -511,13 +525,15 @@ export function copiesToPrune(
   protect: string | null,
   now: number = Date.now()
 ): string[] {
-  const ran = metas.filter((meta) => copyRan(meta, storage));
+  // A copy that changes nothing is never one to keep.
+  const empty = metas.filter((meta) => meta.id !== protect && meta.changes.length === 0);
+  const ran = metas.filter((meta) => meta.changes.length > 0 && copyRan(meta, storage));
   const excess = Math.max(0, ran.length - keep);
   const old = ran.filter((meta) => meta.id !== protect).slice(0, excess);
   const neverRan = metas.filter(
-    (meta) => meta.id !== protect && !copyRan(meta, storage) && Math.abs(now - meta.takenAt) > COPY_IN_PROGRESS_MS
+    (meta) => meta.id !== protect && meta.changes.length > 0 && !copyRan(meta, storage) && Math.abs(now - meta.takenAt) > COPY_IN_PROGRESS_MS
   );
-  return [...neverRan, ...old].map((meta) => meta.id);
+  return [...empty, ...neverRan, ...old].map((meta) => meta.id);
 }
 
 /**

@@ -6,6 +6,7 @@ import { createBackup, parseBackup, type ParsedBackup } from './backup';
 import { describeChanges, latestReplaceRecovery, offerBackupReplace, offerPutBack } from './backup-file';
 import {
   COPY_IN_PROGRESS_MS,
+  FIRST_COPY_AT,
   commitPlan,
   copiesToPrune,
   isReplaceScopeKey,
@@ -31,7 +32,7 @@ import {
   putBackUnlistedLayout,
   saveNamedLayout,
 } from './library';
-import { PASTEBOARD_STORAGE_KEY, addReceivedLayout, listReceivedLayouts } from './pasteboard';
+import { addReceivedLayout, listReceivedLayouts } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
 import { forgetPlanImagesForTests } from './plan-image-ref';
 import {
@@ -431,6 +432,48 @@ describe('the recovery vault (#707)', () => {
   const plan = (): ReplacePlan => planReplace(incoming(), OPEN, TestStore.copyOf(localStorage), { compact: identity, now: 300 });
   /** Storage that holds every key as the plan found it: no copy's restore has run. */
   const untouchedStorage = (): TestStore => TestStore.copyOf(localStorage);
+  /** A time this feature could have taken a copy at. */
+  const T0 = FIRST_COPY_AT + 1_000_000;
+
+  it('never offers a copy whose restore never ran, however the house is edited after, and prunes it (stale)', async () => {
+    const store = untouchedStorage();
+    const vault = createMemoryRecoveryVault();
+    const leftover = recoveryRecordFor(plan(), 'replace', T0);
+    await vault.put(leftover);
+    // Ordinary use since: the sidebar tab is written, a new house is saved to the library.
+    store.setItem(SIDEBAR, '"manage"');
+    store.setItem(`${LIBRARY_KEY_PREFIX}newone`, JSON.stringify(house('Newone', 5, 'newone')));
+    const index = JSON.parse(store.getItem(LIBRARY_INDEX_KEY) ?? '{}') as { entries: unknown[] };
+    index.entries.push({ id: 'newone', name: 'Newone', savedAt: 9, itemCount: 5, floorCount: 1 });
+    store.setItem(LIBRARY_INDEX_KEY, JSON.stringify(index));
+    const metas = await vault.list();
+    expect(offeredCopy(metas, store, T0)).toBeNull();
+    // Possibly still in progress for a minute; then it goes.
+    expect(copiesToPrune(metas, store, 3, null, T0 + 1_000)).toEqual([]);
+    expect(copiesToPrune(metas, store, 3, null, T0 + COPY_IN_PROGRESS_MS + 1)).toEqual([leftover.id]);
+  });
+
+  it('never offers a copy that changes nothing, or one dated before this feature or a day ahead (crafted)', async () => {
+    const store = untouchedStorage();
+    const vault = createMemoryRecoveryVault();
+    const replace = plan();
+    const real = recoveryRecordFor(replace, 'replace', T0);
+    await vault.put(real);
+    await vault.markCommitted(real.id);
+    const empty = { ...recoveryRecordFor(replace, 'replace', T0 + 5), changes: [], entries: [], untouched: [] };
+    await vault.put(empty);
+    await vault.markCommitted(empty.id);
+    expect(offeredCopy(await vault.list(), store, T0 + 10)?.id).toBe(real.id);
+    expect(copiesToPrune(await vault.list(), store, 3, null, T0 + 10)).toEqual([empty.id]);
+    const ancient = recoveryRecordFor(replace, 'replace', 1);
+    await vault.put(ancient);
+    await vault.markCommitted(ancient.id);
+    expect(offeredCopy(await vault.list(), store, T0 + 10)?.id).toBe(real.id);
+    const future = recoveryRecordFor(replace, 'replace', T0 + 3 * 24 * 3600 * 1000);
+    await vault.put(future);
+    await vault.markCommitted(future.id);
+    expect(offeredCopy(await vault.list(), store, T0 + 10)?.id).toBe(real.id);
+  });
 
   it('lists copies in the order they were stored, whatever the clock or a value says', async () => {
     const vault = createMemoryRecoveryVault();
@@ -445,18 +488,21 @@ describe('the recovery vault (#707)', () => {
   it('decides on read whether a copy’s restore ran: a tab that died before the mark keeps its Undo', async () => {
     const store = untouchedStorage();
     const replace = plan();
-    const record = recoveryRecordFor(replace, 'replace', 10);
+    const record = recoveryRecordFor(replace, 'replace', T0);
     const vault = createMemoryRecoveryVault();
     await vault.put(record);
     // Before the commit: every key holds its value before, so nothing is offered.
-    expect(offeredCopy(await vault.list(), store)).toBeNull();
+    expect(offeredCopy(await vault.list(), store, T0)).toBeNull();
     expect(commitPlan(replace, store)).toEqual({ ok: true });
     // No mark was written (the tab died): storage shows the restore ran.
     const [meta] = await vault.list();
     expect(meta?.committed).toBe(false);
-    expect(offeredCopy(await vault.list(), store)?.id).toBe(record.id);
+    expect(offeredCopy(await vault.list(), store, T0)?.id).toBe(record.id);
+    // An ordinary edit since (the sidebar tab is written on every load) changes nothing.
+    store.setItem(SIDEBAR, '"manage"');
+    expect(offeredCopy(await vault.list(), store, T0)?.id).toBe(record.id);
     // And no prune removes it, however old it looks.
-    expect(copiesToPrune(await vault.list(), store, 3, null, 10 + 10 * COPY_IN_PROGRESS_MS)).toEqual([]);
+    expect(copiesToPrune(await vault.list(), store, 3, null, T0 + 10 * COPY_IN_PROGRESS_MS)).toEqual([]);
     // Its values still put everything back.
     const loaded = await vault.load(record.id);
     if (!loaded) throw new Error('unreadable');
