@@ -9,6 +9,7 @@ import { NOT_WHILE_EXPLORING } from '../hooks/use-exploring';
 import { makeFloor, makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { subscribeNotices, type Notice } from '../lib/editor-notices';
 import { setDisplayUnit, type LengthUnit } from '../lib/format';
+import { setLanguage } from '../lib/i18n';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { ItemContextPopover } from './item-context-popover';
 import { ItemResizePanel } from './item-resize-panel';
@@ -263,5 +264,20 @@ describe('item position in feet and inches (#725)', () => {
     } finally {
       stop();
     }
+  });
+});
+
+describe('labels with break points (#1044)', () => {
+  afterEach(async () => {
+    await setLanguage('en');
+  });
+
+  it('show the soft hyphen but name and title the tile with the plain word', async () => {
+    await setLanguage('fr');
+    renderEditor('popover', makeItem({ id: 's', type: 'sofa', name: 'Sofa', sofaShape: 'standard' }));
+    const lock = screen.getByRole('button', { name: 'Verrouiller' });
+    expect(lock.getAttribute('aria-label')).toBe('Verrouiller');
+    expect(lock.getAttribute('title')).toBe('Verrouiller');
+    expect(lock.textContent).toContain('Verrouil­ler');
   });
 });

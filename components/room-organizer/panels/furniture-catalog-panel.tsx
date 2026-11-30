@@ -195,7 +195,7 @@ function CategoryButton({ active, icon, label, count, onClick }: CategoryButtonP
       <span className="text-base leading-none" aria-hidden>
         {icon}
       </span>
-      <span className="text-[9px] mt-0.5 truncate w-full text-center">{label}</span>
+      <span className="pc-fit-clamp pc-fit-clamp--3 text-[9px] mt-0.5 truncate w-full text-center">{label}</span>
     </button>
   );
 }
@@ -263,7 +263,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         <span aria-hidden>{item.icon}</span>
       </div>
       <div className="px-1.5 py-1 text-center">
-        <p className="text-[10px] leading-tight font-medium truncate">{name}</p>
+        <p className="pc-fit-clamp text-[10px] leading-tight font-medium truncate">{name}</p>
         <p className="text-[9px] text-amber-400 font-semibold">
           {price}
         </p>

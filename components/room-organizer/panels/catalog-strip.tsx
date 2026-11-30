@@ -443,6 +443,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       <Icon name={icon} size={showName ? 18 : 20} />
       {showName && (
         <span
+          className="pc-strip-name"
           style={{
             fontFamily: 'var(--pc-font-display)',
             fontWeight: 600,

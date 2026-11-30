@@ -16,7 +16,7 @@ export const aItem: Translation<typeof en> = {
   lockedMirror: 'Kilitli — aynalamak için kilidi açın',
   unlock: 'Kilidi aç',
   lock: 'Kilitle',
-  copy: 'Kopyala',
+  copy: 'Kopya\u00ADla',
   centre: 'Ortala',
   wallMounted: 'Duvara monteli — bunun yerine duvar boyunca sürükleyin',
   lockedMove: 'Kilitli — taşımak için kilidi açın',
