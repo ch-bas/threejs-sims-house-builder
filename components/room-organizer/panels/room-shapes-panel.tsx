@@ -173,6 +173,7 @@ function SizeRow({ label, name, value, min, max, onChange }: SizeRowProps): JSX.
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <span
+        className="pc-row-label"
         style={{
           width: 12,
           fontFamily: 'var(--pc-font-display)',
