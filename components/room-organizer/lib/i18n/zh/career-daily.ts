@@ -19,6 +19,11 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: '今天已完成：{score} 分。明天会有新客户。',
   notReady: '今天的委托还没准备好。',
   close: '关闭每日委托',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: '再玩一次只算练习：不付费，也不计入。',
+  practiceCard: '练习：这栋房子不付费，也不计入你的职业生涯。',
+  practiceNotPaid: '练习，不付费',
+  practiceDone: '练习结束：没有付费，也没有计入。',
   resultTitle: '每日委托结果',
   stars: (p: MessageParams) => plural(n(p), { other: '{count}/3 星' }, 'zh'),
   score: '分数',

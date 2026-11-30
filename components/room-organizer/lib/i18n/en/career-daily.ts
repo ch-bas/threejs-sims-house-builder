@@ -20,6 +20,11 @@ export const careerDaily = {
   doneToday: 'Done today: score {score}. A new client comes tomorrow.',
   notReady: 'Today’s brief isn’t ready yet.',
   close: 'Close the daily brief',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'Played again, it’s practice: not paid and not counted.',
+  practiceCard: 'Practice run: this house isn’t paid and doesn’t count in your career.',
+  practiceNotPaid: 'Practice, not paid',
+  practiceDone: 'Practice run done: nothing was paid or counted.',
   // panels/daily-result-card.tsx
   resultTitle: 'Daily brief result',
   stars: (p: MessageParams) => plural(n(p), { one: '{count} of 3 stars', other: '{count} of 3 stars' }, 'en'),

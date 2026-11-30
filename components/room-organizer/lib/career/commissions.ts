@@ -436,7 +436,10 @@ function regenerate(ref: Pick<CommissionRef, 'seed' | 'level' | 'daily' | 'quick
  * ref with no brief, which the schema fills in on load, is generated.
  */
 export function commissionFromRef(ref: CommissionRef): Commission {
-  if (!ref.brief) return regenerate(ref);
+  if (!ref.brief) {
+    const commission = regenerate(ref);
+    return ref.practice ? { ...commission, practice: true } : commission;
+  }
   return {
     id: ref.id,
     seed: ref.seed,
@@ -444,6 +447,7 @@ export function commissionFromRef(ref: CommissionRef): Commission {
     ...ref.brief,
     ...(ref.daily !== undefined ? { daily: ref.daily } : {}),
     ...(ref.quick ? { quick: true as const } : {}),
+    ...(ref.practice ? { practice: true as const } : {}),
   };
 }
 
@@ -455,6 +459,7 @@ export function commissionRef(commission: Commission, startedAt: number): Commis
     level: commission.level,
     ...(commission.daily !== undefined ? { daily: commission.daily } : {}),
     ...(commission.quick ? { quick: true as const } : {}),
+    ...(commission.practice && commission.daily !== undefined ? { practice: true as const } : {}),
     startedAt,
     brief: commissionBrief(commission),
   };
@@ -538,7 +543,7 @@ export function commissionTermsBroken(layout: RoomLayout, commission: Commission
 
 // --- Loading ------------------------------------------------------------------
 
-const REF_KEYS = new Set(['id', 'seed', 'level', 'daily', 'quick', 'startedAt', 'brief']);
+const REF_KEYS = new Set(['id', 'seed', 'level', 'daily', 'quick', 'practice', 'startedAt', 'brief']);
 const BRIEF_KEYS = new Set(['householdKey', 'residents', 'lot', 'budget', 'fee', 'wishes']);
 const RESIDENT_KEYS = new Set(['id', 'nameKey', 'age', 'traits']);
 const LOT_KEYS = new Set(['kind', 'width', 'depth', 'floors']);
@@ -621,7 +626,7 @@ export function repairBrief(value: unknown, level: number, quick = false): Commi
  */
 export function repairCommission(value: unknown): CommissionRef | undefined {
   if (!isRecord(value)) return undefined;
-  const { id, seed, level, daily, quick, startedAt, brief } = value;
+  const { id, seed, level, daily, quick, practice, startedAt, brief } = value;
   if (typeof id !== 'string' || !wholeIn(seed, 0, 0xffffffff) || !wholeIn(level, 1, 1000)) return undefined;
   if (daily !== undefined && (typeof daily !== 'string' || !isCalendarDate(daily) || seed !== dailySeed(daily))) return undefined;
   if (quick !== undefined && quick !== true) return undefined;
@@ -632,8 +637,11 @@ export function repairCommission(value: unknown): CommissionRef | undefined {
   if (id !== cleanId && id !== commissionId(seed, level, options) && id !== `c-${seed}-${level}`) return undefined;
   const start = typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt >= 0 ? startedAt : 0;
   const cleanBrief = brief === undefined ? undefined : repairBrief(brief, cleanLevel, quick === true);
-  const clean = id === cleanId && level === cleanLevel && start === startedAt && cleanBrief !== undefined && cleanBrief === brief && onlyKeys(value, REF_KEYS);
+  // A practice run is a daily brief's; anything else drops the flag (the run is then paid as usual, once).
+  const cleanPractice = practice === true && typeof daily === 'string';
+  const clean =
+    id === cleanId && level === cleanLevel && start === startedAt && cleanBrief !== undefined && cleanBrief === brief && (practice === undefined || cleanPractice) && onlyKeys(value, REF_KEYS);
   if (clean) return value as unknown as CommissionRef;
-  const base = { id: cleanId, seed, level: cleanLevel, ...options, startedAt: start };
+  const base = { id: cleanId, seed, level: cleanLevel, ...options, ...(cleanPractice ? { practice: true as const } : {}), startedAt: start };
   return { ...base, brief: cleanBrief ?? commissionBrief(regenerate(base)) };
 }

@@ -1,5 +1,7 @@
 import { useRoomEditor, useSelection } from '../contexts';
+import { loadCareer } from '../lib/career/career-store';
 import { commissionLayout, isUntouchedCommissionLot } from '../lib/career/commissions';
+import { practiceIfPlayed } from '../lib/career/daily';
 import { residentNames } from '../lib/career/names';
 import { isUntouchedChallengeLot } from '../lib/challenges';
 import { formatMoney } from '../lib/format';
@@ -33,7 +35,7 @@ export function useStartCommission(): (commission: Commission) => Promise<boolea
     snapshotBeforeReplace(layoutStore.getState().layout);
     history.commitNow();
     const startedAt = Date.now();
-    actions.applyLayout(commissionLayout(commission, startedAt));
+    actions.applyLayout(commissionLayout(practiceIfPlayed(commission, loadCareer()), startedAt));
     markLayoutLoaded();
     selectOnly(null);
     notifyBriefStarted();

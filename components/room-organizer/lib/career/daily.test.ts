@@ -8,6 +8,7 @@ import {
   dailySeed,
   dailyStreak,
   localDateKey,
+  practiceIfPlayed,
   previousDateKey,
   recordDaily,
   tryDailyCommission,
@@ -191,5 +192,22 @@ describe('dailyResultOf', () => {
 
   it('is null for any other commission', () => {
     expect(dailyResultOf(fakeGenerate(1, 2), day)).toBeNull();
+  });
+});
+
+describe('practiceIfPlayed', () => {
+  const brief = fakeGenerate(9, 2, { daily: '2026-11-29' });
+  const played = (id: string): CareerState => ({ ...EMPTY, history: [{ ...finished('2026-11-29', 2, 70), ref: { id, seed: 9, level: 2, startedAt: 0, daily: '2026-11-29' } }] });
+
+  it('marks a daily brief already in the history as practice', () => {
+    expect(practiceIfPlayed(brief, played(brief.id))).toEqual({ ...brief, practice: true });
+  });
+
+  it('leaves a first play, another commission and a practice run as they are', () => {
+    expect(practiceIfPlayed(brief, EMPTY)).toBe(brief);
+    const other = fakeGenerate(9, 2);
+    expect(practiceIfPlayed(other, played(other.id))).toBe(other);
+    const already = { ...brief, practice: true as const };
+    expect(practiceIfPlayed(already, played(brief.id))).toBe(already);
   });
 });

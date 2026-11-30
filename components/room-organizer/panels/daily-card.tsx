@@ -92,6 +92,11 @@ export function DailyCardView({ today, brief, streak, played, onStart, onClose }
       >
         {played ? t('careerDaily.playAgain') : t('careerDaily.start')}
       </button>
+      {played && (
+        <p className="pc-blurb" style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.4 }} data-practice="">
+          {t('careerDaily.practiceHint')}
+        </p>
+      )}
     </section>
   );
 }

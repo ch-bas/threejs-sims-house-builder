@@ -82,6 +82,11 @@ export interface Commission {
   readonly daily?: string;
   /** Set for the quick first job (#1029). */
   readonly quick?: true;
+  /**
+   * Set for a daily brief played again after its hand-over (#1027): a
+   * practice run, never paid and never in the career (history, streak).
+   */
+  readonly practice?: true;
 }
 
 /**
@@ -110,6 +115,8 @@ export interface CommissionRef {
   readonly level: number;
   readonly daily?: string;
   readonly quick?: true;
+  /** A daily brief's practice run (`Commission.practice`): daily refs only. */
+  readonly practice?: true;
   /** ms since the epoch. */
   readonly startedAt: number;
   /** The brief as it was offered (added by the commissions track; always present after a load). */

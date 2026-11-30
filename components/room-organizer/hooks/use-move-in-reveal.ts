@@ -75,7 +75,8 @@ export {
  * plays it. Refused, with nothing played, when a commission of that id is
  * already in the career history: each commission is paid once, whenever it
  * was started (no `startedAt` replay), and a copy of a handed-over house is
- * the same commission. Null when the reveal started.
+ * the same commission. A practice run (a daily brief played again) is never
+ * paid, so it is never refused for that. Null when the reveal started.
  */
 export function handOverCommission(options: HandOverOptions = {}): HandOverRefusal | null {
   if (readRevealView().request || !revealDriven()) return 'busy';
@@ -83,7 +84,7 @@ export function handOverCommission(options: HandOverOptions = {}): HandOverRefus
   const layout = layoutStore.getState().layout;
   const ref = layout.commission;
   if (!ref) return 'noCommission';
-  if (hasFinishedId(loadCareer(), ref.id)) return 'already';
+  if (!ref.practice && hasFinishedId(loadCareer(), ref.id)) return 'already';
   const commission = commissionFromRef(ref);
   const result = runMoveIn(layout, commission, { wishes: wishResults });
   const { onDone } = options;

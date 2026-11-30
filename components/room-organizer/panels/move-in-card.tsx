@@ -134,20 +134,27 @@ export function MoveInCard({ result, commission, onDone, residentName, starsLand
             {t('careerMoveIn.refused')}
           </p>
         )}
-        <dl style={MONEY}>
-          <div style={MONEY_ROW}>
-            <dt>{t('careerMoveIn.fee', { stars: result.stars })}</dt>
-            <dd style={MONEY_VALUE}>{formatMoney(pay.fee)}</dd>
-          </div>
-          <div style={MONEY_ROW}>
-            <dt>{t('careerMoveIn.bonus')}</dt>
-            <dd style={MONEY_VALUE}>{formatMoney(pay.bonus)}</dd>
-          </div>
-          <div style={{ ...MONEY_ROW, borderTop: '1px solid var(--pc-glass-stroke)', paddingTop: 4 }}>
-            <dt style={{ fontWeight: 700 }}>{t('careerMoveIn.paid')}</dt>
-            <dd style={MONEY_VALUE}>{formatMoney(pay.paid)}</dd>
-          </div>
-        </dl>
+        {/* A daily brief's practice run (#1027): rated, never paid */}
+        {commission.practice ? (
+          <p className="pc-body" style={PRACTICE} data-practice="">
+            {t('careerDaily.practiceNotPaid')}
+          </p>
+        ) : (
+          <dl style={MONEY}>
+            <div style={MONEY_ROW}>
+              <dt>{t('careerMoveIn.fee', { stars: result.stars })}</dt>
+              <dd style={MONEY_VALUE}>{formatMoney(pay.fee)}</dd>
+            </div>
+            <div style={MONEY_ROW}>
+              <dt>{t('careerMoveIn.bonus')}</dt>
+              <dd style={MONEY_VALUE}>{formatMoney(pay.bonus)}</dd>
+            </div>
+            <div style={{ ...MONEY_ROW, borderTop: '1px solid var(--pc-glass-stroke)', paddingTop: 4 }}>
+              <dt style={{ fontWeight: 700 }}>{t('careerMoveIn.paid')}</dt>
+              <dd style={MONEY_VALUE}>{formatMoney(pay.paid)}</dd>
+            </div>
+          </dl>
+        )}
 
         <button ref={continueRef} type="button" className="pc-tile pc-tile--active" onClick={onDone} style={BUTTON}>
           {t('careerMoveIn.continue')}
@@ -216,6 +223,7 @@ const REFUSED: CSSProperties = { margin: '4px 0 0', fontSize: 13, lineHeight: 1.
 const MONEY: CSSProperties = { margin: '4px 0 0', display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 };
 const MONEY_ROW: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12 };
 const MONEY_VALUE: CSSProperties = { margin: 0, fontVariantNumeric: 'tabular-nums', fontWeight: 700 };
+const PRACTICE: CSSProperties = { margin: '4px 0 0', fontSize: 13, fontWeight: 700, color: 'var(--pc-sky)' };
 const BUTTON: CSSProperties = {
   marginTop: 6,
   alignSelf: 'stretch',

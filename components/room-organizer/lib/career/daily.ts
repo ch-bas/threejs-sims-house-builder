@@ -6,7 +6,7 @@
  * (`lib/share.ts`, `./daily-result.ts`), and a link that carries one sets
  * the tour's "score to beat" (`setScoreToBeat` in `./daily-result.ts`).
  */
-import { loadCareer, saveCareer } from './career-store';
+import { hasFinishedId, loadCareer, saveCareer } from './career-store';
 import { generateCommission } from './commissions';
 import { isDateKey, makeDailyResult, previousDateKey, type DailyResult } from './daily-result';
 import type { CareerState, Commission, FinishedCommission, MoveInResult } from './types';
@@ -93,6 +93,17 @@ export function dailyPlayed(state: CareerState, today: string): FinishedCommissi
     if (!best || entry.stars > best.stars || (entry.stars === best.stars && entry.score > best.score)) best = entry;
   }
   return best;
+}
+
+/**
+ * The brief as it is started: a daily brief already handed over is played
+ * again as practice (`Commission.practice`). A commission id is paid once,
+ * so a replay could never be paid: it is rated, and nothing of it goes into
+ * the career (no pay, no history, no streak). Anything else as it is.
+ */
+export function practiceIfPlayed(commission: Commission, state: CareerState): Commission {
+  if (commission.daily === undefined || commission.practice || !hasFinishedId(state, commission.id)) return commission;
+  return { ...commission, practice: true };
 }
 
 export interface CareerStorage {

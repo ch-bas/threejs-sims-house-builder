@@ -19,6 +19,11 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: 'Terminé aujourd’hui : score {score}. Un nouveau client arrive demain.',
   notReady: 'La commande du jour n’est pas encore prête.',
   close: 'Fermer la commande du jour',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'Rejouée, c’est un entraînement : ni payé ni compté.',
+  practiceCard: 'Entraînement : cette maison n’est pas payée et ne compte pas dans votre carrière.',
+  practiceNotPaid: 'Entraînement, non payé',
+  practiceDone: 'Entraînement terminé : rien n’a été payé ni compté.',
   resultTitle: 'Résultat de la commande du jour',
   stars: (p: MessageParams) => plural(n(p), { one: '{count} étoile sur 3', other: '{count} étoiles sur 3' }, 'fr'),
   score: 'Score',

@@ -430,3 +430,36 @@ describe('commissionLayout and the schema (#1022)', () => {
     expect(commissionTermsBroken({ ...tallHouse, floors: tallHouse.floors.slice(0, 1) }, tall)).toMatch(/storeys/);
   });
 });
+
+describe('a daily brief played again is practice (#1027)', () => {
+  const day = generateCommission(dailySeed('2026-11-29'), 2, { daily: '2026-11-29' });
+
+  it('round-trips the flag through the ref, the house and a load', () => {
+    const practice = { ...day, practice: true as const };
+    const ref = commissionRef(practice, 5);
+    expect(ref.practice).toBe(true);
+    expect(commissionFromRef(ref)).toEqual(practice);
+    const house = commissionLayout(practice, 5);
+    expect(isUntouchedCommissionLot(house)).toBe(true);
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(house)));
+    expect(loaded?.commission).toEqual(ref);
+    expect(repairCommission(ref)).toBe(ref);
+  });
+
+  it('keeps the flag on daily refs only, and only as true', () => {
+    const plain = commissionRef(generateCommission(77, 2), 5);
+    expect(repairCommission({ ...plain, practice: true })).toEqual(plain);
+    const daily = commissionRef(day, 5);
+    expect(repairCommission({ ...daily, practice: 'yes' })).toEqual(daily);
+    expect(repairCommission({ ...daily, practice: true })?.practice).toBe(true);
+    // Not on a paid ref unless asked.
+    expect(commissionRef(day, 5).practice).toBeUndefined();
+  });
+
+  it('a share link drops the commission, practice or not', async () => {
+    const { url } = await encodeShareUrl(commissionLayout({ ...day, practice: true }, 5), 'https://example.test/');
+    const decoded = await decodeShareUrl(url.slice(url.indexOf('#')));
+    expect(decoded).not.toBeNull();
+    expect(decoded && 'commission' in decoded).toBe(false);
+  });
+});

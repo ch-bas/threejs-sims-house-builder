@@ -7,11 +7,10 @@ import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { useAppMode } from '../hooks/use-app-mode';
 import { useCareer } from '../hooks/use-career';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
-import { closeDailyOutcome, useDailyOutcome, useHandOver } from '../hooks/use-hand-over';
+import { closeDailyOutcome, commissionOpen, useDailyOutcome, useHandOver, usePracticeHandedOver } from '../hooks/use-hand-over';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useStartCommission } from '../hooks/use-start-commission';
 import { useT } from '../hooks/use-t';
-import { hasFinishedId } from '../lib/career/career-store';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { CommissionCard } from './commission-card';
 import { DailyCard } from './daily-card';
@@ -37,12 +36,13 @@ export function CareerHud(): JSX.Element | null {
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   const daily = useDailyOutcome();
   const startCommission = useStartCommission();
+  const practiceShown = usePracticeHandedOver(layout);
   // The daily card closed for this visit; the offers button stays.
   const [dailyClosed, setDailyClosed] = useState(false);
   const walking = view.walkthroughMode && !view.view2D;
   if (mode !== 'game' || walking || playing) return null;
   // A commission still to hand over has its own card there.
-  if (layout.commission && !hasFinishedId(career, layout.commission.id)) return null;
+  if (commissionOpen(layout, career, practiceShown)) return null;
   return (
     <div style={compact ? SLOT_COMPACT : SLOT} data-career-hud="">
       {daily ? (
@@ -69,14 +69,16 @@ export function CareerHud(): JSX.Element | null {
 /**
  * The commission card (#1022) with its Hand over wired (#1023, #1030), in
  * game mode only and while the house's commission is still to hand over:
- * once it is in the career history, the career's way in takes its place.
+ * once it is in the career history (a practice run: once handed over in
+ * this tab), the career's way in takes its place.
  */
 export function GameCommissionCard(): JSX.Element | null {
   const mode = useAppMode();
   const { layout } = useRoomEditor();
   const career = useCareer();
   const handOver = useHandOver();
-  if (mode !== 'game' || !layout.commission || hasFinishedId(career, layout.commission.id)) return null;
+  const practiceShown = usePracticeHandedOver(layout);
+  if (mode !== 'game' || !commissionOpen(layout, career, practiceShown)) return null;
   return <CommissionCard onHandOver={handOver} />;
 }
 

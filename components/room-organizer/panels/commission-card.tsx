@@ -84,6 +84,12 @@ export function CommissionCard({ onHandOver }: CommissionCardProps): JSX.Element
       {expanded && (
         <div id={BODY_ID}>
           <p style={RESIDENTS}>{commission.residents.map(residentLine).join(' · ')}</p>
+          {/* A daily brief played again (#1027): practice, never paid */}
+          {commission.practice && (
+            <p style={PRACTICE} data-practice="">
+              {t('careerDaily.practiceCard')}
+            </p>
+          )}
           <p style={FUNDS}>{t('careerOffers.fundsLeft', { amount: formatMoney(remaining), funds: formatMoney(budgetOf(layout)) })}</p>
           <ul style={LIST} aria-label={t('careerOffers.wishes')}>
             {wishes.map(({ check, label, reason }) => (
@@ -165,6 +171,9 @@ const HEADER: React.CSSProperties = {
 const RESIDENTS: React.CSSProperties = { margin: '2px 0 2px', fontSize: 11, fontWeight: 500, lineHeight: 1.35, color: 'var(--pc-paper-soft)' };
 
 const FUNDS: React.CSSProperties = { margin: '0 0 4px', fontSize: 11, fontWeight: 600, color: 'var(--pc-paper)' };
+
+/** The practice run's note: the sky accent, as the wishes still to meet. */
+const PRACTICE: React.CSSProperties = { margin: '0 0 4px', fontSize: 11, fontWeight: 700, color: 'var(--pc-sky)' };
 
 const LIST: React.CSSProperties = { listStyle: 'none', margin: '4px 0 2px', padding: 0, display: 'grid', gap: 4 };
 

@@ -19,6 +19,11 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: 'Bugün tamamlandı: {score} puan. Yarın yeni bir müşteri gelecek.',
   notReady: 'Bugünün işi henüz hazır değil.',
   close: 'Günün işini kapatın',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'Yeniden oynandığında alıştırmadır: Ödenmez ve sayılmaz.',
+  practiceCard: 'Alıştırma turu: Bu ev için ödeme yapılmaz ve kariyerinizde sayılmaz.',
+  practiceNotPaid: 'Alıştırma, ödenmez',
+  practiceDone: 'Alıştırma turu bitti: Hiçbir ödeme yapılmadı, hiçbir şey sayılmadı.',
   resultTitle: 'Günün işi sonucu',
   stars: (p: MessageParams) => plural(n(p), { one: '3 yıldızdan {count}', other: '3 yıldızdan {count}' }, 'tr'),
   score: 'Puan',

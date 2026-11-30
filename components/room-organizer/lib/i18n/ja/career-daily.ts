@@ -19,6 +19,11 @@ export const careerDaily: Translation<typeof en> = {
   doneToday: '今日は完了しました（スコア {score}）。明日は新しい依頼主が来ます。',
   notReady: '今日の依頼はまだ準備できていません。',
   close: 'デイリー依頼を閉じる',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'もう一度プレイすると練習になります。報酬はなく、記録にも残りません。',
+  practiceCard: '練習です。この家には報酬がなく、キャリアにも数えられません。',
+  practiceNotPaid: '練習（報酬なし）',
+  practiceDone: '練習が終わりました。報酬はなく、記録にも残りません。',
   resultTitle: 'デイリー依頼の結果',
   stars: (p: MessageParams) => plural(n(p), { other: '星 {count}/3' }, 'ja'),
   score: 'スコア',

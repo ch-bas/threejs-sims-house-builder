@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useRoomEditor } from '../contexts';
-import { finishCommission, finishFailureMessage, loadCareer, type FinishOutcome } from '../lib/career/career-store';
+import { finishCommission, finishFailureMessage, hasFinishedId, loadCareer, type FinishOutcome } from '../lib/career/career-store';
 import { commissionHouseName } from '../lib/career/commissions';
 import { commitDaily, dailyResultOf, dailyStreak, localDateKey } from '../lib/career/daily';
 import { rankedReasons } from '../lib/career/move-in';
@@ -14,7 +14,7 @@ import { useEvent } from './use-event';
 import { handOverCommission } from './use-move-in-reveal';
 import type { HandedOver, HandOverRefusal, RevealTexts } from './move-in-reveal-store';
 import type { DailyResult } from '../lib/career/daily-result';
-import type { Commission, MoveInResult } from '../lib/career/types';
+import type { CareerState, Commission, MoveInResult } from '../lib/career/types';
 import type { RoomLayout } from '../lib/types';
 
 /*
@@ -105,6 +105,58 @@ export function settleHandOver(result: MoveInResult, handed: HandedOver, playCue
   return outcome;
 }
 
+/*
+ * Practice runs handed over in this tab (#1027), by house and start: the
+ * commission card gives way to the daily brief and the offers, as after a
+ * paid hand-over. Nothing of it is stored; a reload shows the practice
+ * house's card again, to hand over once more if the player likes.
+ */
+const practiceDone = new Set<string>();
+const practiceChanged = createChannel<void>();
+
+function practiceKey(layout: Pick<RoomLayout, 'id' | 'commission'>): string {
+  return `${layout.id ?? ''}|${layout.commission?.startedAt ?? ''}`;
+}
+
+/** Whether the house's practice run was handed over in this tab. */
+export function practiceHandedOver(layout: Pick<RoomLayout, 'id' | 'commission'>): boolean {
+  return layout.commission?.practice === true && practiceDone.has(practiceKey(layout));
+}
+
+/** Re-renders on a practice hand-over; returns `practiceHandedOver` for the house. */
+export function usePracticeHandedOver(layout: Pick<RoomLayout, 'id' | 'commission'>): boolean {
+  return useSyncExternalStore(
+    (listener) => practiceChanged.subscribe(listener),
+    () => practiceHandedOver(layout),
+    () => false
+  );
+}
+
+/**
+ * Whether the house's commission is still to hand over: not in the career
+ * history, or a practice run not handed over in this tab.
+ */
+export function commissionOpen(layout: Pick<RoomLayout, 'id' | 'commission'>, career: CareerState, practiceShown = practiceHandedOver(layout)): boolean {
+  const ref = layout.commission;
+  if (!ref) return false;
+  return ref.practice ? !practiceShown : !hasFinishedId(career, ref.id);
+}
+
+/**
+ * A practice run rated (after the move-in card's Continue): nothing is
+ * paid, stored or counted; the notice says so.
+ */
+export function settlePractice(handed: HandedOver): void {
+  practiceDone.add(practiceKey(handed.layout));
+  practiceChanged.emit();
+  notify(t('careerDaily.practiceDone'), 'info');
+}
+
+/** Tests only. */
+export function resetPracticeForTests(): void {
+  practiceDone.clear();
+}
+
 /** The commission card's Hand over. */
 export function useHandOver(): () => void {
   const { playCue } = useRoomEditor();
@@ -112,7 +164,8 @@ export function useHandOver(): () => void {
     const refusal = handOverCommission({
       texts: revealTexts,
       onDone: (result, handed) => {
-        settleHandOver(result, handed, playCue);
+        if (handed.ref.practice) settlePractice(handed);
+        else settleHandOver(result, handed, playCue);
       },
     });
     const text = refusal === null ? null : handOverRefusalText(refusal);

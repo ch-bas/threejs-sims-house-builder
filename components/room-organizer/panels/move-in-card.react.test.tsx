@@ -57,6 +57,14 @@ describe('the move-in rating card (#1023)', () => {
     expect(bothered.map((f) => Math.abs(f.weight))).toEqual([...bothered.map((f) => Math.abs(f.weight))].sort((a, b) => b - a));
   });
 
+  it('rates a practice run (a daily brief played again) and says it is not paid (#1027)', () => {
+    render(<MoveInCard result={result} commission={{ ...commission, daily: '2026-11-29', practice: true }} onDone={vi.fn()} />);
+    expect(screen.getByRole('img', { name: `Rated ${result.stars} stars out of 3` })).toBeTruthy();
+    expect(screen.getByText('Practice, not paid')).toBeTruthy();
+    expect(screen.queryByText('Fee (3 of 3 stars)')).toBeNull();
+    expect(screen.queryByText('$7,500')).toBeNull();
+  });
+
   it('says the clients refused an unlivable house, and pays nothing', () => {
     const refused = runMoveIn(spoilt(({ upper }) => without(upper, 'toilet')), commission);
     render(<MoveInCard result={refused} commission={commission} onDone={vi.fn()} />);

@@ -61,6 +61,8 @@ describe('DailyCardView (#1027)', () => {
     expect(screen.getByRole('img', { name: '3 of 3 stars' })).toBeTruthy();
     expect(screen.getByText('Done today: score 91. A new client comes tomorrow.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
+    // Played again it's practice (#1027): the card says so before the start.
+    expect(screen.getByText('Played again, it’s practice: not paid and not counted.')).toBeTruthy();
   });
 
   it('reads in German', async () => {
