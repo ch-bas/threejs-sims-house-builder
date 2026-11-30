@@ -18,7 +18,8 @@ import type { RoomLayout, SavedLayoutEntry } from './types';
 
 /** Prefix of every library key: the index, one blob per saved house, and the room probe. */
 export const LIBRARY_KEY_PREFIX = 'standalone-room-organizer-library:';
-const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
+/** The library's index: one entry per listed house. */
+export const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
 
 interface LibraryIndex {
   entries: SavedLayoutEntry[];
@@ -647,5 +648,32 @@ function removeNamedLayout(id: string): boolean {
     return false;
   }
   safeRemoveItem(layoutKey(id));
+  return true;
+}
+
+/**
+ * Remove the stored house in `slot` when no listed entry names it (#707): a
+ * blob left behind, or one only an unreadable index entry names. Storage &
+ * backup offers it; `deleteNamedLayout` refuses such a slot. Resolves to
+ * the value removed, for an undo, or null when the slot is listed or empty.
+ */
+export function deleteUnlistedLayout(slot: string): string | null {
+  if (typeof window === 'undefined' || slot === '' || libraryHouseSlot(layoutKey(slot)) !== slot) return null;
+  if (readIndex().entries.some((entry) => entry.id === slot)) return null;
+  const value = safeGetItem(layoutKey(slot));
+  if (value === null || !safeRemoveItem(layoutKey(slot))) return null;
+  notifyLibraryChanged();
+  return value;
+}
+
+/** Put back what `deleteUnlistedLayout` removed, unless the slot holds something since. Plain write: nothing is evicted. */
+export function putBackUnlistedLayout(slot: string, value: string): boolean {
+  if (typeof window === 'undefined' || safeGetItem(layoutKey(slot)) !== null) return false;
+  try {
+    window.localStorage.setItem(layoutKey(slot), value);
+  } catch {
+    return false;
+  }
+  notifyLibraryChanged();
   return true;
 }

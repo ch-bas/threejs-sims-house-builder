@@ -326,3 +326,42 @@ export function importReceivedLayouts(
   }
   return { added, skipped };
 }
+
+/** What a Replace restore (#707) writes as the board, and what it leaves out. */
+export interface ReplacementBoard {
+  /** The stored text, or null when the board is left empty (the key goes). */
+  text: string | null;
+  /** Names of the houses past `MAX_RECEIVED_LAYOUTS`, oldest dropped. */
+  skipped: string[];
+}
+
+/**
+ * The board holding exactly `houses` (#707), in the form `importReceivedLayouts`
+ * writes: the newest `MAX_RECEIVED_LAYOUTS`, one card per house, no image.
+ * Pure: it writes nothing.
+ */
+export function replacementBoard(houses: readonly { name: string; layout: RoomLayout; receivedAt: number }[]): ReplacementBoard {
+  const seen = new Set<string>();
+  const entries: PasteboardEntry[] = [];
+  const skipped: string[] = [];
+  for (const { name, layout, receivedAt } of [...houses].sort((a, b) => b.receivedAt - a.receivedAt)) {
+    const stored: RoomLayout = { ...layout };
+    delete stored.floorPlanImage;
+    delete stored.floorPlanImageRef;
+    const json = JSON.stringify(stored);
+    if (seen.has(json)) continue;
+    if (entries.length >= MAX_RECEIVED_LAYOUTS) {
+      skipped.push(name.trim() || 'Untitled');
+      continue;
+    }
+    seen.add(json);
+    entries.push({
+      id: `${receivedAt.toString(36)}-${shortHash(json)}`,
+      name: name.trim() || stored.name.trim() || 'Untitled',
+      receivedAt,
+      layout: stored,
+    });
+  }
+  if (entries.length === 0) return { text: null, skipped };
+  return { text: JSON.stringify(entries.sort((a, b) => a.receivedAt - b.receivedAt)), skipped };
+}

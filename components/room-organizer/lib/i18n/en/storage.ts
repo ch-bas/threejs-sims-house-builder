@@ -55,6 +55,39 @@ export const storage = {
   restoreDropped: (p: MessageParams) =>
     `To make room, ${plural(n(p), { one: '{count} older restore point', other: '{count} older restore points' })} ${wasWere(n(p))} dropped; nothing else here was replaced or deleted.`,
   restoreNothingReplaced: 'Nothing here was replaced or deleted.',
+  // lib/backup-file.ts: a Replace restore and its put-back (#707)
+  planLibraryAdded: (p: MessageParams) => `${savedLayouts(n(p))} added`,
+  planLibraryReplaced: (p: MessageParams) => `${savedLayouts(n(p))} overwritten`,
+  planLibraryDeleted: (p: MessageParams) => `${savedLayouts(n(p))} deleted`,
+  planLibraryUnlisted: (p: MessageParams) =>
+    plural(n(p), { one: '{count} saved layout that can’t be listed deleted', other: '{count} saved layouts that can’t be listed deleted' }),
+  planReceived: 'received houses: {before} → {after}',
+  planCustomSets: 'custom sets: {before} → {after}',
+  planSettings: (p: MessageParams) => plural(n(p), { one: '{count} setting changed', other: '{count} settings changed' }),
+  planOnlyIndex: 'the list of saved layouts rewritten',
+  replaceTitle: 'Replace with “{file}”?',
+  replaceBody:
+    'This browser’s saved layouts, received houses, custom sets and settings will match the backup: {changes}. The open house stays as it is, and restore points, kept versions and recovery copies are kept. A safety copy of everything replaced or deleted is taken first; Undo replace in Storage & backup puts it back.',
+  replaceConfirm: 'Replace',
+  replaceNothing: 'This browser already matches “{file}”: nothing to replace.',
+  replaceDone: 'Replaced: {changes}. Undo replace in Storage & backup puts back what was here.',
+  replaceDoneNoUndo: 'Replaced: {changes}.',
+  replaceChanged: 'Nothing was replaced: this browser’s storage changed after the question. Try again.',
+  replaceNoVault: 'Nothing was replaced: this browser couldn’t keep a safety copy first. Use Restore to add what’s missing instead.',
+  replaceQuota:
+    'Nothing was replaced: the backup doesn’t fit in browser storage, and a Replace never drops restore points to make room. Delete some in Storage & backup, or use Restore to add what’s missing.',
+  replaceAutosaveRoom: 'Nothing was replaced: it would leave no room for autosave, so the house you are editing would stop saving.',
+  replaceBlocked: 'Nothing was replaced: this browser is blocking site storage.',
+  replaceUnknown: 'Nothing was replaced: browser storage refused a write.',
+  replaceNotRestored:
+    'Browser storage refused a write part-way, and not everything could be put back at once. Undo replace in Storage & backup puts back what was here.',
+  putBackTitle: 'Undo the Replace made {age}?',
+  putBackAgainTitle: 'Undo the put-back made {age}?',
+  putBackBody: 'This browser goes back to what it held before: {changes}. A safety copy of what is here now is taken first.',
+  putBackConfirm: 'Put back',
+  putBackNothing: 'This browser already holds what the safety copy holds: nothing to put back.',
+  putBackDone: 'Put back: {changes}.',
+  putBackUnreadable: 'The safety copy can’t be read, so nothing was put back.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Your houses are only in this browser. A backup file keeps a copy if it clears its data.',

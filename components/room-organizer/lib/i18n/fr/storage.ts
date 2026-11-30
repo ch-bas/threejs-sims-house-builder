@@ -65,6 +65,42 @@ export const storage: Translation<typeof en> = {
       other: '{count} anciens points de restauration ont été supprimés',
     })} ; rien d’autre n’a été remplacé ni supprimé ici.`,
   restoreNothingReplaced: 'Rien n’a été remplacé ni supprimé ici.',
+  // lib/backup-file.ts: remplacement et retour en arrière (#707)
+  planLibraryAdded: (p) => plural(n(p), { one: '{count} agencement enregistré ajouté', other: '{count} agencements enregistrés ajoutés' }),
+  planLibraryReplaced: (p) => plural(n(p), { one: '{count} agencement enregistré écrasé', other: '{count} agencements enregistrés écrasés' }),
+  planLibraryDeleted: (p) => plural(n(p), { one: '{count} agencement enregistré supprimé', other: '{count} agencements enregistrés supprimés' }),
+  planLibraryUnlisted: (p) =>
+    plural(n(p), {
+      one: '{count} agencement enregistré impossible à lister supprimé',
+      other: '{count} agencements enregistrés impossibles à lister supprimés',
+    }),
+  planReceived: 'maisons reçues : {before} → {after}',
+  planCustomSets: 'ensembles personnalisés : {before} → {after}',
+  planSettings: (p) => plural(n(p), { one: '{count} réglage modifié', other: '{count} réglages modifiés' }),
+  planOnlyIndex: 'la liste des agencements enregistrés réécrite',
+  replaceTitle: 'Remplacer par « {file} » ?',
+  replaceBody:
+    'Les agencements enregistrés, maisons reçues, ensembles personnalisés et réglages de ce navigateur correspondront à la sauvegarde : {changes}. La maison ouverte reste telle quelle, et les points de restauration, versions gardées et copies récupérées sont conservés. Une copie de sécurité de tout ce qui est remplacé ou supprimé est faite d’abord ; Annuler le remplacement, dans Stockage et sauvegarde, la remet en place.',
+  replaceConfirm: 'Remplacer',
+  replaceNothing: 'Ce navigateur correspond déjà à « {file} » : rien à remplacer.',
+  replaceDone: 'Remplacé : {changes}. Annuler le remplacement, dans Stockage et sauvegarde, remet ce qui était là.',
+  replaceDoneNoUndo: 'Remplacé : {changes}.',
+  replaceChanged: 'Rien n’a été remplacé : le stockage de ce navigateur a changé après la question. Réessayez.',
+  replaceNoVault: 'Rien n’a été remplacé : ce navigateur n’a pas pu garder d’abord une copie de sécurité. Utilisez plutôt Restaurer pour ajouter ce qui manque.',
+  replaceQuota:
+    'Rien n’a été remplacé : la sauvegarde ne tient pas dans le stockage du navigateur, et un remplacement ne supprime jamais de points de restauration pour faire de la place. Supprimez-en dans Stockage et sauvegarde, ou utilisez Restaurer pour ajouter ce qui manque.',
+  replaceAutosaveRoom: 'Rien n’a été remplacé : il ne resterait plus de place pour l’enregistrement automatique, et la maison que vous modifiez ne serait plus enregistrée.',
+  replaceBlocked: 'Rien n’a été remplacé : ce navigateur bloque le stockage du site.',
+  replaceUnknown: 'Rien n’a été remplacé : le stockage du navigateur a refusé une écriture.',
+  replaceNotRestored:
+    'Le stockage du navigateur a refusé une écriture en cours de route, et tout n’a pas pu être remis en place d’un coup. Annuler le remplacement, dans Stockage et sauvegarde, remet ce qui était là.',
+  putBackTitle: 'Annuler le remplacement fait {age} ?',
+  putBackAgainTitle: 'Annuler le retour en arrière fait {age} ?',
+  putBackBody: 'Ce navigateur revient à ce qu’il contenait avant : {changes}. Une copie de sécurité de ce qui est là maintenant est faite d’abord.',
+  putBackConfirm: 'Remettre',
+  putBackNothing: 'Ce navigateur contient déjà ce que contient la copie de sécurité : rien à remettre.',
+  putBackDone: 'Remis en place : {changes}.',
+  putBackUnreadable: 'La copie de sécurité est illisible, rien n’a donc été remis en place.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Vos maisons ne se trouvent que dans ce navigateur. Un fichier de sauvegarde en garde une copie s’il efface ses données.',
