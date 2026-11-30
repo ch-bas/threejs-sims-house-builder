@@ -136,33 +136,6 @@ export function pinPlanImage(image: string | null): void {
   pinPlanImages(image ? [image] : []);
 }
 
-/** The images the house on screen holds, as last pinned. */
-export function pinnedPlanImages(): string[] {
-  return [...pinned];
-}
-
-/**
- * Forget `refs`: the store no longer holds them (an orphan sweep, here or in
- * another tab), so no save may name them until each is stored again. Returns
- * the images this tab held for them.
- */
-export function forgetPlanImageRefs(refs: Iterable<string>): string[] {
-  const images: string[] = [];
-  for (const ref of refs) {
-    const image = byRef.get(ref);
-    if (image === undefined) continue;
-    byRef.delete(ref);
-    confirmed.delete(image);
-    images.push(image);
-  }
-  return images;
-}
-
-/** The refs this tab has confirmed: never swept while it holds them. */
-export function confirmedPlanImageRefs(): string[] {
-  return [...byRef.keys()];
-}
-
 /** Whether a save may drop a stored image's inline copy without being forced. */
 export function planStoragePersisted(): boolean {
   return persisted;
@@ -311,32 +284,6 @@ export function refreshPlanStoragePersisted(): void {
     (loaded) => loaded.checkPersistence(),
     () => undefined
   );
-}
-
-/** The image store's IndexedDB database. */
-export const PLAN_IMAGE_DB_NAME = 'standalone-room-organizer-plan-images';
-
-/** Whether the store may hold images at all: this tab used it, or its database exists. */
-async function storeMayHoldImages(): Promise<boolean> {
-  if (byRef.size > 0) return true;
-  try {
-    const factory = typeof indexedDB === 'undefined' ? null : indexedDB;
-    const list = factory && typeof factory.databases === 'function' ? await factory.databases() : null;
-    return list !== null && list.some((database) => database.name === PLAN_IMAGE_DB_NAME);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Delete the stored images nothing names any more (`plan-image-store`'s
- * `sweepOrphanPlanImages`, with all its rules); never opens the store just
- * for that. Resolves to the refs deleted, never rejects.
- */
-export function sweepPlanImageOrphans(): Promise<string[]> {
-  return storeMayHoldImages()
-    .then((may) => (may ? store().then((loaded) => loaded.sweepOrphanPlanImages()) : []))
-    .catch(() => []);
 }
 
 /** Keep `image` in the store (`plan-image-store`'s `storePlanImage`); its ref, or null. */

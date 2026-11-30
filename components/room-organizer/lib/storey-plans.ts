@@ -159,3 +159,20 @@ export const withoutHeldImage: PlanFieldsMapper = (fields) => {
   delete next.floorPlanImage;
   return next;
 };
+
+/** Where an upload was picked (#936): the house and the storey on screen when the file was chosen. */
+export interface PlanUploadTarget {
+  houseId: string | undefined;
+  floorId: string;
+}
+
+/**
+ * The storey an upload read meanwhile may land on, or null to drop it: a
+ * whole-house load while the file was read (`replaced`; copies of a house
+ * share an id, so the id alone can't tell), another house now, or its storey
+ * gone (removed, undone).
+ */
+export function planUploadLanding(target: PlanUploadTarget, now: RoomLayout, replaced: boolean): string | null {
+  if (replaced || now.id !== target.houseId) return null;
+  return now.floors.some((floor) => floor.id === target.floorId) ? target.floorId : null;
+}

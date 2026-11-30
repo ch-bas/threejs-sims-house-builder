@@ -32,7 +32,6 @@ import {
   storePlanImage,
   storedPlanImageRef,
   subscribePlanImageStored,
-  sweepPlanImageOrphans,
 } from '../lib/plan-image-ref';
 import { isUntouched, setOpeningHouse, snapshotBeforeReplace, subscribeHouseReplaced } from '../lib/restore-point';
 import { subscribeSaveHereChosen } from '../lib/saved-by';
@@ -148,9 +147,6 @@ function clearShareHash(): void {
   if (!isShareHash(window.location.hash)) return;
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 }
-
-/** How long after the editor mounts the orphan sweep runs (#936). */
-const PLAN_IMAGE_SWEEP_DELAY_MS = 30_000;
 
 /** `list`, or the last one returned when it holds the same strings in the same order. */
 function useSameList(list: string[]): readonly string[] {
@@ -617,16 +613,6 @@ export function useLayoutPersistence({
     if (isTourSession()) return;
     for (const image of planImages) if (!storedPlanImageRef(image)) void storePlanImage(image);
   }, [planImages]);
-  // Once a session, after the editor settled: delete the stored images
-  // nothing names any more (lib/plan-image-store.ts has the rules). Never in
-  // a tour, which reads nothing of the visitor's storage.
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      if (isTourSession() || resolvingRef.current) return;
-      void sweepPlanImageOrphans();
-    }, PLAN_IMAGE_SWEEP_DELAY_MS);
-    return () => window.clearTimeout(handle);
-  }, []);
   // --- end #936 ---
 
   useEffect(() => {

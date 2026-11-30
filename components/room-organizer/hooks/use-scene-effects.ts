@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
-import { addFloorPlanRepaintHandler, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
+import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { planContactShadow } from '../lib/contact-shadow';
@@ -23,6 +23,7 @@ import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
+import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
@@ -362,6 +363,19 @@ export function useSceneEffects({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [layout.floors, layout.floorPlanImage, layout.floorPlanMode, layout.floorPlanOpacity, layout.floorPlanFitMode, layout.floorPlanTransform]
   );
+  // Every image the house holds, on any storey (#936), by fingerprint: the
+  // 2D plan's decoded copies of any other go, and all of them at unmount.
+  const heldPlansKey = useMemo(
+    () => JSON.stringify(heldPlanImages(layout).map((image) => floorPlanFingerprint(image))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.floors, layout.floorPlanImage]
+  );
+  useEffect(() => {
+    keepFloorPlanDecodes(new Set(heldPlanImages(layout)));
+    // Keyed on the images, not the layout's identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heldPlansKey]);
+  useEffect(() => clearFloorPlanDecodes, []);
   const revealWallsKey = useMemo(
     () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? [])]),
     [tracedPlansKey, layout.floors]

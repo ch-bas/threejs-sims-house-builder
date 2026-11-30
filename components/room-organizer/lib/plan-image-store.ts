@@ -15,25 +15,22 @@
  * - A ref is only ever turned back into the image whose hash it is; a record
  *   that doesn't hash to its key is treated as missing.
  * - Each storey has its own image; a house names up to one per storey.
- * - Only the orphan sweep deletes (`sweepOrphanPlanImages`), and only an
- *   image nothing stored names, holds inline or has open: see its rules.
+ * - Nothing is ever deleted here: houses in the library, restore points,
+ *   kept versions, recovered copies, other tabs and older builds may still
+ *   name an image, and an older tab's undo can name one again.
  *
  * No React and no Three.js. Loaded with `import()` through
  * `lib/plan-image-ref.ts`, which holds what a save needs at once.
  */
 
 import {
-  PLAN_IMAGE_DB_NAME,
   PLAN_IMAGE_WAIT_MS,
   compactPlanImage,
-  confirmedPlanImageRefs,
-  forgetPlanImageRefs,
   forgetPlanImagesForTests,
   isPlanImageRef,
   knownPlanImage,
   mapPlanHolders,
   notePlanImageProblem,
-  pinnedPlanImages,
   planHolders,
   planImagePending,
   rememberPlanImage,
@@ -53,10 +50,6 @@ export { hasPlanImage, planImageProblem, subscribePlanImageStored, type PlanImag
 export interface PlanImageBackend {
   put(ref: string, image: string): Promise<void>;
   get(ref: string): Promise<string | null>;
-  /** Every record's ref and when it was (last) written; for the orphan sweep. */
-  list?(): Promise<{ ref: string; storedAt: number }[]>;
-  /** Delete `ref`'s record; the orphan sweep only. */
-  remove?(ref: string): Promise<void>;
 }
 
 /** Stores in flight, by image. */
@@ -82,7 +75,7 @@ function isImageDataUrl(value: unknown): value is string {
 
 // ── the backend ────────────────────────────────────────────────────────
 
-export { PLAN_IMAGE_DB_NAME };
+export const PLAN_IMAGE_DB_NAME = 'standalone-room-organizer-plan-images';
 const DB_VERSION = 1;
 const IMAGES = 'images';
 
@@ -166,32 +159,6 @@ export async function createIndexedDbPlanImageBackend(factory: IDBFactory): Prom
       const record = (await requestResult(transaction.objectStore(IMAGES).get(ref))) as Partial<ImageRecord> | undefined;
       return record && record.ref === ref && typeof record.image === 'string' ? record.image : null;
     },
-    async list() {
-      const transaction = await begin('readonly');
-      const records: { ref: string; storedAt: number }[] = [];
-      await new Promise<void>((resolve, reject) => {
-        const request = transaction.objectStore(IMAGES).openCursor();
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (!cursor) {
-            resolve();
-            return;
-          }
-          const record = cursor.value as Partial<ImageRecord> | undefined;
-          // A record of an unknown shape counts as written now: never swept.
-          const storedAt = typeof record?.storedAt === 'number' && Number.isFinite(record.storedAt) ? record.storedAt : Date.now();
-          if (typeof cursor.key === 'string') records.push({ ref: cursor.key, storedAt });
-          cursor.continue();
-        };
-        request.onerror = () => reject(request.error);
-      });
-      return records;
-    },
-    async remove(ref) {
-      const transaction = await begin('readwrite');
-      transaction.objectStore(IMAGES).delete(ref);
-      await transactionDone(transaction);
-    },
   };
 }
 
@@ -207,8 +174,6 @@ function defaultFactory(): IDBFactory | null {
 let backend: Promise<PlanImageBackend | null> | null = null;
 
 function openBackend(): Promise<PlanImageBackend | null> {
-  // A tab that uses the store listens for other tabs' sweeps.
-  sweepChannel();
   backend ??= (async () => {
     const factory = defaultFactory();
     if (!factory) return null;
@@ -385,204 +350,6 @@ export async function inlineRawPlanImages(raw: string, waitMs: number = PLAN_IMA
   }
 }
 
-// ── the orphan sweep ───────────────────────────────────────────────────
-
-/**
- * How long an image stays in the store after it was written before a sweep
- * may take it, named or not. An image nothing names any more was replaced
- * or removed; the wait covers tabs (an older build among them) that still
- * hold it in memory and could name it in their next save.
- */
-export const PLAN_IMAGE_SWEEP_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** The storage a sweep reads to learn what is still named; injectable for tests. */
-export interface PlanImageNameSource {
-  readonly length: number;
-  key(index: number): string | null;
-  getItem(key: string): string | null;
-}
-
-const REF_IN_TEXT = /sha256-[0-9a-f]{64}/g;
-/** An inline base64 image, in a save or escaped inside a recovered copy's raw text. */
-const INLINE_IMAGE_IN_TEXT = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+/gi;
-
-function defaultNameSources(): PlanImageNameSource[] | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    const sources: PlanImageNameSource[] = [localStorage];
-    if (typeof sessionStorage !== 'undefined') sources.push(sessionStorage);
-    return sources;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Every ref `sources` name, in any key (saves, the library, restore points,
- * kept versions, recovered copies, received houses, anything else on the
- * origin), and the ref of every image they hold inline: a tab that confirmed
- * one could swap it for its ref on its next save. Null when any key can't be
- * read: then nothing may be swept.
- */
-export async function namedPlanImageRefs(sources: readonly PlanImageNameSource[]): Promise<Set<string> | null> {
-  const named = new Set<string>();
-  const inline = new Set<string>();
-  try {
-    for (const source of sources) {
-      for (let index = 0; index < source.length; index++) {
-        const key = source.key(index);
-        if (key === null) return null;
-        const value = source.getItem(key);
-        if (value === null) continue;
-        for (const match of value.matchAll(REF_IN_TEXT)) named.add(match[0]);
-        for (const match of value.matchAll(INLINE_IMAGE_IN_TEXT)) inline.add(match[0]);
-      }
-    }
-  } catch {
-    return null;
-  }
-  for (const image of inline) {
-    const ref = await hashPlanImage(image);
-    if (!ref) return null;
-    named.add(ref);
-  }
-  return named;
-}
-
-/** What this tab holds open: confirmed, on screen or being stored. Never swept. */
-async function openHere(): Promise<Set<string> | null> {
-  const open = new Set(confirmedPlanImageRefs());
-  for (const image of [...pinnedPlanImages(), ...storing.keys()]) {
-    const ref = await hashPlanImage(image);
-    if (!ref) return null;
-    open.add(ref);
-  }
-  return open;
-}
-
-const SWEEP_CHANNEL = 'standalone-room-organizer-plan-images';
-let channel: BroadcastChannel | null | undefined;
-
-interface ForgottenMessage {
-  type: 'forgotten';
-  refs: string[];
-}
-
-function isForgottenMessage(value: unknown): value is ForgottenMessage {
-  if (typeof value !== 'object' || value === null) return false;
-  const message = value as Record<string, unknown>;
-  return message.type === 'forgotten' && Array.isArray(message.refs) && message.refs.every(isPlanImageRef);
-}
-
-/**
- * Another tab swept `refs`: forget them, so no save here names them, and
- * store again any this tab has on screen (its save may already name it).
- */
-export function receiveForgottenPlanImages(refs: readonly string[]): void {
-  const images = forgetPlanImageRefs(refs);
-  const shown = new Set(pinnedPlanImages());
-  for (const image of images) if (shown.has(image)) void storePlanImage(image);
-}
-
-/** The tabs' channel, opened once the store is used; null where there is none. */
-function sweepChannel(): BroadcastChannel | null {
-  if (channel !== undefined) return channel;
-  channel = null;
-  try {
-    if (typeof BroadcastChannel === 'undefined') return null;
-    channel = new BroadcastChannel(SWEEP_CHANNEL);
-    channel.onmessage = (event: MessageEvent<unknown>) => {
-      if (isForgottenMessage(event.data)) receiveForgottenPlanImages(event.data.refs);
-    };
-  } catch {
-    channel = null;
-  }
-  return channel;
-}
-
-export interface SweepOptions {
-  /** What a sweep reads to learn what is named; localStorage and sessionStorage by default. */
-  sources?: readonly PlanImageNameSource[];
-  now?: number;
-  graceMs?: number;
-}
-
-/**
- * Delete the images nothing names (#936). An image goes only when ALL hold:
- * - it was written longer ago than the grace (`PLAN_IMAGE_SWEEP_GRACE_MS`);
- * - no key in localStorage or sessionStorage names its ref: not the save,
- *   the library, a restore point, a kept version, a recovered copy or a
- *   received house; nor holds it inline;
- * - this tab doesn't hold it (confirmed, on screen, being stored);
- * - all of that still holds when storage is read again, just before it goes.
- * Every key must be readable, or nothing goes. Tabs are told afterwards: each
- * forgets the refs and stores again what it has on screen. One sweep at a
- * time across tabs where Web Locks exist. Returns the refs deleted.
- */
-export async function sweepOrphanPlanImages(options: SweepOptions = {}): Promise<string[]> {
-  const run = (): Promise<string[]> => sweepOnce(options);
-  try {
-    const locks = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { locks?: LockManager }).locks;
-    if (locks && !options.sources) {
-      return (await locks.request(`${SWEEP_CHANNEL}-sweep`, { ifAvailable: true }, (lock) => (lock ? run() : []))) ?? [];
-    }
-  } catch {
-    return [];
-  }
-  return run();
-}
-
-async function sweepOnce(options: SweepOptions): Promise<string[]> {
-  const sources = options.sources ?? defaultNameSources();
-  if (!sources) return [];
-  const store = await openBackend();
-  if (!store?.list || !store.remove) return [];
-  let records: { ref: string; storedAt: number }[];
-  try {
-    records = await store.list();
-  } catch {
-    return [];
-  }
-  const now = options.now ?? Date.now();
-  const grace = options.graceMs ?? PLAN_IMAGE_SWEEP_GRACE_MS;
-  // A record written in the future (a clock change) is never old enough.
-  const old = records.filter((record) => now - record.storedAt >= grace).map((record) => record.ref);
-  if (old.length === 0) return [];
-  const stillNamed = async (): Promise<Set<string> | null> => {
-    const named = await namedPlanImageRefs(sources);
-    const open = named && (await openHere());
-    if (!named || !open) return null;
-    for (const ref of open) named.add(ref);
-    return named;
-  };
-  const first = await stillNamed();
-  if (!first) return [];
-  const candidates = old.filter((ref) => !first.has(ref));
-  if (candidates.length === 0) return [];
-  // Read again: a save while the first read was hashed may name one now.
-  const second = await stillNamed();
-  if (!second) return [];
-  const removed: string[] = [];
-  for (const ref of candidates) {
-    if (second.has(ref)) continue;
-    try {
-      await store.remove(ref);
-    } catch {
-      break;
-    }
-    removed.push(ref);
-  }
-  if (removed.length > 0) {
-    forgetPlanImageRefs(removed);
-    try {
-      sweepChannel()?.postMessage({ type: 'forgotten', refs: removed } satisfies ForgottenMessage);
-    } catch {
-      /* no other tab to tell */
-    }
-  }
-  return removed;
-}
-
 /** Tests: use `next` as the store (null: none), with a fresh session. */
 export function setPlanImageBackendForTests(next: PlanImageBackend | null): void {
   resetPlanImageStoreForTests();
@@ -593,8 +360,6 @@ export function setPlanImageBackendForTests(next: PlanImageBackend | null): void
 export function resetPlanImageStoreForTests(): void {
   forgetPlanImagesForTests();
   storing.clear();
-  channel?.close();
-  channel = undefined;
   backend = null;
   manager = undefined;
 }
@@ -617,25 +382,3 @@ export function createMemoryPlanImageBackend(records: Map<string, string> = new 
   };
 }
 
-/** A store in a map that remembers when each record was written, for the sweep's tests. */
-export function createSweepableMemoryBackend(
-  records: Map<string, { image: string; storedAt: number }> = new Map(),
-  now: () => number = Date.now
-): PlanImageBackend {
-  return {
-    put(ref, image) {
-      records.set(ref, { image, storedAt: now() });
-      return Promise.resolve();
-    },
-    get(ref) {
-      return Promise.resolve(records.get(ref)?.image ?? null);
-    },
-    list() {
-      return Promise.resolve([...records].map(([ref, record]) => ({ ref, storedAt: record.storedAt })));
-    },
-    remove(ref) {
-      records.delete(ref);
-      return Promise.resolve();
-    },
-  };
-}

@@ -226,7 +226,31 @@ export function canvasToWorld(
 // draw it synchronously in the correct layer order. One entry per storey's
 // image (#936), the least recently drawn dropped past a house's worth.
 const floorPlanImageCache = new Map<string, HTMLImageElement>();
-const FLOOR_PLAN_IMAGES_KEPT = MAX_FLOORS + 1;
+
+/** Decoded plans kept at most: a house's worth, or two on a phone (each is a full-size bitmap). */
+function floorPlanImagesKept(): number {
+  try {
+    if (typeof matchMedia === 'function' && matchMedia('(max-width:768px), (max-height:500px)').matches) return 2;
+  } catch {
+    /* no media queries: a house's worth */
+  }
+  return MAX_FLOORS + 1;
+}
+
+/** Drop every decoded plan but the images in `urls` (the house's own, #936); the editor calls it as they change. */
+export function keepFloorPlanDecodes(urls: ReadonlySet<string>): void {
+  for (const url of [...floorPlanImageCache.keys()]) if (!urls.has(url)) floorPlanImageCache.delete(url);
+}
+
+/** Tests: the decoded plans held. */
+export function floorPlanDecodesForTests(): string[] {
+  return [...floorPlanImageCache.keys()];
+}
+
+/** Drop every decoded plan (the editor unmounting). */
+export function clearFloorPlanDecodes(): void {
+  floorPlanImageCache.clear();
+}
 
 /** The decoded image for `url`, its decode started (and a repaint asked for once done) when it isn't cached. */
 function cachedFloorPlanImage(url: string): HTMLImageElement {
@@ -239,8 +263,9 @@ function cachedFloorPlanImage(url: string): HTMLImageElement {
   }
   const img = new Image();
   floorPlanImageCache.set(url, img);
+  const kept = floorPlanImagesKept();
   for (const old of floorPlanImageCache.keys()) {
-    if (floorPlanImageCache.size <= FLOOR_PLAN_IMAGES_KEPT) break;
+    if (floorPlanImageCache.size <= kept) break;
     floorPlanImageCache.delete(old);
   }
   img.onload = () => {

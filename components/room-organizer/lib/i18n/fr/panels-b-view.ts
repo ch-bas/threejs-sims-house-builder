@@ -55,6 +55,7 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'Fermer les panneaux',
   sidePanels: 'Panneaux latéraux',
   uploadFailed: 'Échec de l’envoi de l’image.',
+  uploadHouseChanged: 'Le plan n’a pas été ajouté : la maison ou l’étage a changé pendant la lecture de l’image.',
   setAllGarden: 'L’ensemble « {set} » ne contient que des objets de jardin, et ceux-ci vont au rez-de-chaussée.',
   setNoFreeSpot: 'Aucune place libre pour l’ensemble « {set} » — faites d’abord de la place.',
   dismiss: 'Fermer',
