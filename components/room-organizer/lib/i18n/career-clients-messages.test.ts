@@ -3,10 +3,16 @@ import { careerClients as deClients } from './de/career-clients';
 import { careerOffers as deOffers } from './de/career-offers';
 import { careerClients as enClients } from './en/career-clients';
 import { careerOffers as enOffers } from './en/career-offers';
+import { careerClients as esClients } from './es/career-clients';
+import { careerOffers as esOffers } from './es/career-offers';
 import { careerClients as frClients } from './fr/career-clients';
 import { careerOffers as frOffers } from './fr/career-offers';
+import { careerClients as idClients } from './id/career-clients';
+import { careerOffers as idOffers } from './id/career-offers';
 import { careerClients as jaClients } from './ja/career-clients';
 import { careerOffers as jaOffers } from './ja/career-offers';
+import { careerClients as ptClients } from './pt/career-clients';
+import { careerOffers as ptOffers } from './pt/career-offers';
 import { careerClients as trClients } from './tr/career-clients';
 import { careerOffers as trOffers } from './tr/career-offers';
 import { careerClients as zhClients } from './zh/career-clients';
@@ -20,6 +26,9 @@ const LANGS: Readonly<Record<string, readonly [Namespace, Namespace]>> = {
   fr: [frClients, frOffers],
   zh: [zhClients, zhOffers],
   ja: [jaClients, jaOffers],
+  id: [idClients, idOffers],
+  es: [esClients, esOffers],
+  pt: [ptClients, ptOffers],
 };
 const ENGLISH: readonly [Namespace, Namespace] = [enClients, enOffers];
 
@@ -32,7 +41,7 @@ const SAMPLES = [
   { count: 3, lot: 'L', size: '9 m × 7 m', floors: 2 },
 ];
 
-describe('career clients and offers in six languages (#1022)', () => {
+describe('career clients and offers in nine languages (#1022)', () => {
   it('carry the English keys, message forms and {slots}', () => {
     for (const [lang, namespaces] of Object.entries(LANGS)) {
       namespaces.forEach((ns, i) => {
