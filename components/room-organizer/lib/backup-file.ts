@@ -227,7 +227,13 @@ export async function offerBackupReplace(text: string, fileName: string, current
   }
   const ok = await askConfirm({
     title: t('storage.replaceTitle', { file: fileName }),
-    body: t('storage.replaceBody', { changes: describeChanges(asked.changes) }),
+    // What a Replace keeps of this browser's own (the career, the other
+    // mode's house) is said before the answer too, not only after it.
+    body: sentences(
+      [t('storage.replaceBody', { changes: describeChanges(asked.changes) }), leftOutText(asked)].filter(
+        (line): line is string => line !== null
+      )
+    ),
     confirmLabel: t('storage.replaceConfirm'),
     danger: true,
   });
