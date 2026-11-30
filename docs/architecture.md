@@ -207,12 +207,36 @@ components/
     │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609); numbers, ages and dates follow the shown language ("1.234,5", "vor 3 Min.", a decimal comma in parseLength; formatDateTime, formatDate and formatNumber for panels that used toLocaleString, #1042; Japanese "1,234.5", "3 分前", full-width input in parseLength, #1050)
     │   ├── language.ts                  The language preference (#1038): stored choice (validated) else the browser's, boot load beside the editor chunk, the picker's choice (held until a share-link tour ends, nothing stored when the dictionary can't load)
     │   ├── language-boot.ts             The language storage key and the inline <head> script that sets `<html lang>` before the first paint (light, for app/layout.tsx)
+    │   ├── career/                      Architect career (#1022–#1030, #1036): types.ts holds the shared shapes (Commission, CommissionRef, MoveInResult, CareerState, CareerLevel, AppMode)
+    │   │   ├── levels.ts                Reputation levels and what each opens (#1026)
+    │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor (never an id already in the history: the next seed's client instead), commissionFromRef (#1022); household, lot, wishes, funds priced from the cheapest basic items that meet every wish × a slack by level; commissionLayout (the empty lot, hard budget on); a house stores the brief itself in its ref (commissionFromRef never regenerates; repairBrief (fee always worked out with feeFor, funds capped at twice budgetCeiling, the level's wish count) / repairCommission for lib/schema.ts, daily refs checked against dailySeed); commissionTermsBroken
+    │   │   ├── wishes.ts                Clients' wishes (#1022): each WishId a pure predicate over the house (checkWish → met, have, need; indoor wishes count only what stands inside the walls, children share a detected room, a chair serves the nearest desk or table only), its label and the reason it isn't met, whose it is; loaded with the career's chunk
+    │   │   ├── wish-data.ts             The wishes' data (#1022): what furniture counts as what, the numbers, which trait asks for which wish, and what meeting each costs (wishShopping); the commission generator reads only this, so the checks load with the career (wishes.ts re-exports it)
+    │   │   ├── names.ts                 Name pools (#1022): first-name keys and household kinds, traits and lot kinds, shown through the careerClients dictionary
+    │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission, { wishes? }) → MoveInResult (#1023): a headless day 07–23 on the walkers' pure modules, seeded by the commission (no Math.random, no clock), lived six times with the findings averaged (the first day played back); the bathroom queue weighed by the morning rush against the bathrooms; dealbreakers cap at one star; `rankedReasons` (the pay is the career store's `payFor`, one rule), beds shared out, bathroom queues, meals at the table or standing, traits; findings' weights and wishes make the score, the score the stars
+    │   │   ├── house-world.ts           The house as the day and the critic see it: each storey's walker nav, seats, need spots, rooms (typed) and doors, the stairs joining storeys; `distance` (walks over the stairs, legs cached) and `reaches` (#1023)
+    │   │   ├── critic.ts                The house critic (#1024): 27 kinds of finding from the plan, in canonical item order (no toilet, no way in, a toilet in the open, a bed in the kitchen space, and (walks bed→toilet and stove→table, a seat facing the TV, worktop, daylight, privacy, doors that clash or are blocked, dead-end corridors, cramped rooms, what nobody reaches, the table's seats)
+    │   │   ├── move-in-text.ts          The move-in day's words: a finding's reason and the line a resident says (`findingText`, `findingLine`, `saidBy`), `residentNamer`, `wishLabel` (#1023, #1024)
+    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025); validated record under its own key, restore points give way to it, the house's save never does, refused when the autosave would lose its headroom, never written in a tour; payFor, finishCommission (house → its own library entry, then the pay; both or neither), mergeCareer for the add-only backup restore (idempotent at the history cap); forged values refused (ceilings, reputation per star); a commission id is paid once (`hasFinishedId`: a copy or a restarted brief is refused); a finished house is known by its house id (resolveFinishedHouses), its library slot never reused; careerLockRefusal for paste, sets and room copies
+    │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
+    │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
+    │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
+    │   │   ├── unlocks.ts               What each level opens (#1026): catalogue tier per item type (1 basics, 2 most of Catalogue II, 3 premium), lots, storeys; typeLockedLevel and careerFloorLimit gate game mode only; unlockList says what a level opens
+    │   │   ├── daily.ts                 The daily brief (#1027): dailySeed (FNV-1a of the local date alone), dailyCommission (level 2), the streak (recordDaily, dailyStreak, commitDaily), practiceIfPlayed (a brief already handed over is played again as practice: never paid, never in the career), dailyPlayed, dailyResultOf
+    │   │   ├── daily-result.ts          The daily result a share link carries: exactly {date, stars, score, leftover}, parseDailyResult refuses anything more; local date keys; the tour's score to beat (page state). No imports, so the tour and the codec stay light
+    │   │   ├── daily-share.ts           Sending a daily result: the house's share link with the result in it, through share-delivery (sheet with a line of text, clipboard, by hand)
+    │   │   ├── quick-job.ts             The quick first job (#1029): its fixed commission, the half-built studio on its lot (what came built is priced at nothing; funds = the client's budget), isQuickJobHouse, quickJobAdded
+    │   │   ├── move-in-reveal.ts        The move-in reveal's timeline (#1030): revealPlan (~75 s, ~30 s quick, reduced motion lands all at once), revealHour, recentEvents, revealReasons, frontDoorOf / frontDoorPose / arrivalSpot
+    │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja/id/es/pt; `htmlLang`: zh is `zh-Hans`, pt is `pt-BR`; `pickLanguage` reads Indonesian's legacy `in`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050), id/, es/, pt/ hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
     │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
     │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
     │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
+    │   │   ├── career-daily.ts          The daily brief's card, result card and score to beat (#1027; one per language folder)
     │   │   ├── a-game.ts                Panels A (#1039): achievement toast and list, challenge checklist, Getting started card
+    │   │   ├── career-clients.ts        Architect career (#1022): residents' names (each language its own), households, traits, lots and wishes
+    │   │   ├── career-offers.ts         Architect career (#1022): the commission offers and the commission card
     │   │   ├── a-tools.ts               Panels A (#1039): layout actions, align, build tools, camera pad and presets, colour picker, file drop
     │   │   ├── a-catalogue.ts           Panels A (#1039): catalogue strip and panel, camera menu, garden surfaces
     │   │   ├── a-header.ts              Panels A (#1039): floor pill and switcher, header stats and save status
@@ -225,6 +249,8 @@ components/
     │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels (one per language folder; the print-popup messages live in plan.ts)
     │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
+    │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
+    │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
@@ -233,6 +259,9 @@ components/
     │   │   ├── editor.ts                Undo/redo labels, removal and lock notices, screen-reader lines (#1040; one per language folder)
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
+    │   │   ├── career-move-in.ts        The move-in day and the critic (#1023, #1024): each finding's reason and voice line, the rating card, the wishes' names (one per language folder)
+    │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
+    │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
@@ -357,6 +386,13 @@ components/
     │   ├── use-backup-reminder.ts       The backup reminder (#928): counts edit days, looks once a day per tab after the player pauses, waits out EXPLORE, photo mode, the drawer and modals, never in a tour; `downloadBackup` (async, records only a complete file), the one-file backup it and Storage & backup share
     │   ├── use-load-template.ts         A template over the house through the whole-house load path (Templates panel, start chooser)
     │   ├── use-start-challenge.ts       A challenge brief's empty house through the whole-house load path (#909)
+    │   ├── use-start-commission.ts      A client's commission through the whole-house load path, recorded as the career's active one (#1022)
+    │   ├── commission-offers-store.ts   Whether the commission offers are open, for which level and seed: openCommissionOffers / closeCommissionOffers, and notifyBriefStarted (a commission or challenge started: the phone drawer closes) (#1022)
+    │   ├── use-quick-job.ts             startQuickJob(): the quick job's studio through the whole-house load path (#1029); useQuickJobStarter connects it to the editor
+    │   ├── use-move-in-reveal.ts        The move-in reveal (#1030), loaded with the career's chunk: handOverCommission (a practice run is never refused as paid before), the driver (owns the screen: html[data-reveal] hides the HUD, house keys stop, Escape skips; EXPLORE on the ground storey, glide to the front door, household arrival for the walkers, the clock 07–23, star cues, before/after album photo; another house ends it; the view, storey and camera restored)
+    │   ├── move-in-reveal-store.ts      The move-in reveal's state (#1030), apart from its driver so the first load carries only this: playMoveIn / skipMoveIn / finishMoveIn, useMoveInPlaying / useMoveInArrival for the HUD and the walkers, afterReveal (the photo notice waits for the rating card to close)
+    │   ├── use-hand-over.ts             The hand-over wired end to end: the commission card's Hand over (`useHandOver` → handOverCommission: the house's commission, runMoveIn with wishResults, refused for an id already in the history) → the reveal → its Continue settles (`settleHandOver`: finishCommission, the pay and a new level said, a daily brief's streak and result card); `revealTexts` (names and lines)
+    │   ├── career-fixtures.ts           Runtime-check hooks for fixture commissions and results, only in a build made with NEXT_PUBLIC_CAREER_FIXTURES=1 (#1029, #1030)
     │   ├── use-first-steps.ts           Getting started session: steps done (edits, `markFirstStep` for walk and share), stored with the offered/dismissed card (#721)
     │   ├── use-whats-new.ts             What's new session (#931): closed, offered once after an update, or asked for from Help; `whatsNewMounts` keeps it out of tours, EXPLORE and photo mode
     │   ├── use-set-game-mode.ts         DESIGN / FURNISH / EXPLORE switch with what it brings along (mode panel, First steps card)
@@ -376,6 +412,7 @@ components/
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-career.ts                The career save as React state, and what it locks in game mode: catalogue tiles, the storey limit (#1025, #1026)
     │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
@@ -383,6 +420,7 @@ components/
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)
     │   ├── use-refusal.ts               `refuse(message)` for store-reading panels: the refused cue (muted with the sounds) and an error notice (#588, #642)
     │   ├── use-media-query.ts           matchMedia as a hook (false on the server)
+    │   ├── use-app-mode.ts              The mode in React (#1036): useAppMode, useToolShown / useToolFilter / useCatalogShown (#1028), useSwitchAppMode (parks the shown house, opens the other mode's by the load rules), useSettleParkedHouses
     │   ├── use-apple-keys.ts            Whether keys are written the Mac way (⌘, ⇧); false on the server (#932)
     │   ├── use-reduced-motion.ts        The OS reduce-motion setting as a hook (gates weather, walkers, cone sweep)
     │   ├── use-pausable-timeout.ts      Countdown that pauses and resumes with the time left (toasts)
@@ -392,7 +430,9 @@ components/
     │   ├── use-house-loading.ts         The loads the editor makes on its own: the opening house (a share link's as a tour), a toured house kept (#722), another tab's save (#123), each by the load rules
     │   └── use-layout-persistence.ts    Hydrate (share → local) + auto-save + cross-tab notice; save status in its own store
     └── panels/                          Presentation (most use context)
-        ├── lot-badge.tsx                Top-left lot name + sidebar toggle
+        ├── lot-badge.tsx                Top-left lot name, the house menu's 🌐 button + sidebar toggle
+        ├── house-menu.tsx               The house menu (#1036): language, Game or Home builder, game mode's "show every tool" (#1028)
+        ├── language-picker.tsx          The language controls (#1038): LanguageRadios (View options' own row), LanguageSelect (start chooser, house menu)
         ├── sidebar-drawer.tsx           Full sidebar with 4-tab panel layout
         ├── sidebar-tabs.tsx             Build / Buy / Style / Manage tabs
         ├── build-tools-panel.tsx        Bottom-left glass panel (mode's categories + wall tool)
@@ -419,8 +459,16 @@ components/
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
+        ├── commission-card.tsx          The commission card: household, funds left, wishes ticking off live with what each lacks, Hand over (onHandOver); none in a tour or on a walk (#1022)
+        ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
+        ├── move-in-reveal.tsx           The move-in reveal's card: clock and the day's lines with Skip, then the one rating screen, the move-in card (move-in-card.tsx) with its stars landing one by one; Continue ends the reveal (#1030)
+        ├── career-hud.tsx               Game mode on the scene (#1036): `GameCommissionCard` (the commission card with Hand over while its commission is still to hand over) and `CareerHud` (otherwise: the daily brief's card or its result card, and the clients' offers); never in a tour, on a walk or during the reveal
+        ├── career-layer.tsx             The career on the scene as one on-demand chunk (#1036): the commission card, the daily brief and the offers, the quick job's hints, the reveal's card with its driver (with it the move-in day and the critic)
+        ├── career-lazy.tsx              Loads the career's chunks (career-layer, career-panel) through React.lazy, in game mode only and after the first frame (the career screen when idle); free build loads none
+        ├── quick-job-hints.tsx          The quick job's two-step hint chain under the top pills; connects startQuickJob to the editor (#1029)
         ├── themes-panel.tsx
         ├── library-panel.tsx
+        ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load); in the Manage tab in game mode, with the clients' offers under the totals
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
         ├── statistics-panel.tsx
@@ -436,6 +484,7 @@ components/
         ├── wall-draw-chip.tsx           The wall tool's status chip and its typed-length field (#723)
         ├── dock-fold.tsx                Fold toggle for the wall tool's panels in the phone dock
         ├── walk-hud.tsx                 Walkthrough HUD: lock-state hints, sit prompt, floor + clock; touch stick and buttons
+        ├── move-in-card.tsx             The move-in day's rating card (#1023): stars, score, client feedback (top three each way, #1024), wishes met, the pay by the career store's payFor (nothing for a dealbreaker); the reveal's rating screen, its stars landing as `starsLanded` says; Continue → onDone
         ├── walker-card.tsx              The walker card a tap on a walker opens beside the tap: name, what it is doing, a bar per need, what it can't find (#906); lazy, Escape in the capture phase, back above the item sheet
         ├── wall-display-pill.tsx
         ├── wall-paint-panel.tsx
@@ -444,7 +493,7 @@ components/
         ├── shortcuts-panel.tsx          Shortcut sheet, drawn from the key table (lib/keymap) by context, platform-aware (#932)
         ├── shortcuts-overlay.tsx        The `?` overlay's host (state in lib/shortcut-overlay); loads the dialog on first use (#932)
         ├── shortcuts-dialog.tsx         The `?` overlay: the key table in a focus-trapped modal, closed by ?, Escape, back or the backdrop (#932)
-        ├── welcome-banner.tsx           First-run start chooser: start empty, a template (with its plan), or a random one (#721)
+        ├── welcome-banner.tsx           First-run start chooser: the language and Game or Home builder first (#1036), then start empty, a template (with its plan), or a random one (#721)
         ├── first-steps-card.tsx         Getting started checklist: each step arms its tool, the next one shows its tips; a thin occluding line on phones (#721)
         ├── whats-new-card.tsx           What's new card (#931): loads the lines when it opens and shows them in Getting started's place (which steps aside); closes quietly when nothing is news
         ├── hud-card.tsx                 The card frame Getting started and What's new share: heading, note, close button, a scene occluder
@@ -457,7 +506,11 @@ components/
         ├── placement-hint.tsx           Key hint chip while a keyboard placement or a ghost is pending (Cancel for touch)
         ├── photo-bar.tsx                Photo mode's shutter: Presets, Take photo, Save to album, Album and Done, the one HUD left on screen (#626, #912)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
-        ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722)
+        ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
+        ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief (Play again once played: a practice run, never paid; folded to its title on phones)
+        ├── daily-result-card.tsx        The daily brief's result (#1027): stars, score, money left, top reason, a thumbnail, the score to beat, Share result
+        ├── daily-score-to-beat.tsx      The tour's score to beat when its link carried a daily result (#1027): under the name, or one line in the phone bar
+        ├── daily-stars.tsx              Three stars, the earned ones lit, read out as "2 of 3 stars" (#1027)
         ├── status-toast.tsx             Status chips for notify() — export / share outcomes
         ├── confirm-dialog.tsx           The askConfirm() modal: focus trap, Enter confirms, Escape cancels (#649)
         ├── room-transfer-row.tsx        The zone chip's room row: Select room, then move by arrows, mirror, copy and paste it with its walls (#925)

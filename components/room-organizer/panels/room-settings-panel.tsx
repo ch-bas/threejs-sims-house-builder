@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { resizeRefusal } from '../hooks/layout-reducer';
 import { startPlanCalibration, usePlanCalibration, type CalibrationPhase } from '../hooks/plan-calibration';
+import { useToolShown } from '../hooks/use-app-mode';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
@@ -262,6 +263,8 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
   const plan = storeyPlan(layout, activeFloorIndex);
   const ground = activeFloorIndex === 0;
   const underlay = plan.floorPlanMode === 'underlay';
+  // Game mode leaves tracing out (#1028); a plan already on this storey can still be removed.
+  const tracing = useToolShown('floorPlanTracing') || plan.floorPlanImage !== undefined || planImagePending(plan);
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -352,6 +355,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           />
         </div>
 
+        {tracing && (
         <div className="pt-2 border-t">
           <Label className="text-sm font-medium">{t('panelsBBuild.floorPlanImage')}</Label>
           <p className="mt-1 text-xs text-muted-foreground">{t('panelsBBuild.planForStorey', { floor: floorLabel(activeFloor) })}</p>
@@ -484,6 +488,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
             )}
           </div>
         </div>
+        )}
       </CardContent>
     </Card>
   );

@@ -9,6 +9,7 @@ import {
   loadFirstSteps,
   nextFirstStep,
   saveFirstSteps,
+  type CareerStepId,
   type FirstStepId,
 } from './first-steps';
 import { welcomeTips } from './hud-layout';
@@ -129,5 +130,27 @@ describe('first steps (#721)', () => {
     // A step that isn't a boolean true, or isn't a step, ticks nothing.
     storage.set(FIRST_STEPS_STORAGE_KEY, JSON.stringify({ card: 'offered', room: 'yes', door: 1, constructor: true, walk: true }));
     expect([...(loadFirstSteps(fake)?.done ?? [])]).toEqual(['walk']);
+  });
+
+  it('keeps the career steps (#1029) beside the build steps, and a record without them as it was', () => {
+    const storage = new Map<string, string>();
+    const fake = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+    } as unknown as Storage;
+    saveFirstSteps({ card: 'offered', done: new Set<FirstStepId>(['room']) }, fake);
+    expect(Object.keys(JSON.parse(storage.get(FIRST_STEPS_STORAGE_KEY)!))).toEqual(['card', 'room', 'door', 'furnish', 'walk', 'share']);
+    expect(loadFirstSteps(fake)?.career).toBeUndefined();
+    saveFirstSteps({ card: 'dismissed', done: new Set<FirstStepId>(['room']), career: new Set<CareerStepId>(['quickJob', 'rated']) }, fake);
+    const read = loadFirstSteps(fake);
+    expect([...(read?.career ?? [])].sort()).toEqual(['quickJob', 'rated']);
+    expect([...(read?.done ?? [])]).toEqual(['room']);
+    // Career steps are never on the card.
+    expect(FIRST_STEPS.map((step) => step.id)).not.toContain('quickJob');
+    // A record that only keeps career steps (no card offered yet) reads back.
+    storage.set(FIRST_STEPS_STORAGE_KEY, JSON.stringify({ card: 'unoffered', quickJob: true }));
+    expect(loadFirstSteps(fake)?.card).toBe('unoffered');
+    storage.set(FIRST_STEPS_STORAGE_KEY, JSON.stringify({ card: 'offered', handOver: 'yes', rated: true }));
+    expect([...(loadFirstSteps(fake)?.career ?? [])]).toEqual(['rated']);
   });
 });

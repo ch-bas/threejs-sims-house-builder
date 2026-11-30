@@ -1,0 +1,61 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerProgress as en } from '../en/career-progress';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+const signed = (p: MessageParams): string => {
+  const delta = n(p, 'delta');
+  return delta < 0 ? `\u2212${Math.abs(delta)}` : `+${delta}`;
+};
+
+export const careerProgress: Translation<typeof en> = {
+  itemLocked: '建築家レベル {level} で解放されます。依頼を完了して評判を上げましょう。',
+  lockedBadge: 'Lv.{level}',
+  floorsLocked: '建築家レベル {level} でさらに階を増やせます。',
+  alreadyHandedOver: 'この家はすでに引き渡し済みです。キャリアの履歴にあります。',
+  notWhileTouring: '共有された家を見学している間は、キャリアは保存されません。',
+  newerCareer: 'キャリアはアプリの新しいバージョンで保存されたため、このバージョンでは変更しません。更新するにはページを再読み込みしてください。',
+  noRoom: 'キャリアを保存できませんでした。このブラウザのストレージがいっぱいです。保存したレイアウトか古い復元ポイントを削除して、もう一度お試しください。',
+  invalidCareer: 'この引き渡しは記録できませんでした。結果の数値が正しくありません。支払いも保存も行われていません。',
+  storageBlocked: 'キャリアを保存できませんでした。このブラウザはこのサイトのストレージをブロックしています。',
+  backupHoldsCareer: (p) => plural(n(p), { other: '建築家キャリア（完成した家 {count} 件）' }),
+  restoredCareer: (p) => plural(n(p), { other: 'キャリアの完成した家 {count} 件' }),
+  failedCareer: 'キャリア',
+  title: '建築家キャリア',
+  level: 'レベル {level}',
+  earnings: '収入',
+  reputation: '評判',
+  towardsNext: '次のレベルまでの進み具合',
+  progressText: 'レベル {level} まで評判 {into}/{span}',
+  topLevel: '最高レベルに到達しました',
+  nextOpens: 'レベル {level} で解放：{list}',
+  lotStarter: '初心者向けの敷地',
+  lotNarrow: '細長い連棟の敷地',
+  lotCorner: '角地',
+  lotSloped: '傾斜地',
+  lotWideGarden: '広い庭付きの敷地',
+  unlockTier2: 'カタログのより多くのアイテム',
+  unlockTier3: 'プレミアムアイテム',
+  unlockFloors: (p) => plural(n(p), { other: '最大 {count} 階' }),
+  unlockWishes: (p) => plural(n(p), { other: '要望が {count} 件ある依頼人' }),
+  levelReached: '建築家レベル {level} になりました！新しく解放：{list}。',
+  history: '完成した家',
+  historyEmpty: 'まだ引き渡した家はありません。引き渡すたびに報酬を受け取り、評判が上がります。',
+  starsLabel: (p) => plural(n(p), { other: '3 つ星中 {count}' }),
+  paid: '支払い：{amount}',
+  reputationChange: (p) => `評判 ${signed(p)}`,
+  dailyTag: '今日の依頼',
+  quickTag: 'クイック依頼',
+  commissionFallback: '依頼',
+  houseGone: '保存された家は削除されています。',
+  noNewTab: 'ブラウザが新しいタブを開きませんでした。このサイトのポップアップを許可して、もう一度お試しください。',
+  tooBigToView: 'この家は大きすぎて、リンクとして開けません。',
+  view: '見る',
+  viewHint: '新しいタブで閲覧専用として開きます',
+  viewNamed: '「{name}」を見る',
+  copy: 'コピーを開く',
+  copyHint: 'ライブラリにコピーを保存して開き、続きを建てます',
+  copyNamed: '「{name}」のコピーを開く',
+  copyQuestion: '「{name}」のコピーを開きますか？',
+  copyName: '{name}（コピー）',
+  openedCopy: '「{name}」のコピーを開きました。元に戻すと前の家に戻ります。',
+};

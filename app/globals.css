@@ -1850,6 +1850,22 @@ html[data-photo] .pc-world [data-confirm-dialog],
 html[data-photo] .pc-world [data-confirm-dialog] * {
   visibility: visible;
 }
+/* Move-in reveal (#1030): html[data-reveal] hides the HUD like photo mode, so
+   nothing edits the house while it is lived in; the scene, the reveal card,
+   the notices and the live region stay. */
+html[data-reveal] .pc-world * {
+  visibility: hidden;
+}
+html[data-reveal] .pc-world .pc-scene-canvas,
+html[data-reveal] .pc-world .pc-move-in-reveal,
+html[data-reveal] .pc-world .pc-move-in-reveal *,
+html[data-reveal] .pc-world .pc-status-toasts,
+html[data-reveal] .pc-world .pc-status-toasts *,
+html[data-reveal] .pc-world [data-announcer],
+html[data-reveal] .pc-world [data-confirm-dialog],
+html[data-reveal] .pc-world [data-confirm-dialog] * {
+  visibility: visible;
+}
 .pc-photo-bar-hint {
   padding: 0 8px 0 12px;
   font-family: var(--pc-font-display);
@@ -2112,6 +2128,21 @@ html[data-photo] .pc-world [data-confirm-dialog] * {
   }
 }
 
+/* A tile the career locks (#1026): its level, top left, at full contrast. */
+.pc-career-lock {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #fff;
+  font: 700 9px/1.2 var(--pc-font-display);
+  pointer-events: none;
+}
 /* Catalogue colour variants (#621) */
 /* Swatch dots in the top-right corner of a tile whose entry comes in more
    than one colour. A two-tone ring reads on the dark strip and the light
@@ -2512,4 +2543,26 @@ html:lang(ja) {
 /* A short Japanese tab label ("スタイル") stays on one line. */
 html:lang(ja) [role="tab"] {
   word-break: keep-all;
+}
+
+/* The house menu (#1036): on the narrowest phones the badge has no room for
+   its 🌐 button beside the floor and wall pills, so the drawer the badge
+   opens carries the menu instead. */
+.pc-house-menu-card {
+  display: none;
+}
+@media (max-width: 380px) {
+  .pc-house-menu-button {
+    display: none !important;
+  }
+  .pc-house-menu-card {
+    display: flex;
+  }
+}
+
+/* The View menu scrolls when the window is too short for it: its bottom
+   edge fades while more is below (#1036). */
+.pc-view-menu[data-more-after] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
 }

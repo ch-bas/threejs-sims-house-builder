@@ -1,3 +1,4 @@
+import { saveBelongsElsewhere } from './career/mode-guard';
 import { notify } from './editor-notices';
 import { t } from './i18n';
 import { sentences as joinSentences } from './message-lists';
@@ -307,7 +308,7 @@ export function keepHouseAside(raw: string, storage?: RawStore, now: number = Da
  * Why a save didn't reach storage (#472). `newer`: a newer build saved the
  * house, and this older one leaves it alone (#933).
  */
-export type SaveFailureReason = StorageErrorKind | 'newer';
+export type SaveFailureReason = StorageErrorKind | 'newer' | 'otherMode';
 
 
 export { classifyStorageError };
@@ -328,6 +329,9 @@ export function saveLayout(layout: RoomLayout, storage?: VersionHistoryStore, ve
   try {
     const target = storage ?? localStorageOrNull();
     if (!target) return { ok: false, reason: 'blocked' };
+    // Another tab switched Game ⇄ Home builder (#1036): the save holds the
+    // other mode's house now, and this tab's house is not that one.
+    if (saveBelongsElsewhere(target)) return { ok: false, reason: 'otherMode' };
     // An older build (an offline tab) doesn't save over a newer one's house
     // unasked: its schema would drop what it doesn't know (#933). The first
     // refusal of a session asks; "Save here anyway" lets saves through.

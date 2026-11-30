@@ -1,8 +1,11 @@
 'use client';
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
+import { openCommissionOffers } from '../hooks/commission-offers-store';
 import { markLayoutLoaded } from '../hooks/use-achievements';
+import { useAppMode } from '../hooks/use-app-mode';
 import { BACK_LAYER } from '../hooks/use-back-dismiss';
 import { useDialogFocus, useFocusBeside } from '../hooks/use-dialog-focus';
 import { useEvent } from '../hooks/use-event';
@@ -14,6 +17,7 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { alignSelection, distributeSelection } from '../lib/alignment';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { careerLockRefusal } from '../lib/career/career-store';
 import { collisionMessage } from '../lib/collision-reason';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { readImageAsDataUrl } from '../lib/file-io';
@@ -25,14 +29,17 @@ import { planUploadLanding } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline } from '../lib/street';
 import { applyTheme } from '../lib/themes';
+import { isTourSession } from '../lib/tour-session';
 import { Icon } from '../plotcraft/icon';
 import { AchievementsPanel } from './achievements-panel';
 import { ActionsPanel } from './actions-panel';
 import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
+import { LazyCareerPanel } from './career-lazy';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
+import { HouseMenuCard } from './house-menu';
 import { ItemResizePanel } from './item-resize-panel';
 import { LibraryPanel } from './library-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
@@ -50,7 +57,7 @@ import { TimeOfDayPanel } from './time-of-day-panel';
 import { WallsPanel } from './walls-panel';
 import { ZonesPanel } from './zones-panel';
 import type { AlignEdge, DistributeAxis } from '../lib/alignment';
-import type { CameraPreset, CatalogItem } from '../lib/types';
+import type { CameraPreset, CatalogItem, RoomLayout } from '../lib/types';
 
 const SIDEBAR_TAB_KEY = 'standalone-room-organizer-sidebar-tab';
 
@@ -218,6 +225,8 @@ export const SidebarDrawer = memo(function SidebarDrawer({
           }}
         >
           <HeldEditorContexts hold={collapsed}>
+            {/* The house menu, where the badge has no room for its button (#1036). */}
+            <HouseMenuCard />
             <DrawerBody sidebarTab={sidebarTab} onCollapse={onCollapse} {...bodyProps} />
           </HeldEditorContexts>
         </div>
@@ -251,6 +260,18 @@ const DrawerBody = memo(function DrawerBody({
   const keepOut = useFloorKeepOut(layout, activeFloorIndex);
   const { selectedItem, selectOnly, allSelectedIds } = useSelection();
   const loadTemplate = useLoadTemplate();
+  const appMode = useAppMode();
+  // A saved house opened over this one (the library, a career copy).
+  const openHouse = (loaded: RoomLayout) => {
+    // No history.clear(): like a template load, this must stay
+    // one Ctrl+Z away from the design it replaced (#222). The house
+    // on screen now: the load asked first, and asking takes time.
+    snapshotBeforeReplace(layoutStore.getState().layout);
+    history.commitNow();
+    actions.applyLayout(loaded);
+    markLayoutLoaded();
+    selectOnly(null);
+  };
   // Bumped when the storage card deletes or restores saved layouts, so the
   // Saved Layouts panel re-reads its list (#615, #620).
   const [libraryRevision, setLibraryRevision] = useState(0);
@@ -363,6 +384,12 @@ const DrawerBody = memo(function DrawerBody({
                 notifyRefused(t('panelsBView.setNoFreeSpot', { set: set.label }), playCue);
                 return;
               }
+              // Career unlocks (#1026): game mode only, as the catalogue tiles.
+              const locked = careerLockRefusal(items.map((item) => item.type));
+              if (locked !== null) {
+                notifyRefused(locked, playCue);
+                return;
+              }
               // Hard budget (#463e): say why instead of a silent refusal.
               const refusal = purchaseRefusal(layout, purchasePrice(items));
               if (refusal !== null) {
@@ -433,23 +460,31 @@ const DrawerBody = memo(function DrawerBody({
             onShareLink={onShareLink}
           />
 
+          {/* The architect career (#1025): game mode only, never in a tour or on a walk */}
+          {appMode === 'game' && !isTourSession() && !view.walkthroughMode && (
+            <Suspense fallback={null}>
+              <LazyCareerPanel
+                currentLayout={layout}
+                onLoad={openHouse}
+                actions={
+                  <Button
+                    variant="outline"
+                    className="mt-2 w-full"
+                    disabled={exploring}
+                    {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
+                    onClick={() => openCommissionOffers()}
+                  >
+                    {t('careerOffers.entry')}
+                  </Button>
+                }
+              />
+            </Suspense>
+          )}
+
           <EditLock locked={exploring}>
           <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
 
-          <LibraryPanel
-            key={libraryRevision}
-            currentLayout={layout}
-            onLoad={(loaded) => {
-              // No history.clear(): like a template load, this must stay
-              // one Ctrl+Z away from the design it replaced (#222). The house
-              // on screen now: the load asked first, and asking takes time.
-              snapshotBeforeReplace(layoutStore.getState().layout);
-              history.commitNow();
-              actions.applyLayout(loaded);
-              markLayoutLoaded();
-              selectOnly(null);
-            }}
-          />
+          <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
 
           </EditLock>
 

@@ -269,6 +269,19 @@ export interface UseNpcsOptions {
   hideBubbles?: boolean;
   /** The weather (#913): in rain or snow the walkers keep out of the garden. */
   weather?: Weather;
+  /**
+   * A household moving in (#1030): while set, the ground storey's walkers
+   * are `count` people who appear at `at` (outside the front door) and walk
+   * in, and no other storey spawns any. A new `key` brings them in again.
+   */
+  arrival?: NpcArrival | null;
+}
+
+/** Who walks in, and from where (#1030). */
+export interface NpcArrival {
+  readonly key: number;
+  readonly count: number;
+  readonly at: { readonly x: number; readonly z: number };
 }
 
 /**
@@ -327,7 +340,10 @@ export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
     riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    arrival = null,
   } = options;
+  // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
+  const spawnCount = arrival ? 0 : count;
   const reducedMotion = useReducedMotion();
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
   const stageRef = useRef<NpcStage | null>(null);
@@ -335,8 +351,8 @@ export function useNpcs(options: UseNpcsOptions): void {
   const hideBubblesRef = useRef(hideBubbles);
   hideBubblesRef.current = hideBubbles;
   // Read by `sync`, which runs from both effects below.
-  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather });
-  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather };
+  const inputsRef = useRef({ building, shownFrom, shownTo, count: spawnCount, invalidate, handOff, clock, subscribeClock, cards, weather });
+  inputsRef.current = { building, shownFrom, shownTo, count: spawnCount, invalidate, handOff, clock, subscribeClock, cards, weather };
 
   // #670: points the walkers' sun streaks at the sun of the hour and the
   // weather now; true when they changed (repaint). Set by the lifecycle effect.
@@ -486,7 +502,38 @@ export function useNpcs(options: UseNpcsOptions): void {
   // arriving) has already happened when this runs.
   useEffect(() => {
     syncRef.current();
-  }, [building, shownFrom, shownTo, count]);
+  }, [building, shownFrom, shownTo, spawnCount]);
+
+  // The household walks in (#1030): after the lifecycle and sync effects,
+  // and on the lifecycle's own keys too, so a re-spawn (the rigged model
+  // arriving) brings them in again rather than leaving nobody.
+  const arrivalKey = arrival?.key ?? null;
+  const arrivalRef = useRef(arrival);
+  arrivalRef.current = arrival;
+  // The key the household last came in under: when the arrival ends, the
+  // ground storey's walkers go back to the usual ones (review #4).
+  const arrivedRef = useRef<number | null>(null);
+  useEffect(() => {
+    const coming = arrivalRef.current;
+    const stage = stageRef.current;
+    if (!enabled || !stage) {
+      arrivedRef.current = null;
+      return;
+    }
+    if (!coming) {
+      if (arrivedRef.current === null) return;
+      arrivedRef.current = null;
+      if (departHousehold(storeysRef.current, stage, inputsRef.current.building)) syncRef.current();
+      return;
+    }
+    arrivedRef.current = coming.key;
+    if (arriveHousehold(storeysRef.current, stage, inputsRef.current.building, coming)) {
+      const shared = inputsRef.current.handOff;
+      if (shared) publishBodies(shared, storeysRef.current);
+      // Walkers cast no shadow (#670): a repaint is all they need.
+      inputsRef.current.invalidate?.();
+    }
+  }, [arrivalKey, enabled, riggedModelReady, invalidate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
@@ -705,6 +752,55 @@ function syncNpcStoreys(
     storeys.delete(id);
   }
   return changed;
+}
+
+/**
+ * The household moving in (#1030): the ground storey's walkers are replaced
+ * by `arrival.count` people standing at the free spot nearest `arrival.at`,
+ * a little apart, each on its way somewhere in the house. False when the
+ * ground storey has no walkers' floor yet.
+ */
+function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, building: NpcBuilding, arrival: NpcArrival): boolean {
+  const ground = building.floors[0];
+  const storey = ground ? storeys.get(ground.id) : undefined;
+  const nav = storey?.nav;
+  if (!storey || !nav || nav.freeCount === 0) return false;
+  removeNpcs(stage.scene, storey.npcs);
+  const npcs: NpcState[] = [];
+  for (let i = 0; i < arrival.count; i++) {
+    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts);
+    // Side by side along the front, as a household comes up the path.
+    const offset = (i - (arrival.count - 1) / 2) * 0.6;
+    const cell = nearestFreeCell(nav, arrival.at.x + offset, arrival.at.z);
+    if (cell >= 0) {
+      npc.position.x = cellX(nav, cell);
+      npc.position.z = cellZ(nav, cell);
+      npc.group.position.set(npc.position.x, storey.floorY + npcGroundY(nav, npc.position.x, npc.position.z), npc.position.z);
+      // Facing into the house (+z from the front door).
+      npc.group.rotation.y = 0;
+      moveNpcBody(npc.body, npc.position.x, npc.position.z, storey.floorY, npc.body.floorIndex);
+      // #670: its disc and sun streak follow it to the front path.
+      groundContact(npc, nav, storey.floorY);
+    }
+    npc.group.visible = storey.shown || storey.outdoorsOnly;
+    npcs.push(npc);
+  }
+  for (const npc of npcs) planRoute(npc, nav, Math.random, npcs);
+  storey.npcs = npcs;
+  return true;
+}
+
+/**
+ * The move-in is over (#1030): the household leaves the ground storey, so
+ * the next sync spawns the usual walkers there. True when any were removed.
+ */
+function departHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, building: NpcBuilding): boolean {
+  const ground = building.floors[0];
+  const storey = ground ? storeys.get(ground.id) : undefined;
+  if (!storey || storey.npcs.length === 0) return false;
+  removeNpcs(stage.scene, storey.npcs);
+  storey.npcs = [];
+  return true;
 }
 
 /** Walker card ids (#906): unique per page, never reused. */

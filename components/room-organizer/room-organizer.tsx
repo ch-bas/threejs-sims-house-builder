@@ -6,9 +6,11 @@ import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider, useEditorView } from './contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
+import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
 import { useCameraPad, useCameraPresets, useCameraTargetOnStorey } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
@@ -32,6 +34,7 @@ import { layoutStore } from './hooks/use-layout-store';
 import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementGhost } from './hooks/use-placement-ghost';
+import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
 import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
@@ -68,6 +71,7 @@ import { isInsideBuilding } from './lib/footprint';
 import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
+import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { t } from './lib/i18n';
 import { itemLabel } from './lib/i18n/names';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
@@ -92,6 +96,7 @@ import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
 import { CameraPad } from './panels/camera-pad';
+import { LazyCareerOffers, LazyCareerReveal, LazyCareerSceneCards, useCareerChunks } from './panels/career-lazy';
 import { ChallengeChip } from './panels/challenge-chip';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
@@ -280,6 +285,10 @@ export function RoomOrganizer(): JSX.Element {
   // Undo for an unpin's notice; set once the history exists, below.
   const undoRef = useRef<() => void>(() => {});
   const undoLatest = useCallback(() => undoRef.current(), []);
+  // Pinned dimensions are a planning tool: game mode leaves them out (#1028).
+  const pinShown = useToolShown('pinnedDimensions');
+  // Each mode keeps its own house (#1036): a parked copy goes once the save holds it.
+  useSettleParkedHouses();
   const measure = useMeasureTool({ layout, activeFloor, activeFloorIndex, measurementMode: view.measurementMode, actions, undo: undoLatest, planShown: view.view2D, playCue });
   const measurementPoints = measure.points;
   const { placeFloorPoint, clear: clearMeasurement, selectedPinId: measuredPinId, selectPin: selectMeasuredPin } = measure;
@@ -823,6 +832,21 @@ export function RoomOrganizer(): JSX.Element {
     walkerCards,
   });
 
+  // The career's chunks (#1036): game mode only, after the first frame.
+  const careerShown = useCareerChunks(isReady && !shadersWarming);
+  // The move-in reveal (#1030): as EXPLORE starts, no selection, hover, armed wall or placement left behind.
+  const onRevealEnter = useEvent(() => {
+    deselectAll();
+    setSelectedWall(null);
+    setHover(null);
+    endGhost();
+  });
+  // Runtime checks only: a build made for them has hooks for fixture data (#1029, #1030).
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_CAREER_FIXTURES !== '1') return;
+    void import('./hooks/career-fixtures').then((module) => module.installCareerFixtures());
+  }, []);
+
   const tourTogglePlan = useEvent(() => toggle('view2D'));
   // A refused Keep a copy plays the refused cue (#722).
   const keepTourCopyWithCue = useEvent(() => keepTourCopy(playCue));
@@ -1202,6 +1226,10 @@ export function RoomOrganizer(): JSX.Element {
   // Stable identities for the memoised drawer and HUD (#3): these handlers
   // close over the layout, so they change on every edit.
   const collapseSidebar = useCallback(() => setSidebarCollapsed(true), []);
+  // #1022: a commission or a challenge just started: the phone drawer steps aside to show its card.
+  useEffect(() => subscribeBriefStarted(() => {
+    if (window.matchMedia(COMPACT_DOCK_QUERY).matches) setSidebarCollapsed(true);
+  }), []);
   // What Escape does to the popover on the scene, for Escape in the drawer (#632).
   const dismissItemPopover = useEvent(() => (shortcutHandlers.cancelPlacement ?? shortcutHandlers.deselect)());
   const stableApplyPreset = useEvent(applyPreset);
@@ -1303,7 +1331,7 @@ export function RoomOrganizer(): JSX.Element {
         measurementDistance={measurementDistance(measurementPoints)}
         {...(view.measurementMode ? { measurementPointsPlaced: measurementPoints.length } : {})}
         // Pinning edits the house: not while exploring; and only on the plan, where pins show (#921).
-        {...(view.measurementMode && !exploring && view.view2D ? { onPinMeasurement: measure.pin } : {})}
+        {...(view.measurementMode && !exploring && view.view2D && pinShown ? { onPinMeasurement: measure.pin } : {})}
         measurePin={measurePick}
         wallDrawStatus={wallDrawStatus}
         onWallLength={handleWallLength}
@@ -1511,10 +1539,40 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      {/* Game mode (#1036): a client's commission (#1022) with its Hand over, else the
+          daily brief and the clients' offers (#1027); a house has a commission or a brief */}
+      {/* The quick job (#1029): the start chooser starts game mode and the job together */}
+      {!touring && <QuickJobStarter />}
+      {/* The quick job's hints (#1029) and the move-in reveal with its driver (#1030), all loaded with the career */}
+      {careerShown && !touring && (
+        <Suspense fallback={null}>
+          <LazyCareerSceneCards />
+        </Suspense>
+      )}
+      {careerShown && (
+        <Suspense fallback={null}>
+          <LazyCareerReveal
+            viewStore={viewStore}
+            rendererRef={rendererRef}
+            sceneRef={sceneRef}
+            cameraRef={cameraRef}
+            controlsRef={controlsRef}
+            invalidate={invalidate}
+            playCue={playCue}
+            onEnter={onRevealEnter}
+          />
+        </Suspense>
+      )}
       <PlanCalibrationChip />
       <StatusToastHost />
       {/* In-app confirm, instead of window.confirm (#649) */}
       <ConfirmDialogHost />
+      {/* #1022: the three clients' offers, opened through openCommissionOffers() */}
+      {careerShown && !touring && (
+        <Suspense fallback={null}>
+          <LazyCareerOffers />
+        </Suspense>
+      )}
       {/* #932: the `?` shortcut overlay, under a confirm */}
       <ShortcutsOverlayHost />
       {fileDragging && <FileDropOverlay lockedReason={fileDropBlocked} />}

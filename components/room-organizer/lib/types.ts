@@ -1,3 +1,4 @@
+import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
@@ -603,6 +604,8 @@ export interface RoomLayout {
   budget?: HardBudget;
   /** The challenge brief this house is played under (#909); see lib/challenges.ts. */
   challenge?: LayoutChallenge;
+  /** The client's commission this house is built for (#1022); see lib/career/commissions.ts. Never with `challenge`. */
+  commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
 }

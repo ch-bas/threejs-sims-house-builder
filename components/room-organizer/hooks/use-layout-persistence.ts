@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { setScoreToBeat } from '../lib/career/daily-result';
+import { registerSaveFlush, registerSettledSetter } from '../lib/career/mode-guard';
+import { dropSwitchedCopy, reconcileModeSave } from '../lib/career/mode-houses';
 import { AUTOSAVE_DEBOUNCE_MS, STORAGE_KEY } from '../lib/constants';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
 import { ENGLISH, t } from '../lib/i18n';
@@ -139,6 +142,8 @@ function copyNotSaved(reason: SaveFailureReason): string {
       return t('notices.copyNotSavedUnknown');
     case 'newer':
       return t('notices.copyNotSavedNewer');
+    case 'otherMode':
+      return t('careerMode.copyNotSavedOtherMode');
   }
 }
 
@@ -330,6 +335,9 @@ export function useLayoutPersistence({
 
   /** True when the stored house is the one on screen now. */
   const hydrateFromLocalSave = useCallback((): boolean => {
+    // The save opens as the stored mode's house (#1036): a switch that
+    // didn't finish is finished or undone first.
+    reconcileModeSave();
     const saved = loadLayout();
     const hydration = ++hydrationRef.current;
     if (saved && anyPlanImagePending(saved)) {
@@ -450,6 +458,8 @@ export function useLayoutPersistence({
         try {
           onHydrate(result.layout);
           setTourHouse(result.layout);
+          // A daily-brief result in the link: the tour shows it as the score to beat (#1027).
+          setScoreToBeat(result.daily ?? null);
         } catch (error) {
           console.warn('Failed to apply shared layout:', error);
           clearShareHash();
@@ -539,6 +549,8 @@ export function useLayoutPersistence({
       const result = saveLayout(layout);
       if (result.ok) {
         lastSavedJsonRef.current = result.json;
+        // A mode switch's incoming copy goes once this save is read back (#1036).
+        dropSwitchedCopy(result.json);
         // Only mark the edit persisted on a real success — otherwise the HUD
         // would show "Saved" for a layout that never reached localStorage.
         pendingRef.current = false;
@@ -668,6 +680,12 @@ export function useLayoutPersistence({
       if (!pendingRef.current || isTourSession()) return 'saved';
       return failed === 'newer' ? 'newer' : 'failed';
     };
+    // A mode switch (#1036) saves a pending edit before it parks the house,
+    // and marks the incoming house as the one a crash flush may write.
+    registerSaveFlush(() => flushNowRef.current());
+    registerSettledSetter((switched) => {
+      settledRef.current = switched;
+    });
     // A crash has already removed these listeners: pagehide is never a crash.
     const onPageHide = () => {
       flush(layoutRef.current, true);
@@ -681,6 +699,8 @@ export function useLayoutPersistence({
     window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      registerSaveFlush(null);
+      registerSettledSetter(null);
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       // A crash before any layout settled saves nothing: the stored house

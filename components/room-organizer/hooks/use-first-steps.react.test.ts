@@ -6,9 +6,11 @@ import { FIRST_STEPS_STORAGE_KEY } from '../lib/first-steps';
 import { markLayoutLoaded } from './use-achievements';
 import {
   dismissFirstSteps,
+  markCareerStep,
   markFirstStep,
   offerFirstSteps,
   resetFirstStepsForTests,
+  useCareerStepsDone,
   useFirstStepsDone,
   useFirstStepsOffered,
   useFirstStepsProgress,
@@ -94,5 +96,36 @@ describe('Getting started session (#721)', () => {
     window.localStorage.setItem('standalone-room-organizer-welcome-dismissed', '1');
     const { result } = renderHook(() => useFirstStepsOffered());
     expect(result.current).toBe(false);
+  });
+
+  it('learns the career steps (#1029) without losing the build steps, before and after the card is offered', () => {
+    const { result } = renderHook(() => ({ career: useCareerStepsDone(), done: useFirstStepsDone() }));
+    act(() => markCareerStep('quickJob'));
+    expect([...result.current.career]).toEqual(['quickJob']);
+    act(() => offerFirstSteps());
+    act(() => markFirstStep('walk'));
+    act(() => markCareerStep('handOver'));
+    expect([...result.current.career].sort()).toEqual(['handOver', 'quickJob']);
+    expect([...result.current.done]).toEqual(['walk']);
+    const stored = JSON.parse(window.localStorage.getItem(FIRST_STEPS_STORAGE_KEY)!) as Record<string, unknown>;
+    expect(stored).toMatchObject({ card: 'offered', walk: true, quickJob: true, handOver: true });
+    act(() => dismissFirstSteps());
+    resetFirstStepsForTests();
+    const again = renderHook(() => useCareerStepsDone());
+    expect([...again.result.current].sort()).toEqual(['handOver', 'quickJob']);
+  });
+
+  it('keeps career steps for good with no card offered, never showing the card, and an offer later keeps them (review #10)', () => {
+    const { result } = renderHook(() => ({ career: useCareerStepsDone(), offered: useFirstStepsOffered() }));
+    act(() => markCareerStep('quickJob'));
+    expect(JSON.parse(window.localStorage.getItem(FIRST_STEPS_STORAGE_KEY)!)).toMatchObject({ card: 'unoffered', quickJob: true });
+    expect(result.current.offered).toBe(false);
+    resetFirstStepsForTests();
+    const again = renderHook(() => ({ career: useCareerStepsDone(), offered: useFirstStepsOffered() }));
+    expect([...again.result.current.career]).toEqual(['quickJob']);
+    expect(again.result.current.offered).toBe(false);
+    act(() => offerFirstSteps());
+    expect(again.result.current.offered).toBe(true);
+    expect([...again.result.current.career]).toEqual(['quickJob']);
   });
 });

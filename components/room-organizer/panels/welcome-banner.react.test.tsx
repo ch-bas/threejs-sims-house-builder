@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetFirstStepsForTests } from '../hooks/use-first-steps';
+import { getAppMode, resetAppModeForTests } from '../lib/career/app-mode';
 import { ROOM_TEMPLATES } from '../lib/constants';
 import { INITIAL_LAYOUT } from '../lib/initial-layout';
 import { snapshotBeforeReplace } from '../lib/restore-point';
@@ -9,7 +10,17 @@ import { isReturningVisit, opensOnStartChooser, WelcomeBanner } from './welcome-
 
 const loadTemplate = vi.fn((_template: unknown) => Promise.resolve(true));
 vi.mock('../hooks/use-load-template', () => ({ useLoadTemplate: () => loadTemplate }));
+const startQuickJob = vi.fn(() => Promise.resolve(true));
+vi.mock('../hooks/use-quick-job', () => ({ startQuickJob: () => startQuickJob() }));
 vi.mock('./plan-thumb', () => ({ PlanThumb: () => null }));
+vi.mock('./language-picker', () => ({ LanguageSelect: () => <p>language select</p> }));
+
+const MODE_KEY = 'standalone-room-organizer-app-mode';
+
+/** The chooser's first question (#1036): Home builder leads to the starts. */
+function chooseHome(): void {
+  fireEvent.click(screen.getByRole('button', { name: /Just build a home/i }));
+}
 
 const DISMISSED = 'standalone-room-organizer-welcome-dismissed';
 
@@ -17,7 +28,9 @@ describe('WelcomeBanner start chooser (#721)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     loadTemplate.mockClear();
+    startQuickJob.mockClear();
     resetFirstStepsForTests();
+    resetAppModeForTests();
   });
   afterEach(() => {
     cleanup();
@@ -26,6 +39,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
 
   it('offers an empty start, a surprise and every template on first run', () => {
     render(<WelcomeBanner />);
+    chooseHome();
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toMatch(/Start empty/i);
     expect(dialog.textContent).toMatch(/Surprise me/i);
@@ -45,6 +59,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
 
   it('starts empty without loading anything, and stays closed', () => {
     render(<WelcomeBanner />);
+    chooseHome();
     fireEvent.click(screen.getByRole('button', { name: /Start empty/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(loadTemplate).not.toHaveBeenCalled();
@@ -55,6 +70,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
 
   it('loads the picked template through the load path and closes', () => {
     render(<WelcomeBanner />);
+    chooseHome();
     fireEvent.click(screen.getByRole('button', { name: 'Kitchen' }));
     expect(loadTemplate).toHaveBeenCalledWith(ROOM_TEMPLATES.kitchen);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -63,6 +79,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
   it('surprises with one of the templates', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
     render(<WelcomeBanner />);
+    chooseHome();
     fireEvent.click(screen.getByRole('button', { name: /Surprise me with a template/i }));
     expect(loadTemplate).toHaveBeenCalledTimes(1);
     expect(Object.values(ROOM_TEMPLATES)).toContain(loadTemplate.mock.calls[0]![0]);
@@ -99,6 +116,36 @@ describe('WelcomeBanner start chooser (#721)', () => {
     window.localStorage.clear();
     window.localStorage.setItem('standalone-room-organizer-layout', JSON.stringify(ROOM_TEMPLATES.studio));
     expect(isReturningVisit()).toBe(true);
+  });
+
+  it('asks the language and Game or Home builder first (#1036)', () => {
+    render(<WelcomeBanner />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/language select/);
+    expect(dialog.textContent).toMatch(/How would you like to start/);
+    expect(screen.queryByRole('button', { name: /Start empty/i })).toBeNull();
+    chooseHome();
+    expect(getAppMode()).toBe('home');
+    expect(JSON.parse(window.localStorage.getItem(MODE_KEY)!)).toEqual({ mode: 'home' });
+    // Back to the question, and the game this time.
+    fireEvent.click(screen.getByRole('button', { name: /Back/i }));
+    expect(startQuickJob).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Play the game/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getAppMode()).toBe('game');
+    // The game starts on the quick first job (#1029).
+    expect(startQuickJob).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(DISMISSED)).toBe('1');
+    expect(loadTemplate).not.toHaveBeenCalled();
+    // The building tips are the home builder's.
+    expect(window.localStorage.getItem('standalone-room-organizer-first-steps')).toBeNull();
+  });
+
+  it('closed unanswered is Home builder, the app as it was', () => {
+    render(<WelcomeBanner />);
+    fireEvent.click(screen.getByRole('dialog'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(getAppMode()).toBe('home');
   });
 
   it('does not show once dismissed', () => {

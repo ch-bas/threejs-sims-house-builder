@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { getShownMode, readModeStamp, readStoredModeChoice, setShownMode } from '../lib/career/mode-guard';
 import { notify, type RefusedCue } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { snapshotBeforeReplace } from '../lib/restore-point';
@@ -73,6 +74,9 @@ export function useHouseLoading({
         actions.applyLayout(house);
         markLayoutLoaded();
         clearTransientSelection();
+        // The kept copy is the stamped mode's house now (#1036).
+        // The save's stamp, else the mode chosen, else an existing player's home.
+        setShownMode(readModeStamp() ?? readStoredModeChoice() ?? 'home');
         // The tour had nothing to undo, and an undo step back to the same
         // house would change nothing: the history starts at the copy.
         clearHistory(layoutStore.getState().layout);
@@ -98,7 +102,14 @@ export function useHouseLoading({
     markLayoutLoaded();
     clearTransientSelection();
     clearRemoteLayout();
-  }, [remoteLayout, layout, actions, commitHistoryNow, clearTransientSelection, clearRemoteLayout]);
+    // The other tab switched Game ⇄ Home builder (#1036): this tab now shows
+    // that mode's house, and undo must not bring the other mode's back.
+    const stamp = readModeStamp();
+    if (stamp !== null && stamp !== getShownMode()) {
+      setShownMode(stamp);
+      clearHistory(layoutStore.getState().layout);
+    }
+  }, [remoteLayout, layout, actions, commitHistoryNow, clearHistory, clearTransientSelection, clearRemoteLayout]);
 
   return { saveStatus, remoteLayout, clearRemoteLayout, adoptRemoteLayout, tourHouse, keepTourCopy, leaveTour, flushSave };
 }

@@ -1,0 +1,48 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { careerDaily as en } from '../en/career-daily';
+
+const n = (p: MessageParams): number => Number(p.count);
+
+export const careerDaily: Translation<typeof en> = {
+  title: 'Tagesauftrag',
+  intro: 'Jeden Tag ein Kunde, für alle derselbe. Bau sein Zuhause und vergleich dann die Punkte mit Freunden.',
+  residents: (p: MessageParams) => plural(n(p), { one: '{count} Bewohner', other: '{count} Bewohner' }, 'de'),
+  lot: 'Grundstück {size}',
+  floors: (p: MessageParams) => plural(n(p), { one: '{count} Etage', other: '{count} Etagen' }, 'de'),
+  budget: 'Budget {amount}',
+  fee: 'Honorar {amount}',
+  wishes: (p: MessageParams) => plural(n(p), { one: '{count} Wunsch', other: '{count} Wünsche' }, 'de'),
+  streak: (p: MessageParams) => plural(n(p), { one: '{count} Tag in Folge', other: '{count} Tage in Folge' }, 'de'),
+  noStreak: 'Noch keine Serie: Schließ den heutigen Auftrag ab, um eine zu beginnen.',
+  start: 'Heutigen Auftrag starten',
+  playAgain: 'Noch einmal spielen',
+  doneToday: 'Heute erledigt: {score} Punkte. Morgen kommt ein neuer Kunde.',
+  notReady: 'Der heutige Auftrag ist noch nicht bereit.',
+  close: 'Tagesauftrag schließen',
+  fold: 'Tagesauftrag einklappen',
+  show: 'Tagesauftrag anzeigen',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'Ein zweites Spiel ist Übung: nicht bezahlt und nicht gezählt.',
+  practiceCard: 'Übungsrunde: Dieses Haus wird nicht bezahlt und zählt nicht für deine Karriere.',
+  practiceNotPaid: 'Übung, nicht bezahlt',
+  practiceDone: 'Übungsrunde beendet: Nichts wurde bezahlt oder gezählt.',
+  resultTitle: 'Ergebnis des Tagesauftrags',
+  stars: (p: MessageParams) => plural(n(p), { one: '{count} von 3 Sternen', other: '{count} von 3 Sternen' }, 'de'),
+  score: 'Punkte',
+  leftover: 'Übrige Mittel',
+  topReason: 'Wichtigster Grund',
+  thumbnailAlt: 'Das Haus, das du gebaut hast',
+  beatIt: 'Du hast die Vorgabe geschlagen: {score}.',
+  missedIt: 'Knapp daneben: Die Vorgabe war {score}.',
+  share: 'Ergebnis teilen',
+  continue: 'Weiter',
+  shareText: 'Tagesauftrag {date}: {stars} von 3 Sternen, {score} Punkte, {leftover} übrig. Schaffst du mehr?',
+  sent: 'Ergebnis gesendet.',
+  copied: 'Link zu deinem Ergebnis kopiert.',
+  tooLarge: 'Dieses Haus ist zu groß für einen Link, darum lässt sich das Ergebnis nicht teilen.',
+  toBeat: 'Zu schlagen',
+  toBeatLine: '{score} Punkte · {leftover} übrig',
+  toBeatBar: 'Zu schlagen: {score} Punkte · {leftover} übrig',
+  toBeatToday: 'Heutiger Tagesauftrag: Schaffst du mehr?',
+  toBeatOther: 'Tagesauftrag vom {date}',
+};

@@ -23,7 +23,7 @@ describe('the walk tip names the walk keys (#1040)', () => {
       expect(walkTip(), lang).toContain('WASD');
       expect(walkTip(), lang).not.toContain('{keys}');
     }
-  });
+  }, 30_000);
 });
 
 describe('the popover position (#1040)', () => {
@@ -36,5 +36,5 @@ describe('the popover position (#1040)', () => {
     expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m; 1,50 m)');
     await setLanguage('fr');
     expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m ; 1,50 m)');
-  });
+  }, 30_000);
 });

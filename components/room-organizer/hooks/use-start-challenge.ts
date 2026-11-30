@@ -3,6 +3,7 @@ import { challengeLayout, isUntouchedChallengeLot, type Challenge } from '../lib
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
+import { notifyBriefStarted } from './commission-offers-store';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
 import { layoutStore } from './use-layout-store';
@@ -31,6 +32,7 @@ export function useStartChallenge(): (challenge: Challenge) => Promise<boolean> 
     actions.applyLayout(challengeLayout(challenge, Date.now()));
     markLayoutLoaded();
     selectOnly(null);
+    notifyBriefStarted();
     return true;
   });
 }

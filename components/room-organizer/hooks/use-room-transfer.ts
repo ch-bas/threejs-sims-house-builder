@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useRoomEditor } from '../contexts';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { careerLockRefusal } from '../lib/career/career-store';
 import { copyRoomToClipboard, roomOnClipboard, subscribeClipboard } from '../lib/clipboard';
 import { notify, notifyRefusedOnce } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
@@ -41,7 +42,14 @@ export function useRoomTransfer(): RoomTransferCommands {
       }
       if (transfer.kind === 'copy' || transfer.kind === 'paste') {
         const known = new Set(activeFloor.items.map((item) => item.id));
-        const refusal = purchaseRefusal(layout, purchasePrice(plan.floor.items.filter((item) => !known.has(item.id))));
+        const added = plan.floor.items.filter((item) => !known.has(item.id));
+        // Career unlocks (#1026): game mode only, as the catalogue tiles.
+        const locked = careerLockRefusal(added.map((item) => item.type));
+        if (locked !== null) {
+          refuse(locked);
+          return null;
+        }
+        const refusal = purchaseRefusal(layout, purchasePrice(added));
         if (refusal) {
           refuse(refusal);
           return null;

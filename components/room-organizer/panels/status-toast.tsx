@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { usePausableTimeout } from '../hooks/use-pausable-timeout';
@@ -48,6 +49,19 @@ export function StatusToastHost(): JSX.Element | null {
   const stacked = useMediaQuery(HEADER_HIDDEN_QUERY);
   const compactRef = useRef(compact);
   compactRef.current = compact;
+  // The move-in reveal (#1030) owns the screen: a notice's action (Undo…)
+  // would edit the house under it, so those notices go as it starts, and
+  // none is taken while it plays.
+  const revealing = useMoveInPlaying();
+  const revealingRef = useRef(revealing);
+  revealingRef.current = revealing;
+  useEffect(() => {
+    if (!revealing) return;
+    setNotices((current) => {
+      const kept = current.filter((notice) => notice.action === undefined);
+      return kept.length === current.length ? current : kept;
+    });
+  }, [revealing]);
 
   const dismiss = useCallback((id: number) => {
     setNotices((current) => current.filter((notice) => notice.id !== id));
@@ -56,6 +70,7 @@ export function StatusToastHost(): JSX.Element | null {
   useEffect(
     () =>
       subscribeNotices((notice) => {
+        if (revealingRef.current && notice.action !== undefined) return;
         raisedAt.set(notice, Date.now());
         // A single slot never drops the notice on screen (the oldest).
         setNotices((current) =>
@@ -78,6 +93,8 @@ export function StatusToastHost(): JSX.Element | null {
   }, [holdsSlot]);
 
   if (notices.length === 0) return null;
+  // Before the clearing effect lands: never paint an action under the reveal.
+  if (revealing && notices.some((notice) => notice.action !== undefined)) return null;
 
   if (stacked) {
     const shown = compact ? (head ? [head] : []) : notices.slice(0, MAX_VISIBLE);

@@ -1,9 +1,11 @@
 'use client';
 
+import { useCallback, useRef, useState } from 'react';
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { floorLabel, houseLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
+import { HOUSE_MENU_ID, HouseMenu } from './house-menu';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
 
 export interface LotBadgeProps {
@@ -18,6 +20,10 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   const floorCount = useLayoutStore((s) => s.layout.floors.length);
   const activeFloor = useActiveFloor();
   const t = useT();
+  // The house menu (#1036): language and mode, on phones too (the name hides there).
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   return (
     <div
@@ -27,7 +33,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
         position: 'absolute',
         top: 16,
         left: 16,
-        zIndex: 30,
+        // Over the phone's touch controls (32) while the house menu is open.
+        zIndex: menuOpen ? 41 : 30,
         display: 'flex',
         alignItems: 'center',
         gap: 8,
@@ -86,6 +93,28 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
           </p>
         </div>
       </div>
+      <button
+        ref={menuButtonRef}
+        type="button"
+        onClick={() => setMenuOpen((open) => !open)}
+        title={t('careerMode.menuButton')}
+        aria-label={t('careerMode.menuButton')}
+        aria-expanded={menuOpen}
+        aria-controls={menuOpen ? HOUSE_MENU_ID : undefined}
+        className={`pc-glass pc-glass--dark pc-tile pc-house-menu-button${menuOpen ? ' pc-tile--active' : ''}`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '10px 12px',
+          borderRadius: 14,
+          fontSize: 16,
+          lineHeight: 1,
+        }}
+      >
+        <span aria-hidden>🌐</span>
+      </button>
+      {menuOpen && <HouseMenu anchorRef={menuButtonRef} onClose={closeMenu} />}
       <button
         type="button"
         onClick={onToggleSidebar}

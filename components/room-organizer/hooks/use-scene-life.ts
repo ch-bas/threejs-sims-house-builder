@@ -6,6 +6,7 @@ import { streetSiteOf } from '../lib/walk-collision';
 import { modeAfterExplore, rememberModeBeforeExplore } from '../lib/walkthrough-view';
 import { type DoorWalker, createDoorSwinger, doorWalkersOf } from '../three/door-leaves';
 import { computeSkyProfile } from '../three/lighting';
+import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
@@ -228,8 +229,11 @@ export function useSceneLife({
   const npcShownFrom = activeFloorIndex - walkSpan;
   const npcShownTo = activeFloorIndex + walkSpan;
 
+  // The household moving in (#1030) walks whether or not walkers are on.
+  const arrival = useMoveInArrival();
   useNpcs({
-    enabled: isReady && view.showNpcs && !view.view2D,
+    enabled: isReady && (view.showNpcs || arrival !== null) && !view.view2D,
+    arrival,
     invalidate,
     addDecorativeStep,
     threeModuleRef,

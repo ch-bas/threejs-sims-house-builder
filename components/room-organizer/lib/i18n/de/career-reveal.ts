@@ -1,0 +1,31 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerReveal as en } from '../en/career-reveal';
+
+export const careerReveal: Translation<typeof en> = {
+  region: 'Einzugstag',
+  titleFor: 'Einzugstag: {household}',
+  arriving: 'Sie stehen vor der Haustür …',
+  clock: 'Es ist {time}',
+  dayProgress: 'Ihr erster Tag',
+  skip: 'Zur Bewertung springen',
+  woke: '{resident}: ist aufgewacht.',
+  ate: '{resident}: hat am Tisch gegessen.',
+  ateStanding: '{resident}: hat im Stehen gegessen.',
+  washed: '{resident}: hat sich gewaschen.',
+  queued: '{resident}: hat fürs Bad angestanden.',
+  worked: '{resident}: hat etwas gearbeitet.',
+  played: '{resident}: hatte Spaß.',
+  rested: '{resident}: hat die Füße hochgelegt.',
+  slept: '{resident}: ist ins Bett gegangen.',
+  wentOutside: '{resident}: ist nach draußen gegangen.',
+  said: '{resident}: „{text}“',
+  residentFallback: 'Bewohner {n}',
+  householdFallback: 'deine Kundschaft',
+  findingGood: 'Etwas, das ihnen gefallen hat.',
+  findingBad: 'Etwas, das sie gestört hat.',
+  photoBefore: 'Vorher',
+  photoAfter: 'Nachher',
+  photoKept: 'Ein Vorher-nachher-Foto ist im Album.',
+  photoAlbumFull: 'Das Album ist voll, darum gibt es zu dieser Übergabe kein Vorher-nachher-Foto.',
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: 'Bewertet mit {count} von 3 Sternen.', other: 'Bewertet mit {count} von 3 Sternen.' }, 'de'),
+};
