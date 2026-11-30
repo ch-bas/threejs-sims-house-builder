@@ -2573,10 +2573,11 @@ html[data-long-text] .pc-row-label {
   hyphens: auto;
 }
 
-/* Drawer tabs keep their padding and equal widths; a long name takes a
-   second line (VERWAL-TEN). */
+/* Drawer tabs keep their padding: each takes the width its name needs
+   (VERWALTEN beside STIL), and where four names still don't fit, a long one
+   takes a second line, hyphenated. */
 html[data-long-text] .pc-side-tabs {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(4, auto) !important;
 }
 html[data-long-text] .pc-side-tabs > [role='tab'] > span {
   max-width: 100%;
@@ -2656,6 +2657,14 @@ html[data-long-text] .pc-walk-hint {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* On the narrowest phones too little of it would show: it steps aside with
+   its separator. */
+@media (max-width: 359px) {
+  html[data-long-text] .pc-walk-hint,
+  html[data-long-text] .pc-walk-status > .pc-glass > :has(+ .pc-walk-hint) {
+    display: none;
+  }
 }
 
 /* Wall pattern tiles: a two-word or long finish name takes two lines
