@@ -205,7 +205,9 @@ components/
     │   ├── language-boot.ts             The language storage key and the inline <head> script that sets `<html lang>` before the first paint (light, for app/layout.tsx)
     │   ├── career/                      Architect career (#1022–#1030, #1036): types.ts holds the shared shapes (Commission, CommissionRef, MoveInResult, CareerState, CareerLevel, AppMode)
     │   │   ├── levels.ts                Reputation levels and what each opens (#1026)
-    │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022)
+    │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022); household, lot, wishes, funds priced from the cheapest basic items that meet every wish × a slack by level; commissionLayout (the empty lot, hard budget on); a house stores the brief itself in its ref (commissionFromRef never regenerates; repairBrief (fee always worked out with feeFor, funds capped at twice budgetCeiling, the level's wish count) / repairCommission for lib/schema.ts, daily refs checked against dailySeed); commissionTermsBroken
+    │   │   ├── wishes.ts                Clients' wishes (#1022): each WishId a pure predicate over the house (checkWish → met, have, need; indoor wishes count only what stands inside the walls, children share a detected room, a chair serves the nearest desk or table only), its label and the reason it isn't met, whose it is, and what meeting it costs (wishShopping)
+    │   │   ├── names.ts                 Name pools (#1022): first-name keys and household kinds, traits and lot kinds, shown through the careerClients dictionary
     │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
     │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
     │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
@@ -218,6 +220,8 @@ components/
     │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
     │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
     │   │   ├── a-game.ts                Panels A (#1039): achievement toast and list, challenge checklist, Getting started card
+    │   │   ├── career-clients.ts        Architect career (#1022): residents' names (each language its own), households, traits, lots and wishes
+    │   │   ├── career-offers.ts         Architect career (#1022): the commission offers and the commission card
     │   │   ├── a-tools.ts               Panels A (#1039): layout actions, align, build tools, camera pad and presets, colour picker, file drop
     │   │   ├── a-catalogue.ts           Panels A (#1039): catalogue strip and panel, camera menu, garden surfaces
     │   │   ├── a-header.ts              Panels A (#1039): floor pill and switcher, header stats and save status
@@ -361,6 +365,8 @@ components/
     │   ├── use-backup-reminder.ts       The backup reminder (#928): counts edit days, looks once a day per tab after the player pauses, waits out EXPLORE, photo mode, the drawer and modals, never in a tour; `downloadBackup` (async, records only a complete file), the one-file backup it and Storage & backup share
     │   ├── use-load-template.ts         A template over the house through the whole-house load path (Templates panel, start chooser)
     │   ├── use-start-challenge.ts       A challenge brief's empty house through the whole-house load path (#909)
+    │   ├── use-start-commission.ts      A client's commission through the whole-house load path, recorded as the career's active one (#1022)
+    │   ├── commission-offers-store.ts   Whether the commission offers are open, for which level and seed: openCommissionOffers / closeCommissionOffers, and notifyBriefStarted (a commission or challenge started: the phone drawer closes) (#1022)
     │   ├── use-first-steps.ts           Getting started session: steps done (edits, `markFirstStep` for walk and share), stored with the offered/dismissed card (#721)
     │   ├── use-whats-new.ts             What's new session (#931): closed, offered once after an update, or asked for from Help; `whatsNewMounts` keeps it out of tours, EXPLORE and photo mode
     │   ├── use-set-game-mode.ts         DESIGN / FURNISH / EXPLORE switch with what it brings along (mode panel, First steps card)
@@ -426,6 +432,8 @@ components/
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
+        ├── commission-card.tsx          The commission card: household, funds left, wishes ticking off live with what each lacks, Hand over (onHandOver); none in a tour or on a walk (#1022)
+        ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
         ├── themes-panel.tsx
         ├── library-panel.tsx
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete

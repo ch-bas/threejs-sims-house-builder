@@ -4,7 +4,9 @@ import { aGame } from './a-game';
 import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
+import { careerClients } from './career-clients';
 import { careerMode } from './career-mode';
+import { careerOffers } from './career-offers';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
@@ -35,7 +37,9 @@ const FR: LanguageCatalogue = {
   aHeader,
   aItem,
   aTools,
+  careerClients,
   careerMode,
+  careerOffers,
   catalogue,
   common,
   editor,

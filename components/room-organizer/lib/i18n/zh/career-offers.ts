@@ -1,0 +1,32 @@
+import type { Translation } from '../core';
+import type { careerOffers as en } from '../en/career-offers';
+
+export const careerOffers: Translation<typeof en> = {
+  offersTitle: '寻找建筑师的客户',
+  offersIntro: '选择一位客户。客户的资金用于建造，并开启严格预算；入住当天他们越满意，你的酬金越高。',
+  level: '等级 {level}',
+  funds: '资金 {amount}',
+  fee: '酬金最高 {amount}',
+  wishes: '心愿',
+  residents: '住户',
+  take: '接下这个委托',
+  takeFor: '接下{names}的委托',
+  close: '关闭',
+  otherClients: '其他客户',
+  replaceTitle: '要开始{names}的委托吗？',
+  fundsNote: '客户的资金 {funds} 将成为这栋房屋的预算，并开启严格预算。',
+  started: '委托已开始：{names}。撤销可以恢复原来的房屋。',
+  entry: '客户委托…',
+  entryHelp: '一户有资金、有心愿的人家请你为他们建房。',
+  cardLabel: '{names}的委托',
+  fold: '收起委托',
+  show: '展开委托',
+  wishesMet: '已满足 {met}/{total} 个心愿',
+  wishMet: '（已满足）',
+  wishNotYet: '（未满足）',
+  fundsLeft: '{funds} 中还剩 {amount}',
+  handOver: '交付房屋',
+  handOverLater: '交付将随入住日开放',
+  outsideTerms: '不符合客户的条件：{terms}。',
+  termsFewerStoreys: '委托要求 {count} 层，房屋的楼层更少',
+};

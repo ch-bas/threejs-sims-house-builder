@@ -1,4 +1,5 @@
 import { repairHardBudget } from './budget';
+import { repairCommission } from './career/commissions';
 import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
 import { fitFloorsToCutout } from './cutout';
@@ -410,6 +411,7 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   frontage: true,
   budget: true,
   challenge: true,
+  commission: true,
   grounds: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
@@ -857,6 +859,23 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.challenge = challenge;
+    }
+  }
+  // A client's commission (#1022) likewise: one this version can't
+  // regenerate is dropped and the house loads as a free build. A house has
+  // a commission or a challenge, never both: the commission wins.
+  if (layout.commission !== undefined) {
+    const commission = repairCommission(layout.commission);
+    if (commission === undefined) {
+      const { commission: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.commission = commission;
+      if (source.challenge !== undefined) {
+        const { challenge: _dropped, ...rest } = source;
+        source = rest;
+        delete patch.challenge;
+      }
     }
   }
   // Garden surfaces (#924) are repaired, never refused: malformed ones go.

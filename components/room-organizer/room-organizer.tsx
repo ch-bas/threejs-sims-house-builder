@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider, useEditorView } from './contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
@@ -69,6 +70,7 @@ import { isInsideBuilding } from './lib/footprint';
 import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
+import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { t } from './lib/i18n';
 import { itemLabel } from './lib/i18n/names';
 import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
@@ -94,6 +96,8 @@ import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
 import { CameraPad } from './panels/camera-pad';
 import { ChallengeChip } from './panels/challenge-chip';
+import { CommissionCard } from './panels/commission-card';
+import { CommissionOffersHost } from './panels/commission-offers';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
@@ -1207,6 +1211,10 @@ export function RoomOrganizer(): JSX.Element {
   // Stable identities for the memoised drawer and HUD (#3): these handlers
   // close over the layout, so they change on every edit.
   const collapseSidebar = useCallback(() => setSidebarCollapsed(true), []);
+  // #1022: a commission or a challenge just started: the phone drawer steps aside to show its card.
+  useEffect(() => subscribeBriefStarted(() => {
+    if (window.matchMedia(COMPACT_DOCK_QUERY).matches) setSidebarCollapsed(true);
+  }), []);
   // What Escape does to the popover on the scene, for Escape in the drawer (#632).
   const dismissItemPopover = useEvent(() => (shortcutHandlers.cancelPlacement ?? shortcutHandlers.deselect)());
   const stableApplyPreset = useEvent(applyPreset);
@@ -1516,10 +1524,14 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      {/* A client's commission (#1022): who, funds, wishes; a house has this or a brief */}
+      {!touring && <CommissionCard />}
       <PlanCalibrationChip />
       <StatusToastHost />
       {/* In-app confirm, instead of window.confirm (#649) */}
       <ConfirmDialogHost />
+      {/* #1022: the three clients' offers, opened through openCommissionOffers() */}
+      {!touring && <CommissionOffersHost />}
       {/* #932: the `?` shortcut overlay, under a confirm */}
       <ShortcutsOverlayHost />
       {fileDragging && <FileDropOverlay lockedReason={fileDropBlocked} />}
