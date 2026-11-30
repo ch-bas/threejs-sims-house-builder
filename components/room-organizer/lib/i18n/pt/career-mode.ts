@@ -36,4 +36,6 @@ export const careerMode: Translation<typeof en> = {
   copyNotSavedOtherMode: 'Nada foi salvo: outra aba trocou de modo. Recarregue esta página e tente novamente.',
   /** A backup restore: the other mode’s houses put back. */
   countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: 'a casa do outro modo', other: 'a casa do outro modo' }, 'pt'),
+  restoredHomeToLibrary: 'Sua casa do construtor de casas do backup foi adicionada a Layouts salvos como “{name}”.',
+  restoredGameToLibrary: 'Sua casa do jogo do backup foi adicionada a Layouts salvos como “{name}”.',
 };

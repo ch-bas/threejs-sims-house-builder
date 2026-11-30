@@ -112,8 +112,36 @@ describe('backups carry the other mode’s house and the mode (#1036)', () => {
     expect(report.modeHouses).toBe(1);
     // The home house the file parked is the shown mode's here: the library keeps it.
     expect(listSavedLayouts().map((entry) => entry.name)).toContain('Home (backup)');
+    // The notice says where it went.
+    expect(report.filedModeHouses).toEqual([{ mode: 'home', name: 'Home (backup)' }]);
+    expect(describeRestore(report)).toContain('Your home-builder house from the backup was added to Saved layouts as “Home (backup)”.');
     // The same file again adds nothing.
     expect(restoreBackup(reread(text), current).modeHouses).toBe(0);
+  });
+
+  it('names where the shown mode’s main house went: the library, not its slot', () => {
+    window.localStorage.setItem(APP_MODE_KEY, JSON.stringify({ mode: 'home' }));
+    setShownMode('home');
+    const text = JSON.stringify(createBackup(house('My Home', 2)));
+    window.localStorage.clear();
+    resetAppModeForTests();
+    resetModeGuardForTests();
+    const current = house('Fresh', 1);
+    window.localStorage.setItem(MAIN, JSON.stringify(current));
+    setShownMode('home');
+    const report = restoreBackup(reread(text), current);
+    expect(window.localStorage.getItem(parkedHouseKey('home'))).toBeNull();
+    expect(listSavedLayouts().map((entry) => entry.name)).toContain('My Home (backup)');
+    expect(describeRestore(report)).toContain('Your home-builder house from the backup was added to Saved layouts as “My Home (backup)”.');
+  });
+
+  it('names a game house that went to the library because its slot was taken', () => {
+    parkHouse('game', house('Job', 3));
+    const text = JSON.stringify(createBackup(house('Home', 2)));
+    parkHouse('game', house('Other job', 4));
+    setShownMode('home');
+    const report = restoreBackup(reread(text), house('Home', 2));
+    expect(describeRestore(report)).toContain('Your game house from the backup was added to Saved layouts as “Job (backup)”.');
   });
 
   it('a file without the main house’s mode reads it from the mode it was saved in', () => {

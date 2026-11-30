@@ -6,6 +6,7 @@ import { useBackDismiss } from '../hooks/use-back-dismiss';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { setShowAllTools } from '../lib/career/app-mode';
+import { getShownMode } from '../lib/career/mode-guard';
 import { LanguageSelect } from './language-picker';
 import type { AppMode } from '../lib/career/types';
 import type { MessageId } from '../lib/i18n';
@@ -35,6 +36,9 @@ function HouseMenuContent({ onSwitched }: { onSwitched?(): void }): JSX.Element 
   const exploring = useExploring();
   // Another tab switched: this tab shows the other mode's house until it loads that tab's.
   const stale = isModeStale();
+  // The mark follows the house on screen: in a stale tab that is still the
+  // mode this tab showed, not the one the other tab switched to.
+  const current = stale ? (getShownMode() ?? mode) : mode;
 
   const choose = (next: AppMode) => {
     if (next === mode && !stale) return;
@@ -61,11 +65,11 @@ function HouseMenuContent({ onSwitched }: { onSwitched?(): void }): JSX.Element 
               key={option.mode}
               type="button"
               // A switch opens the other mode's house: a press, never an arrow key.
-              aria-pressed={option.mode === mode}
+              aria-pressed={option.mode === current}
               disabled={exploring || stale}
               title={exploring ? notWhileExploring() : undefined}
               onClick={() => choose(option.mode)}
-              className={`pc-tile${option.mode === mode ? ' pc-tile--active' : ''}`}
+              className={`pc-tile${option.mode === current ? ' pc-tile--active' : ''}`}
               style={{ display: 'block', width: '100%', padding: '6px 8px', borderRadius: 8, textAlign: 'left', cursor: 'pointer' }}
             >
               <span style={{ display: 'block', fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 12 }}>

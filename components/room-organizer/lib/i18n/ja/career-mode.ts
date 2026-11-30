@@ -29,4 +29,6 @@ export const careerMode: Translation<typeof en> = {
   otherModeDetail: '別のタブはもう一方のモードの家を表示しています。それを読み込むか、このページを再読み込みしてください。それまでこの家は保管されます。',
   copyNotSavedOtherMode: '何も保存されませんでした：別のタブでモードが切り替えられました。このページを再読み込みしてもう一度お試しください。',
   countModeHouses: (p) => plural(Number(p.count ?? 0), { other: 'もう一方のモードの家' }),
+  restoredHomeToLibrary: 'バックアップの自由建築の家は「{name}」として保存したレイアウトに追加されました。',
+  restoredGameToLibrary: 'バックアップのゲームの家は「{name}」として保存したレイアウトに追加されました。',
 };

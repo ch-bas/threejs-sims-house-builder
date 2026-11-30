@@ -29,4 +29,6 @@ export const careerMode: Translation<typeof en> = {
   otherModeDetail: 'Un autre onglet affiche maintenant la maison de l’autre mode. Chargez-la ou rechargez cette page ; cette maison est gardée d’ici là.',
   copyNotSavedOtherMode: 'Rien n’a été enregistré : un autre onglet a changé de mode. Rechargez cette page et réessayez.',
   countModeHouses: (p) => plural(Number(p.count ?? 0), { one: 'la maison de l’autre mode', other: 'la maison de l’autre mode' }),
+  restoredHomeToLibrary: 'Votre maison de construction libre de la sauvegarde a été ajoutée aux agencements enregistrés sous le nom « {name} ».',
+  restoredGameToLibrary: 'Votre maison de jeu de la sauvegarde a été ajoutée aux agencements enregistrés sous le nom « {name} ».',
 };
