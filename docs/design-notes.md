@@ -65,7 +65,17 @@ to respect.
   offscreen colour target or second tone-mapping path. The depth and normal
   pass is our own: each mesh's material is swapped for a normal material
   of the same side, and unlit, transparent, cut-out, clipped and non-mesh
-  objects draw nothing there. The occlusion works in CSS pixels (long edge
+  objects draw nothing there; then the visible non-occluders (glass, the
+  placement ghost, selection outlines, camera cones, labels) draw black into
+  the same target, and the blend leaves black pixels alone, so whatever is
+  drawn on top keeps its colour. Every swapped material is put back in a
+  `finally`, even when a pick or the draw throws. On High the first frame's
+  shader warm-up also loads the pass and compiles its programs (the normal
+  and mask variants, occlusion, denoise, blend) against the targets they draw
+  to, so the first rest doesn't link programs on the main thread. A settle
+  broken by a frame nobody asked for cuts back to the normal frame at once:
+  fading the occlusion out would draw a stale occlusion over a changed
+  scene and add frames to a single redraw. The occlusion works in CSS pixels (long edge
   at most 2048) with two extra denoise rounds; one GTAO denoise left visible
   grain round frames and stairs. A settle broken within a second by a frame
   nobody asked for doubles the quiet time (up to 4 s); a press, wheel or key
