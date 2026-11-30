@@ -66,21 +66,21 @@ export const storage: Translation<typeof en> = {
     })} ; rien d’autre n’a été remplacé ni supprimé ici.`,
   restoreNothingReplaced: 'Rien n’a été remplacé ni supprimé ici.',
   // lib/backup-file.ts: remplacement et retour en arrière (#707)
-  planLibraryAdded: (p) => plural(n(p), { one: '{count} disposition enregistrée ajoutée', other: '{count} dispositions enregistrées ajoutées' }),
-  planLibraryReplaced: (p) => plural(n(p), { one: '{count} disposition enregistrée écrasée', other: '{count} dispositions enregistrées écrasées' }),
-  planLibraryDeleted: (p) => plural(n(p), { one: '{count} disposition enregistrée supprimée', other: '{count} dispositions enregistrées supprimées' }),
+  planLibraryAdded: (p) => plural(n(p), { one: '{count} agencement enregistré ajouté', other: '{count} agencements enregistrés ajoutés' }),
+  planLibraryReplaced: (p) => plural(n(p), { one: '{count} agencement enregistré écrasé', other: '{count} agencements enregistrés écrasés' }),
+  planLibraryDeleted: (p) => plural(n(p), { one: '{count} agencement enregistré supprimé', other: '{count} agencements enregistrés supprimés' }),
   planLibraryUnlisted: (p) =>
     plural(n(p), {
-      one: '{count} disposition enregistrée impossible à lister supprimée',
-      other: '{count} dispositions enregistrées impossibles à lister supprimées',
+      one: '{count} agencement enregistré impossible à lister supprimé',
+      other: '{count} agencements enregistrés impossibles à lister supprimés',
     }),
   planReceived: 'maisons reçues : {before} → {after}',
   planCustomSets: 'ensembles personnalisés : {before} → {after}',
   planSettings: (p) => plural(n(p), { one: '{count} réglage modifié', other: '{count} réglages modifiés' }),
-  planOnlyIndex: 'la liste des dispositions enregistrées réécrite',
+  planOnlyIndex: 'la liste des agencements enregistrés réécrite',
   replaceTitle: 'Remplacer par « {file} » ?',
   replaceBody:
-    'Les dispositions enregistrées, maisons reçues, ensembles personnalisés et réglages de ce navigateur correspondront à la sauvegarde : {changes}. La maison ouverte reste telle quelle, et les points de restauration, versions gardées et copies récupérées sont conservés. Une copie de sécurité de tout ce qui est remplacé ou supprimé est faite d’abord ; Annuler le remplacement, dans Stockage et sauvegarde, la remet en place.',
+    'Les agencements enregistrés, maisons reçues, ensembles personnalisés et réglages de ce navigateur correspondront à la sauvegarde : {changes}. La maison ouverte reste telle quelle, et les points de restauration, versions gardées et copies récupérées sont conservés. Une copie de sécurité de tout ce qui est remplacé ou supprimé est faite d’abord ; Annuler le remplacement, dans Stockage et sauvegarde, la remet en place.',
   replaceConfirm: 'Remplacer',
   replaceNothing: 'Ce navigateur correspond déjà à « {file} » : rien à remplacer.',
   replaceDone: 'Remplacé : {changes}. Annuler le remplacement, dans Stockage et sauvegarde, remet ce qui était là.',
