@@ -2,6 +2,7 @@ import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
 import { outsideFinish } from '../lib/facade';
 import { footprintOutline } from '../lib/footprint';
 import { t } from '../lib/i18n';
+import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, type LRoofSlot } from '../lib/l-roof';
 import { FLAT_ROOF_THICKNESS, ROOF_EAVE_OVERHANG, ridgeAlongX as ridgeRunsAlongX, roofPeakHeight } from '../lib/roof-shape';
 import { removeAndDispose } from './builder-utils';
 import { buildDormers, buildDormerWell, dormerWells } from './dormers';
@@ -56,9 +57,9 @@ export interface BuildRoofOptions {
   baseY: number;
   spec: RoofSpec;
   /**
-   * The corner taken out of the footprint (#727): the slab follows the L.
-   * Only a flat roof covers one; the reducer and the schema keep pitched
-   * roofs off an L, and one that reaches here all the same builds flat.
+   * The corner taken out of the footprint (#727): the slab follows the L, and
+   * a gable or hipped roof becomes two crossing wings (#785, lib/l-roof.ts).
+   * Dormers stand only on a rectangle's slopes, so an L builds none.
    */
   cutout?: FootprintCutout | undefined;
   /**
@@ -103,7 +104,8 @@ function buildRoofParts(THREE: ThreeModule, options: BuildRoofOptions): void {
   const color = options.spec.color ?? defaultRoofColor(options.spec.style);
 
   if (options.cutout) {
-    options.scene.add(buildFlatRoof(THREE, options, color));
+    if (options.spec.style === 'gable' || options.spec.style === 'hipped') options.scene.add(buildLRoof(THREE, options, color));
+    else if (options.spec.style === 'flat') options.scene.add(buildFlatRoof(THREE, options, color));
     return;
   }
 
@@ -195,7 +197,8 @@ export function buildAtticCeiling(THREE: ThreeModule, options: AtticCeilingOptio
   removeAtticCeiling(scene);
   if (spec.style === 'none') return null;
 
-  const wells = spec.style === 'flat' ? [] : dormerWells(spec, width, depth, baseY, spec.dormers ?? []);
+  // An L builds no dormers (#785), so its ceiling opens into no wells.
+  const wells = spec.style === 'flat' || cutout ? [] : dormerWells(spec, width, depth, baseY, spec.dormers ?? []);
   const group = new THREE.Group();
   group.name = 'Attic ceiling';
   group.userData.type = ATTIC_TAG;
@@ -382,8 +385,8 @@ function buildGableRoof(
   return group;
 }
 
-/** How deep the verge (the slopes past a gable wall) is, measured plumb. */
-const VERGE_THICKNESS = 0.12;
+/** How deep the verge (the slopes past a gable wall) is, measured plumb; an L's verges share it. */
+const VERGE_THICKNESS = L_ROOF_VERGE_THICKNESS;
 const SOFFIT_COLOR = 0xf1ece2;
 
 /** Material slots of a gable roof's mesh, one draw each. */
@@ -459,6 +462,87 @@ function groupByFace(
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/** The material slots of an L roof's mesh, in draw order. */
+const L_ROOF_SLOTS: readonly LRoofSlot[] = ['shingle', 'soffit', 'barge', 'north', 'south', 'east', 'west'];
+
+/**
+ * A gable or hipped roof over an L (#785): the faces of lib/l-roof.ts in one
+ * mesh, one draw per material, with fascia boards along the eaves. A gable's
+ * ends wear their side's wall finish as on a rectangle; its verges' undersides
+ * are soffit and their ends bargeboard.
+ */
+function buildLRoof(THREE: ThreeModule, options: BuildRoofOptions, color: string): ThreeNS.Object3D {
+  const { width, depth, baseY, spec, cutout, gableWalls } = options;
+  const building = { width, height: depth, cutout };
+  const buckets = new Map<LRoofSlot, number[]>();
+  for (const face of lRoofFaces(spec, building) ?? []) {
+    const bucket = buckets.get(face.slot) ?? [];
+    buckets.set(face.slot, bucket);
+    const [first, ...rest] = face.points;
+    for (let i = 0; first && i + 1 < rest.length; i++) {
+      for (const p of [first, rest[i]!, rest[i + 1]!]) bucket.push(p.x, p.y, p.z);
+    }
+  }
+  const fasciaColor = darkenHex(color, 0.4);
+  // Gable ends in the same finish share one material, and so one draw.
+  const finishOf = (slot: LRoofSlot): string =>
+    slot === 'shingle' || slot === 'soffit' || slot === 'barge' ? slot : `end:${gableWalls?.colors?.[slot] ?? DEFAULT_WALL_COLOR}`;
+  const draws = new Map<string, { slot: LRoofSlot; vertices: number[] }>();
+  for (const slot of L_ROOF_SLOTS) {
+    const bucket = buckets.get(slot);
+    if (!bucket?.length) continue;
+    const draw = draws.get(finishOf(slot)) ?? { slot, vertices: [] };
+    draws.set(finishOf(slot), draw);
+    draw.vertices.push(...bucket);
+  }
+  const materials: ThreeNS.Material[] = [];
+  const positions: number[] = [];
+  const geometry = new THREE.BufferGeometry();
+  for (const { slot, vertices } of draws.values()) {
+    geometry.addGroup(positions.length / 3, vertices.length / 3, materials.length);
+    positions.push(...vertices);
+    materials.push(
+      slot === 'shingle'
+        ? buildShingleMaterial(THREE, color, true)
+        : slot === 'soffit'
+          ? soffitMaterial(THREE)
+          : slot === 'barge'
+            ? new THREE.MeshStandardMaterial({ color: fasciaColor, roughness: 0.7 })
+            : gableEndMaterial(THREE, gableWalls, slot, baseY)
+    );
+  }
+  const array = new Float32Array(positions);
+  geometry.setAttribute('position', new THREE.BufferAttribute(array, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(roofSurfaceUvs(array), 2));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, materials);
+  mesh.position.y = baseY;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.name = 'Roof';
+  mesh.userData.type = ROOF_TAG;
+  roofShells.add(mesh);
+
+  const group = new THREE.Group();
+  group.add(mesh);
+  group.name = spec.style === 'gable' ? 'Gable' : 'Hipped';
+  group.userData.type = ROOF_TAG;
+  const material = new THREE.MeshStandardMaterial({ color: fasciaColor, roughness: 0.7 });
+  for (const run of lRoofFascia(spec, building)) {
+    const length = Math.hypot(run.x2 - run.x1, run.z2 - run.z1);
+    if (length < 1e-6) continue;
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(length, FASCIA_THICKNESS, L_ROOF_FASCIA_DEPTH), material);
+    if (Math.abs(run.z2 - run.z1) > 1e-9) fascia.rotation.y = Math.PI / 2;
+    fascia.position.set((run.x1 + run.x2) / 2, baseY + FASCIA_THICKNESS / 2 - FASCIA_DROP, (run.z1 + run.z2) / 2);
+    fascia.castShadow = true;
+    fascia.receiveShadow = true;
+    fascia.name = 'Fascia';
+    fascia.userData.type = ROOF_TAG;
+    group.add(fascia);
+  }
+  return group;
 }
 
 function buildHippedRoof(
