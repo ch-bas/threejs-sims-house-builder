@@ -1340,7 +1340,11 @@ export function useSceneEffects({
     () => JSON.stringify(nightGlowPlan(layout.floors, entranceBuilding, isLampOff)),
     [layout.floors, entranceBuilding, isLampOff]
   );
-  const panesSeenFromInside = (walkthroughActive && walkIndoors) || wallDisplay !== 'up';
+  const walkerInside = walkthroughActive && walkIndoors;
+  const panesSeenFromInside = walkerInside || wallDisplay !== 'up';
+  // The night through a pane, for a walker inside (#953): only as the sky
+  // goes dark, so dusk keeps its glow.
+  const outsideDark = computeSkyProfile(view.timeOfDay).twilight ** 4;
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1351,9 +1355,10 @@ export function useSceneEffects({
       plan: JSON.parse(nightGlowKey) as NightGlowPlan,
       level: lampLevel,
       indoors: panesSeenFromInside,
+      outsideDark: walkerInside ? outsideDark : 0,
     });
   }, [
-    isReady, invalidate, threeModuleRef, sceneRef, nightGlowKey, lampLevel, panesSeenFromInside,
+    isReady, invalidate, threeModuleRef, sceneRef, nightGlowKey, lampLevel, panesSeenFromInside, walkerInside, outsideDark,
     view.timeOfDay, itemsKey, collisionKey, ghostOtherFloors, allFloors, activeFloorIndex, layout.roof,
     neighboursKey, peopleModelReady,
   ]);

@@ -13,6 +13,13 @@ const LIT_GLASS_INTENSITY = 1.35;
 const LIT_GLASS_OPACITY = 0.85;
 /** What a lamp's shade and bulb gain at full night, as a multiple of their daytime glow. */
 const LAMP_GLOW_GAIN = 4.5;
+/**
+ * How much of a pane's tint is left, seen from inside at full night (#953).
+ * The tint is lit by the room, so over the dark garden it read as a pale
+ * dusk sky; clear glass at night shows the dark outside and the room's
+ * highlights, not a lit film.
+ */
+const NIGHT_GLASS_TINT = 0.08;
 
 /** Marks a pane that glows with the house (`buildWindow`, dormer glass by its own flag). */
 export const LIT_GLASS_FLAG = 'litGlass';
@@ -85,6 +92,11 @@ export interface NightGlowInput {
   level: number;
   /** The walker is inside: a pane shows the dark outside, not a lit room. */
   indoors: boolean;
+  /**
+   * 0..1, how dark the outside is to a walker inside (the sky's twilight);
+   * 0 or absent elsewhere, so the orbit view keeps its panes.
+   */
+  outsideDark?: number;
 }
 
 /**
@@ -95,6 +107,7 @@ export interface NightGlowInput {
  */
 export function applyNightGlow(THREE: ThreeModule, scene: ThreeNS.Scene, input: NightGlowInput): void {
   const { plan, level, indoors } = input;
+  const tint = 1 - (1 - NIGHT_GLASS_TINT) * Math.min(1, Math.max(0, input.outsideDark ?? 0));
   scene.userData[NIGHT_LEVEL_KEY] = level;
   const lamps = new Set(plan.lamps);
   const lampsOff = new Set(plan.lampsOff);
@@ -116,7 +129,7 @@ export function applyNightGlow(THREE: ThreeModule, scene: ThreeNS.Scene, input: 
     const pane = indoors ? 0 : (isWindow ? (plan.windows[id] ?? 0) : plan.dormers) * level;
     obj.traverse((node) => {
       if (node.userData[LIT_GLASS_FLAG] === true || node.userData.dormerGlass === true) {
-        glowGlass(THREE, (node as ThreeNS.Mesh).material as ThreeNS.MeshStandardMaterial, pane);
+        glowGlass(THREE, (node as ThreeNS.Mesh).material as ThreeNS.MeshStandardMaterial, pane, tint);
       }
     });
   }
@@ -139,9 +152,12 @@ function glowLamp(material: ThreeNS.MeshStandardMaterial, level: number, off = f
   if (material.emissive.getHex() !== 0) material.emissiveIntensity = off ? 0 : base * (1 + level * LAMP_GLOW_GAIN);
 }
 
-function glowGlass(THREE: ThreeModule, material: ThreeNS.MeshStandardMaterial, strength: number): void {
+function glowGlass(THREE: ThreeModule, material: ThreeNS.MeshStandardMaterial, strength: number, tint: number): void {
   const base = (material.userData.dayOpacity as number | undefined) ?? material.opacity;
   material.userData.dayOpacity = base;
+  const dayColor = (material.userData.dayColor as number | undefined) ?? material.color.getHex();
+  material.userData.dayColor = dayColor;
+  material.color.setHex(dayColor).multiplyScalar(tint);
   material.emissive.setHex(LIT_GLASS_COLOR);
   // Set once, at the first lit pane: it adds a shader variant days never need.
   if (strength > 0 && !material.emissiveMap) {
