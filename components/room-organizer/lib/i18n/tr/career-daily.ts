@@ -1,0 +1,41 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { careerDaily as en } from '../en/career-daily';
+
+const n = (p: MessageParams): number => Number(p.count);
+
+export const careerDaily: Translation<typeof en> = {
+  title: 'Günün işi',
+  intro: 'Her gün bir müşteri, herkes için aynı. Evini inşa edin, sonra puanları arkadaşlarınızla karşılaştırın.',
+  residents: (p: MessageParams) => plural(n(p), { one: '{count} sakin', other: '{count} sakin' }, 'tr'),
+  lot: 'Arsa {size}',
+  floors: (p: MessageParams) => plural(n(p), { one: '{count} kat', other: '{count} kat' }, 'tr'),
+  budget: 'Bütçe {amount}',
+  fee: 'Ücret {amount}',
+  wishes: (p: MessageParams) => plural(n(p), { one: '{count} istek', other: '{count} istek' }, 'tr'),
+  streak: (p: MessageParams) => plural(n(p), { one: '{count} günlük seri', other: '{count} günlük seri' }, 'tr'),
+  noStreak: 'Henüz seri yok: Başlatmak için bugünün işini tamamlayın.',
+  start: 'Bugünün işini başlatın',
+  playAgain: 'Yeniden oynayın',
+  doneToday: 'Bugün tamamlandı: {score} puan. Yarın yeni bir müşteri gelecek.',
+  notReady: 'Bugünün işi henüz hazır değil.',
+  close: 'Günün işini kapatın',
+  resultTitle: 'Günün işi sonucu',
+  stars: (p: MessageParams) => plural(n(p), { one: '3 yıldızdan {count}', other: '3 yıldızdan {count}' }, 'tr'),
+  score: 'Puan',
+  leftover: 'Kalan para',
+  topReason: 'En önemli neden',
+  thumbnailAlt: 'İnşa ettiğiniz ev',
+  beatIt: 'Geçilecek puanı geçtiniz: {score}.',
+  missedIt: 'Az kaldı: Geçilecek puan {score} idi.',
+  share: 'Sonucu paylaşın',
+  continue: 'Devam',
+  shareText: 'Günün işi {date}: 3 yıldızdan {stars}, {score} puan, {leftover} kalan. Geçebilir misiniz?',
+  sent: 'Sonuç gönderildi.',
+  copied: 'Sonucunuzun bağlantısı kopyalandı.',
+  tooLarge: 'Bu ev bir bağlantı için çok büyük, bu yüzden sonuç paylaşılamıyor.',
+  toBeat: 'Geçilecek puan',
+  toBeatLine: '{score} puan · {leftover} kalan',
+  toBeatBar: 'Geçilecek puan: {score} · {leftover} kalan',
+  toBeatToday: 'Bugünün işi: Geçebilir misiniz?',
+  toBeatOther: 'Günün işi: {date}',
+};

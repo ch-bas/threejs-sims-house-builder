@@ -1,0 +1,41 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { careerDaily as en } from '../en/career-daily';
+
+const n = (p: MessageParams): number => Number(p.count);
+
+export const careerDaily: Translation<typeof en> = {
+  title: 'Commande du jour',
+  intro: 'Un client par jour, le même pour tout le monde. Construisez sa maison, puis comparez vos scores avec vos amis.',
+  residents: (p: MessageParams) => plural(n(p), { one: '{count} habitant', other: '{count} habitants' }, 'fr'),
+  lot: 'Terrain {size}',
+  floors: (p: MessageParams) => plural(n(p), { one: '{count} étage', other: '{count} étages' }, 'fr'),
+  budget: 'Budget {amount}',
+  fee: 'Honoraires {amount}',
+  wishes: (p: MessageParams) => plural(n(p), { one: '{count} souhait', other: '{count} souhaits' }, 'fr'),
+  streak: (p: MessageParams) => plural(n(p), { one: '{count} jour d’affilée', other: '{count} jours d’affilée' }, 'fr'),
+  noStreak: 'Pas encore de série : terminez la commande du jour pour en commencer une.',
+  start: 'Lancer la commande du jour',
+  playAgain: 'Rejouer',
+  doneToday: 'Terminé aujourd’hui : score {score}. Un nouveau client arrive demain.',
+  notReady: 'La commande du jour n’est pas encore prête.',
+  close: 'Fermer la commande du jour',
+  resultTitle: 'Résultat de la commande du jour',
+  stars: (p: MessageParams) => plural(n(p), { one: '{count} étoile sur 3', other: '{count} étoiles sur 3' }, 'fr'),
+  score: 'Score',
+  leftover: 'Argent restant',
+  topReason: 'Raison principale',
+  thumbnailAlt: 'La maison que vous avez construite',
+  beatIt: 'Vous avez battu le score à battre : {score}.',
+  missedIt: 'Presque : le score à battre était {score}.',
+  share: 'Partager le résultat',
+  continue: 'Continuer',
+  shareText: 'Commande du jour {date} : {stars} étoiles sur 3, score {score}, {leftover} restants. Ferez-vous mieux ?',
+  sent: 'Résultat envoyé.',
+  copied: 'Lien vers votre résultat copié.',
+  tooLarge: 'Cette maison est trop grande pour un lien, le résultat ne peut donc pas être partagé.',
+  toBeat: 'Score à battre',
+  toBeatLine: 'Score {score} · {leftover} restants',
+  toBeatBar: 'À battre : score {score} · {leftover} restants',
+  toBeatToday: 'Commande du jour : ferez-vous mieux ?',
+  toBeatOther: 'Commande du {date}',
+};

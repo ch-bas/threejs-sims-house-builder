@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { scoreToBeat, setScoreToBeat } from '../lib/career/daily-result';
 import { STORAGE_KEY } from '../lib/constants';
 import { readRecoveryCopies } from '../lib/persistence';
 import { readShareHash } from '../lib/share';
@@ -102,6 +103,25 @@ describe('useLayoutPersistence — apply-throw must not clobber the save (#206)'
 
     await waitFor(() => expect(applied).toEqual(['Shared', 'Local house']));
     await waitFor(() => expect(keptRaws()).toEqual([blob]));
+  });
+
+  it('a toured link with a daily result sets the score to beat; a plain one clears it (#1027)', async () => {
+    const daily = { date: '2026-11-29', stars: 2 as const, score: 71, leftover: 900 };
+    window.location.hash = '#layout=whatever';
+    mockedRead.mockResolvedValue({ ok: true, layout: makeLayout({ name: 'Shared' }), daily });
+    const applied: string[] = [];
+    const first = mount((layout) => applied.push(layout.name));
+    await waitFor(() => expect(applied).toEqual(['Shared']));
+    expect(scoreToBeat()).toEqual(daily);
+    first.unmount();
+
+    resetTourPhaseForTests();
+    window.location.hash = '#layout=other';
+    mockedRead.mockResolvedValue({ ok: true, layout: makeLayout({ name: 'Plain' }) });
+    mount((layout) => applied.push(layout.name));
+    await waitFor(() => expect(applied).toEqual(['Shared', 'Plain']));
+    expect(scoreToBeat()).toBeNull();
+    setScoreToBeat(null);
   });
 
   const readRing = (): { layout: RoomLayout }[] => {

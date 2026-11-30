@@ -1,3 +1,4 @@
+import { parseDailyResult, type DailyResult } from './career/daily-result';
 import { floorKeepOut } from './floor-keep-out';
 import { hasCollisions, itemInBounds, type CollisionContext } from './geometry';
 import { t } from './i18n';
@@ -46,8 +47,25 @@ export function shareFailureMessage(reason: ShareDecodeFailure): string {
 }
 
 export type ShareDecodeResult =
-  | { ok: true; layout: RoomLayout }
+  /** `daily` only when the link carries a valid daily-brief result (#1027). */
+  | { ok: true; layout: RoomLayout; daily?: DailyResult }
   | { ok: false; reason: ShareDecodeFailure };
+
+/**
+ * The daily brief's result rides in the payload's JSON beside the layout's
+ * own keys (#1027). The schema's whitelist drops it, so an older build opens
+ * such a link as a plain tour, and no house ever stores it; a link without
+ * it is byte-for-byte the link this build made before. Never a RoomLayout
+ * key: the check below fails to compile if one is ever named so.
+ */
+const DAILY_RESULT_KEY = 'dailyResult';
+const dailyKeyIsFree: typeof DAILY_RESULT_KEY extends keyof RoomLayout ? never : true = true;
+void dailyKeyIsFree;
+
+export interface EncodeShareOptions {
+  /** The daily brief's result, for "score to beat" (#1027). Only its four fields are written. */
+  readonly daily?: DailyResult;
+}
 
 export interface EncodeShareUrlResult {
   url: string;
@@ -70,19 +88,26 @@ const CHEAP_ESTIMATE_SLACK = 1.05;
  */
 export async function encodeShareUrl(
   layout: RoomLayout,
-  origin: string
+  origin: string,
+  options: EncodeShareOptions = {}
 ): Promise<EncodeShareUrlResult> {
+  // Rebuilt from its four fields through the parser: nothing else can reach
+  // the link, and a result that isn't one is left out.
+  const given = options.daily;
+  const daily = given
+    ? parseDailyResult({ date: given.date, stars: given.stars, score: given.score, leftover: given.leftover })
+    : null;
   const stripped = layout.floorPlanImage !== undefined || layout.floorPlanImageRef !== undefined;
   // Every item rounded, with none given back its exact place: the shortest
   // JSON the real link can have.
-  const estimate = await encodeShareable(roundLayoutBlindly(layout), origin);
+  const estimate = await encodeShareable(roundLayoutBlindly(layout), origin, daily);
   if (estimate.length > MAX_REASONABLE_URL_LENGTH * CHEAP_ESTIMATE_SLACK) {
     return { url: estimate, strippedFloorPlan: stripped };
   }
-  return { url: await encodeShareable(roundLayoutForShare(layout), origin), strippedFloorPlan: stripped };
+  return { url: await encodeShareable(roundLayoutForShare(layout), origin, daily), strippedFloorPlan: stripped };
 }
 
-async function encodeShareable(layout: RoomLayout, origin: string): Promise<string> {
+async function encodeShareable(layout: RoomLayout, origin: string, daily: DailyResult | null): Promise<string> {
   const shareable: RoomLayout = { ...layout };
   delete shareable.floorPlanImage;
   delete shareable.floorPlanImageRef; // #936: nor its ref
@@ -92,7 +117,8 @@ async function encodeShareable(layout: RoomLayout, origin: string): Promise<stri
   delete shareable.floorPlanMode;
   // A client's commission (#1022) is the player's own game, not the house's.
   delete shareable.commission;
-  const json = JSON.stringify(shareable);
+  // Last, after every layout key, so the layout's part of the JSON is the same as without it.
+  const json = JSON.stringify(daily ? { ...shareable, [DAILY_RESULT_KEY]: daily } : shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));
   return `${origin}${HASH_PREFIX}${V2_PREFIX}${bytesToBase64Url(compressed)}`;
 }
@@ -231,10 +257,18 @@ export async function readShareHash(hash: string): Promise<ShareDecodeResult> {
     const json = new TextDecoder('utf-8', { fatal: true }).decode(jsonBytes);
     const parsed: unknown = JSON.parse(json);
     const layout = parseStoredLayout(parsed);
-    return layout ? { ok: true, layout } : { ok: false, reason: 'unreadable' };
+    if (!layout) return { ok: false, reason: 'unreadable' };
+    // A result that isn't valid is dropped, never the house: the tour opens without a score to beat.
+    const daily = dailyResultIn(parsed);
+    return daily ? { ok: true, layout, daily } : { ok: true, layout };
   } catch {
     return { ok: false, reason: 'unreadable' };
   }
+}
+
+function dailyResultIn(parsed: unknown): DailyResult | null {
+  if (typeof parsed !== 'object' || parsed === null || !Object.hasOwn(parsed, DAILY_RESULT_KEY)) return null;
+  return parseDailyResult((parsed as Readonly<Record<string, unknown>>)[DAILY_RESULT_KEY]);
 }
 
 export function isShareUrlReasonablySized(url: string): boolean {

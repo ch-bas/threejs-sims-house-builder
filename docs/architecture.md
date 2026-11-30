@@ -217,12 +217,16 @@ components/
     │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
     │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
     │   │   ├── unlocks.ts               What each level opens (#1026): catalogue tier per item type (1 basics, 2 most of Catalogue II, 3 premium), lots, storeys; typeLockedLevel and careerFloorLimit gate game mode only
+    │   │   ├── daily.ts                 The daily brief (#1027): dailySeed (FNV-1a of the local date alone), dailyCommission (level 2), the streak (recordDaily, dailyStreak, commitDaily), dailyPlayed, dailyResultOf
+    │   │   ├── daily-result.ts          The daily result a share link carries: exactly {date, stars, score, leftover}, parseDailyResult refuses anything more; local date keys; the tour's score to beat (page state). No imports, so the tour and the codec stay light
+    │   │   ├── daily-share.ts           Sending a daily result: the house's share link with the result in it, through share-delivery (sheet with a line of text, clipboard, by hand)
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
     │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
     │   │   ├── format.ts                Ages, unit names, the length refusal and the million for lib/format.ts (one per language folder, #1042)
     │   │   ├── keys.ts                  Shortcut sheet rows, context titles and key names ("Strg" in German) for lib/keymap.ts (one per language folder, #1043)
+    │   │   ├── career-daily.ts          The daily brief's card, result card and score to beat (#1027; one per language folder)
     │   │   ├── a-game.ts                Panels A (#1039): achievement toast and list, challenge checklist, Getting started card
     │   │   ├── career-clients.ts        Architect career (#1022): residents' names (each language its own), households, traits, lots and wishes
     │   │   ├── career-offers.ts         Architect career (#1022): the commission offers and the commission card
@@ -481,7 +485,11 @@ components/
         ├── placement-hint.tsx           Key hint chip while a keyboard placement or a ghost is pending (Cancel for touch)
         ├── photo-bar.tsx                Photo mode's shutter: Presets, Take photo, Save to album, Album and Done, the one HUD left on screen (#626, #912)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
-        ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722)
+        ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
+        ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief
+        ├── daily-result-card.tsx        The daily brief's result (#1027): stars, score, money left, top reason, a thumbnail, the score to beat, Share result
+        ├── daily-score-to-beat.tsx      The tour's score to beat when its link carried a daily result (#1027): under the name, or one line in the phone bar
+        ├── daily-stars.tsx              Three stars, the earned ones lit, read out as "2 of 3 stars" (#1027)
         ├── status-toast.tsx             Status chips for notify() — export / share outcomes
         ├── confirm-dialog.tsx           The askConfirm() modal: focus trap, Enter confirms, Escape cancels (#649)
         ├── room-transfer-row.tsx        The zone chip's room row: Select room, then move by arrows, mirror, copy and paste it with its walls (#925)

@@ -1,0 +1,41 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { careerDaily as en } from '../en/career-daily';
+
+const n = (p: MessageParams): number => Number(p.count);
+
+export const careerDaily: Translation<typeof en> = {
+  title: '每日委托',
+  intro: '每天一位客户，所有人都一样。为他们建好房子，再和朋友比比分数。',
+  residents: (p: MessageParams) => plural(n(p), { other: '{count} 位住户' }, 'zh'),
+  lot: '地块 {size}',
+  floors: (p: MessageParams) => plural(n(p), { other: '{count} 层' }, 'zh'),
+  budget: '预算 {amount}',
+  fee: '设计费 {amount}',
+  wishes: (p: MessageParams) => plural(n(p), { other: '{count} 个愿望' }, 'zh'),
+  streak: (p: MessageParams) => plural(n(p), { other: '连续 {count} 天' }, 'zh'),
+  noStreak: '还没有连续记录：完成今天的委托即可开始。',
+  start: '开始今天的委托',
+  playAgain: '再玩一次',
+  doneToday: '今天已完成：{score} 分。明天会有新客户。',
+  notReady: '今天的委托还没准备好。',
+  close: '关闭每日委托',
+  resultTitle: '每日委托结果',
+  stars: (p: MessageParams) => plural(n(p), { other: '{count}/3 星' }, 'zh'),
+  score: '分数',
+  leftover: '剩余资金',
+  topReason: '主要原因',
+  thumbnailAlt: '你建造的房子',
+  beatIt: '你超过了目标分数：{score}。',
+  missedIt: '差一点：目标分数是 {score}。',
+  share: '分享结果',
+  continue: '继续',
+  shareText: '每日委托 {date}：{stars}/3 星，{score} 分，剩余 {leftover}。你能超过吗？',
+  sent: '结果已发送。',
+  copied: '结果链接已复制。',
+  tooLarge: '这座房子太大，无法生成链接，因此无法分享结果。',
+  toBeat: '目标分数',
+  toBeatLine: '{score} 分 · 剩余 {leftover}',
+  toBeatBar: '目标：{score} 分 · 剩余 {leftover}',
+  toBeatToday: '今天的每日委托：你能超过吗？',
+  toBeatOther: '{date} 的每日委托',
+};

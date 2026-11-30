@@ -5,6 +5,7 @@ import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
 import { careerClients } from './career-clients';
+import { careerDaily } from './career-daily';
 import { careerMode } from './career-mode';
 import { careerMoveIn } from './career-move-in';
 import { careerOffers } from './career-offers';
@@ -40,6 +41,7 @@ const TR: LanguageCatalogue = {
   aItem,
   aTools,
   careerClients,
+  careerDaily,
   careerMode,
   careerMoveIn,
   careerOffers,
