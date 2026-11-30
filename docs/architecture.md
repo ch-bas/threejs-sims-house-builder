@@ -123,7 +123,9 @@ components/
     │   ├── storage-meter.ts             Characters per localStorage tenant (open house, library, restore points, recovery copies, sets, settings, other sites) for the Manage meter (#615)
     │   ├── backup.ts                    One-file backup of everything stored in this browser; versioned bundle, an add-only restore through the schema (#620); kept versions in a part of their own (#935)
     │   ├── backup-reminder.ts           Keeping the houses (#928): the browser's persist answer, the last backup, edit days, reminder time and switch (one small record); the backup-reminder rule over dates and its text
-    │   ├── backup-file.ts               Restoring a backup file: the question, the add-only restore and the notice, for the Restore button and a dropped file (#934)
+    │   ├── backup-file.ts               Restoring a backup file: the question, the add-only restore and the notice, for the Restore button and a dropped file (#934); the Replace restore's question, safety copy, commit and put-back (#707)
+    │   ├── backup-replace.ts            Replace restore as a plan, then a commit (#707): every write and delete up front (unlisted library keys included) with exact counts, a recovery record of what it changes, a synchronous commit with plain writes that puts every key back on the first refusal; put-back plans
+    │   ├── replace-recovery.ts          Where a Replace restore keeps its safety copy (#707): IndexedDB (strict durability, read back before the commit may start), never localStorage; ordered by insertion, never the clock; offered only once marked committed, uncommitted ones cleared, newest 3 kept; a memory vault for tests
     │   ├── themes.ts                    Theme definitions + applyTheme
     │   ├── modes.ts                     Which Build Tools each game mode shows (DESIGN / FURNISH)
     │   ├── hud-layout.ts                Phone-dock and sheet media queries, catalog page size, scroll cue, touch welcome tips
@@ -144,12 +146,12 @@ components/
     │   ├── ambience-engine.ts           The ambience's Web Audio graph on the shared context: rain loop, footsteps, calls, door creak and knock; loaded on demand (#911)
     │   ├── haptics.ts                   Touch buzz beside the cues (place, wall snap, refused): coarse pointer, reduced motion, per-device switch
     │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; referrer origin only; no code, off-host, webdriver, DNT/GPC, offline or the per-device switch (held for the page even when storage can't keep it; a tour's choice stored when the tour ends) send nothing; a credential-free keepalive fetch, never sendBeacon (it sends cookies)
-    │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718)
+    │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718), what goes when a wall does (#740)
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
     │   ├── plan-image-ref.ts            The light half of the plan image store (#936): ref checks, the images this tab confirmed stored, a save's compact form; loads the store on first use
-    │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back, files inline it; without IndexedDB it stays inline
+    │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; nothing is ever deleted (an older tab's undo can name an image again)
     │   ├── opening-snap.ts              Door/window snap + shared wall-mount settle rule
     │   ├── walk-collision.ts            Walkthrough circle-vs-OBB slide against furniture, partitions, the shell (door gaps, porch) and the street; advanceWalker over walk-world; sightBlocked / buildSightWalls for line of sight
     │   ├── npc-bodies.ts                The player and the walkers as each other's obstacles: walker bodies for the player's resolve, the player's spot and seat for the walkers (#585)
@@ -172,6 +174,7 @@ components/
     │   ├── room-transfer.ts             A room moved, mirrored, copied or pasted with its walls, items and zones as one plan, refused on any overlap (#925)
     │   ├── room-shapes.ts               Predefined room shape presets
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
+    │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── shortcut-overlay.ts          Whether the `?` shortcut overlay is open: toggled by `?` and the Help menu; the ghost and wall-length keys give way to it (#932)
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
@@ -180,14 +183,15 @@ components/
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
-    │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916)
+    │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
+    │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
     │   ├── opening-walls.ts             The wall an opening is in (#1034): its outdoor side, barn and pocket door track refusals, barn and shutter placement
     │   ├── stairs.ts                    Tread layout (straight / winder), headroom stairwells, plan symbol
     │   ├── stairwell-rail.ts            The guard rail round a stairwell on the floor above: runs along the hole, open at the arrival and along walls; scene, walker, plan and exports (#923)
-    │   ├── zones.ts                     Room zones: rect and polygon validation, clamping, re-fit to detected rooms (#719), per-zone stats (porch left out, #582)
+    │   ├── zones.ts                     Room zones: rect and polygon validation, clamping, re-fit to detected rooms (#719), per-zone stats (the storey's keep-out left out: porch, stairwells, #582, #774)
     │   ├── view-options.ts              View-menu switches and the view each one needs (#341); view invariants (zone drawing is 2D only, #439; wall or zone drawing parks the distance tool, #921)
     │   ├── plan-view-fit.ts             What the on-screen plan and minimap fit (room + outdoor items, far ones as edge markers) and where beside the desktop HUD (#381)
     │   ├── editor-notices.ts            notify() status messages, with an optional action button such as Undo (#651), notifyRefused(), zone-name requests (#374)
@@ -281,7 +285,7 @@ components/
     │   ├── measurement.ts               Distance-tool spheres + line (3D; the plan draws its own, canvas-2d/plan-measure.ts)
     │   ├── item-labels.ts               Floating sprite labels above items
     │   ├── need-bubbles.ts              Walkers' thought bubbles: one canvas atlas (a cell per need, views marked shared) and a sprite per walker, toggled in the step (#906)
-    │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts); walkthrough attic ceiling (#487)
+    │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts), over an L as two wings (lib/l-roof.ts, #785); walkthrough attic ceiling (#487)
     │   ├── ceiling.ts                   Walkthrough ceiling + stairwell shafts up and down (#359)
     │   ├── dormers.ts                   Dormer boxes, joinery, Juliet rails; attic wells (#487)
     │   ├── neighbours.ts                The street's houses from their specs (merged + instanced)

@@ -19,8 +19,9 @@ import { notify, notifyRefused } from '../lib/editor-notices';
 import { readImageAsDataUrl } from '../lib/file-io';
 import { placeSetInFreeSpace, setForStorey } from '../lib/furniture-sets';
 import { sameLayoutContent } from '../lib/persistence';
-import { snapshotBeforeReplace } from '../lib/restore-point';
+import { snapshotBeforeReplace, subscribeHouseReplaced } from '../lib/restore-point';
 import { safeGetItem, safeSetItem } from '../lib/safe-storage';
+import { planUploadLanding } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline } from '../lib/street';
 import { applyTheme } from '../lib/themes';
@@ -261,11 +262,28 @@ const DrawerBody = memo(function DrawerBody({
   });
 
   const handleFloorPlanUpload = async (file: File) => {
+    // The house and storey it was picked for (#936). A whole-house load
+    // while the file is read drops it, rather than landing it on a storey
+    // of the same id in another house.
+    const picked = layoutStore.getState();
+    const floorId = picked.layout.floors[picked.activeFloorIndex]?.id;
+    if (floorId === undefined) return;
+    let replaced = false;
+    const unsubscribe = subscribeHouseReplaced(() => {
+      replaced = true;
+    });
     try {
       const dataUrl = await readImageAsDataUrl(file);
-      actions.setFloorPlan(dataUrl);
+      const landing = planUploadLanding({ houseId: picked.layout.id, floorId }, layoutStore.getState().layout, replaced);
+      if (landing === null) {
+        notifyRefused(t('panelsBView.uploadHouseChanged'), playCue);
+        return;
+      }
+      actions.setFloorPlan(dataUrl, landing);
     } catch (uploadError) {
       notify(uploadError instanceof Error ? uploadError.message : t('panelsBView.uploadFailed'), 'error');
+    } finally {
+      unsubscribe();
     }
   };
 

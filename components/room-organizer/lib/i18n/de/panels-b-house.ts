@@ -171,6 +171,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Gespeicherte Layouts und das geöffnete Haus bleiben erhalten.',
   restorePointsDeleted: 'Wiederherstellungspunkte gelöscht.',
   cantDeleteNamed: '„{name}“ ließ sich nicht löschen.',
+  cantPutBackNamed: '„{name}“ ließ sich nicht zurücklegen: Der Browserspeicher ist voll.',
   cantReadFile: 'Diese Datei ließ sich nicht lesen.',
   backup: 'Sicherung',
   mayClearHint:
@@ -185,6 +186,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Alles sichern',
   restoreFileHint: 'Aus einer Sicherungsdatei hinzufügen, was diesem Browser fehlt',
   restoreFile: '⬆ Wiederherstellen…',
+  replaceFileHint: 'Gespeicherte Layouts, empfangene Häuser, Sets und Einstellungen an eine Sicherungsdatei angleichen',
+  replaceFile: '⬆ Ersetzen…',
+  undoReplace: '↩ Ersetzen rückgängig ({age})',
+  undoPutBack: '↩ Zurücklegen rückgängig ({age})',
+  undoReplaceHint: 'Aus der Sicherheitskopie zurücklegen, was vorher hier war',
   usageCount: 'Anonyme Nutzungszählung',
   usageCountHelp: 'Zählt Besuche und einige Aktionen, anonym: keine Cookies, keine Hausdaten.',
 

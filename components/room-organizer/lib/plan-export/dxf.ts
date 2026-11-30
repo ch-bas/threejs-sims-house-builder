@@ -34,6 +34,7 @@
  *   on the same layers at the same 1:1 scale, each with its own title (#405).
  */
 
+import { floorKeepOut } from '../floor-keep-out';
 import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
@@ -41,7 +42,7 @@ import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { stairwellRailSegments } from '../stairwell-rail';
-import { entrancePlanOutline, planFloorIndex, type EntrancePlanOutline } from '../street';
+import { entrancePlanOutline, planFloorIndex } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
 import {
   buildingFrameBounds,
@@ -72,6 +73,7 @@ import {
   type PlanBounds,
   type PlanPoint,
 } from './plan-geometry';
+import type { KeepOutRect } from '../geometry';
 import type { FloorLayout, RoomLayout } from '../types';
 
 export const DXF_LAYERS = [
@@ -560,7 +562,7 @@ function emitFloor(
   const cad = (x: number, z: number): CadPoint => [x + layout.width / 2 + offsetX, layout.height / 2 - z];
   const content = planContentBounds(layout, floor);
 
-  emitZones(doc, floor, entrancePlanOutline(layout, planFloorIndex(layout.floors, floor)), cad);
+  emitZones(doc, floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)), cad);
   emitGrounds(doc, layout, floor, cad);
 
   // Room outline: one closed polyline around the footprint. Hidden walls stay
@@ -641,14 +643,14 @@ function emitFloor(
 }
 
 /** Room zones (#571): the outline, then name and area on two lines, like the SVG's `renderZones`. */
-function emitZones(doc: DxfDocument, floor: FloorLayout, recess: EntrancePlanOutline | null, cad: (x: number, z: number) => CadPoint): void {
+function emitZones(doc: DxfDocument, floor: FloorLayout, keepOut: readonly KeepOutRect[], cad: (x: number, z: number) => CadPoint): void {
   for (const zone of floor.zones ?? []) {
     for (const ring of zoneRings(zone)) doc.polyline('ZONES', ring.map((point) => cad(point.x, point.z)), true);
     const spot = zoneLabelSpot(zone);
     const top = spot.z;
     const centre = spot.x + spot.w / 2;
     doc.text('ZONES', cad(centre, top + ZONE_NAME_DROP_M), LABEL_TEXT_HEIGHT, zone.name, 'centre');
-    doc.text('ZONES', cad(centre, top + ZONE_AREA_DROP_M), DIMENSION_TEXT_HEIGHT, `${zoneArea(zone, recess).toFixed(1)} m²`, 'centre');
+    doc.text('ZONES', cad(centre, top + ZONE_AREA_DROP_M), DIMENSION_TEXT_HEIGHT, `${zoneArea(zone, keepOut).toFixed(1)} m²`, 'centre');
   }
 }
 

@@ -46,6 +46,38 @@ export const storage: Translation<typeof en> = {
   restoreInvalid: (p) => `Dosyanın ${n(p)} bölümü okunamadı ve dışarıda bırakıldı.`,
   restoreDropped: (p) => `Yer açmak için ${n(p)} eski geri yükleme noktası silindi; burada başka hiçbir şey değiştirilmedi ya da silinmedi.`,
   restoreNothingReplaced: 'Burada hiçbir şey değiştirilmedi ya da silinmedi.',
+  // lib/backup-file.ts: Değiştirme ve geri alma (#707)
+  planLibraryAdded: (p) => `${n(p)} kayıtlı düzen eklendi`,
+  planLibraryReplaced: (p) => `${n(p)} kayıtlı düzenin üzerine yazıldı`,
+  planLibraryDeleted: (p) => `${n(p)} kayıtlı düzen silindi`,
+  planLibraryUnlisted: (p) => `listelenemeyen ${n(p)} kayıtlı düzen silindi`,
+  planReceived: 'alınan evler: {before} → {after}',
+  planCustomSets: 'özel setler: {before} → {after}',
+  planSettings: (p) => `${n(p)} ayar değişti`,
+  planOnlyIndex: 'kayıtlı düzenler listesi yeniden yazıldı',
+  replaceTitle: '“{file}” ile değiştirilsin mi?',
+  replaceBody:
+    'Bu tarayıcıdaki kayıtlı düzenler, alınan evler, özel setler ve ayarlar yedekle aynı olacak: {changes}. Açık ev olduğu gibi kalır; geri yükleme noktaları, saklanan sürümler ve kurtarılan kopyalar korunur. Önce değiştirilen veya silinen her şeyin bir güvenlik kopyası alınır; Depolama ve yedek bölümündeki Değiştirmeyi geri al bunu geri getirir.',
+  replaceConfirm: 'Değiştir',
+  replaceNothing: 'Bu tarayıcı zaten “{file}” ile aynı: değiştirilecek bir şey yok.',
+  replaceDone: 'Değiştirildi: {changes}. Depolama ve yedek bölümündeki Değiştirmeyi geri al, önceki hâli geri getirir.',
+  replaceDoneNoUndo: 'Değiştirildi: {changes}.',
+  replaceChanged: 'Hiçbir şey değiştirilmedi: soru sorulduktan sonra bu tarayıcının depolaması değişti. Yeniden deneyin.',
+  replaceNoVault: 'Hiçbir şey değiştirilmedi: bu tarayıcı önce bir güvenlik kopyası saklayamadı. Bunun yerine eksikleri eklemek için Geri yükle’yi kullanın.',
+  replaceQuota:
+    'Hiçbir şey değiştirilmedi: yedek tarayıcı depolamasına sığmıyor ve Değiştir, yer açmak için asla geri yükleme noktalarını silmez. Depolama ve yedek bölümünden bazılarını silin ya da eksikleri eklemek için Geri yükle’yi kullanın.',
+  replaceAutosaveRoom: 'Hiçbir şey değiştirilmedi: otomatik kayda yer kalmazdı ve düzenlediğiniz ev artık kaydedilmezdi.',
+  replaceBlocked: 'Hiçbir şey değiştirilmedi: bu tarayıcı site depolamasını engelliyor.',
+  replaceUnknown: 'Hiçbir şey değiştirilmedi: tarayıcı depolaması bir yazmayı reddetti.',
+  replaceNotRestored:
+    'Tarayıcı depolaması işlemin ortasında bir yazmayı reddetti ve her şey hemen geri konamadı. Depolama ve yedek bölümündeki Değiştirmeyi geri al, önceki hâli geri getirir.',
+  putBackTitle: '{age} yapılan değiştirme geri alınsın mı?',
+  putBackAgainTitle: '{age} yapılan geri alma geri alınsın mı?',
+  putBackBody: 'Bu tarayıcı önceki hâline döner: {changes}. Önce şu anki hâlin bir güvenlik kopyası alınır.',
+  putBackConfirm: 'Geri koy',
+  putBackNothing: 'Bu tarayıcı güvenlik kopyasındakilerin aynısını zaten içeriyor: geri konacak bir şey yok.',
+  putBackDone: 'Geri konuldu: {changes}.',
+  putBackUnreadable: 'Güvenlik kopyası okunamıyor, bu yüzden hiçbir şey geri konmadı.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Evleriniz yalnızca bu tarayıcıda. Tarayıcı verilerini silerse bir yedek dosyası kopyasını saklar.',

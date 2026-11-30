@@ -14,6 +14,7 @@
  */
 
 import { t } from './i18n';
+import type { FloorPlanFields } from './types';
 
 /** The fields a house (or a stored blob of one) carries the plan in. */
 export interface PlanImageFields {
@@ -38,6 +39,63 @@ export function hasPlanImage(layout: PlanImageFields): boolean {
   return !!layout.floorPlanImage || isPlanImageRef(layout.floorPlanImageRef);
 }
 
+// ── every storey's image (#936) ────────────────────────────────────────
+//
+// The ground floor's plan sits on the house, every other storey's on its
+// floor (lib/storey-plans.ts). The helpers below see all of them; the ones
+// above see one set of fields, the house's own included (its floors aside).
+
+/** A house, or a stored blob of one: plan fields of its own and on each floor. */
+export interface PlanImageHouse extends FloorPlanFields {
+  floors?: readonly FloorPlanFields[];
+}
+
+/** One set of plan fields mapped to another of the same shape (the same object when unchanged). */
+export type PlanFieldsMapper = <F extends FloorPlanFields>(fields: F) => F;
+
+/**
+ * `layout` with `map` applied to the house's own plan fields and to every
+ * floor's: copy on write, the same object when nothing changed. Floors that
+ * aren't objects are left as they are (a stored blob can hold anything).
+ */
+export function mapPlanHolders<T extends PlanImageHouse>(layout: T, map: PlanFieldsMapper): T {
+  const own = map(layout);
+  const floors: readonly unknown[] | undefined = Array.isArray(layout.floors) ? layout.floors : undefined;
+  if (!floors) return own;
+  let changed = false;
+  const next = floors.map((floor) => {
+    if (typeof floor !== 'object' || floor === null) return floor;
+    const mapped = map(floor as FloorPlanFields);
+    if (mapped !== floor) changed = true;
+    return mapped;
+  });
+  // Same shape as `own`: only plan fields changed on floors that were objects.
+  return changed ? ({ ...own, floors: next } as T) : own;
+}
+
+/** Every set of plan fields `layout` holds: the house's, then each floor's. */
+export function planHolders(layout: PlanImageHouse): FloorPlanFields[] {
+  const floors = Array.isArray(layout.floors) ? (layout.floors as readonly unknown[]) : [];
+  return [layout, ...floors.filter((floor): floor is FloorPlanFields => typeof floor === 'object' && floor !== null)];
+}
+
+/** Whether any storey of `layout` names a stored image it doesn't hold yet. */
+export function anyPlanImagePending(layout: PlanImageHouse): boolean {
+  return planHolders(layout).some(planImagePending);
+}
+
+/** The first ref `layout` names without holding its image, for the notice; undefined when none. */
+export function pendingPlanImageRef(layout: PlanImageHouse): string | undefined {
+  return planHolders(layout).find(planImagePending)?.floorPlanImageRef;
+}
+
+/** Every image `layout` holds, on any storey, each once. */
+export function heldPlanImages(layout: PlanImageHouse): string[] {
+  const images = new Set<string>();
+  for (const fields of planHolders(layout)) if (fields.floorPlanImage) images.add(fields.floorPlanImage);
+  return [...images];
+}
+
 /** Images this tab has confirmed stored, by image text: what a save may name by ref. */
 const confirmed = new Map<string, string>();
 /** The other way: confirmed images by ref. */
@@ -45,8 +103,8 @@ const byRef = new Map<string, string>();
 /** Few images per session; each is a reference to a string the house holds anyway. */
 const REMEMBERED = 8;
 const listeners = new Set<(ref: string) => void>();
-/** The image of the house on screen: never forgotten, or its save would go inline again. */
-let pinned: string | null = null;
+/** The images of the house on screen (one per traced storey): never forgotten, or its save would go inline again. */
+let pinned: ReadonlySet<string> = new Set();
 /** Whether the browser has made this site's storage persistent. */
 let persisted = false;
 
@@ -61,16 +119,21 @@ export function rememberPlanImage(image: string, ref: string, tell = false): voi
   byRef.set(ref, image);
   for (const [oldImage, oldRef] of [...confirmed]) {
     if (confirmed.size <= REMEMBERED) break;
-    if (oldImage === pinned) continue;
+    if (pinned.has(oldImage)) continue;
     confirmed.delete(oldImage);
     byRef.delete(oldRef);
   }
   if (tell) announce(ref);
 }
 
-/** The house on screen holds `image` (or none). */
+/** The house on screen holds `images` (every storey's; none, empty). */
+export function pinPlanImages(images: readonly string[]): void {
+  pinned = new Set(images);
+}
+
+/** The house on screen holds `image` (or none): `pinPlanImages` for one storey. */
 export function pinPlanImage(image: string | null): void {
-  pinned = image;
+  pinPlanImages(image ? [image] : []);
 }
 
 /** Whether a save may drop a stored image's inline copy without being forced. */
@@ -127,12 +190,16 @@ export function subscribePlanImageStored(listener: (ref: string) => void): () =>
 }
 
 /**
- * The house as a save writes it: a confirmed image as its ref, while storage
- * is persistent or when `force`d (inline would not fit). Otherwise the image
- * stays inline (any stale ref beside it goes); a house that only names its
- * image keeps the name.
+ * The house as a save writes it: each storey's confirmed image as its ref,
+ * while storage is persistent or when `force`d (inline would not fit).
+ * Otherwise an image stays inline (any stale ref beside it goes); a storey
+ * that only names its image keeps the name.
  */
-export function compactPlanImage<T extends PlanImageFields>(layout: T, force = false): T {
+export function compactPlanImage<T extends PlanImageHouse>(layout: T, force = false): T {
+  return mapPlanHolders(layout, (fields) => compactFields(fields, force));
+}
+
+function compactFields<T extends PlanImageFields>(layout: T, force: boolean): T {
   const image = layout.floorPlanImage;
   if (!image) return layout;
   const ref = persisted || force ? confirmed.get(image) : undefined;
@@ -151,7 +218,7 @@ export function compactPlanImage<T extends PlanImageFields>(layout: T, force = f
  * One form for comparing two houses: an image inline on one side and named
  * by ref on the other is the same house.
  */
-export function comparablePlanImage<T extends PlanImageFields>(layout: T): T {
+export function comparablePlanImage<T extends PlanImageHouse>(layout: T): T {
   return compactPlanImage(layout, true);
 }
 
@@ -161,7 +228,7 @@ export function forgetPlanImagesForTests(): void {
   byRef.clear();
   listeners.clear();
   problems.clear();
-  pinned = null;
+  pinned = new Set();
   persisted = false;
 }
 
@@ -190,18 +257,21 @@ export function within<T>(promise: Promise<T>, ms: number, fallback: () => T): P
 const store = (): Promise<typeof import('./plan-image-store')> => import('./plan-image-store');
 
 /**
- * The house with its image in hand (`plan-image-store`'s `resolvePlanImage`):
- * the same object, at once, when it names no image to fetch.
+ * The house with every storey's image in hand (`plan-image-store`'s
+ * `resolvePlanImage`): the same object, at once, when it names no image to
+ * fetch.
  */
-export function resolvePlanImage<T extends PlanImageFields>(layout: T, waitMs: number = PLAN_IMAGE_WAIT_MS): Promise<T> {
-  if (!planImagePending(layout)) return Promise.resolve(layout);
-  const ref = layout.floorPlanImageRef ?? '';
+export function resolvePlanImage<T extends PlanImageHouse>(layout: T, waitMs: number = PLAN_IMAGE_WAIT_MS): Promise<T> {
+  if (!anyPlanImagePending(layout)) return Promise.resolve(layout);
+  const refs = planHolders(layout)
+    .filter(planImagePending)
+    .map((fields) => fields.floorPlanImageRef ?? '');
   // One bound for the whole wait, the store's chunk included.
   return within(
     store().then((loaded) => loaded.resolvePlanImage(layout, waitMs)),
     waitMs,
     () => {
-      if (!knownPlanImage(ref)) notePlanImageProblem(ref, 'unavailable');
+      for (const ref of refs) if (!knownPlanImage(ref)) notePlanImageProblem(ref, 'unavailable');
       return layout;
     }
   );

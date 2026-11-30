@@ -53,6 +53,7 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: '关闭面板',
   sidePanels: '侧边面板',
   uploadFailed: '图片上传失败。',
+  uploadHouseChanged: '未添加平面图：读取图片时房屋或楼层已更改。',
   setAllGarden: '“{set}”全是花园物品，花园物品只能放在底层。',
   setNoFreeSpot: '没有空位放置“{set}”——请先腾出一些空间。',
   dismiss: '关闭',

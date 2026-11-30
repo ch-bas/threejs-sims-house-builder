@@ -1,10 +1,11 @@
 import { t } from './i18n';
-import { compactPlanImage } from './plan-image-ref';
+import { compactPlanImage, heldPlanImages } from './plan-image-ref';
 import { safeGetItem, safeRemoveItem } from './safe-storage';
 import { BUILD_VERSION } from './saved-by';
 import { localStorageOrNull } from './saved-house';
 import { MAX_NAME_LENGTH, capText, parseStoredLayout } from './schema';
 import { classifyStorageError, type StorageErrorKind } from './storage-errors';
+import { withoutPlanImages } from './storey-plans';
 import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_META_KEY,
@@ -17,7 +18,8 @@ import type { RoomLayout, SavedLayoutEntry } from './types';
 
 /** Prefix of every library key: the index, one blob per saved house, and the room probe. */
 export const LIBRARY_KEY_PREFIX = 'standalone-room-organizer-library:';
-const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
+/** The library's index: one entry per listed house. */
+export const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
 
 interface LibraryIndex {
   entries: SavedLayoutEntry[];
@@ -336,7 +338,7 @@ export function librarySaveFailureMessage(reason: LibrarySaveFailure, layout?: R
     t('storage.libraryRemedy', {
       kept: listKeptVersions().length > 0 ? 1 : 0,
       layouts: readIndex().entries.length > 0 ? 1 : 0,
-      image: layout?.floorPlanImage ? 1 : 0,
+      image: layout && heldPlanImages(layout).length > 0 ? 1 : 0,
     });
   switch (reason) {
     case 'autosave-room':
@@ -381,10 +383,8 @@ const INDEX_SLACK_CHARS = 64;
  * minimum. The image is rewritten at the same size, so it needs no room.
  */
 function autosaveHeadroom(layout: RoomLayout): number {
-  const withoutImage: Partial<RoomLayout> = { ...layout };
-  delete withoutImage.floorPlanImage;
-  delete withoutImage.floorPlanImageRef;
-  return Math.max(AUTOSAVE_HEADROOM_MIN_CHARS, JSON.stringify(withoutImage).length);
+  // Every storey's (#936).
+  return Math.max(AUTOSAVE_HEADROOM_MIN_CHARS, JSON.stringify(withoutPlanImages(layout)).length);
 }
 
 /** Characters the restore points hold: room any save may take back from them (#295). */
@@ -648,5 +648,32 @@ function removeNamedLayout(id: string): boolean {
     return false;
   }
   safeRemoveItem(layoutKey(id));
+  return true;
+}
+
+/**
+ * Remove the stored house in `slot` when no listed entry names it (#707): a
+ * blob left behind, or one only an unreadable index entry names. Storage &
+ * backup offers it; `deleteNamedLayout` refuses such a slot. Resolves to
+ * the value removed, for an undo, or null when the slot is listed or empty.
+ */
+export function deleteUnlistedLayout(slot: string): string | null {
+  if (typeof window === 'undefined' || slot === '' || libraryHouseSlot(layoutKey(slot)) !== slot) return null;
+  if (readIndex().entries.some((entry) => entry.id === slot)) return null;
+  const value = safeGetItem(layoutKey(slot));
+  if (value === null || !safeRemoveItem(layoutKey(slot))) return null;
+  notifyLibraryChanged();
+  return value;
+}
+
+/** Put back what `deleteUnlistedLayout` removed, unless the slot holds something since. Plain write: nothing is evicted. */
+export function putBackUnlistedLayout(slot: string, value: string): boolean {
+  if (typeof window === 'undefined' || safeGetItem(layoutKey(slot)) !== null) return false;
+  try {
+    window.localStorage.setItem(layoutKey(slot), value);
+  } catch {
+    return false;
+  }
+  notifyLibraryChanged();
   return true;
 }

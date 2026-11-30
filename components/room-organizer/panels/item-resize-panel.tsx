@@ -13,7 +13,7 @@ import { useT } from '../hooks/use-t';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMetres, lengthInputValue, lengthRefusal, lengthSliderStep, lengthUnitSymbol, parseLength } from '../lib/format';
 import { itemLabel } from '../lib/i18n/names';
-import { isWallMounted } from '../lib/opening-snap';
+import { isOpening, isWallMounted, openingTurn } from '../lib/opening-snap';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
@@ -75,6 +75,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
   const { actions, recentColors, pushColor } = useRoomEditor();
   const { selectedItem } = useSelection();
   const t = useT();
+  const refuseTurn = useRefusal();
   if (!selectedItem) return <></>;
   const item = selectedItem;
   // Stored rotations can be negative (the studio sofa is -π/2); the input is
@@ -108,7 +109,20 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           value={rotationDeg}
           disabled={locked}
           title={lockedTitle}
-          onChange={(deg) => actions.setRotation(item.id, (deg * Math.PI) / 180)}
+          // A door or window only turns round on its wall (#740): other angles
+          // aren't sent, and one left in the field is refused with a reason
+          // when it is committed, never snapped back silently.
+          {...(isOpening(item.type)
+            ? {
+                accepts: (deg: number) => openingTurn(item.rotation ?? 0, (deg * Math.PI) / 180) !== null,
+                onRefused: () => refuseTurn(t('refusals.openingOnWallAxis', { item: itemLabel(item) })),
+              }
+            : {})}
+          onChange={(deg) => {
+            const rotation = (deg * Math.PI) / 180;
+            // Whole degrees can't hit a diagonal wall's axis exactly: the nearest end of it counts.
+            actions.setRotation(item.id, isOpening(item.type) ? (openingTurn(item.rotation ?? 0, rotation) ?? rotation) : rotation);
+          }}
         />
 
         <PositionInputs
@@ -354,6 +368,9 @@ interface RotationInputProps {
   disabled?: boolean;
   title?: string | undefined;
   onChange(value: number): void;
+  /** Whether an angle may be sent; one that may not is held back, and refused when committed. */
+  accepts?: (value: number) => boolean;
+  onRefused?: () => void;
 }
 
 /**
@@ -364,7 +381,7 @@ function showsSent(value: number, sent: number): boolean {
   return Math.abs(((sent - value + 540) % 360) - 180) <= 0.51;
 }
 
-function RotationInput({ value, disabled, title, onChange }: RotationInputProps): JSX.Element {
+function RotationInput({ value, disabled, title, onChange, accepts, onRefused }: RotationInputProps): JSX.Element {
   const id = useId();
   // The raw text while typing, as in PositionInputs (#122): writing the
   // normalised value back on each keystroke turned "-90" into 270 by way of
@@ -372,6 +389,14 @@ function RotationInput({ value, disabled, title, onChange }: RotationInputProps)
   // that comes from elsewhere replaces the draft instead of hiding behind it.
   const [draft, setDraft] = useState<{ text: string; sent: number } | null>(null);
   const t = useT();
+  /** Leaving the field: an angle it held back is refused, once. */
+  const commit = (): void => {
+    if (draft && accepts && onRefused) {
+      const parsed = parseFloat(draft.text);
+      if (Number.isFinite(parsed) && !accepts(((parsed % 360) + 360) % 360)) onRefused();
+    }
+    setDraft(null);
+  };
   return (
     <div title={title} className={disabled ? 'opacity-50' : undefined}>
       <Label htmlFor={id} className="text-xs">
@@ -389,12 +414,13 @@ function RotationInput({ value, disabled, title, onChange }: RotationInputProps)
           const parsed = parseFloat(event.target.value);
           const finite = Number.isFinite(parsed);
           const degrees = ((parsed % 360) + 360) % 360;
-          setDraft({ text: event.target.value, sent: finite ? degrees : value });
-          if (finite) onChange(degrees);
+          const allowed = finite && (accepts?.(degrees) ?? true);
+          setDraft({ text: event.target.value, sent: allowed ? degrees : value });
+          if (allowed) onChange(degrees);
         }}
-        onBlur={() => setDraft(null)}
+        onBlur={() => commit()}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !isComposingKey(event)) setDraft(null);
+          if (event.key === 'Enter' && !isComposingKey(event) && !event.repeat) commit();
         }}
       />
     </div>

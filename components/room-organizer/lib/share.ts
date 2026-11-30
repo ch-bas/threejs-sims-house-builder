@@ -3,6 +3,7 @@ import { hasCollisions, itemInBounds, type CollisionContext } from './geometry';
 import { t } from './i18n';
 import { SHARE_HASH_PREFIX } from './saved-house';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
+import { anyStoreyPlan, withoutSharedPlans } from './storey-plans';
 import { storeyHeight } from './storeys';
 import type { FurnitureItem, RoomLayout } from './types';
 
@@ -72,7 +73,8 @@ export async function encodeShareUrl(
   layout: RoomLayout,
   origin: string
 ): Promise<EncodeShareUrlResult> {
-  const stripped = layout.floorPlanImage !== undefined || layout.floorPlanImageRef !== undefined;
+  // Any storey's image (#936).
+  const stripped = anyStoreyPlan(layout);
   // Every item rounded, with none given back its exact place: the shortest
   // JSON the real link can have.
   const estimate = await encodeShareable(roundLayoutBlindly(layout), origin);
@@ -83,13 +85,9 @@ export async function encodeShareUrl(
 }
 
 async function encodeShareable(layout: RoomLayout, origin: string): Promise<string> {
-  const shareable: RoomLayout = { ...layout };
-  delete shareable.floorPlanImage;
-  delete shareable.floorPlanImageRef; // #936: nor its ref
-  // Its calibration goes with it (#726).
-  delete shareable.floorPlanTransform;
-  // And its mode (#920): a kept copy's next upload starts as the drawing.
-  delete shareable.floorPlanMode;
+  // No storey's image, nor its ref (#936), its calibration (#726) or its
+  // mode (#920): a kept copy's next upload starts as the drawing.
+  const shareable = withoutSharedPlans(layout);
   const json = JSON.stringify(shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));
   return `${origin}${HASH_PREFIX}${V2_PREFIX}${bytesToBase64Url(compressed)}`;

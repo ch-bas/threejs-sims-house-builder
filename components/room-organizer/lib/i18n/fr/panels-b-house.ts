@@ -172,6 +172,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Les agencements enregistrés et la maison ouverte sont conservés.',
   restorePointsDeleted: 'Points de restauration supprimés.',
   cantDeleteNamed: 'Impossible de supprimer « {name} ».',
+  cantPutBackNamed: 'Impossible de remettre « {name} » : le stockage du navigateur est plein.',
   cantReadFile: 'Impossible de lire ce fichier.',
   backup: 'Sauvegarde',
   mayClearHint:
@@ -186,6 +187,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Tout sauvegarder',
   restoreFileHint: 'Ajouter depuis un fichier de sauvegarde ce qui manque à ce navigateur',
   restoreFile: '⬆ Restaurer…',
+  replaceFileHint: 'Aligner les agencements enregistrés, maisons reçues, ensembles et réglages de ce navigateur sur un fichier de sauvegarde',
+  replaceFile: '⬆ Remplacer…',
+  undoReplace: '↩ Annuler le remplacement ({age})',
+  undoPutBack: '↩ Annuler le retour ({age})',
+  undoReplaceHint: 'Remettre ce qui était là avant, depuis la copie de sécurité',
   usageCount: 'Comptage d’usage anonyme',
   usageCountHelp: 'Compte les visites et quelques actions, anonymement : aucun cookie, aucune donnée de maison.',
 

@@ -940,9 +940,16 @@ describe('the footprint cut-out (#727)', () => {
     expect(parsed).not.toHaveProperty('cutout');
   });
 
-  it('never loads a pitched roof over an L', () => {
-    const parsed = parseStoredLayout(makeLayout({ width: 10, height: 8, cutout, roof: { style: 'gable', color: '#123456' } }));
-    expect(parsed?.roof).toEqual({ style: 'flat', color: '#123456' });
+  it('loads a gable or hipped roof over an L as stored (#785)', () => {
+    for (const roof of [{ style: 'gable' as const, color: '#123456', ridge: 'x' as const, pitch: 1.2 }, { style: 'hipped' as const }]) {
+      const layout = makeLayout({ width: 10, height: 8, cutout, roof });
+      expect(parseStoredLayout(layout)).toEqual(layout);
+    }
+  });
+
+  it('loads an L under a flat roof exactly as stored, as it always has', () => {
+    const layout = makeLayout({ width: 10, height: 8, cutout, roof: { style: 'flat', color: '#123456' } });
+    expect(parseStoredLayout(layout)).toEqual(layout);
   });
 });
 

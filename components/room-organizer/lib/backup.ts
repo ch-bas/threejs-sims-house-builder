@@ -20,7 +20,7 @@ import {
   readRecoveryCopies,
   sameLayoutContent,
 } from './persistence';
-import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, storePlanImage } from './plan-image-ref';
+import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, heldPlanImages, isPlanImageRef, storePlanImage, within } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { parseStoredLayout } from './schema';
 import {
@@ -103,6 +103,13 @@ export interface BackupBundle {
   received: BackupReceivedEntry[];
   customSets: unknown[];
   settings: Record<string, string>;
+  /**
+   * The images restore points and kept versions name by ref (#936), by ref,
+   * each once: their entries carry refs only (the quota), so the file carries
+   * the images beside them. Files without it read as none; an older editor
+   * ignores it.
+   */
+  planImages?: Record<string, string>;
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets';
@@ -121,6 +128,8 @@ export interface ParsedBackup {
   received: { name: string; receivedAt: number; layout: RoomLayout }[];
   customSets: CustomFurnitureSet[];
   settings: Record<string, string>;
+  /** Images restore points and kept versions name (#936), by ref; stored before they are restored. */
+  planImages: Record<string, string>;
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -193,14 +202,39 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
  */
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   if (!backupNamesPlanImages(bundle)) return bundle;
-  const { inlinePlanImageRefs, inlineRawPlanImages } = await import('./plan-image-store');
-  const [main, library, received, recoveryCopies] = await Promise.all([
+  const { inlinePlanImageRefs, inlineRawPlanImages, loadPlanImage } = await import('./plan-image-store');
+  const [main, library, received, recoveryCopies, planImages] = await Promise.all([
     inlinePlanImageRefs(bundle.main),
     inlinePlanImageRefs(bundle.library) as Promise<BackupLibraryEntry[]>,
     inlinePlanImageRefs(bundle.received) as Promise<BackupReceivedEntry[]>,
     Promise.all(bundle.recoveryCopies.map(async (copy) => ({ ...copy, raw: await inlineRawPlanImages(copy.raw) }))),
+    // Restore points and kept versions keep naming theirs by ref; the file
+    // carries each image once beside them.
+    (async () => {
+      const images: Record<string, string> = { ...bundle.planImages };
+      for (const ref of snapshotPlanRefs(bundle)) {
+        if (images[ref] !== undefined) continue;
+        const image = await within(loadPlanImage(ref), PLAN_IMAGE_WAIT_MS, () => null);
+        // One a restore would refuse as too large stays out: the backup then counts as partial.
+        if (image !== null && image.length <= MAX_STORAGE_ENTRY_CHARS) images[ref] = image;
+      }
+      return images;
+    })(),
   ]);
-  return { ...bundle, main, library, received, recoveryCopies };
+  return { ...bundle, main, library, received, recoveryCopies, ...(Object.keys(planImages).length > 0 ? { planImages } : {}) };
+}
+
+/** Every image ref the restore points' and kept versions' headers name (#936): the ground floor's and each storey's. */
+export function snapshotPlanRefs(bundle: Pick<BackupBundle, 'restorePoints' | 'keptVersions'>): string[] {
+  const refs = new Set<string>();
+  for (const entry of [...bundle.restorePoints, ...bundle.keptVersions]) {
+    if (!isRecord(entry)) continue;
+    if (isPlanImageRef(entry.floorPlanRef)) refs.add(entry.floorPlanRef);
+    if (isRecord(entry.storeyPlans)) {
+      for (const note of Object.values(entry.storeyPlans)) if (isRecord(note) && isPlanImageRef(note.ref)) refs.add(note.ref);
+    }
+  }
+  return [...refs];
 }
 
 /** Said when a backup went out with a floor-plan image it couldn't read (#936), in the language shown. */
@@ -214,8 +248,11 @@ export const PLAN_IMAGES_NOT_IN_BACKUP =
 
 /** Whether a backup holds a floor-plan image only by ref (`inlineBackupPlanImages` then has work). */
 export function backupNamesPlanImages(bundle: BackupBundle): boolean {
+  // A restore point or kept version naming an image the file doesn't carry (#936).
+  // A restore leaves out an image past its cap: that one counts as missing too.
+  if (snapshotPlanRefs(bundle).some((ref) => (bundle.planImages?.[ref]?.length ?? Infinity) > MAX_STORAGE_ENTRY_CHARS)) return true;
   // No quotes: a recovered copy's raw text holds them escaped.
-  return JSON.stringify(bundle).includes('floorPlanImageRef');
+  return JSON.stringify({ ...bundle, planImages: undefined }).includes('floorPlanImageRef');
 }
 
 /**
@@ -226,8 +263,11 @@ export function backupNamesPlanImages(bundle: BackupBundle): boolean {
 export async function storeBackupPlanImages(backup: ParsedBackup): Promise<void> {
   const images = new Set<string>();
   for (const house of [backup.house, ...backup.library.map((entry) => entry.layout)]) {
-    if (house?.floorPlanImage) images.add(house.floorPlanImage);
+    // Every storey's (#936).
+    if (house) for (const image of heldPlanImages(house)) images.add(image);
   }
+  // And those its restore points and kept versions name (#936).
+  for (const image of Object.values(backup.planImages)) images.add(image);
   // Bounded: a store that never opens can't hold up the restore.
   await Promise.all([...images].map((image) => storePlanImage(image, PLAN_IMAGE_WAIT_MS)));
 }
@@ -358,6 +398,17 @@ export function parseBackup(text: string): BackupParseResult {
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
+  // Images by ref (#936): a ref and an image data URL each, or it is left out.
+  const planImages: Record<string, string> = {};
+  if (isRecord(json.planImages)) {
+    for (const [ref, image] of Object.entries(json.planImages)) {
+      if (isPlanImageRef(ref) && typeof image === 'string' && image.startsWith('data:image/') && image.length <= MAX_STORAGE_ENTRY_CHARS) planImages[ref] = image;
+      else invalid += 1;
+    }
+  } else if (json.planImages !== undefined && json.planImages !== null) {
+    invalid += 1;
+  }
+
   return {
     ok: true,
     bundle: {
@@ -370,6 +421,7 @@ export function parseBackup(text: string): BackupParseResult {
       received,
       customSets,
       settings,
+      planImages,
       invalid,
     },
   };

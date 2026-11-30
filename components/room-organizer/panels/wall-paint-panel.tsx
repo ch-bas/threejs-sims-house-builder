@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRoomEditor } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { removeWallsWithNotice } from '../hooks/use-item-commands';
 import { useScrollCue } from '../hooks/use-scroll-cue';
 import { useT } from '../hooks/use-t';
 import { outsideColor, outsidePattern } from '../lib/facade';
@@ -164,7 +165,7 @@ export interface WallPaintPanelProps {
  * floors) — roughly 48 wall colours and 24 floor colours one click away.
  */
 export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
-  const { activeFloor: floor, actions } = useRoomEditor();
+  const { activeFloor: floor, actions, history, playCue } = useRoomEditor();
   const t = useT();
   const fold = useDockFold(props.fold);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -362,7 +363,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               onClick={(event) => {
                 // A keyboard click (detail 0) keeps the panel, as Apply To does.
                 onHoldOpen?.(event.detail === 0);
-                actions.removeInteriorWall(selectedInteriorId);
+                removeWallsWithNotice(() => actions.removeInteriorWall(selectedInteriorId), history, 'one', playCue);
                 props.onSelectedWallChange(null);
               }}
             >

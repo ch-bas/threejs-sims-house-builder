@@ -365,3 +365,23 @@ describe('walk world — stairs under the roof (#654)', () => {
     expect(topTread()).toBeCloseTo(3);
   });
 });
+
+describe('walk world — under the roof over an L (#785)', () => {
+  // The cut takes the north-west corner, clear of the flight by the east wall.
+  const cutout = { corner: 'nw' as const, width: 3, depth: 3 };
+  const lHouse = (style: 'flat' | 'gable' | 'hipped', upper: FurnitureItem[] = []) =>
+    building([], upper, { cutout, roof: { style } });
+
+  it('stops a flight under a gable or hipped L at the attic plate, as on a rectangle', () => {
+    for (const style of ['gable', 'hipped'] as const) {
+      const world = buildWalkWorld(lHouse(style, [STAIRS]));
+      const [flight] = world.stairsByFloor[1]!;
+      expect(flight!.treads.find((tread) => tread.top)!.y - world.elevations[1]!).toBeCloseTo(3 - ROOF_STAIR_GAP);
+    }
+  });
+
+  it('walls the walker in by the L whatever roof it wears', () => {
+    const flat = colliders(lHouse('flat'), 1);
+    for (const style of ['gable', 'hipped'] as const) expect(colliders(lHouse(style), 1)).toEqual(flat);
+  });
+});

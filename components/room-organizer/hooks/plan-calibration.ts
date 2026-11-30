@@ -15,6 +15,8 @@ export interface PlanCalibration {
   image: { width: number; height: number };
   /** World metres, at most two. */
   points: readonly Vec2[];
+  /** The storey whose image is calibrated (#936); the session ends when another one shows. */
+  floorIndex: number;
 }
 
 let current: PlanCalibration | null = null;
@@ -30,9 +32,9 @@ export function getPlanCalibration(): PlanCalibration | null {
   return current;
 }
 
-/** Start picking points on an image of this size. */
-export function startPlanCalibration(image: { width: number; height: number }, phase: CalibrationPhase = 'points'): void {
-  emit({ phase, image, points: [] });
+/** Start picking points on storey `floorIndex`'s image, of this size. */
+export function startPlanCalibration(image: { width: number; height: number }, phase: CalibrationPhase = 'points', floorIndex = 0): void {
+  emit({ phase, image, points: [], floorIndex });
 }
 
 export function endPlanCalibration(): void {

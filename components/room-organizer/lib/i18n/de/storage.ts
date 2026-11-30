@@ -55,6 +55,39 @@ export const storage: Translation<typeof en> = {
   restoreDropped: (p) =>
     `Um Platz zu schaffen, ${n(p) === 1 ? 'wurde' : 'wurden'} ${plural(n(p), { one: '{count} älterer Wiederherstellungspunkt', other: '{count} ältere Wiederherstellungspunkte' })} entfernt; sonst wurde hier nichts ersetzt oder gelöscht.`,
   restoreNothingReplaced: 'Hier wurde nichts ersetzt oder gelöscht.',
+  // lib/backup-file.ts: Ersetzen und Zurücklegen (#707)
+  planLibraryAdded: (p) => `${savedLayouts(n(p))} hinzugefügt`,
+  planLibraryReplaced: (p) => `${savedLayouts(n(p))} überschrieben`,
+  planLibraryDeleted: (p) => `${savedLayouts(n(p))} gelöscht`,
+  planLibraryUnlisted: (p) =>
+    plural(n(p), { one: '{count} nicht auflistbares gespeichertes Layout gelöscht', other: '{count} nicht auflistbare gespeicherte Layouts gelöscht' }),
+  planReceived: 'empfangene Häuser: {before} → {after}',
+  planCustomSets: 'eigene Sets: {before} → {after}',
+  planSettings: (p) => plural(n(p), { one: '{count} Einstellung geändert', other: '{count} Einstellungen geändert' }),
+  planOnlyIndex: 'die Liste der gespeicherten Layouts neu geschrieben',
+  replaceTitle: 'Durch „{file}“ ersetzen?',
+  replaceBody:
+    'Gespeicherte Layouts, empfangene Häuser, eigene Sets und Einstellungen in diesem Browser entsprechen danach der Sicherung: {changes}. Das offene Haus bleibt, wie es ist; Wiederherstellungspunkte, behaltene Versionen und gerettete Kopien bleiben erhalten. Zuerst wird eine Sicherheitskopie von allem angelegt, was ersetzt oder gelöscht wird; „Ersetzen rückgängig“ unter Speicher & Sicherung legt es zurück.',
+  replaceConfirm: 'Ersetzen',
+  replaceNothing: 'Dieser Browser entspricht „{file}“ bereits: Es gibt nichts zu ersetzen.',
+  replaceDone: 'Ersetzt: {changes}. „Ersetzen rückgängig“ unter Speicher & Sicherung legt zurück, was vorher hier war.',
+  replaceDoneNoUndo: 'Ersetzt: {changes}.',
+  replaceChanged: 'Nichts wurde ersetzt: Der Speicher dieses Browsers hat sich nach der Frage geändert. Versuch es noch einmal.',
+  replaceNoVault: 'Nichts wurde ersetzt: Dieser Browser konnte vorher keine Sicherheitskopie anlegen. Nutze stattdessen Wiederherstellen, um Fehlendes hinzuzufügen.',
+  replaceQuota:
+    'Nichts wurde ersetzt: Die Sicherung passt nicht in den Browserspeicher, und Ersetzen löscht nie Wiederherstellungspunkte, um Platz zu machen. Lösche einige unter Speicher & Sicherung oder nutze Wiederherstellen, um Fehlendes hinzuzufügen.',
+  replaceAutosaveRoom: 'Nichts wurde ersetzt: Für das automatische Speichern bliebe kein Platz, und das Haus, das du bearbeitest, würde nicht mehr gespeichert.',
+  replaceBlocked: 'Nichts wurde ersetzt: Dieser Browser blockiert den Speicher der Website.',
+  replaceUnknown: 'Nichts wurde ersetzt: Der Browserspeicher hat einen Schreibvorgang abgelehnt.',
+  replaceNotRestored:
+    'Der Browserspeicher hat mittendrin einen Schreibvorgang abgelehnt, und nicht alles konnte sofort zurückgelegt werden. „Ersetzen rückgängig“ unter Speicher & Sicherung legt zurück, was vorher hier war.',
+  putBackTitle: 'Das Ersetzen von {age} rückgängig machen?',
+  putBackAgainTitle: 'Das Zurücklegen von {age} rückgängig machen?',
+  putBackBody: 'Dieser Browser kehrt zu dem zurück, was er vorher hatte: {changes}. Zuerst wird eine Sicherheitskopie des jetzigen Stands angelegt.',
+  putBackConfirm: 'Zurücklegen',
+  putBackNothing: 'Dieser Browser enthält bereits, was die Sicherheitskopie enthält: Es gibt nichts zurückzulegen.',
+  putBackDone: 'Zurückgelegt: {changes}.',
+  putBackUnreadable: 'Die Sicherheitskopie ist nicht lesbar, deshalb wurde nichts zurückgelegt.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Deine Häuser gibt es nur in diesem Browser. Eine Sicherungsdatei behält eine Kopie, falls er seine Daten löscht.',
