@@ -828,7 +828,16 @@ export function RoomOrganizer(): JSX.Element {
   });
 
   // The move-in reveal (#1030): the hand-over played in the scene.
-  useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue });
+  useMoveInReveal({
+    viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue,
+    // As EXPLORE starts: no selection, hover, armed wall or placement left behind.
+    onEnter: () => {
+      deselectAll();
+      setSelectedWall(null);
+      setHover(null);
+      endGhost();
+    },
+  });
   // Runtime checks only: a build made for them has hooks for fixture data (#1029, #1030).
   useEffect(() => installCareerFixtures(), []);
 

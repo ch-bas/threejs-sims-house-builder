@@ -208,7 +208,7 @@ components/
     │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022)
     │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
     │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
-    │   │   ├── quick-job.ts             The quick first job (#1029): its fixed commission, the half-built studio on its lot (funds = budget + what came built), isQuickJobHouse, quickJobAdded
+    │   │   ├── quick-job.ts             The quick first job (#1029): its fixed commission, the half-built studio on its lot (what came built is priced at nothing; funds = the client's budget), isQuickJobHouse, quickJobAdded
     │   │   ├── move-in-reveal.ts        The move-in reveal's timeline (#1030): revealPlan (~75 s, ~30 s quick, reduced motion lands all at once), revealHour, recentEvents, revealReasons, frontDoorOf / frontDoorPose / arrivalSpot
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode (#1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
@@ -362,7 +362,7 @@ components/
     │   ├── use-load-template.ts         A template over the house through the whole-house load path (Templates panel, start chooser)
     │   ├── use-start-challenge.ts       A challenge brief's empty house through the whole-house load path (#909)
     │   ├── use-quick-job.ts             startQuickJob(): the quick job's studio through the whole-house load path (#1029); useQuickJobStarter connects it to the editor
-    │   ├── use-move-in-reveal.ts        The move-in reveal (#1030): playMoveIn / handOverCommission / skipMoveIn / finishMoveIn, the driver (EXPLORE, glide to the front door, household arrival for the walkers, the clock 07–23, star cues, before/after album photo, the view restored)
+    │   ├── use-move-in-reveal.ts        The move-in reveal (#1030): playMoveIn / handOverCommission / skipMoveIn / finishMoveIn, the driver (owns the screen: html[data-reveal] hides the HUD, house keys stop, Escape skips; EXPLORE on the ground storey, glide to the front door, household arrival for the walkers, the clock 07–23, star cues, before/after album photo; another house ends it; the view, storey and camera restored)
     │   ├── career-fixtures.ts           Runtime-check hooks for fixture commissions and results, only in a build made with NEXT_PUBLIC_CAREER_FIXTURES=1 (#1029, #1030)
     │   ├── use-first-steps.ts           Getting started session: steps done (edits, `markFirstStep` for walk and share), stored with the offered/dismissed card (#721)
     │   ├── use-whats-new.ts             What's new session (#931): closed, offered once after an update, or asked for from Help; `whatsNewMounts` keeps it out of tours, EXPLORE and photo mode

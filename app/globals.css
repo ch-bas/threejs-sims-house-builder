@@ -1850,6 +1850,22 @@ html[data-photo] .pc-world [data-confirm-dialog],
 html[data-photo] .pc-world [data-confirm-dialog] * {
   visibility: visible;
 }
+/* Move-in reveal (#1030): html[data-reveal] hides the HUD like photo mode, so
+   nothing edits the house while it is lived in; the scene, the reveal card,
+   the notices and the live region stay. */
+html[data-reveal] .pc-world * {
+  visibility: hidden;
+}
+html[data-reveal] .pc-world .pc-scene-canvas,
+html[data-reveal] .pc-world .pc-move-in-reveal,
+html[data-reveal] .pc-world .pc-move-in-reveal *,
+html[data-reveal] .pc-world .pc-status-toasts,
+html[data-reveal] .pc-world .pc-status-toasts *,
+html[data-reveal] .pc-world [data-announcer],
+html[data-reveal] .pc-world [data-confirm-dialog],
+html[data-reveal] .pc-world [data-confirm-dialog] * {
+  visibility: visible;
+}
 .pc-photo-bar-hint {
   padding: 0 8px 0 12px;
   font-family: var(--pc-font-display);

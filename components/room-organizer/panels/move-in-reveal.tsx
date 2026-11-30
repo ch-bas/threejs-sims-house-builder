@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
+import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
 import { finishMoveIn, skipMoveIn, useMoveInRevealView, type RevealTexts } from '../hooks/use-move-in-reveal';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { useT } from '../hooks/use-t';
@@ -35,6 +36,8 @@ export function MoveInReveal(): JSX.Element | null {
   const phase = plan ? revealPhase(plan, elapsed) : 'arriving';
   const settled = plan !== null && elapsed >= plan.settledMs;
   const continueRef = useRef<HTMLButtonElement>(null);
+  // Android back skips the day, as Escape does; the rating waits for Continue (review #9).
+  useBackDismiss(request !== null && phase !== 'rating', BACK_LAYER.dialog, skipMoveIn);
 
   // The rating is said once, and Continue takes focus once everything landed.
   const ratingSaid = useRef<number | null>(null);
@@ -61,7 +64,7 @@ export function MoveInReveal(): JSX.Element | null {
 
   return (
     <section
-      className="pc-glass pc-glass--dark"
+      className="pc-glass pc-glass--dark pc-move-in-reveal"
       style={CARD}
       aria-label={t('careerReveal.region')}
       data-scene-occluder=""

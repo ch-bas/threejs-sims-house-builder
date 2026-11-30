@@ -196,3 +196,27 @@ export function dayPose(layout: Pick<RoomLayout, 'width' | 'height'>): CameraPos
     position: [size * 0.35, size * 1.05 + 2, -layout.height / 2 - size * 0.85 - 2],
   };
 }
+
+/** What a key does while the reveal owns the screen. */
+export type RevealKeyAction = 'pass' | 'skip' | 'block';
+
+export interface RevealKeyTarget {
+  /** Focus is on one of the reveal card's buttons. */
+  readonly onButton: boolean;
+  /** The day is still playing (Skip is on offer). */
+  readonly playing: boolean;
+}
+
+/**
+ * Keys during the reveal (review #2, #9): the house's shortcuts (undo, 2D,
+ * the walls, the time…) would act on a house whose HUD is hidden, so they
+ * stop. Tab moves through the card, Enter and Space press its buttons, and
+ * Escape skips the day (the rating then waits for Continue).
+ */
+export function revealKeyAction(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>, target: RevealKeyTarget): RevealKeyAction {
+  if (event.key === 'Escape') return target.playing ? 'skip' : 'block';
+  if (event.ctrlKey || event.metaKey || event.altKey) return 'block';
+  if (event.key === 'Tab') return 'pass';
+  if (target.onButton && (event.key === 'Enter' || event.key === ' ')) return 'pass';
+  return 'block';
+}

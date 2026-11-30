@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
 import { runMoveIn } from '../lib/career/move-in';
-import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
+import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
+import { confirmOpen } from '../lib/confirm-dialog';
 import { createChannel, notify } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { subscribeHouseReplaced } from '../lib/restore-point';
@@ -175,7 +176,16 @@ export interface UseMoveInRevealOptions {
   invalidate: () => void;
   /** The editor's one cue site: the sound and the buzz. */
   playCue: (cue: SoundCue) => void;
+  /** As the reveal starts: drop the selection, the hover and anything armed. */
+  onEnter?: () => void;
 }
+
+/** The attribute on `<html>` that hides the HUD while the reveal plays (app/globals.css). */
+const REVEAL_ATTRIBUTE = 'data-reveal';
+/** The reveal's card, whose buttons keep their keys. */
+const CARD_SELECTOR = '.pc-move-in-reveal';
+/** The after photo waits this long once due: the hour, the walls and a camera glide land first. */
+const AFTER_SETTLE_MS = CAMERA_TWEEN_MS + 200;
 
 interface ViewBefore {
   view: Pick<ViewSettings, 'timeOfDay' | 'view2D' | 'walkthroughMode' | 'wallDisplay'>;
@@ -188,7 +198,9 @@ interface ViewBefore {
  * Takes the view over while it plays (EXPLORE, 3D, no walk, the clock
  * from 07:00) and gives it back when it ends, however it ends.
  */
-export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue }: UseMoveInRevealOptions): void {
+export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue, onEnter }: UseMoveInRevealOptions): void {
+  const onEnterRef = useRef(onEnter);
+  onEnterRef.current = onEnter;
   const reducedMotion = useReducedMotion();
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
@@ -228,14 +240,64 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       autoCycle: state.autoCycleLighting,
     };
     const layout = layoutStore.getState().layout;
+    const floorBefore = layoutStore.getState().activeFloorIndex;
     settleCameraMove(controlsRef.current);
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    // Where the player had the camera: it goes back there at the end.
+    const poseBefore: CameraPose | null =
+      camera && controls
+        ? { position: [camera.position.x, camera.position.y, camera.position.z], target: [controls.target.x, controls.target.y, controls.target.z] }
+        : null;
+    onEnterRef.current?.();
     actions.setAutoCycleLighting(false);
-    // EXPLORE: nothing edits the house while it is lived in.
+    // EXPLORE: nothing edits the house while it is lived in, and the
+    // mode switch's armed tools go (useSetGameMode's semantics).
     actions.setGameMode('live');
     // Walls up for the arrival, so the front door shows; cut away for the day.
-    actions.setView((v) => ({ ...v, view2D: false, walkthroughMode: false, wallDisplay: 'up' }));
+    actions.setView((v) => ({
+      ...v,
+      view2D: false,
+      walkthroughMode: false,
+      drawWallMode: false,
+      drawZoneMode: false,
+      measurementMode: false,
+      wallDisplay: 'up',
+    }));
     const dayWalls = before.view.wallDisplay === 'up' ? 'cutaway' : before.view.wallDisplay;
     let dayShown = false;
+    // The household comes in on the ground storey (review #3).
+    if (floorBefore !== 0) layoutStore.getState().actions.setActiveFloorIndex(0);
+
+    // The reveal owns the screen (review #1, #2): the HUD hides, the
+    // house's keys stop, the mode and the view hold, and another house
+    // (or a step back in history to one) ends it.
+    const root = document.documentElement;
+    root.setAttribute(REVEAL_ATTRIBUTE, '');
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (confirmOpen()) {
+        if (event.key === 'Escape' || event.key === 'Tab' || target?.closest('[data-confirm-dialog]')) return;
+        event.stopPropagation();
+        event.preventDefault();
+        return;
+      }
+      const onButton = target?.tagName === 'BUTTON' && target.closest(CARD_SELECTOR) !== null;
+      const playing = revealPhase(plan, elapsed) !== 'rating';
+      const action = revealKeyAction(event, { onButton, playing });
+      if (action === 'pass') return;
+      event.stopPropagation();
+      event.preventDefault();
+      if (action === 'skip' && !event.repeat) skipMoveIn();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    const stopHold = viewStore.subscribe((now) => {
+      if (now.gameMode !== 'live') now.actions.setGameMode('live');
+      if (now.view.view2D || now.view.walkthroughMode) now.actions.setView((v) => ({ ...v, view2D: false, walkthroughMode: false }));
+    });
+    const stopHouseWatch = layoutStore.subscribe((now) => {
+      if (now.layout.id !== request.houseId) cancelMoveIn();
+    });
 
     let stopped = false;
     const timers: number[] = [];
@@ -247,6 +309,7 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     let starsCued = 0;
     let beforeShot: Promise<Blob | null> = Promise.resolve(null);
     let afterTaken = false;
+    let afterDue = false;
     const capture = () => captureScene(rendererRef.current, sceneRef.current, cameraRef.current, invalidateRef.current);
 
     const takeAfter = () => {
@@ -280,7 +343,12 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
         hourShown = hour;
         actions.setView((v) => ({ ...v, timeOfDay: hour }));
       }
-      if (elapsed >= plan.afterPhotoMs) takeAfter();
+      // Once due, the photo waits for the scene to show it (a Skip lands
+      // the day's end, the walls and the camera first, review #6).
+      if (elapsed >= plan.afterPhotoMs && !afterDue) {
+        afterDue = true;
+        timers.push(window.setTimeout(takeAfter, AFTER_SETTLE_MS));
+      }
       const landed = landedCount(plan.starMs, elapsed);
       if (landed > starsCued) {
         // One cue per star as it lands; all at once (reduced motion) is one landing.
@@ -320,6 +388,10 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       cancelAnimationFrame(frame);
       for (const timer of timers) window.clearTimeout(timer);
       window.clearInterval(interval);
+      window.removeEventListener('keydown', onKeyDown, true);
+      stopHold();
+      stopHouseWatch();
+      root.removeAttribute(REVEAL_ATTRIBUTE);
       // A reveal ended before the rating still keeps its photo, if the day got that far.
       if (elapsed > plan.dayStartMs && !afterTaken) takeAfter();
       setArrival(null);
@@ -327,6 +399,17 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       back.setView((v) => ({ ...v, ...before.view }));
       back.setGameMode(before.gameMode);
       back.setAutoCycleLighting(before.autoCycle);
+      // The storey and the camera the player had (review #3, #8), on the same house only.
+      const house = layoutStore.getState();
+      const sameHouse = house.layout.id === request.houseId;
+      if (sameHouse && floorBefore !== house.activeFloorIndex && floorBefore < house.layout.floors.length) {
+        house.actions.setActiveFloorIndex(floorBefore);
+      }
+      // The camera and controls of the scene the reveal started in.
+      if (sameHouse && poseBefore) {
+        settleCameraMove(controls);
+        if (!glideCameraTo(controls, poseBefore, !reduced)) placeCamera(camera, controls, poseBefore);
+      }
       invalidateRef.current();
     };
   }, [request, viewStore, rendererRef, sceneRef, cameraRef, controlsRef]);
@@ -352,6 +435,8 @@ function captureScene(
   invalidate: () => void
 ): Promise<Blob | null> {
   if (!renderer || !scene || !camera) return Promise.resolve(null);
+  // A lost context draws nothing: no blank photo (review #7).
+  if (renderer.getContext().isContextLost()) return Promise.resolve(null);
   const canvas = renderer.domElement;
   if (canvas.width === 0 || canvas.height === 0) return Promise.resolve(null);
   // The drawing buffer isn't kept between frames: draw one and copy it now.

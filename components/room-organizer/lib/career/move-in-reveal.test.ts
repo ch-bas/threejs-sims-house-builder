@@ -16,6 +16,7 @@ import {
   revealHour,
   revealPhase,
   revealPlan,
+  revealKeyAction,
   revealReasons,
 } from './move-in-reveal';
 import type { HouseFinding, MoveInEvent, MoveInResult } from './types';
@@ -145,5 +146,23 @@ describe('the front door (#1030)', () => {
 
   it('is the middle of the front wall without a door', () => {
     expect(frontDoorOf(makeLayout({ height: 6, floors: [makeFloor()] }))).toEqual({ x: 0, z: -3 });
+  });
+});
+
+describe('keys during the reveal (review #2, #9)', () => {
+  const key = (k: string, mods: Partial<Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey'>> = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, ...mods });
+  it('skips the day on Escape, then holds the rating', () => {
+    expect(revealKeyAction(key('Escape'), { onButton: false, playing: true })).toBe('skip');
+    expect(revealKeyAction(key('Escape'), { onButton: true, playing: false })).toBe('block');
+  });
+  it('lets the card be used and stops the house shortcuts', () => {
+    expect(revealKeyAction(key('Tab'), { onButton: false, playing: true })).toBe('pass');
+    expect(revealKeyAction(key('Enter'), { onButton: true, playing: false })).toBe('pass');
+    expect(revealKeyAction(key(' '), { onButton: true, playing: true })).toBe('pass');
+    expect(revealKeyAction(key('Enter'), { onButton: false, playing: true })).toBe('block');
+    expect(revealKeyAction(key('z', { ctrlKey: true }), { onButton: true, playing: true })).toBe('block');
+    expect(revealKeyAction(key('z', { metaKey: true }), { onButton: false, playing: true })).toBe('block');
+    expect(revealKeyAction(key('2'), { onButton: false, playing: true })).toBe('block');
+    expect(revealKeyAction(key('['), { onButton: false, playing: true })).toBe('block');
   });
 });

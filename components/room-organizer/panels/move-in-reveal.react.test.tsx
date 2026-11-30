@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
+import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEditorViewStore, type EditorViewStore } from '../hooks/editor-view-store';
 import { resetFirstStepsForTests, useCareerStepsDone } from '../hooks/use-first-steps';
+import { layoutStore } from '../hooks/use-layout-store';
 import { finishMoveIn, playMoveIn, resetMoveInRevealForTests, useMoveInArrival, useMoveInReveal } from '../hooks/use-move-in-reveal';
+import { makeFloor, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { MoveInReveal } from './move-in-reveal';
 import type { Commission, MoveInResult } from '../lib/career/types';
@@ -47,13 +50,16 @@ const RESULT: MoveInResult = {
 
 let cues: SoundCue[] = [];
 let store: EditorViewStore;
+let entered = 0;
+let sceneCamera: THREE.PerspectiveCamera | null = null;
+let sceneControls: { target: THREE.Vector3; update(): void } | null = null;
 
 function Harness(): JSX.Element {
   const renderer = useRef(null);
   const scene = useRef(null);
-  const camera = useRef(null);
-  const controls = useRef(null);
-  useMoveInReveal({ viewStore: store, rendererRef: renderer, sceneRef: scene, cameraRef: camera, controlsRef: controls, invalidate: () => {}, playCue: (cue) => cues.push(cue) });
+  const camera = useRef(sceneCamera);
+  const controls = useRef(sceneControls);
+  useMoveInReveal({ viewStore: store, rendererRef: renderer, sceneRef: scene, cameraRef: camera, controlsRef: controls, invalidate: () => {}, playCue: (cue) => cues.push(cue), onEnter: () => entered++ });
   const arrival = useMoveInArrival();
   const steps = useCareerStepsDone();
   return (
@@ -78,6 +84,11 @@ describe('the move-in reveal (#1030)', () => {
     resetFirstStepsForTests();
     resetMoveInRevealForTests();
     cues = [];
+    entered = 0;
+    sceneCamera = null;
+    sceneControls = null;
+    act(() => layoutStore.getState().actions.applyLayout(makeLayout({ id: 'house-a', width: 8, height: 8, floors: [makeFloor({ id: 'ground' }), makeFloor({ id: 'upper', name: 'Upper' })] })));
+    act(() => layoutStore.getState().actions.setActiveFloorIndex(0));
     store = createEditorViewStore(makeViewSettings({ timeOfDay: 10, view2D: true, weather: 'clear', wallDisplay: 'down' }));
   });
   afterEach(() => {
@@ -189,5 +200,82 @@ describe('the move-in reveal (#1030)', () => {
     unmount();
     expect(onDone).not.toHaveBeenCalled();
     expect(store.getState().gameMode).toBe('build');
+  });
+
+  it('owns the screen: the HUD hides, the house keys stop, Escape skips, the mode holds (review #1, #2, #9)', () => {
+    const outside = vi.fn();
+    window.addEventListener('keydown', outside);
+    try {
+      render(<Harness />);
+      act(() => {
+        playMoveIn({ commission: COMMISSION, result: RESULT });
+      });
+      expect(entered).toBe(1);
+      expect(document.documentElement.hasAttribute('data-reveal')).toBe(true);
+      advance(1000);
+      // Undo and the 2D key never reach the editor's shortcuts.
+      for (const key of ['z', '2', 'Delete']) fireEvent.keyDown(document.body, { key, ctrlKey: key === 'z' });
+      expect(outside).not.toHaveBeenCalled();
+      // A mode switch or the plan snaps back while it plays.
+      act(() => store.getState().actions.setGameMode('build'));
+      act(() => store.getState().actions.setView((v) => ({ ...v, view2D: true })));
+      expect(store.getState().gameMode).toBe('live');
+      expect(store.getState().view.view2D).toBe(false);
+      // Escape skips the day; the rating then waits for Continue.
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      advance(300);
+      expect(screen.getByText('Their rating')).toBeTruthy();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      advance(6000);
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+      act(() => finishMoveIn());
+      expect(document.documentElement.hasAttribute('data-reveal')).toBe(false);
+      fireEvent.keyDown(document.body, { key: '2' });
+      expect(outside).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener('keydown', outside);
+    }
+  });
+
+  it('ends without settling when the house on screen is no longer the one handed over (review #1)', () => {
+    const onDone = vi.fn();
+    render(<Harness />);
+    act(() => {
+      playMoveIn({ commission: COMMISSION, result: RESULT, onDone });
+    });
+    advance(1000);
+    act(() => layoutStore.getState().actions.applyLayout(makeLayout({ id: 'house-b' })));
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(store.getState().gameMode).toBe('build');
+  });
+
+  it('plays on the ground storey and gives the upper one back (review #3)', () => {
+    act(() => layoutStore.getState().actions.setActiveFloorIndex(1));
+    render(<Harness />);
+    act(() => {
+      playMoveIn({ commission: COMMISSION, result: RESULT });
+    });
+    expect(layoutStore.getState().activeFloorIndex).toBe(0);
+    advance(1000);
+    expect(screen.getByTestId('arrival').textContent).toBe('2@-4.9');
+    act(() => finishMoveIn());
+    expect(layoutStore.getState().activeFloorIndex).toBe(1);
+  });
+
+  it('puts the camera back where the player had it (review #8)', () => {
+    sceneCamera = new THREE.PerspectiveCamera();
+    sceneCamera.position.set(3, 9, 11);
+    sceneControls = { target: new THREE.Vector3(1, 0, 2), update: () => {} };
+    render(<Harness />);
+    act(() => {
+      playMoveIn({ commission: COMMISSION, result: RESULT });
+    });
+    advance(1000);
+    // At the front door now, out on the street side.
+    expect(sceneCamera.position.z).toBeLessThan(-4);
+    act(() => finishMoveIn());
+    expect(sceneCamera.position.toArray()).toEqual([3, 9, 11]);
+    expect(sceneControls.target.toArray()).toEqual([1, 0, 2]);
   });
 });
