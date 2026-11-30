@@ -54,7 +54,7 @@ describe('backups carry the other mode’s house and the mode (#1036)', () => {
     const report = restoreBackup(reread(text), current);
     expect(readParkedHouse('game')?.name).toBe('Job');
     expect(report.modeHouses).toBe(1);
-    expect(describeRestore(report)).toMatch(/house for the other mode/);
+    expect(describeRestore(report)).toMatch(/the other mode’s house/);
   });
 
   it('never writes over a parked house: a different one goes to the library', () => {

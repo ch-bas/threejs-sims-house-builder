@@ -15,7 +15,6 @@ export const careerMode: Translation<typeof en> = {
   modeGameHint: 'お客様と入居日。設計ツールは控えめになります',
   modeHome: '自由建築',
   modeHomeHint: 'すべてのツールが使える自由建築です',
-  modeTourNote: 'モードはご自身の家で変更できます。',
   allTools: 'すべてのツールを表示',
   allToolsHint: '図面の書き出し、寸法、カメラ、Wi-Fi、間取り図のトレースをゲームでも表示します',
   switchedToGame: 'ゲームモードです。お家は戻るときまで保存されています。',
@@ -29,5 +28,5 @@ export const careerMode: Translation<typeof en> = {
   otherModeLabel: '未保存：別のタブでモードが切り替えられました',
   otherModeDetail: '別のタブはもう一方のモードの家を表示しています。それを読み込むか、このページを再読み込みしてください。それまでこの家は保管されます。',
   copyNotSavedOtherMode: '何も保存されませんでした：別のタブでモードが切り替えられました。このページを再読み込みしてもう一度お試しください。',
-  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: 'もう一方のモードの家 {count} 件' }),
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: 'もう一方のモードの家' }),
 };

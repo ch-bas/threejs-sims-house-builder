@@ -17,7 +17,6 @@ export const careerMode = {
   modeGameHint: 'Clients and move-in day; the planning tools step aside',
   modeHome: 'Home builder',
   modeHomeHint: 'The free builder with every tool',
-  modeTourNote: 'The mode can be changed in your own house.',
   allTools: 'Show every tool',
   allToolsHint: 'Plan exports, dimensions, cameras, Wi-Fi and floor-plan tracing in the game too',
   /** After a switch: each mode keeps its own house. */
@@ -35,5 +34,5 @@ export const careerMode = {
   otherModeDetail: 'Another tab now shows the other mode’s house. Load it or reload this page; this house is kept until then.',
   copyNotSavedOtherMode: 'Nothing was saved: another tab switched modes. Reload this page and try again.',
   /** A backup restore: the other mode’s houses put back. */
-  countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: '{count} house for the other mode', other: '{count} houses for the other modes' }),
+  countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: 'the other mode’s house', other: 'the other mode’s house' }),
 } as const;

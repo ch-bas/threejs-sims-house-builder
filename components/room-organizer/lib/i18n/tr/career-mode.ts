@@ -1,4 +1,4 @@
-import type { Translation } from '../core';
+import { plural, type Translation } from '../core';
 import type { careerMode as en } from '../en/career-mode';
 
 export const careerMode: Translation<typeof en> = {
@@ -15,7 +15,6 @@ export const careerMode: Translation<typeof en> = {
   modeGameHint: 'Müşteriler ve taşınma günü; planlama araçları geri çekilir',
   modeHome: 'Ev yapımı',
   modeHomeHint: 'Tüm araçlarla serbest yapım',
-  modeTourNote: 'Modu kendi evinizde değiştirebilirsiniz.',
   allTools: 'Tüm araçları gösterin',
   allToolsHint: 'Plan dışa aktarımları, ölçüler, kameralar, Wi-Fi ve kat planı izleme oyunda da',
   switchedToGame: 'Oyun modu. Eviniz, geri döndüğünüzde sizi bekliyor.',
@@ -29,5 +28,5 @@ export const careerMode: Translation<typeof en> = {
   otherModeLabel: 'Kaydedilmedi: başka bir sekme modu değiştirdi',
   otherModeDetail: 'Başka bir sekme artık diğer modun evini gösteriyor. Onu yükleyin ya da bu sayfayı yeniden yükleyin; bu ev o zamana kadar korunur.',
   copyNotSavedOtherMode: 'Hiçbir şey kaydedilmedi: başka bir sekme modu değiştirdi. Bu sayfayı yeniden yükleyip tekrar deneyin.',
-  countModeHouses: (p) => `diğer mod için ${Number(p.count ?? 0)} ev`,
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: 'diğer modun evi' }),
 };

@@ -15,7 +15,6 @@ export const careerMode: Translation<typeof en> = {
   modeGameHint: 'Kunden und Einzugstag; die Planungswerkzeuge treten zurück',
   modeHome: 'Hausbau',
   modeHomeHint: 'Der freie Baumodus mit allen Werkzeugen',
-  modeTourNote: 'Den Modus kannst du in deinem eigenen Haus ändern.',
   allTools: 'Alle Werkzeuge zeigen',
   allToolsHint: 'Plan-Exporte, Maße, Kameras, WLAN und Grundriss-Vorlagen auch im Spiel',
   switchedToGame: 'Spielmodus. Dein Zuhause bleibt erhalten, bis du zurückwechselst.',
@@ -29,5 +28,5 @@ export const careerMode: Translation<typeof en> = {
   otherModeLabel: 'Nicht gespeichert: Ein anderer Tab hat den Modus gewechselt',
   otherModeDetail: 'Ein anderer Tab zeigt jetzt das Haus des anderen Modus. Lade es oder lade diese Seite neu; dieses Haus bleibt bis dahin erhalten.',
   copyNotSavedOtherMode: 'Nichts wurde gespeichert: Ein anderer Tab hat den Modus gewechselt. Lade diese Seite neu und versuch es noch einmal.',
-  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: '{count} Haus für den anderen Modus', other: '{count} Häuser für die anderen Modi' }),
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: 'das Haus des anderen Modus', other: 'das Haus des anderen Modus' }),
 };

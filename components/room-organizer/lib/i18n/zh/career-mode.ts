@@ -15,7 +15,6 @@ export const careerMode: Translation<typeof en> = {
   modeGameHint: '客户和入住日；规划工具暂时隐藏',
   modeHome: '自由建造',
   modeHomeHint: '拥有全部工具的自由建造',
-  modeTourNote: '模式可在你自己的房屋中更改。',
   allTools: '显示全部工具',
   allToolsHint: '在游戏中也显示平面图导出、尺寸标注、摄像头、Wi-Fi 和平面图描摹',
   switchedToGame: '游戏模式。你的房屋已保留，切换回来即可继续。',
@@ -29,5 +28,5 @@ export const careerMode: Translation<typeof en> = {
   otherModeLabel: '未保存：另一个标签页已切换模式',
   otherModeDetail: '另一个标签页现在显示另一模式的房屋。请加载它或重新加载此页面；在此之前此房屋会被保留。',
   copyNotSavedOtherMode: '未保存任何内容：另一个标签页已切换模式。请重新加载此页面后重试。',
-  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: '另一模式的 {count} 座房屋' }),
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: '另一模式的房屋' }),
 };

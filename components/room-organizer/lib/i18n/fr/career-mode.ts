@@ -15,7 +15,6 @@ export const careerMode: Translation<typeof en> = {
   modeGameHint: 'Clients et jour d’emménagement ; les outils de plan s’effacent',
   modeHome: 'Construction libre',
   modeHomeHint: 'Le mode libre avec tous les outils',
-  modeTourNote: 'Le mode se change dans votre propre maison.',
   allTools: 'Afficher tous les outils',
   allToolsHint: 'Exports de plan, cotes, caméras, Wi-Fi et calque de plan aussi dans le jeu',
   switchedToGame: 'Mode jeu. Votre maison vous attend pour votre retour.',
@@ -29,5 +28,5 @@ export const careerMode: Translation<typeof en> = {
   otherModeLabel: 'Non enregistré : un autre onglet a changé de mode',
   otherModeDetail: 'Un autre onglet affiche maintenant la maison de l’autre mode. Chargez-la ou rechargez cette page ; cette maison est gardée d’ici là.',
   copyNotSavedOtherMode: 'Rien n’a été enregistré : un autre onglet a changé de mode. Rechargez cette page et réessayez.',
-  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: '{count} maison pour l’autre mode', other: '{count} maisons pour les autres modes' }),
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: 'la maison de l’autre mode', other: 'la maison de l’autre mode' }),
 };
