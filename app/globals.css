@@ -2564,9 +2564,11 @@ html:lang(ja) .pc-fit-button--sm {
 
 /* A row's label column (sliders, choices, colour) keeps its width, so the
    rows' controls stay lined up: a longer word takes a second line,
-   hyphenated (REICH-WEITE, COU-LEUR). */
+   hyphenated (REICH-WEITE, COU-LEUR), and only a word that can't break
+   (the width letter "An") widens it. */
 html[data-long-text] .pc-row-label {
   flex-shrink: 0;
+  min-width: min-content;
   line-height: 1.15;
   hyphens: auto;
 }
