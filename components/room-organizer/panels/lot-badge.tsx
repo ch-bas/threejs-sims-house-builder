@@ -33,7 +33,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
         position: 'absolute',
         top: 16,
         left: 16,
-        zIndex: 30,
+        // Over the phone's touch controls (32) while the house menu is open.
+        zIndex: menuOpen ? 41 : 30,
         display: 'flex',
         alignItems: 'center',
         gap: 8,
