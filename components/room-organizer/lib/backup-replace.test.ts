@@ -788,4 +788,74 @@ describe('offerBackupReplace (#707)', () => {
       expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}pic`)).toBe(JSON.stringify(pictured));
     });
   });
+
+  describe('a backup with per-storey plans and planImages (#707 with #936)', () => {
+    const GROUND = `data:image/jpeg;base64,${'G'.repeat(3000)}`;
+    const UPPER = `data:image/jpeg;base64,${'U'.repeat(3000)}`;
+    const POINT = `data:image/png;base64,${'P'.repeat(3000)}`;
+    const LOCAL = `data:image/png;base64,${'L'.repeat(3000)}`;
+    afterEach(() => {
+      resetPlanImageStoreForTests();
+      forgetPlanImagesForTests();
+    });
+
+    it('stores every image before the plan, so blobs name refs; Undo replace puts storage back byte for byte and the store keeps every image', async () => {
+      const images = new Map<string, string>();
+      setPlanImageBackendForTests(createMemoryPlanImageBackend(images));
+      setPersistenceManagerForTests({ persisted: () => Promise.resolve(true), persist: () => Promise.resolve(true) });
+      const [refGround, refUpper, refPoint, refLocal] = await Promise.all([GROUND, UPPER, POINT, LOCAL].map((image) => hashPlanImage(image)));
+      if (!refGround || !refUpper || !refPoint || !refLocal) throw new Error('no hash');
+      // This browser holds a saved layout that names its image by ref.
+      images.set(refLocal, LOCAL);
+      const local = { ...house('Local pic', 1, 'local-pic'), floorPlanImageRef: refLocal };
+      localStorage.setItem(`${LIBRARY_KEY_PREFIX}local-pic`, JSON.stringify(local));
+      const index = JSON.parse(localStorage.getItem(LIBRARY_INDEX_KEY) ?? '{}') as { entries: unknown[] };
+      index.entries.push({ id: 'local-pic', name: 'Local pic', savedAt: 6, itemCount: 1, floorCount: 1 });
+      localStorage.setItem(LIBRARY_INDEX_KEY, JSON.stringify(index));
+      const { vault } = vaultThat(true);
+      setRecoveryVaultForTests(vault);
+      const before = storageText();
+
+      // The backup: a two-storey house with a plan on each storey, inline as
+      // every backup file holds them, and an image only a restore point names.
+      const twoStoreys = makeLayout({
+        id: 'two',
+        name: 'Two',
+        floorPlanImage: GROUND,
+        floors: [makeFloor(), makeFloor({ id: 'upper', name: 'Upper', floorPlanImage: UPPER })],
+      });
+      const backup = {
+        ...JSON.parse(JSON.stringify(createBackup(OPEN))),
+        library: [{ name: 'Two', savedAt: 9, layout: twoStoreys }],
+        planImages: { [refPoint]: POINT },
+      };
+      const answers = autoAnswerConfirms(true);
+      expect(await offerBackupReplace(JSON.stringify(backup), 'b.json', () => OPEN)).toBe(true);
+      answers.stop();
+
+      // Every image is in the store, and the plan saw them confirmed: the new
+      // blob names both storeys' images by ref and holds neither inline.
+      expect(images.get(refGround)).toBe(GROUND);
+      expect(images.get(refUpper)).toBe(UPPER);
+      expect(images.get(refPoint)).toBe(POINT);
+      const slot = listSavedLayouts().find((entry) => entry.name === 'Two')?.id ?? '';
+      const blob = localStorage.getItem(`${LIBRARY_KEY_PREFIX}${slot}`) ?? '';
+      expect(blob).toContain(refGround);
+      expect(blob).toContain(refUpper);
+      expect(blob).not.toContain('GGGG');
+      expect(blob).not.toContain('UUUU');
+      // The Replace deleted the local saved layout.
+      expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}local-pic`)).toBeNull();
+
+      const undo = autoAnswerConfirms(true);
+      expect(await offerPutBack()).toBe(true);
+      undo.stop();
+      // The safety copy covers localStorage only: the image store is
+      // add-only (nothing ever deletes from it), so the put-back blob's ref
+      // still resolves and the images the Replace added are harmless extras.
+      expect(storageText()).toBe(before);
+      expect(images.get(refLocal)).toBe(LOCAL);
+      expect(images.size).toBe(4);
+    });
+  });
 });
