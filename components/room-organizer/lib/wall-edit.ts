@@ -1,3 +1,4 @@
+import { CAMERA_BRACKET_ARM } from './constants';
 import { clipWallToCutout } from './cutout';
 import { cutoutRect, shellWalls } from './footprint';
 import { decorNewlyOverOpening } from './geometry';
@@ -353,12 +354,30 @@ function mountAxis(item: FurnitureItem): number | null {
   return item.cameraBracket ? null : (item.rotation ?? 0);
 }
 
-/** Where a door, window or camera would seat among `walls` lined up with it, the shell included. */
+/** How far from a wall's line a door, window or camera it holds sits: on the line, or stood off it. */
+function mountReach(item: FurnitureItem): number {
+  if (isOpening(item.type)) return MOUNT_SLOP;
+  return Math.max(CAMERA_BRACKET_ARM, item.depth / 2 + 0.02) + INTERIOR_WALL_THICKNESS / 2 + MOUNT_SLOP;
+}
+const MOUNT_SLOP = 0.02;
+
+/**
+ * Where a door, window or camera seats: on the nearest wall lined up with it
+ * (the shell included) when one holds it, within its reach. A wall across it
+ * doesn't take it from that one, however near. When none lined up holds it
+ * (an opening turned off its wall, a rotation rounded in an old save, a
+ * camera that never stored its wall) the nearest wall of all does, as before.
+ */
 function seatAmong(item: FurnitureItem, position: Vec2, walls: readonly InteriorWall[], context: WallMoveContext) {
   const { roomWidth, roomDepth, porch, cutout } = context;
+  const seat = (interiorWalls: readonly InteriorWall[]) =>
+    snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls, cutout, ...(porch ? { frontGap: porch } : {}) });
   const axis = mountAxis(item);
-  const aligned = axis === null ? walls : walls.filter((wall) => isOnWallAxis(axis, wallYaw(wall)));
-  return snapOpeningToWall({ position, itemWidth: item.width, roomWidth, roomDepth, interiorWalls: aligned, cutout, ...(porch ? { frontGap: porch } : {}) });
+  if (axis !== null) {
+    const lined = seat(walls.filter((wall) => isOnWallAxis(axis, wallYaw(wall))));
+    if (isOnWallAxis(axis, lined.rotation) && lined.distance <= mountReach(item)) return lined;
+  }
+  return seat(walls);
 }
 
 /**
@@ -453,8 +472,10 @@ export function itemsOnRemovedWalls(floor: FloorLayout, removed: ReadonlySet<str
       // Another wall lined up with it holds it just as close: a wall drawn twice, or the shell.
       const was = seatAmong(item, position, before, context);
       const now = seatAmong(item, position, after, context);
+      // Like with like: one that was lined up with its wall needs a lined-up holder.
       const axis = mountAxis(item);
-      return !((axis === null || isOnWallAxis(axis, now.rotation)) && Math.abs(now.distance - was.distance) <= STILL_SEATED);
+      const sameKind = axis === null || isOnWallAxis(axis, now.rotation) === isOnWallAxis(axis, was.rotation);
+      return !(sameKind && Math.abs(now.distance - was.distance) <= STILL_SEATED);
     }
     if (!isWallHung(item.type) || isCeilingHung(item.type)) return false;
     const owner = hungOn(item, position, before, context);

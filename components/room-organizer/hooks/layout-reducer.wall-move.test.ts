@@ -165,3 +165,93 @@ describe('what is on a wall is told by its lining up with it (#740 review)', () 
     expect(ids(layoutReducer(on([pic], [A, { ...A, id: 'A2' }]), { type: 'removeInteriorWall', id: 'A' }))).toEqual(['pic']);
   });
 });
+
+describe('an opening off its wall\'s axis still belongs to its wall (#740 review 2)', () => {
+  const A: InteriorWall = { id: 'A', x1: 0, z1: -4, x2: 0, z2: 0 };
+  const on = (items: ReturnType<typeof makeItem>[], walls: InteriorWall[]): LayoutState => ({
+    layout: makeLayout({ width: 10, height: 8, floors: [makeFloor({ interiorWalls: walls, items })] }),
+    activeFloorIndex: 0,
+  });
+  const ids = (s: LayoutState) => floor(s).items.map((item) => item.id);
+
+  it.each([
+    ['R 90°', Math.PI / 2],
+    ['Shift+R 15°', Math.PI / 12],
+    ['Shift+R 30°', Math.PI / 6],
+    ['noise 1.1e-3', 1.1e-3],
+    ['noise 9e-4', 9e-4],
+    ['a whole turn', 2 * Math.PI],
+    ['half a turn', -Math.PI],
+  ])('a %s turn: it goes with its wall, and rides a move of it', (_label, turn) => {
+    for (const type of ['door', 'window'] as const) {
+      const opening = makeItem({ id: type, type, name: type, width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: -Math.PI / 2 + turn });
+      expect(ids(layoutReducer(on([opening], [A]), { type: 'removeInteriorWall', id: 'A' }))).toEqual([]);
+      const moved = layoutReducer(on([opening], [A]), { type: 'updateInteriorWalls', walls: [{ ...A, x1: 1, x2: 1 }] });
+      expect(floor(moved).items[0]?.position?.x).toBeCloseTo(1, 6);
+    }
+  });
+
+  it('a door on a diagonal wall with its rotation rounded, as in an old save, goes with it', () => {
+    const D: InteriorWall = { id: 'D', x1: -3, z1: -3, x2: 2, z2: 1 };
+    const base = makeItem({ id: 'dd', type: 'door', name: 'Door', width: 0.9, depth: 0.1, rotation: 0 });
+    const settled = { ...base, ...settleWallMountedItem(base, { x: -0.5, z: -1 }, 10, 8, [D]) };
+    for (const rotation of [settled.rotation!, Math.round(settled.rotation! * 100) / 100, Math.round((settled.rotation! * 180) / Math.PI) * (Math.PI / 180)]) {
+      const s = on([{ ...settled, rotation }], [D]);
+      expect(ids(layoutReducer(s, { type: 'removeInteriorWall', id: 'D' }))).toEqual([]);
+      const moved = layoutReducer(s, { type: 'updateInteriorWalls', walls: [{ ...D, x1: -2, x2: 3 }] });
+      expect(floor(moved).items[0]?.position?.x).toBeCloseTo(0.5, 6);
+    }
+  });
+
+  it('a flush camera of an old save, turned off its wall and with no wall stored, goes with it', () => {
+    const cam = makeItem({ id: 'cam', type: 'security-camera', name: 'Camera', width: 0.25, depth: 0.2, rotation: 0.3, position: { x: 0.12, z: -2 } });
+    expect(ids(layoutReducer(on([cam], [A]), { type: 'removeInteriorWall', id: 'A' }))).toEqual([]);
+  });
+
+  it('the lined-up rule holds inside the axis tolerance only', () => {
+    // At a crossing the door turned along A by 9e-4 is A's; at 1.1e-3 it is off every axis, so the nearest wall holds it.
+    const B: InteriorWall = { id: 'B', x1: -3, z1: -2, x2: 3, z2: -2 };
+    const near = makeItem({ id: 'near', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: -Math.PI / 2 + 9e-4 });
+    expect(ids(layoutReducer(on([near], [B, A]), { type: 'removeInteriorWall', id: 'B' }))).toEqual(['near']);
+    expect(ids(layoutReducer(on([near], [B, A]), { type: 'removeInteriorWall', id: 'A' }))).toEqual([]);
+    const off = { ...near, id: 'off', rotation: -Math.PI / 2 + 1.1e-3 };
+    // Off every axis: whichever wall goes, the other still holds it on the spot, as before the rule.
+    expect(ids(layoutReducer(on([off], [B, A]), { type: 'removeInteriorWall', id: 'B' }))).toEqual(['off']);
+    expect(ids(layoutReducer(on([off], [B, A]), { type: 'removeInteriorWall', id: 'A' }))).toEqual(['off']);
+  });
+
+  it('a door lined up with its wall needs a lined-up wall to stay: the wall across it at a crossing is none', () => {
+    const B: InteriorWall = { id: 'B', x1: -3, z1: -2, x2: 3, z2: -2 };
+    const door = makeItem({ id: 'onA', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: -Math.PI / 2 });
+    // B holds the spot just as close, but across the door.
+    expect(ids(layoutReducer(on([door], [A, B]), { type: 'removeInteriorWall', id: 'A' }))).toEqual([]);
+  });
+});
+
+describe('R and Shift+R keep a door or window on its wall (#740 review 2)', () => {
+  const A: InteriorWall = { id: 'A', x1: 0, z1: -4, x2: 0, z2: 0 };
+  const opening = makeItem({ id: 'o', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: -2 }, rotation: -Math.PI / 2 });
+  const base: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors: [makeFloor({ interiorWalls: [A], items: [opening] })] }), activeFloorIndex: 0 };
+
+  it('a turn across the wall settles back on its axis; turned round it stays turned', () => {
+    for (const rotation of [0, Math.PI / 12, 1.1e-3 - Math.PI / 2]) {
+      const after = layoutReducer(base, { type: 'setRotation', id: 'o', rotation });
+      const item = floor(after).items[0]!;
+      expect(Math.abs(Math.sin(item.rotation! + Math.PI / 2))).toBeLessThan(1e-9);
+      expect(item.position).toEqual({ x: 0, z: -2 });
+    }
+    const round = floor(layoutReducer(base, { type: 'setRotation', id: 'o', rotation: Math.PI / 2 })).items[0]!;
+    expect(round.rotation).toBeCloseTo(Math.PI / 2, 9);
+  });
+
+  it('rotateItem leaves no opening off its wall either', () => {
+    const after = floor(layoutReducer(base, { type: 'rotateItem', id: 'o' })).items[0]!;
+    expect(Math.abs(Math.sin(after.rotation! + Math.PI / 2))).toBeLessThan(1e-9);
+  });
+
+  it('a camera keeps the raw channel its handlers reseat after', () => {
+    const cam = makeItem({ id: 'c', type: 'security-camera', name: 'Camera', width: 0.25, depth: 0.2, position: { x: 0.2, z: -2 }, rotation: Math.PI / 2, cameraBracket: true });
+    const s: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors: [makeFloor({ interiorWalls: [A], items: [cam] })] }), activeFloorIndex: 0 };
+    expect(floor(layoutReducer(s, { type: 'setRotation', id: 'c', rotation: 0.4 })).items[0]?.rotation).toBe(0.4);
+  });
+});

@@ -82,4 +82,18 @@ describe('useItemCommands', () => {
     const explore = renderHook(() => useItemCommands({ ...setup(makeFloor({ items }), ['a']).options, exploring: true }));
     expect(explore.result.current.canTwistItem('a')).toBe(false);
   });
+
+  it('R turns a lone door round on its wall, and Shift+R is refused for it (#740)', () => {
+    const door = makeItem({ id: 'd', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: 0 }, rotation: 0 });
+    const { result, actions, options } = setup(makeFloor({ items: [door] }), ['d']);
+    act(() => {
+      result.current.rotateItemHandler('d');
+    });
+    expect(actions.setRotation).toHaveBeenCalledWith('d', Math.PI);
+    expect(options.playCue).toHaveBeenLastCalledWith('rotate');
+    vi.mocked(actions.setRotation).mockClear();
+    act(() => result.current.rotateItemByHandler('d', Math.PI / 12));
+    expect(actions.setRotation).not.toHaveBeenCalled();
+    expect(options.playCue).toHaveBeenLastCalledWith('refused');
+  });
 });

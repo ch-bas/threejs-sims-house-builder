@@ -7,7 +7,7 @@ import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { randomSuffix } from '../lib/ids';
-import { reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
+import { isOpening, reseatWallMountedItem, settleWallMountedItem } from '../lib/opening-snap';
 import { doorTrackRefusalIn } from '../lib/opening-walls';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { selectionTurns } from './layout-reducer';
@@ -167,7 +167,10 @@ export function useItemCommands({
         playCue('rotate');
         return true;
       }
-      const next = ((item.rotation ?? 0) + Math.PI / 2) % (Math.PI * 2);
+      // A door or window stays on its wall's axis (#740): R turns it round,
+      // to open from the other side; anything else quarter-turns.
+      const step = isOpening(item.type) ? Math.PI : Math.PI / 2;
+      const next = ((item.rotation ?? 0) + step) % (Math.PI * 2);
       // A barn or pocket door turned round runs its track the other way (#1034).
       const refusal = doorTrackRefusalIn({ ...item, rotation: next }, layout);
       if (refusal !== null) {
@@ -203,6 +206,12 @@ export function useItemCommands({
       if (!item) return;
       if (item.locked) {
         refuseLocked(itemLabel(item));
+        return;
+      }
+      // A door or window only faces along its wall (#740): a 15° turn would
+      // stand it across it, so it turns nothing, as in a selection (#583).
+      if (isOpening(item.type)) {
+        playCue('refused');
         return;
       }
       // In [0, 2π): a twist turns both ways.

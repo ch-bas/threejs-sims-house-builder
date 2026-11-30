@@ -116,4 +116,16 @@ describe('zone labels on a repaint (#774 review)', () => {
     expect(zoneArea(zone, [overlapping[0]!])).toBeCloseTo(12, 6);
     expect(zoneArea({ ...zone, w: 2 }, overlapping)).toBeCloseTo(8 - 2, 6);
   });
+
+  it('measures again when a zone object takes a new outline or new holes in place', () => {
+    const keepOut: KeepOutRect[] = [{ x0: 3, x1: 4, z0: 0, z1: 1, hole: true }];
+    const square = [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 4, z: 4 }, { x: 0, z: 4 }];
+    const zone: RoomZone = { id: 'p', name: 'P', color: '#000', x: 0, z: 0, w: 4, d: 4, outline: square };
+    expect(zoneArea(zone, keepOut)).toBeCloseTo(15, 6);
+    // Same rectangle, an L now: the cached square must not answer.
+    zone.outline = [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 4, z: 2 }, { x: 2, z: 2 }, { x: 2, z: 4 }, { x: 0, z: 4 }];
+    expect(zoneArea(zone, keepOut)).toBeCloseTo(11, 6);
+    zone.holes = [[{ x: 0.5, z: 0.5 }, { x: 1.5, z: 0.5 }, { x: 1.5, z: 1.5 }, { x: 0.5, z: 1.5 }]];
+    expect(zoneArea(zone, keepOut)).toBeCloseTo(10, 6);
+  });
 });

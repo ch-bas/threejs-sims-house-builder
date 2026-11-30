@@ -18,7 +18,7 @@ import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatch
 import { remapGroupIds } from '../lib/groups';
 import { t } from '../lib/i18n';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
-import { isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
+import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
@@ -795,10 +795,23 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
 
     case 'setRotation':
       // Raw on purpose apart from the lock: this is the channel the camera
-      // handlers use to set an exact facing before reseating.
-      return patchItem(state, action.id, keepsDoorTrack(state, (item) =>
-        item.locked ? null : { rotation: action.rotation }
-      ));
+      // handlers use to set an exact facing before reseating. A door or
+      // window settles back on its wall's axis: one turned across it stood
+      // alone, and no wall owned it any more (#740).
+      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
+        if (item.locked) return null;
+        if (!isOpening(item.type) || !item.position) return { rotation: action.rotation };
+        const settled = settleWallMountedItem(
+          { ...item, rotation: action.rotation },
+          item.position,
+          state.layout.width,
+          state.layout.height,
+          activeInteriorWalls(state),
+          activeFrontGap(state),
+          state.layout.cutout
+        );
+        return { rotation: action.rotation, ...settled };
+      }));
 
     // -- bulk item operations -----------------------------------------------
     // Surprise and auto-arrange. Whatever leaves the floor (an id the new
