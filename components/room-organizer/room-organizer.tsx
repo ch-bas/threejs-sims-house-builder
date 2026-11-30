@@ -9,6 +9,7 @@ import { SelectionProvider } from './contexts/selection-context';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
+import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
 import { useCameraPad, useCameraPresets, useCameraTargetOnStorey } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
@@ -280,6 +281,10 @@ export function RoomOrganizer(): JSX.Element {
   // Undo for an unpin's notice; set once the history exists, below.
   const undoRef = useRef<() => void>(() => {});
   const undoLatest = useCallback(() => undoRef.current(), []);
+  // Pinned dimensions are a planning tool: game mode leaves them out (#1028).
+  const pinShown = useToolShown('pinnedDimensions');
+  // Each mode keeps its own house (#1036): a parked copy goes once the save holds it.
+  useSettleParkedHouses();
   const measure = useMeasureTool({ layout, activeFloor, activeFloorIndex, measurementMode: view.measurementMode, actions, undo: undoLatest, planShown: view.view2D, playCue });
   const measurementPoints = measure.points;
   const { placeFloorPoint, clear: clearMeasurement, selectedPinId: measuredPinId, selectPin: selectMeasuredPin } = measure;
@@ -1303,7 +1308,7 @@ export function RoomOrganizer(): JSX.Element {
         measurementDistance={measurementDistance(measurementPoints)}
         {...(view.measurementMode ? { measurementPointsPlaced: measurementPoints.length } : {})}
         // Pinning edits the house: not while exploring; and only on the plan, where pins show (#921).
-        {...(view.measurementMode && !exploring && view.view2D ? { onPinMeasurement: measure.pin } : {})}
+        {...(view.measurementMode && !exploring && view.view2D && pinShown ? { onPinMeasurement: measure.pin } : {})}
         measurePin={measurePick}
         wallDrawStatus={wallDrawStatus}
         onWallLength={handleWallLength}

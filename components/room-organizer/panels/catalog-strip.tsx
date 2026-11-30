@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useEditorView } from '../contexts';
+import { useCatalogShown } from '../hooks/use-app-mode';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
@@ -46,10 +47,13 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const showNames = touch || compact;
 
-  const items =
+  // Game mode leaves CCTV and Wi-Fi out (#1028).
+  const shown = useCatalogShown();
+  const items = (
     category === 'all'
       ? FURNITURE_CATALOG
-      : FURNITURE_CATALOG.filter((item) => item.category === category);
+      : FURNITURE_CATALOG.filter((item) => item.category === category)
+  ).filter((item) => shown.item(item));
   const pageSize = catalogPageSize(items.length, compact, PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, pages - 1);
@@ -65,7 +69,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
   useScrollCue(gridRef, `${compact}:${category}`, 'x');
 
   // Cameras get a dedicated, type-grouped menu rather than the paged grid.
-  if (category === 'security') {
+  if (category === 'security' && shown.category('security')) {
     return (
       <div
         className={`pointer-events-auto pc-glass pc-catalog-strip${collapsed ? '' : ' pc-catalog-strip--menu'}`}
