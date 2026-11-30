@@ -99,8 +99,8 @@ const STAIR_STEP_OFF = 0.35;
 const DOOR_SIDE = 0.45;
 /** Footprints past this (m) are no lot the game offers. */
 const MAX_FOOTPRINT = 1000;
-/** Indoor cells past which a storey's walks are estimated, not pathed (a 50 m by 48 m storey). */
-const EXACT_CELLS = 60000;
+/** Indoor cells past which a storey's walks are estimated, not pathed (a 28 m square storey). */
+const EXACT_CELLS = 20000;
 /** How much longer than the straight line an estimated walk is. */
 const DETOUR = 1.25;
 /** A point counts as stood on from free floor this near it (m). */
@@ -166,8 +166,6 @@ export function walkableFootprint(layout: Pick<RoomLayout, 'width' | 'height'>):
   return ok(layout.width) && ok(layout.height);
 }
 
-/** Living seats that make a room a living room when there's more to it than a seat in a hall. */
-const LIVING_EXTRAS: ReadonlySet<string> = new Set(['tv', 'coffee-table', 'glass-coffee-table', 'armchair', 'sofa', 'loveseat', 'corner-sofa', 'bookshelf', 'fireplace', 'recliner', 'rug']);
 const SEAT_ONLY: ReadonlySet<string> = new Set(['sofa', 'loveseat', 'corner-sofa']);
 const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity']);
 
@@ -210,9 +208,9 @@ function isLivingThing(type: string): boolean {
  */
 function circulation(room: HouseRoom, stairEnds: readonly Place[], stairItems: readonly FurnitureItem[]): boolean {
   if (room.type !== 'living') return false;
-  const seats = room.items.filter((item) => SEAT_ONLY.has(item.type)).length;
-  const extras = room.items.filter((item) => LIVING_EXTRAS.has(item.type)).length - seats;
-  if (seats > 1 || extras > 0) return false;
+  // A seat with a rug or a small table by it is still a landing; a TV or a second seat makes a living room.
+  const seats = room.items.filter((item) => SEAT_ONLY.has(item.type) || item.type === 'armchair' || item.type === 'recliner').length;
+  if (seats > 1 || room.items.some((item) => item.type === 'tv' || item.type === 'fireplace')) return false;
   const stairs = stairEnds.some((end) => end.floor === room.floor && zoneContains(room.shape, end.x, end.z)) || stairItems.some((item) => zoneContains(room.shape, item.position!.x, item.position!.z));
   return stairs || room.doors.length >= 3;
 }
@@ -235,6 +233,16 @@ function storeyDoors(floor: FloorLayout, index: number, rooms: HouseRoom[]): Hou
   return doors;
 }
 
+/** Whether segment ab crosses segment cd (touching ends don't count). */
+export function segmentsCross(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number): boolean {
+  const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
+  const d1 = side(cx, cz, dx, dz, ax, az);
+  const d2 = side(cx, cz, dx, dz, bx, bz);
+  const d3 = side(ax, az, bx, bz, cx, cz);
+  const d4 = side(ax, az, bx, bz, dx, dz);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
 /**
  * Build the world for a house. The ground storey's lot is walked as the
  * live walkers walk it, the garden open (the day is clear).
@@ -251,6 +259,16 @@ export function buildHouseWorld(given: RoomLayout): HouseWorld {
     if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
     let spots = findNeedSpots(floor.items, seats);
     if (nav?.outdoor) spots = [...spots, ...findGardenSpots(floor.items, seats)];
+    // Something facing a partition is used from the far side of it by nobody: the walk to it must not cross a wall.
+    const walls = floor.interiorWalls ?? [];
+    const byId = new Map(floor.items.map((item) => [item.id, item]));
+    spots = spots.filter((spot) => {
+      const at = byId.get(spot.itemId)?.position;
+      if (!at) return true;
+      if (walls.some((w) => segmentsCross(at.x, at.z, spot.x, spot.z, w.x1, w.z1, w.x2, w.z2))) return false;
+      // Nor through the shell: an indoor thing used from outside, or an outdoor one from in.
+      return isInsideBuilding(layout, at.x, at.z) === isInsideBuilding(layout, spot.x, spot.z);
+    });
     const rooms = storeyRooms(layout, index);
     const doors = storeyDoors(floor, index, rooms);
     return { index, floor, nav, seats, spots, rooms, doors };
@@ -290,7 +308,14 @@ export function buildHouseWorld(given: RoomLayout): HouseWorld {
     const nav = storeys[place.floor]?.nav;
     const cell = cellOf(place);
     // A point whose nearest free floor is out of reach (a shelf walled into a closet) can't be got to.
-    const near = nav !== null && nav !== undefined && cell >= 0 && Math.hypot(cellX(nav, cell) - place.x, cellZ(nav, cell) - place.z) <= SNAP_REACH;
+    // Never snapped across a wall: a toilet boxed in behind a partition stays out of reach.
+    const walls = storeys[place.floor]?.floor.interiorWalls ?? [];
+    const near =
+      nav !== null &&
+      nav !== undefined &&
+      cell >= 0 &&
+      Math.hypot(cellX(nav, cell) - place.x, cellZ(nav, cell) - place.z) <= SNAP_REACH &&
+      !walls.some((w) => segmentsCross(place.x, place.z, cellX(nav, cell), cellZ(nav, cell), w.x1, w.z1, w.x2, w.z2));
     const region = near ? nav.region[cell]! : -1;
     regions.set(key, region);
     return region;

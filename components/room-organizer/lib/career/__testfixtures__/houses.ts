@@ -1,5 +1,5 @@
 import { makeFloor, makeItem, makeLayout } from '../../__testfixtures__/fixtures';
-import type { FurnitureItem, InteriorWall, RoomLayout } from '../../types';
+import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout } from '../../types';
 import type { Commission, Resident } from '../types';
 
 /**
@@ -211,3 +211,29 @@ export function big(): RoomLayout {
   return makeLayout({ width: 24, height: 18, floors });
 }
 
+
+/** The reviewer's grid house: `storeys` storeys of W by D metres, `perFloor` things each, partitions optional. */
+export function gridHouse(storeys: number, perFloor: number, W: number, D: number, withWalls: boolean): RoomLayout {
+  const types = ['bed', 'sofa', 'tv', 'bookshelf', 'toilet', 'shower', 'fridge', 'stove', 'counter', 'dining-table', 'desk', 'floor-lamp', 'wardrobe', 'toy-box', 'single-bed', 'bathroom-sink', 'upright-piano', 'bathtub'];
+  const floors: FloorLayout[] = [];
+  for (let f = 0; f < storeys; f++) {
+    const items: FurnitureItem[] = [];
+    let k = 0;
+    const cols = Math.ceil(Math.sqrt(perFloor * W / D));
+    const rows = Math.ceil(perFloor / cols);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (items.length >= perFloor) break;
+      const x = -W / 2 + 1 + (c + 0.5) * ((W - 4) / cols);
+      const z = -D / 2 + 1 + (r + 0.5) * ((D - 2) / rows);
+      if (x > W / 2 - 3.5 && Math.abs(z) < 3) continue;
+      const t = types[k++ % types.length]!;
+      items.push(item({ id: `f${f}-${k}`, type: t, width: 0.8, depth: 0.6, height: 0.9, position: { x, z }, rotation: ((k % 4) * Math.PI) / 2 }));
+    }
+    if (f < storeys - 1) items.push(item({ id: `f${f}-stairs`, type: 'stairs', width: 1.2, depth: 2.4, height: 3, position: { x: W / 2 - 1.5, z: 0 }, rotation: f % 2 ? 0 : Math.PI }));
+    if (f === 0) { items.push(door('front', 0, D / 2, Math.PI)); for (let g = 0; g < 8; g++) items.push(item({ id: `g${g}`, type: ['garden-bench', 'bbq', 'picnic-table', 'sun-lounger'][g % 4]!, width: 1.2, depth: 0.8, height: 0.8, position: { x: -W / 2 + 2 + g * 2.5, z: D / 2 + 4 }, rotation: 0 })); }
+    const walls = withWalls ? [wall(`w${f}a`, -W / 2, -1, W / 2 - 3.5, -1), wall(`w${f}b`, -W / 2 + W / 3, -1, -W / 2 + W / 3, D / 2)] : [];
+    if (withWalls) items.push(door(`d${f}a`, -W / 4, -1, 0), door(`d${f}b`, W / 4, -1, 0), door(`d${f}c`, -W / 2 + W / 3, D / 4, Math.PI / 2));
+    floors.push(makeFloor({ id: `fl${f}`, items, interiorWalls: walls }));
+  }
+  return makeLayout({ width: W, height: D, floors });
+}

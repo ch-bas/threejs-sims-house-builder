@@ -257,6 +257,33 @@ describe('each kind of finding (#1024)', () => {
     expect(out).toContain('privateBedrooms');
   });
 
+  it('a seat with a rug on the landing is still a landing', () => {
+    const layout = spoilt(({ upper }) => {
+      upper.push(item({ id: 'ls', type: 'loveseat', width: 1.4, depth: 0.8, height: 0.8, position: { x: 4.5, z: 3.2 }, rotation: -Math.PI / 2 }));
+      upper.push(item({ id: 'rug', type: 'rug', width: 1.0, depth: 1.4, height: 0.01, position: { x: 3.8, z: 3.0 }, rotation: 0 }));
+    });
+    const out = kinds(layout);
+    expect(out).not.toContain('bedroomOffLiving');
+    expect(out).toContain('privateBedrooms');
+  });
+
+  it('a TV in the bathroom does not make the toilet open', () => {
+    const layout = spoilt(({ upper }) => {
+      upper.push(item({ id: 'btv', type: 'tv', width: 0.8, depth: 0.3, height: 0.5, position: { x: -2.5, z: 0.7 }, rotation: Math.PI }));
+    });
+    expect(kinds(layout)).not.toContain('openToilet');
+  });
+
+  it('tables pushed together in one room seat their chairs together', () => {
+    const layout = spoilt(({ ground }) => {
+      ground.push(item({ id: 'table2', type: 'dining-table', width: 1.6, depth: 0.9, height: 0.75, position: { x: -2.5, z: 2.9 }, rotation: 0 }));
+      ground.push(item({ id: 'chair-t1', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: -3.0, z: 3.7 }, rotation: Math.PI }));
+      ground.push(item({ id: 'chair-t2', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: -2.0, z: 3.7 }, rotation: Math.PI }));
+    });
+    expect(findings(layout, 'tableSeatsEveryone', 6)[0]?.params).toEqual({ seats: 6, people: 6 });
+    expect(findings(familyHouse(), 'tableTooSmall', 6)[0]?.params).toEqual({ seats: 4, people: 6 });
+  });
+
   it('the order things are stored in changes nothing', () => {
     const base = JSON.stringify(critiqueHouse(buildHouseWorld(familyHouse()), 4));
     const shuffled = spoilt(({ ground, upper, groundWalls, upperWalls }) => {
