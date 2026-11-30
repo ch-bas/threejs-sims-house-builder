@@ -2,7 +2,7 @@ import { LAMP_POOL_SIZE, type LampPoolPlan } from '../lib/night-lights';
 import { fitSunShadow, type ShadowBox, type SunShadowFit, type Vec3 } from '../lib/sun-shadow';
 import { disposeScene } from './builder-utils';
 import { applyOutdoorWeather } from './outdoor';
-import { applyOutdoorLampMask, setOutdoorLampMaskLive } from './outdoor-lamps';
+import { applyOutdoorLampMask, setOutdoorLampMaskLive, setOutdoorSkyFill } from './outdoor-lamps';
 import { SKY_RADIUS, followCamera, mulberry32, updateSky } from './sky';
 import type { Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -267,12 +267,17 @@ const FILL_KEY = 'indoorFill';
  * turned from a lamp was black beside a bright wall. 0 is the plain sky fill,
  * and the orbit view always stays there. No light added: it leans the
  * hemisphere over, and `applyTimeOfDay` keeps it through an hour step.
+ * Outdoor surfaces keep the plain sky fill while the lamps are on (#953).
  */
 export function applyIndoorFill(scene: ThreeNS.Scene, fill: number): void {
   scene.userData[FILL_KEY] = fill;
   const hemisphere = scene.children.find((obj) => obj.userData.type === LIGHTING_TAGS.Hemisphere) as ThreeNS.HemisphereLight | undefined;
   const sky = hemisphere?.userData.sky as SkyProfile['hemisphere'] | undefined;
   if (!hemisphere || !sky) return;
+  // Outdoors keeps the plain sky, also seen through a window (#953).
+  const outdoorSky = hemisphere.color.setHex(sky.sky).multiplyScalar(sky.intensity);
+  const outdoorGround = hemisphere.groundColor.setHex(sky.ground).multiplyScalar(sky.intensity);
+  setOutdoorSkyFill(outdoorSky, outdoorGround);
   hemisphere.color.setHex(mixHex(sky.sky, ROOM_BOUNCE_SKY, fill));
   hemisphere.groundColor.setHex(mixHex(sky.ground, ROOM_BOUNCE_GROUND, fill));
   hemisphere.intensity = sky.intensity + (ROOM_BOUNCE - sky.intensity) * fill;

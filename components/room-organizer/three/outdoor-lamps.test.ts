@@ -7,6 +7,7 @@ import {
   applyOutdoorLampMask,
   maskedLightsChunk,
   setOutdoorLampMaskLive,
+  setOutdoorSkyFill,
   shutOutIndoorLamps,
   shutOutIndoorLampsOutside,
   shutOutIndoorLampsUnder,
@@ -36,6 +37,26 @@ describe('indoor lamps on outdoor materials (#664)', () => {
     const patched = maskedLightsChunk(ShaderChunk.lights_fragment_begin);
     expect(patched).not.toBe(ShaderChunk.lights_fragment_begin);
     expect(patched).toContain('directLight.color *= lampReachesOutdoors[ i ];');
+  });
+
+  it('takes the hemisphere fill from the plain sky, not the lit room (#953)', () => {
+    const patched = maskedLightsChunk(ShaderChunk.lights_fragment_begin);
+    expect(patched).not.toContain('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )');
+    expect(patched).toContain('mix( outdoorHemiGround, outdoorHemiSky,');
+    // On a shell wall, the inside face keeps the room's bounce.
+    const faces = maskedLightsChunk(ShaderChunk.lights_fragment_begin, true);
+    expect(faces).toContain('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ), mix( outdoorHemiGround');
+    expect(faces).toContain('vOutsideFace );');
+  });
+
+  it('shares the sky fill between every outdoor material', () => {
+    setOutdoorSkyFill({ r: 0.1, g: 0.2, b: 0.3 }, { r: 0.01, g: 0.02, b: 0.03 });
+    const a = compile(patchedMaterial());
+    const b = compile(patchedMaterial());
+    expect(a.fragmentShader).toContain('uniform vec3 outdoorHemiSky;');
+    expect(a.uniforms.outdoorHemiSky).toBe(b.uniforms.outdoorHemiSky);
+    expect(a.uniforms.outdoorHemiSky?.value).toEqual([0.1, 0.2, 0.3]);
+    expect(a.uniforms.outdoorHemiGround?.value).toEqual([0.01, 0.02, 0.03]);
   });
 
   it('gives every patched material the same mask, one float per pool slot', () => {

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LAMP_POOL_SIZE, planLampPool, type LampLight } from '../lib/night-lights';
 import {
   addLights,
+  applyIndoorFill,
   applyLampPool,
   applyShadowQuality,
   computeNightSky,
@@ -12,6 +13,7 @@ import {
   isLampPrewarmHour,
   prewarmLampPool,
 } from './lighting';
+import { setOutdoorLampMaskLive, shutOutIndoorLamps } from './outdoor-lamps';
 import { followCamera } from './sky';
 import type * as ThreeNS from 'three';
 
@@ -385,5 +387,40 @@ describe('installEnvironment (#663)', () => {
     environment.dispose();
     expect(scene.environment).toBeNull();
     expect(bakes[1]!.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a lit room seen from outside the glass (#953)', () => {
+  function outdoorFill(): { sky: number[]; ground: number[] } {
+    const material = new THREE.MeshStandardMaterial();
+    shutOutIndoorLamps(THREE, material);
+    setOutdoorLampMaskLive(true);
+    const shader = { uniforms: {} as Record<string, { value: number[] }>, fragmentShader: '#include <lights_fragment_begin>', vertexShader: '' };
+    material.onBeforeCompile(shader as never, null as never);
+    setOutdoorLampMaskLive(false);
+    return { sky: shader.uniforms.outdoorHemiSky!.value, ground: shader.uniforms.outdoorHemiGround!.value };
+  }
+
+  it('keeps the outdoors on the plain sky fill while the room leans to its bounce', () => {
+    const scene = new THREE.Scene();
+    addLights(THREE, scene);
+    const hemi = scene.children.find((obj) => (obj as ThreeNS.HemisphereLight).isHemisphereLight) as ThreeNS.HemisphereLight;
+    const plainAt = (hour: number) => {
+      const { sky, ground, intensity } = computeSkyProfile(hour).hemisphere;
+      return { sky: new THREE.Color(sky).multiplyScalar(intensity).toArray(), ground: new THREE.Color(ground).multiplyScalar(intensity).toArray() };
+    };
+    // What applyTimeOfDay hands the hemisphere at 22:00.
+    hemi.userData.sky = computeSkyProfile(22).hemisphere;
+    applyIndoorFill(scene, 0);
+    expect(outdoorFill()).toEqual(plainAt(22));
+    expect(hemi.color.clone().multiplyScalar(hemi.intensity).toArray()).toEqual(plainAt(22).sky);
+
+    applyIndoorFill(scene, 1);
+    expect(hemi.intensity).toBeGreaterThan(1);
+    expect(outdoorFill()).toEqual(plainAt(22));
+    // An hour step keeps the room's lean, and the outdoors follows the new sky.
+    hemi.userData.sky = computeSkyProfile(2).hemisphere;
+    applyIndoorFill(scene, 1);
+    expect(outdoorFill()).toEqual(plainAt(2));
   });
 });
