@@ -356,7 +356,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
         {hint && (
           <>
             <Dot />
-            <span>{hint}</span>
+            <span className="pc-walk-hint">{hint}</span>
           </>
         )}
         {onExit && (

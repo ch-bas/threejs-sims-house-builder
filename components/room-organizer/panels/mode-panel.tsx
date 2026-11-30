@@ -12,7 +12,7 @@ import { MAX_FUNDS, MIN_FUNDS, readFunds } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAmount, formatMoney } from '../lib/format';
 import { canVibrate, saveHapticsChoice } from '../lib/haptics';
-import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { nextSoundSetting, soundTileLabel } from '../lib/view-options';
 import { isComposingKey } from '../lib/walk-input';
@@ -35,12 +35,14 @@ export interface ModePanelProps {
 const MODES: ReadonlyArray<{
   key: GameMode;
   label: MessageId;
+  /** The phone dock's one-line name (#1044). */
+  short: MessageId;
   icon: PlotcraftIconName;
   hint: MessageId;
 }> = [
-  { key: 'live',  label: 'panelsBEdit.modeExplore', icon: 'live',  hint: 'panelsBEdit.modeExploreHint' },
-  { key: 'build', label: 'panelsBEdit.modeDesign',  icon: 'build', hint: 'panelsBEdit.modeDesignHint' },
-  { key: 'buy',   label: 'panelsBEdit.modeFurnish', icon: 'buy',   hint: 'panelsBEdit.modeFurnishHint' },
+  { key: 'live',  label: 'panelsBEdit.modeExplore', short: 'panelsBEdit.modeExploreShort', icon: 'live',  hint: 'panelsBEdit.modeExploreHint' },
+  { key: 'build', label: 'panelsBEdit.modeDesign',  short: 'panelsBEdit.modeDesignShort',  icon: 'build', hint: 'panelsBEdit.modeDesignHint' },
+  { key: 'buy',   label: 'panelsBEdit.modeFurnish', short: 'panelsBEdit.modeFurnishShort', icon: 'buy',   hint: 'panelsBEdit.modeFurnishHint' },
 ];
 
 export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Element {
@@ -48,6 +50,8 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
   const view = useViewSettings('showCameraVision', 'showMinimap', 'showNpcs', 'snapToGrid', 'soundsEnabled', 'ambienceEnabled', 'hapticsEnabled', 'view2D');
   // Only where a buzz can happen: a touch-first device with the API (#687).
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
+  // The dock keeps English's pill: a longer language takes its short names there (#1044).
+  const docked = useMediaQuery(COMPACT_DOCK_QUERY);
   const hapticsSwitch = coarsePointer && canVibrate();
   const { setAutoCycleLighting, setView, toggle } = useEditorViewActions();
   const gameMode = useEditorView((state) => state.gameMode);
@@ -194,7 +198,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
                 className={`pc-mode-label${isActive ? ' pc-mode-label--active' : ''}`}
                 style={{ fontSize: 11 }}
               >
-                {t(entry.label)}
+                {t(docked ? entry.short : entry.label)}
               </span>
             </button>
           );
