@@ -33,6 +33,8 @@ export const careerClients: Translation<typeof en> = {
   householdGrandparents: '退休的祖父母',
   householdThreeGenerations: '三代同堂',
   residentAge: '{name}，{age} 岁',
+  houseForTwo: '{a}和{b}的新家',
+  houseForFamily: '{a}一家的新家',
   traitCook: '爱做饭',
   traitWorksFromHome: '在家办公',
   traitAvoidsStairs: '讨厌爬楼梯',

@@ -9,9 +9,11 @@
  * knows for that type: the catalogue's own, a door or window style's, or one
  * placed items carried before the catalogue had it (`NAME_ALIASES`).
  */
+import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
 import { FURNITURE_CATALOG } from '../constants';
 import { catalogue } from './en/catalogue';
 import { getLanguage, t, type MessageId } from './index';
+import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
 import type { QualityChoice } from '../render-quality';
 import type { RoomShapeId } from '../room-shapes';
@@ -193,10 +195,48 @@ export function floorLabel(floor: { name: string }): string {
   return level === 0 ? t('aHeader.floorGround') : t('aHeader.floorUpper', { level, number: level + 1 });
 }
 
-/** The name to show for a house: the default "My Home" or "Untitled" in the current language, any other as typed. */
-export function houseLabel(name: string): string {
-  if (getLanguage() === 'en') return name;
+/** A library copy's " (2)" suffix (`freeLibraryName`), split off the name it was added to. */
+function splitCopySuffix(name: string): { base: string; suffix: string } {
+  const match = / \(\d+\)$/.exec(name);
+  return match ? { base: name.slice(0, match.index), suffix: match[0] } : { base: name, suffix: '' };
+}
+
+/** A default or generated name in the current language; null for one the player typed. */
+function generatedHouseName(name: string): string | null {
   if (name === 'My Home') return t('aHeader.houseDefault');
   if (name === 'Untitled') return t('aHeader.houseUntitled');
-  return name;
+  const career = parseHouseName(name);
+  return career ? houseNameShown(career.residents, career.quick) : null;
+}
+
+/**
+ * The name to show for a house known by its name only (a library entry, a
+ * restore point): the default "My Home" or "Untitled" and the career's own
+ * ("Quick job", "House for Ada & Ben", each with a library copy's " (2)")
+ * in the current language, any other as typed. A house at hand goes through
+ * `shownHouseName`, which reads its brief.
+ */
+export function houseLabel(name: string): string {
+  if (getLanguage() === 'en') return name;
+  const { base, suffix } = splitCopySuffix(name);
+  const shown = generatedHouseName(base);
+  return shown === null ? name : `${shown}${suffix}`;
+}
+
+/**
+ * The name to show for a house: a commission's (`layout.commission`) from
+ * its brief, so the house and the brief card name the clients alike; one the
+ * player renamed as typed; any other through `houseLabel`. Saved names stay
+ * English: a house still carrying the English name its brief generated is
+ * the one shown translated.
+ */
+export function shownHouseName(name: string, commission?: Pick<CommissionRef, 'quick' | 'brief'> | null): string {
+  if (getLanguage() === 'en') return name;
+  const residents = commission?.brief?.residents;
+  if (commission && (commission.quick === true || residents)) {
+    const quick = commission.quick === true;
+    const { base, suffix } = splitCopySuffix(name);
+    if (base === houseNameEnglish(residents ?? [], quick)) return `${houseNameShown(residents ?? [], quick)}${suffix}`;
+  }
+  return houseLabel(name);
 }

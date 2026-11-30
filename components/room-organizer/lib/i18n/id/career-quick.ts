@@ -4,6 +4,7 @@ import type { careerQuick as en } from '../en/career-quick';
 export const careerQuick: Translation<typeof en> = {
   replaceTitle: 'Mulai pekerjaan singkat sebagai ganti rumah ini?',
   hintsLabel: 'Pekerjaan singkat',
+  houseName: 'Pekerjaan singkat',
   /** n, total: the hint's place in the chain. */
   step: 'Langkah {n} dari {total}',
   hintFurnish: 'Dua keinginan klien Anda ada di kartunya. Tambahkan yang mereka minta dari katalog.',

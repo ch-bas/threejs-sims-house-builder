@@ -6,6 +6,7 @@ import {
   readLayoutFromFile,
 } from '../lib/file-io';
 import { t } from '../lib/i18n';
+import { shownHouseName } from '../lib/i18n/names';
 import { exportFileName } from '../lib/plan-export/download';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
@@ -177,7 +178,7 @@ export function useImportExport({
         // A file naming its floor-plan image by ref (a stored house's raw
         // download) gets it from this browser's image store, if it is there (#936).
         const next = await resolvePlanImage(await readLayoutFromFile(file));
-        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: next.name }) }))) return false;
+        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: shownHouseName(next.name, next.commission) }) }))) return false;
         // The house on screen after the answer, not when it asked.
         snapshotBeforeReplace(layoutStore.getState().layout);
         commitHistoryNow();

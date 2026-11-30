@@ -20,7 +20,7 @@ import { formatMoney } from '../format';
 import { t } from '../i18n';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { CAREER_LEVELS } from './levels';
-import { FIRST_NAME_KEYS, isHouseholdKey, residentNameEnglish, type HouseholdKey } from './names';
+import { FIRST_NAME_KEYS, houseNameEnglish, isHouseholdKey, type HouseholdKey } from './names';
 import { BASINS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_IDS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wish-data';
 import type { FloorLayout, NeighbourSpec, RoomLayout } from '../types';
 import type { CareerLevel, Commission, CommissionBrief, CommissionRef, LotKind, LotSpec, Resident, ResidentTrait, WishId } from './types';
@@ -502,10 +502,7 @@ export const SLOPE_DROP = 1.2;
 
 /** The English name a commission's house is saved under: "House for Ada & Ben". */
 export function commissionHouseName(commission: Commission): string {
-  const [first, second] = commission.residents;
-  const a = residentNameEnglish(first?.nameKey ?? '');
-  if (commission.residents.length === 2 && second) return `House for ${a} & ${residentNameEnglish(second.nameKey)}`;
-  return `House for ${a} & family`;
+  return houseNameEnglish(commission.residents, commission.quick === true);
 }
 
 /**
