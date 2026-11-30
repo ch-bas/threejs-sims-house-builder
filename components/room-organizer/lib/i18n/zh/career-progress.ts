@@ -1,0 +1,60 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerProgress as en } from '../en/career-progress';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+const signed = (p: MessageParams): string => {
+  const delta = n(p, 'delta');
+  return delta < 0 ? `\u2212${Math.abs(delta)}` : `+${delta}`;
+};
+
+export const careerProgress: Translation<typeof en> = {
+  itemLocked: '建筑师等级 {level} 解锁。完成委托来赢得声望。',
+  lockedBadge: '{level} 级',
+  floorsLocked: '建筑师等级 {level} 可以建更多楼层。',
+  alreadyHandedOver: '这栋房子已经交付：它在职业记录里。',
+  notWhileTouring: '参观共享的房子时，不会保存职业进度。',
+  newerCareer: '职业进度由更新版本的应用保存，此版本不会更改它。请重新加载页面以更新。',
+  noRoom: '无法保存职业进度：此浏览器的存储空间已满。请删除一个已保存的布局或旧的恢复点，然后重试。',
+  storageBlocked: '无法保存职业进度：此浏览器阻止了本网站的存储。',
+  backupHoldsCareer: (p) => plural(n(p), { other: '建筑师职业（{count} 栋已完成的房子）' }),
+  restoredCareer: (p) => plural(n(p), { other: '职业中的 {count} 栋已完成的房子' }),
+  failedCareer: '职业进度',
+  title: '建筑师职业',
+  level: '等级 {level}',
+  earnings: '收入',
+  reputation: '声望',
+  towardsNext: '升到下一级的进度',
+  progressText: '声望 {into}/{span}，升至等级 {level}',
+  topLevel: '已达到最高等级',
+  nextOpens: '等级 {level} 解锁：{list}',
+  lotStarter: '入门地块',
+  lotNarrow: '狭长的联排地块',
+  lotCorner: '转角地块',
+  lotSloped: '坡地地块',
+  lotWideGarden: '带大花园的地块',
+  unlockTier2: '更多目录物品',
+  unlockTier3: '高级物品',
+  unlockFloors: (p) => plural(n(p), { other: '最多 {count} 层' }),
+  unlockWishes: (p) => plural(n(p), { other: '有 {count} 个愿望的客户' }),
+  levelReached: '建筑师等级 {level}！新解锁：{list}。',
+  history: '已完成的房子',
+  historyEmpty: '还没有交付任何房子。每交付一栋都会获得酬金，并提升声望。',
+  starsLabel: (p) => plural(n(p), { other: '{count}/3 星' }),
+  paid: '已付：{amount}',
+  reputationChange: (p) => `声望 ${signed(p)}`,
+  dailyTag: '每日委托',
+  quickTag: '快速委托',
+  commissionFallback: '委托',
+  houseGone: '它保存的房子已被删除。',
+  noNewTab: '浏览器没有打开新标签页。请允许此网站的弹出窗口，然后重试。',
+  tooBigToView: '这栋房子太大，无法作为链接打开。',
+  view: '查看',
+  viewHint: '在新标签页中以只读方式打开',
+  viewNamed: '查看“{name}”',
+  copy: '打开副本',
+  copyHint: '在库中保存一份副本并打开，继续建造',
+  copyNamed: '打开“{name}”的副本',
+  copyQuestion: '打开“{name}”的副本？',
+  copyName: '{name}（副本）',
+  openedCopy: '已打开“{name}”。撤销可以恢复原来的房子。',
+};

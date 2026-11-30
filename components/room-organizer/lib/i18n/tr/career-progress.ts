@@ -1,0 +1,60 @@
+import { type MessageParams, type Translation } from '../core';
+import type { careerProgress as en } from '../en/career-progress';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+const signed = (p: MessageParams): string => {
+  const delta = n(p, 'delta');
+  return delta < 0 ? `\u2212${Math.abs(delta)}` : `+${delta}`;
+};
+
+export const careerProgress: Translation<typeof en> = {
+  itemLocked: 'Mimar seviyesi {level} ile açılır. İtibar kazanmak için siparişleri tamamlayın.',
+  lockedBadge: 'Sv. {level}',
+  floorsLocked: 'Daha fazla kat, mimar seviyesi {level} ile açılır.',
+  alreadyHandedOver: 'Bu ev zaten teslim edildi: kariyer geçmişinizde duruyor.',
+  notWhileTouring: 'Paylaşılan bir evi gezerken kariyeriniz kaydedilmez.',
+  newerCareer: 'Kariyeriniz uygulamanın daha yeni bir sürümüyle kaydedildi; bu sürüm onu değiştirmez. Güncellemek için sayfayı yeniden yükleyin.',
+  noRoom: 'Kariyeriniz kaydedilemedi: bu tarayıcının depolama alanı dolu. Kayıtlı bir düzeni veya eski bir geri yükleme noktasını silip yeniden deneyin.',
+  storageBlocked: 'Kariyeriniz kaydedilemedi: bu tarayıcı, site için depolamayı engelliyor.',
+  backupHoldsCareer: (p) => `mimarlık kariyeriniz (${n(p)} tamamlanan ev)`,
+  restoredCareer: (p) => `kariyeriniz için ${n(p)} tamamlanan ev`,
+  failedCareer: 'kariyeriniz',
+  title: 'Mimarlık kariyeri',
+  level: 'Seviye {level}',
+  earnings: 'Kazanç',
+  reputation: 'İtibar',
+  towardsNext: 'Sonraki seviyeye ilerleme',
+  progressText: 'Seviye {level} için itibar: {into} / {span}',
+  topLevel: 'En yüksek seviyeye ulaşıldı',
+  nextOpens: 'Seviye {level} şunları açar: {list}',
+  lotStarter: 'başlangıç arsaları',
+  lotNarrow: 'dar sıra ev arsaları',
+  lotCorner: 'köşe arsaları',
+  lotSloped: 'eğimli arsalar',
+  lotWideGarden: 'geniş bahçeli arsalar',
+  unlockTier2: 'kataloğun daha büyük bir kısmı',
+  unlockTier3: 'premium eşyalar',
+  unlockFloors: (p) => `en fazla ${n(p)} kat`,
+  unlockWishes: (p) => `${n(p)} dilekli müşteriler`,
+  levelReached: 'Mimar seviyesi {level}! Yeni: {list}.',
+  history: 'Tamamlanan evler',
+  historyEmpty: 'Henüz teslim edilen ev yok. Her biri ücretini öder ve itibarınızı artırır.',
+  starsLabel: (p) => `3 yıldızdan ${n(p)}`,
+  paid: 'Ödenen: {amount}',
+  reputationChange: (p) => `${signed(p)} itibar`,
+  dailyTag: 'Günlük görev',
+  quickTag: 'Hızlı iş',
+  commissionFallback: 'Sipariş',
+  houseGone: 'Kayıtlı evi silindi.',
+  noNewTab: 'Tarayıcı yeni sekme açmadı. Bu site için açılır pencerelere izin verip yeniden deneyin.',
+  tooBigToView: 'Bu ev, bağlantı olarak açılamayacak kadar büyük.',
+  view: 'Görüntüle',
+  viewHint: 'Yeni sekmede salt okunur açın',
+  viewNamed: '“{name}”: görüntüle',
+  copy: 'Kopya açın',
+  copyHint: 'Kitaplığınıza bir kopya kaydedin ve inşaya devam etmek için açın',
+  copyNamed: '“{name}”: kopya açın',
+  copyQuestion: '“{name}”: kopya açılsın mı?',
+  copyName: '{name} (kopya)',
+  openedCopy: '“{name}” açıldı. Geri al, önceki evinizi geri getirir.',
+};

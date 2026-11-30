@@ -4,6 +4,7 @@ import { aGame } from './a-game';
 import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
+import { careerProgress } from './career-progress';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
@@ -34,6 +35,7 @@ const ZH: LanguageCatalogue = {
   aHeader,
   aItem,
   aTools,
+  careerProgress,
   catalogue,
   common,
   editor,

@@ -1,0 +1,60 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerProgress as en } from '../en/career-progress';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+const signed = (p: MessageParams): string => {
+  const delta = n(p, 'delta');
+  return delta < 0 ? `\u2212${Math.abs(delta)}` : `+${delta}`;
+};
+
+export const careerProgress: Translation<typeof en> = {
+  itemLocked: 'Wird mit Architekten-Stufe {level} freigeschaltet. Schließe Aufträge ab, um Ansehen zu verdienen.',
+  lockedBadge: 'Stufe {level}',
+  floorsLocked: 'Mehr Etagen ab Architekten-Stufe {level}.',
+  alreadyHandedOver: 'Dieses Haus wurde schon übergeben: Es steht in deiner Karriere-Chronik.',
+  notWhileTouring: 'Deine Karriere wird nicht gespeichert, während du dir ein geteiltes Haus ansiehst.',
+  newerCareer: 'Deine Karriere wurde von einer neueren Version der App gespeichert, darum ändert diese sie nicht. Lade die Seite neu, um zu aktualisieren.',
+  noRoom: 'Deine Karriere konnte nicht gespeichert werden: Der Speicher dieses Browsers ist voll. Lösche ein gespeichertes Layout oder einen alten Wiederherstellungspunkt und versuche es erneut.',
+  storageBlocked: 'Deine Karriere konnte nicht gespeichert werden: Dieser Browser blockiert den Speicher für die Seite.',
+  backupHoldsCareer: (p) => plural(n(p), { one: 'deine Architekten-Karriere ({count} fertiges Haus)', other: 'deine Architekten-Karriere ({count} fertige Häuser)' }),
+  restoredCareer: (p) => plural(n(p), { one: '{count} fertiges Haus für deine Karriere', other: '{count} fertige Häuser für deine Karriere' }),
+  failedCareer: 'deine Karriere',
+  title: 'Architekten-Karriere',
+  level: 'Stufe {level}',
+  earnings: 'Einnahmen',
+  reputation: 'Ansehen',
+  towardsNext: 'Fortschritt zur nächsten Stufe',
+  progressText: '{into} von {span} Ansehen bis Stufe {level}',
+  topLevel: 'Höchste Stufe erreicht',
+  nextOpens: 'Stufe {level} öffnet: {list}',
+  lotStarter: 'Einsteiger-Grundstücke',
+  lotNarrow: 'schmale Reihenhaus-Grundstücke',
+  lotCorner: 'Eckgrundstücke',
+  lotSloped: 'Hanggrundstücke',
+  lotWideGarden: 'Grundstücke mit großem Garten',
+  unlockTier2: 'mehr vom Katalog',
+  unlockTier3: 'Premium-Objekte',
+  unlockFloors: (p) => plural(n(p), { one: 'bis zu {count} Etage', other: 'bis zu {count} Etagen' }),
+  unlockWishes: (p) => plural(n(p), { one: 'Kunden mit {count} Wunsch', other: 'Kunden mit {count} Wünschen' }),
+  levelReached: 'Architekten-Stufe {level}! Neu: {list}.',
+  history: 'Fertige Häuser',
+  historyEmpty: 'Noch kein Haus übergeben. Jedes bringt sein Honorar und stärkt dein Ansehen.',
+  starsLabel: (p) => plural(n(p), { one: '{count} von 3 Sternen', other: '{count} von 3 Sternen' }),
+  paid: 'Bezahlt: {amount}',
+  reputationChange: (p) => `${signed(p)} Ansehen`,
+  dailyTag: 'Tagesauftrag',
+  quickTag: 'Schneller Auftrag',
+  commissionFallback: 'Auftrag',
+  houseGone: 'Das gespeicherte Haus dazu wurde gelöscht.',
+  noNewTab: 'Der Browser hat keinen neuen Tab geöffnet. Erlaube Pop-ups für diese Seite und versuche es erneut.',
+  tooBigToView: 'Dieses Haus ist zu groß, um es als Link zu öffnen.',
+  view: 'Ansehen',
+  viewHint: 'Schreibgeschützt in einem neuen Tab öffnen',
+  viewNamed: '„{name}“ ansehen',
+  copy: 'Kopie öffnen',
+  copyHint: 'Eine Kopie in deiner Bibliothek speichern und öffnen, um weiterzubauen',
+  copyNamed: 'Kopie von „{name}“ öffnen',
+  copyQuestion: 'Eine Kopie von „{name}“ öffnen?',
+  copyName: '{name} (Kopie)',
+  openedCopy: 'Kopie von „{name}“ geöffnet. Rückgängig holt dein bisheriges Haus zurück.',
+};
