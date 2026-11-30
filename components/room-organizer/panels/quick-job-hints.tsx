@@ -92,10 +92,14 @@ const SLOT: React.CSSProperties = {
   maxWidth: 'min(380px, calc(100vw - 32px))',
 };
 
-/** Phones: clear of the camera pad down the left edge. */
+/**
+ * Phones: clear of the camera pad down the left edge, and under the folded
+ * commission card (which sits right under the pills there): the hint must
+ * never hide the card whose Hand over it points at.
+ */
 const SLOT_COMPACT: React.CSSProperties = {
   position: 'absolute',
-  top: 'calc(var(--pc-top-pills-bottom, 60px) + 8px)',
+  top: 'calc(var(--pc-top-pills-bottom, 60px) + 56px)',
   left: 76,
   right: 12,
   zIndex: 31,
