@@ -5,6 +5,7 @@ import { useEditorViewActions, useLengthUnit, useViewSettings } from '../context
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { reopenFirstSteps } from '../hooks/use-first-steps';
+import { useScrollCue } from '../hooks/use-scroll-cue';
 import { useT } from '../hooks/use-t';
 import { closeWhatsNew, openWhatsNew } from '../hooks/use-whats-new';
 import { APP_VERSION } from '../lib/app-version';
@@ -78,6 +79,8 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
   const { setView, setLengthUnit } = useEditorViewActions();
   const menuRef = useRef<HTMLDivElement>(null);
   const [maxHeight, setMaxHeight] = useState<number | null>(null);
+  // Capped by the window, the menu scrolls: its edge fades while more is below (#1036's language row).
+  useScrollCue(menuRef, String(maxHeight), 'y');
 
   // Never off the top of the window, nor over the top-right pills: past
   // that the menu scrolls inside itself.

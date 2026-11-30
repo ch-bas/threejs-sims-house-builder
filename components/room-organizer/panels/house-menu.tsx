@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, type RefObject } from 'react';
-import { useAppMode, useShowAllTools, useSwitchAppMode } from '../hooks/use-app-mode';
+import { isModeStale, useAppMode, useShowAllTools, useSwitchAppMode } from '../hooks/use-app-mode';
 import { useBackDismiss } from '../hooks/use-back-dismiss';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
-import { useTourPhase } from '../hooks/use-tour-phase';
 import { setShowAllTools } from '../lib/career/app-mode';
 import { LanguageSelect } from './language-picker';
 import type { AppMode } from '../lib/career/types';
@@ -20,107 +20,65 @@ const MODES: ReadonlyArray<{ mode: AppMode; label: MessageId; hint: MessageId }>
   { mode: 'home', label: 'careerMode.modeHome', hint: 'careerMode.modeHomeHint' },
 ];
 
-export interface HouseMenuProps {
-  /** The button that opened it: a press on it toggles, not dismisses. */
-  anchorRef: RefObject<HTMLElement>;
-  onClose(): void;
-}
-
 /**
- * The house menu (#1036): the language in plain sight, Game or Home builder,
- * and game mode's "show every tool" (#1028). Under the top-left badge;
- * Escape, Back or a press elsewhere closes it. A share-link tour can change
- * the language (remembered after the tour) but not the mode.
+ * What the house menu holds (#1036): the language in plain sight, Game or
+ * Home builder, and game mode's "show every tool" (#1028). Shown only
+ * outside a tour (the badge and the drawer aren't there in one). `onSwitched`
+ * runs once a switch went through.
  */
-export function HouseMenu({ anchorRef, onClose }: HouseMenuProps): JSX.Element {
+function HouseMenuContent({ onSwitched }: { onSwitched?(): void }): JSX.Element {
   const t = useT();
   const mode = useAppMode() ?? 'home';
   const allTools = useShowAllTools();
-  const touring = useTourPhase() === 'touring';
   const switchMode = useSwitchAppMode();
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useBackDismiss(true, BACK_LAYER, onClose);
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.repeat) return;
-      event.stopPropagation();
-      onClose();
-      anchorRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [anchorRef, onClose]);
+  // EXPLORE never changes the house (#643).
+  const exploring = useExploring();
+  // Another tab switched: this tab shows the other mode's house until it loads that tab's.
+  const stale = isModeStale();
 
   const choose = (next: AppMode) => {
-    if (next === mode) return;
+    if (next === mode && !stale) return;
     void switchMode(next).then((switched) => {
-      if (switched) onClose();
+      if (switched) onSwitched?.();
     });
   };
 
   return (
-    <div
-      ref={menuRef}
-      id={HOUSE_MENU_ID}
-      role="group"
-      aria-label={t('careerMode.menuTitle')}
-      className="pc-glass pc-glass--dark pc-house-menu"
-      style={{
-        position: 'absolute',
-        top: 'calc(100% + 8px)',
-        left: 0,
-        width: 272,
-        maxWidth: 'calc(100vw - 16px)',
-        padding: 10,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        zIndex: 40,
-      }}
-    >
+    <>
       <LanguageSelect />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
           {t('careerMode.modeHeading')}
         </div>
-        {touring ? (
-          <p className="pc-blurb" style={{ margin: 0, padding: '0 4px', fontSize: 11 }}>
-            {t('careerMode.modeTourNote')}
+        {stale && (
+          <p role="note" className="pc-blurb" style={{ margin: 0, padding: '0 4px', fontSize: 11 }}>
+            {t('careerMode.staleNote')}
           </p>
-        ) : (
-          <div role="group" aria-label={t('careerMode.modeHeading')} className="pc-glass--inset" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {MODES.map((option) => (
-              <button
-                key={option.mode}
-                type="button"
-                // A switch opens the other mode's house: a press, never an arrow key.
-                aria-pressed={option.mode === mode}
-                onClick={() => choose(option.mode)}
-                className={`pc-tile${option.mode === mode ? ' pc-tile--active' : ''}`}
-                style={{ display: 'block', width: '100%', padding: '6px 8px', borderRadius: 8, textAlign: 'left', cursor: 'pointer' }}
-              >
-                <span style={{ display: 'block', fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 12 }}>
-                  {t(option.label)}
-                </span>
-                <span className="pc-blurb" style={{ display: 'block', fontSize: 10, lineHeight: 1.3 }}>
-                  {t(option.hint)}
-                </span>
-              </button>
-            ))}
-          </div>
         )}
+        <div role="group" aria-label={t('careerMode.modeHeading')} className="pc-glass--inset" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+          {MODES.map((option) => (
+            <button
+              key={option.mode}
+              type="button"
+              // A switch opens the other mode's house: a press, never an arrow key.
+              aria-pressed={option.mode === mode}
+              disabled={exploring || stale}
+              title={exploring ? notWhileExploring() : undefined}
+              onClick={() => choose(option.mode)}
+              className={`pc-tile${option.mode === mode ? ' pc-tile--active' : ''}`}
+              style={{ display: 'block', width: '100%', padding: '6px 8px', borderRadius: 8, textAlign: 'left', cursor: 'pointer' }}
+            >
+              <span style={{ display: 'block', fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 12 }}>
+                {t(option.label)}
+              </span>
+              <span className="pc-blurb" style={{ display: 'block', fontSize: 10, lineHeight: 1.3 }}>
+                {t(option.hint)}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
-      {mode === 'game' && !touring && (
+      {mode === 'game' && (
         <button
           type="button"
           role="switch"
@@ -158,6 +116,80 @@ export function HouseMenu({ anchorRef, onClose }: HouseMenuProps): JSX.Element {
           </span>
         </button>
       )}
+    </>
+  );
+}
+
+export interface HouseMenuProps {
+  /** The button that opened it: a press on it toggles, not dismisses. */
+  anchorRef: RefObject<HTMLElement>;
+  onClose(): void;
+}
+
+/** The house menu under the top-left badge's 🌐 button; Escape, Back or a press elsewhere closes it. */
+export function HouseMenu({ anchorRef, onClose }: HouseMenuProps): JSX.Element {
+  const t = useT();
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useBackDismiss(true, BACK_LAYER, onClose);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.repeat) return;
+      event.stopPropagation();
+      onClose();
+      anchorRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [anchorRef, onClose]);
+
+  return (
+    <div
+      ref={menuRef}
+      id={HOUSE_MENU_ID}
+      role="group"
+      aria-label={t('careerMode.menuTitle')}
+      className="pc-glass pc-glass--dark pc-house-menu"
+      style={{
+        position: 'absolute',
+        top: 'calc(100% + 8px)',
+        left: 0,
+        width: 272,
+        maxWidth: 'calc(100vw - 16px)',
+        padding: 10,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        zIndex: 40,
+      }}
+    >
+      <HouseMenuContent onSwitched={onClose} />
     </div>
+  );
+}
+
+/**
+ * The same menu at the top of the drawer, where the badge has no room for
+ * the 🌐 button (the narrowest phones, `.pc-house-menu-card` in globals.css).
+ */
+export function HouseMenuCard(): JSX.Element {
+  const t = useT();
+  return (
+    <section
+      aria-label={t('careerMode.menuTitle')}
+      className="pc-glass pc-glass--dark pc-house-menu-card"
+      style={{ padding: 10, flexDirection: 'column', gap: 10, borderRadius: 14 }}
+    >
+      <HouseMenuContent />
+    </section>
   );
 }
