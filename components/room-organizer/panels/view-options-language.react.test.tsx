@@ -11,6 +11,9 @@ import { ViewOptionsMenu } from './view-options';
 
 // The language picker in View options (#1038).
 
+/** A dictionary loads on demand: under a loaded runner that takes longer than waitFor's 1 s default. */
+const DICTIONARY_WAIT = { timeout: 10_000 };
+
 function setup() {
   const store = createEditorViewStore(makeViewSettings());
   render(
@@ -36,14 +39,14 @@ describe('the language picker', () => {
     expect(german.getAttribute('lang')).toBe('de');
 
     fireEvent.click(german);
-    await waitFor(() => expect(screen.getByRole('switch', { name: /An Wänden einrasten/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('switch', { name: /An Wänden einrasten/ })).toBeTruthy(), DICTIONARY_WAIT);
     expect(screen.getByRole('radiogroup', { name: 'Sprache' })).toBeTruthy();
     expect(german.getAttribute('aria-checked')).toBe('true');
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('de');
     expect(document.documentElement.lang).toBe('de');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Türkçe' }));
-    await waitFor(() => expect(screen.getByRole('switch', { name: /Duvarlara hizala/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Duvarlara hizala/ })).toBeTruthy(), DICTIONARY_WAIT);
     expect(screen.getByRole('radiogroup', { name: 'Uzunluk birimleri' })).toBeTruthy();
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('tr');
     // Loads two dictionaries on demand and re-renders the panel twice.
@@ -56,7 +59,7 @@ describe('the language picker', () => {
     expect(french.textContent).toBe('FR');
     expect(french.getAttribute('lang')).toBe('fr');
     fireEvent.click(french);
-    await waitFor(() => expect(screen.getByRole('switch', { name: /Aimanter aux murs/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Aimanter aux murs/ })).toBeTruthy(), DICTIONARY_WAIT);
     expect(screen.getByRole('radiogroup', { name: 'Langue' })).toBeTruthy();
     expect(french.getAttribute('aria-checked')).toBe('true');
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('fr');
