@@ -1,20 +1,24 @@
 import { useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
+import { hasFinishedId, loadCareer } from '../lib/career/career-store';
+import { commissionFromRef } from '../lib/career/commissions';
 import { runMoveIn } from '../lib/career/move-in';
 import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
+import { wishResults } from '../lib/career/wishes';
 import { confirmOpen } from '../lib/confirm-dialog';
 import { createChannel, notify } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { subscribeHouseReplaced } from '../lib/restore-point';
+import { isTourSession } from '../lib/tour-session';
 import { glideCameraTo, settleCameraMove } from './use-camera-presets';
 import { markCareerStep } from './use-first-steps';
 import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
 import type { EditorViewStore } from './editor-view-store';
 import type { NpcArrival } from './use-npcs';
-import type { Commission, HouseFinding, MoveInResult, Resident, WishId } from '../lib/career/types';
+import type { Commission, CommissionRef, HouseFinding, MoveInResult, Resident, WishId } from '../lib/career/types';
 import type { SoundCue } from '../lib/sounds';
-import type { GameMode, ViewSettings } from '../lib/types';
+import type { GameMode, RoomLayout, ViewSettings } from '../lib/types';
 import type * as ThreeNS from 'three';
 
 /*
@@ -106,15 +110,49 @@ export function playMoveIn({ commission, result, texts = {}, onDone }: PlayMoveI
   return true;
 }
 
+/** The house handed over, as it stood when the day began: what the career settles. */
+export interface HandedOver {
+  readonly layout: RoomLayout;
+  readonly commission: Commission;
+  readonly ref: CommissionRef;
+}
+
+/** Why a hand-over didn't start: one playing, no editor, no commission, paid before, a tour. */
+export type HandOverRefusal = 'busy' | 'noCommission' | 'already' | 'touring';
+
+export interface HandOverOptions {
+  /** The reveal's words for the commission handed over. */
+  readonly texts?: (commission: Commission) => RevealTexts;
+  /** After the rating's Continue: settle the career with the result (`finishCommission`). */
+  readonly onDone?: (result: MoveInResult, handed: HandedOver) => void;
+}
+
 /**
- * Hand the house on screen over (the commission card's Hand over): the
- * day is run (`runMoveIn`) and the reveal plays it. False when it couldn't
- * start.
+ * Hand the house on screen over (the commission card's Hand over): its
+ * commission comes from the house (`layout.commission`), the day is run
+ * with the clients' wishes (`runMoveIn` with `wishResults`) and the reveal
+ * plays it. Refused, with nothing played, when a commission of that id is
+ * already in the career history: each commission is paid once, whenever it
+ * was started (no `startedAt` replay), and a copy of a handed-over house is
+ * the same commission. Null when the reveal started.
  */
-export function handOverCommission(commission: Commission, options: Omit<PlayMoveInInput, 'commission' | 'result'> = {}): boolean {
-  if (view.request || drivers === 0) return false;
-  const result = runMoveIn(layoutStore.getState().layout, commission);
-  return playMoveIn({ commission, result, ...options });
+export function handOverCommission(options: HandOverOptions = {}): HandOverRefusal | null {
+  if (view.request || drivers === 0) return 'busy';
+  if (isTourSession()) return 'touring';
+  const layout = layoutStore.getState().layout;
+  const ref = layout.commission;
+  if (!ref) return 'noCommission';
+  if (hasFinishedId(loadCareer(), ref.id)) return 'already';
+  const commission = commissionFromRef(ref);
+  const result = runMoveIn(layout, commission, { wishes: wishResults });
+  const { onDone } = options;
+  const started = playMoveIn({
+    commission,
+    result,
+    ...(options.texts ? { texts: options.texts(commission) } : {}),
+    ...(onDone ? { onDone: (rated: MoveInResult) => onDone(rated, { layout, commission, ref }) } : {}),
+  });
+  return started ? null : 'busy';
 }
 
 /** Skip the rest of the day: straight to the rating. */

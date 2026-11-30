@@ -14,6 +14,7 @@ import {
   MAX_CAREER_HISTORY,
   finishCommission,
   finishFailureMessage,
+  hasFinishedId,
   lastCareerSaveFailure,
   loadCareer,
   mergeCareer,
@@ -258,7 +259,7 @@ describe('settling a hand-over', () => {
     const outcome = finishCommission({ layout: makeLayout({ id: 'empty-plot' }), commission: COMMISSION, ref: ref(7), result: { ...result(1, COMMISSION.budget), dealbreaker: true }, name: 'Empty' });
     expect(outcome.ok).toBe(true);
     expect(loadCareer()).toMatchObject({ money: 100, reputation: 20 });
-    const odd = finishCommission({ layout: makeLayout({ id: 'odd' }), commission: COMMISSION, ref: ref(8), result: { ...result(1), dealbreaker: 'yes' as unknown as true }, name: 'Odd' });
+    const odd = finishCommission({ layout: makeLayout({ id: 'odd' }), commission: COMMISSION, ref: ref(8, 'c-8-1'), result: { ...result(1), dealbreaker: 'yes' as unknown as true }, name: 'Odd' });
     expect(odd).toEqual({ ok: false, reason: 'invalid' });
   });
 
@@ -280,9 +281,9 @@ describe('settling a hand-over', () => {
     const three = settle(EMPTY_CAREER, COMMISSION, ref(1), result(3), 'a', 10);
     expect(three.reputation).toBe(20);
     expect(three.money).toBe(4_000);
-    const two = settle(three, COMMISSION, ref(2), result(2), 'b', 20);
+    const two = settle(three, COMMISSION, ref(2, 'c-2-1'), result(2), 'b', 20);
     expect(two.reputation).toBe(30);
-    const one = settle(two, COMMISSION, ref(3), result(1), 'c', 30);
+    const one = settle(two, COMMISSION, ref(3, 'c-3-1'), result(1), 'c', 30);
     expect(one.reputation).toBe(20);
     expect(one.history.map((entry) => entry.reputationDelta)).toEqual([20, 10, -10]);
     const floor = settle(EMPTY_CAREER, COMMISSION, ref(4), result(1), 'd', 40);
@@ -302,7 +303,7 @@ describe('settling a hand-over', () => {
 
   it('keeps the newest history only, with every coin earned', () => {
     let state = EMPTY_CAREER;
-    for (let i = 0; i < MAX_CAREER_HISTORY + 5; i += 1) state = settle(state, COMMISSION, ref(i), result(3), `l${i}`, i);
+    for (let i = 0; i < MAX_CAREER_HISTORY + 5; i += 1) state = settle(state, COMMISSION, ref(i, `c-${i}-1`), result(3), `l${i}`, i);
     expect(state.history).toHaveLength(MAX_CAREER_HISTORY);
     expect(state.history[0]?.ref.startedAt).toBe(5);
     expect(state.money).toBe((MAX_CAREER_HISTORY + 5) * 4_000);
@@ -328,9 +329,26 @@ describe('finishing a commission', () => {
 
   it('never saves over another library entry of the same name', () => {
     const first = finishCommission({ layout, commission: COMMISSION, ref: ref(1), result: result(2), name: 'Job' });
-    const second = finishCommission({ layout, commission: COMMISSION, ref: ref(2), result: result(2), name: 'Job' });
+    const second = finishCommission({ layout, commission: COMMISSION, ref: ref(2, 'c-8-1'), result: result(2), name: 'Job' });
     expect(first.ok && second.ok).toBe(true);
     expect(listSavedLayouts().map((entry) => entry.name).sort()).toEqual(['Job', 'Job (2)']);
+  });
+
+  it('pays a commission id once: a copy or the same brief started again is refused (no startedAt replay)', () => {
+    const first = finishCommission({ layout, commission: COMMISSION, ref: ref(1_000), result: result(3), name: 'Job' });
+    expect(first.ok).toBe(true);
+    // The same brief taken again later, and a copy of the house with a new id.
+    const replay = finishCommission({ layout, commission: COMMISSION, ref: ref(9_000), result: result(3), name: 'Job' });
+    const copy = finishCommission({ layout: { ...layout, id: 'copy' }, commission: COMMISSION, ref: ref(1_000), result: result(3), name: 'Job copy' });
+    expect(replay).toEqual({ ok: false, reason: 'already' });
+    expect(copy).toEqual({ ok: false, reason: 'already' });
+    expect(hasFinishedId(loadCareer(), 'c-7-1')).toBe(true);
+    expect(loadCareer().money).toBe(4_000);
+    expect(loadCareer().history).toHaveLength(1);
+    expect(listSavedLayouts()).toHaveLength(1);
+    // settle refuses it too, whatever calls it.
+    const state = loadCareer();
+    expect(settle(state, COMMISSION, ref(9_000), result(3), 'x', 1)).toBe(state);
   });
 
   it('pays nothing and saves nothing for a house already handed over', () => {

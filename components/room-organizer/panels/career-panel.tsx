@@ -8,21 +8,19 @@ import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { finishedHouseKey, freeLibraryName, resolveFinishedHouses } from '../lib/career/career-store';
 import { levelProgress } from '../lib/career/levels';
-import { nextUnlocks, type LevelUnlocks } from '../lib/career/unlocks';
+import { nextUnlocks, unlockList } from '../lib/career/unlocks';
 import { notify } from '../lib/editor-notices';
 import { formatDate, formatMoney } from '../lib/format';
 import { t as translate } from '../lib/i18n';
 import { houseLabel } from '../lib/i18n/names';
 import { withHouseId } from '../lib/ids';
 import { librarySaveFailureMessage, listSavedLayouts, loadNamedLayout, saveNamedLayout, subscribeLibrary } from '../lib/library';
-import { listPlain } from '../lib/message-lists';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace } from '../lib/restore-point';
 import { encodeShareUrl, isShareUrlReasonablySized } from '../lib/share';
 import { isTourSession } from '../lib/tour-session';
 import { PlanThumb } from './plan-thumb';
-import type { FinishedCommission, LotKind } from '../lib/career/types';
-import type { MessageId } from '../lib/i18n';
+import type { FinishedCommission } from '../lib/career/types';
 import type { RoomLayout } from '../lib/types';
 import type { ReactNode } from 'react';
 
@@ -279,20 +277,3 @@ function withoutCommission(layout: RoomLayout): RoomLayout {
   return rest;
 }
 
-const LOT_KEYS: Readonly<Record<LotKind, MessageId>> = {
-  starter: 'careerProgress.lotStarter',
-  narrow: 'careerProgress.lotNarrow',
-  corner: 'careerProgress.lotCorner',
-  sloped: 'careerProgress.lotSloped',
-  wideGarden: 'careerProgress.lotWideGarden',
-};
-
-/** What a level opens, as one list in the language shown. */
-export function unlockList(opens: LevelUnlocks): string {
-  const parts: string[] = opens.lots.map((kind) => translate(LOT_KEYS[kind]));
-  if (opens.catalogueTier === 2) parts.push(translate('careerProgress.unlockTier2'));
-  if (opens.catalogueTier === 3) parts.push(translate('careerProgress.unlockTier3'));
-  if (opens.maxFloors !== null) parts.push(translate('careerProgress.unlockFloors', { count: opens.maxFloors }));
-  if (opens.wishes !== null) parts.push(translate('careerProgress.unlockWishes', { count: opens.wishes }));
-  return listPlain(parts);
-}

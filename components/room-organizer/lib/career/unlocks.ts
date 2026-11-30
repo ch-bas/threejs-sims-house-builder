@@ -7,6 +7,8 @@
  * locked. A locked item stays in the catalogue, greyed with its level.
  */
 import { MAX_FLOORS } from '../constants';
+import { t, type MessageId } from '../i18n';
+import { listPlain } from '../message-lists';
 import { CAREER_LEVELS, levelFor, nextLevel } from './levels';
 import type { AppMode, CareerLevel, LotKind } from './types';
 
@@ -181,4 +183,22 @@ export function tierSizes(types: readonly string[]): Readonly<Record<1 | 2 | 3, 
     else sizes[1] += 1;
   }
   return sizes;
+}
+
+const LOT_KEYS: Readonly<Record<LotKind, MessageId>> = {
+  starter: 'careerProgress.lotStarter',
+  narrow: 'careerProgress.lotNarrow',
+  corner: 'careerProgress.lotCorner',
+  sloped: 'careerProgress.lotSloped',
+  wideGarden: 'careerProgress.lotWideGarden',
+};
+
+/** What a level opens, as one list in the language shown. */
+export function unlockList(opens: LevelUnlocks): string {
+  const parts: string[] = opens.lots.map((kind) => t(LOT_KEYS[kind]));
+  if (opens.catalogueTier === 2) parts.push(t('careerProgress.unlockTier2'));
+  if (opens.catalogueTier === 3) parts.push(t('careerProgress.unlockTier3'));
+  if (opens.maxFloors !== null) parts.push(t('careerProgress.unlockFloors', { count: opens.maxFloors }));
+  if (opens.wishes !== null) parts.push(t('careerProgress.unlockWishes', { count: opens.wishes }));
+  return listPlain(parts);
 }

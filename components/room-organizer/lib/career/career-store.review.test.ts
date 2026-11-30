@@ -46,6 +46,8 @@ const COMMISSION: Commission = {
   lot: { kind: 'starter', width: 8, depth: 6, floors: 1 }, budget: 20_000, fee: 4_000, wishes: [],
 };
 const ref = (startedAt = 1_000, id = 'c-7-1'): CommissionRef => ({ id, seed: 7, level: 1, startedAt });
+/** Another client's commission: each id is paid once. */
+const REF_B: CommissionRef = { id: 'c-8-1', seed: 8, level: 1, startedAt: 2 };
 const result = (stars: 1 | 2 | 3, extra: Partial<MoveInResult> = {}): MoveInResult => ({ stars, score: stars * 30, wishes: [], findings: [], events: [], leftover: 0, ...extra });
 const finished = (o: Partial<FinishedCommission> = {}): FinishedCommission => ({ ref: ref(), stars: 3, score: 90, paid: 4_000, reputationDelta: 20, libraryId: 'lib', finishedAt: 2_000, ...o });
 const fullHistory = (): FinishedCommission[] =>
@@ -241,7 +243,7 @@ describe('R6: a row opens only its own house', () => {
     const a = finishCommission({ layout: makeLayout({ id: 'house-A', name: 'Job', commission: ref(1) }), commission: COMMISSION, ref: ref(1), result: result(3), name: 'Job' });
     if (!a.ok) throw new Error('a');
     deleteNamedLayout(a.libraryId);
-    const b = finishCommission({ layout: makeLayout({ id: 'house-B', name: 'Job', commission: ref(2) }), commission: COMMISSION, ref: ref(2), result: result(1), name: 'Job' });
+    const b = finishCommission({ layout: makeLayout({ id: 'house-B', name: 'Job', commission: REF_B }), commission: COMMISSION, ref: REF_B, result: result(1), name: 'Job' });
     if (!b.ok) throw new Error('b');
     expect(b.libraryId).not.toBe(a.libraryId);
     const resolved = resolveFinishedHouses(loadCareer().history);

@@ -466,6 +466,15 @@ export function hasFinished(state: CareerState, ref: CommissionRef): boolean {
 }
 
 /**
+ * Whether the history holds a commission with this id, whenever it was
+ * started: a commission is paid once, so a hand-over of a copy, or of the
+ * same brief started again (a new `startedAt`), is refused.
+ */
+export function hasFinishedId(state: CareerState, id: string): boolean {
+  return state.history.some((entry) => entry.ref.id === id);
+}
+
+/**
  * The history entry a hand-over makes, or null when it couldn't be stored
  * as one (a ref or result that doesn't validate, pay past the ceilings):
  * such a hand-over pays nothing.
@@ -498,7 +507,7 @@ function finishedEntry(state: CareerState, commission: Commission, ref: Commissi
  * `houseId`: the id of the house handed over (K4 addition, optional).
  */
 export function settle(state: CareerState, commission: Commission, ref: CommissionRef, result: MoveInResult, libraryId: string, at: number, houseId?: string): CareerState {
-  if (hasFinished(state, ref)) return state;
+  if (hasFinished(state, ref) || hasFinishedId(state, ref.id)) return state;
   const entry = finishedEntry(state, commission, ref, result, libraryId, at, houseId);
   if (!entry) return state;
   const { active, ...rest } = state;
@@ -554,7 +563,8 @@ export function freeLibraryName(name: string, reserved: ReadonlySet<string> = ne
  * entry (never over the free-build house, never over another entry, never in
  * a slot the history already names), then the career is paid. Both or
  * neither, for every failure, a throw included: the new library entry is
- * taken back out. A commission already in the history, or a hand-over whose
+ * taken back out. A commission whose id is already in the history (however
+ * it was started), or a hand-over whose
  * entry wouldn't validate, pays nothing and saves nothing. Refused in a
  * share-link tour.
  */
@@ -565,7 +575,8 @@ export function finishCommission(input: FinishInput, options: SaveCareerOptions 
   const stored = readStored(storageOf(options));
   if (stored.status === 'newer') return { ok: false, reason: 'career', failure: 'newer' };
   const before = stored.state;
-  if (hasFinished(before, ref)) return { ok: false, reason: 'already' };
+  // Paid once per commission id: a copy, or the brief started again, is refused (no startedAt replay).
+  if (hasFinishedId(before, ref.id)) return { ok: false, reason: 'already' };
   // A house always has an id (#479); it names this one in the history.
   const layout = withHouseId(input.layout);
   const houseId = layout.id ?? '';
