@@ -125,7 +125,7 @@ components/
     │   ├── backup-reminder.ts           Keeping the houses (#928): the browser's persist answer, the last backup, edit days, reminder time and switch (one small record); the backup-reminder rule over dates and its text
     │   ├── backup-file.ts               Restoring a backup file: the question, the add-only restore and the notice, for the Restore button and a dropped file (#934); the Replace restore's question, safety copy, commit and put-back (#707)
     │   ├── backup-replace.ts            Replace restore as a plan, then a commit (#707): every write and delete up front (unlisted library keys included) with exact counts, a recovery record of what it changes, a synchronous commit with plain writes that puts every key back on the first refusal; put-back plans
-    │   ├── replace-recovery.ts          Where a Replace restore keeps its safety copy (#707): IndexedDB (strict durability, read back before the commit may start), never localStorage, newest 3 kept; a memory vault for tests
+    │   ├── replace-recovery.ts          Where a Replace restore keeps its safety copy (#707): IndexedDB (strict durability, read back before the commit may start), never localStorage; ordered by insertion, never the clock; offered only once marked committed, uncommitted ones cleared, newest 3 kept; a memory vault for tests
     │   ├── themes.ts                    Theme definitions + applyTheme
     │   ├── modes.ts                     Which Build Tools each game mode shows (DESIGN / FURNISH)
     │   ├── hud-layout.ts                Phone-dock and sheet media queries, catalog page size, scroll cue, touch welcome tips

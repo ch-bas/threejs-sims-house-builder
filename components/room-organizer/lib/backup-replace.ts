@@ -1,4 +1,4 @@
-import { BACKUP_SETTINGS_KEYS, type ParsedBackup } from './backup';
+import { BACKUP_SETTINGS_KEYS, MAX_SETTING_CHARS, type ParsedBackup } from './backup';
 import { CUSTOM_SETS_STORAGE_KEY, countUnreadableCustomSets, listCustomSets, replacementSets } from './custom-sets';
 import { LIBRARY_INDEX_KEY, LIBRARY_KEY_PREFIX, keepRoomShortfall, libraryHouseSlot, librarySlotId, parseLibraryIndex } from './library';
 import { PASTEBOARD_STORAGE_KEY, countUnreadableReceivedLayouts, listReceivedLayouts, replacementBoard } from './pasteboard';
@@ -8,6 +8,7 @@ import { isUntouched } from './restore-point';
 import { BUILD_VERSION } from './saved-by';
 import { MAX_NAME_LENGTH, capText, parseStoredLayout } from './schema';
 import { classifyStorageError, type StorageErrorKind } from './storage-errors';
+import { MAX_STORAGE_ENTRY_CHARS } from './version-history';
 import type { RoomLayout } from './types';
 
 /**
@@ -380,24 +381,62 @@ export function recoveryRecordFor(plan: ReplacePlan, kind: ReplaceRecoveryRecord
   };
 }
 
-/** Whether a stored value reads as a recovery record; a crafted or damaged one is never applied. */
+/** All of a record's values together: more than any browser's localStorage holds. */
+export const MAX_RECOVERY_RECORD_CHARS = 2 * MAX_STORAGE_ENTRY_CHARS;
+
+/** The id form `recoveryRecordFor` writes. */
+const RECORD_ID = /^\d{1,16}-[a-z0-9]{1,8}$/;
+
+function isJson(text: string, shape: (value: unknown) => boolean = () => true): boolean {
+  try {
+    return shape(JSON.parse(text) as unknown);
+  } catch {
+    return false;
+  }
+}
+
+const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether `value` can be what `key` held: within the caps, and of its key's shape. */
+function plausibleValue(key: string, value: string): boolean {
+  if (value.length > MAX_STORAGE_ENTRY_CHARS) return false;
+  if (BACKUP_SETTINGS_KEYS.includes(key)) return value.length <= MAX_SETTING_CHARS;
+  if (key === LIBRARY_INDEX_KEY) return isJson(value, (parsed) => isObject(parsed) && Array.isArray((parsed as { entries?: unknown }).entries));
+  // A house blob, the board and the sets: JSON, as their modules store them
+  // (an unreadable house is kept, so its content isn't checked further).
+  return isJson(value);
+}
+
+/**
+ * Whether a stored value reads as a recovery record; a crafted or damaged one
+ * is never applied. Only keys a Replace may touch, values of each key's shape
+ * within the storage caps, and an id of the form this module writes. The
+ * order of copies comes from the vault's insertion sequence, never from the
+ * id or `takenAt`, so neither can pin the newest copy.
+ */
 export function parseRecoveryRecord(value: unknown): ReplaceRecoveryRecord | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
-  if (typeof v.id !== 'string' || typeof v.takenAt !== 'number' || !Number.isFinite(v.takenAt)) return null;
+  if (typeof v.id !== 'string' || !RECORD_ID.test(v.id)) return null;
+  if (typeof v.takenAt !== 'number' || !Number.isFinite(v.takenAt) || v.takenAt < 0) return null;
   if (v.kind !== 'replace' && v.kind !== 'put-back') return null;
   if (!Array.isArray(v.entries) || !Array.isArray(v.untouched)) return null;
   const entries: [string, string | null][] = [];
+  const seen = new Set<string>();
+  let total = 0;
   for (const entry of v.entries as unknown[]) {
     if (!Array.isArray(entry) || entry.length !== 2) return null;
     const [key, before] = entry as unknown[];
-    if (typeof key !== 'string' || !isReplaceScopeKey(key)) return null;
-    if (before !== null && typeof before !== 'string') return null;
+    if (typeof key !== 'string' || !isReplaceScopeKey(key) || seen.has(key)) return null;
+    if (before !== null && (typeof before !== 'string' || !plausibleValue(key, before))) return null;
+    seen.add(key);
+    total += key.length + (before?.length ?? 0);
+    if (total > MAX_RECOVERY_RECORD_CHARS) return null;
     entries.push([key, before]);
   }
   const untouched: string[] = [];
   for (const key of v.untouched as unknown[]) {
-    if (typeof key !== 'string' || !isReplaceScopeKey(key)) return null;
+    if (typeof key !== 'string' || !isReplaceScopeKey(key) || seen.has(key)) return null;
     untouched.push(key);
   }
   return { id: v.id, takenAt: v.takenAt, kind: v.kind, entries, untouched };
@@ -422,9 +461,19 @@ export function planPutBack(record: ReplaceRecoveryRecord, storage: ReplaceStore
   };
 }
 
-/** Whether two plans would be reported the same: the question and the commit agree. */
-export function sameChanges(a: ReplacePlan, b: ReplacePlan): boolean {
-  return JSON.stringify([a.changes, a.skipped]) === JSON.stringify([b.changes, b.skipped]);
+/**
+ * Whether two plans are the same plan: every key in reach held the same
+ * value when each was made, and each writes and deletes the same. The
+ * question and the commit must agree on more than counts: a version another
+ * tab wrote during the question is a different version to delete.
+ */
+export function samePlan(a: ReplacePlan, b: ReplacePlan): boolean {
+  if (a.scope.size !== b.scope.size || a.ops.length !== b.ops.length) return false;
+  for (const [key, value] of a.scope) if (b.scope.get(key) !== value) return false;
+  return a.ops.every((op, i) => {
+    const other = b.ops[i];
+    return other !== undefined && other.key === op.key && other.before === op.before && other.after === op.after;
+  });
 }
 
 export type CommitFailure = 'changed' | 'autosave-room' | StorageErrorKind;

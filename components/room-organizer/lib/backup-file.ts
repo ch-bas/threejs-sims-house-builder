@@ -12,7 +12,8 @@ import {
   planPutBack,
   planReplace,
   recoveryRecordFor,
-  sameChanges,
+  parseRecoveryRecord,
+  samePlan,
   type CommitFailure,
   type ReplaceChanges,
   type ReplacePlan,
@@ -147,14 +148,20 @@ async function commitWithRecovery(
   current: (() => RoomLayout) | null
 ): Promise<Committed> {
   const record = recoveryRecordFor(plan, kind);
+  // A copy that couldn't be read back as one is no way back: no Replace.
+  if (parseRecoveryRecord(JSON.parse(JSON.stringify(record))) === null) return { ok: false, reason: 'vault', restored: true };
   if (!(await vault.put(record))) return { ok: false, reason: 'vault', restored: true };
   // Synchronous from here: no other code of this page runs between the check and the last write.
   const outcome = commitPlan(plan, storage, current ? { current: current() } : {});
-  if (!outcome.ok) {
-    if (outcome.restored) await vault.remove(record.id);
+  if (!outcome.ok && outcome.restored) {
+    // Nothing changed: the copy has nothing to put back.
+    await vault.remove(record.id);
     return outcome;
   }
-  return { ok: true, record };
+  // Storage changed (all of the plan, or part of it): from now on the copy is offered.
+  await vault.markCommitted(record.id);
+  await vault.prune(MAX_REPLACE_RECOVERY_RECORDS, record.id);
+  return outcome.ok ? { ok: true, record } : outcome;
 }
 
 function tellFailure(reason: CommitFailure | 'vault', restored: boolean): void {
@@ -169,8 +176,8 @@ function afterChange(): void {
 /**
  * Asks, then makes this browser's saved layouts, received houses, custom
  * sets and settings match the backup in `text` (#707). The question shows
- * the plan's exact counts; the plan is made again after the answer and
- * after the backup's floor-plan images are stored, and must say the same.
+ * the plan's exact counts; the plan is made again after the answer and must
+ * be the same plan over the same stored values, or nothing is written.
  * Resolves true when anything changed.
  */
 export async function offerBackupReplace(text: string, fileName: string, current: () => RoomLayout): Promise<boolean> {
@@ -189,7 +196,13 @@ export async function offerBackupReplace(text: string, fileName: string, current
     notify(t('storage.replaceNoVault'), 'error');
     return false;
   }
-  const asked = planReplace(parsed.bundle, current(), storage);
+  // The backup's floor-plan images into the image store before the first
+  // plan (#936): a library house stored by ref then compares as the same
+  // house in the question and in the commit alike.
+  await storeBackupPlanImages(parsed.bundle);
+  // One clock for both plans: the backup's open house is dated the same.
+  const now = Date.now();
+  const asked = planReplace(parsed.bundle, current(), storage, { now });
   if (asked.ops.length === 0) {
     notify(sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked)].filter((line): line is string => line !== null)), 'info');
     return false;
@@ -201,9 +214,8 @@ export async function offerBackupReplace(text: string, fileName: string, current
     danger: true,
   });
   if (!ok) return false;
-  await storeBackupPlanImages(parsed.bundle);
-  const plan = planReplace(parsed.bundle, current(), storage);
-  if (!sameChanges(asked, plan)) {
+  const plan = planReplace(parsed.bundle, current(), storage, { now });
+  if (!samePlan(asked, plan)) {
     notify(t('storage.replaceChanged'), 'error');
     return false;
   }
@@ -213,7 +225,6 @@ export async function offerBackupReplace(text: string, fileName: string, current
     if (!outcome.restored) afterChange();
     return false;
   }
-  await vault.prune(MAX_REPLACE_RECOVERY_RECORDS);
   const left = leftOutText(plan);
   notify(
     sentences([t('storage.replaceDone', { changes: describeChanges(plan.changes) }), left].filter((line): line is string => line !== null)),
@@ -259,7 +270,7 @@ export async function offerPutBack(): Promise<boolean> {
   });
   if (!ok) return false;
   const plan = planPutBack(record, storage);
-  if (!sameChanges(asked, plan)) {
+  if (!samePlan(asked, plan)) {
     notify(t('storage.replaceChanged'), 'error');
     return false;
   }
@@ -273,7 +284,6 @@ export async function offerPutBack(): Promise<boolean> {
   }
   // Used up: its own copy, of what was here, is now the newest.
   await vault.remove(record.id);
-  await vault.prune(MAX_REPLACE_RECOVERY_RECORDS);
   notify(t('storage.putBackDone', { changes: describeChanges(plan.changes) }), 'success');
   afterChange();
   return true;

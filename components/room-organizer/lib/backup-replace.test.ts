@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autoAnswerConfirms } from './__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { createBackup, parseBackup, type ParsedBackup } from './backup';
-import { describeChanges, offerBackupReplace, offerPutBack } from './backup-file';
+import { MAX_SETTING_CHARS, createBackup, parseBackup, type ParsedBackup } from './backup';
+import { describeChanges, latestReplaceRecovery, offerBackupReplace, offerPutBack } from './backup-file';
 import {
   commitPlan,
   isReplaceScopeKey,
@@ -18,9 +18,18 @@ import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY, listCustomSets, saveCustomSet } from './custom-sets';
 import { LIBRARY_INDEX_KEY, LIBRARY_KEY_PREFIX, listSavedLayouts, loadNamedLayout, saveNamedLayout } from './library';
 import { PASTEBOARD_STORAGE_KEY, addReceivedLayout, listReceivedLayouts } from './pasteboard';
+import { subscribeNotices, type Notice } from './editor-notices';
 import { RECOVERY_STORAGE_KEY } from './persistence';
+import { forgetPlanImagesForTests } from './plan-image-ref';
+import {
+  createMemoryPlanImageBackend,
+  hashPlanImage,
+  resetPlanImageStoreForTests,
+  setPersistenceManagerForTests,
+  setPlanImageBackendForTests,
+} from './plan-image-store';
 import { createMemoryRecoveryVault, setRecoveryVaultForTests, type RecoveryVault } from './replace-recovery';
-import { VERSION_HISTORY_STORAGE_KEY, keepSnapshot, listSnapshots, recordSnapshot } from './version-history';
+import { MAX_STORAGE_ENTRY_CHARS, VERSION_HISTORY_STORAGE_KEY, keepSnapshot, listSnapshots, recordSnapshot } from './version-history';
 import type { RoomLayout } from './types';
 
 /**
@@ -406,34 +415,93 @@ describe('Replace, property: any refused write (#707)', () => {
 });
 
 describe('the recovery vault (#707)', () => {
-  it('offers the newest copy and prunes the oldest', async () => {
+  const plan = (): ReplacePlan => planReplace(incoming(), OPEN, TestStore.copyOf(localStorage), { compact: identity, now: 300 });
+
+  it('orders copies by when they were stored, not by the clock, and never prunes the one just written', async () => {
     const vault = createMemoryRecoveryVault();
-    const plan = planReplace(incoming(), OPEN, TestStore.copyOf(localStorage), { compact: identity, now: 300 });
-    for (const at of [10, 30, 20, 40]) expect(await vault.put(recoveryRecordFor(plan, 'replace', at))).toBe(true);
-    expect((await vault.latest())?.takenAt).toBe(40);
-    await vault.prune(2);
-    const left = await vault.latest();
-    expect(left?.takenAt).toBe(40);
-    if (left) await vault.remove(left.id);
-    expect((await vault.latest())?.takenAt).toBe(30);
-    if (left) await vault.remove(left.id);
+    // The clock goes back between copies: the newest copy has the oldest time.
+    const times = [5_000, 9_000, 7_000, 1_000];
+    const records = times.map((at) => recoveryRecordFor(plan(), 'replace', at));
+    for (const record of records) {
+      expect(await vault.put(record)).toBe(true);
+      expect(await vault.markCommitted(record.id)).toBe(true);
+      await vault.prune(2, record.id);
+      expect((await vault.latest())?.id).toBe(record.id);
+    }
+    expect(vault.stored.map((entry) => entry.record.takenAt)).toEqual([7_000, 1_000]);
+  });
+
+  it('offers only a copy whose restore ran, and clears the others away', async () => {
+    const vault = createMemoryRecoveryVault();
+    const done = recoveryRecordFor(plan(), 'replace', 10);
+    await vault.put(done);
+    await vault.markCommitted(done.id);
+    const neverRan = recoveryRecordFor(plan(), 'replace', 20);
+    await vault.put(neverRan);
+    expect((await vault.latest())?.id).toBe(done.id);
+    await vault.prune(3);
+    expect(vault.stored.map((entry) => entry.record.id)).toEqual([done.id]);
+  });
+
+  it('keeps no copy when the commit put everything back, and offers none', async () => {
+    const memory = createMemoryRecoveryVault();
+    setRecoveryVaultForTests(memory);
+    // Every write refused: the commit fails and puts everything back.
+    const text = JSON.stringify({ ...createBackup(OPEN), library: [] });
+    const refuse = (): never => {
+      const error = new Error('full');
+      error.name = 'QuotaExceededError';
+      throw error;
+    };
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(refuse);
+    const answers = autoAnswerConfirms(true);
+    try {
+      expect(await offerBackupReplace(text, 'b.json', () => OPEN)).toBe(false);
+    } finally {
+      answers.stop();
+      vi.restoreAllMocks();
+    }
+    expect(memory.stored).toEqual([]);
+    expect(await latestReplaceRecovery()).toBeNull();
   });
 });
 
 describe('parseRecoveryRecord (#707)', () => {
   it('never lets a record reach a key outside the plan’s reach', () => {
-    const base = { id: '1', takenAt: 1, kind: 'replace', untouched: [] };
+    const base = { id: '000000000000001-abc', takenAt: 1, kind: 'replace', untouched: [] };
     expect(parseRecoveryRecord({ ...base, entries: [[STORAGE_KEY, 'x']] })).toBeNull();
     expect(parseRecoveryRecord({ ...base, entries: [[VERSION_HISTORY_STORAGE_KEY, null]] })).toBeNull();
     expect(parseRecoveryRecord({ ...base, entries: [[PASTEBOARD_STORAGE_KEY, 7]] })).toBeNull();
     expect(parseRecoveryRecord({ ...base, entries: [[CUSTOM_SETS_STORAGE_KEY, null]] })).not.toBeNull();
   });
+
+  it('refuses ids it never writes, values past the caps and values of the wrong shape', () => {
+    const base = { id: '000000000000001-abc', takenAt: 1, kind: 'replace', untouched: [] };
+    expect(parseRecoveryRecord({ ...base, entries: [] })).not.toBeNull();
+    expect(parseRecoveryRecord({ ...base, id: '~~~~', entries: [] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, takenAt: -5, entries: [] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[SIDEBAR, 'x'.repeat(MAX_SETTING_CHARS + 1)]] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[SIDEBAR, '"ok"']] })).not.toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, 'not json at all']] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, '{"not":"a house"}']] })).not.toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[LIBRARY_INDEX_KEY, '{"no":"entries"}']] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[PASTEBOARD_STORAGE_KEY, '[]'], [PASTEBOARD_STORAGE_KEY, null]] })).toBeNull();
+    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, `"${'x'.repeat(MAX_STORAGE_ENTRY_CHARS)}"`]] })).toBeNull();
+    const big = `"${'x'.repeat(MAX_STORAGE_ENTRY_CHARS - 10)}"`;
+    const three = ['a', 'b', 'c'].map((slot) => [`${LIBRARY_KEY_PREFIX}${slot}`, big]);
+    expect(parseRecoveryRecord({ ...base, entries: three })).toBeNull();
+  });
 });
 
 describe('offerBackupReplace (#707)', () => {
-  function vaultThat(put: boolean): { vault: RecoveryVault; records: Map<string, unknown> } {
-    const records = new Map();
-    const inner = createMemoryRecoveryVault(records);
+  function vaultThat(put: boolean): { vault: RecoveryVault; records: { readonly size: number } } {
+    const inner = createMemoryRecoveryVault();
+    const records = {
+      get size() {
+        return inner.stored.length;
+      },
+    };
     return { vault: { ...inner, put: (record) => (put ? inner.put(record) : Promise.resolve(false)) }, records };
   }
 
@@ -489,5 +557,61 @@ describe('offerBackupReplace (#707)', () => {
     answers.stop();
     expect(storageText()).toBe(before);
     expect(records.size).toBe(0);
+  });
+
+  it('refuses, writing nothing, when another tab writes a version during the question', async () => {
+    const { vault, records } = vaultThat(true);
+    setRecoveryVaultForTests(vault);
+    const slot = listSavedLayouts().find((entry) => entry.name === 'A')?.id ?? 'a';
+    const otherTab = JSON.stringify(house('A', 11, 'A-other-tab'));
+    const notices: Notice[] = [];
+    const stop = subscribeNotices((notice) => notices.push(notice));
+    // Same counts before and after: only the content of a key the plan deletes differs.
+    const answers = autoAnswerConfirms(() => {
+      localStorage.setItem(`${LIBRARY_KEY_PREFIX}${slot}`, otherTab);
+      return true;
+    });
+    const before = { ...localStorage };
+    const text = JSON.stringify({ ...JSON.parse(JSON.stringify(createBackup(OPEN))), library: [] });
+    expect(await offerBackupReplace(text, 'b.json', () => OPEN)).toBe(false);
+    answers.stop();
+    stop();
+    expect({ ...localStorage }).toEqual({ ...before, [`${LIBRARY_KEY_PREFIX}${slot}`]: otherTab });
+    expect(records.size).toBe(0);
+    expect(notices.some((notice) => notice.message.includes('changed after the question'))).toBe(true);
+  });
+
+  describe('a library house stored by its floor-plan image ref (#936)', () => {
+    const IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    afterEach(() => {
+      resetPlanImageStoreForTests();
+      forgetPlanImagesForTests();
+    });
+
+    it('is the same house in the question and the commit: no false “overwritten”, no false “changed”', async () => {
+      const ref = await hashPlanImage(IMAGE);
+      if (!ref) throw new Error('no hash');
+      // A fresh tab: the image is in the store, but this tab hasn't seen it.
+      setPlanImageBackendForTests(createMemoryPlanImageBackend(new Map([[ref, IMAGE]])));
+      setPersistenceManagerForTests({ persisted: () => Promise.resolve(true), persist: () => Promise.resolve(true) });
+      const pictured = { ...house('Pic', 2, 'pic'), floorPlanImageRef: ref };
+      localStorage.setItem(`${LIBRARY_KEY_PREFIX}pic`, JSON.stringify(pictured));
+      const index = JSON.parse(localStorage.getItem(LIBRARY_INDEX_KEY) ?? '{}') as { entries: unknown[] };
+      index.entries.push({ id: 'pic', name: 'Pic', savedAt: 5, itemCount: 2, floorCount: 1 });
+      localStorage.setItem(LIBRARY_INDEX_KEY, JSON.stringify(index));
+      const { vault } = vaultThat(true);
+      setRecoveryVaultForTests(vault);
+      // The backup holds it inline, as every backup file does.
+      const backup = { ...JSON.parse(JSON.stringify(createBackup(OPEN))), library: [{ name: 'Pic', savedAt: 5, layout: { ...house('Pic', 2, 'pic'), floorPlanImage: IMAGE } }] };
+      const notices: Notice[] = [];
+      const stop = subscribeNotices((notice) => notices.push(notice));
+      const answers = autoAnswerConfirms(true);
+      expect(await offerBackupReplace(JSON.stringify(backup), 'b.json', () => OPEN)).toBe(true);
+      answers.stop();
+      stop();
+      expect(answers.asked[0]?.body).not.toContain('overwritten');
+      expect(notices.some((notice) => notice.message.includes('changed after the question'))).toBe(false);
+      expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}pic`)).toBe(JSON.stringify(pictured));
+    });
   });
 });
