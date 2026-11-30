@@ -431,6 +431,27 @@ describe('commissionLayout and the schema (#1022)', () => {
   });
 });
 
+describe('offers never repeat a commission already handed over (#1022)', () => {
+  it('skips a taken id and fills its slot from the next seed, keeping three distinct offers', () => {
+    const plain = offersFor(2, 17);
+    const taken = new Set([plain[0]!.id, plain[2]!.id]);
+    const offers = offersFor(2, 17, (id) => taken.has(id));
+    expect(offers).toHaveLength(3);
+    expect(offers.some((c) => taken.has(c.id))).toBe(false);
+    expect(new Set(offers.map((c) => c.id)).size).toBe(3);
+    // The untaken one stays, and the next seeds' clients come in, in order.
+    expect(offers[0]).toEqual(plain[1]);
+    expect(offers.slice(1)).toEqual([generateCommission(17 * 3 + 3, 2), generateCommission(17 * 3 + 4, 2)]);
+    // Deterministic, and nothing taken is the old three.
+    expect(offersFor(2, 17, (id) => taken.has(id))).toEqual(offers);
+    expect(offersFor(2, 17, () => false)).toEqual(plain);
+  });
+
+  it('gives up after a bounded number of seeds when everything is taken', () => {
+    expect(offersFor(1, 5, () => true)).toEqual([]);
+  });
+});
+
 describe('a daily brief played again is practice (#1027)', () => {
   const day = generateCommission(dailySeed('2026-11-29'), 2, { daily: '2026-11-29' });
 

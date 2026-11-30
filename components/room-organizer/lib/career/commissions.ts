@@ -415,9 +415,26 @@ export function generateCommission(seed: number, level: number, options: Commiss
   };
 }
 
-/** Three offers for the player's level, varied by `seed`. */
-export function offersFor(level: number, seed: number): readonly Commission[] {
-  return [0, 1, 2].map((i) => generateCommission(normalSeed(seed) * 3 + i, level));
+/** How many seeds past the three the offers try before they give up on a full set. */
+const OFFER_SEED_TRIES = 512;
+
+/**
+ * Three offers for the player's level, varied by `seed`. A commission whose
+ * id `taken` names (one already in the career history: each is paid once)
+ * is never offered, nor one twice: its slot takes the next seed's client.
+ * With nothing taken, the seeds are `seed × 3 + 0, 1, 2`, as ever.
+ */
+export function offersFor(level: number, seed: number, taken: (id: string) => boolean = () => false): readonly Commission[] {
+  const offers: Commission[] = [];
+  const seen = new Set<string>();
+  const first = normalSeed(seed) * 3;
+  for (let i = 0; offers.length < 3 && i < 3 + OFFER_SEED_TRIES; i++) {
+    const commission = generateCommission(first + i, level);
+    if (seen.has(commission.id) || taken(commission.id)) continue;
+    seen.add(commission.id);
+    offers.push(commission);
+  }
+  return offers;
 }
 
 /** The brief part of a commission, as a house stores it. */

@@ -8,7 +8,7 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useStartCommission } from '../hooks/use-start-commission';
 import { useLanguage, useT } from '../hooks/use-t';
 import { announce } from '../lib/announce';
-import { loadCareer } from '../lib/career/career-store';
+import { hasFinishedId, loadCareer } from '../lib/career/career-store';
 import { offersFor } from '../lib/career/commissions';
 import { levelFor } from '../lib/career/levels';
 import { householdLabel, lotLabel, residentLine, residentNames, traitLabel } from '../lib/career/names';
@@ -47,7 +47,11 @@ function CommissionOffers({ request }: { request: OffersRequest }): JSX.Element 
   const [base] = useState(() => ({ level: request.level ?? levelFor(loadCareer().reputation).level, seed: request.seed ?? defaultSeed() }));
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
-  const offers = useMemo(() => offersFor(base.level, base.seed + round), [base, round]);
+  // Never a client already handed over (#1022): the career history, read as the offers are made.
+  const offers = useMemo(() => {
+    const career = loadCareer();
+    return offersFor(base.level, base.seed + round, (id) => hasFinishedId(career, id));
+  }, [base, round]);
 
   useDialogFocus(true, dialogRef, { onEscape: closeCommissionOffers, trap: true, takeFocus: true, returnHome: 'keyboard' });
 
