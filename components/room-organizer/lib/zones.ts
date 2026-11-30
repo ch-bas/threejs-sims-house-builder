@@ -69,7 +69,7 @@ export interface ZoneStats {
   itemCount: number;
   /** Sum of the prices of the items inside, in §. */
   cost: number;
-  /** The zone's floor less any part over the porch, in m². */
+  /** The zone's floor less the porch and stairwells (`zoneArea`), in m². */
   area: number;
 }
 
@@ -380,6 +380,21 @@ function ringAreaIn(ring: readonly Vec2[], convex: readonly Vec2[]): number {
  * keep-out that overlaps itself goes through the planar regions instead.
  */
 export function zoneArea(zone: ZoneShape, keepOut: readonly KeepOutRect[] = []): number {
+  if (keepOut.length === 0) return measureZoneFloor(zone, keepOut);
+  // The plan measures every label on every paint, and keep-out that overlaps
+  // itself costs a planar walk: zones are immutable state, so each keeps its
+  // last measure for the keep-out it was taken with.
+  const key = `${zone.x},${zone.z},${zone.w},${zone.d}|${keepOut.map((rect) => `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${rect.rotation ?? 0}`).join(';')}`;
+  const cached = areaCache.get(zone);
+  if (cached?.key === key && cached.outline === zone.outline && cached.holes === zone.holes) return cached.area;
+  const area = measureZoneFloor(zone, keepOut);
+  areaCache.set(zone, { key, outline: zone.outline, holes: zone.holes, area });
+  return area;
+}
+
+const areaCache = new WeakMap<ZoneShape, { key: string; outline: ZoneShape['outline']; holes: ZoneShape['holes']; area: number }>();
+
+function measureZoneFloor(zone: ZoneShape, keepOut: readonly KeepOutRect[]): number {
   const [outline, ...holes] = zoneRings(zone);
   const net = (measure: (ring: readonly Vec2[]) => number): number => measure(outline!) - holes.reduce((sum, hole) => sum + measure(hole), 0);
   // A rectangle's own w × d: the shoelace's float noise would print 2 m² as 1.99….

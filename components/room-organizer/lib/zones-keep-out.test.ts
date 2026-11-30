@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { floorKeepOut, stairwellKeepOut } from './floor-keep-out';
 import { layoutToDxf } from './plan-export/dxf';
@@ -87,5 +88,32 @@ describe('zone areas leave the stairwell out (#774)', () => {
     expect(layoutToSvg(layout, layout.floors[1]!)).toContain(`${expected} m²`);
     // The DXF spells m² in its own code page.
     expect(layoutToDxf(layout, layout.floors[1]!)).toContain(`${expected} m`);
+  });
+});
+
+describe('zone labels on a repaint (#774 review)', () => {
+  const overlapping: KeepOutRect[] = [
+    { x0: 1, x1: 3, z0: 1, z1: 3, hole: true },
+    { x0: 2, x1: 4, z0: 2, z1: 5, hole: true },
+  ];
+  const zones: RoomZone[] = Array.from({ length: 30 }, (_, i) => ({ id: `z${i}`, name: 'Z', color: '#000', x: 0, z: 0, w: 4 + i * 0.01, d: 4 }));
+
+  it('measures 30 zones over overlapping keep-out once, not on every paint', () => {
+    const first = zones.map((zone) => zoneArea(zone, overlapping));
+    const { result, cpuMs } = measureCpu(() => {
+      let again: number[] = [];
+      for (let paint = 0; paint < 20; paint++) again = zones.map((zone) => zoneArea(zone, [...overlapping.map((rect) => ({ ...rect }))]));
+      return again;
+    });
+    expect(result).toEqual(first);
+    // 20 repaints of 30 labels: a planar walk each would be hundreds of ms.
+    expect(cpuMs).toBeLessThan(20);
+  });
+
+  it('measures again when the keep-out or the zone changes', () => {
+    const zone = zones[0]!;
+    expect(zoneArea(zone, overlapping)).toBeCloseTo(16 - 7, 6);
+    expect(zoneArea(zone, [overlapping[0]!])).toBeCloseTo(12, 6);
+    expect(zoneArea({ ...zone, w: 2 }, overlapping)).toBeCloseTo(8 - 2, 6);
   });
 });
