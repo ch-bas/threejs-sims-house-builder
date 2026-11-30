@@ -2749,3 +2749,17 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   outline: 2px solid var(--pc-cyan-glow);
   outline-offset: 2px;
 }
+
+/* The top-right pills on a phone (#1044): in a longer language the walls
+   pill's names (HOCH SCHNITT RUNTER) would push it under the floor pill, a
+   second row of chrome over the scene. The names keep the row: the pills
+   drop their tracking and the walls pill its icons. */
+@media (max-width: 500px) {
+  html[data-long-text] .pc-wall-pill .pc-tile > svg {
+    display: none !important;
+  }
+  html[data-long-text] .pc-wall-pill .pc-tile,
+  html[data-long-text] .pc-floor-pill .pc-tile {
+    letter-spacing: 0 !important;
+  }
+}
