@@ -10,7 +10,9 @@
  * scenery; high spends GPU memory on a sharper shadow, which only renders when
  * a caster or the sun moves. Auto keeps the shadow map and anisotropy every
  * device had before the tiers, so the default picture doesn't change; only an
- * explicit choice moves them.
+ * explicit choice moves them. The settled frame follows the tier, Auto
+ * included: a desktop gets it at rest, a phone or tablet never by default, and
+ * no frame drawn while something moves changes.
  */
 
 import { safeGetItem, safeSetItem } from './safe-storage';
@@ -47,6 +49,13 @@ export interface QualityProfile {
    * frame and ten shader programs.
    */
   richScenery: boolean;
+  /**
+   * Once the camera, the scene and every drag have rested, draw one more
+   * frame with ambient occlusion (three/settled-frame.ts). High only: the
+   * frame costs tens of milliseconds on a laptop GPU, so a weak device never
+   * runs it. Frames while anything moves are the same on every tier.
+   */
+  settledFrame: boolean;
 }
 
 /** Phone cap: a 3× phone shades ~44% fewer pixels than at 2, and antialiasing hides the difference. */
@@ -59,10 +68,10 @@ const PHONE_MAX_SHORT_SIDE = 500;
 type TierSettings = Omit<QualityProfile, 'tier' | 'pixelRatio'> & { pixelRatioCap: number };
 
 const TIERS: Record<QualityTier, TierSettings> = {
-  low: { pixelRatioCap: LOW_PIXEL_RATIO_CAP, shadowMapSize: 1024, shadowRadius: 2, groundTile: 256, maxAnisotropy: 4, richScenery: false },
-  medium: { pixelRatioCap: PIXEL_RATIO_CAP, shadowMapSize: 2048, shadowRadius: 3, groundTile: 512, maxAnisotropy: 8, richScenery: true },
+  low: { pixelRatioCap: LOW_PIXEL_RATIO_CAP, shadowMapSize: 1024, shadowRadius: 2, groundTile: 256, maxAnisotropy: 4, richScenery: false, settledFrame: false },
+  medium: { pixelRatioCap: PIXEL_RATIO_CAP, shadowMapSize: 2048, shadowRadius: 3, groundTile: 512, maxAnisotropy: 8, richScenery: true, settledFrame: false },
   // Twice the texels, so a wider radius in texels keeps the edge soft.
-  high: { pixelRatioCap: PIXEL_RATIO_CAP, shadowMapSize: 4096, shadowRadius: 4, groundTile: 512, maxAnisotropy: 16, richScenery: true },
+  high: { pixelRatioCap: PIXEL_RATIO_CAP, shadowMapSize: 4096, shadowRadius: 4, groundTile: 512, maxAnisotropy: 16, richScenery: true, settledFrame: true },
 };
 
 /** What every device had before the tiers: a 2048² map at radius 3, the GPU's full anisotropy. */
