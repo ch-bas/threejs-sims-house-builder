@@ -2,39 +2,38 @@ import { type MessageParams, plural, type Translation } from '../core';
 import type { careerMode as en } from '../en/career-mode';
 
 /** Game or Home builder (#1036), the player set of tools (#1028) and the language entries. */
-// Placeholder: the English text until it is translated.
 export const careerMode: Translation<typeof en> = {
   /** The start chooser's first question. */
-  modeQuestion: 'How would you like to start?',
-  playGame: 'Play the game',
-  playGameBlurb: 'Clients, move-in day, earnings and unlocks',
-  buildHome: 'Just build a home',
-  buildHomeBlurb: 'The free builder, with every tool and item open',
-  back: 'Back',
+  modeQuestion: 'Bagaimana Anda ingin memulai?',
+  playGame: 'Mainkan permainan',
+  playGameBlurb: 'Klien, hari pindahan, penghasilan, dan fitur yang terbuka',
+  buildHome: 'Bangun rumah saja',
+  buildHomeBlurb: 'Pembangun bebas, dengan semua alat dan barang terbuka',
+  back: 'Kembali',
   /** The house menu in the top-left badge. */
-  menuButton: 'House menu: language and mode',
-  menuTitle: 'House menu',
+  menuButton: 'Menu rumah: bahasa dan mode',
+  menuTitle: 'Menu rumah',
   modeHeading: 'Mode',
-  modeGame: 'Game',
-  modeGameHint: 'Clients and move-in day; the planning tools step aside',
-  modeHome: 'Home builder',
-  modeHomeHint: 'The free builder with every tool',
-  allTools: 'Show every tool',
-  allToolsHint: 'Plan exports, dimensions, cameras, Wi-Fi and floor-plan tracing in the game too',
+  modeGame: 'Permainan',
+  modeGameHint: 'Klien dan hari pindahan; alat perencanaan disembunyikan',
+  modeHome: 'Pembangun rumah',
+  modeHomeHint: 'Pembangun bebas dengan semua alat',
+  allTools: 'Tampilkan semua alat',
+  allToolsHint: 'Ekspor denah, ukuran, kamera, Wi-Fi, dan penjiplakan denah juga dalam permainan',
   /** After a switch: each mode keeps its own house. */
-  switchedToGame: 'Game mode. Your home is kept for when you switch back.',
-  switchedToHome: 'Home builder. Your game is kept for when you switch back.',
-  switchNoRoom: 'There is no room in this browser to keep this house aside, so the mode stays as it is. Free some space under Manage → Storage.',
-  switchWhileOpening: 'Your house is still opening. Try again in a moment.',
-  otherHouseKeptAside: 'The other mode’s house could not be read, so it was kept as a recovered copy.',
+  switchedToGame: 'Mode permainan. Rumah Anda disimpan sampai Anda beralih kembali.',
+  switchedToHome: 'Pembangun rumah. Permainan Anda disimpan sampai Anda beralih kembali.',
+  switchNoRoom: 'Tidak ada ruang di browser ini untuk menyimpan rumah ini, jadi mode tetap seperti semula. Kosongkan ruang di Kelola → Penyimpanan.',
+  switchWhileOpening: 'Rumah Anda masih dibuka. Coba lagi sebentar lagi.',
+  otherHouseKeptAside: 'Rumah dari mode lain tidak dapat dibaca, jadi rumah itu disimpan sebagai salinan yang dipulihkan.',
   /** A tab whose house belongs to the other mode, after another tab switched. */
-  staleNote: 'Another tab switched modes. Load that tab’s house (Changed in another tab → Load) or reload this page.',
-  switchOtherTab: 'Another tab switched modes, so this house wasn’t switched. Load that tab’s house or reload this page first.',
-  switchNewer: 'A newer version of the app saved this house, so the mode stays as it is.',
+  staleNote: 'Tab lain berganti mode. Muat rumah dari tab itu (Diubah di tab lain → Muat) atau muat ulang halaman ini.',
+  switchOtherTab: 'Tab lain berganti mode, jadi rumah ini tidak dialihkan. Muat rumah dari tab itu atau muat ulang halaman ini terlebih dahulu.',
+  switchNewer: 'Versi aplikasi yang lebih baru menyimpan rumah ini, jadi mode tetap seperti semula.',
   /** The save indicator and Keep a copy when another tab switched modes. */
-  otherModeLabel: 'Not saved: another tab switched modes',
-  otherModeDetail: 'Another tab now shows the other mode’s house. Load it or reload this page; this house is kept until then.',
-  copyNotSavedOtherMode: 'Nothing was saved: another tab switched modes. Reload this page and try again.',
+  otherModeLabel: 'Tidak disimpan: tab lain berganti mode',
+  otherModeDetail: 'Tab lain kini menampilkan rumah dari mode lain. Muat rumah itu atau muat ulang halaman ini; rumah ini disimpan sampai saat itu.',
+  copyNotSavedOtherMode: 'Tidak ada yang disimpan: tab lain berganti mode. Muat ulang halaman ini dan coba lagi.',
   /** A backup restore: the other mode’s houses put back. */
-  countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { one: 'the other mode’s house', other: 'the other mode’s house' }),
+  countModeHouses: (p: MessageParams) => plural(Number(p.count ?? 0), { other: 'rumah dari mode lain' }, 'id'),
 };
