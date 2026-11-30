@@ -10,6 +10,8 @@ import { isReturningVisit, opensOnStartChooser, WelcomeBanner } from './welcome-
 
 const loadTemplate = vi.fn((_template: unknown) => Promise.resolve(true));
 vi.mock('../hooks/use-load-template', () => ({ useLoadTemplate: () => loadTemplate }));
+const startQuickJob = vi.fn(() => Promise.resolve(true));
+vi.mock('../hooks/use-quick-job', () => ({ startQuickJob: () => startQuickJob() }));
 vi.mock('./plan-thumb', () => ({ PlanThumb: () => null }));
 vi.mock('./language-picker', () => ({ LanguageSelect: () => <p>language select</p> }));
 
@@ -26,6 +28,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     loadTemplate.mockClear();
+    startQuickJob.mockClear();
     resetFirstStepsForTests();
     resetAppModeForTests();
   });
@@ -126,9 +129,12 @@ describe('WelcomeBanner start chooser (#721)', () => {
     expect(JSON.parse(window.localStorage.getItem(MODE_KEY)!)).toEqual({ mode: 'home' });
     // Back to the question, and the game this time.
     fireEvent.click(screen.getByRole('button', { name: /Back/i }));
+    expect(startQuickJob).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Play the game/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(getAppMode()).toBe('game');
+    // The game starts on the quick first job (#1029).
+    expect(startQuickJob).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem(DISMISSED)).toBe('1');
     expect(loadTemplate).not.toHaveBeenCalled();
     // The building tips are the home builder's.

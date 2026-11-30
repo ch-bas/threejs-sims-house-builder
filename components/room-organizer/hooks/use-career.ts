@@ -5,9 +5,16 @@ import { careerFloorLimit, typeLockedLevel, type FloorLimit } from '../lib/caree
 import { t } from '../lib/i18n';
 import type { AppMode, CareerState } from '../lib/career/types';
 
-/** The career save (#1025), re-rendering on a change here or in another tab. */
+const noSubscription = (): (() => void) => () => undefined;
+const emptyCareer = (): CareerState => EMPTY_CAREER;
+
+/**
+ * The career save (#1025), re-rendering on a change here or in another tab.
+ * Game mode only: free build never reads the career (it sees an empty one).
+ */
 export function useCareer(): CareerState {
-  return useSyncExternalStore(subscribeCareer, loadCareer, () => EMPTY_CAREER);
+  const game = useModeForLocks() === 'game';
+  return useSyncExternalStore(game ? subscribeCareer : noSubscription, game ? loadCareer : emptyCareer, emptyCareer);
 }
 
 /** The chosen app mode (#1036), straight from the mode store; null until one is chosen. */

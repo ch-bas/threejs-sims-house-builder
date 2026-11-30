@@ -1,8 +1,11 @@
 'use client';
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
+import { openCommissionOffers } from '../hooks/commission-offers-store';
 import { markLayoutLoaded } from '../hooks/use-achievements';
+import { useAppMode } from '../hooks/use-app-mode';
 import { BACK_LAYER } from '../hooks/use-back-dismiss';
 import { useDialogFocus, useFocusBeside } from '../hooks/use-dialog-focus';
 import { useEvent } from '../hooks/use-event';
@@ -25,11 +28,13 @@ import { safeGetItem, safeSetItem } from '../lib/safe-storage';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline } from '../lib/street';
 import { applyTheme } from '../lib/themes';
+import { isTourSession } from '../lib/tour-session';
 import { Icon } from '../plotcraft/icon';
 import { AchievementsPanel } from './achievements-panel';
 import { ActionsPanel } from './actions-panel';
 import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
+import { CareerPanel } from './career-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -51,7 +56,7 @@ import { TimeOfDayPanel } from './time-of-day-panel';
 import { WallsPanel } from './walls-panel';
 import { ZonesPanel } from './zones-panel';
 import type { AlignEdge, DistributeAxis } from '../lib/alignment';
-import type { CameraPreset, CatalogItem } from '../lib/types';
+import type { CameraPreset, CatalogItem, RoomLayout } from '../lib/types';
 
 const SIDEBAR_TAB_KEY = 'standalone-room-organizer-sidebar-tab';
 
@@ -254,6 +259,18 @@ const DrawerBody = memo(function DrawerBody({
   const keepOut = useFloorKeepOut(layout, activeFloorIndex);
   const { selectedItem, selectOnly, allSelectedIds } = useSelection();
   const loadTemplate = useLoadTemplate();
+  const appMode = useAppMode();
+  // A saved house opened over this one (the library, a career copy).
+  const openHouse = (loaded: RoomLayout) => {
+    // No history.clear(): like a template load, this must stay
+    // one Ctrl+Z away from the design it replaced (#222). The house
+    // on screen now: the load asked first, and asking takes time.
+    snapshotBeforeReplace(layoutStore.getState().layout);
+    history.commitNow();
+    actions.applyLayout(loaded);
+    markLayoutLoaded();
+    selectOnly(null);
+  };
   // Bumped when the storage card deletes or restores saved layouts, so the
   // Saved Layouts panel re-reads its list (#615, #620).
   const [libraryRevision, setLibraryRevision] = useState(0);
@@ -425,23 +442,29 @@ const DrawerBody = memo(function DrawerBody({
             onShareLink={onShareLink}
           />
 
+          {/* The architect career (#1025): game mode only, never in a tour or on a walk */}
+          {appMode === 'game' && !isTourSession() && !view.walkthroughMode && (
+            <CareerPanel
+              currentLayout={layout}
+              onLoad={openHouse}
+              actions={
+                <Button
+                  variant="outline"
+                  className="mt-2 w-full"
+                  disabled={exploring}
+                  {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
+                  onClick={() => openCommissionOffers()}
+                >
+                  {t('careerOffers.entry')}
+                </Button>
+              }
+            />
+          )}
+
           <EditLock locked={exploring}>
           <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
 
-          <LibraryPanel
-            key={libraryRevision}
-            currentLayout={layout}
-            onLoad={(loaded) => {
-              // No history.clear(): like a template load, this must stay
-              // one Ctrl+Z away from the design it replaced (#222). The house
-              // on screen now: the load asked first, and asking takes time.
-              snapshotBeforeReplace(layoutStore.getState().layout);
-              history.commitNow();
-              actions.applyLayout(loaded);
-              markLayoutLoaded();
-              selectOnly(null);
-            }}
-          />
+          <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
 
           </EditLock>
 

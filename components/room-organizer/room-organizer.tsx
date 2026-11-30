@@ -97,8 +97,8 @@ import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
 import { CameraPad } from './panels/camera-pad';
+import { CareerHud, GameCommissionCard } from './panels/career-hud';
 import { ChallengeChip } from './panels/challenge-chip';
-import { CommissionCard } from './panels/commission-card';
 import { CommissionOffersHost } from './panels/commission-offers';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
@@ -1542,8 +1542,10 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
-      {/* A client's commission (#1022): who, funds, wishes; a house has this or a brief */}
-      {!touring && <CommissionCard />}
+      {/* Game mode (#1036): a client's commission (#1022) with its Hand over, else the
+          daily brief and the clients' offers (#1027); a house has a commission or a brief */}
+      {!touring && <GameCommissionCard />}
+      {!touring && <CareerHud />}
       {/* The quick job's hints (#1029) and the move-in reveal (#1030) */}
       {!touring && <QuickJobHints />}
       <MoveInReveal />

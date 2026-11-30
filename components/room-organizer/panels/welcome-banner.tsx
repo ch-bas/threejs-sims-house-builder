@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { offerFirstSteps } from '../hooks/use-first-steps';
 import { useLoadTemplate } from '../hooks/use-load-template';
+import { startQuickJob } from '../hooks/use-quick-job';
 import { useT } from '../hooks/use-t';
 import { getAppMode, setAppMode } from '../lib/career/app-mode';
 import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
@@ -81,10 +82,11 @@ export function WelcomeBanner(): JSX.Element | null {
     setStep('home');
   };
 
-  // The career's first offer (#1029) takes over from here.
+  // The career's first job (#1029): the quick job's half-built studio, a rating within two minutes.
   const playGame = () => {
     setAppMode('game');
     dismiss();
+    void startQuickJob();
   };
 
   const start = (key: RoomTemplateKey) => {
