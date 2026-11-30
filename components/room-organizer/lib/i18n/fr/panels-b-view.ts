@@ -44,7 +44,7 @@ export const panelsBView: Translation<typeof en> = {
   nudge: 'Décaler de {step} (Maj : {bigStep})',
   shortcutsCard: '⌨️ Raccourcis',
   panelSections: 'Sections du panneau',
-  tabBuild: 'Bâtir',
+  tabBuild: 'Construire',
   tabBuildHint: 'Étages, murs, toit, cotes',
   tabBuy: 'Acheter',
   tabBuyHint: 'Catalogue, ensembles, objets placés',

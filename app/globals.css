@@ -2574,10 +2574,15 @@ html[data-long-text] .pc-row-label {
 }
 
 /* Drawer tabs keep their padding: each takes the width its name needs
-   (VERWALTEN beside STIL), and where four names still don't fit, a long one
-   takes a second line, hyphenated. */
+   (VERWALTEN beside STIL), a long one hyphenates onto a second line, and a
+   name that can't break (CONSTRUIRE on the narrowest phone) moves its tab
+   to a second row rather than spill out of it. */
 html[data-long-text] .pc-side-tabs {
-  grid-template-columns: repeat(4, auto) !important;
+  display: flex !important;
+  flex-wrap: wrap;
+}
+html[data-long-text] .pc-side-tabs > [role='tab'] {
+  flex: 1 1 auto;
 }
 html[data-long-text] .pc-side-tabs > [role='tab'] > span {
   max-width: 100%;

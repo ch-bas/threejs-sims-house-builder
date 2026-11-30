@@ -301,6 +301,6 @@ export const catalogue: Translation<typeof en> = {
   'weather:snow': 'Kar',
   'time:dawn': 'Şafak',
   'time:noon': 'Öğle',
-  'time:dusk': 'Akşam',
+  'time:dusk': 'Alaca\u00ADkaranlık',
   'time:midnight': 'Gece',
 };
