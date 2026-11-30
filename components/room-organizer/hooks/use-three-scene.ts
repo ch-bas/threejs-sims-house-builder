@@ -8,6 +8,7 @@ import { holdForShaderWarmup } from '../lib/shader-warmup';
 import { disposeScene } from '../three/builder-utils';
 import { attachDragHandlers } from '../three/drag-handlers';
 import { createFrameBudget, type DecorativeStep, type FrameBudget } from '../three/frame-budget';
+import { releaseDetailTextures } from '../three/furniture-materials';
 import { releaseGroundTextures } from '../three/ground-surfaces';
 import { addLights, applyShadowQuality, bakeStudioEnvironment, installEnvironment, type SceneEnvironment } from '../three/lighting';
 import { releaseRoomLightTexture } from '../three/night-glow';
@@ -288,6 +289,11 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       // material that uses them and skipped by disposeObject.
       cleanup.push(() => releaseGroundTextures());
       cleanup.push(() => releaseRoomLightTexture());
+      // And the furniture's wood and fabric detail, with the renderer that
+      // uploaded it: freed only by the scene effects' unmount, a re-run of
+      // this effect alone (StrictMode) left two 512 px textures on the GPU
+      // per run (#559).
+      cleanup.push(() => releaseDetailTextures());
       // Cleanups run last-in-first-out, so this frees the whole graph (stars,
       // moon, furniture, shell, instanced outdoor meshes, sky background)
       // while the renderer still tracks their GL handles (#213).
