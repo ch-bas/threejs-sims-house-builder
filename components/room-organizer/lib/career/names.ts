@@ -5,6 +5,7 @@
  * own names. Saved house names stay English, like every saved name.
  */
 import { ENGLISH, t, type MessageId } from '../i18n';
+import { listAnd } from '../message-lists';
 import type { LotKind, Resident, ResidentTrait } from './types';
 
 /** Every first-name key and its message; split in two halves so a household can mix them. */
@@ -120,4 +121,9 @@ export function lotLabel(kind: LotKind): string {
 /** "Ada, 34": a resident and their age in the language shown. */
 export function residentLine(resident: Pick<Resident, 'nameKey' | 'age'>): string {
   return t('careerClients.residentAge', { name: residentName(resident.nameKey), age: resident.age });
+}
+
+/** "Lena and Leo", "Maya, Theo and Ben": a household's first names in the language shown. */
+export function residentNames(residents: readonly Pick<Resident, 'nameKey'>[]): string {
+  return listAnd(residents.map((resident) => residentName(resident.nameKey)));
 }
