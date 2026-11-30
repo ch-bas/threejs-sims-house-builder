@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEditorViewActions, useLengthUnit, useViewSettings } from '../contexts';
+import { useCareerLocks } from '../hooks/use-career';
 import { layoutStore, useActiveFloorIndex, useLayoutActions, useLayoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
@@ -39,7 +40,13 @@ export function FloorSwitcher(): JSX.Element {
   const [renaming, setRenaming] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
 
-  const canAdd = floors.length < MAX_FLOORS;
+  // The career's storey limit in game mode (#1026), the app's otherwise.
+  const { floorLimit } = useCareerLocks();
+  const canAdd = floors.length < floorLimit.max;
+  const maxTitle =
+    floorLimit.nextLevel !== null && floors.length < MAX_FLOORS
+      ? t('careerProgress.floorsLocked', { level: floorLimit.nextLevel })
+      : t('aHeader.maxFloors', { max: MAX_FLOORS });
   const canRemove = floors.length > 1;
 
   // Render top-to-bottom (highest floor first) — matches real-world expectations.
@@ -100,7 +107,7 @@ export function FloorSwitcher(): JSX.Element {
             }}
             disabled={!canAdd}
             className="pc-tile"
-            title={canAdd ? t('aHeader.duplicateFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
+            title={canAdd ? t('aHeader.duplicateFloor') : maxTitle}
             style={{
               height: 26,
               padding: '0 8px',
@@ -125,7 +132,7 @@ export function FloorSwitcher(): JSX.Element {
             onClick={() => actions.addFloor()}
             disabled={!canAdd}
             className="pc-tile"
-            title={canAdd ? t('aHeader.addEmptyFloor') : t('aHeader.maxFloors', { max: MAX_FLOORS })}
+            title={canAdd ? t('aHeader.addEmptyFloor') : maxTitle}
             style={{
               height: 26,
               padding: '0 8px',

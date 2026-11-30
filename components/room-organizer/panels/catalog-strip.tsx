@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useEditorView } from '../contexts';
+import { useCareerLocks } from '../hooks/use-career';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
@@ -36,6 +37,8 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
   // Hard budget (#463e): tiles over what's left grey out; null when off.
   const remaining = useBudgetRemaining();
   const refuse = useRefusal();
+  // Career unlocks (#1026): game mode only; a locked tile shows its level.
+  const { lockedLevel, lockReason } = useCareerLocks();
   const { pickOf, setPick } = useVariantPicks();
   const [page, setPage] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
@@ -112,7 +115,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
             // The tile places the colour its dots picked (#621).
             const item = withVariant(entry, pickOf(entry));
             const blockedReason =
-              catalogTileBlockedReason(item, activeFloorIndex) ?? budgetBlockedReason(item.price, remaining);
+              catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
             const add = () => {
               // A greyed tile says why rather than doing nothing (#642).
               if (blockedReason) refuse(blockedReason);
@@ -128,6 +131,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
                 blockedReason={blockedReason}
                 onAdd={add}
                 roving={tileProps(index, add)}
+                lockedLevel={lockedLevel(item.type)}
                 overBudget={budgetBlockedReason(item.price, remaining) !== null}
                 showName
                 docked
@@ -242,7 +246,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
               // The tile places the colour its dots picked (#621).
               const item = withVariant(entry, pickOf(entry));
               const blockedReason =
-                catalogTileBlockedReason(item, activeFloorIndex) ?? budgetBlockedReason(item.price, remaining);
+                catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
               const add = () => {
                 // A greyed tile says why rather than doing nothing (#642).
                 if (blockedReason) refuse(blockedReason);
@@ -258,6 +262,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
                   blockedReason={blockedReason}
                   onAdd={add}
                   roving={tileProps(index, add)}
+                  lockedLevel={lockedLevel(item.type)}
                   overBudget={budgetBlockedReason(item.price, remaining) !== null}
                   showName={showNames}
                 />
@@ -375,9 +380,11 @@ interface CatalogTileProps {
   docked?: boolean;
   /** Greyed by the hard budget (#463e): where names show (touch), the price says so. */
   overBudget?: boolean;
+  /** Locked by the career (#1026): the level that opens it, shown on the tile. */
+  lockedLevel?: number | null;
 }
 
-function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, showName, docked, overBudget }: CatalogTileProps): JSX.Element {
+function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, showName, docked, overBudget, lockedLevel = null }: CatalogTileProps): JSX.Element {
   const t = useT();
   const icon = iconForItem(item.type, item.category, item.openingStyle);
   const blocked = blockedReason !== null;
@@ -464,11 +471,25 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       </span>
     </button>
   );
-  if (!entry.variants) return tile;
+  // Locked by the career (#1026): the badge sits outside the tile's fade.
+  const badge = lockedLevel === null ? null : <CareerLockBadge level={lockedLevel} />;
+  if (!entry.variants && !badge) return tile;
   return (
     <div className="pc-variant-tile" style={docked ? { flexShrink: 0 } : undefined}>
       {tile}
-      <VariantDots entry={entry} picked={picked} onPick={onPick} />
+      {badge}
+      {entry.variants && <VariantDots entry={entry} picked={picked} onPick={onPick} />}
     </div>
+  );
+}
+
+/** The level a locked tile opens at (#1026), on the tile and outside its fade. */
+export function CareerLockBadge({ level }: { level: number }): JSX.Element {
+  const t = useT();
+  return (
+    <span aria-hidden className="pc-career-lock">
+      <Icon name="lock" size={8} />
+      {t('careerProgress.lockedBadge', { level })}
+    </span>
   );
 }
