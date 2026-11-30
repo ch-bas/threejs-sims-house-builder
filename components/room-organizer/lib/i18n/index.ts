@@ -13,6 +13,7 @@ export {
   asLang,
   getLanguage,
   htmlLang,
+  markDocumentLanguage,
   pickLanguage,
   plural,
   setLanguage,

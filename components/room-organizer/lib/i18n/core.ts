@@ -38,6 +38,23 @@ export function htmlLang(lang: Lang): string {
   return LANG_TAGS[lang];
 }
 
+/**
+ * Languages whose words run longer than English (#1044): German, French and
+ * Turkish here, Indonesian, Spanish and Portuguese once they land. The page
+ * carries `data-long-text` while one shows, and the layout rules that let
+ * their labels wrap or widen key on it, so English and Chinese keep theirs.
+ */
+const LONG_TEXT_LANGS: ReadonlySet<string> = new Set(['de', 'fr', 'tr', 'id', 'es', 'pt']);
+
+/** Mark the page with the shown language: `lang` for screen readers and hyphenation, `data-long-text` for the layout. */
+export function markDocumentLanguage(lang: Lang): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.lang = htmlLang(lang);
+  if (LONG_TEXT_LANGS.has(lang)) root.setAttribute('data-long-text', '');
+  else root.removeAttribute('data-long-text');
+}
+
 export type MessageParams = Readonly<Record<string, string | number>>;
 export type Message = string | ((params: MessageParams) => string);
 export type Namespace = Readonly<Record<string, Message>>;
@@ -102,7 +119,7 @@ export async function setLanguage(lang: Lang): Promise<boolean> {
   }
   if (current !== lang) {
     current = lang;
-    if (typeof document !== 'undefined') document.documentElement.lang = htmlLang(lang);
+    markDocumentLanguage(lang);
     emit();
   }
   return true;
