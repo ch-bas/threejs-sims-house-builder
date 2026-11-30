@@ -447,6 +447,11 @@ const NOON_AMBIENT = 0.45;
 const NIGHT_HEMI = 0.14;
 const DUSK_HEMI = 0.42;
 const HEMI_NOON_INTENSITY = 0.37;
+// r187's PMREM (cube render targets, three#34585) spreads the studio light a
+// little differently: faces turned up gain about 1.5 % luminance and walls
+// lose about as much. A single scale can't fix both, and moving fill from the
+// hemisphere light to the ambient one closed less than a point, so these keep
+// their r186 values (#735).
 const NIGHT_ENVIRONMENT = 0.06;
 const DUSK_ENVIRONMENT = 0.33;
 const NOON_ENVIRONMENT = 0.4;

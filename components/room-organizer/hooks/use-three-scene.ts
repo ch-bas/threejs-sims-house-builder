@@ -242,10 +242,13 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         antialias: true,
         failIfMajorPerformanceCaveat: false,
         powerPreference: 'high-performance',
-        // No `reversedDepthBuffer`: r186's PCF lookup keeps the normal-depth
-        // bias sign and far-plane test, so with it on the sun-facing walls
-        // speckle with acne and the ground past the shadow camera's far plane
-        // reads as shadowed (#187). Coplanar meshes keep their gaps instead.
+        // No `reversedDepthBuffer`: up to r186 the PCF lookup kept the
+        // normal-depth bias sign and far-plane test, so the sun-facing walls
+        // speckled with acne and the ground past the shadow camera's far plane
+        // read as shadowed (#187, #505). r187 fixes the bias sign
+        // (three#34892), but the far-plane test is unchanged, and on Metal the
+        // depth buffer is 24-bit fixed point, where reversed Z adds no
+        // precision (#735). Coplanar meshes keep their gaps instead.
       });
       renderer.setPixelRatio(currentQuality(handlersRef.current.renderQuality).pixelRatio);
       // updateStyle = false everywhere: three would otherwise pin the canvas's
