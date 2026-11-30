@@ -68,6 +68,11 @@ export const STAR_PAY: Readonly<Record<1 | 2 | 3, number>> = { 1: 0.4, 2: 0.75, 
 export const STAR_REPUTATION: Readonly<Record<1 | 2 | 3, number>> = { 1: -10, 2: 10, 3: 20 };
 /** Share of the unspent budget paid as a bonus, up to half the fee. */
 export const LEFTOVER_BONUS_RATE = 0.1;
+/**
+ * The leftover bonus by stars: savings count only on a house the client
+ * likes, so an empty plot (all budget left, one star) pays the 1-star fee alone.
+ */
+export const STAR_BONUS: Readonly<Record<1 | 2 | 3, number>> = { 1: 0, 2: 0.5, 3: 1 };
 
 const MAX_ID_CHARS = 200;
 const MAX_LEVEL = 99;
@@ -434,13 +439,16 @@ export interface Pay {
   readonly paid: number;
 }
 
-/** What a hand-over pays: the fee by stars, plus a tenth of the unspent budget, up to half the fee. */
+/**
+ * What a hand-over pays: the fee by stars (0.4 / 0.75 / 1), plus a tenth of
+ * the unspent budget, up to half the fee, scaled by stars (0 / 0.5 / 1).
+ */
 export function payFor(commission: Commission, result: MoveInResult): Pay {
   const feeBase = nonNegative(commission.fee);
   const stars = isStars(result.stars) ? result.stars : 1;
   const fee = Math.round(feeBase * STAR_PAY[stars]);
   const leftover = Math.min(nonNegative(result.leftover), nonNegative(commission.budget));
-  const bonus = Math.min(Math.round(leftover * LEFTOVER_BONUS_RATE), Math.round(feeBase / 2));
+  const bonus = Math.round(Math.min(leftover * LEFTOVER_BONUS_RATE, feeBase / 2) * STAR_BONUS[stars]);
   return { fee, bonus, paid: fee + bonus };
 }
 

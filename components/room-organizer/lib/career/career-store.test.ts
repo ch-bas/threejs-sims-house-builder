@@ -224,11 +224,28 @@ describe('a full storage', () => {
 });
 
 describe('settling a hand-over', () => {
-  it('pays the fee by stars plus a tenth of the leftover, up to half the fee', () => {
+  it('pays the fee by stars plus a tenth of the leftover, up to half the fee, scaled by stars', () => {
     expect(payFor(COMMISSION, result(3))).toEqual({ fee: 4_000, bonus: 0, paid: 4_000 });
-    expect(payFor(COMMISSION, result(2, 5_000))).toEqual({ fee: 3_000, bonus: 500, paid: 3_500 });
-    expect(payFor(COMMISSION, result(1, 900_000))).toEqual({ fee: 1_600, bonus: 2_000, paid: 3_600 });
+    expect(payFor(COMMISSION, result(3, 5_000))).toEqual({ fee: 4_000, bonus: 500, paid: 4_500 });
+    expect(payFor(COMMISSION, result(3, 20_000))).toEqual({ fee: 4_000, bonus: 2_000, paid: 6_000 });
+    expect(payFor(COMMISSION, result(2, 5_000))).toEqual({ fee: 3_000, bonus: 250, paid: 3_250 });
+    expect(payFor(COMMISSION, result(2, 900_000))).toEqual({ fee: 3_000, bonus: 1_000, paid: 4_000 });
+    expect(payFor(COMMISSION, result(1, 5_000))).toEqual({ fee: 1_600, bonus: 0, paid: 1_600 });
     expect(payFor(COMMISSION, result(3, -50))).toEqual({ fee: 4_000, bonus: 0, paid: 4_000 });
+  });
+
+  it('pays an empty plot handed over (all the budget left, one star) only 0.4 × the fee', () => {
+    const pay = payFor(COMMISSION, result(1, COMMISSION.budget));
+    expect(pay).toEqual({ fee: 1_600, bonus: 0, paid: 0.4 * COMMISSION.fee });
+    // Well below a perfect job that spent everything.
+    expect(pay.paid).toBeLessThan(payFor(COMMISSION, result(3, 0)).paid / 2);
+  });
+
+  it('never pays past the ceiling: a fee that would is refused as a hand-over', () => {
+    const huge = { ...COMMISSION, fee: 1e9, budget: 1e12 };
+    expect(payFor(huge, result(3, 1e12)).paid).toBe(1.5e9);
+    expect(settle(EMPTY_CAREER, huge, ref(), result(3, 1e12), 'l', 1)).toBe(EMPTY_CAREER);
+    expect(settle(EMPTY_CAREER, huge, ref(), result(1, 1e12), 'l', 1).money).toBe(4e8);
   });
 
   it('raises reputation with stars and lowers it for one star, never below zero', () => {
