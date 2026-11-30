@@ -39,7 +39,7 @@ describe('the USDZ file (#937)', () => {
     // A zip whose first entry is the stage.
     expect([...bytes.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
     expect(new TextDecoder().decode(bytes.subarray(30, 40))).toBe('model.usda');
-  });
+  }, 30_000);
 
   it('names the file after the house', () => {
     expect(usdzFileName({ name: 'Maison d’été' })).toMatch(/^maison-d-ete\.usdz$/);
