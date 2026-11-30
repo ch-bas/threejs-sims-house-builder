@@ -9,12 +9,16 @@ import {
 } from './backup';
 import {
   commitPlan,
+  copiesToPrune,
+  copyRan,
+  metaOf,
+  offeredCopy,
   planPutBack,
   planReplace,
   recoveryRecordFor,
-  parseRecoveryRecord,
   samePlan,
   type CommitFailure,
+  type RecoveryMeta,
   type ReplaceChanges,
   type ReplacePlan,
   type ReplaceRecoveryRecord,
@@ -132,13 +136,19 @@ const FAILURE_KEYS: Readonly<Record<CommitFailure | 'vault', Parameters<typeof t
   unknown: 'storage.replaceUnknown',
 };
 
-type Committed = { ok: true; record: ReplaceRecoveryRecord } | { ok: false; reason: CommitFailure | 'vault'; restored: boolean };
+type Committed =
+  /** `undoOffered`: the copy will be offered as Undo (its mark landed, or storage shows the restore ran). */
+  | { ok: true; record: ReplaceRecoveryRecord; undoOffered: boolean }
+  | { ok: false; reason: CommitFailure | 'vault'; restored: boolean };
 
 /**
  * The recovery copy, then the commit (#707). Nothing is written to
  * localStorage before the copy is stored and read back; a commit that fails
  * puts every key back and the copy goes, since nothing changed. One that
- * couldn't put everything back keeps the copy: it is the way back.
+ * couldn't put everything back keeps the copy: it is the way back. Whether a
+ * copy is offered is decided from storage on every look (`copyRan`); the
+ * committed mark written here only saves that look, so a tab that dies before
+ * the mark lands still leaves its Undo.
  */
 async function commitWithRecovery(
   plan: ReplacePlan,
@@ -148,20 +158,24 @@ async function commitWithRecovery(
   current: (() => RoomLayout) | null
 ): Promise<Committed> {
   const record = recoveryRecordFor(plan, kind);
-  // A copy that couldn't be read back as one is no way back: no Replace.
-  if (parseRecoveryRecord(JSON.parse(JSON.stringify(record))) === null) return { ok: false, reason: 'vault', restored: true };
   if (!(await vault.put(record))) return { ok: false, reason: 'vault', restored: true };
   // Synchronous from here: no other code of this page runs between the check and the last write.
   const outcome = commitPlan(plan, storage, current ? { current: current() } : {});
   if (!outcome.ok && outcome.restored) {
     // Nothing changed: the copy has nothing to put back.
-    await vault.remove(record.id);
+    await vault.remove([record.id]);
     return outcome;
   }
-  // Storage changed (all of the plan, or part of it): from now on the copy is offered.
-  await vault.markCommitted(record.id);
-  await vault.prune(MAX_REPLACE_RECOVERY_RECORDS, record.id);
-  return outcome.ok ? { ok: true, record } : outcome;
+  const marked = await vault.markCommitted(record.id);
+  const undoOffered = marked || copyRan(metaOf(record), storage);
+  await pruneCopies(vault, storage, record.id);
+  return outcome.ok ? { ok: true, record, undoOffered } : outcome;
+}
+
+/** Copies whose restore never ran, and all but the newest few that did; `protect` stays. */
+async function pruneCopies(vault: RecoveryVault, storage: Storage, protect: string | null): Promise<void> {
+  const drop = copiesToPrune(await vault.list(), storage, MAX_REPLACE_RECOVERY_RECORDS, protect);
+  if (drop.length > 0) await vault.remove(drop);
 }
 
 function tellFailure(reason: CommitFailure | 'vault', restored: boolean): void {
@@ -226,18 +240,22 @@ export async function offerBackupReplace(text: string, fileName: string, current
     return false;
   }
   const left = leftOutText(plan);
+  const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
   notify(
-    sentences([t('storage.replaceDone', { changes: describeChanges(plan.changes) }), left].filter((line): line is string => line !== null)),
+    sentences([done, left].filter((line): line is string => line !== null)),
     left ? 'info' : 'success'
   );
   afterChange();
   return true;
 }
 
-/** The newest recovery copy a Replace left, for Storage & backup's Undo button. */
-export async function latestReplaceRecovery(): Promise<Pick<ReplaceRecoveryRecord, 'id' | 'takenAt' | 'kind'> | null> {
-  const record = await (recoveryVault()?.latest() ?? Promise.resolve(null));
-  return record ? { id: record.id, takenAt: record.takenAt, kind: record.kind } : null;
+/** The copy Storage & backup offers as Undo: the newest whose restore ran. Reads no values. */
+export async function latestReplaceRecovery(): Promise<Pick<RecoveryMeta, 'id' | 'takenAt' | 'kind'> | null> {
+  const vault = recoveryVault();
+  const storage = localStorageOrNull();
+  if (!vault || !storage) return null;
+  const meta = offeredCopy(await vault.list(), storage);
+  return meta ? { id: meta.id, takenAt: meta.takenAt, kind: meta.kind } : null;
 }
 
 /**
@@ -252,11 +270,16 @@ export async function offerPutBack(): Promise<boolean> {
     notify(t(storage ? 'storage.replaceNoVault' : 'storage.replaceBlocked'), 'error');
     return false;
   }
-  const record = await vault.latest();
-  if (!record) return false;
+  const meta = offeredCopy(await vault.list(), storage);
+  if (!meta) return false;
+  const record = await vault.load(meta.id);
+  if (!record) {
+    notify(t('storage.putBackUnreadable'), 'error');
+    return false;
+  }
   const asked = planPutBack(record, storage);
   if (asked.ops.length === 0) {
-    await vault.remove(record.id);
+    await vault.remove([record.id]);
     notify(t('storage.putBackNothing'), 'info');
     afterChange();
     return false;
@@ -283,7 +306,7 @@ export async function offerPutBack(): Promise<boolean> {
     return false;
   }
   // Used up: its own copy, of what was here, is now the newest.
-  await vault.remove(record.id);
+  await vault.remove([record.id]);
   notify(t('storage.putBackDone', { changes: describeChanges(plan.changes) }), 'success');
   afterChange();
   return true;

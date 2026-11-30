@@ -68,6 +68,7 @@ export const storage: Translation<typeof en> = {
   replaceConfirm: '置き換える',
   replaceNothing: 'このブラウザーはすでに「{file}」と同じです。置き換えるものはありません。',
   replaceDone: '置き換えました：{changes}。「ストレージとバックアップ」の「置き換えを取り消す」で元に戻せます。',
+  replaceDoneNoUndo: '置き換えました：{changes}。',
   replaceChanged: '何も置き換えていません。確認のあとでこのブラウザーのストレージが変わりました。もう一度お試しください。',
   replaceNoVault: '何も置き換えていません。このブラウザーでは先に安全用のコピーを保存できませんでした。代わりに「復元」で足りないものを追加してください。',
   replaceQuota:
@@ -83,6 +84,7 @@ export const storage: Translation<typeof en> = {
   putBackConfirm: '元に戻す',
   putBackNothing: 'このブラウザーはすでに安全用コピーと同じ内容です。戻すものはありません。',
   putBackDone: '元に戻しました：{changes}。',
+  putBackUnreadable: '安全用のコピーを読み取れないため、何も戻していません。',
 
   reminderNever: 'あなたの家はこのブラウザーの中にしかありません。ブラウザーがデータを消去しても、バックアップファイルがあればコピーが残ります。',
   reminderLast: '最後のバックアップは{age}です。最新の変更を残すにはバックアップしてください。',

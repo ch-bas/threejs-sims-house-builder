@@ -172,6 +172,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Les agencements enregistrés et la maison ouverte sont conservés.',
   restorePointsDeleted: 'Points de restauration supprimés.',
   cantDeleteNamed: 'Impossible de supprimer « {name} ».',
+  cantPutBackNamed: 'Impossible de remettre « {name} » : le stockage du navigateur est plein.',
   cantReadFile: 'Impossible de lire ce fichier.',
   backup: 'Sauvegarde',
   mayClearHint:

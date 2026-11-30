@@ -72,6 +72,7 @@ export const storage: Translation<typeof en> = {
   replaceConfirm: '替换',
   replaceNothing: '此浏览器已与“{file}”一致：没有需要替换的内容。',
   replaceDone: '已替换：{changes}。在“存储与备份”中点“撤销替换”可放回原来的内容。',
+  replaceDoneNoUndo: '已替换：{changes}。',
   replaceChanged: '没有替换任何内容：提问之后此浏览器的存储发生了变化。请重试。',
   replaceNoVault: '没有替换任何内容：此浏览器无法先保存安全副本。请改用“恢复”来添加缺少的内容。',
   replaceQuota:
@@ -86,6 +87,7 @@ export const storage: Translation<typeof en> = {
   putBackConfirm: '放回',
   putBackNothing: '此浏览器已包含安全副本中的内容：没有需要放回的。',
   putBackDone: '已放回：{changes}。',
+  putBackUnreadable: '安全副本无法读取，因此没有放回任何内容。',
 
   reminderNever: '你的房屋只存在于此浏览器中。如果浏览器清除了数据，备份文件仍会保留一份副本。',
   reminderLast: '上次备份：{age}。请备份以保留最新的更改。',

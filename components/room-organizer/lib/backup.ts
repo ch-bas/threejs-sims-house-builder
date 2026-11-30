@@ -63,7 +63,7 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
 ];
 
 /** Settings values are small preferences; anything bigger isn't one. */
-export const MAX_SETTING_CHARS = 16 * 1024;
+const MAX_SETTING_CHARS = 16 * 1024;
 
 export interface BackupLibraryEntry {
   name: string;

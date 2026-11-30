@@ -168,6 +168,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Kayıtlı düzenler ve açık ev korunur.',
   restorePointsDeleted: 'Geri yükleme noktaları silindi.',
   cantDeleteNamed: '“{name}” silinemedi.',
+  cantPutBackNamed: '“{name}” geri konamadı: tarayıcı depolaması dolu.',
   cantReadFile: 'O dosya okunamadı.',
   backup: 'Yedek',
   mayClearHint: 'Tarayıcı, yer azaldığında ya da haftalarca ziyaret edilmediğinde bu sitenin verilerini silebilir. Yedek dosyası bir kopya tutar.',

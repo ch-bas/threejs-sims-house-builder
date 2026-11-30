@@ -1,4 +1,4 @@
-import { parseRecoveryRecord, type ReplaceRecoveryRecord } from './backup-replace';
+import { metaOf, parseRecoveryMeta, parseRecoveryRecord, type RecoveryMeta, type ReplaceRecoveryRecord } from './backup-replace';
 
 /**
  * Where a Replace restore keeps its safety copy (#707): IndexedDB, not
@@ -7,102 +7,84 @@ import { parseRecoveryRecord, type ReplaceRecoveryRecord } from './backup-replac
  * A copy is written with strict durability and read back before the restore
  * may start; without a working store there is no Replace.
  *
- * Copies are ordered by when they were stored (an insertion sequence), never
- * by the clock: a clock set back must not make the newest copy look oldest.
- * A copy is offered only once it is marked committed, which happens after
- * its restore changed storage; one whose restore never ran is cleared away.
+ * Two stores: `meta`, small (what the copy is, a digest per key before and
+ * after), keyed by IndexedDB's own generator — the only order there is,
+ * never the clock nor anything in the value; and `payloads`, the values,
+ * read only for a put-back. Whether a copy's restore ran is decided on read
+ * (`copyRan` in lib/backup-replace.ts); the committed mark only saves the
+ * look.
  */
 
 export const REPLACE_RECOVERY_DB_NAME = 'standalone-room-organizer-replace-recovery';
-/** 2: records keyed by an insertion sequence, with a committed mark. */
-const DB_VERSION = 2;
-const RECORDS = 'records';
+/** 3: a small meta store in generator order, the values apart. */
+const DB_VERSION = 3;
+const META = 'meta';
+const PAYLOADS = 'payloads';
 
-/** Committed copies kept: the newest is the one Storage & backup offers to put back. */
+/** Copies kept whose restore ran: the newest is the one Storage & backup offers to put back. */
 export const MAX_REPLACE_RECOVERY_RECORDS = 3;
 
-/** A record as stored: the copy, its place in insertion order, and whether its restore ran. */
-export interface StoredRecord {
-  seq: number;
-  committed: boolean;
-  record: ReplaceRecoveryRecord;
-}
-
 export interface RecoveryVault {
-  /** Stores the record, not yet committed; resolves true only when it reads back the same. */
+  /** Stores the copy, not yet marked committed; resolves true only when it reads back the same. */
   put(record: ReplaceRecoveryRecord): Promise<boolean>;
-  /** Marks the record's restore as having changed storage: from now on it is offered. */
+  /** Marks the copy's restore as run (a small write); true when the mark reads back. */
   markCommitted(id: string): Promise<boolean>;
-  /** The newest committed record, or null. */
-  latest(): Promise<ReplaceRecoveryRecord | null>;
-  remove(id: string): Promise<void>;
-  /**
-   * Removes every record not committed, except `protect` (one in progress),
-   * and all but the newest `keep` committed ones. `protect` is never removed.
-   */
-  prune(keep: number, protect?: string): Promise<void>;
-}
-
-function sameRecord(a: ReplaceRecoveryRecord, b: ReplaceRecoveryRecord | null): boolean {
-  return b !== null && JSON.stringify(a) === JSON.stringify(b);
-}
-
-/** Valid stored records, oldest first; anything else in the store is ignored. */
-function ordered(values: readonly unknown[]): StoredRecord[] {
-  const valid: StoredRecord[] = [];
-  for (const value of values) {
-    if (typeof value !== 'object' || value === null) continue;
-    const v = value as Record<string, unknown>;
-    if (typeof v.seq !== 'number' || !Number.isSafeInteger(v.seq) || typeof v.committed !== 'boolean') continue;
-    const record = parseRecoveryRecord(v.record);
-    if (record) valid.push({ seq: v.seq, committed: v.committed, record });
-  }
-  return valid.sort((a, b) => a.seq - b.seq);
-}
-
-/** Which stored records a prune removes. */
-function toPrune(all: readonly StoredRecord[], keep: number, protect: string | undefined): StoredRecord[] {
-  // The newest `keep` committed copies stay, oldest first out; `protect` always stays.
-  const committed = all.filter((entry) => entry.committed);
-  const excess = Math.max(0, committed.length - keep);
-  const dropCommitted = committed.filter((entry) => entry.record.id !== protect).slice(0, excess);
-  const stale = all.filter((entry) => !entry.committed && entry.record.id !== protect);
-  return [...stale, ...dropCommitted];
+  /** Every readable copy's description, oldest first. */
+  list(): Promise<RecoveryMeta[]>;
+  /** The copy's values, checked against its description; null when it doesn't hold together. */
+  load(id: string): Promise<ReplaceRecoveryRecord | null>;
+  /** Removes these copies, and anything stored that doesn't read as a copy. */
+  remove(ids: readonly string[]): Promise<void>;
 }
 
 /** A vault in memory: tests, and nothing else. */
-export function createMemoryRecoveryVault(store: StoredRecord[] = []): RecoveryVault & { readonly stored: StoredRecord[] } {
+export function createMemoryRecoveryVault(): RecoveryVault & {
+  /** The stored metas and payloads, by generated key, for tests to inspect or damage. */
+  readonly meta: Map<number, unknown>;
+  readonly payloads: Map<string, unknown>;
+} {
+  const meta = new Map<number, unknown>();
+  const payloads = new Map<string, unknown>();
   let next = 1;
-  const find = (id: string): StoredRecord | undefined => store.find((entry) => entry.record.id === id);
-  return {
-    stored: store,
-    put(record) {
-      const existing = find(record.id);
-      if (existing) store.splice(store.indexOf(existing), 1);
-      store.push({ seq: next++, committed: false, record: structuredClone(record) });
-      return Promise.resolve(sameRecord(record, find(record.id)?.record ?? null));
+  const metas = (): { key: number; meta: RecoveryMeta }[] =>
+    [...meta.entries()]
+      .sort(([a], [b]) => a - b)
+      .flatMap(([key, value]) => {
+        const parsed = parseRecoveryMeta(value);
+        return parsed ? [{ key, meta: parsed }] : [];
+      });
+  const vault: RecoveryVault = {
+    async put(record) {
+      meta.set(next++, structuredClone(metaOf(record)));
+      payloads.set(record.id, structuredClone(record.entries));
+      const back = await vault.load(record.id);
+      return back !== null && JSON.stringify(back.entries) === JSON.stringify(record.entries);
     },
     markCommitted(id) {
-      const entry = find(id);
-      if (entry) entry.committed = true;
-      return Promise.resolve(entry !== undefined);
+      const found = metas().find((entry) => entry.meta.id === id);
+      if (!found) return Promise.resolve(false);
+      meta.set(found.key, { ...found.meta, committed: true });
+      return Promise.resolve(true);
     },
-    latest() {
-      return Promise.resolve(ordered(store).filter((entry) => entry.committed).at(-1)?.record ?? null);
+    list() {
+      return Promise.resolve(metas().map((entry) => entry.meta));
     },
-    remove(id) {
-      const entry = find(id);
-      if (entry) store.splice(store.indexOf(entry), 1);
-      return Promise.resolve();
+    load(id) {
+      const found = metas().find((entry) => entry.meta.id === id);
+      return Promise.resolve(found ? parseRecoveryRecord(found.meta, payloads.get(id)) : null);
     },
-    prune(keep, protect) {
-      for (const entry of toPrune(ordered(store), keep, protect)) {
-        const at = store.findIndex((candidate) => candidate.record.id === entry.record.id);
-        if (at >= 0) store.splice(at, 1);
+    remove(ids) {
+      const drop = new Set(ids);
+      for (const [key, value] of [...meta.entries()]) {
+        const parsed = parseRecoveryMeta(value);
+        if (!parsed || drop.has(parsed.id)) meta.delete(key);
       }
+      const named = new Set(metas().map((entry) => entry.meta.id));
+      for (const id of [...payloads.keys()]) if (!named.has(id)) payloads.delete(id);
       return Promise.resolve();
     },
   };
+  return Object.assign(vault, { meta, payloads });
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -125,9 +107,11 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
     const request = factory.open(REPLACE_RECOVERY_DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      // Version 1 keyed copies by a clock-based id: dropped, never read.
-      if (db.objectStoreNames.contains(RECORDS)) db.deleteObjectStore(RECORDS);
-      db.createObjectStore(RECORDS, { keyPath: 'seq', autoIncrement: true });
+      // Earlier versions were never released: their stores are dropped, never read.
+      for (const name of Array.from(db.objectStoreNames)) db.deleteObjectStore(name);
+      // Out-of-line keys from the generator: a value can't pick its own place.
+      db.createObjectStore(META, { autoIncrement: true });
+      db.createObjectStore(PAYLOADS);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -135,82 +119,104 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
   });
 }
 
+/** Every stored meta value with its generated key, oldest first. */
+async function readMetas(store: IDBObjectStore): Promise<{ raw: IDBValidKey | undefined; key: number | null; value: unknown }[]> {
+  const [keys, values] = await Promise.all([requestResult(store.getAllKeys()), requestResult(store.getAll())]);
+  return values.map((value: unknown, i) => {
+    const raw = keys[i];
+    // Only a key the generator could have made: a positive whole number.
+    return { raw, key: typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0 ? raw : null, value };
+  });
+}
+
 /** The vault in IndexedDB through `factory`; one connection per call. */
 export function createIndexedDbRecoveryVault(factory: IDBFactory): RecoveryVault {
-  const run = async <T>(mode: IDBTransactionMode, body: (store: IDBObjectStore) => Promise<T>): Promise<T> => {
+  const run = async <T>(stores: string[], mode: IDBTransactionMode, body: (t: IDBTransaction) => Promise<T>): Promise<T> => {
     const db = await openDatabase(factory);
     try {
-      const transaction = db.transaction(RECORDS, mode, mode === 'readwrite' ? { durability: 'strict' } : {});
+      const transaction = db.transaction(stores, mode, mode === 'readwrite' ? { durability: 'strict' } : {});
       const done = transactionDone(transaction);
-      const result = await body(transaction.objectStore(RECORDS));
+      const result = await body(transaction);
       await done;
       return result;
     } finally {
       db.close();
     }
   };
-  const all = (store: IDBObjectStore): Promise<StoredRecord[]> => requestResult(store.getAll()).then((values) => ordered(values as unknown[]));
-  const byId = async (id: string): Promise<StoredRecord | null> =>
-    run('readonly', async (store) => (await all(store)).find((entry) => entry.record.id === id) ?? null);
-  return {
+  const list = async (): Promise<{ key: number; meta: RecoveryMeta }[]> =>
+    (await run([META], 'readonly', async (t) => readMetas(t.objectStore(META)))).flatMap(({ key, value }) => {
+      const meta = key === null ? null : parseRecoveryMeta(value);
+      return key !== null && meta ? [{ key, meta }] : [];
+    });
+  const vault: RecoveryVault = {
     async put(record) {
       try {
-        await run('readwrite', async (store) => {
-          // `seq` is left to the key generator: insertion order.
-          await requestResult(store.add({ committed: false, record }));
+        await run([META, PAYLOADS], 'readwrite', async (t) => {
+          await requestResult(t.objectStore(PAYLOADS).put(record.entries, record.id));
+          await requestResult(t.objectStore(META).add(metaOf(record)));
         });
         // Read back in a transaction of its own: what a later load would see.
-        return sameRecord(record, (await byId(record.id))?.record ?? null);
+        const back = await vault.load(record.id);
+        return back !== null && back.entries.length === record.entries.length;
       } catch {
         return false;
       }
     },
     async markCommitted(id) {
       try {
-        await run('readwrite', async (store) => {
-          const entry = (await all(store)).find((candidate) => candidate.record.id === id);
-          if (entry) await requestResult(store.put({ ...entry, committed: true }));
+        const found = (await list()).find((entry) => entry.meta.id === id);
+        if (!found) return false;
+        await run([META], 'readwrite', async (t) => {
+          await requestResult(t.objectStore(META).put({ ...found.meta, committed: true }, found.key));
         });
-        return (await byId(id))?.committed === true;
+        return (await list()).find((entry) => entry.meta.id === id)?.meta.committed === true;
       } catch {
         return false;
       }
     },
-    async latest() {
+    async list() {
       try {
-        return (await run('readonly', all)).filter((entry) => entry.committed).at(-1)?.record ?? null;
+        return (await list()).map((entry) => entry.meta);
+      } catch {
+        return [];
+      }
+    },
+    async load(id) {
+      try {
+        const found = (await list()).find((entry) => entry.meta.id === id);
+        if (!found) return null;
+        // `parseRecoveryRecord` checks every value against the digest taken when the copy was made.
+        const entries = await run([PAYLOADS], 'readonly', async (t) => requestResult(t.objectStore(PAYLOADS).get(id)) as Promise<unknown>);
+        return parseRecoveryRecord(found.meta, entries);
       } catch {
         return null;
       }
     },
-    async remove(id) {
+    async remove(ids) {
       try {
-        await run('readwrite', async (store) => {
-          const entry = (await all(store)).find((candidate) => candidate.record.id === id);
-          if (entry) await requestResult(store.delete(entry.seq));
+        const drop = new Set(ids);
+        await run([META, PAYLOADS], 'readwrite', async (t) => {
+          const metas = await readMetas(t.objectStore(META));
+          const kept = new Set<string>();
+          const deletes: Promise<unknown>[] = [];
+          for (const { raw, key, value } of metas) {
+            if (raw === undefined) continue;
+            const meta = key === null ? null : parseRecoveryMeta(value);
+            if (!meta || drop.has(meta.id)) deletes.push(requestResult(t.objectStore(META).delete(raw)));
+            else kept.add(meta.id);
+          }
+          // Values whose copy is gone (or never read as one).
+          for (const key of await requestResult(t.objectStore(PAYLOADS).getAllKeys())) {
+            if (typeof key !== 'string' || !kept.has(key)) deletes.push(requestResult(t.objectStore(PAYLOADS).delete(key)));
+          }
+          await Promise.all(deletes);
         });
       } catch {
         // Left in place: an extra copy costs room in IndexedDB, nothing here.
       }
     },
-    async prune(keep, protect) {
-      try {
-        await run('readwrite', async (store) => {
-          const raw = (await requestResult(store.getAll())) as unknown[];
-          const valid = ordered(raw);
-          const kept = new Set(valid.map((entry) => entry.seq));
-          // Values that don't read as a record (damaged or crafted) go too.
-          const invalid = raw
-            .map((value) => (typeof value === 'object' && value !== null ? (value as { seq?: unknown }).seq : undefined))
-            .filter((seq): seq is number => typeof seq === 'number' && !kept.has(seq));
-          const drop = [...toPrune(valid, keep, protect).map((entry) => entry.seq), ...invalid];
-          await Promise.all(drop.map((seq) => requestResult(store.delete(seq))));
-        });
-      } catch {
-        // As above.
-      }
-    },
   };
+  return vault;
 }
 
 let override: RecoveryVault | null | undefined;

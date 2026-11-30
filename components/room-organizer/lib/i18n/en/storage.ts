@@ -71,6 +71,7 @@ export const storage = {
   replaceConfirm: 'Replace',
   replaceNothing: 'This browser already matches “{file}”: nothing to replace.',
   replaceDone: 'Replaced: {changes}. Undo replace in Storage & backup puts back what was here.',
+  replaceDoneNoUndo: 'Replaced: {changes}.',
   replaceChanged: 'Nothing was replaced: this browser’s storage changed after the question. Try again.',
   replaceNoVault: 'Nothing was replaced: this browser couldn’t keep a safety copy first. Use Restore to add what’s missing instead.',
   replaceQuota:
@@ -86,6 +87,7 @@ export const storage = {
   putBackConfirm: 'Put back',
   putBackNothing: 'This browser already holds what the safety copy holds: nothing to put back.',
   putBackDone: 'Put back: {changes}.',
+  putBackUnreadable: 'The safety copy can’t be read, so nothing was put back.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Your houses are only in this browser. A backup file keeps a copy if it clears its data.',

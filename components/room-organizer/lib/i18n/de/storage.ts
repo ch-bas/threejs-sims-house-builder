@@ -71,6 +71,7 @@ export const storage: Translation<typeof en> = {
   replaceConfirm: 'Ersetzen',
   replaceNothing: 'Dieser Browser entspricht „{file}“ bereits: Es gibt nichts zu ersetzen.',
   replaceDone: 'Ersetzt: {changes}. „Ersetzen rückgängig“ unter Speicher & Sicherung legt zurück, was vorher hier war.',
+  replaceDoneNoUndo: 'Ersetzt: {changes}.',
   replaceChanged: 'Nichts wurde ersetzt: Der Speicher dieses Browsers hat sich nach der Frage geändert. Versuch es noch einmal.',
   replaceNoVault: 'Nichts wurde ersetzt: Dieser Browser konnte vorher keine Sicherheitskopie anlegen. Nutze stattdessen Wiederherstellen, um Fehlendes hinzuzufügen.',
   replaceQuota:
@@ -86,6 +87,7 @@ export const storage: Translation<typeof en> = {
   putBackConfirm: 'Zurücklegen',
   putBackNothing: 'Dieser Browser enthält bereits, was die Sicherheitskopie enthält: Es gibt nichts zurückzulegen.',
   putBackDone: 'Zurückgelegt: {changes}.',
+  putBackUnreadable: 'Die Sicherheitskopie ist nicht lesbar, deshalb wurde nichts zurückgelegt.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Deine Häuser gibt es nur in diesem Browser. Eine Sicherungsdatei behält eine Kopie, falls er seine Daten löscht.',

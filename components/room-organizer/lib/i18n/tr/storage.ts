@@ -61,6 +61,7 @@ export const storage: Translation<typeof en> = {
   replaceConfirm: 'Değiştir',
   replaceNothing: 'Bu tarayıcı zaten “{file}” ile aynı: değiştirilecek bir şey yok.',
   replaceDone: 'Değiştirildi: {changes}. Depolama ve yedek bölümündeki Değiştirmeyi geri al, önceki hâli geri getirir.',
+  replaceDoneNoUndo: 'Değiştirildi: {changes}.',
   replaceChanged: 'Hiçbir şey değiştirilmedi: soru sorulduktan sonra bu tarayıcının depolaması değişti. Yeniden deneyin.',
   replaceNoVault: 'Hiçbir şey değiştirilmedi: bu tarayıcı önce bir güvenlik kopyası saklayamadı. Bunun yerine eksikleri eklemek için Geri yükle’yi kullanın.',
   replaceQuota:
@@ -76,6 +77,7 @@ export const storage: Translation<typeof en> = {
   putBackConfirm: 'Geri koy',
   putBackNothing: 'Bu tarayıcı güvenlik kopyasındakilerin aynısını zaten içeriyor: geri konacak bir şey yok.',
   putBackDone: 'Geri konuldu: {changes}.',
+  putBackUnreadable: 'Güvenlik kopyası okunamıyor, bu yüzden hiçbir şey geri konmadı.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Evleriniz yalnızca bu tarayıcıda. Tarayıcı verilerini silerse bir yedek dosyası kopyasını saklar.',

@@ -148,6 +148,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: '保存したレイアウトと開いている家はそのまま残ります。',
   restorePointsDeleted: '復元ポイントを削除しました。',
   cantDeleteNamed: '「{name}」を削除できませんでした。',
+  cantPutBackNamed: '「{name}」を戻せませんでした。ブラウザーのストレージがいっぱいです。',
   cantReadFile: 'そのファイルを読み込めませんでした。',
   backup: 'バックアップ',
   mayClearHint: '空き容量が少なくなったときや、何週間も訪問がないと、ブラウザーがこのサイトのデータを消去することがあります。バックアップファイルにコピーを残せます。',

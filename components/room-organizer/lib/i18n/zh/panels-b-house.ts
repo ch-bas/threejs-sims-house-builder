@@ -147,6 +147,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: '已保存的布局和当前打开的房屋会保留。',
   restorePointsDeleted: '恢复点已删除。',
   cantDeleteNamed: '无法删除“{name}”。',
+  cantPutBackNamed: '无法放回“{name}”：浏览器存储已满。',
   cantReadFile: '无法读取该文件。',
   backup: '备份',
   mayClearHint: '空间不足时，或数周未访问后，浏览器可能会清除本站数据。备份文件可以保留一份副本。',

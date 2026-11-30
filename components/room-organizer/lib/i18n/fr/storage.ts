@@ -84,6 +84,7 @@ export const storage: Translation<typeof en> = {
   replaceConfirm: 'Remplacer',
   replaceNothing: 'Ce navigateur correspond déjà à « {file} » : rien à remplacer.',
   replaceDone: 'Remplacé : {changes}. Annuler le remplacement, dans Stockage et sauvegarde, remet ce qui était là.',
+  replaceDoneNoUndo: 'Remplacé : {changes}.',
   replaceChanged: 'Rien n’a été remplacé : le stockage de ce navigateur a changé après la question. Réessayez.',
   replaceNoVault: 'Rien n’a été remplacé : ce navigateur n’a pas pu garder d’abord une copie de sécurité. Utilisez plutôt Restaurer pour ajouter ce qui manque.',
   replaceQuota:
@@ -99,6 +100,7 @@ export const storage: Translation<typeof en> = {
   putBackConfirm: 'Remettre',
   putBackNothing: 'Ce navigateur contient déjà ce que contient la copie de sécurité : rien à remettre.',
   putBackDone: 'Remis en place : {changes}.',
+  putBackUnreadable: 'La copie de sécurité est illisible, rien n’a donc été remis en place.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Vos maisons ne se trouvent que dans ce navigateur. Un fichier de sauvegarde en garde une copie s’il efface ses données.',

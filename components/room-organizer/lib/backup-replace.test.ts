@@ -2,23 +2,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autoAnswerConfirms } from './__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { MAX_SETTING_CHARS, createBackup, parseBackup, type ParsedBackup } from './backup';
+import { createBackup, parseBackup, type ParsedBackup } from './backup';
 import { describeChanges, latestReplaceRecovery, offerBackupReplace, offerPutBack } from './backup-file';
 import {
+  COPY_IN_PROGRESS_MS,
   commitPlan,
+  copiesToPrune,
   isReplaceScopeKey,
+  offeredCopy,
+  parseRecoveryMeta,
   parseRecoveryRecord,
   planPutBack,
   planReplace,
   recoveryRecordFor,
   type ReplacePlan,
   type ReplaceStore,
+  valueDigest,
 } from './backup-replace';
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY, listCustomSets, saveCustomSet } from './custom-sets';
-import { LIBRARY_INDEX_KEY, LIBRARY_KEY_PREFIX, listSavedLayouts, loadNamedLayout, saveNamedLayout } from './library';
-import { PASTEBOARD_STORAGE_KEY, addReceivedLayout, listReceivedLayouts } from './pasteboard';
 import { subscribeNotices, type Notice } from './editor-notices';
+import {
+  LIBRARY_INDEX_KEY,
+  LIBRARY_KEY_PREFIX,
+  deleteUnlistedLayout,
+  listSavedLayouts,
+  loadNamedLayout,
+  putBackUnlistedLayout,
+  saveNamedLayout,
+} from './library';
+import { PASTEBOARD_STORAGE_KEY, addReceivedLayout, listReceivedLayouts } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
 import { forgetPlanImagesForTests } from './plan-image-ref';
 import {
@@ -416,31 +429,68 @@ describe('Replace, property: any refused write (#707)', () => {
 
 describe('the recovery vault (#707)', () => {
   const plan = (): ReplacePlan => planReplace(incoming(), OPEN, TestStore.copyOf(localStorage), { compact: identity, now: 300 });
+  /** Storage that holds every key as the plan found it: no copy's restore has run. */
+  const untouchedStorage = (): TestStore => TestStore.copyOf(localStorage);
 
-  it('orders copies by when they were stored, not by the clock, and never prunes the one just written', async () => {
+  it('lists copies in the order they were stored, whatever the clock or a value says', async () => {
     const vault = createMemoryRecoveryVault();
     // The clock goes back between copies: the newest copy has the oldest time.
-    const times = [5_000, 9_000, 7_000, 1_000];
-    const records = times.map((at) => recoveryRecordFor(plan(), 'replace', at));
-    for (const record of records) {
-      expect(await vault.put(record)).toBe(true);
-      expect(await vault.markCommitted(record.id)).toBe(true);
-      await vault.prune(2, record.id);
-      expect((await vault.latest())?.id).toBe(record.id);
-    }
-    expect(vault.stored.map((entry) => entry.record.takenAt)).toEqual([7_000, 1_000]);
+    const records = [5_000, 9_000, 7_000, 1_000].map((at) => recoveryRecordFor(plan(), 'replace', at));
+    for (const record of records) expect(await vault.put(record)).toBe(true);
+    // A stored value naming its own place changes nothing.
+    for (const [key, value] of vault.meta) vault.meta.set(key, { ...(value as object), seq: 1e9 - key });
+    expect((await vault.list()).map((meta) => meta.takenAt)).toEqual([5_000, 9_000, 7_000, 1_000]);
   });
 
-  it('offers only a copy whose restore ran, and clears the others away', async () => {
+  it('decides on read whether a copy’s restore ran: a tab that died before the mark keeps its Undo', async () => {
+    const store = untouchedStorage();
+    const replace = plan();
+    const record = recoveryRecordFor(replace, 'replace', 10);
     const vault = createMemoryRecoveryVault();
-    const done = recoveryRecordFor(plan(), 'replace', 10);
-    await vault.put(done);
-    await vault.markCommitted(done.id);
-    const neverRan = recoveryRecordFor(plan(), 'replace', 20);
+    await vault.put(record);
+    // Before the commit: every key holds its value before, so nothing is offered.
+    expect(offeredCopy(await vault.list(), store)).toBeNull();
+    expect(commitPlan(replace, store)).toEqual({ ok: true });
+    // No mark was written (the tab died): storage shows the restore ran.
+    const [meta] = await vault.list();
+    expect(meta?.committed).toBe(false);
+    expect(offeredCopy(await vault.list(), store)?.id).toBe(record.id);
+    // And no prune removes it, however old it looks.
+    expect(copiesToPrune(await vault.list(), store, 3, null, 10 + 10 * COPY_IN_PROGRESS_MS)).toEqual([]);
+    // Its values still put everything back.
+    const loaded = await vault.load(record.id);
+    if (!loaded) throw new Error('unreadable');
+    expect(commitPlan(planPutBack(loaded, store), store)).toEqual({ ok: true });
+    expect(store.snapshot()).toBe(untouchedStorage().snapshot());
+  });
+
+  it('prunes only copies whose restore never ran, once they can’t be in progress, and all but the newest that ran', async () => {
+    const store = untouchedStorage();
+    const vault = createMemoryRecoveryVault();
+    const neverRan = recoveryRecordFor(plan(), 'replace', 1_000);
+    const inProgress = recoveryRecordFor(plan(), 'replace', 200_000);
     await vault.put(neverRan);
-    expect((await vault.latest())?.id).toBe(done.id);
-    await vault.prune(3);
-    expect(vault.stored.map((entry) => entry.record.id)).toEqual([done.id]);
+    await vault.put(inProgress);
+    const ran: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const record = recoveryRecordFor(plan(), 'replace', 100 + i);
+      await vault.put(record);
+      await vault.markCommitted(record.id);
+      ran.push(record.id);
+    }
+    const drop = copiesToPrune(await vault.list(), store, 3, ran[0] ?? null, 230_000);
+    // The protected copy stays though it is the oldest that ran; the next oldest goes instead.
+    expect(drop.sort()).toEqual([neverRan.id, ran[1]].sort());
+  });
+
+  it('refuses a copy whose values don’t match what it says it holds', async () => {
+    const vault = createMemoryRecoveryVault();
+    const record = recoveryRecordFor(plan(), 'replace', 10);
+    await vault.put(record);
+    const entries = vault.payloads.get(record.id) as [string, string | null][];
+    const damaged = entries.map(([key, value]): [string, string | null] => [key, value === null ? null : `${value} `]);
+    vault.payloads.set(record.id, damaged);
+    expect(await vault.load(record.id)).toBeNull();
   });
 
   it('keeps no copy when the commit put everything back, and offers none', async () => {
@@ -462,47 +512,72 @@ describe('the recovery vault (#707)', () => {
       answers.stop();
       vi.restoreAllMocks();
     }
-    expect(memory.stored).toEqual([]);
+    expect(memory.meta.size).toBe(0);
+    expect(memory.payloads.size).toBe(0);
     expect(await latestReplaceRecovery()).toBeNull();
   });
 });
 
-describe('parseRecoveryRecord (#707)', () => {
-  it('never lets a record reach a key outside the plan’s reach', () => {
-    const base = { id: '000000000000001-abc', takenAt: 1, kind: 'replace', untouched: [] };
-    expect(parseRecoveryRecord({ ...base, entries: [[STORAGE_KEY, 'x']] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[VERSION_HISTORY_STORAGE_KEY, null]] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[PASTEBOARD_STORAGE_KEY, 7]] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[CUSTOM_SETS_STORAGE_KEY, null]] })).not.toBeNull();
+describe('parseRecoveryMeta (#707)', () => {
+  const base = { id: '000000000000001-abc', takenAt: 1, kind: 'replace', committed: false, untouched: [] };
+  const digests = (value: string | null): [string, string] => [valueDigest(value), valueDigest('after')];
+
+  it('never lets a copy name a key outside the plan’s reach, twice, or under an id it never writes', () => {
+    expect(parseRecoveryMeta({ ...base, changes: [[CUSTOM_SETS_STORAGE_KEY, ...digests(null)]] })).not.toBeNull();
+    expect(parseRecoveryMeta({ ...base, changes: [[STORAGE_KEY, ...digests('x')]] })).toBeNull();
+    expect(parseRecoveryMeta({ ...base, changes: [[VERSION_HISTORY_STORAGE_KEY, ...digests(null)]] })).toBeNull();
+    expect(parseRecoveryMeta({ ...base, changes: [[SIDEBAR, ...digests(null)], [SIDEBAR, ...digests(null)]] })).toBeNull();
+    expect(parseRecoveryMeta({ ...base, id: '~~~~ forever newest', changes: [] })).toBeNull();
+    expect(parseRecoveryMeta({ ...base, takenAt: -5, changes: [] })).toBeNull();
+    expect(parseRecoveryMeta({ ...base, committed: 'yes', changes: [] })).toBeNull();
   });
 
-  it('refuses ids it never writes, values past the caps and values of the wrong shape', () => {
-    const base = { id: '000000000000001-abc', takenAt: 1, kind: 'replace', untouched: [] };
-    expect(parseRecoveryRecord({ ...base, entries: [] })).not.toBeNull();
-    expect(parseRecoveryRecord({ ...base, id: '~~~~', entries: [] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, takenAt: -5, entries: [] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[SIDEBAR, 'x'.repeat(MAX_SETTING_CHARS + 1)]] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[SIDEBAR, '"ok"']] })).not.toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, 'not json at all']] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, '{"not":"a house"}']] })).not.toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[LIBRARY_INDEX_KEY, '{"no":"entries"}']] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[PASTEBOARD_STORAGE_KEY, '[]'], [PASTEBOARD_STORAGE_KEY, null]] })).toBeNull();
-    expect(parseRecoveryRecord({ ...base, entries: [[`${LIBRARY_KEY_PREFIX}a`, `"${'x'.repeat(MAX_STORAGE_ENTRY_CHARS)}"`]] })).toBeNull();
-    const big = `"${'x'.repeat(MAX_STORAGE_ENTRY_CHARS - 10)}"`;
-    const three = ['a', 'b', 'c'].map((slot) => [`${LIBRARY_KEY_PREFIX}${slot}`, big]);
-    expect(parseRecoveryRecord({ ...base, entries: three })).toBeNull();
+  it('takes any value this browser held, within the caps and matching its digest', () => {
+    const blob = 'not json at all';
+    const meta = parseRecoveryMeta({ ...base, changes: [[`${LIBRARY_KEY_PREFIX}a`, ...digests(blob)]] });
+    if (!meta) throw new Error('meta');
+    expect(parseRecoveryRecord(meta, [[`${LIBRARY_KEY_PREFIX}a`, blob]])).not.toBeNull();
+    expect(parseRecoveryRecord(meta, [[`${LIBRARY_KEY_PREFIX}a`, 'something else']])).toBeNull();
+    expect(parseRecoveryRecord(meta, [[`${LIBRARY_KEY_PREFIX}b`, blob]])).toBeNull();
+    expect(parseRecoveryRecord(meta, [])).toBeNull();
+    const huge = 'x'.repeat(MAX_STORAGE_ENTRY_CHARS + 1);
+    const big = parseRecoveryMeta({ ...base, changes: [[`${LIBRARY_KEY_PREFIX}a`, ...digests(huge)]] });
+    if (!big) throw new Error('meta');
+    expect(parseRecoveryRecord(big, [[`${LIBRARY_KEY_PREFIX}a`, huge]])).toBeNull();
+  });
+});
+
+describe('a saved-layout blob no entry lists (#707)', () => {
+  it('can be deleted from Storage & backup, and put back; a listed one can’t be deleted this way', () => {
+    const slot = listSavedLayouts()[0]?.id ?? '';
+    expect(deleteUnlistedLayout(slot)).toBeNull();
+    expect(deleteUnlistedLayout('orphan')).toBe(JSON.stringify(house('Orphan', 1, 'orphan')));
+    expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}orphan`)).toBeNull();
+    expect(putBackUnlistedLayout('orphan', '{"back":1}')).toBe(true);
+    expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}orphan`)).toBe('{"back":1}');
+    // Never over something written since.
+    expect(putBackUnlistedLayout('orphan', 'x')).toBe(false);
+    expect(deleteUnlistedLayout('_index')).toBeNull();
   });
 });
 
 describe('offerBackupReplace (#707)', () => {
-  function vaultThat(put: boolean): { vault: RecoveryVault; records: { readonly size: number } } {
+  function vaultThat(put: boolean, mark = true): { vault: RecoveryVault; records: { readonly size: number } } {
     const inner = createMemoryRecoveryVault();
     const records = {
       get size() {
-        return inner.stored.length;
+        return inner.meta.size;
       },
     };
-    return { vault: { ...inner, put: (record) => (put ? inner.put(record) : Promise.resolve(false)) }, records };
+    return {
+      vault: {
+        ...inner,
+        put: (record) => (put ? inner.put(record) : Promise.resolve(false)),
+        // The tab dies before the committed mark lands.
+        markCommitted: (id) => (mark ? inner.markCommitted(id) : Promise.resolve(false)),
+      },
+      records,
+    };
   }
 
   function storageText(): string {
@@ -579,6 +654,59 @@ describe('offerBackupReplace (#707)', () => {
     expect({ ...localStorage }).toEqual({ ...before, [`${LIBRARY_KEY_PREFIX}${slot}`]: otherTab });
     expect(records.size).toBe(0);
     expect(notices.some((notice) => notice.message.includes('changed after the question'))).toBe(true);
+  });
+
+  it('keeps its Undo when the tab dies before the committed mark lands (death)', async () => {
+    const { vault, records } = vaultThat(true, false);
+    setRecoveryVaultForTests(vault);
+    const before = storageText();
+    const notices: Notice[] = [];
+    const stop = subscribeNotices((notice) => notices.push(notice));
+    const answers = autoAnswerConfirms(true);
+    const text = JSON.stringify({ ...JSON.parse(JSON.stringify(createBackup(OPEN))), library: [] });
+    expect(await offerBackupReplace(text, 'b.json', () => OPEN)).toBe(true);
+    stop();
+    // The notice promised Undo, and Undo is there.
+    expect(notices.some((notice) => notice.message.includes('Undo replace'))).toBe(true);
+    expect(records.size).toBe(1);
+    expect(await latestReplaceRecovery()).not.toBeNull();
+    // The put-back prunes copies first; this one stays, and puts everything back.
+    expect(await offerPutBack()).toBe(true);
+    answers.stop();
+    expect(storageText()).toBe(before);
+  });
+
+  it('replaces over a damaged blob no entry lists, and puts it back byte for byte (corrupt)', async () => {
+    const { vault } = vaultThat(true);
+    setRecoveryVaultForTests(vault);
+    localStorage.setItem(`${LIBRARY_KEY_PREFIX}orphan`, '{"name":"Half');
+    const before = storageText();
+    const answers = autoAnswerConfirms(true);
+    const text = JSON.stringify({ ...JSON.parse(JSON.stringify(createBackup(OPEN))), library: [] });
+    expect(await offerBackupReplace(text, 'b.json', () => OPEN)).toBe(true);
+    expect(localStorage.getItem(`${LIBRARY_KEY_PREFIX}orphan`)).toBeNull();
+    expect(await offerPutBack()).toBe(true);
+    answers.stop();
+    expect(storageText()).toBe(before);
+  });
+
+  it('puts nothing back from a copy whose values were damaged, and says so', async () => {
+    const inner = createMemoryRecoveryVault();
+    setRecoveryVaultForTests(inner);
+    const answers = autoAnswerConfirms(true);
+    const text = JSON.stringify({ ...JSON.parse(JSON.stringify(createBackup(OPEN))), library: [] });
+    expect(await offerBackupReplace(text, 'b.json', () => OPEN)).toBe(true);
+    for (const [id, entries] of inner.payloads) {
+      inner.payloads.set(id, (entries as [string, string | null][]).map(([key, value]): [string, string | null] => [key, value === null ? 'x' : `${value}x`]));
+    }
+    const after = storageText();
+    const notices: Notice[] = [];
+    const stop = subscribeNotices((notice) => notices.push(notice));
+    expect(await offerPutBack()).toBe(false);
+    stop();
+    answers.stop();
+    expect(storageText()).toBe(after);
+    expect(notices.some((notice) => notice.message.includes('can’t be read'))).toBe(true);
   });
 
   describe('a library house stored by its floor-plan image ref (#936)', () => {

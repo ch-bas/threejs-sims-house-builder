@@ -177,6 +177,7 @@ export const panelsBHouse = {
   deleteAllPointsBody: 'Saved layouts and the open house are kept.',
   restorePointsDeleted: 'Restore points deleted.',
   cantDeleteNamed: 'Couldn’t delete “{name}”.',
+  cantPutBackNamed: 'Couldn’t put “{name}” back: browser storage is full.',
   cantReadFile: 'Couldn’t read that file.',
   backup: 'Backup',
   mayClearHint: 'The browser may clear this site’s data when space runs low, or after weeks without a visit. A backup file keeps a copy.',

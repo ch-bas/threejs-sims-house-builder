@@ -12,9 +12,9 @@ import { latestReplaceRecovery, offerBackupReplace, offerBackupRestore, offerPut
 import { queryPersistence, readStorageCare, setBackupReminders, subscribeStorageCare, type StorageCare } from '../lib/backup-reminder';
 import { askConfirm } from '../lib/confirm-dialog';
 import { subscribeCustomSets } from '../lib/custom-sets';
-import { notify } from '../lib/editor-notices';
+import { notify, notifyWithUndo } from '../lib/editor-notices';
 import { formatAge, formatDateTime } from '../lib/format';
-import { deleteNamedLayout, listSavedLayouts, subscribeLibrary } from '../lib/library';
+import { LIBRARY_KEY_PREFIX, deleteNamedLayout, deleteUnlistedLayout, listSavedLayouts, putBackUnlistedLayout, subscribeLibrary } from '../lib/library';
 import { localStorageOrNull } from '../lib/persistence';
 import {
   STORAGE_QUOTA_CHARS,
@@ -151,6 +151,10 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
 
   const handleDeleteLibraryHouse = async (slot: string): Promise<void> => {
     const name = names.get(slot) ?? slot;
+    if (!names.has(slot)) {
+      await deleteUnlisted(slot, name);
+      return;
+    }
     const ok = await askConfirm({
       title: t('panelsBHouse.deleteSavedTitle', { name }),
       body: t('panelsBHouse.cantUndo'),
@@ -160,6 +164,38 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
     if (!ok) return;
     if (deleteNamedLayout(slot)) notify(t('panelsBHouse.deletedNamed', { name }), 'success');
     else notify(t('panelsBHouse.cantDeleteNamed', { name }), 'error');
+    changed();
+  };
+
+  // A house no listed entry names (#707): its blob goes, and Undo puts it back.
+  const deleteUnlisted = async (slot: string, name: string): Promise<void> => {
+    const ok = await askConfirm({
+      title: t('panelsBHouse.deleteSavedTitle', { name }),
+      confirmLabel: t('panelsBHouse.delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    const removed = deleteUnlistedLayout(slot);
+    if (removed === null) {
+      notify(t('panelsBHouse.cantDeleteNamed', { name }), 'error');
+      changed();
+      return;
+    }
+    const key = `${LIBRARY_KEY_PREFIX}${slot}`;
+    const read = (): string | null => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    notifyWithUndo(t('panelsBHouse.deletedNamed', { name }), {
+      current: read,
+      undo: () => {
+        if (!putBackUnlistedLayout(slot, removed)) notify(t('panelsBHouse.cantPutBackNamed', { name }), 'error');
+        changed();
+      },
+    });
     changed();
   };
 

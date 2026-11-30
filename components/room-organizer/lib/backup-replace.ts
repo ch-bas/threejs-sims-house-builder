@@ -1,4 +1,4 @@
-import { BACKUP_SETTINGS_KEYS, MAX_SETTING_CHARS, type ParsedBackup } from './backup';
+import { BACKUP_SETTINGS_KEYS, type ParsedBackup } from './backup';
 import { CUSTOM_SETS_STORAGE_KEY, countUnreadableCustomSets, listCustomSets, replacementSets } from './custom-sets';
 import { LIBRARY_INDEX_KEY, LIBRARY_KEY_PREFIX, keepRoomShortfall, libraryHouseSlot, librarySlotId, parseLibraryIndex } from './library';
 import { PASTEBOARD_STORAGE_KEY, countUnreadableReceivedLayouts, listReceivedLayouts, replacementBoard } from './pasteboard';
@@ -358,27 +358,57 @@ export function planReplace(backup: ParsedBackup, current: RoomLayout, storage: 
   };
 }
 
-/** A recovery copy (#707): every key a plan changes, as it was, and the keys it left alone. */
-export interface ReplaceRecoveryRecord {
+/**
+ * A short fingerprint of a stored value (#707): its length and two FNV-1a
+ * hashes; null (absent) has its own. Not cryptographic: it tells whether a
+ * key still holds what a plan found there, or what it wrote.
+ */
+export function valueDigest(value: string | null): string {
+  if (value === null) return 'absent';
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ value.length;
+  for (let i = 0; i < value.length; i += 1) {
+    const c = value.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${value.length}:${(a >>> 0).toString(36)}:${(b >>> 0).toString(36)}`;
+}
+
+/** What a safety copy says about itself, without its values: small, read on every look. */
+export interface RecoveryMeta {
   id: string;
   takenAt: number;
   /** What it puts back: a Replace restore, or a put-back of one. */
   kind: 'replace' | 'put-back';
-  /** `[key, value before]`; null when the plan created the key. */
-  entries: [string, string | null][];
+  /** Set once its restore is known to have changed storage. */
+  committed: boolean;
+  /** Each key the plan changes: `[key, digest before, digest after]`. */
+  changes: [string, string, string][];
   /** Keys in reach the plan left as they were. */
   untouched: string[];
+}
+
+/** A safety copy (#707): what it says about itself, and every changed key's value before. */
+export interface ReplaceRecoveryRecord extends Omit<RecoveryMeta, 'committed'> {
+  /** `[key, value before]`; null when the plan created the key. */
+  entries: [string, string | null][];
 }
 
 export function recoveryRecordFor(plan: ReplacePlan, kind: ReplaceRecoveryRecord['kind'], now: number = Date.now()): ReplaceRecoveryRecord {
   const changed = new Set(plan.ops.map((op) => op.key));
   return {
-    id: `${String(now).padStart(15, '0')}-${Math.random().toString(36).slice(2, 8) || '0'}`,
+    id: `${String(Math.max(0, Math.floor(now))).padStart(15, '0')}-${Math.random().toString(36).slice(2, 8) || '0'}`,
     takenAt: now,
     kind,
+    changes: plan.ops.map((op) => [op.key, valueDigest(op.before), valueDigest(op.after)]),
     entries: plan.ops.map((op) => [op.key, op.before]),
     untouched: [...plan.scope.keys()].filter((key) => !changed.has(key)),
   };
+}
+
+export function metaOf(record: ReplaceRecoveryRecord, committed = false): RecoveryMeta {
+  return { id: record.id, takenAt: record.takenAt, kind: record.kind, committed, changes: record.changes, untouched: record.untouched };
 }
 
 /** All of a record's values together: more than any browser's localStorage holds. */
@@ -387,59 +417,107 @@ export const MAX_RECOVERY_RECORD_CHARS = 2 * MAX_STORAGE_ENTRY_CHARS;
 /** The id form `recoveryRecordFor` writes. */
 const RECORD_ID = /^\d{1,16}-[a-z0-9]{1,8}$/;
 
-function isJson(text: string, shape: (value: unknown) => boolean = () => true): boolean {
-  try {
-    return shape(JSON.parse(text) as unknown);
-  } catch {
-    return false;
-  }
-}
-
-const isObject = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Whether `value` can be what `key` held: within the caps, and of its key's shape. */
-function plausibleValue(key: string, value: string): boolean {
-  if (value.length > MAX_STORAGE_ENTRY_CHARS) return false;
-  if (BACKUP_SETTINGS_KEYS.includes(key)) return value.length <= MAX_SETTING_CHARS;
-  if (key === LIBRARY_INDEX_KEY) return isJson(value, (parsed) => isObject(parsed) && Array.isArray((parsed as { entries?: unknown }).entries));
-  // A house blob, the board and the sets: JSON, as their modules store them
-  // (an unreadable house is kept, so its content isn't checked further).
-  return isJson(value);
-}
-
-/**
- * Whether a stored value reads as a recovery record; a crafted or damaged one
- * is never applied. Only keys a Replace may touch, values of each key's shape
- * within the storage caps, and an id of the form this module writes. The
- * order of copies comes from the vault's insertion sequence, never from the
- * id or `takenAt`, so neither can pin the newest copy.
- */
-export function parseRecoveryRecord(value: unknown): ReplaceRecoveryRecord | null {
+/** A copy's own description, read back from storage; null when it isn't one. Values aren't read. */
+export function parseRecoveryMeta(value: unknown): RecoveryMeta | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
   if (typeof v.id !== 'string' || !RECORD_ID.test(v.id)) return null;
   if (typeof v.takenAt !== 'number' || !Number.isFinite(v.takenAt) || v.takenAt < 0) return null;
   if (v.kind !== 'replace' && v.kind !== 'put-back') return null;
-  if (!Array.isArray(v.entries) || !Array.isArray(v.untouched)) return null;
-  const entries: [string, string | null][] = [];
+  if (typeof v.committed !== 'boolean' || !Array.isArray(v.changes) || !Array.isArray(v.untouched)) return null;
+  const changes: [string, string, string][] = [];
   const seen = new Set<string>();
-  let total = 0;
-  for (const entry of v.entries as unknown[]) {
-    if (!Array.isArray(entry) || entry.length !== 2) return null;
-    const [key, before] = entry as unknown[];
+  for (const change of v.changes as unknown[]) {
+    if (!Array.isArray(change) || change.length !== 3) return null;
+    const [key, before, after] = change as unknown[];
     if (typeof key !== 'string' || !isReplaceScopeKey(key) || seen.has(key)) return null;
-    if (before !== null && (typeof before !== 'string' || !plausibleValue(key, before))) return null;
+    if (typeof before !== 'string' || typeof after !== 'string' || before.length > 64 || after.length > 64) return null;
     seen.add(key);
-    total += key.length + (before?.length ?? 0);
-    if (total > MAX_RECOVERY_RECORD_CHARS) return null;
-    entries.push([key, before]);
+    changes.push([key, before, after]);
   }
   const untouched: string[] = [];
   for (const key of v.untouched as unknown[]) {
     if (typeof key !== 'string' || !isReplaceScopeKey(key) || seen.has(key)) return null;
     untouched.push(key);
   }
-  return { id: v.id, takenAt: v.takenAt, kind: v.kind, entries, untouched };
+  return { id: v.id, takenAt: v.takenAt, kind: v.kind, committed: v.committed, changes, untouched };
+}
+
+/**
+ * A copy's values, read back for a put-back, checked against its own
+ * description: the same keys in the same order, each value within the caps
+ * and matching the digest taken when the copy was made. Any string is a
+ * value it may hold: it was in this browser's storage. Null when it doesn't
+ * hold together.
+ */
+export function parseRecoveryRecord(meta: RecoveryMeta, entriesValue: unknown): ReplaceRecoveryRecord | null {
+  if (!Array.isArray(entriesValue) || entriesValue.length !== meta.changes.length) return null;
+  const entries: [string, string | null][] = [];
+  let total = 0;
+  for (let i = 0; i < entriesValue.length; i += 1) {
+    const entry = entriesValue[i] as unknown;
+    const change = meta.changes[i];
+    if (!change || !Array.isArray(entry) || entry.length !== 2) return null;
+    const [key, before] = entry as unknown[];
+    if (key !== change[0]) return null;
+    if (before !== null && (typeof before !== 'string' || before.length > MAX_STORAGE_ENTRY_CHARS)) return null;
+    total += key.length + (before?.length ?? 0);
+    if (total > MAX_RECOVERY_RECORD_CHARS) return null;
+    if (valueDigest(before) !== change[1]) return null;
+    entries.push([key, before]);
+  }
+  return { id: meta.id, takenAt: meta.takenAt, kind: meta.kind, changes: meta.changes, untouched: meta.untouched, entries };
+}
+
+/**
+ * Whether a copy's restore changed storage, read from storage itself: once
+ * any key it changes no longer holds the value found before, the restore ran
+ * (or something since changed it, which a put-back then asks about). A copy
+ * whose keys all still hold their values before never changed anything: its
+ * restore never ran.
+ */
+export function copyRan(meta: RecoveryMeta, storage: Pick<Storage, 'getItem'>): boolean {
+  if (meta.committed) return true;
+  return meta.changes.some(([key, before]) => {
+    try {
+      return valueDigest(storage.getItem(key)) !== before;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** The copy Storage & backup offers to put back: the newest one whose restore ran. */
+export function offeredCopy(metas: readonly RecoveryMeta[], storage: Pick<Storage, 'getItem'>): RecoveryMeta | null {
+  for (let i = metas.length - 1; i >= 0; i -= 1) {
+    const meta = metas[i];
+    if (meta && copyRan(meta, storage)) return meta;
+  }
+  return null;
+}
+
+/** How long a copy whose restore hasn't run may be a restore in progress, in another tab. */
+export const COPY_IN_PROGRESS_MS = 60_000;
+
+/**
+ * The copies a prune removes (`metas` oldest first): those whose restore
+ * never ran (once no longer possibly in progress), and every copy that ran
+ * but the newest `keep`. `protect` is never removed.
+ */
+export function copiesToPrune(
+  metas: readonly RecoveryMeta[],
+  storage: Pick<Storage, 'getItem'>,
+  keep: number,
+  protect: string | null,
+  now: number = Date.now()
+): string[] {
+  const ran = metas.filter((meta) => copyRan(meta, storage));
+  const excess = Math.max(0, ran.length - keep);
+  const old = ran.filter((meta) => meta.id !== protect).slice(0, excess);
+  const neverRan = metas.filter(
+    (meta) => meta.id !== protect && !copyRan(meta, storage) && Math.abs(now - meta.takenAt) > COPY_IN_PROGRESS_MS
+  );
+  return [...neverRan, ...old].map((meta) => meta.id);
 }
 
 /**

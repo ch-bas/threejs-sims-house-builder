@@ -171,6 +171,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Gespeicherte Layouts und das geöffnete Haus bleiben erhalten.',
   restorePointsDeleted: 'Wiederherstellungspunkte gelöscht.',
   cantDeleteNamed: '„{name}“ ließ sich nicht löschen.',
+  cantPutBackNamed: '„{name}“ ließ sich nicht zurücklegen: Der Browserspeicher ist voll.',
   cantReadFile: 'Diese Datei ließ sich nicht lesen.',
   backup: 'Sicherung',
   mayClearHint:
