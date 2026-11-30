@@ -18,11 +18,15 @@
  */
 import { STORAGE_KEY } from '../constants';
 import { t } from '../i18n';
+import { withHouseId } from '../ids';
 import {
   deleteNamedLayout,
   keepRoomShortfall,
   layoutSlugExists,
   librarySaveFailureMessage,
+  librarySlotId,
+  listSavedLayouts,
+  loadNamedLayout,
   saveNamedLayout,
   type LibrarySaveFailure,
 } from '../library';
@@ -32,13 +36,25 @@ import { MAX_NAME_LENGTH, capText } from '../schema';
 import { classifyStorageError } from '../storage-errors';
 import { isTourSession } from '../tour-session';
 import { setItemEvictingSnapshots } from '../version-history';
+import { getAppMode } from './app-mode';
 import { levelFor } from './levels';
+import { typeLockedLevel } from './unlocks';
 import type { RoomLayout } from '../types';
 import type { CareerState, Commission, CommissionRef, FinishedCommission, MoveInResult } from './types';
 
 export const CAREER_STORAGE_KEY = 'standalone-room-organizer-career';
-/** Where an unreadable career record is copied before the first write over it. */
+/**
+ * Where an unreadable career record is copied before the first write over
+ * it: this key, then `-2` … up to `MAX_UNREADABLE_COPIES`, oldest first; a
+ * new copy past that pushes out the oldest, never another copy's slot.
+ */
 export const CAREER_UNREADABLE_KEY = `${CAREER_STORAGE_KEY}-unreadable`;
+export const MAX_UNREADABLE_COPIES = 5;
+
+/** Ceilings no honest career reaches: a forged record past them isn't one. */
+export const MAX_CAREER_MONEY = 1e12;
+export const MAX_PAID = 1e9;
+export const MAX_REPUTATION = 1e6;
 
 /** Newest finished commissions kept in the history; money and reputation keep the rest. */
 export const MAX_CAREER_HISTORY = 200;
@@ -98,11 +114,15 @@ export function parseCommissionRef(value: unknown): CommissionRef | null {
 export function parseFinishedCommission(value: unknown): FinishedCommission | null {
   if (!isRecord(value)) return null;
   const ref = parseCommissionRef(value.ref);
-  const { stars, score, paid, reputationDelta, libraryId, finishedAt } = value;
+  const { stars, score, paid, reputationDelta, libraryId, finishedAt, houseId } = value;
   if (!ref || !isStars(stars) || !finite(score) || score < 0 || score > 100) return null;
-  if (!finite(paid) || paid < 0 || !finite(reputationDelta) || !finite(finishedAt)) return null;
+  if (!finite(paid) || paid < 0 || paid > MAX_PAID || !finite(finishedAt)) return null;
+  // The change a hand-over of these stars can make: never more, nor the wrong way.
+  const most = STAR_REPUTATION[stars];
+  if (!finite(reputationDelta) || reputationDelta < Math.min(0, most) || reputationDelta > Math.max(0, most)) return null;
   if (typeof libraryId !== 'string' || libraryId.length > MAX_ID_CHARS) return null;
-  return { ref, stars, score, paid, reputationDelta, libraryId, finishedAt };
+  if (houseId !== undefined && !idText(houseId)) return null;
+  return { ref, stars, score, paid, reputationDelta, libraryId, ...(houseId !== undefined ? { houseId } : {}), finishedAt };
 }
 
 /**
@@ -113,7 +133,8 @@ export function parseFinishedCommission(value: unknown): FinishedCommission | nu
 function readCareerValue(value: unknown): { state: CareerState; newer: boolean } | null {
   if (!isRecord(value) || !finite(value.version) || !Number.isInteger(value.version) || value.version < 1) return null;
   const { money, reputation, history, active, daily } = value;
-  if (!finite(money) || !finite(reputation) || reputation < 0 || !Array.isArray(history)) return null;
+  if (!finite(money) || money < 0 || money > MAX_CAREER_MONEY || !Array.isArray(history)) return null;
+  if (!finite(reputation) || reputation < 0 || reputation > MAX_REPUTATION) return null;
   const entries: FinishedCommission[] = [];
   const seen = new Set<string>();
   for (const candidate of history as unknown[]) {
@@ -221,7 +242,7 @@ export function loadCareer(options: CareerStorageOptions = {}): CareerState {
 }
 
 /** Why the last `saveCareer` refused, for the message (null after a write). */
-export type CareerSaveFailure = 'touring' | 'newer' | 'autosave-room' | 'quota' | 'blocked';
+export type CareerSaveFailure = 'touring' | 'newer' | 'invalid' | 'autosave-room' | 'quota' | 'blocked';
 
 let lastFailure: CareerSaveFailure | null = null;
 
@@ -248,29 +269,72 @@ function writeCareer(state: CareerState, options: SaveCareerOptions): CareerSave
   const storage = storageOf(options);
   if (!storage) return 'blocked';
   // Only what reads back: a caller's stray fields never reach storage.
-  const valid = parseCareer(JSON.parse(JSON.stringify(state)) as unknown);
-  if (!valid) throw new Error('saveCareer: not a career state');
+  const valid = sanitized(state);
+  if (!valid) return 'invalid';
   const json = JSON.stringify(valid);
   const stored = readStored(storage);
   if (stored.raw === json) return null;
   if (stored.status === 'newer') return 'newer';
-  if (stored.status === 'unreadable' && stored.raw !== null) {
+  const copyAside = stored.status === 'unreadable' && stored.raw !== null && !unreadableCopies(storage).includes(stored.raw);
+  // Room for the copy while the old record still stands, and for the end state.
+  const copyChars = copyAside && stored.raw !== null ? CAREER_UNREADABLE_KEY.length + 3 + stored.raw.length : 0;
+  const final = copyChars + json.length - (stored.raw === null ? -CAREER_STORAGE_KEY.length : stored.raw.length);
+  const growth = Math.max(copyChars, final);
+  const house = options.house ?? storedHouse(storage);
+  if (growth > 0 && house && keepRoomShortfall(house, growth, storage) !== null) return 'autosave-room';
+  if (copyAside && stored.raw !== null) {
     // Kept aside, never lost: a write over it waits until the copy is stored.
     try {
-      setItemEvictingSnapshots(storage, CAREER_UNREADABLE_KEY, stored.raw);
+      keepUnreadableCopy(storage, stored.raw);
     } catch {
       return 'quota';
     }
   }
-  const growth = json.length - (stored.raw === null ? -CAREER_STORAGE_KEY.length : stored.raw.length);
-  const house = options.house ?? storedHouse(storage);
-  if (growth > 0 && house && keepRoomShortfall(house, growth, storage) !== null) return 'autosave-room';
   try {
     setItemEvictingSnapshots(storage, CAREER_STORAGE_KEY, json);
   } catch (error) {
     return classifyStorageError(error) === 'quota' ? 'quota' : 'blocked';
   }
   return null;
+}
+
+/** The state as it would read back, or null when it isn't a career. */
+function sanitized(state: CareerState): CareerState | null {
+  try {
+    return parseCareer(JSON.parse(JSON.stringify(state)) as unknown);
+  } catch {
+    return null;
+  }
+}
+
+function unreadableKey(slot: number): string {
+  return slot === 1 ? CAREER_UNREADABLE_KEY : `${CAREER_UNREADABLE_KEY}-${slot}`;
+}
+
+/** The unreadable records kept aside, oldest first. */
+export function unreadableCopies(storage: Storage | null = localStorageOrNull()): string[] {
+  const copies: string[] = [];
+  for (let slot = 1; slot <= MAX_UNREADABLE_COPIES; slot += 1) {
+    let raw: string | null = null;
+    try {
+      raw = storage?.getItem(unreadableKey(slot)) ?? null;
+    } catch {
+      raw = null;
+    }
+    if (raw !== null) copies.push(raw);
+  }
+  return copies;
+}
+
+function keepUnreadableCopy(storage: Storage, raw: string): void {
+  const copies = unreadableCopies(storage);
+  if (copies.length < MAX_UNREADABLE_COPIES) {
+    setItemEvictingSnapshots(storage, unreadableKey(copies.length + 1), raw);
+    return;
+  }
+  // The ring is full: the oldest goes, the rest move down one, the new one last.
+  const next = [...copies.slice(1), raw];
+  next.forEach((copy, index) => setItemEvictingSnapshots(storage, unreadableKey(index + 1), copy));
 }
 
 function storedHouse(storage: Storage): RoomLayout | null {
@@ -295,7 +359,8 @@ export function updateCareer(change: (state: CareerState) => CareerState, option
     lastFailure = null;
     return before;
   }
-  return saveCareer(after, options) ? after : null;
+  // What is stored is what reads back: the caller sees exactly that.
+  return saveCareer(after, options) ? sanitized(after) : null;
 }
 
 /** Mark the commission being played, or none (`active`). */
@@ -357,10 +422,17 @@ export interface Pay {
 
 /** What a hand-over pays: the fee by stars, plus a tenth of the unspent budget, up to half the fee. */
 export function payFor(commission: Commission, result: MoveInResult): Pay {
-  const fee = Math.round(Math.max(0, commission.fee) * STAR_PAY[result.stars]);
-  const leftover = Math.min(Math.max(0, result.leftover), Math.max(0, commission.budget));
-  const bonus = Math.min(Math.round(leftover * LEFTOVER_BONUS_RATE), Math.round(Math.max(0, commission.fee) / 2));
+  const feeBase = nonNegative(commission.fee);
+  const stars = isStars(result.stars) ? result.stars : 1;
+  const fee = Math.round(feeBase * STAR_PAY[stars]);
+  const leftover = Math.min(nonNegative(result.leftover), nonNegative(commission.budget));
+  const bonus = Math.min(Math.round(leftover * LEFTOVER_BONUS_RATE), Math.round(feeBase / 2));
   return { fee, bonus, paid: fee + bonus };
+}
+
+/** A finite amount of at least zero; anything else counts as nothing. */
+function nonNegative(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 /** Whether the history already holds this commission (a second hand-over pays nothing). */
@@ -369,27 +441,45 @@ export function hasFinished(state: CareerState, ref: CommissionRef): boolean {
   return state.history.some((entry) => finishedKey(entry.ref) === key);
 }
 
-/** The career after a hand-over: pay, reputation, history (pure). The same state for a repeat. */
-export function settle(state: CareerState, commission: Commission, ref: CommissionRef, result: MoveInResult, libraryId: string, at: number): CareerState {
-  if (hasFinished(state, ref)) return state;
+/**
+ * The history entry a hand-over makes, or null when it couldn't be stored
+ * as one (a ref or result that doesn't validate, pay past the ceilings):
+ * such a hand-over pays nothing.
+ */
+function finishedEntry(state: CareerState, commission: Commission, ref: CommissionRef, result: MoveInResult, libraryId: string, at: number, houseId?: string): FinishedCommission | null {
+  if (!isStars(result.stars) || !finite(result.score) || !finite(result.leftover)) return null;
+  if (!finite(commission.fee) || !finite(commission.budget)) return null;
   const { paid } = payFor(commission, result);
-  const reputation = Math.max(0, state.reputation + STAR_REPUTATION[result.stars]);
-  const entry: FinishedCommission = {
+  if (state.money + paid > MAX_CAREER_MONEY) return null;
+  const reputation = Math.min(MAX_REPUTATION, Math.max(0, state.reputation + STAR_REPUTATION[result.stars]));
+  return parseFinishedCommission({
     ref,
     stars: result.stars,
     score: Math.min(100, Math.max(0, Math.round(result.score))),
     paid,
     reputationDelta: reputation - state.reputation,
     libraryId,
+    ...(houseId !== undefined ? { houseId } : {}),
     finishedAt: at,
-  };
+  });
+}
+
+/**
+ * The career after a hand-over: pay, reputation, history (pure). The same
+ * state for a repeat, and for a hand-over that doesn't validate.
+ * `houseId`: the id of the house handed over (K4 addition, optional).
+ */
+export function settle(state: CareerState, commission: Commission, ref: CommissionRef, result: MoveInResult, libraryId: string, at: number, houseId?: string): CareerState {
+  if (hasFinished(state, ref)) return state;
+  const entry = finishedEntry(state, commission, ref, result, libraryId, at, houseId);
+  if (!entry) return state;
   const { active, ...rest } = state;
   return {
     ...rest,
     // The commission handed over is no longer the one being played.
     ...(active && active.id !== ref.id ? { active } : {}),
-    money: state.money + paid,
-    reputation,
+    money: state.money + entry.paid,
+    reputation: state.reputation + entry.reputationDelta,
     history: [...state.history, entry].slice(-MAX_CAREER_HISTORY),
   };
 }
@@ -401,6 +491,7 @@ export function settle(state: CareerState, commission: Commission, ref: Commissi
 export type FinishOutcome =
   | { ok: true; state: CareerState; entry: FinishedCommission; libraryId: string; pay: Pay; levelBefore: number; levelAfter: number }
   | { ok: false; reason: 'already' }
+  | { ok: false; reason: 'invalid' }
   | { ok: false; reason: 'library'; failure: LibrarySaveFailure }
   | { ok: false; reason: 'career'; failure: CareerSaveFailure };
 
@@ -415,57 +506,72 @@ export interface FinishInput {
   readonly at?: number;
 }
 
-/** A library name nobody uses yet: `name`, then `name (2)`, `name (3)`… */
-export function freeLibraryName(name: string): string {
-  const base = capText(name.trim() || 'Untitled', MAX_NAME_LENGTH - 6);
-  if (!layoutSlugExists(base)) return base;
+/**
+ * A library name nobody uses yet: `name`, then `name (2)`, `name (3)`…
+ * `reserved`: slots that must not be reused either (those the career's
+ * history names, whose house may since have been deleted).
+ */
+export function freeLibraryName(name: string, reserved: ReadonlySet<string> = new Set()): string {
+  const base = capText(name.trim() || 'Untitled', MAX_NAME_LENGTH - 8);
+  const free = (candidate: string): boolean => !layoutSlugExists(candidate) && !reserved.has(librarySlotId(candidate));
+  if (free(base)) return base;
   for (let n = 2; ; n += 1) {
     const candidate = `${base} (${n})`;
-    if (!layoutSlugExists(candidate)) return candidate;
+    if (free(candidate)) return candidate;
   }
 }
 
 /**
  * Hand a commission over (#1025): the house is saved as its own library
- * entry (never over the free-build house, never over another entry), then
- * the career is paid. Both or neither: a career write that fails takes the
- * new library entry back out. A commission already in the history pays
- * nothing and saves nothing. Refused in a share-link tour.
+ * entry (never over the free-build house, never over another entry, never in
+ * a slot the history already names), then the career is paid. Both or
+ * neither, for every failure, a throw included: the new library entry is
+ * taken back out. A commission already in the history, or a hand-over whose
+ * entry wouldn't validate, pays nothing and saves nothing. Refused in a
+ * share-link tour.
  */
 export function finishCommission(input: FinishInput, options: SaveCareerOptions = {}): FinishOutcome {
-  const { layout, commission, ref, result } = input;
+  const { commission, ref, result } = input;
   const at = input.at ?? Date.now();
   if (isTourSession()) return { ok: false, reason: 'career', failure: 'touring' };
   const stored = readStored(storageOf(options));
   if (stored.status === 'newer') return { ok: false, reason: 'career', failure: 'newer' };
   const before = stored.state;
   if (hasFinished(before, ref)) return { ok: false, reason: 'already' };
-  const saved = saveNamedLayout(layout, freeLibraryName(input.name), { savedAt: at });
-  if (!saved.ok) return { ok: false, reason: 'library', failure: saved.reason };
-  const libraryId = saved.entry.id;
-  const state = updateCareer((current) => settle(current, commission, ref, result, libraryId, at), {
-    ...options,
-    house: options.house ?? layout,
-  });
-  if (state === null) {
-    deleteNamedLayout(libraryId);
-    return { ok: false, reason: 'career', failure: lastCareerSaveFailure() ?? 'quota' };
-  }
-  const entry = state.history.find((candidate) => finishedKey(candidate.ref) === finishedKey(ref));
-  if (!entry || entry.libraryId !== libraryId) {
+  // A house always has an id (#479); it names this one in the history.
+  const layout = withHouseId(input.layout);
+  const houseId = layout.id ?? '';
+  // Checked before anything is written: an entry that can't be stored pays nothing.
+  if (!finite(at) || !finishedEntry(before, commission, ref, result, '', at, houseId)) return { ok: false, reason: 'invalid' };
+  const reserved = new Set(before.history.map((entry) => entry.libraryId));
+  let libraryId: string | null = null;
+  let done = false;
+  try {
+    const saved = saveNamedLayout(layout, freeLibraryName(input.name, reserved), { savedAt: at });
+    if (!saved.ok) return { ok: false, reason: 'library', failure: saved.reason };
+    const id = saved.entry.id;
+    libraryId = id;
+    const state = updateCareer((current) => settle(current, commission, ref, result, id, at, houseId), {
+      ...options,
+      house: options.house ?? layout,
+    });
+    if (state === null) return { ok: false, reason: 'career', failure: lastCareerSaveFailure() ?? 'quota' };
+    const entry = state.history.find((candidate) => finishedKey(candidate.ref) === finishedKey(ref));
     // Another tab handed it over first: this copy is a duplicate.
-    deleteNamedLayout(libraryId);
-    return { ok: false, reason: 'already' };
+    if (!entry || entry.libraryId !== id) return { ok: false, reason: 'already' };
+    done = true;
+    return {
+      ok: true,
+      state,
+      entry,
+      libraryId: id,
+      pay: payFor(commission, result),
+      levelBefore: levelFor(before.reputation).level,
+      levelAfter: levelFor(state.reputation).level,
+    };
+  } finally {
+    if (!done && libraryId !== null) deleteNamedLayout(libraryId);
   }
-  return {
-    ok: true,
-    state,
-    entry,
-    libraryId,
-    pay: payFor(commission, result),
-    levelBefore: levelFor(before.reputation).level,
-    levelAfter: levelFor(state.reputation).level,
-  };
 }
 
 /** What to tell the player about a hand-over that wasn't recorded, in the language shown. */
@@ -473,6 +579,8 @@ export function finishFailureMessage(outcome: Extract<FinishOutcome, { ok: false
   switch (outcome.reason) {
     case 'already':
       return t('careerProgress.alreadyHandedOver');
+    case 'invalid':
+      return t('careerProgress.invalidCareer');
     case 'library':
       return librarySaveFailureMessage(outcome.failure, layout);
     case 'career':
@@ -487,6 +595,8 @@ export function careerSaveFailureMessage(failure: CareerSaveFailure): string {
       return t('careerProgress.notWhileTouring');
     case 'newer':
       return t('careerProgress.newerCareer');
+    case 'invalid':
+      return t('careerProgress.invalidCareer');
     case 'autosave-room':
     case 'quota':
       return t('careerProgress.noRoom');
@@ -496,39 +606,122 @@ export function careerSaveFailureMessage(failure: CareerSaveFailure): string {
 }
 
 // ---------------------------------------------------------------------------
+// Finding a finished house again
+// ---------------------------------------------------------------------------
+
+/** Whether a stored house is the one a history entry handed over. */
+function isFinishedHouse(house: RoomLayout, entry: FinishedCommission): boolean {
+  if (entry.houseId !== undefined && house.id !== entry.houseId) return false;
+  // When the house still carries its brief (#1022), it must be this one.
+  const brief = parseCommissionRef((house as RoomLayout & { commission?: unknown }).commission);
+  return brief === null || (brief.id === entry.ref.id && brief.startedAt === entry.ref.startedAt);
+}
+
+/**
+ * The library slot that holds each finished house, by `finishedKey`, or
+ * null when it is gone: its own slot while that still holds this house,
+ * else (a backup restored it under another name) the one library house
+ * that is it. A row whose house can't be told apart says it's gone. Each
+ * stored house is read at most once.
+ */
+export function resolveFinishedHouses(history: readonly FinishedCommission[]): ReadonlyMap<string, string | null> {
+  const resolved = new Map<string, string | null>();
+  const houses = new Map<string, RoomLayout | null>();
+  const read = (id: string): RoomLayout | null => {
+    if (!houses.has(id)) houses.set(id, loadNamedLayout(id));
+    return houses.get(id) ?? null;
+  };
+  let listed: string[] | null = null;
+  for (const entry of history) {
+    const own = read(entry.libraryId);
+    if (own && isFinishedHouse(own, entry)) {
+      resolved.set(finishedKey(entry.ref), entry.libraryId);
+      continue;
+    }
+    // Legacy rows without a house id can't be found anywhere else.
+    if (entry.houseId === undefined) {
+      resolved.set(finishedKey(entry.ref), null);
+      continue;
+    }
+    listed ??= listSavedLayouts().map((saved) => saved.id);
+    const matches = listed.filter((id) => {
+      const house = read(id);
+      return house !== null && isFinishedHouse(house, entry);
+    });
+    resolved.set(finishedKey(entry.ref), matches.length === 1 ? (matches[0] ?? null) : null);
+  }
+  return resolved;
+}
+
+/** The key `resolveFinishedHouses` files an entry under. */
+export function finishedHouseKey(entry: FinishedCommission): string {
+  return finishedKey(entry.ref);
+}
+
+// ---------------------------------------------------------------------------
+// Unlocks at the placement sites (#1026)
+// ---------------------------------------------------------------------------
+
+/**
+ * Why these item types can't be placed in game mode now, or null: the
+ * paste, set and room-copy paths ask this, as the catalogue tiles do.
+ */
+export function careerLockRefusal(types: readonly string[]): string | null {
+  const mode = getAppMode();
+  if (mode !== 'game') return null;
+  const reputation = loadCareer().reputation;
+  let level: number | null = null;
+  for (const type of new Set(types)) {
+    const locked = typeLockedLevel(type, mode, reputation);
+    if (locked !== null && (level === null || locked > level)) level = locked;
+  }
+  return level === null ? null : t('careerProgress.itemLocked', { level });
+}
+
+// ---------------------------------------------------------------------------
 // Backups (lib/backup.ts): add-only
 // ---------------------------------------------------------------------------
 
 /**
  * The career a backup's career adds to this browser's (#620's add-only
- * rule): a browser with no career takes the backup's; otherwise every
- * finished commission it lacks is added with its pay and reputation, and
- * nothing this browser holds is replaced or removed. The commission being
- * played stays this browser's (the backup's goes to the library as a house).
- * `added`: finished commissions added.
+ * rule). Both sides are read as stored careers first, so a forged one is
+ * sanitised (or ignored) the same way as a stored record. A browser with
+ * no career takes the backup's; otherwise every finished commission it
+ * lacks is added with its pay and reputation. Only entries that stay in
+ * the capped history are paid, so restoring the same file again changes
+ * nothing at any history size. Nothing this browser holds is replaced or
+ * removed, and the commission being played stays this browser's. A merge
+ * whose totals would leave the ceilings adds nothing. `added`: finished
+ * commissions added.
  */
 export function mergeCareer(local: CareerState, incoming: CareerState): { state: CareerState; added: number } {
-  if (isEmptyCareer(local)) {
-    const { active: _active, ...rest } = incoming;
+  const theirs = sanitized(incoming);
+  const ours = sanitized(local);
+  if (!theirs || !ours) return { state: local, added: 0 };
+  if (isEmptyCareer(ours)) {
+    const { active: _active, ...rest } = theirs;
     const state: CareerState = rest;
-    return { state: isEmptyCareer(state) ? local : state, added: incoming.history.length };
+    return isEmptyCareer(state) ? { state: local, added: 0 } : { state, added: state.history.length };
   }
-  const held = new Set(local.history.map((entry) => finishedKey(entry.ref)));
-  const added = incoming.history.filter((entry) => !held.has(finishedKey(entry.ref)));
-  if (added.length === 0 && (local.daily || !incoming.daily)) return { state: local, added: 0 };
-  const history = [...local.history, ...added].sort((a, b) => a.finishedAt - b.finishedAt).slice(-MAX_CAREER_HISTORY);
-  const money = local.money + added.reduce((sum, entry) => sum + entry.paid, 0);
-  const reputation = Math.max(0, local.reputation + added.reduce((sum, entry) => sum + entry.reputationDelta, 0));
-  return {
-    state: {
-      ...local,
-      money,
-      reputation,
-      history,
-      ...(!local.daily && incoming.daily ? { daily: incoming.daily } : {}),
-    },
-    added: added.length,
-  };
+  const held = new Set(ours.history.map((entry) => finishedKey(entry.ref)));
+  const candidates = theirs.history.filter((entry) => !held.has(finishedKey(entry.ref)));
+  const history = [...ours.history, ...candidates].sort((a, b) => a.finishedAt - b.finishedAt).slice(-MAX_CAREER_HISTORY);
+  const kept = new Set(history.map((entry) => finishedKey(entry.ref)));
+  // An entry the cap cuts at once is never paid: it would be "missing" again next time.
+  const added = candidates.filter((entry) => kept.has(finishedKey(entry.ref)));
+  const daily = !ours.daily && theirs.daily ? theirs.daily : null;
+  if (added.length === 0 && !daily) return { state: local, added: 0 };
+  const money = ours.money + added.reduce((sum, entry) => sum + entry.paid, 0);
+  const reputation = Math.max(0, ours.reputation + added.reduce((sum, entry) => sum + entry.reputationDelta, 0));
+  const merged = sanitized({
+    ...ours,
+    money,
+    reputation: Math.min(MAX_REPUTATION, reputation),
+    history: added.length === 0 ? ours.history : history,
+    ...(daily ? { daily } : {}),
+  });
+  if (!merged || !Number.isFinite(money)) return { state: local, added: 0 };
+  return { state: merged, added: added.length };
 }
 
 /** The career record as stored, for a backup; null when there is none. */

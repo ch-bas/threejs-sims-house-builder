@@ -15,6 +15,7 @@ export const careerProgress: Translation<typeof en> = {
   notWhileTouring: 'Deine Karriere wird nicht gespeichert, während du dir ein geteiltes Haus ansiehst.',
   newerCareer: 'Deine Karriere wurde von einer neueren Version der App gespeichert, darum ändert diese sie nicht. Lade die Seite neu, um zu aktualisieren.',
   noRoom: 'Deine Karriere konnte nicht gespeichert werden: Der Speicher dieses Browsers ist voll. Lösche ein gespeichertes Layout oder einen alten Wiederherstellungspunkt und versuche es erneut.',
+  invalidCareer: 'Diese Übergabe konnte nicht verbucht werden: Das Ergebnis ging nicht auf. Es wurde nichts bezahlt oder gespeichert.',
   storageBlocked: 'Deine Karriere konnte nicht gespeichert werden: Dieser Browser blockiert den Speicher für die Seite.',
   backupHoldsCareer: (p) => plural(n(p), { one: 'deine Architekten-Karriere ({count} fertiges Haus)', other: 'deine Architekten-Karriere ({count} fertige Häuser)' }),
   restoredCareer: (p) => plural(n(p), { one: '{count} fertiges Haus für deine Karriere', other: '{count} fertige Häuser für deine Karriere' }),

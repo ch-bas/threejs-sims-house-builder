@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCareer } from '../hooks/use-career';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { freeLibraryName } from '../lib/career/career-store';
+import { finishedHouseKey, freeLibraryName, resolveFinishedHouses } from '../lib/career/career-store';
 import { levelProgress } from '../lib/career/levels';
 import { nextUnlocks, type LevelUnlocks } from '../lib/career/unlocks';
 import { notify } from '../lib/editor-notices';
@@ -18,6 +18,7 @@ import { listPlain } from '../lib/message-lists';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace } from '../lib/restore-point';
 import { encodeShareUrl, isShareUrlReasonablySized } from '../lib/share';
+import { isTourSession } from '../lib/tour-session';
 import { PlanThumb } from './plan-thumb';
 import type { FinishedCommission, LotKind } from '../lib/career/types';
 import type { MessageId } from '../lib/i18n';
@@ -51,20 +52,24 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
   const refuse = useRefusal();
   const progress = levelProgress(career.reputation);
   const opens = nextUnlocks(career.reputation);
-  // Library names, by id; re-read when the library changes (a deleted house).
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(() => libraryNames());
-  useEffect(() => subscribeLibrary(() => setNames(libraryNames())), []);
+  // Re-read when the library changes here or in another tab (a deleted house).
+  const [revision, setRevision] = useState(0);
+  useEffect(() => subscribeLibrary(() => setRevision((n) => n + 1)), []);
   useEffect(() => {
-    const onStorage = (): void => setNames(libraryNames());
+    const onStorage = (): void => setRevision((n) => n + 1);
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
+  // Library names by slot, and the slot that still holds each finished house.
+  const names = useMemo(() => libraryNames(), [revision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const houses = useMemo(() => resolveFinishedHouses(career.history), [career.history, revision]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const history = [...career.history].reverse();
 
   const view = useCallback(
     async (entry: FinishedCommission) => {
-      const house = loadNamedLayout(entry.libraryId);
+      const slot = currentSlot(entry);
+      const house = slot === null ? null : loadNamedLayout(slot);
       if (!house) {
         refuse(translate('careerProgress.houseGone'));
         return;
@@ -94,14 +99,21 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
 
   const openCopy = useCallback(
     async (entry: FinishedCommission) => {
-      const name = names.get(entry.libraryId) ?? translate('careerProgress.commissionFallback');
-      if (!loadNamedLayout(entry.libraryId)) {
+      // A shared-link tour edits nothing and saves nothing (#722).
+      if (isTourSession()) {
+        refuse(translate('careerProgress.notWhileTouring'));
+        return;
+      }
+      const slot = currentSlot(entry);
+      if (slot === null) {
         refuse(translate('careerProgress.houseGone'));
         return;
       }
+      const name = names.get(slot) ?? translate('careerProgress.commissionFallback');
       if (!(await confirmReplace(currentLayout, { title: translate('careerProgress.copyQuestion', { name: houseLabel(name) }) }))) return;
       // Read again: another tab may have changed it while it asked.
-      const read = loadNamedLayout(entry.libraryId);
+      const again = currentSlot(entry);
+      const read = again === null || isTourSession() ? null : loadNamedLayout(again);
       if (!read) {
         refuse(translate('careerProgress.houseGone'));
         return;
@@ -178,7 +190,8 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
                 <HistoryRow
                   key={`${entry.ref.id}-${entry.ref.startedAt}`}
                   entry={entry}
-                  name={names.get(entry.libraryId) ?? null}
+                  slot={houses.get(finishedHouseKey(entry)) ?? null}
+                  name={names.get(houses.get(finishedHouseKey(entry)) ?? '') ?? null}
                   onView={() => void view(entry)}
                   onCopy={() => void openCopy(entry)}
                 />
@@ -193,15 +206,18 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
 
 interface HistoryRowProps {
   entry: FinishedCommission;
-  /** The library entry's name, or null once it was deleted. */
+  /** The library slot that still holds the house, or null once it is gone. */
+  slot: string | null;
+  /** The library entry's name, or null once it is gone. */
   name: string | null;
   onView(): void;
   onCopy(): void;
 }
 
-function HistoryRow({ entry, name, onView, onCopy }: HistoryRowProps): JSX.Element {
+function HistoryRow({ entry, slot, name: listedName, onView, onCopy }: HistoryRowProps): JSX.Element {
   const t = useT();
-  const load = useCallback(() => loadNamedLayout(entry.libraryId), [entry.libraryId]);
+  const load = useCallback(() => (slot === null ? null : loadNamedLayout(slot)), [slot]);
+  const name = slot === null ? null : listedName;
   const shown = name === null ? t('careerProgress.commissionFallback') : houseLabel(name);
   const kind = entry.ref.daily ? t('careerProgress.dailyTag') : entry.ref.quick ? t('careerProgress.quickTag') : null;
   return (
@@ -242,6 +258,11 @@ function HistoryRow({ entry, name, onView, onCopy }: HistoryRowProps): JSX.Eleme
       </div>
     </li>
   );
+}
+
+/** The slot that holds the finished house now, checked afresh at the tap. */
+function currentSlot(entry: FinishedCommission): string | null {
+  return resolveFinishedHouses([entry]).get(finishedHouseKey(entry)) ?? null;
 }
 
 function libraryNames(): ReadonlyMap<string, string> {

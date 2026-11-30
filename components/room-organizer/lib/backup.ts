@@ -608,14 +608,19 @@ function restoreRecoveryCopies(copies: readonly BackupRecoveryCopy[], report: Re
  */
 function restoreCareer(career: CareerState | undefined, current: RoomLayout, report: RestoreReport): void {
   if (!career) return;
-  const local = loadCareer();
-  const merged = mergeCareer(local, career);
-  if (merged.state === local) {
-    report.career = 0;
-    return;
+  // A career that can't be merged is skipped: the rest of the restore goes on.
+  try {
+    const local = loadCareer();
+    const merged = mergeCareer(local, career);
+    if (merged.state === local) {
+      report.career = 0;
+      return;
+    }
+    if (saveCareer(merged.state, { house: current })) report.career = merged.added;
+    else report.failed.push(t('careerProgress.failedCareer'));
+  } catch {
+    report.failed.push(t('careerProgress.failedCareer'));
   }
-  if (saveCareer(merged.state, { house: current })) report.career = merged.added;
-  else report.failed.push(t('careerProgress.failedCareer'));
 }
 
 /** A setting is written only where this browser has none. */

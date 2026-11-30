@@ -15,6 +15,7 @@ export const careerProgress: Translation<typeof en> = {
   notWhileTouring: 'Votre carrière n’est pas enregistrée pendant la visite d’une maison partagée.',
   newerCareer: 'Votre carrière a été enregistrée par une version plus récente de l’application, celle-ci ne la modifie donc pas. Rechargez la page pour mettre à jour.',
   noRoom: 'Impossible d’enregistrer votre carrière : le stockage de ce navigateur est plein. Supprimez un agencement enregistré ou un ancien point de restauration, puis réessayez.',
+  invalidCareer: 'Cette livraison n’a pas pu être enregistrée : son résultat était incohérent. Rien n’a été payé ni enregistré.',
   storageBlocked: 'Impossible d’enregistrer votre carrière : ce navigateur bloque le stockage pour ce site.',
   backupHoldsCareer: (p) => plural(n(p), { one: 'votre carrière d’architecte ({count} maison terminée)', other: 'votre carrière d’architecte ({count} maisons terminées)' }),
   restoredCareer: (p) => plural(n(p), { one: '{count} maison terminée pour votre carrière', other: '{count} maisons terminées pour votre carrière' }),

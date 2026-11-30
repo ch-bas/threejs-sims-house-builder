@@ -10,6 +10,7 @@ import { EMPTY_CAREER, resetCareerStoreForTests, saveCareer } from '../lib/caree
 import { cancelPendingConfirms } from '../lib/confirm-dialog';
 import { subscribeNotices, type Notice } from '../lib/editor-notices';
 import { listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
+import { resetTourPhaseForTests, setTourPhase } from '../lib/tour-session';
 import { CareerPanel } from './career-panel';
 import { CatalogStrip } from './catalog-strip';
 import { FloorSwitcher } from './floor-switcher';
@@ -64,6 +65,7 @@ afterEach(() => {
   cleanup();
   stopNotices();
   vi.unstubAllGlobals();
+  resetTourPhaseForTests();
 });
 
 function withView(children: ReactNode) {
@@ -194,6 +196,28 @@ describe('the career panel (#1025)', () => {
     const state = seedCareer();
     window.localStorage.removeItem(`standalone-room-organizer-library:${state.history[0]!.libraryId}`);
     window.localStorage.setItem('standalone-room-organizer-library:_index', JSON.stringify({ entries: [] }));
+    render(withView(<CareerPanel currentLayout={layoutStore.getState().layout} onLoad={() => undefined} />));
+    expect(screen.getByText('Its saved house was deleted.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Open a copy/ })).toBeNull();
+  });
+
+  it('opens no copy during a share-link tour', async () => {
+    seedCareer();
+    setTourPhase('touring');
+    confirms = autoAnswerConfirms(true);
+    const onLoad = vi.fn();
+    render(withView(<CareerPanel currentLayout={layoutStore.getState().layout} onLoad={onLoad} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Open a copy of “Okafor house”' }));
+    await waitFor(() => expect(notices.map((notice) => notice.message)).toContain("Your career isn't saved while you look round a shared house."));
+    expect(confirms.asked).toHaveLength(0);
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(listSavedLayouts()).toHaveLength(1);
+  });
+
+  it('says the house is gone once another house holds its slot', () => {
+    const state = seedCareer();
+    saveCareer({ ...state, history: [{ ...state.history[0]!, houseId: 'job' }] });
+    saveNamedLayout(makeLayout({ id: 'someone-else', name: 'Okafor house' }), 'Okafor house');
     render(withView(<CareerPanel currentLayout={layoutStore.getState().layout} onLoad={() => undefined} />));
     expect(screen.getByText('Its saved house was deleted.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Open a copy/ })).toBeNull();

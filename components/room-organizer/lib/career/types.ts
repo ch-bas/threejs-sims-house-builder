@@ -152,6 +152,12 @@ export interface FinishedCommission {
   readonly reputationDelta: number;
   /** The saved house (library entry id) it produced. */
   readonly libraryId: string;
+  /**
+   * The id of the house handed over (`RoomLayout.id`, K4 addition): a library
+   * slot is a name slug and can later hold another house, so a row opens its
+   * slot only while the house there is still this one.
+   */
+  readonly houseId?: string;
   readonly finishedAt: number;
 }
 

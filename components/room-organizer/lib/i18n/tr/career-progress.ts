@@ -15,6 +15,7 @@ export const careerProgress: Translation<typeof en> = {
   notWhileTouring: 'Paylaşılan bir evi gezerken kariyeriniz kaydedilmez.',
   newerCareer: 'Kariyeriniz uygulamanın daha yeni bir sürümüyle kaydedildi; bu sürüm onu değiştirmez. Güncellemek için sayfayı yeniden yükleyin.',
   noRoom: 'Kariyeriniz kaydedilemedi: bu tarayıcının depolama alanı dolu. Kayıtlı bir düzeni veya eski bir geri yükleme noktasını silip yeniden deneyin.',
+  invalidCareer: 'Bu teslim kaydedilemedi: sonucu tutarlı değildi. Hiçbir ödeme yapılmadı, hiçbir şey kaydedilmedi.',
   storageBlocked: 'Kariyeriniz kaydedilemedi: bu tarayıcı, site için depolamayı engelliyor.',
   backupHoldsCareer: (p) => `mimarlık kariyeriniz (${n(p)} tamamlanan ev)`,
   restoredCareer: (p) => `kariyeriniz için ${n(p)} tamamlanan ev`,

@@ -15,6 +15,7 @@ export const careerProgress: Translation<typeof en> = {
   notWhileTouring: '共有された家を見学している間は、キャリアは保存されません。',
   newerCareer: 'キャリアはアプリの新しいバージョンで保存されたため、このバージョンでは変更しません。更新するにはページを再読み込みしてください。',
   noRoom: 'キャリアを保存できませんでした。このブラウザのストレージがいっぱいです。保存したレイアウトか古い復元ポイントを削除して、もう一度お試しください。',
+  invalidCareer: 'この引き渡しは記録できませんでした。結果の数値が正しくありません。支払いも保存も行われていません。',
   storageBlocked: 'キャリアを保存できませんでした。このブラウザはこのサイトのストレージをブロックしています。',
   backupHoldsCareer: (p) => plural(n(p), { other: '建築家キャリア（完成した家 {count} 件）' }),
   restoredCareer: (p) => plural(n(p), { other: 'キャリアの完成した家 {count} 件' }),

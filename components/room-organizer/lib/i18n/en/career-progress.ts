@@ -17,6 +17,7 @@ export const careerProgress = {
   notWhileTouring: "Your career isn't saved while you look round a shared house.",
   newerCareer: "Your career was saved by a newer version of the app, so this one won't change it. Reload to update.",
   noRoom: "Your career couldn't be saved: this browser's storage is full. Delete a saved layout or an old restore point and try again.",
+  invalidCareer: "This hand-over couldn't be recorded: its result didn't add up. Nothing was paid or saved.",
   storageBlocked: "Your career couldn't be saved: this browser blocks storage for the site.",
   backupHoldsCareer: (p: MessageParams) =>
     plural(n(p), { one: 'your architect career ({count} finished house)', other: 'your architect career ({count} finished houses)' }),

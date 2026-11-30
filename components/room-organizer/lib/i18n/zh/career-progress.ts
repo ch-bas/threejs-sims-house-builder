@@ -15,6 +15,7 @@ export const careerProgress: Translation<typeof en> = {
   notWhileTouring: '参观共享的房子时，不会保存职业进度。',
   newerCareer: '职业进度由更新版本的应用保存，此版本不会更改它。请重新加载页面以更新。',
   noRoom: '无法保存职业进度：此浏览器的存储空间已满。请删除一个已保存的布局或旧的恢复点，然后重试。',
+  invalidCareer: '无法记录这次交付：结果数据有误。没有支付任何酬金，也没有保存任何内容。',
   storageBlocked: '无法保存职业进度：此浏览器阻止了本网站的存储。',
   backupHoldsCareer: (p) => plural(n(p), { other: '建筑师职业（{count} 栋已完成的房子）' }),
   restoredCareer: (p) => plural(n(p), { other: '职业中的 {count} 栋已完成的房子' }),
