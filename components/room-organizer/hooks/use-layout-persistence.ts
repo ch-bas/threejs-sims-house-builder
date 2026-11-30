@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+import { registerSaveFlush } from '../lib/career/mode-guard';
+import { reconcileModeSave } from '../lib/career/mode-houses';
 import { AUTOSAVE_DEBOUNCE_MS, STORAGE_KEY } from '../lib/constants';
 import { notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
 import { ENGLISH, t } from '../lib/i18n';
@@ -137,6 +139,8 @@ function copyNotSaved(reason: SaveFailureReason): string {
       return t('notices.copyNotSavedUnknown');
     case 'newer':
       return t('notices.copyNotSavedNewer');
+    case 'otherMode':
+      return t('careerMode.copyNotSavedOtherMode');
   }
 }
 
@@ -320,6 +324,9 @@ export function useLayoutPersistence({
 
   /** True when the stored house is the one on screen now. */
   const hydrateFromLocalSave = useCallback((): boolean => {
+    // The save opens as the stored mode's house (#1036): a switch that
+    // didn't finish is finished or undone first.
+    reconcileModeSave();
     const saved = loadLayout();
     const hydration = ++hydrationRef.current;
     if (saved && planImagePending(saved)) {
@@ -656,6 +663,8 @@ export function useLayoutPersistence({
       if (!pendingRef.current || isTourSession()) return 'saved';
       return failed === 'newer' ? 'newer' : 'failed';
     };
+    // A mode switch (#1036) saves a pending edit before it parks the house.
+    registerSaveFlush(() => flushNowRef.current());
     // A crash has already removed these listeners: pagehide is never a crash.
     const onPageHide = () => {
       flush(layoutRef.current, true);
@@ -669,6 +678,7 @@ export function useLayoutPersistence({
     window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      registerSaveFlush(null);
       window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       // A crash before any layout settled saves nothing: the stored house

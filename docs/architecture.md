@@ -209,7 +209,8 @@ components/
     │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
     │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
     │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
-    │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): parkHouse / readParkedHouse under the outgoing mode, settleParkedHouse drops the shown mode's copy once the main save holds it
+    │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
+    │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)

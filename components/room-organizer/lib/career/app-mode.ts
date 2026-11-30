@@ -12,6 +12,7 @@ import { isUntouched } from '../restore-point';
 import { safeGetItem, safeSetItem } from '../safe-storage';
 import { STORAGE_KEY as HOUSE_KEY } from '../saved-house';
 import { isTourSession } from '../tour-session';
+import { MAIN_MODE_KEY, setShownMode } from './mode-guard';
 import type { AppMode } from './types';
 
 export const APP_MODE_KEY = 'standalone-room-organizer-app-mode';
@@ -50,11 +51,25 @@ export function isExistingPlayer(welcomeDismissed: string | null, savedHouse: st
   return house === null || !isUntouched(house);
 }
 
+function read(key: string, storage?: Pick<Storage, 'getItem'>): string | null {
+  if (!storage) return safeGetItem(key);
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** The stored choice only, never derived. */
+export function readStoredAppMode(storage?: Pick<Storage, 'getItem'>): StoredAppMode | null {
+  return parseStoredAppMode(read(APP_MODE_KEY, storage));
+}
+
 /** What the mode is, from storage: the stored choice, else 'home' for an existing player, else null. */
-export function readAppMode(storage?: Storage): StoredAppMode | null {
-  const stored = parseStoredAppMode(safeGetItem(APP_MODE_KEY, storage));
+export function readAppMode(storage?: Pick<Storage, 'getItem'>): StoredAppMode | null {
+  const stored = readStoredAppMode(storage);
   if (stored) return stored;
-  return isExistingPlayer(safeGetItem(WELCOME_KEY, storage), safeGetItem(HOUSE_KEY, storage)) ? { mode: 'home' } : null;
+  return isExistingPlayer(read(WELCOME_KEY, storage), read(HOUSE_KEY, storage)) ? { mode: 'home' } : null;
 }
 
 const listeners = new Set<() => void>();
@@ -101,13 +116,29 @@ function store(next: StoredAppMode): boolean {
     emit();
     return true;
   }
-  const ok = safeSetItem(APP_MODE_KEY, JSON.stringify(next));
+  // A refused write changes nothing: the mode shown is the mode stored.
+  if (!safeSetItem(APP_MODE_KEY, JSON.stringify(next))) return false;
+  // No house changes hands here (a first choice): the save on screen is this mode's.
+  if (before?.mode !== next.mode) {
+    safeSetItem(MAIN_MODE_KEY, next.mode);
+    setShownMode(next.mode);
+  }
   cached = { value: next };
   emit();
-  return ok;
+  return true;
 }
 
-/** Choose the mode; "show every tool" is kept with it. False when storage refused (the choice still shows). */
+/** Read the stored mode again (a switch or a reconcile wrote it) and tell subscribers. */
+export function refreshAppMode(): void {
+  cached = null;
+  emit();
+}
+
+/**
+ * Choose the mode with no house to switch (the start chooser, a first
+ * visit); "show every tool" is kept with it. False when storage refused it,
+ * and then nothing changed. A switch with houses is `commitModeSwitch`.
+ */
 export function setAppMode(mode: AppMode): boolean {
   const before = current();
   return store(before?.allTools ? { mode, allTools: true } : { mode });

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useRoomEditor, useSelection } from '../contexts';
-import { getAppMode, getShowAllTools, setAppMode, subscribeAppMode } from '../lib/career/app-mode';
-import { hasParkedHouse, parkedHouseKey, parkHouse, readParkedHouse, settleParkedHouse } from '../lib/career/mode-houses';
+import { getAppMode, getShowAllTools, subscribeAppMode } from '../lib/career/app-mode';
+import { flushPendingSave, getShownMode, readModeStamp } from '../lib/career/mode-guard';
+import { commitModeSwitch, hasParkedHouse, parkedHouseKey, readParkedHouse, settleParkedHouse, type SwitchRefusal } from '../lib/career/mode-houses';
 import { categoryShown, catalogItemShown, toolShown, type ModeTool } from '../lib/career/mode-tools';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
+import { withHouseId } from '../lib/ids';
 import { INITIAL_LAYOUT } from '../lib/initial-layout';
 import { keepHouseAside } from '../lib/persistence';
 import { resolvePlanImage } from '../lib/plan-image-ref';
@@ -13,6 +15,7 @@ import { safeGetItem } from '../lib/safe-storage';
 import { isTourSession } from '../lib/tour-session';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
+import { notWhileExploring, useExploring } from './use-exploring';
 import { layoutStore } from './use-layout-store';
 import type { AppMode } from '../lib/career/types';
 import type { CatalogItem } from '../lib/types';
@@ -58,69 +61,107 @@ export function useCatalogShown(): CatalogShown {
   );
 }
 
-/** After a switch, when the main save should hold the new house (debounced autosave + margin). */
-const SETTLE_AFTER_MS = [4_000, 15_000] as const;
-
 /**
- * Drops the shown mode's parked copy once the main save holds it
- * (lib/career/mode-houses): at start, and after each switch.
+ * Drops the shown mode's parked copy where the main save holds that very
+ * house (lib/career/mode-houses): left by a switch a closed tab didn't finish.
  */
 export function useSettleParkedHouses(): void {
   const mode = useAppMode();
   useEffect(() => {
-    if (mode === null || isTourSession()) return undefined;
+    if (mode === null || isTourSession()) return;
     settleParkedHouse(mode);
-    const timers = SETTLE_AFTER_MS.map((ms) => window.setTimeout(() => settleParkedHouse(mode), ms));
-    return () => {
-      for (const timer of timers) window.clearTimeout(timer);
-    };
   }, [mode]);
+}
+
+/** Why a switch was refused, in words. */
+function refusalText(reason: SwitchRefusal): string {
+  switch (reason) {
+    case 'otherTab':
+    case 'otherMode':
+      return t('careerMode.switchOtherTab');
+    case 'newer':
+      return t('careerMode.switchNewer');
+    case 'quota':
+    case 'blocked':
+    case 'unknown':
+      return t('careerMode.switchNoRoom');
+  }
+}
+
+/** True when another tab switched modes: this tab's house is not the stored mode's. */
+export function isModeStale(): boolean {
+  const shown = getShownMode();
+  if (shown === null) return false;
+  const stamp = readModeStamp();
+  return (stamp !== null && stamp !== shown) || (getAppMode() ?? 'home') !== shown;
 }
 
 /**
  * Switch Game ⇄ Home builder (#1036): the house on screen is kept as the
- * outgoing mode's house, and the other mode's house (or an empty lot, the
- * first time) opens through the whole-house load rules. Resolves whether it
- * switched; a refusal says why and changes nothing.
+ * outgoing mode's house and the other mode's house (or an empty lot, the
+ * first time) becomes the save, all written before the screen changes
+ * (`commitModeSwitch`); then it opens as a whole-house load, and the history
+ * starts there, so undo never brings the other mode's house back. Resolves
+ * whether it switched; a refusal says why and changes nothing.
  */
 export function useSwitchAppMode(): (next: AppMode) => Promise<boolean> {
   const { actions, history, playCue } = useRoomEditor();
   const { selectOnly } = useSelection();
+  const exploring = useExploring();
   return useEvent(async (next: AppMode) => {
-    const from = getAppMode() ?? 'home';
-    if (from === next) {
-      setAppMode(next);
-      return true;
-    }
-    // A tour is someone else's house, shown read-only: no switch (the menu hides it too).
+    // A tour is someone else's house, shown read-only: no switch (the menu isn't shown there).
     if (isTourSession()) return false;
+    // EXPLORE never changes the house (#643).
+    if (exploring) {
+      notifyRefused(notWhileExploring(), playCue);
+      return false;
+    }
+    if (isModeStale()) {
+      notifyRefused(t('careerMode.switchOtherTab'), playCue);
+      return false;
+    }
+    const from = getShownMode() ?? getAppMode() ?? 'home';
+    if (from === next) return true;
     if (openingHouseNow() !== null) {
       notifyRefused(t('careerMode.switchWhileOpening'), playCue);
       return false;
     }
     let incoming = readParkedHouse(next);
     if (incoming === null && hasParkedHouse(next)) {
-      // Unreadable: kept as a recovered copy before the slot can be reused.
+      // Unreadable: kept as a recovered copy before the slot is reused.
       const raw = safeGetItem(parkedHouseKey(next));
-      if (raw !== null && keepHouseAside(raw) !== 'kept') {
+      const kept = raw === null ? 'nothing' : keepHouseAside(raw);
+      if (kept !== 'kept' && kept !== 'nothing') {
         notifyRefused(t('careerMode.switchNoRoom'), playCue);
         return false;
       }
       notify(t('careerMode.otherHouseKeptAside'), 'info');
     }
-    // Its floor-plan image first: the wait must not leave edits out of the parked copy.
+    // Its floor-plan image first (#936).
     if (incoming !== null) incoming = await resolvePlanImage(incoming);
-    if (getAppMode() !== from) return false; // another tab switched meanwhile
+    if (isModeStale() || openingHouseNow() !== null) {
+      notifyRefused(t('careerMode.switchOtherTab'), playCue);
+      return false;
+    }
+    // An edit still in the debounce window is saved first, so the house parked is the one saved.
+    const flushed = flushPendingSave();
+    if (flushed !== 'saved') {
+      notifyRefused(refusalText(flushed === 'newer' ? 'newer' : 'quota'), playCue);
+      return false;
+    }
     const outgoing = layoutStore.getState().layout;
-    if (parkHouse(from, outgoing) !== null) {
-      notifyRefused(t('careerMode.switchNoRoom'), playCue);
+    const opening = withHouseId(incoming ?? INITIAL_LAYOUT);
+    const outcome = commitModeSwitch(from, next, outgoing, opening);
+    if (!outcome.ok) {
+      notifyRefused(refusalText(outcome.reason), playCue);
       return false;
     }
     snapshotBeforeReplace(outgoing);
     history.commitNow();
-    actions.applyLayout(incoming ?? INITIAL_LAYOUT);
+    actions.applyLayout(opening);
     markLayoutLoaded();
-    setAppMode(next);
+    // A mode is a history boundary: undo must not bring the other mode's house back.
+    history.clear(layoutStore.getState().layout);
     selectOnly(null);
     notify(t(next === 'game' ? 'careerMode.switchedToGame' : 'careerMode.switchedToHome'), 'info');
     return true;

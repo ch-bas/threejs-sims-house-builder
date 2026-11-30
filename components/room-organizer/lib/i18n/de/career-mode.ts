@@ -1,4 +1,4 @@
-import type { Translation } from '../core';
+import { plural, type Translation } from '../core';
 import type { careerMode as en } from '../en/career-mode';
 
 export const careerMode: Translation<typeof en> = {
@@ -23,4 +23,11 @@ export const careerMode: Translation<typeof en> = {
   switchNoRoom: 'In diesem Browser ist kein Platz, um dieses Haus beiseitezulegen, daher bleibt der Modus, wie er ist. Mach unter Verwalten → Speicher etwas Platz frei.',
   switchWhileOpening: 'Dein Haus wird noch geöffnet. Versuch es gleich noch einmal.',
   otherHouseKeptAside: 'Das Haus des anderen Modus ließ sich nicht lesen und wurde als wiederhergestellte Kopie aufbewahrt.',
+  staleNote: 'Ein anderer Tab hat den Modus gewechselt. Lade das Haus dieses Tabs (In einem anderen Tab geändert → Laden) oder lade diese Seite neu.',
+  switchOtherTab: 'Ein anderer Tab hat den Modus gewechselt, daher wurde dieses Haus nicht gewechselt. Lade zuerst das Haus dieses Tabs oder lade die Seite neu.',
+  switchNewer: 'Eine neuere Version der App hat dieses Haus gespeichert, daher bleibt der Modus, wie er ist.',
+  otherModeLabel: 'Nicht gespeichert: Ein anderer Tab hat den Modus gewechselt',
+  otherModeDetail: 'Ein anderer Tab zeigt jetzt das Haus des anderen Modus. Lade es oder lade diese Seite neu; dieses Haus bleibt bis dahin erhalten.',
+  copyNotSavedOtherMode: 'Nichts wurde gespeichert: Ein anderer Tab hat den Modus gewechselt. Lade diese Seite neu und versuch es noch einmal.',
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: '{count} Haus für den anderen Modus', other: '{count} Häuser für die anderen Modi' }),
 };

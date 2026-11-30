@@ -285,6 +285,7 @@ const SAVE_FAILURE_COPY: Record<SaveFailureReason, { label: MessageId; detail: M
   blocked: { label: 'aHeader.blockedLabel', detail: 'aHeader.blockedDetail' },
   unknown: { label: 'aHeader.unknownLabel', detail: 'aHeader.unknownDetail' },
   newer: { label: 'aHeader.newerLabel', detail: 'aHeader.newerDetail' },
+  otherMode: { label: 'careerMode.otherModeLabel', detail: 'careerMode.otherModeDetail' },
 };
 
 function SaveIndicator({ lastSavedAt, saving, saveError, showLabel = true }: SaveIndicatorProps): JSX.Element {

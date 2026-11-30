@@ -23,4 +23,11 @@ export const careerMode: Translation<typeof en> = {
   switchNoRoom: 'Bu tarayıcıda bu evi bir kenara koyacak yer yok, bu yüzden mod değişmedi. Yönet → Depolama altında biraz yer açın.',
   switchWhileOpening: 'Eviniz hâlâ açılıyor. Birazdan yeniden deneyin.',
   otherHouseKeptAside: 'Diğer modun evi okunamadı, bu yüzden kurtarılmış kopya olarak saklandı.',
+  staleNote: 'Başka bir sekme modu değiştirdi. O sekmenin evini yükleyin (Başka bir sekmede değiştirildi → Yükle) ya da bu sayfayı yeniden yükleyin.',
+  switchOtherTab: 'Başka bir sekme modu değiştirdi, bu yüzden bu ev değiştirilmedi. Önce o sekmenin evini yükleyin ya da sayfayı yeniden yükleyin.',
+  switchNewer: 'Uygulamanın daha yeni bir sürümü bu evi kaydetti, bu yüzden mod değişmedi.',
+  otherModeLabel: 'Kaydedilmedi: başka bir sekme modu değiştirdi',
+  otherModeDetail: 'Başka bir sekme artık diğer modun evini gösteriyor. Onu yükleyin ya da bu sayfayı yeniden yükleyin; bu ev o zamana kadar korunur.',
+  copyNotSavedOtherMode: 'Hiçbir şey kaydedilmedi: başka bir sekme modu değiştirdi. Bu sayfayı yeniden yükleyip tekrar deneyin.',
+  countModeHouses: (p) => `diğer mod için ${Number(p.count ?? 0)} ev`,
 };

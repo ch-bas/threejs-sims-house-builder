@@ -1,4 +1,4 @@
-import type { Translation } from '../core';
+import { plural, type Translation } from '../core';
 import type { careerMode as en } from '../en/career-mode';
 
 export const careerMode: Translation<typeof en> = {
@@ -23,4 +23,11 @@ export const careerMode: Translation<typeof en> = {
   switchNoRoom: 'Ce navigateur n’a pas la place de mettre cette maison de côté, le mode reste donc inchangé. Libérez de l’espace dans Gérer → Stockage.',
   switchWhileOpening: 'Votre maison s’ouvre encore. Réessayez dans un instant.',
   otherHouseKeptAside: 'La maison de l’autre mode était illisible ; elle a été gardée comme copie récupérée.',
+  staleNote: 'Un autre onglet a changé de mode. Chargez la maison de cet onglet (Modifiée dans un autre onglet → Charger) ou rechargez cette page.',
+  switchOtherTab: 'Un autre onglet a changé de mode, cette maison n’a donc pas changé. Chargez d’abord la maison de cet onglet ou rechargez la page.',
+  switchNewer: 'Une version plus récente de l’application a enregistré cette maison, le mode reste donc inchangé.',
+  otherModeLabel: 'Non enregistré : un autre onglet a changé de mode',
+  otherModeDetail: 'Un autre onglet affiche maintenant la maison de l’autre mode. Chargez-la ou rechargez cette page ; cette maison est gardée d’ici là.',
+  copyNotSavedOtherMode: 'Rien n’a été enregistré : un autre onglet a changé de mode. Rechargez cette page et réessayez.',
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { one: '{count} maison pour l’autre mode', other: '{count} maisons pour les autres modes' }),
 };

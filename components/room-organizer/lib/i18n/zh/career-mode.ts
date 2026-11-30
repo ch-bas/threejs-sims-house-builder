@@ -1,4 +1,4 @@
-import type { Translation } from '../core';
+import { plural, type Translation } from '../core';
 import type { careerMode as en } from '../en/career-mode';
 
 export const careerMode: Translation<typeof en> = {
@@ -23,4 +23,11 @@ export const careerMode: Translation<typeof en> = {
   switchNoRoom: '此浏览器没有空间保留这座房屋，因此模式未改变。请在“管理 → 存储”中释放一些空间。',
   switchWhileOpening: '房屋仍在打开中。请稍后再试。',
   otherHouseKeptAside: '另一模式的房屋无法读取，已作为恢复副本保留。',
+  staleNote: '另一个标签页已切换模式。请加载该标签页的房屋（已在另一个标签页中更改 → 加载）或重新加载此页面。',
+  switchOtherTab: '另一个标签页已切换模式，因此此房屋未切换。请先加载该标签页的房屋或重新加载页面。',
+  switchNewer: '应用的较新版本保存了此房屋，因此模式未改变。',
+  otherModeLabel: '未保存：另一个标签页已切换模式',
+  otherModeDetail: '另一个标签页现在显示另一模式的房屋。请加载它或重新加载此页面；在此之前此房屋会被保留。',
+  copyNotSavedOtherMode: '未保存任何内容：另一个标签页已切换模式。请重新加载此页面后重试。',
+  countModeHouses: (p) => plural(Number(p.count ?? 0), { other: '另一模式的 {count} 座房屋' }),
 };
