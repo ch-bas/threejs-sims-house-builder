@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { autoAnswerConfirms } from '../__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout } from '../__testfixtures__/fixtures';
 import { createBackup, inlineBackupPlanImages, parseBackup, restoreBackup, storeBackupPlanImages, type ParsedBackup } from '../backup';
-import { commitPlan, planReplace } from '../backup-replace';
+import { offerBackupReplace } from '../backup-file';
+import { commitPlan, isReplaceScopeKey, planReplace } from '../backup-replace';
 import { STORAGE_KEY } from '../constants';
+import { subscribeNotices, type Notice } from '../editor-notices';
 import { listSavedLayouts } from '../library';
 import { createMemoryPlanImageBackend, resetPlanImageStoreForTests, setPersistenceManagerForTests, setPlanImageBackendForTests, storePlanImage } from '../plan-image-store';
+import { createMemoryRecoveryVault, setRecoveryVaultForTests } from '../replace-recovery';
 import { keepLayout, listKeptVersions } from '../version-history';
 import { APP_MODE_KEY, resetAppModeForTests } from './app-mode';
 import { CAREER_STORAGE_KEY, EMPTY_CAREER, loadCareer, resetCareerStoreForTests, saveCareer } from './career-store';
@@ -18,7 +22,8 @@ import type { RoomLayout } from '../types';
  * The career (#1025), the modes' houses (#1036), the images restore points
  * and kept versions name (#936) and the kept versions (#931) in one backup:
  * a backup carries them all, the add-only restore adds without replacing,
- * and a Replace restore (#707) leaves the career and the modes' houses alone.
+ * and a Replace restore (#707) leaves the career, the mode and the modes'
+ * houses alone, and names them in what it leaves out.
  */
 
 const KEPT_IMAGE = `data:image/png;base64,${'K'.repeat(4000)}`;
@@ -123,7 +128,7 @@ describe('a backup with the career, the modes’ houses, images and kept version
     expect(window.localStorage.getItem(CAREER_STORAGE_KEY)).toBe(careerAfter);
   });
 
-  it('a Replace restore leaves the career, the main save’s mode stamp and the parked houses as they are', async () => {
+  it('a Replace restore leaves the career, the mode, its stamp and the parked houses alone, and says so', async () => {
     const text = await backupFromHere();
     reset();
     const ours: CareerState = { ...EMPTY_CAREER, money: 1_000, reputation: 5, history: [finished(9_000, 1_000)] };
@@ -134,24 +139,47 @@ describe('a backup with the career, the modes’ houses, images and kept version
     parkHouse('game', house('Our job', 4));
     const current = house('Our home', 1);
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-    const untouched = [CAREER_STORAGE_KEY, MAIN_MODE_KEY, parkedHouseKey('game'), parkedHouseKey('home'), STORAGE_KEY];
+    const untouched = [CAREER_STORAGE_KEY, APP_MODE_KEY, MAIN_MODE_KEY, parkedHouseKey('game'), parkedHouseKey('home'), STORAGE_KEY];
     const before = untouched.map((key) => window.localStorage.getItem(key));
 
     const plan = planReplace(reread(text), current, window.localStorage);
-    for (const key of untouched) expect(plan.ops.some((op) => op.key === key)).toBe(false);
+    for (const key of untouched) {
+      expect(isReplaceScopeKey(key)).toBe(false);
+      expect(plan.ops.some((op) => op.key === key)).toBe(false);
+    }
+    expect(plan.skipped).toMatchObject({ career: true, modeHouses: 1 });
     expect(commitPlan(plan, window.localStorage).ok).toBe(true);
 
     expect(untouched.map((key) => window.localStorage.getItem(key))).toEqual(before);
     expect(loadCareer().history.map((entry) => entry.ref.startedAt)).toEqual([9_000]);
     // The file's parked home house is not put back by a Replace.
     expect(readParkedHouse('home')).toBeNull();
-    // The mode is one of the backup's settings: a Replace makes it the file's,
-    // and the next load's reconcileModeSave finishes the switch it implies.
-    expect(window.localStorage.getItem(APP_MODE_KEY)).toBe(JSON.stringify({ mode: 'game' }));
+    // The mode follows the house on screen: the next load opens it, in its own mode.
     resetAppModeForTests();
     resetModeGuardForTests();
-    expect(reconcileModeSave()).toBe('game');
-    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null')).toMatchObject({ name: 'Our job' });
-    expect(readParkedHouse('home')?.name).toBe('Our home');
+    expect(reconcileModeSave()).toBe('home');
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null')).toMatchObject({ name: 'Our home' });
+    expect(readParkedHouse('game')?.name).toBe('Our job');
+  });
+
+  it('names the career and the other mode’s house in what a Replace leaves out', async () => {
+    const text = await backupFromHere();
+    reset();
+    const current = house('Our home', 1);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+    setRecoveryVaultForTests(createMemoryRecoveryVault());
+    const notices: Notice[] = [];
+    const stop = subscribeNotices((notice) => notices.push(notice));
+    const answers = autoAnswerConfirms(true);
+    try {
+      expect(await offerBackupReplace(text, 'b.json', () => current)).toBe(true);
+    } finally {
+      answers.stop();
+      stop();
+      setRecoveryVaultForTests(undefined);
+    }
+    const said = notices.map((notice) => notice.message).join(' ');
+    expect(said).toContain('your architect career: a Replace keeps this browser’s');
+    expect(said).toContain('the other mode’s house: a Replace keeps this browser’s');
   });
 });

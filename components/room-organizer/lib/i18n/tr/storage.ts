@@ -35,6 +35,8 @@ export const storage: Translation<typeof en> = {
   quotedName: '“{name}”',
   skippedReceived: (p) => `${n(p)} gelen ev (${String(p.names)}): liste dolu`,
   skippedCustomSets: (p) => `${n(p)} özel set: set alanı dolu`,
+  skippedCareer: 'mimarlık kariyeriniz: Değiştir bu tarayıcıdakini korur',
+  skippedModeHouse: 'diğer modun evi: Değiştir bu tarayıcıdakini korur',
   skippedRestorePoints: (p) => `${n(p)} geri yükleme noktası: sizinkilerin yanında yer yok`,
   skippedKeptVersions: (p) => `${n(p)} saklanan sürüm: sizinkilerin yanında yer yok`,
   skippedRecoveryCopies: (p) => `${n(p)} kurtarılan kopya: sizinkilerin yanında yer yok`,

@@ -1,4 +1,4 @@
-import { BACKUP_SETTINGS_KEYS, type ParsedBackup } from './backup';
+import { REPLACE_SETTINGS_KEYS, type ParsedBackup } from './backup';
 import { CUSTOM_SETS_STORAGE_KEY, countUnreadableCustomSets, listCustomSets, replacementSets } from './custom-sets';
 import { LIBRARY_INDEX_KEY, LIBRARY_KEY_PREFIX, keepRoomShortfall, libraryHouseSlot, librarySlotId, parseLibraryIndex } from './library';
 import { PASTEBOARD_STORAGE_KEY, countUnreadableReceivedLayouts, listReceivedLayouts, replacementBoard } from './pasteboard';
@@ -27,7 +27,9 @@ import type { RoomLayout } from './types';
  *    every key it touched back, byte for byte.
  *
  * Outside the plan, nothing is read for writing: the open house, restore
- * points, kept versions and recovery copies are never in it.
+ * points, kept versions and recovery copies are never in it, nor the
+ * career (#1025), the mode, the save's mode stamp and the parked mode
+ * houses (#1036): the mode follows the house on screen.
  */
 
 /** The storage a plan reads and a commit writes. */
@@ -61,8 +63,12 @@ export interface ReplacePlan {
   /** Every key in the plan's reach as it was planned: the commit refuses if any of it changed. */
   scope: ReadonlyMap<string, string>;
   changes: ReplaceChanges;
-  /** What the backup holds that the caps leave out. */
-  skipped: { received: string[]; customSets: number };
+  /**
+   * What the backup holds that a Replace leaves out: what the caps leave out,
+   * and the career (#1025) and the other mode's house (#1036), which a
+   * Replace never touches.
+   */
+  skipped: { received: string[]; customSets: number; career: boolean; modeHouses: number };
   /** Parts of the file that failed validation (a put-back has none). */
   invalid: number;
 }
@@ -74,7 +80,7 @@ export function isReplaceScopeKey(key: string): boolean {
     libraryHouseSlot(key) !== null ||
     key === PASTEBOARD_STORAGE_KEY ||
     key === CUSTOM_SETS_STORAGE_KEY ||
-    BACKUP_SETTINGS_KEYS.includes(key)
+    REPLACE_SETTINGS_KEYS.includes(key)
   );
 }
 
@@ -315,7 +321,7 @@ function countChanges(ops: readonly ReplaceOp[], scope: ReadonlyMap<string, stri
   for (const op of ops) {
     if (op.key === PASTEBOARD_STORAGE_KEY) changes.received = { before: boardCount(op.before), after: boardCount(op.after) };
     else if (op.key === CUSTOM_SETS_STORAGE_KEY) changes.customSets = { before: setsCount(op.before), after: setsCount(op.after) };
-    else if (BACKUP_SETTINGS_KEYS.includes(op.key)) changes.settings += 1;
+    else if (REPLACE_SETTINGS_KEYS.includes(op.key)) changes.settings += 1;
   }
   return changes;
 }
@@ -346,14 +352,14 @@ export function planReplace(backup: ParsedBackup, current: RoomLayout, storage: 
   const sameSets = setsBefore !== null && sets.text !== null && setsSignature(setsBefore) === setsSignature(sets.text);
   target.set(CUSTOM_SETS_STORAGE_KEY, sameSets ? setsBefore : sets.text);
 
-  for (const key of BACKUP_SETTINGS_KEYS) target.set(key, backup.settings[key] ?? null);
+  for (const key of REPLACE_SETTINGS_KEYS) target.set(key, backup.settings[key] ?? null);
 
   const ops = opsToward(scope, target);
   return {
     ops,
     scope,
     changes: countChanges(ops, scope),
-    skipped: { received: board.skipped, customSets: sets.skipped },
+    skipped: { received: board.skipped, customSets: sets.skipped, career: backup.career !== undefined, modeHouses: backup.modeHouses.length },
     invalid: backup.invalid,
   };
 }
@@ -550,7 +556,7 @@ export function planPutBack(record: ReplaceRecoveryRecord, storage: ReplaceStore
     ops,
     scope,
     changes: countChanges(ops, scope),
-    skipped: { received: [], customSets: 0 },
+    skipped: { received: [], customSets: 0, career: false, modeHouses: 0 },
     invalid: 0,
   };
 }

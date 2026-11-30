@@ -45,6 +45,8 @@ export const storage: Translation<typeof en> = {
   quotedName: '“{name}”',
   skippedReceived: (p) => `${receivedHouses(n(p))}（${String(p.names)}）：粘贴板已满`,
   skippedCustomSets: (p) => `${customSets(n(p))}：套装已满`,
+  skippedCareer: '建筑师职业：替换会保留此浏览器中的职业',
+  skippedModeHouse: '另一模式的房屋：替换会保留此浏览器中的房屋',
   skippedRestorePoints: (p) => `${restorePoints(n(p))}：空间不足`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))}：空间不足`,
   skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}：空间不足`,

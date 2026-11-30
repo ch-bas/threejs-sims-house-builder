@@ -121,6 +121,9 @@ function leftOutText(plan: ReplacePlan): string | null {
     left.push(t('storage.skippedReceived', { count: received.length, names: listPlain(received.map((name) => t('storage.quotedName', { name }))) }));
   }
   if (customSets > 0) left.push(t('storage.skippedCustomSets', { count: customSets }));
+  // Never in a Replace's reach (#1025, #1036): this browser keeps its own.
+  if (plan.skipped.career) left.push(t('storage.skippedCareer'));
+  if (plan.skipped.modeHouses > 0) left.push(t('storage.skippedModeHouse'));
   const lines = [
     left.length > 0 ? t('storage.restoreNotAdded', { list: listSemicolon(left) }) : null,
     plan.invalid > 0 ? t('storage.restoreInvalid', { count: plan.invalid }) : null,

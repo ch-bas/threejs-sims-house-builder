@@ -45,6 +45,8 @@ export const storage: Translation<typeof en> = {
   quotedName: '“{name}”',
   skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}): a caixa de entrada está cheia`,
   skippedCustomSets: (p) => `${customSets(n(p))}: os conjuntos estão cheios`,
+  skippedCareer: 'sua carreira de arquiteto: Substituir mantém a deste navegador',
+  skippedModeHouse: 'a casa do outro modo: Substituir mantém a deste navegador',
   skippedRestorePoints: (p) => `${restorePoints(n(p))}: não há espaço ao lado dos seus`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))}: não há espaço ao lado das suas`,
   skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}: não há espaço ao lado das suas`,

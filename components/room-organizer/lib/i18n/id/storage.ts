@@ -41,6 +41,8 @@ export const storage: Translation<typeof en> = {
   quotedName: '“{name}”',
   skippedReceived: (p: MessageParams) => `${receivedHouses(n(p))} (${String(p.names)}): papan sudah penuh`,
   skippedCustomSets: (p: MessageParams) => `${customSets(n(p))}: tempat set sudah penuh`,
+  skippedCareer: 'karier arsitek Anda: Ganti mempertahankan karier di browser ini',
+  skippedModeHouse: 'rumah mode lainnya: Ganti mempertahankan rumah di browser ini',
   skippedRestorePoints: (p: MessageParams) => `${restorePoints(n(p))}: tidak ada ruang di samping milik Anda`,
   skippedKeptVersions: (p: MessageParams) => `${keptVersions(n(p))}: tidak ada ruang di samping milik Anda`,
   skippedRecoveryCopies: (p: MessageParams) => `${recoveryCopies(n(p))}: tidak ada ruang di samping milik Anda`,

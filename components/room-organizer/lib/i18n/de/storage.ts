@@ -43,6 +43,8 @@ export const storage: Translation<typeof en> = {
   quotedName: '„{name}“',
   skippedReceived: (p) => `${receivedHouses(n(p))} (${String(p.names)}): die Pinnwand ist voll`,
   skippedCustomSets: (p) => `${customSets(n(p))}: kein Platz mehr für Sets`,
+  skippedCareer: 'deine Architekten-Karriere: Ersetzen behält die dieses Browsers',
+  skippedModeHouse: 'das Haus des anderen Modus: Ersetzen behält das dieses Browsers',
   skippedRestorePoints: (p) => `${restorePoints(n(p))}: kein Platz neben deinen`,
   skippedKeptVersions: (p) => `${keptVersions(n(p))}: kein Platz neben deinen`,
   skippedRecoveryCopies: (p) => `${recoveryCopies(n(p))}: kein Platz neben deinen`,

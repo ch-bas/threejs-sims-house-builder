@@ -70,6 +70,13 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   'standalone-room-organizer-welcome-dismissed',
 ];
 
+/**
+ * The settings a Replace restore (#707) makes match the file: all but the
+ * mode (#1036). The mode belongs with the save's mode stamp and the parked
+ * houses, which a Replace leaves alone, so it follows the house on screen.
+ */
+export const REPLACE_SETTINGS_KEYS: readonly string[] = BACKUP_SETTINGS_KEYS.filter((key) => key !== APP_MODE_KEY);
+
 /** Settings values are small preferences; anything bigger isn't one. */
 const MAX_SETTING_CHARS = 16 * 1024;
 

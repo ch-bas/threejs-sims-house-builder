@@ -43,6 +43,8 @@ export const storage = {
   quotedName: '“{name}”',
   skippedReceived: (p: MessageParams) => `${receivedHouses(n(p))} (${String(p.names)}): the board is full`,
   skippedCustomSets: (p: MessageParams) => `${customSets(n(p))}: the sets are full`,
+  skippedCareer: 'your architect career: a Replace keeps this browser’s',
+  skippedModeHouse: 'the other mode’s house: a Replace keeps this browser’s',
   skippedRestorePoints: (p: MessageParams) => `${restorePoints(n(p))}: no room beside yours`,
   skippedKeptVersions: (p: MessageParams) => `${keptVersions(n(p))}: no room beside yours`,
   skippedRecoveryCopies: (p: MessageParams) => `${recoveryCopies(n(p))}: no room beside yours`,
