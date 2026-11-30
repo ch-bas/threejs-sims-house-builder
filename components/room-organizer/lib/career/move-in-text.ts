@@ -9,7 +9,7 @@
 
 import { FURNITURE_CATALOG } from '../constants';
 import { formatMetres, formatNumber } from '../format';
-import { getLanguage, t, type MessageId } from '../i18n';
+import { t, type MessageId } from '../i18n';
 import { catalogueName } from '../i18n/names';
 import type { CriticKind } from './critic';
 import type { DayKind } from './move-in';
@@ -42,6 +42,10 @@ const REASONS = {
   noTable: 'careerMoveIn.noTable',
   tableTooSmall: 'careerMoveIn.tableTooSmall',
   tableSeatsEveryone: 'careerMoveIn.tableSeatsEveryone',
+  noToilet: 'careerMoveIn.noToilet',
+  openToilet: 'careerMoveIn.openToilet',
+  noFrontDoor: 'careerMoveIn.noFrontDoor',
+  bedInOpenSpace: 'careerMoveIn.bedInOpenSpace',
   ateAtTable: 'careerMoveIn.ateAtTable',
   ateStanding: 'careerMoveIn.ateStanding',
   queuedBathroom: 'careerMoveIn.queuedBathroom',
@@ -86,6 +90,10 @@ const LINES = {
   noTable: 'careerMoveIn.noTableSay',
   tableTooSmall: 'careerMoveIn.tableTooSmallSay',
   tableSeatsEveryone: 'careerMoveIn.tableSeatsEveryoneSay',
+  noToilet: 'careerMoveIn.noToiletSay',
+  openToilet: 'careerMoveIn.openToiletSay',
+  noFrontDoor: 'careerMoveIn.noFrontDoorSay',
+  bedInOpenSpace: 'careerMoveIn.bedInOpenSpaceSay',
   ateStanding: 'careerMoveIn.ateStandingSay',
   queuedBathroom: 'careerMoveIn.queuedBathroomSay',
 } as const satisfies Partial<Record<Kind, MessageId>>;
@@ -120,9 +128,8 @@ export function residentNamer(residents: readonly Resident[], name?: (resident: 
 
 function itemName(type: string): string {
   const entry = FURNITURE_CATALOG.find((item) => item.type === type);
-  const name = catalogueName(type, entry?.name ?? type);
-  // Mid-sentence in English ("to the fridge"); the other languages name it after a colon, as it is.
-  return getLanguage() === 'en' ? name.toLowerCase() : name;
+  // As the catalogue names it: every language names it after a colon.
+  return catalogueName(type, entry?.name ?? type);
 }
 
 /** A finding's params put into words. */

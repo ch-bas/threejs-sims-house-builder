@@ -129,7 +129,7 @@ describe('each kind of finding (#1024)', () => {
           }),
         ],
       });
-    expect(findings(doors(1), 'doorsClash')[0]?.itemIds).toEqual(['d1', 'd2']);
+    expect([...(findings(doors(1), 'doorsClash')[0]?.itemIds ?? [])].sort()).toEqual(['d1', 'd2']);
     expect(kinds(doors(3))).not.toContain('doorsClash');
   });
 
@@ -199,6 +199,73 @@ describe('each kind of finding (#1024)', () => {
     expect(kinds(two, 2)).toContain('tableSeatsEveryone');
     const none = spoilt(({ ground }) => without(ground, 'table', 'chair-n1', 'chair-n2', 'chair-s1', 'chair-s2'));
     expect(kinds(none)).toContain('noTable');
+  });
+
+  it('noToilet: no toilet anywhere is a dealbreaker', () => {
+    const layout = spoilt(({ upper }) => without(upper, 'toilet'));
+    expect(kinds(layout)).toContain('noToilet');
+    expect(good).not.toContain('noToilet');
+  });
+
+  it('openToilet: a toilet out in the open, or sharing a room with beds', () => {
+    const layout = spoilt(({ upper }) => {
+      upper.push(item({ id: 'wc2', type: 'toilet', width: 0.4, depth: 0.7, height: 0.8, position: { x: -1.5, z: -3.4 }, rotation: 0 }));
+    });
+    expect(findings(layout, 'openToilet').map((f) => f.itemIds)).toEqual([['wc2']]);
+    expect(good).not.toContain('openToilet');
+  });
+
+  it('a shower room without a basin is still a bathroom', () => {
+    const layout = spoilt(({ upper }) => without(upper, 'basin'));
+    const out = kinds(layout);
+    expect(out).not.toContain('openToilet');
+  });
+
+  it('noFrontDoor: no door in from outside', () => {
+    const layout = spoilt(({ ground }) => without(ground, 'front-door'));
+    expect(kinds(layout)).toContain('noFrontDoor');
+    expect(good).not.toContain('noFrontDoor');
+  });
+
+  it('bedInOpenSpace: a bed in the kitchen-diner', () => {
+    const layout = spoilt(({ ground }) => {
+      ground.push(item({ id: 'sofa-bed', type: 'single-bed', width: 0.9, depth: 2.0, height: 0.5, position: { x: -4.3, z: 2.9 }, rotation: Math.PI / 2 }));
+    });
+    expect(findings(layout, 'bedInOpenSpace')[0]?.itemIds).toEqual(['sofa-bed']);
+  });
+
+  it('a TV behind a partition faces nobody; one watched from bed is no complaint', () => {
+    const through = spoilt(({ ground }) => {
+      moved(ground, 'tv', { position: { x: -1.8, z: -2.0 }, rotation: Math.PI / 2 });
+      moved(ground, 'sofa', { position: { x: 1.5, z: -2.0 }, rotation: -Math.PI / 2 });
+    });
+    expect(kinds(through)).toContain('tvNoSeat');
+    expect(kinds(through)).not.toContain('seatFacesTv');
+    const bedTv = spoilt(({ upper }) => {
+      upper.push(item({ id: 'tv-bed', type: 'tv', width: 1.0, depth: 0.4, height: 0.5, position: { x: 0.5, z: -2.5 }, rotation: -Math.PI / 2 }));
+    });
+    expect(kinds(bedTv).filter((k) => k === 'tvNoSeat')).toHaveLength(0);
+  });
+
+  it('a seat on the landing does not make the hall a living room', () => {
+    const layout = spoilt(({ upper }) => {
+      upper.push(item({ id: 'landing-sofa', type: 'loveseat', width: 1.4, depth: 0.8, height: 0.8, position: { x: 4.5, z: 3.2 }, rotation: -Math.PI / 2 }));
+    });
+    const out = kinds(layout);
+    expect(out).not.toContain('bedroomOffLiving');
+    expect(out).not.toContain('bathroomOffLiving');
+    expect(out).toContain('privateBedrooms');
+  });
+
+  it('the order things are stored in changes nothing', () => {
+    const base = JSON.stringify(critiqueHouse(buildHouseWorld(familyHouse()), 4));
+    const shuffled = spoilt(({ ground, upper, groundWalls, upperWalls }) => {
+      ground.reverse();
+      upper.reverse();
+      groundWalls.reverse();
+      upperWalls.reverse();
+    });
+    expect(JSON.stringify(critiqueHouse(buildHouseWorld(shuffled), 4))).toBe(base);
   });
 
   it('has at least twelve kinds, each tested here', () => {

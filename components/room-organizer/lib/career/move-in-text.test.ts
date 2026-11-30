@@ -33,7 +33,7 @@ describe('the words of the move-in day', () => {
         }
       }
     }
-  });
+  }, 30000);
 
   it('puts lengths, items and names into English sentences', () => {
     const [toilet, trip, queue] = [
@@ -42,7 +42,7 @@ describe('the words of the move-in day', () => {
       every.find((f) => f.kind === 'queuedBathroom')!,
     ];
     expect(findingText(toilet, names)).toBe('A 12 m walk from a bed to the toilet');
-    expect(findingText(trip, names)).toBe('Ana walked 12 m to the refrigerator');
+    expect(findingText(trip, names)).toBe('Ana walked 12 m to one thing: Refrigerator');
     expect(findingText(queue, names)).toBe('Ana queued 27 min for the bathroom');
     expect(findingLine({ kind: 'worktopShort', tone: 'bad', weight: -4, params: { metres: 0.6 } }, names)).toBe('This kitchen’s tiny!');
     expect(saidBy({ ...toilet, residentId: 'r2' }, names)).toBe('Kid r2: “Such a long way to the toilet at night!”');

@@ -18,6 +18,7 @@ import { footprintArea } from '../geometry';
 import { isBedType } from '../npc-seats';
 import { doorSwings, type DoorSwing, type PlacedItem } from '../plan-export/plan-geometry';
 import { MAX_ROOM_COVERAGE, type RoomType } from '../room-score';
+import { entrancePlanOutline } from '../street';
 import { spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
 import type { NeedSpot } from '../npc-needs';
 import type { FurnitureItem } from '../types';
@@ -48,7 +49,14 @@ export const CRITIC_KINDS = [
   'noTable',
   'tableTooSmall',
   'tableSeatsEveryone',
+  'noToilet',
+  'openToilet',
+  'noFrontDoor',
+  'bedInOpenSpace',
 ] as const;
+
+/** Findings no house earns more than one star with (#1023 review): nowhere to go, nowhere to get in. */
+export const DEALBREAKERS: ReadonlySet<string> = new Set(['noToilet', 'noFrontDoor', 'storeyCutOff', 'couldNotEat', 'couldNotWash']);
 
 export type CriticKind = (typeof CRITIC_KINDS)[number];
 
@@ -62,6 +70,8 @@ export const TABLE_NEAR = 4.5;
 /** Worktop (m) under which a kitchen is tiny, and at which it is generous. */
 export const WORKTOP_SHORT = 1.2;
 export const WORKTOP_GENEROUS = 2.4;
+/** A TV is watched from up to this far (m), as the walkers watch it (lib/npc-needs). */
+const TV_RANGE = 4.5;
 /** Without walls round the kitchen, worktop within this of the stove counts (m). */
 const WORKTOP_REACH = 3.5;
 /** A corridor: no wider than this (m), at least this long, and this much longer than wide. */
@@ -69,6 +79,8 @@ const CORRIDOR_WIDTH = 1.6;
 const CORRIDOR_LENGTH = 3;
 const CORRIDOR_ASPECT = 2.2;
 
+const LIVING_THINGS: ReadonlySet<string> = new Set(['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk', 'bunk-bed']);
+const KITCHEN_THINGS: ReadonlySet<string> = new Set(['fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'kitchen-sink', 'counter']);
 const WORKTOP_TYPES: ReadonlySet<string> = new Set(['counter', 'kitchen-sink', 'corner-counter', 'kitchen-island', 'dishwasher']);
 const COOKER_TYPES: ReadonlySet<string> = new Set(['stove', 'oven-tower']);
 const FOOD_TYPES: ReadonlySet<string> = new Set(['stove', 'oven-tower', 'fridge', 'american-fridge']);
@@ -160,28 +172,49 @@ function tableWalks(world: HouseWorld, spots: readonly FloorSpot[]): HouseFindin
 function tvSeats(world: HouseWorld): HouseFinding[] {
   const out: HouseFinding[] = [];
   for (const storey of world.storeys) {
+    const walls = storey.floor.interiorWalls ?? [];
     for (const tv of storey.floor.items) {
       if (tv.type !== 'tv' || !tv.position) continue;
-      // The screen must face the seat too: a TV turned to the wall is watched by nobody.
-      const facing = (spot: NeedSpot) => {
+      const at = tv.position;
+      // The screen must face the seat, with no partition between: a TV turned to the wall, or behind one, is watched by nobody.
+      const sees = (x: number, z: number) => {
         const r = tv.rotation ?? 0;
-        return (spot.x - tv.position!.x) * Math.sin(r) + (spot.z - tv.position!.z) * Math.cos(r) > 0;
+        return (x - at.x) * Math.sin(r) + (z - at.z) * Math.cos(r) > 0 && !walls.some((w) => crosses(at.x, at.z, x, z, w.x1, w.z1, w.x2, w.z2));
       };
-      const watched = storey.spots.filter((spot) => spot.seatKey !== null && spot.key.startsWith(`${tv.id}>`) && facing(spot));
+      const watched = storey.spots.filter((spot) => spot.seatKey !== null && spot.key.startsWith(`${tv.id}>`) && sees(spot.x, spot.z));
       if (watched.length > 0) {
         const seatIds = [...new Set(watched.map((spot) => spot.seatKey!.split(':')[0]!))];
         out.push(finding('seatFacesTv', 'good', 3, { seats: watched.length }, [tv.id, ...seatIds]));
-      } else {
-        out.push(finding('tvNoSeat', 'bad', -3, {}, [tv.id]));
+        continue;
       }
+      // Watched from bed is fine: neither praise nor complaint.
+      const fromBed = storey.seats.some((seat) => {
+        if (!isBedType(seat.itemType)) return false;
+        const dx = at.x - seat.x;
+        const dz = at.z - seat.z;
+        const d = Math.hypot(dx, dz);
+        return d > 0 && d <= TV_RANGE && (dx * Math.sin(seat.rotation) + dz * Math.cos(seat.rotation)) / d > 0.3 && sees(seat.x, seat.z);
+      });
+      if (!fromBed) out.push(finding('tvNoSeat', 'bad', -3, {}, [tv.id]));
     }
   }
   return out;
 }
 
+/** Whether segment ab crosses segment cd (touching ends don't count). */
+function crosses(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number): boolean {
+  const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px);
+  const d1 = side(cx, cz, dx, dz, ax, az);
+  const d2 = side(cx, cz, dx, dz, bx, bz);
+  const d3 = side(ax, az, bx, bz, cx, cz);
+  const d4 = side(ax, az, bx, bz, dx, dz);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
 /** The kitchen's worktop: in the stove's room, or near it in an open plan. */
 function worktops(world: HouseWorld): HouseFinding[] {
-  const out: HouseFinding[] = [];
+  // The best-equipped cooker is the kitchen: an oven tower in the utility room doesn't make the kitchen tiny.
+  let best: { length: number; ids: string[] } | null = null;
   for (const storey of world.storeys) {
     for (const cooker of storey.floor.items) {
       if (!COOKER_TYPES.has(cooker.type) || !cooker.position) continue;
@@ -194,11 +227,58 @@ function worktops(world: HouseWorld): HouseFinding[] {
           (walled ? room.items.includes(item) : Math.hypot(item.position.x - cooker.position!.x, item.position.z - cooker.position!.z) <= WORKTOP_REACH)
       );
       const length = tops.reduce((sum, item) => sum + item.width, 0);
-      const ids = [cooker.id, ...tops.map((item) => item.id)];
-      if (length < WORKTOP_SHORT) out.push(finding('worktopShort', 'bad', -4, { metres: Math.round(length * 10) / 10 }, ids));
-      else if (length >= WORKTOP_GENEROUS) out.push(finding('worktopGenerous', 'good', 3, { metres: Math.round(length * 10) / 10 }, ids));
-      // One kitchen is judged once.
-      return out;
+      if (!best || length > best.length) best = { length, ids: [cooker.id, ...tops.map((item) => item.id)] };
+    }
+  }
+  if (!best) return [];
+  const metres = Math.round(best.length * 10) / 10;
+  if (best.length < WORKTOP_SHORT) return [finding('worktopShort', 'bad', -4, { metres }, best.ids)];
+  if (best.length >= WORKTOP_GENEROUS) return [finding('worktopGenerous', 'good', 3, { metres }, best.ids)];
+  return [];
+}
+
+/** The toilet: is there one, and is it behind a door of its own? */
+function toilets(world: HouseWorld, household: number): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  let any = false;
+  for (const storey of world.storeys) {
+    for (const toilet of storey.floor.items) {
+      if (toilet.type !== 'toilet' || !toilet.position) continue;
+      any = true;
+      const room = world.roomAt({ floor: storey.index, ...toilet.position });
+      // In the open: no walls of its own, or sharing them with beds, the kitchen or the sofa.
+      if (!room || room.type !== 'bathroom' || room.items.some((item) => LIVING_THINGS.has(item.type) || isBedType(item.type))) {
+        out.push(finding('openToilet', 'bad', -8, {}, [toilet.id]));
+      }
+    }
+  }
+  if (!any && household > 0) out.push(finding('noToilet', 'bad', -15));
+  return out;
+}
+
+/** A way in from outside: a door in the shell, or the porch. */
+function wayIn(world: HouseWorld): HouseFinding[] {
+  if (world.layout.floors.some((_floor, index) => entrancePlanOutline(world.layout, index) !== null)) return [];
+  const doorOut = world.storeys.some((storey) =>
+    storey.floor.items.some((item) => {
+      if (item.type !== 'door' || !item.position) return false;
+      const door = storey.doors.find((d) => d.item.id === item.id);
+      // No rooms on the storey: any door on the outline leads out.
+      return door ? door.sides[0] === null || door.sides[1] === null : storey.rooms.length === 0 || world.roomAt({ floor: storey.index, ...item.position }) === null;
+    })
+  );
+  return doorOut ? [] : [finding('noFrontDoor', 'bad', -15)];
+}
+
+/** A bed in the same open space as the kitchen or the table. */
+function openBeds(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    for (const room of storey.rooms) {
+      const beds = room.items.filter((item) => /(^|-)bed$/.test(item.type));
+      if (beds.length > 0 && room.items.some((item) => KITCHEN_THINGS.has(item.type))) {
+        out.push(finding('bedInOpenSpace', 'bad', -4, {}, beds.map((bed) => bed.id)));
+      }
     }
   }
   return out;
@@ -424,5 +504,8 @@ export function critiqueHouse(world: HouseWorld, household: number): HouseFindin
     ...reach(world, spots),
     ...toiletPerFloor(world),
     ...table(spots, household),
+    ...toilets(world, household),
+    ...wayIn(world),
+    ...openBeds(world),
   ];
 }

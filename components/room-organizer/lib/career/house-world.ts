@@ -21,7 +21,7 @@ import { classifyRoom, onZoneEdge, WINDOW_EDGE_REACH, type RoomType } from '../r
 import { stairTopNosing } from '../stairs';
 import { stairRise } from '../storeys';
 import { itemsInZone, regionShape, zoneContains, type ZoneShape } from '../zones';
-import type { FloorLayout, FurnitureItem, RoomLayout } from '../types';
+import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout } from '../types';
 
 /** A point on a storey. */
 export interface Place {
@@ -97,6 +97,12 @@ export interface HouseWorld {
 const STAIR_STEP_OFF = 0.35;
 /** How far either side of a door's wall line its two rooms are looked for (m). */
 const DOOR_SIDE = 0.45;
+/** Footprints past this (m) are no lot the game offers. */
+const MAX_FOOTPRINT = 1000;
+/** Indoor cells past which a storey's walks are estimated, not pathed (a 50 m by 48 m storey). */
+const EXACT_CELLS = 60000;
+/** How much longer than the straight line an estimated walk is. */
+const DETOUR = 1.25;
 /** A point counts as stood on from free floor this near it (m). */
 const SNAP_REACH = 0.45;
 /** Path buffer: room for 256 waypoints, past any route a house holds. */
@@ -128,6 +134,43 @@ function stairEnds(item: FurnitureItem, floorBelow: FloorLayout | undefined): { 
   return { lower, upper, length: Math.hypot(going, rise) };
 }
 
+/** The key items and walls are put in order by: what and where, so a house's order in storage never changes its day (#1023). */
+function itemKey(item: FurnitureItem): string {
+  const n = (v: number | undefined) => (v ?? 0).toFixed(4).padStart(14, ' ');
+  return [item.type, n(item.position?.x), n(item.position?.z), n(item.rotation), n(item.width), n(item.depth), n(item.height), item.id].join('|');
+}
+
+function wallKey(wall: InteriorWall): string {
+  const n = (v: number) => v.toFixed(4).padStart(14, ' ');
+  // Either end first: a wall drawn the other way is the same wall.
+  const [a, b] = [`${n(wall.x1)}${n(wall.z1)}`, `${n(wall.x2)}${n(wall.z2)}`].sort();
+  return `${a}${b}${wall.id}`;
+}
+
+const finite = (v: number | undefined) => v === undefined || Number.isFinite(v);
+
+/** A storey in canonical order, anything with a size or place that isn't a number left out. */
+function canonicalFloor(floor: FloorLayout): FloorLayout {
+  const items = floor.items
+    .filter((item) => finite(item.width) && finite(item.depth) && finite(item.height) && finite(item.rotation) && finite(item.position?.x) && finite(item.position?.z) && item.width > 0 && item.depth > 0)
+    .sort((a, b) => (itemKey(a) < itemKey(b) ? -1 : itemKey(a) > itemKey(b) ? 1 : 0));
+  const walls = (floor.interiorWalls ?? [])
+    .filter((w) => [w.x1, w.z1, w.x2, w.z2].every((v) => Number.isFinite(v)))
+    .sort((a, b) => (wallKey(a) < wallKey(b) ? -1 : wallKey(a) > wallKey(b) ? 1 : 0));
+  return { ...floor, items, interiorWalls: walls };
+}
+
+/** Whether a footprint is one the walk can be laid on: finite, positive, no larger than any lot. */
+export function walkableFootprint(layout: Pick<RoomLayout, 'width' | 'height'>): boolean {
+  const ok = (v: number) => Number.isFinite(v) && v > 0 && v <= MAX_FOOTPRINT;
+  return ok(layout.width) && ok(layout.height);
+}
+
+/** Living seats that make a room a living room when there's more to it than a seat in a hall. */
+const LIVING_EXTRAS: ReadonlySet<string> = new Set(['tv', 'coffee-table', 'glass-coffee-table', 'armchair', 'sofa', 'loveseat', 'corner-sofa', 'bookshelf', 'fireplace', 'recliner', 'rug']);
+const SEAT_ONLY: ReadonlySet<string> = new Set(['sofa', 'loveseat', 'corner-sofa']);
+const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity']);
+
 function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
   const floor = layout.floors[index]!;
   const placed = floor.items.filter((item) => item.position);
@@ -143,7 +186,8 @@ function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
       key: `${index}:${i}`,
       floor: index,
       shape,
-      type: classifyRoom(items),
+      // A toilet with a shower and no basin is still a bathroom.
+      type: classifyRoom(items) ?? (items.some((item) => item.type === 'toilet' || WASH_FIXTURES.has(item.type)) && items.every((item) => WASH_FIXTURES.has(item.type) || !isLivingThing(item.type)) ? 'bathroom' : null),
       area: Math.max(0, Math.abs(ringArea(room.outline)) - holes),
       items,
       windows: windows.filter((w) => onZoneEdge(shape, w.position!, WINDOW_EDGE_REACH)).length,
@@ -152,6 +196,25 @@ function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
       long: Math.max(sideA, sideB),
     };
   });
+}
+
+/** Things that make a space somewhere to live, not to wash. */
+function isLivingThing(type: string): boolean {
+  return /(^|-)bed$/.test(type) || ['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk'].includes(type);
+}
+
+/**
+ * A landing or a hall with one seat in it is a way through, not a living
+ * room: a living room is a seat and something more, unless it is a plain
+ * room off the rest (few doors, no stairs).
+ */
+function circulation(room: HouseRoom, stairEnds: readonly Place[], stairItems: readonly FurnitureItem[]): boolean {
+  if (room.type !== 'living') return false;
+  const seats = room.items.filter((item) => SEAT_ONLY.has(item.type)).length;
+  const extras = room.items.filter((item) => LIVING_EXTRAS.has(item.type)).length - seats;
+  if (seats > 1 || extras > 0) return false;
+  const stairs = stairEnds.some((end) => end.floor === room.floor && zoneContains(room.shape, end.x, end.z)) || stairItems.some((item) => zoneContains(room.shape, item.position!.x, item.position!.z));
+  return stairs || room.doors.length >= 3;
 }
 
 function storeyDoors(floor: FloorLayout, index: number, rooms: HouseRoom[]): HouseDoor[] {
@@ -176,7 +239,8 @@ function storeyDoors(floor: FloorLayout, index: number, rooms: HouseRoom[]): Hou
  * Build the world for a house. The ground storey's lot is walked as the
  * live walkers walk it, the garden open (the day is clear).
  */
-export function buildHouseWorld(layout: RoomLayout): HouseWorld {
+export function buildHouseWorld(given: RoomLayout): HouseWorld {
+  const layout: RoomLayout = { ...given, floors: given.floors.map(canonicalFloor) };
   const building: NpcBuilding = layout;
   const storeys: HouseStorey[] = layout.floors.map((floor, index) => {
     const keepOut = floorKeepOut(building, index);
@@ -201,6 +265,12 @@ export function buildHouseWorld(layout: RoomLayout): HouseWorld {
       stairs.push({ itemId: item.id, lower: { floor: index, ...ends.lower }, upper: { floor: index + 1, ...ends.upper }, length: ends.length });
     }
   });
+  // Halls and landings with a lone seat are ways through (#1023 review).
+  const ends = stairs.flatMap((flight) => [flight.lower, flight.upper]);
+  for (const storey of storeys) {
+    const flights = storey.floor.items.filter((item) => item.type === 'stairs' && item.position);
+    for (const room of storey.rooms) if (circulation(room, ends, flights)) (room as { type: RoomType | null }).type = null;
+  }
 
   const buffer = new Float32Array(PATH_POINTS * 2);
   const legs = new Map<string, number>();
@@ -234,6 +304,8 @@ export function buildHouseWorld(layout: RoomLayout): HouseWorld {
     const b = cellOf(to);
     if (a < 0 || b < 0 || nav.region[a] !== nav.region[b]) return Number.POSITIVE_INFINITY;
     if (a === b) return Math.hypot(to.x - from.x, to.z - from.z);
+    // A storey too large to path on cheaply: the walk is the straight line and a quarter for the way round.
+    if (nav.inner > EXACT_CELLS) return Math.hypot(cellX(nav, b) - cellX(nav, a), cellZ(nav, b) - cellZ(nav, a)) * DETOUR;
     const key = `${floor}:${a}:${b}`;
     const known = legs.get(key);
     if (known !== undefined) return known;

@@ -159,3 +159,55 @@ export function familyCommission(overrides: Partial<Commission> = {}): Commissio
     ...overrides,
   };
 }
+
+/** One room with everything in it and no door at all (the reviewer's doorless shed). */
+export function shed(): RoomLayout {
+  // One room: beds, toilet, shower, kitchen, table, tv, 2 windows, no inner walls, no doors at all
+  const items: FurnitureItem[] = [
+    item({ id: 'bed', type: 'bed', width: 1.6, depth: 2.0, height: 0.6, position: { x: -2.5, z: -1.8 }, rotation: 0 }),
+    item({ id: 'kb1', type: 'single-bed', width: 0.9, depth: 2.0, height: 0.5, position: { x: -0.5, z: -1.8 }, rotation: 0 }),
+    item({ id: 'kb2', type: 'single-bed', width: 0.9, depth: 2.0, height: 0.5, position: { x: 0.7, z: -1.8 }, rotation: 0 }),
+    item({ id: 'toilet', type: 'toilet', width: 0.4, depth: 0.7, height: 0.8, position: { x: 2.4, z: -2.4 }, rotation: 0 }),
+    item({ id: 'shower', type: 'shower', width: 0.9, depth: 0.9, height: 2, position: { x: 3.4, z: -2.4 }, rotation: 0 }),
+    item({ id: 'shower2', type: 'shower', width: 0.9, depth: 0.9, height: 2, position: { x: 3.4, z: -0.6 }, rotation: -Math.PI / 2 }),
+    item({ id: 'fridge', type: 'fridge', width: 0.7, depth: 0.7, height: 1.8, position: { x: -3.4, z: 2.4 }, rotation: Math.PI }),
+    item({ id: 'stove', type: 'stove', width: 0.7, depth: 0.65, height: 0.9, position: { x: -2.6, z: 2.4 }, rotation: Math.PI }),
+    item({ id: 'counter', type: 'counter', width: 2.0, depth: 0.6, height: 0.9, position: { x: -1.2, z: 2.4 }, rotation: Math.PI }),
+    item({ id: 'table', type: 'dining-table', width: 1.6, depth: 0.9, height: 0.75, position: { x: 1.5, z: 1.0 }, rotation: 0 }),
+    item({ id: 'c1', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: 1.0, z: 0.05 }, rotation: 0 }),
+    item({ id: 'c2', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: 2.0, z: 0.05 }, rotation: 0 }),
+    item({ id: 'c3', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: 1.0, z: 1.95 }, rotation: Math.PI }),
+    item({ id: 'c4', type: 'dining-chair', width: 0.45, depth: 0.5, height: 0.9, position: { x: 2.0, z: 1.95 }, rotation: Math.PI }),
+    item({ id: 'sofa', type: 'sofa', width: 2.0, depth: 0.9, height: 0.8, position: { x: -1.5, z: 0.3 }, rotation: 0, sofaShape: 'standard' }),
+    item({ id: 'tv', type: 'tv', width: 1.5, depth: 0.4, height: 0.5, position: { x: -1.5, z: 1.4 }, rotation: Math.PI }),
+    item({ id: 'toys', type: 'toy-box', width: 0.8, depth: 0.5, height: 0.5, position: { x: 3.4, z: 2.6 }, rotation: Math.PI }),
+    item({ id: 'desk', type: 'desk', width: 1.2, depth: 0.6, height: 0.75, position: { x: 3.6, z: 1.2 }, rotation: -Math.PI / 2 }),
+    item({ id: 'dchair', type: 'office-chair', width: 0.55, depth: 0.55, height: 1, position: { x: 2.8, z: 1.2 }, rotation: Math.PI / 2 }),
+    window_('w1', -1, -3, 0), window_('w2', 1, 3, Math.PI),
+  ];
+  return makeLayout({ width: 8, height: 6, floors: [makeFloor({ id: 'ground', items })] });
+}
+
+/** Four storeys of 24 m by 18 m, 42 things a storey (the reviewer's big house). */
+export function big(): RoomLayout {
+  // 4 storeys, 150 items, big footprint.
+  const floors = [] as ReturnType<typeof makeFloor>[];
+  const n = 4;
+  for (let f = 0; f < n; f++) {
+    const items: FurnitureItem[] = [];
+    const types = ['bed', 'sofa', 'tv', 'bookshelf', 'toilet', 'shower', 'fridge', 'stove', 'counter', 'dining-table', 'dining-chair', 'desk', 'office-chair', 'floor-lamp', 'wardrobe', 'toy-box', 'single-bed', 'bathroom-sink'];
+    let k = 0;
+    for (let gx = 0; gx < 7; gx++) for (let gz = 0; gz < 6; gz++) {
+      if (items.length >= 36) break;
+      const t = types[k++ % types.length]!;
+      items.push(item({ id: `f${f}-i${k}`, type: t, width: 0.9, depth: 0.7, height: 0.9, position: { x: -10 + gx * 3, z: -8 + gz * 3 }, rotation: (k % 4) * Math.PI / 2 }));
+    }
+    for (let d = 0; d < 6; d++) items.push(door(`f${f}-d${d}`, -9 + d * 3, -1, 0));
+    if (f < n - 1) items.push(item({ id: `f${f}-stairs`, type: 'stairs', width: 1.2, depth: 2.4, height: 3, position: { x: 10, z: 6 }, rotation: Math.PI }));
+    if (f === 0) items.push(door('front', 0, 9, Math.PI));
+    const walls = [wall(`f${f}-w1`, -12, -1, 12, -1), wall(`f${f}-w2`, 0, -9, 0, -1), wall(`f${f}-w3`, -6, -1, -6, 9), wall(`f${f}-w4`, 6, -1, 6, 9)];
+    floors.push(makeFloor({ id: `fl${f}`, items, interiorWalls: walls }));
+  }
+  return makeLayout({ width: 24, height: 18, floors });
+}
+
