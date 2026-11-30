@@ -5,6 +5,7 @@ import {
   firstStepsEarned,
   loadFirstSteps,
   saveFirstSteps,
+  type CareerStepId,
   type FirstStepId,
   type FirstStepsRecord,
 } from '../lib/first-steps';
@@ -20,6 +21,8 @@ import type { RoomLayout } from '../lib/types';
 let record: FirstStepsRecord | null | undefined;
 /** Steps done before the card was offered, kept for when it is. */
 let sessionDone: ReadonlySet<FirstStepId> = new Set();
+/** Career steps (#1029) done before the card was offered. */
+let sessionCareer: ReadonlySet<CareerStepId> = new Set();
 let showing: boolean | undefined;
 /** Help asked for the card in this tab (#931): it shows even over a kept shared house. */
 let asked = false;
@@ -53,12 +56,46 @@ function markDone(ids: readonly FirstStepId[]): void {
   if (current) {
     // All five done: the card says so this once, and is retired for good.
     const card = current.card === 'offered' && FIRST_STEPS.every((step) => next.has(step.id)) ? 'dismissed' : current.card;
-    record = { card, done: next };
+    record = { ...current, card, done: next };
     saveFirstSteps(record);
   } else {
     sessionDone = next;
   }
   changed.emit();
+}
+
+function careerSteps(): ReadonlySet<CareerStepId> {
+  return stored()?.career ?? sessionCareer;
+}
+
+function careerField(): { career?: ReadonlySet<CareerStepId> } {
+  const career = careerSteps();
+  return career.size > 0 ? { career } : {};
+}
+
+/**
+ * A career step done (#1029): the quick job started, something added for
+ * the client, the house handed over, the rating seen. Stored with the
+ * build steps once the card was offered, else kept for this tab.
+ */
+export function markCareerStep(id: CareerStepId): void {
+  const done = careerSteps();
+  if (done.has(id)) return;
+  const next = new Set([...done, id]);
+  const current = stored();
+  // Kept for good even before the card is offered: a record that only
+  // holds them, which never shows the card (review #10).
+  record = current ? { ...current, career: next } : { card: 'unoffered', done: sessionDone, career: next };
+  sessionCareer = next;
+  saveFirstSteps(record);
+  changed.emit();
+}
+
+const NO_CAREER: ReadonlySet<CareerStepId> = new Set();
+
+/** The career steps done so far (#1029). */
+export function useCareerStepsDone(): ReadonlySet<CareerStepId> {
+  return useSyncExternalStore(subscribe, careerSteps, () => NO_CAREER);
 }
 
 /** The player did a step that isn't in the house: walked through it, shared it. */
@@ -71,15 +108,18 @@ export function markFirstStep(id: FirstStepId): void {
  * dismissed) before.
  */
 export function offerFirstSteps(): void {
-  if (stored() !== null) return;
-  record = { card: 'offered', done: sessionDone };
+  const current = stored();
+  if (current !== null && current.card !== 'unoffered') return;
+  const done = current?.done ?? sessionDone;
+  const career = current?.career ?? sessionCareer;
+  record = { card: 'offered', done, ...(career.size > 0 ? { career } : {}) };
   saveFirstSteps(record);
   showing = true;
   changed.emit();
 }
 
 export function dismissFirstSteps(): void {
-  record = { card: 'dismissed', done: doneSteps() };
+  record = { card: 'dismissed', done: doneSteps(), ...careerField() };
   saveFirstSteps(record);
   showing = false;
   changed.emit();
@@ -90,7 +130,7 @@ export function dismissFirstSteps(): void {
  * offered, with the ticks it had.
  */
 export function reopenFirstSteps(): void {
-  record = { card: 'offered', done: doneSteps() };
+  record = { card: 'offered', done: doneSteps(), ...careerField() };
   saveFirstSteps(record);
   showing = true;
   asked = true;
@@ -137,6 +177,7 @@ export function useFirstStepsProgress(layout: RoomLayout, enabled: boolean): voi
 export function resetFirstStepsForTests(): void {
   record = undefined;
   sessionDone = new Set();
+  sessionCareer = new Set();
   showing = undefined;
   asked = false;
 }

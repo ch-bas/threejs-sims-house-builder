@@ -37,6 +37,8 @@ const nextConfig = {
     NEXT_PUBLIC_WHATS_NEW: whatsNew,
     NEXT_PUBLIC_WHATS_NEW_TRANSLATED: whatsNewTranslated,
     NEXT_PUBLIC_GOATCOUNTER_HOST: countHost,
+    // Runtime-check hooks (#1029, #1030): always a literal, so a normal build drops them.
+    NEXT_PUBLIC_CAREER_FIXTURES: process.env.NEXT_PUBLIC_CAREER_FIXTURES === '1' ? '1' : '',
   },
   // `npm run lint` is the lint gate (CI runs it with --max-warnings=0
   // before the build); Next's own pass during `next build` only ran it a

@@ -220,6 +220,8 @@ components/
     │   │   ├── daily.ts                 The daily brief (#1027): dailySeed (FNV-1a of the local date alone), dailyCommission (level 2), the streak (recordDaily, dailyStreak, commitDaily), dailyPlayed, dailyResultOf
     │   │   ├── daily-result.ts          The daily result a share link carries: exactly {date, stars, score, leftover}, parseDailyResult refuses anything more; local date keys; the tour's score to beat (page state). No imports, so the tour and the codec stay light
     │   │   ├── daily-share.ts           Sending a daily result: the house's share link with the result in it, through share-delivery (sheet with a line of text, clipboard, by hand)
+    │   │   ├── quick-job.ts             The quick first job (#1029): its fixed commission, the half-built studio on its lot (what came built is priced at nothing; funds = the client's budget), isQuickJobHouse, quickJobAdded
+    │   │   ├── move-in-reveal.ts        The move-in reveal's timeline (#1030): revealPlan (~75 s, ~30 s quick, reduced motion lands all at once), revealHour, recentEvents, revealReasons, frontDoorOf / frontDoorPose / arrivalSpot
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
@@ -242,6 +244,8 @@ components/
     │   │   ├── panels-b-walk.ts         Panels B interface text (#1039), one per language folder
     │   │   ├── exports.ts               Exported plans (#1047): SVG, print and blueprint labels (one per language folder; the print-popup messages live in plan.ts)
     │   │   ├── whats-new.ts             The What's new card's own text (#1047; its lines come from docs/changelog)
+    │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
+    │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
@@ -377,6 +381,9 @@ components/
     │   ├── use-start-challenge.ts       A challenge brief's empty house through the whole-house load path (#909)
     │   ├── use-start-commission.ts      A client's commission through the whole-house load path, recorded as the career's active one (#1022)
     │   ├── commission-offers-store.ts   Whether the commission offers are open, for which level and seed: openCommissionOffers / closeCommissionOffers, and notifyBriefStarted (a commission or challenge started: the phone drawer closes) (#1022)
+    │   ├── use-quick-job.ts             startQuickJob(): the quick job's studio through the whole-house load path (#1029); useQuickJobStarter connects it to the editor
+    │   ├── use-move-in-reveal.ts        The move-in reveal (#1030): playMoveIn / handOverCommission / skipMoveIn / finishMoveIn, the driver (owns the screen: html[data-reveal] hides the HUD, house keys stop, Escape skips; EXPLORE on the ground storey, glide to the front door, household arrival for the walkers, the clock 07–23, star cues, before/after album photo; another house ends it; the view, storey and camera restored)
+    │   ├── career-fixtures.ts           Runtime-check hooks for fixture commissions and results, only in a build made with NEXT_PUBLIC_CAREER_FIXTURES=1 (#1029, #1030)
     │   ├── use-first-steps.ts           Getting started session: steps done (edits, `markFirstStep` for walk and share), stored with the offered/dismissed card (#721)
     │   ├── use-whats-new.ts             What's new session (#931): closed, offered once after an update, or asked for from Help; `whatsNewMounts` keeps it out of tours, EXPLORE and photo mode
     │   ├── use-set-game-mode.ts         DESIGN / FURNISH / EXPLORE switch with what it brings along (mode panel, First steps card)
@@ -445,6 +452,8 @@ components/
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
         ├── commission-card.tsx          The commission card: household, funds left, wishes ticking off live with what each lacks, Hand over (onHandOver); none in a tour or on a walk (#1022)
         ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
+        ├── move-in-reveal.tsx           The move-in reveal's card: clock and the day's lines with Skip, then stars landing one by one, reasons sliding in, wishes, Continue (#1030)
+        ├── quick-job-hints.tsx          The quick job's two-step hint chain under the top pills; connects startQuickJob to the editor (#1029)
         ├── themes-panel.tsx
         ├── library-panel.tsx
         ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load)

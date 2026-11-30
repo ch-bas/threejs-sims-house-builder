@@ -10,6 +10,8 @@ import { careerMode } from './career-mode';
 import { careerMoveIn } from './career-move-in';
 import { careerOffers } from './career-offers';
 import { careerProgress } from './career-progress';
+import { careerQuick } from './career-quick';
+import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
@@ -46,6 +48,8 @@ const TR: LanguageCatalogue = {
   careerMoveIn,
   careerOffers,
   careerProgress,
+  careerQuick,
+  careerReveal,
   catalogue,
   common,
   editor,
