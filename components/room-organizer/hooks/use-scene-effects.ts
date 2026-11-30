@@ -56,6 +56,7 @@ import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSkyProfile, isLa
 import { clearMeasurement, renderMeasurement } from '../three/measurement';
 import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
+import { markOcclusionOverlay } from '../three/occlusion-overlays';
 import { setOutdoorVisible } from '../three/outdoor';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
@@ -916,6 +917,7 @@ export function useSceneEffects({
       // Around the frame where it stands, back in its reveal (#758).
       outline.position.z = (group.userData.revealSetback as number | undefined) ?? 0;
       outline.userData.type = 'selection-outline';
+      markOcclusionOverlay(outline);
       outline.userData.signature = wanted.signature;
       // Decoration, not a pointer target: the furniture raycast is recursive
       // and a line's pick threshold would give the item a hit halo (#333).
@@ -1016,7 +1018,8 @@ export function useSceneEffects({
   // 400 ms catches orbit gestures, presets, floor switches and walking alike,
   // never per frame. Point lights cast no shadow, so neither the sky nor the
   // shadow map is rebuilt here.
-  const lampLevel = computeSkyProfile(view.timeOfDay).lamps;
+  const skyAtHour = useMemo(() => computeSkyProfile(view.timeOfDay), [view.timeOfDay]);
+  const lampLevel = skyAtHour.lamps;
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1293,6 +1296,7 @@ export function useSceneEffects({
       outline.scale.copy(wallMesh.scale);
       outline.renderOrder = 999;
       outline.userData.type = 'wall-selection';
+      markOcclusionOverlay(outline);
       // Owner reference + initial visibility: applyWallDisplay keeps the
       // outline in lockstep with its wall on every orbit, and a wall already
       // hidden by cutaway must not spawn a visible ghost outline (#133).
@@ -1340,7 +1344,11 @@ export function useSceneEffects({
     () => JSON.stringify(nightGlowPlan(layout.floors, entranceBuilding, isLampOff)),
     [layout.floors, entranceBuilding, isLampOff]
   );
-  const panesSeenFromInside = (walkthroughActive && walkIndoors) || wallDisplay !== 'up';
+  const walkerInside = walkthroughActive && walkIndoors;
+  const panesSeenFromInside = walkerInside || wallDisplay !== 'up';
+  // The night through a pane, for a walker inside (#953): only as the sky
+  // goes dark, so dusk keeps its glow.
+  const outsideDark = skyAtHour.twilight ** 4;
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1351,9 +1359,10 @@ export function useSceneEffects({
       plan: JSON.parse(nightGlowKey) as NightGlowPlan,
       level: lampLevel,
       indoors: panesSeenFromInside,
+      outsideDark: walkerInside ? outsideDark : 0,
     });
   }, [
-    isReady, invalidate, threeModuleRef, sceneRef, nightGlowKey, lampLevel, panesSeenFromInside,
+    isReady, invalidate, threeModuleRef, sceneRef, nightGlowKey, lampLevel, panesSeenFromInside, walkerInside, outsideDark,
     view.timeOfDay, itemsKey, collisionKey, ghostOtherFloors, allFloors, activeFloorIndex, layout.roof,
     neighboursKey, peopleModelReady,
   ]);

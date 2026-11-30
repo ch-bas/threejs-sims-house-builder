@@ -1,5 +1,6 @@
 import { NEED_KINDS, type NeedKind } from '../lib/npc-needs';
 import { markSharedTexture } from './builder-utils';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
@@ -71,7 +72,7 @@ export function createNeedBubbleAtlas(THREE: ThreeModule): NeedBubbleAtlas {
 /** A hidden bubble for one walker, to add to its group; its material is its own, the maps are the atlas's. */
 export function buildNeedBubble(THREE: ThreeModule, atlas: NeedBubbleAtlas): NeedBubble {
   const material = new THREE.SpriteMaterial({ map: atlas.textures.hunger, transparent: true, depthWrite: false });
-  const sprite = new THREE.Sprite(material);
+  const sprite = markOcclusionOverlay(new THREE.Sprite(material));
   sprite.center.set(0.5, 0);
   sprite.scale.set(BUBBLE_SIZE, BUBBLE_SIZE, 1);
   sprite.position.y = BUBBLE_HEIGHT;

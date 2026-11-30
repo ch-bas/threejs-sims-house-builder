@@ -5,6 +5,7 @@ import { FLOOR_HEIGHT_METERS, type FootprintCutout, type FurnitureItem, type Int
 import { wallSideColor, wallSidePattern, type WallSide } from '../lib/wall-sides';
 import { BASEBOARD_HEIGHT, BASEBOARD_WALL_GAP, baseboardRuns } from './baseboard';
 import { removeAndDispose } from './builder-utils';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { classifyOpeningOwners, mergeHoleRects, type OpeningOwner } from './wall-openings';
 import { buildWallMaterial } from './wall-patterns';
 import type * as ThreeNS from 'three';
@@ -457,7 +458,7 @@ const WALL_HANDLE_RADIUS = 0.14;
 export function addWallHandles(THREE: ThreeModule, scene: ThreeNS.Scene, wall: InteriorWall, yOffset: number): void {
   for (const [grip, x, z] of [['start', wall.x1, wall.z1], ['end', wall.x2, wall.z2]] as const) {
     const material = new THREE.MeshStandardMaterial({ color: 0x7ff3ff, emissive: 0x2a8fa0, depthTest: false, transparent: true });
-    const handle = new THREE.Mesh(new THREE.SphereGeometry(WALL_HANDLE_RADIUS, 16, 12), material);
+    const handle = markOcclusionOverlay(new THREE.Mesh(new THREE.SphereGeometry(WALL_HANDLE_RADIUS, 16, 12), material));
     handle.position.set(x, yOffset + WALL_HANDLE_RADIUS, z);
     handle.renderOrder = 1000;
     handle.userData.type = WALL_HANDLE_TAG;

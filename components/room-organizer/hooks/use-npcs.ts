@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
@@ -40,6 +41,8 @@ import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
+import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
+import { computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
   PEOPLE_CLIPS,
@@ -90,10 +93,10 @@ export interface NpcState {
   /** Seconds left in the current timed mode (pause, blocked, sitting). */
   pause: number;
   /**
-   * Rigged figure only: seconds the shadow keeps following the pose after a
-   * stop, so it settles from the stride into the standing pose (#400).
+   * Rigged figure only: seconds a stop keeps repainting while the pose
+   * settles from the stride into the standing pose (#400).
    */
-  shadowSettle: number;
+  repaintSettle: number;
   /** The seat this walker has claimed, from heading for it until it has left. */
   seat: NpcSeat | null;
   /** The spot the seat modes walk straight to (into the seat and back out). */
@@ -208,34 +211,12 @@ const SEAT_SPOT_REACHED = 0.01;
 export const NPC_STILL = 0;
 /** A pose changed: repaint. */
 export const NPC_REPAINT = 1;
-/** A caster moved: repaint and recompute the shadow map. */
-export const NPC_SHADOW = 2;
-type NpcChange = typeof NPC_STILL | typeof NPC_REPAINT | typeof NPC_SHADOW;
-
 /**
- * Walkers refresh the shadow map at most this often (#668): about 0.12 m of
- * walking between passes, instead of a 2048² pass at display rate.
+ * A walker moved: repaint. Walkers cast no shadow (#670), so a move never
+ * recomputes the shadow map, which only static casters fill.
  */
-export const NPC_SHADOW_INTERVAL_MS = 100;
-/** Frames arrive with jitter: a pass this close to the interval is on time. */
-const NPC_SHADOW_SLACK_MS = 8;
-
-/**
- * Paces the walkers' shadow passes: call it every frame with whether a caster
- * moved; true when this frame should recompute the shadow map. A move inside
- * the interval stays owed, so the last pose always gets its shadow.
- */
-export function npcShadowPacer(intervalMs = NPC_SHADOW_INTERVAL_MS): (now: number, moved: boolean) => boolean {
-  let owed = false;
-  let last = Number.NEGATIVE_INFINITY;
-  return (now, moved) => {
-    if (moved) owed = true;
-    if (!owed || now - last < intervalMs - NPC_SHADOW_SLACK_MS) return false;
-    owed = false;
-    last = now;
-    return true;
-  };
-}
+export const NPC_MOVED_REPAINT = 2;
+type NpcChange = typeof NPC_STILL | typeof NPC_REPAINT | typeof NPC_MOVED_REPAINT;
 
 export interface UseNpcsOptions {
   enabled: boolean;
@@ -266,11 +247,6 @@ export interface UseNpcsOptions {
   /** The scene's frame budget the walk runs on (#671). */
   addDecorativeStep: FrameBudget['add'];
   /**
-   * Recompute the static shadow map. NPCs cast shadows, so while they're
-   * actually walking their shadows must keep updating — but only then.
-   */
-  requestShadowUpdate?: () => void;
-  /**
    * Shared with the walkthrough (#585): the walkers read where the player
    * stands and sits, and publish their own bodies for the player's resolve.
    */
@@ -281,6 +257,12 @@ export interface UseNpcsOptions {
    * spawn effect. NaN or absent: no clock.
    */
   clock?: { readonly current: number };
+  /**
+   * Calls `listener` whenever the hour changes, after `clock` has it (#670):
+   * the walkers' sun streaks follow the hour even with no walk step running
+   * (reduced motion). Returns the unsubscribe.
+   */
+  subscribeClock?: (listener: () => void) => () => void;
   /** The walker card (#906): a tap selects a walker, and the walk publishes its needs at 2 Hz. */
   cards?: WalkerCards;
   /** Photo mode (#906): the thought bubbles stay hidden, so photos stay clean. */
@@ -327,6 +309,8 @@ interface NpcStage {
   people: PeopleModel | null;
   /** The thought bubbles' atlas (#906), freed with the walkers. */
   bubbles: NeedBubbleAtlas | null;
+  /** The discs under the walkers' feet (#670), freed with the walkers. */
+  contacts: FigureContacts | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
   nextSeed: number;
 }
@@ -342,7 +326,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, invalidate, requestShadowUpdate, addDecorativeStep, handOff, clock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
   } = options;
   const reducedMotion = useReducedMotion();
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
@@ -351,8 +335,12 @@ export function useNpcs(options: UseNpcsOptions): void {
   const hideBubblesRef = useRef(hideBubbles);
   hideBubblesRef.current = hideBubbles;
   // Read by `sync`, which runs from both effects below.
-  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, requestShadowUpdate, handOff, clock, cards, weather });
-  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, requestShadowUpdate, handOff, clock, cards, weather };
+  const inputsRef = useRef({ building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather });
+  inputsRef.current = { building, shownFrom, shownTo, count, invalidate, handOff, clock, subscribeClock, cards, weather };
+
+  // #670: points the walkers' sun streaks at the sun of the hour and the
+  // weather now; true when they changed (repaint). Set by the lifecycle effect.
+  const sunRef = useRef<() => boolean>(() => false);
 
   // Brings the storeys' walkers in line with the building and the storeys
   // drawn: spawn, re-route, re-seat, lift or lower, show or park, remove.
@@ -365,9 +353,10 @@ export function useNpcs(options: UseNpcsOptions): void {
     // Garden walkers (#913): spawned and re-routed with the garden as it is now.
     const open = gardenOpen(inputs.weather, inputs.clock?.current ?? Number.NaN);
     if (syncNpcStoreys(storeysRef.current, stage, inputs.building, inputs.shownFrom, inputs.shownTo, inputs.count, player, open)) {
-      inputs.requestShadowUpdate?.();
       inputs.invalidate?.();
     }
+    // The hour may have moved on with no step to see it (reduced motion).
+    if (sunRef.current()) inputs.invalidate?.();
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
     // A walker parked or gone closes its card, with or without a step (reduced motion).
     if (inputs.cards && inputs.cards.selected() !== null) publishCard(inputs.cards, storeysRef.current);
@@ -381,13 +370,35 @@ export function useNpcs(options: UseNpcsOptions): void {
     const storeys = storeysRef.current;
     const bubbles = createNeedBubbleAtlas(THREE);
     bubbles.hidden = hideBubblesRef.current;
-    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, nextSeed: 0 };
+    const contacts = createFigureContacts(THREE);
+    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, nextSeed: 0 };
+    // #670: the walkers' sun streaks follow the hour and the weather, set
+    // only when either changes: from the walk step, the clock's own
+    // subscription and the weather (so reduced motion's standing walkers
+    // follow too), each streak cut to where it can reach from its walker.
+    let sunKey = '';
+    const followSun = (): boolean => {
+      const hour = inputsRef.current.clock?.current ?? Number.NaN;
+      const weather = inputsRef.current.weather ?? 'clear';
+      const key = `${hour}|${weather}`;
+      if (key === sunKey) return false;
+      sunKey = key;
+      if (!contacts.setSun(walkerSun(hour, weather))) return false;
+      for (const storey of storeys.values()) {
+        if (storey.nav) for (const npc of storey.npcs) groundContact(npc, storey.nav, storey.floorY);
+      }
+      return true;
+    };
+    sunRef.current = followSun;
+    followSun();
+    const stopClock = inputsRef.current.subscribeClock?.(() => {
+      if (followSun()) inputsRef.current.invalidate?.();
+    });
     // Spawns, and poses, the walkers of the storeys drawn now, outside the
     // budget: a paused one (a hidden tab adopting another tab's house) would
-    // leave them unposed and shadowless until it runs.
+    // leave them unposed until it runs.
     syncRef.current();
 
-    const shadowDue = npcShadowPacer();
     // The open walker card (#906): filled at once on a tap, then twice a second.
     let cardClock = 0;
     const fillCard = () => {
@@ -417,14 +428,12 @@ export function useNpcs(options: UseNpcsOptions): void {
         const player = seen?.present && seen.floorIndex === storey.index ? seen : null;
         // (Not the parked walkers of a storey not drawn, #913.)
         if (storey.shown && revealHeld(storey.npcs, player)) {
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
           const shared = inputsRef.current.handOff;
           if (shared) publishBodies(shared, storeys);
         }
-        // Repaint only when a pose changed, and recompute the 2048² shadow map
-        // only when a walker moved: a rigged figure idles (breathes) every
-        // frame, and re-rendering every caster for that pinned the GPU (#400).
-        // A moving walker's shadow follows at NPC_SHADOW_INTERVAL_MS (#668).
+        // Repaint only when a pose changed. Walkers cast no shadow (#670):
+        // their steps never recompute the shadow map (#400, #668).
         if (storey.shown) {
           change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour)) as NpcChange;
           continue;
@@ -436,12 +445,12 @@ export function useNpcs(options: UseNpcsOptions): void {
         if (outside.length === 0) continue;
         change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour)) as NpcChange;
         if (parkComingIn(outside, storey.nav)) {
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
           const shared = inputsRef.current.handOff;
           if (shared) publishBodies(shared, storeys);
         }
       }
-      if (shadowDue(performance.now(), change === NPC_SHADOW)) inputsRef.current.requestShadowUpdate?.();
+      if (followSun() && change === NPC_STILL) change = NPC_REPAINT;
       cardClock += delta;
       if (cardClock >= WALKER_CARD_INTERVAL) {
         cardClock = 0;
@@ -455,27 +464,34 @@ export function useNpcs(options: UseNpcsOptions): void {
 
     return () => {
       removeStep();
+      stopClock?.();
+      sunRef.current = () => false;
       stopCards?.();
       inputsRef.current.cards?.close();
       for (const storey of storeys.values()) removeNpcs(scene, storey.npcs);
       storeys.clear();
       bubbles.dispose();
+      contacts.dispose();
       const shared = inputsRef.current.handOff;
       if (shared) shared.bodies = [];
       stageRef.current = null;
-      // Nothing else consumes showNpcs, so without an explicit repaint (and a
-      // shadow-map refresh — walkers cast) the removed NPCs stay painted in
-      // the last frame until something unrelated invalidates (#119).
-      requestShadowUpdate?.();
+      // Nothing else consumes showNpcs, so without an explicit repaint the
+      // removed NPCs stay painted in the last frame until something
+      // unrelated invalidates (#119).
       invalidate?.();
     };
-  }, [enabled, riggedModelReady, invalidate, requestShadowUpdate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
+  }, [enabled, riggedModelReady, invalidate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
 
   // Declared after the lifecycle effect: a re-spawn (the rigged model
   // arriving) has already happened when this runs.
   useEffect(() => {
     syncRef.current();
   }, [building, shownFrom, shownTo, count]);
+
+  // #670: a weather change turns the sun streaks at once, step or no step.
+  useEffect(() => {
+    if (sunRef.current()) inputsRef.current.invalidate?.();
+  }, [weather]);
 
   // Photo mode hides the bubbles (#906) at once, step or no step.
   useEffect(() => {
@@ -658,7 +674,7 @@ function syncNpcStoreys(
     } else if (shown && storey.npcs.length === 0) {
       const npcs: NpcState[] = [];
       // Seeded in order across the house, so no two walkers look or are named alike (#906).
-      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles));
+      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles, stage.contacts));
       for (const npc of npcs) refreshStranded(npc, nav, usable.spots);
       storey.npcs = npcs;
       stepNpcs(npcs, 0, nav, floorY, Math.random, usable.seats, null, usable.spots);
@@ -697,6 +713,7 @@ let nextWalkerId = 1;
 function removeNpcs(scene: ThreeNS.Scene, npcs: readonly NpcState[]): void {
   for (const npc of npcs) {
     npc.anim?.mixer.stopAllAction();
+    detachFigureContact(npc.group);
     scene.remove(npc.group);
     disposeObject(npc.group);
   }
@@ -712,7 +729,8 @@ function createNpc(
   people: PeopleModel | null,
   others: readonly NpcState[],
   avoid: PlayerBody | null = null,
-  bubbles: NeedBubbleAtlas | null = null
+  bubbles: NeedBubbleAtlas | null = null,
+  contacts: FigureContacts | null = null
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
@@ -771,6 +789,11 @@ function createNpc(
     group.scale.setScalar(heightScale);
   }
   group.userData.type = NPC_TAG;
+  // #670: a walker casts no shadow (its steps would recompute the static
+  // shadow map); a soft disc under its feet grounds it instead.
+  group.traverse((node) => {
+    node.castShadow = false;
+  });
   // #906: what a tap finds, and the thought bubble over the head.
   const id = nextWalkerId++;
   group.userData.walkerId = id;
@@ -786,6 +809,7 @@ function createNpc(
   const position = { x: cellX(nav, spawn), z: cellZ(nav, spawn) };
   group.position.set(position.x, floorY, position.z);
   group.rotation.y = Math.random() * Math.PI * 2;
+  contacts?.attach(group);
   scene.add(group);
 
   const speed = 0.6 + Math.random() * 0.5;
@@ -799,7 +823,7 @@ function createNpc(
     mode: 'walk',
     phase: Math.random() * Math.PI * 2,
     pause: 0,
-    shadowSettle: 0,
+    repaintSettle: 0,
     seat: null,
     target: { x: 0, z: 0 },
     lift: 0,
@@ -1139,13 +1163,100 @@ function turnToward(group: ThreeNS.Group, heading: number, delta: number): boole
   return true;
 }
 
+/** How far round the feet the ground is sampled for its slope (#670). */
+const CONTACT_SLOPE_REACH = 0.25;
+
+/**
+ * How big a walker's ground patches stay where it stands (#670): whole
+ * indoors and on level ground, smaller on the lot's slope or by a porch step.
+ */
+function contactSlopeScale(nav: NpcNav, x: number, z: number, groundY: number): number {
+  if (!nav.outdoor) return 1;
+  const r = CONTACT_SLOPE_REACH;
+  const rise = Math.max(
+    Math.abs(npcGroundY(nav, x + r, z) - groundY),
+    Math.abs(npcGroundY(nav, x - r, z) - groundY),
+    Math.abs(npcGroundY(nav, x, z + r) - groundY),
+    Math.abs(npcGroundY(nav, x, z - r) - groundY)
+  );
+  return figureSlopeScale(rise / r);
+}
+
+/**
+ * How far a walker's sun streak may run (#670): nowhere indoors or on a
+ * storey with no lot (upstairs, where the roof and walls shade the floor and
+ * a streak past the slab's edge would hang in the air); outdoors, up to the
+ * house's footprint along the streak, so it never climbs a wall.
+ */
+export function streakReach(nav: NpcNav, x: number, z: number, sun: FigureSun): number {
+  const lot = nav.outdoor;
+  if (!lot || sun.strength <= 0 || sun.length <= 0 || lot.indoors(x, z)) return 0;
+  const dx = Math.sin(sun.yaw);
+  const dz = Math.cos(sun.yaw);
+  for (let t = STREAK_REACH_STEP; t < sun.length; t += STREAK_REACH_STEP) {
+    if (lot.indoors(x + dx * t, z + dz * t)) return t - STREAK_REACH_STEP;
+  }
+  return sun.length;
+}
+
+/** The step the streak's reach is walked out in, in metres. */
+const STREAK_REACH_STEP = 0.1;
+/** A walker's slope and streak reach are worked out again only past this move (or a new sun). */
+const CONTACT_CELL = 0.15;
+
+/** What a walker's ground patches were last worked out from (#670). */
+interface ContactMemo {
+  nav: NpcNav;
+  cx: number;
+  cz: number;
+  sun: FigureSun;
+  slope: number;
+  reach: number;
+}
+const contactMemos = new WeakMap<NpcState, ContactMemo>();
+
+/**
+ * A walker's ground patches where it stands now (#670). The slope samples
+ * and the streak's reach are worked out only when it reaches a new
+ * CONTACT_CELL, the sun moves or the floor is re-planned.
+ */
+function groundContact(npc: NpcState, nav: NpcNav, storeyY: number): void {
+  const { x, z } = npc.position;
+  const groundY = npcGroundY(nav, x, z);
+  const sun = figureSunOf(npc.group);
+  const cx = Math.floor(x / CONTACT_CELL);
+  const cz = Math.floor(z / CONTACT_CELL);
+  let memo = contactMemos.get(npc);
+  if (!memo || memo.nav !== nav || memo.cx !== cx || memo.cz !== cz || memo.sun !== sun) {
+    memo = { nav, cx, cz, sun, slope: contactSlopeScale(nav, x, z, groundY), reach: streakReach(nav, x, z, sun) };
+    contactMemos.set(npc, memo);
+  }
+  groundFigureContact(npc.group, storeyY + groundY, memo.slope, memo.reach);
+}
+
+/** The clear noon sun's intensity: a streak's full strength. */
+const NOON_SUN = computeSkyProfile(12).sun.intensity;
+
+/**
+ * The walkers' sun streak (#670) for the hour and weather, from the same sky
+ * profile that places the sun light: as dark as that light is strong against
+ * a clear noon, so it pales with a low sun and under cloud as placed people's
+ * real shadows do, and gone over twilight. No clock: none.
+ */
+export function walkerSun(hour: number, weather: Weather): FigureSun {
+  if (!Number.isFinite(hour)) return NO_FIGURE_SUN;
+  const time = ((hour % 24) + 24) % 24;
+  const sky = computeSkyProfile(time, weather);
+  return figureSun(sky.sun.position, ((1 - sky.twilight) * sky.sun.intensity) / NOON_SUN);
+}
+
 const stepScratch: WalkerPosition = { x: 0, z: 0 };
 const targetScratch: WalkerPosition = { x: 0, z: 0 };
 
 /**
  * Advances every NPC one frame and reports the biggest change: a walker that
- * moved needs the shadow map recomputed, a rigged one idling needs only a
- * repaint, and procedural walkers standing still need nothing.
+ * moved (NPC_MOVED_REPAINT) or a rigged one idling needs a repaint, and procedural
+ * walkers standing still need nothing.
  * Allocation-free: routes are planned into each walker's own buffer.
  */
 export function stepNpcs(
@@ -1179,13 +1290,13 @@ export function stepNpcs(
       case 'blocked':
       case 'seated': {
         npc.pause -= delta;
-        if (npc.shadowSettle > 0) {
-          npc.shadowSettle -= delta;
-          change = NPC_SHADOW;
+        if (npc.repaintSettle > 0) {
+          npc.repaintSettle -= delta;
+          change = NPC_MOVED_REPAINT;
         }
         // Turn to look at whatever it stopped by.
         if (npc.mode === 'pause' && !Number.isNaN(npc.standHeading) && turnToward(npc.group, npc.standHeading, delta)) {
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
         }
         // Asleep (#907): up at morning, or when the player comes for the bed or the sofa.
         if (npc.asleep && npc.pause > 0 && (!isSleepHour(hour) || playerWantsSeat(npc, player))) npc.pause = 0;
@@ -1205,7 +1316,7 @@ export function stepNpcs(
           }
           startWalking(npc);
         }
-        change = NPC_SHADOW;
+        change = NPC_MOVED_REPAINT;
         break;
       }
       case 'sitDown':
@@ -1218,7 +1329,7 @@ export function stepNpcs(
         const progress = total > 0 ? clamp(1 - npc.pause / total, 0, 1) : 1;
         npc.lift = npc.mode === 'sitDown' ? goal * progress : goal * (1 - progress);
         npc.group.position.y = floorY + npc.lift;
-        change = NPC_SHADOW;
+        change = NPC_MOVED_REPAINT;
         if (npc.pause > 0) break;
         if (npc.mode === 'sitDown' && npc.anim && sit) {
           npc.mode = 'seated';
@@ -1230,7 +1341,7 @@ export function stepNpcs(
           const sitFor = npc.asleep ? SLEEP_SECONDS : npc.using ? SEATED_USE_SECONDS : SEATED_SECONDS;
           npc.pause = between(random, sitFor[0], sitFor[1]);
           crossFadeTo(npc.anim, randomOf(sit.idle, random));
-          npc.shadowSettle = FADE_SECONDS;
+          npc.repaintSettle = FADE_SECONDS;
         } else {
           leaveSeat(npc, floorY, nav);
         }
@@ -1238,7 +1349,7 @@ export function stepNpcs(
       }
       case 'turn': {
         const seat = npc.seat;
-        change = NPC_SHADOW;
+        change = NPC_MOVED_REPAINT;
         if (!seat) {
           npc.mode = 'pause';
           npc.pause = 0;
@@ -1264,7 +1375,7 @@ export function stepNpcs(
         const dz = npc.target.z - npc.position.z;
         const distance = Math.hypot(dx, dz);
         if (distance < SEAT_SPOT_REACHED) {
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
           if (npc.mode === 'settle' && npc.seat) {
             npc.stuck = 0;
             npc.mode = 'turn';
@@ -1281,8 +1392,8 @@ export function stepNpcs(
         // stays gets walked round, out to free floor clear of it.
         if (player && bumpsPlayer(npc, player, npc.position.x + (dx / distance) * stride, npc.position.z + (dz / distance) * stride)) {
           if (npc.stuck === 0) standStill(npc, floorY, npc.anim?.stand[0]);
-          // The shadow follows the fade into standing, then rests.
-          if (npc.stuck < FADE_SECONDS) change = NPC_SHADOW;
+          // Repaints through the fade into standing, then rests.
+          if (npc.stuck < FADE_SECONDS) change = NPC_MOVED_REPAINT;
           npc.stuck += delta;
           if (npc.stuck > STUCK_SECONDS) stepAroundPlayer(npc, nav, player);
           break;
@@ -1291,7 +1402,7 @@ export function stepNpcs(
           npc.stuck = 0;
           if (npc.anim) crossFadeTo(npc.anim, npc.anim.walk);
         }
-        change = NPC_SHADOW;
+        change = NPC_MOVED_REPAINT;
         npc.position.x += (dx / distance) * stride;
         npc.position.z += (dz / distance) * stride;
         turnToward(npc.group, Math.atan2(dx, dz), delta);
@@ -1324,7 +1435,7 @@ export function stepNpcs(
             npc.stuck = 0;
             sitFeet(npc, npc.seat, npc.target);
           } else arriveAtStop(npc, nav, floorY, random, npcs, seats, player, spots, hour);
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
           break;
         }
 
@@ -1334,11 +1445,11 @@ export function stepNpcs(
           npc.pause = between(random, BLOCKED_SECONDS[0], BLOCKED_SECONDS[1]);
           npc.stuck = 0;
           standStill(npc, floorY, npc.anim?.stand[0]);
-          change = NPC_SHADOW;
+          change = NPC_MOVED_REPAINT;
           break;
         }
 
-        change = NPC_SHADOW;
+        change = NPC_MOVED_REPAINT;
 
         const wx = npc.path[npc.pathIndex * 2]!;
         const wz = npc.path[npc.pathIndex * 2 + 1]!;
@@ -1395,6 +1506,10 @@ export function stepNpcs(
     npc.body.seatX = sitting ? sitting.x : Number.NaN;
     npc.body.seatZ = sitting ? sitting.z : Number.NaN;
     npc.body.bedId = sitting ? bedOf(sitting) : null;
+    // #670: the disc under the feet stays on the ground through a seat's lift
+    // and the stride's bob, shrinks on a slope or a step, and the sun streak
+    // keeps outdoors.
+    groundContact(npc, nav, storeyY);
     // #906: a bubble over a walker whose most pressing need nothing it can reach meets.
     if (refreshBubble(npc) && change === NPC_STILL) change = NPC_REPAINT;
   }
@@ -1452,7 +1567,7 @@ function arriveAtStop(
     if (use) {
       npc.pause = use.getClip().duration + 0.3;
       standStill(npc, floorY, use);
-      npc.shadowSettle = npc.pause;
+      npc.repaintSettle = npc.pause;
     } else {
       npc.pause = between(random, STAND_USE_SECONDS[0], STAND_USE_SECONDS[1]);
       standStill(npc, floorY, npc.anim?.stand[0]);
@@ -1462,8 +1577,8 @@ function arriveAtStop(
     // Only the one-shot clips are clamped (see createNpc): play those once.
     npc.pause = activity.clampWhenFinished ? activity.getClip().duration + 0.3 : between(random, 3, 6);
     standStill(npc, floorY, activity);
-    // The whole body moves: keep the shadow with it.
-    npc.shadowSettle = npc.pause;
+    // The whole body moves: keep repainting with it.
+    npc.repaintSettle = npc.pause;
   } else {
     npc.pause = 1.5 + random() * 3;
     standStill(npc, floorY, npc.anim ? randomOf(npc.anim.stand, random) : undefined);
@@ -1473,7 +1588,7 @@ function arriveAtStop(
 function standStill(npc: NpcState, floorY: number, action: ThreeNS.AnimationAction | undefined): void {
   if (npc.anim && action) {
     crossFadeTo(npc.anim, action);
-    npc.shadowSettle = FADE_SECONDS;
+    npc.repaintSettle = FADE_SECONDS;
   } else if (npc.rig) {
     poseWalk(npc.rig, 0, 0);
     npc.group.position.y = floorY;

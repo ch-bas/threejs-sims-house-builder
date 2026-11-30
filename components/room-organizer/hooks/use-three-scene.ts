@@ -8,11 +8,13 @@ import { holdForShaderWarmup } from '../lib/shader-warmup';
 import { disposeScene } from '../three/builder-utils';
 import { attachDragHandlers } from '../three/drag-handlers';
 import { createFrameBudget, type DecorativeStep, type FrameBudget } from '../three/frame-budget';
+import { releaseDetailTextures } from '../three/furniture-materials';
 import { releaseGroundTextures } from '../three/ground-surfaces';
 import { addLights, applyShadowQuality, bakeStudioEnvironment, installEnvironment, type SceneEnvironment } from '../three/lighting';
 import { releaseRoomLightTexture } from '../three/night-glow';
 import { releasePeopleGeometry } from '../three/people-model';
 import { clearFloorPlanImageCache } from '../three/room-builder';
+import { createSettleSchedule, loadSettledFrame, registerStill, type SettledPipeline, type SettledPipelineFactory } from '../three/settled-frame';
 import { setSkyDetail } from '../three/sky';
 import { clearTextureCaches } from '../three/texture-lru';
 import { setMaxAnisotropy } from '../three/texture-settings';
@@ -127,6 +129,65 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     []
   );
 
+  // #760: the settled frame. On the high tier its addon code loads and its
+  // programs compile with the first frame's warm-up (or when High is
+  // picked); the pipeline (GPU buffers) is dropped when the tier turns it
+  // off or the context is lost, and rebuilt on demand.
+  const settledRef = useRef({
+    enabled: false,
+    schedule: createSettleSchedule(),
+    factory: null as SettledPipelineFactory | null,
+    loading: null as Promise<SettledPipelineFactory | null> | null,
+    pipeline: null as SettledPipeline | null,
+  });
+  // Refs, like the other loop callbacks: they read only refs, so the
+  // effects that call them need not depend on them.
+  const settledFactoryRef = useRef((): Promise<SettledPipelineFactory | null> => {
+    const settled = settledRef.current;
+    if (settled.factory) return Promise.resolve(settled.factory);
+    settled.loading ??= loadSettledFrame().then(
+      (factory) => {
+        settled.factory = factory;
+        return factory;
+      },
+      () => {
+        // A missing chunk only costs the settled frame; the editor carries
+        // on with the normal one.
+        settled.enabled = false;
+        return null;
+      }
+    );
+    return settled.loading;
+  });
+  // Load, build and compile the settled frame ahead of its first use; a
+  // failure only means the first settle compiles on the main thread.
+  const warmSettledRef = useRef(async (): Promise<void> => {
+    const settled = settledRef.current;
+    const THREE = threeModuleRef.current;
+    const renderer = rendererRef.current;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!settled.enabled || !THREE || !renderer || !scene || !camera) return;
+    const factory = await settledFactoryRef.current();
+    if (!factory || !settled.enabled || rendererRef.current !== renderer) return;
+    if (!settled.pipeline) {
+      settled.pipeline = factory(THREE, renderer);
+      registerStill(renderer, settled.pipeline);
+    }
+    try {
+      await settled.pipeline.warm(scene, camera);
+    } catch {
+      /* compiled on first use instead */
+    }
+  });
+  const dropSettledPipeline = () => {
+    const settled = settledRef.current;
+    if (!settled.pipeline) return;
+    settled.pipeline.dispose();
+    settled.pipeline = null;
+    if (rendererRef.current) registerStill(rendererRef.current, null);
+  };
+
   const threeModuleRef = useRef<ThreeModule | null>(null);
   const orbitCtorRef = useRef<typeof OrbitControlsType | null>(null);
   const roomEnvCtorRef = useRef<(new () => ThreeNS.Scene) | null>(null);
@@ -191,6 +252,11 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     if (!isReady || !THREE || !scene || !renderer || !canvas) return;
     const quality = currentQuality(renderQuality);
     if (applySceneQuality(THREE, scene, renderer, quality)) renderer.shadowMap.needsUpdate = true;
+    settledRef.current.enabled = quality.settledFrame;
+    if (!quality.settledFrame) dropSettledPipeline();
+    // High picked after the first frame: compile now rather than on the
+    // first rest (the first frame's warm-up covers the start).
+    else if (!warmingShadersRef.current && !settledRef.current.pipeline) void warmSettledRef.current();
     renderer.setPixelRatio(quality.pixelRatio);
     if (canvas.clientWidth > 0 && canvas.clientHeight > 0) renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     dirtyRef.current = true;
@@ -242,10 +308,13 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         antialias: true,
         failIfMajorPerformanceCaveat: false,
         powerPreference: 'high-performance',
-        // No `reversedDepthBuffer`: r186's PCF lookup keeps the normal-depth
-        // bias sign and far-plane test, so with it on the sun-facing walls
-        // speckle with acne and the ground past the shadow camera's far plane
-        // reads as shadowed (#187). Coplanar meshes keep their gaps instead.
+        // No `reversedDepthBuffer`: up to r186 the PCF lookup kept the
+        // normal-depth bias sign and far-plane test, so the sun-facing walls
+        // speckled with acne and the ground past the shadow camera's far plane
+        // read as shadowed (#187, #505). r187 fixes the bias sign
+        // (three#34892), but the far-plane test is unchanged, and on Metal the
+        // depth buffer is 24-bit fixed point, where reversed Z adds no
+        // precision (#735). Coplanar meshes keep their gaps instead.
       });
       renderer.setPixelRatio(currentQuality(handlersRef.current.renderQuality).pixelRatio);
       // updateStyle = false everywhere: three would otherwise pin the canvas's
@@ -272,7 +341,15 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       renderer.toneMappingExposure = 0.9;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       rendererRef.current = renderer;
-      cleanup.push(() => renderer.dispose());
+      cleanup.push(() => {
+        renderer.dispose();
+        // A real unmount (the canvas is gone, as under the error screen) lets
+        // the context go now rather than at garbage collection, so remounts
+        // don't run toward the browser's context limit (#559). A hot-reload
+        // re-run of this effect keeps the canvas, and getContext would hand
+        // the next renderer this context back lost.
+        if (!canvas.isConnected) renderer.forceContextLoss();
+      });
       // Runs after the scene is freed: placed people and walkers share the
       // cached people.glb geometry, which no disposeObject call frees (#284).
       cleanup.push(() => releasePeopleGeometry());
@@ -280,6 +357,11 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       // material that uses them and skipped by disposeObject.
       cleanup.push(() => releaseGroundTextures());
       cleanup.push(() => releaseRoomLightTexture());
+      // And the furniture's wood and fabric detail, with the renderer that
+      // uploaded it: freed only by the scene effects' unmount, a re-run of
+      // this effect alone (a hot reload) left two 512 px textures on the
+      // GPU per run (#559).
+      cleanup.push(() => releaseDetailTextures());
       // Cleanups run last-in-first-out, so this frees the whole graph (stars,
       // moon, furniture, shell, instanced outdoor meshes, sky background)
       // while the renderer still tracks their GL handles (#213).
@@ -343,12 +425,81 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       addLights(THREE, scene);
       // The tier's anisotropy cap, shadow map and sky: before any scene effect
       // builds a texture (they read the cap as they go) or a frame draws.
-      applySceneQuality(THREE, scene, renderer, currentQuality(handlersRef.current.renderQuality));
+      const startQuality = currentQuality(handlersRef.current.renderQuality);
+      applySceneQuality(THREE, scene, renderer, startQuality);
+      settledRef.current.enabled = startQuality.settledFrame;
+      cleanup.push(dropSettledPipeline);
+
+      // #760: a held pointer on the scene (an orbit or a drag paused
+      // mid-gesture) is not a rest; a press, a wheel or a key anywhere
+      // restarts the settle backoff.
+      let pointerHeld = false;
+      const onPress = () => {
+        pointerHeld = true;
+      };
+      const onRelease = () => {
+        pointerHeld = false;
+      };
+      // A release the page never saw (it ended outside the window) shows as
+      // a move with no button down. Not blur: another window taking focus
+      // mid-orbit doesn't end the press.
+      const onMove = (event: PointerEvent) => {
+        if (pointerHeld && event.buttons === 0) pointerHeld = false;
+      };
+      // Any press counts as input: a HUD button can move the camera too.
+      const onInput = () => settledRef.current.schedule.noteInput();
+      canvas.addEventListener('pointerdown', onPress, true);
+      window.addEventListener('pointerdown', onInput, true);
+      window.addEventListener('pointerup', onRelease, true);
+      window.addEventListener('pointercancel', onRelease, true);
+      window.addEventListener('pointermove', onMove, { capture: true, passive: true });
+      canvas.addEventListener('wheel', onInput, { passive: true });
+      window.addEventListener('keydown', onInput, true);
+      cleanup.push(() => {
+        canvas.removeEventListener('pointerdown', onPress, true);
+        window.removeEventListener('pointerdown', onInput, true);
+        window.removeEventListener('pointerup', onRelease, true);
+        window.removeEventListener('pointercancel', onRelease, true);
+        window.removeEventListener('pointermove', onMove, true);
+        canvas.removeEventListener('wheel', onInput);
+        window.removeEventListener('keydown', onInput, true);
+      });
 
       // While the GPU context is lost the drawing buffer is gone; rendering
       // into it throws and/or wastes work. Pause the render half of the loop
       // until `webglcontextrestored` fires.
       let contextLost = false;
+
+      // #760: on a frame the loop would skip, the settled frame when one is
+      // owed. Never while walking, holding a pointer or running a frame job;
+      // the schedule decides the rest (150 ms quiet, a short fade-in).
+      const settleIfOwed = () => {
+        const settled = settledRef.current;
+        if (!settled.enabled || pointerHeld || handlersRef.current.walkthroughActive || frameJobsRef.current.size > 0) return;
+        const now = performance.now();
+        // Settled: the idle loop stops here, with no layout read.
+        if (!settled.schedule.isDue(now)) return;
+        if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
+        if (!settled.factory) {
+          void settledFactoryRef.current();
+          return;
+        }
+        const step = settled.schedule.next(now, motionQuery?.matches === true);
+        if (!step) return;
+        if (!settled.pipeline) {
+          settled.pipeline = settled.factory(THREE, renderer);
+          registerStill(renderer, settled.pipeline);
+        }
+        settled.pipeline.render(scene, camera, step.strength, step.computeAo);
+      };
+
+      // OrbitControls redraws past 1e-3 m of movement; a damped glide still
+      // covers about (1 - f) / f times its last step, f the damping factor.
+      const lastCameraPosition = camera.position.clone();
+      const driftLimitSq = () => {
+        const step = controls.enableDamping ? 1e-3 * controls.dampingFactor : 0;
+        return step * step;
+      };
 
       let rafId = 0;
       const tick = () => {
@@ -369,18 +520,29 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
           dirtyRef.current = true;
         }
         const controlsMoved = handlersRef.current.walkthroughActive ? false : controls.update();
+        // #760: OrbitControls redraws only once its damping has moved the
+        // camera past a threshold, so the tail of a glide draws a frame now
+        // and then. The camera still moving by more than that tail could
+        // add up to keeps the settled frame off, or a late frame would
+        // break it a moment after it showed.
+        if (camera.position.distanceToSquared(lastCameraPosition) > driftLimitSq()) settledRef.current.schedule.noteMotion(performance.now());
+        lastCameraPosition.copy(camera.position);
         // #730: no frame until the first scene's shaders are compiled (below).
         if (contextLost || warmingShadersRef.current) return;
         // Decorative loops (#671): every frame while this one draws anyway,
         // otherwise at their own capped rate.
         if (frameBudgetRef.current?.tick(performance.now(), controlsMoved || dirtyRef.current)) dirtyRef.current = true;
-        if (!controlsMoved && !dirtyRef.current) return;
+        if (!controlsMoved && !dirtyRef.current) {
+          settleIfOwed();
+          return;
+        }
         // The 2D plan hides the canvas (0×0): nobody sees the frame, so keep
         // it owed, shadow pass included, and draw it when the canvas shows
         // again, which the resize observer also marks dirty (#667).
         if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
         dirtyRef.current = false;
         renderer.render(scene, camera);
+        settledRef.current.schedule.noteFrame(performance.now());
       };
       rafId = requestAnimationFrame(tick);
       cleanup.push(() => cancelAnimationFrame(rafId));
@@ -392,6 +554,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       const onContextLost = (event: Event) => {
         event.preventDefault();
         contextLost = true;
+        // #760: its buffers are gone with the context; made again on the next rest.
+        dropSettledPipeline();
       };
       const onContextRestored = () => {
         contextLost = false;
@@ -485,7 +649,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     warmingShadersRef.current = true;
     setShadersWarming(true);
     return holdForShaderWarmup(
-      () => renderer.compileAsync(scene, camera),
+      // #760: on the high tier, the settled frame's programs too.
+      () => Promise.all([renderer.compileAsync(scene, camera), warmSettledRef.current()]),
       () => {
         warmingShadersRef.current = false;
         dirtyRef.current = true;
@@ -576,7 +741,11 @@ export function currentQuality(choice: QualityChoice | undefined): QualityProfil
 function supportsWebGL(): boolean {
   try {
     const probe = document.createElement('canvas');
-    return Boolean(probe.getContext('webgl') ?? probe.getContext('experimental-webgl'));
+    const gl = (probe.getContext('webgl') ?? probe.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    // Free the probe's context at once: it would count toward the browser's
+    // context limit until collected (#559).
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
   } catch {
     return false;
   }

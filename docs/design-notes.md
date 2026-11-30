@@ -55,7 +55,41 @@ to respect.
   faster than 2048²), high's 4096² (about 64 MB of depth, against 16 MB)
   costs only on the passes that redraw it. A new anisotropy cap reaches the
   textures already built, cached ones included (`three/texture-settings.ts`).
-  The settled high-quality frame of #760 is not built.
+  The settled frame (`three/settled-frame.ts`) is drawn only on an
+  explicit High: Auto keeps every device's resting picture too. After
+  150 ms with no frame drawn, no pointer held on the scene, no frame job and
+  no walk, the loop draws the normal frame again and multiplies GTAO's
+  occlusion over it, fading in over six frames (one under reduced motion).
+  The normal frame itself is untouched, so the picture while moving is the
+  same on every tier and settling only ever darkens; there is no composer,
+  offscreen colour target or second tone-mapping path. The depth and normal
+  pass is our own: each mesh's material is swapped for a normal material
+  of the same side, and unlit, transparent, cut-out, clipped and non-mesh
+  objects draw nothing there; then the overlays tagged in
+  `three/occlusion-overlays.ts` (selection and wall outlines, the placement
+  ghost, camera cones, labels, need bubbles, window and door glass) draw
+  black into the same target, and the blend leaves black pixels alone, so
+  they keep their colour. An allow-list, not "every non-occluder": the sky
+  dome draws full-screen without a depth test and the contact shadows cover
+  the floor, and masking those turned the occlusion off altogether. Sky,
+  clouds, contact shadows and grids take the occlusion of what lies under
+  them. Every swapped material is put back in a
+  `finally`, even when a pick or the draw throws. On High the first frame's
+  shader warm-up also loads the pass and compiles its programs (the normal
+  and mask variants, occlusion, denoise, blend) against the targets they draw
+  to, so the first rest doesn't link programs on the main thread. A settle
+  broken by a frame nobody asked for cuts back to the normal frame at once:
+  fading the occlusion out would draw a stale occlusion over a changed
+  scene and add frames to a single redraw. The occlusion works in CSS pixels (long edge
+  at most 2048) with two extra denoise rounds; one GTAO denoise left visible
+  grain round frames and stairs. A settle broken within a second by a frame
+  nobody asked for doubles the quiet time (up to 4 s); a press, wheel or key
+  resets it. PNG capture and photo mode render through `renderStill`.
+  Measured on an M3 Pro at 2880×1800 (frame time to a 1-pixel read-back):
+  normal frames about 9 ms, the computing frame about 16 ms, fade frames
+  about 9 ms. The addon chunk is about 8 KB gzip and loads on the first
+  rest; first-load JS grows about 2.7 KB, because three's symbols the pass
+  uses stay in the shared engine chunk.
 - **A press on an item never moves the camera.** The drag handlers take
   `pointerdown` in the capture phase, ahead of OrbitControls, and switch
   the controls off as soon as a drag is armed; a tap hands them back. On
@@ -367,8 +401,9 @@ to respect.
   while the page is hidden. An unfocused but visible window keeps
   animating on purpose (a second monitor, a shared screen), so #671's
   pause on blur was left out. New walkers are posed once outside the
-  budget, so they never wait for it in a T-pose. Walkers refresh the
-  shadow map about ten times a second (#668); the rain and snow fall runs
+  budget, so they never wait for it in a T-pose. Walkers cast no shadow
+  and never recompute the shadow map (#670, after #668's ten a second):
+  each stands on a soft disc instead; the rain and snow fall runs
   in the vertex shader from a time uniform that wraps every 600 s without
   a jump (#669); a locked walkthrough draws only
   on a look or a step (#666); and nothing draws while the 2D plan hides the
@@ -1026,7 +1061,7 @@ Furniture parts are `softBox` geometry: one chamfer per edge, 44 triangles, with
 
 `three/furniture-materials.ts` holds the material classes (#756). A part is a metal (1) or it isn't (0). White goods are `painted`, not metal: bare metal only mirrors the dim room and turned the fridge black. The detail images multiply the item's colour, so colour pickers keep working, and they are `DataTexture`s rather than canvases, so builders still run in Node tests. They are shared (`markSharedTexture`), released when the editor unmounts, and left out of GLB exports, which would otherwise grow by about a megabyte and rely on KHR_texture_transform.
 
-Contact occlusion is baked, because screen-space AO cost 40 to 70 ms a frame (#754). `lib/contact-shadow.ts` plans one storey's map and `three/contact-shadow.ts` paints it on a quad 18 mm over the floor, above the rug's top. Stairs ground like any other solid piece; a shell wall the user hid casts no band. A map costs at most 8 MB of canvas on a desktop and 2 MB on a phone: a big storey gets fewer pixels a metre. A drag repaints the map once without the held items, at the start of the gesture, and once more at the drop with them where they landed (or as the drag turns void); nothing happens per move. Ghosted storeys show none. The GLB is built from the layout and has none either. Not built yet: gradient strips up the walls and along the ceiling, which belong with the shell rewrite.
+Contact occlusion is baked, because screen-space AO cost 40 to 70 ms a frame (#754). `lib/contact-shadow.ts` plans one storey's map and `three/contact-shadow.ts` paints it on a quad 18 mm over the floor, above the rug's top. Stairs ground like any other solid piece; a shell wall the user hid casts no band. A map costs at most 8 MB of canvas on a desktop and 2 MB on a phone: a big storey gets fewer pixels a metre. A drag repaints the map once without the held items, at the start of the gesture, and once more at the drop with them where they landed (or as the drag turns void); nothing happens per move. Ghosted storeys show none. The GLB is built from the layout and has none either. Placed people and pets get a small soft patch at their feet in the same map (#670). Walkers can't use it, since it is never repainted per move: each walker carries a 0.66 m radial disc (`createFigureContacts`, one shared geometry, texture and material for all of them, freed with the walkers), 22 mm over the floor so it lies on the baked map, and kept on the ground while the walker is lifted into a seat or bobs in its stride (`groundFigureContact`). A second shared patch, a soft streak, stands in for the cast shadow: it lies away from the sun, as long as 1.75 m over the tangent of the sun light's elevation (capped at 3.2 m), and as dark as that light is strong against a clear noon, so it pales with a low sun and under cloud and is gone over twilight (`figureSun`, `walkerSun`). It is aimed once per hour or weather change (`FigureContacts.setSun`), from the walk step, a clock subscription and the weather alike, so reduced motion's standing walkers follow the hour too; as a walker steps it is turned against its heading; nothing is repainted. The streak lies only where the sun could cast one: none indoors or on a storey with no lot (upstairs), where the roof and walls shade the floor and a streak past the slab would hang in the air, and outdoors no further than the house's footprint along it (`streakReach`). On the lot's slope or by a porch step both patches shrink with the ground's rise round the feet (`figureSlopeScale`). The slope samples and the reach are worked out again only when the walker reaches a new 15 cm cell, the sun moves or the floor is re-planned. Walkers cast no shadow at all, so their steps never recompute the 2048² shadow map; placed people still cast, since their shadow is static. Not built yet: gradient strips up the walls and along the ceiling, which belong with the shell rewrite.
 
 ## Known limitations
 
