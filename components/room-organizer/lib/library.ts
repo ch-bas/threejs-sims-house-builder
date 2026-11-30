@@ -17,7 +17,8 @@ import type { RoomLayout, SavedLayoutEntry } from './types';
 
 /** Prefix of every library key: the index, one blob per saved house, and the room probe. */
 export const LIBRARY_KEY_PREFIX = 'standalone-room-organizer-library:';
-const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
+/** The library's index: one entry per listed house. */
+export const LIBRARY_INDEX_KEY = `${LIBRARY_KEY_PREFIX}_index`;
 
 interface LibraryIndex {
   entries: SavedLayoutEntry[];

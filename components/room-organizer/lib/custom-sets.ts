@@ -326,3 +326,34 @@ export function customSetToFurnitureSet(set: CustomFurnitureSet): FurnitureSet {
     }),
   };
 }
+
+/** What a Replace restore (#707) writes as the sets, and how many it leaves out. */
+export interface ReplacementSets {
+  /** The stored text, or null when no set is left (the key goes). */
+  text: string | null;
+  /** Sets past `MAX_CUSTOM_SETS`, oldest dropped, or a second copy of an id. */
+  skipped: number;
+}
+
+/**
+ * The stored sets holding exactly `sets` (#707), newest first and capped
+ * like `importCustomSets`. Pure: it writes nothing.
+ */
+export function replacementSets(sets: readonly CustomFurnitureSet[]): ReplacementSets {
+  const ids = new Set<string>();
+  const unique: CustomFurnitureSet[] = [];
+  for (const set of sets) {
+    if (ids.has(set.id)) continue;
+    ids.add(set.id);
+    unique.push(set);
+  }
+  unique.sort((a, b) => b.savedAt - a.savedAt);
+  const kept = unique.slice(0, MAX_CUSTOM_SETS);
+  const skipped = sets.length - kept.length;
+  return { text: kept.length === 0 ? null : JSON.stringify({ sets: kept }), skipped };
+}
+
+/** Tells the Sets panel the stored sets changed behind its back (a Replace restore, #707). */
+export function signalCustomSetsChanged(): void {
+  notify();
+}
