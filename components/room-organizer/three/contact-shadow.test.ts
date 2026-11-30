@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { measureCpu } from '../lib/__testfixtures__/cpu-time';
-import { buildContactShadow, CONTACT_PLANE_GAP, CONTACT_SHADOW_TAG, contactCanvasSize, createFigureContacts, DESKTOP_DENSITY, detachFigureContact, FIGURE_CONTACT_GAP, groundFigureContact, liftContactPatches, paintContactPlan, paintFigureContact, PHONE_DENSITY, removeContactShadows } from './contact-shadow';
+import { buildContactShadow, CONTACT_PLANE_GAP, CONTACT_SHADOW_TAG, contactCanvasSize, createFigureContacts, DESKTOP_DENSITY, detachFigureContact, FIGURE_CONTACT_GAP, FIGURE_STREAK_NAME, groundFigureContact, liftContactPatches, paintContactPlan, paintFigureContact, paintFigureStreak, PHONE_DENSITY, removeContactShadows } from './contact-shadow';
 import type { ContactPlan } from '../lib/contact-shadow';
 
 const plan = (over: Partial<ContactPlan> = {}): ContactPlan => ({
@@ -240,9 +240,11 @@ describe('walker contact discs (#670)', () => {
     contacts.attach(a);
     contacts.attach(b);
     contacts.attach(a);
-    expect(a.children).toHaveLength(1);
-    const discA = a.children[0] as THREE.Mesh;
-    const discB = b.children[0] as THREE.Mesh;
+    // The disc and the sun streak, once.
+    expect(a.children).toHaveLength(2);
+    const discA = a.getObjectByName('figure-contact') as THREE.Mesh;
+    const discB = b.getObjectByName('figure-contact') as THREE.Mesh;
+    expect((a.getObjectByName(FIGURE_STREAK_NAME) as THREE.Mesh).material).toBe((b.getObjectByName(FIGURE_STREAK_NAME) as THREE.Mesh).material);
     expect(discA.geometry).toBe(discB.geometry);
     expect(discA.material).toBe(discB.material);
     const disposed = vi.fn();
@@ -254,5 +256,86 @@ describe('walker contact discs (#670)', () => {
     expect(disposed).not.toHaveBeenCalled();
     contacts.dispose();
     expect(disposed).toHaveBeenCalledTimes(1);
+  });
+
+  /** Where a walker's streak points, in the world's x, z, and how long it is. */
+  const streakOf = (walker: THREE.Object3D) => {
+    walker.updateMatrixWorld(true);
+    const streak = walker.getObjectByName(FIGURE_STREAK_NAME) as THREE.Mesh;
+    const feet = streak.localToWorld(new THREE.Vector3(0, 0, 0));
+    const tip = streak.localToWorld(new THREE.Vector3(0, 0, 1));
+    return { dx: tip.x - feet.x, dz: tip.z - feet.z, length: Math.hypot(tip.x - feet.x, tip.z - feet.z), streak };
+  };
+
+  it('lays each streak away from the sun, whichever way the walker faces', () => {
+    const contacts = createFigureContacts(THREE_RUNTIME);
+    const walkers = [0, 1.3, -2.4].map((heading) => {
+      const walker = new THREE.Group();
+      walker.rotation.y = heading;
+      contacts.attach(walker);
+      return walker;
+    });
+    // A sun in the south-east (+x, +z): the streaks run north-west, 2 m long.
+    expect(contacts.setSun({ yaw: Math.atan2(-1, -1), length: 2, strength: 0.8 })).toBe(true);
+    expect(contacts.setSun({ yaw: Math.atan2(-1, -1), length: 2, strength: 0.8 })).toBe(false);
+    for (const walker of walkers) {
+      const { dx, dz, length } = streakOf(walker);
+      expect(length).toBeCloseTo(2, 5);
+      expect(dx).toBeCloseTo(-Math.SQRT2, 5);
+      expect(dz).toBeCloseTo(-Math.SQRT2, 5);
+    }
+    // The walker turns: the next step's grounding keeps it pointing the same way.
+    walkers[0]!.rotation.y = 2;
+    groundFigureContact(walkers[0]!, 0);
+    expect(streakOf(walkers[0]!).dx).toBeCloseTo(-Math.SQRT2, 5);
+    const material = streakOf(walkers[0]!).streak.material as THREE.MeshBasicMaterial;
+    expect(material.opacity).toBeCloseTo(0.8, 6);
+    expect(material.visible).toBe(true);
+    // Night: no streak drawn at all.
+    contacts.setSun({ yaw: 0, length: 0, strength: 0 });
+    expect(material.visible).toBe(false);
+    contacts.dispose();
+  });
+
+  it('shrinks both patches on a slope, and keeps them on the ground', () => {
+    const contacts = createFigureContacts(THREE_RUNTIME);
+    contacts.setSun({ yaw: 0, length: 1.5, strength: 1 });
+    const walker = new THREE.Group();
+    walker.position.y = 0.3;
+    contacts.attach(walker);
+    groundFigureContact(walker, 0.2, 0.5);
+    const disc = walker.getObjectByName('figure-contact') as THREE.Mesh;
+    expect(disc.scale.x).toBeCloseTo(0.5, 6);
+    expect(streakOf(walker).length).toBeCloseTo(0.75, 5);
+    walker.updateMatrixWorld(true);
+    expect(disc.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(0.2 + FIGURE_CONTACT_GAP, 6);
+    contacts.dispose();
+  });
+
+  it('paints the streak dark at the feet, clear at the tip and soft across', () => {
+    const along: Array<[number, string]> = [];
+    const across: Array<[number, string]> = [];
+    let gradients = 0;
+    const modes: string[] = [];
+    const ctx = {
+      fillStyle: '' as unknown,
+      globalCompositeOperation: 'source-over',
+      createRadialGradient: vi.fn(),
+      createLinearGradient: () => {
+        const into = gradients++ === 0 ? along : across;
+        return { addColorStop: (at: number, colour: string) => into.push([at, colour]) };
+      },
+      fillRect: vi.fn(function (this: { globalCompositeOperation: string }) {
+        modes.push(this.globalCompositeOperation);
+      }),
+    };
+    paintFigureStreak(ctx as unknown as Parameters<typeof paintFigureStreak>[0], 32, 128, 0.75);
+    const alpha = (colour: string) => Number(/,([\d.]+)\)$/.exec(colour)![1]);
+    expect(alpha(along.at(-1)![1])).toBe(0);
+    expect(Math.max(...along.map(([, colour]) => alpha(colour)))).toBeCloseTo(0.75, 3);
+    expect(alpha(across[0]![1])).toBe(0);
+    expect(alpha(across.at(-1)![1])).toBe(0);
+    expect(modes).toEqual(['source-over', 'destination-in']);
+    expect(ctx.globalCompositeOperation).toBe('source-over');
   });
 });

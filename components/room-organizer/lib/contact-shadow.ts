@@ -1,6 +1,7 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { shellWalls } from './footprint';
 import { floorElevation } from './storeys';
+import type { Vec3 } from './sun-shadow';
 import type { FurnitureItem } from './types';
 
 /**
@@ -167,4 +168,47 @@ export function rectCorners({ x, z, width, depth, rotation }: ContactClearing): 
     const dz = (sz! * depth) / 2;
     return [x + dx * cos + dz * sin, z - dx * sin + dz * cos];
   });
+}
+
+/**
+ * A walker's stand-in for a cast shadow (#670): walkers cast none, so a
+ * soft streak lies on the ground away from the sun instead. `yaw` turns a
+ * mesh's +Z onto the streak (as `rotation.y` does), `length` is in metres
+ * and `strength` 0..1 is how dark it is (0: none).
+ */
+export interface FigureSun {
+  yaw: number;
+  length: number;
+  strength: number;
+}
+
+export const NO_FIGURE_SUN: FigureSun = { yaw: 0, length: 0, strength: 0 };
+/** How tall the figure is that the streak stands for. */
+export const FIGURE_SHADOW_HEIGHT = 1.75;
+/** A low sun's streak stops here, or it would cross the room at dusk. */
+export const FIGURE_SHADOW_MAX = 3.2;
+
+/**
+ * The streak a figure of FIGURE_SHADOW_HEIGHT casts from `toSun` (a
+ * direction toward the light, like the sun light's position): as long as
+ * the height over the tangent of the sun's elevation, capped.
+ */
+export function figureSun(toSun: Vec3, strength: number): FigureSun {
+  const [x, y, z] = toSun;
+  const across = Math.hypot(x, z);
+  if (!(strength > 0.01) || !(y > 0) || across < 1e-6) return NO_FIGURE_SUN;
+  return {
+    yaw: Math.atan2(-x, -z),
+    length: Math.min(FIGURE_SHADOW_MAX, (FIGURE_SHADOW_HEIGHT * across) / y),
+    strength: Math.min(1, strength),
+  };
+}
+
+/**
+ * How big a walker's ground patches stay on a slope (#670), from the
+ * ground's rise per metre around the feet: a flat floor keeps them whole, a
+ * porch step's edge shrinks them, so they don't float off or sink into it.
+ */
+export function figureSlopeScale(slope: number): number {
+  return Math.max(0.3, Math.min(1, 1 - Math.abs(slope) * 1.4));
 }

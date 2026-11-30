@@ -44,7 +44,7 @@ function sitter(x: number, z: number, needs: NpcState['needs']): NpcState {
     mode: 'walk',
     phase: 0,
     pause: 0,
-    shadowSettle: 0,
+    repaintSettle: 0,
     seat: null,
     target: { x: 0, z: 0 },
     lift: 0,
