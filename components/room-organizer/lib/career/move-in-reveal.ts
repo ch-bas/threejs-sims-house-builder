@@ -178,9 +178,21 @@ export function arrivalSpot(layout: Pick<RoomLayout, 'height' | 'floors' | 'entr
  */
 export function frontDoorPose(layout: Pick<RoomLayout, 'width' | 'height' | 'floors' | 'entrance'>): CameraPose {
   const door = frontDoorOf(layout);
-  const back = Math.max(6, Math.min(12, Math.max(layout.width, layout.height) * 0.9));
+  const back = Math.max(8, Math.min(14, Math.max(layout.width, layout.height) * 1.2));
   return {
     target: [door.x, 1.3, door.z],
-    position: [door.x + back * 0.35, 1.3 + back * 0.45, door.z - back],
+    position: [door.x + back * 0.3, 1.3 + back * 0.35, door.z - back],
+  };
+}
+
+/**
+ * The camera for the day: from the street side, high enough to look down
+ * into the house with its walls cut away, the whole footprint in view.
+ */
+export function dayPose(layout: Pick<RoomLayout, 'width' | 'height'>): CameraPose {
+  const size = Math.max(layout.width, layout.height);
+  return {
+    target: [0, 0.6, 0],
+    position: [size * 0.35, size * 1.05 + 2, -layout.height / 2 - size * 0.85 - 2],
   };
 }

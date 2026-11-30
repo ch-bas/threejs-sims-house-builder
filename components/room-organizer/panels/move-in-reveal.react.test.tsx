@@ -78,7 +78,7 @@ describe('the move-in reveal (#1030)', () => {
     resetFirstStepsForTests();
     resetMoveInRevealForTests();
     cues = [];
-    store = createEditorViewStore(makeViewSettings({ timeOfDay: 10, view2D: true, weather: 'clear' }));
+    store = createEditorViewStore(makeViewSettings({ timeOfDay: 10, view2D: true, weather: 'clear', wallDisplay: 'down' }));
   });
   afterEach(() => {
     cleanup();
@@ -103,6 +103,8 @@ describe('the move-in reveal (#1030)', () => {
     expect(store.getState().view.view2D).toBe(false);
     expect(screen.getByRole('heading').textContent).toBe('Move-in day: The Okafors');
     expect(screen.getByText('They’re at the front door…')).toBeTruthy();
+    // Walls up for the arrival: the front door shows.
+    expect(store.getState().view.wallDisplay).toBe('up');
     expect(screen.getByTestId('arrival').textContent).toBe('none');
 
     // The glide, then the household at the door with a chime, at 07:00.
@@ -114,6 +116,8 @@ describe('the move-in reveal (#1030)', () => {
     // Into the day: the lines follow the clock.
     advance(12_000);
     expect(store.getState().view.timeOfDay).toBeGreaterThan(12);
+    // The day is seen with the walls as the player had them.
+    expect(store.getState().view.wallDisplay).toBe('down');
     expect(screen.getByText('Ada woke up.')).toBeTruthy();
     expect(screen.getByText('Ben ate standing up.')).toBeTruthy();
     expect(screen.getByText('Ben: “Something that bothered them.”')).toBeTruthy();
@@ -136,6 +140,7 @@ describe('the move-in reveal (#1030)', () => {
     expect(store.getState().gameMode).toBe('build');
     expect(store.getState().view.view2D).toBe(true);
     expect(store.getState().view.timeOfDay).toBe(10);
+    expect(store.getState().view.wallDisplay).toBe('down');
     expect(screen.getByTestId('steps').textContent).toBe('handOver,rated');
   });
 

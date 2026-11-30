@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
 import { runMoveIn } from '../lib/career/move-in';
-import { arrivalSpot, frontDoorPose, revealHour, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
+import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealPlan, landedCount, type RevealPlan } from '../lib/career/move-in-reveal';
 import { createChannel, notify } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { subscribeHouseReplaced } from '../lib/restore-point';
@@ -178,7 +178,7 @@ export interface UseMoveInRevealOptions {
 }
 
 interface ViewBefore {
-  view: Pick<ViewSettings, 'timeOfDay' | 'view2D' | 'walkthroughMode'>;
+  view: Pick<ViewSettings, 'timeOfDay' | 'view2D' | 'walkthroughMode' | 'wallDisplay'>;
   gameMode: GameMode;
   autoCycle: boolean;
 }
@@ -223,7 +223,7 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     const { actions } = viewStore.getState();
     const state = viewStore.getState();
     const before: ViewBefore = {
-      view: { timeOfDay: state.view.timeOfDay, view2D: state.view.view2D, walkthroughMode: state.view.walkthroughMode },
+      view: { timeOfDay: state.view.timeOfDay, view2D: state.view.view2D, walkthroughMode: state.view.walkthroughMode, wallDisplay: state.view.wallDisplay },
       gameMode: state.gameMode,
       autoCycle: state.autoCycleLighting,
     };
@@ -232,7 +232,10 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     actions.setAutoCycleLighting(false);
     // EXPLORE: nothing edits the house while it is lived in.
     actions.setGameMode('live');
-    actions.setView((v) => ({ ...v, view2D: false, walkthroughMode: false }));
+    // Walls up for the arrival, so the front door shows; cut away for the day.
+    actions.setView((v) => ({ ...v, view2D: false, walkthroughMode: false, wallDisplay: 'up' }));
+    const dayWalls = before.view.wallDisplay === 'up' ? 'cutaway' : before.view.wallDisplay;
+    let dayShown = false;
 
     let stopped = false;
     const timers: number[] = [];
@@ -264,6 +267,13 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
       if (skipAsked) {
         skipAsked = false;
         elapsed = Math.max(elapsed, plan.dayEndMs);
+      }
+      if (!dayShown && elapsed >= plan.dayStartMs) {
+        dayShown = true;
+        actions.setView((v) => ({ ...v, wallDisplay: dayWalls }));
+        const pose = dayPose(layout);
+        if (!glideCameraTo(controlsRef.current, pose, !reduced)) placeCamera(cameraRef.current, controlsRef.current, pose);
+        invalidateRef.current();
       }
       const hour = revealHour(plan, elapsed);
       if (!(Math.abs(hour - hourShown) < HOUR_STEP)) {

@@ -6,6 +6,7 @@ import {
   REVEAL_DAY_START,
   arrivalSpot,
   clockText,
+  dayPose,
   eventsInOrder,
   frontDoorOf,
   frontDoorPose,
@@ -133,6 +134,13 @@ describe('the front door (#1030)', () => {
       floors: [makeFloor({ items: [makeItem({ id: ENTRANCE_DOOR_ID, type: 'door', position: { x: 0.5, z: -1.8 } })] })],
     });
     expect(frontDoorOf(layout)).toEqual({ x: 0.5, z: -1.8 });
+  });
+
+  it('the day is watched from the street side, above the house', () => {
+    const pose = dayPose({ width: 8, height: 6 });
+    expect(pose.target).toEqual([0, 0.6, 0]);
+    expect(pose.position[2]).toBeLessThan(-3);
+    expect(pose.position[1]).toBeGreaterThan(6);
   });
 
   it('is the middle of the front wall without a door', () => {
