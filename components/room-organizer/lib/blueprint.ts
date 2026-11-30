@@ -13,6 +13,7 @@ import { onLotRun } from './item-run';
 import { planContentBounds, type PlanBounds } from './plan-export/plan-geometry';
 import { abandonPrintPopup, openPrintPopup, printWhenLoaded } from './plan-export/print-popup';
 import { distanceOutsideWalls, pinOutsideWalls } from './plan-export/print-scale';
+import { storeyIndexOf, storeyPlan, withStoreyPlan, withoutHeldImage } from './storey-plans';
 import { storeyHeight } from './storeys';
 import { entrancePlanOutline, planFloorIndex, type EntranceBuilding } from './street';
 import { zoneStats } from './zones';
@@ -200,22 +201,18 @@ function planImage(draw: (canvas: HTMLCanvasElement, pixelRatio: number) => void
   }
 }
 
-function withoutFloorPlanImage(layout: RoomLayout): RoomLayout {
-  const { floorPlanImage: _guide, ...rest } = layout;
-  return rest;
-}
-
 /** The print sheet of one floor. Throws when the plan can't be drawn even at 1×. */
 async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<string> {
-  // An underlay (#920) is a tracing guide, not part of the sheet: the walls
-  // drawn over it are. A plan that is the drawing still prints.
-  const layout = building.floorPlanMode === 'underlay' ? withoutFloorPlanImage(building) : building;
+  // Each storey prints its own image (#936). An underlay (#920) is a
+  // tracing guide, not part of the sheet: the walls drawn over it are. A
+  // plan that is the drawing still prints.
+  const index = storeyIndexOf(building, floor);
+  const layout = storeyPlan(building, index).floorPlanMode === 'underlay' ? withStoreyPlan(building, index, withoutHeldImage) : building;
   // The tracing image is painted from a lazily-warmed decoded-image cache;
   // in 3D view with the minimap off nothing has rendered the plan yet, so
-  // the first printout captured only the floor colour (#288). Same
-  // ground-floor rule as render.ts drawFloor: the image belongs to floor 0.
-  const isGroundFloor = layout.floors[0] === floor || layout.floors[0]?.id === floor.id;
-  if (layout.floorPlanImage && isGroundFloor) await ensureFloorPlanImageDecoded(layout.floorPlanImage);
+  // the first printout captured only the floor colour (#288).
+  const image = storeyPlan(layout, index).floorPlanImage;
+  if (image) await ensureFloorPlanImageDecoded(image);
 
   // Fit the plan content, outdoor items included (#377), as the SVG and
   // print-to-scale routes already do (#287).

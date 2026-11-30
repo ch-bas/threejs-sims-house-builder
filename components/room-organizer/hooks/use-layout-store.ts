@@ -79,7 +79,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setFacadePattern: (pattern) => dispatch({ type: 'setFacadePattern', pattern }),
     setFacadeColor: (wall, color) => dispatch({ type: 'setFacadeColor', wall, color }),
     clearFacade: () => dispatch({ type: 'clearFacade' }),
-    setFloorPlan: (image) => dispatch({ type: 'setFloorPlan', image }),
+    setFloorPlan: (image, floorId) => dispatch({ type: 'setFloorPlan', image, ...(floorId !== undefined ? { floorId } : {}) }),
     setFloorPlanOpacity: (opacity) => dispatch({ type: 'setFloorPlanOpacity', opacity }),
     setFloorPlanFitMode: (mode: FloorPlanFitMode) => dispatch({ type: 'setFloorPlanFitMode', mode }),
     setFloorPlanMode: (mode: FloorPlanMode) => dispatch({ type: 'setFloorPlanMode', mode }),

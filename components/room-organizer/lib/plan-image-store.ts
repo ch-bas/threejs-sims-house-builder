@@ -14,8 +14,10 @@
  *   stored and every save stays inline: today's behaviour.
  * - A ref is only ever turned back into the image whose hash it is; a record
  *   that doesn't hash to its key is treated as missing.
- * - Nothing is ever deleted here: houses in the library, recovered copies,
- *   other tabs and older builds may still name an image.
+ * - Each storey has its own image; a house names up to one per storey.
+ * - Nothing is ever deleted here: houses in the library, restore points,
+ *   kept versions, recovered copies, other tabs and older builds may still
+ *   name an image, and an older tab's undo can name one again.
  *
  * No React and no Three.js. Loaded with `import()` through
  * `lib/plan-image-ref.ts`, which holds what a save needs at once.
@@ -27,13 +29,16 @@ import {
   forgetPlanImagesForTests,
   isPlanImageRef,
   knownPlanImage,
+  mapPlanHolders,
   notePlanImageProblem,
+  planHolders,
   planImagePending,
   rememberPlanImage,
   setPlanStoragePersisted,
   storedPlanImageRef,
   within,
   type PlanImageFields,
+  type PlanImageHouse,
   type PlanImageProblem,
 } from './plan-image-ref';
 
@@ -281,12 +286,21 @@ export async function loadPlanImage(ref: string): Promise<string | null> {
 }
 
 /**
- * The house with its image in hand: a ref is swapped for the image it
- * names. Unchanged (the same object) when there's nothing to fetch, or when
- * the image can't be had within `waitMs`: it then keeps the ref, so a save
- * still names the image.
+ * The house with every storey's image in hand: each ref is swapped for the
+ * image it names. Unchanged (the same object) when there's nothing to
+ * fetch; a storey whose image can't be had within `waitMs` keeps its ref, so
+ * a save still names the image.
  */
-export async function resolvePlanImage<T extends PlanImageFields>(layout: T, waitMs: number = PLAN_IMAGE_WAIT_MS): Promise<T> {
+export async function resolvePlanImage<T extends PlanImageHouse>(layout: T, waitMs: number = PLAN_IMAGE_WAIT_MS): Promise<T> {
+  const pending = planHolders(layout).filter(planImagePending);
+  if (pending.length === 0) return layout;
+  const resolved = new Map<object, object>();
+  await Promise.all(pending.map(async (fields) => resolved.set(fields, await resolveFields(fields, waitMs))));
+  // Each storey's fields swapped for their resolved copy, of the same shape.
+  return mapPlanHolders(layout, <F extends object>(fields: F): F => (resolved.get(fields) as F | undefined) ?? fields);
+}
+
+async function resolveFields<T extends PlanImageFields>(layout: T, waitMs: number): Promise<T> {
   const ref = layout.floorPlanImageRef;
   if (!planImagePending(layout) || !ref) return layout;
   const image = await within(loadPlanImage(ref), waitMs, () => {
@@ -318,7 +332,7 @@ export async function inlinePlanImageRefs(value: unknown, waitMs: number = PLAN_
   }
   const current = next ?? record;
   if (typeof current.floorPlanImage !== 'string' && isPlanImageRef(current.floorPlanImageRef)) {
-    const resolved = await resolvePlanImage(current as PlanImageFields, waitMs);
+    const resolved = await resolveFields(current as PlanImageFields, waitMs);
     if (resolved !== current) return resolved;
   }
   return current;
@@ -367,3 +381,4 @@ export function createMemoryPlanImageBackend(records: Map<string, string> = new 
     },
   };
 }
+

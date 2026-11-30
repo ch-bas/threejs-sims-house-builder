@@ -2,7 +2,7 @@ import { notify } from './editor-notices';
 import { formatNumber, localiseDecimal } from './format';
 import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
-import { planImagePending, resolvePlanImage } from './plan-image-ref';
+import { anyPlanImagePending, resolvePlanImage } from './plan-image-ref';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
 import { zoneContains } from './zones';
 import type { FurnitureItem, RoomLayout, RoomZone } from './types';
@@ -11,13 +11,13 @@ export function downloadLayoutAsJson(layout: RoomLayout): void {
   const write = (house: RoomLayout): void =>
     downloadTextFile(exportFileName(house.name, 'json'), 'application/json', JSON.stringify(house, null, 2));
   // The file stands alone: an image still only named by ref is fetched (#936).
-  if (!planImagePending(layout)) {
+  if (!anyPlanImagePending(layout)) {
     write(layout);
     return;
   }
   void resolvePlanImage(layout).then((house) => {
     write(house);
-    if (planImagePending(house)) {
+    if (anyPlanImagePending(house)) {
       notify(t('storage.exportWithoutPlanImage'), 'error');
     }
   });

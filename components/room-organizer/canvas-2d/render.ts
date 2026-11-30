@@ -4,10 +4,11 @@ import {
   DEFAULT_VISION_FOV_DEG,
   DEFAULT_VISION_RANGE_M,
   GRID_SIZE_METERS,
+  MAX_FLOORS,
 } from '../lib/constants';
 import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { floorPlanFitOf, floorPlanPlacement, planIsDrawing } from '../lib/floor-plan-fit';
+import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { t } from '../lib/i18n';
@@ -18,6 +19,7 @@ import { floorBelowUnderlay, type PlanSegment } from '../lib/plan-export/plan-ge
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, offPlanMarkers, PLAN_PADDING_PX, planLegendSpot, regionFitScale, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
 import { roomScoreLine, type RoomScore } from '../lib/room-score';
+import { storeyPlan, storeyPlanOf } from '../lib/storey-plans';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
@@ -221,8 +223,58 @@ export function canvasToWorld(
 // data-URL is async: the first render kicks off the load and re-renders once
 // the pixels are ready (so the image never paints over grid/furniture drawn
 // after it). Subsequent renders reuse the cached, already-decoded Image and
-// draw it synchronously in the correct layer order.
-let floorPlanImageCache: { url: string; image: HTMLImageElement } | null = null;
+// draw it synchronously in the correct layer order. One entry per storey's
+// image (#936), the least recently drawn dropped past a house's worth.
+const floorPlanImageCache = new Map<string, HTMLImageElement>();
+
+/** Decoded plans kept at most: a house's worth, or two on a phone (each is a full-size bitmap). */
+function floorPlanImagesKept(): number {
+  try {
+    if (typeof matchMedia === 'function' && matchMedia('(max-width:768px), (max-height:500px)').matches) return 2;
+  } catch {
+    /* no media queries: a house's worth */
+  }
+  return MAX_FLOORS + 1;
+}
+
+/** Drop every decoded plan but the images in `urls` (the house's own, #936); the editor calls it as they change. */
+export function keepFloorPlanDecodes(urls: ReadonlySet<string>): void {
+  for (const url of [...floorPlanImageCache.keys()]) if (!urls.has(url)) floorPlanImageCache.delete(url);
+}
+
+/** Tests: the decoded plans held. */
+export function floorPlanDecodesForTests(): string[] {
+  return [...floorPlanImageCache.keys()];
+}
+
+/** Drop every decoded plan (the editor unmounting). */
+export function clearFloorPlanDecodes(): void {
+  floorPlanImageCache.clear();
+}
+
+/** The decoded image for `url`, its decode started (and a repaint asked for once done) when it isn't cached. */
+function cachedFloorPlanImage(url: string): HTMLImageElement {
+  const cached = floorPlanImageCache.get(url);
+  if (cached) {
+    // Most recently used last.
+    floorPlanImageCache.delete(url);
+    floorPlanImageCache.set(url, cached);
+    return cached;
+  }
+  const img = new Image();
+  floorPlanImageCache.set(url, img);
+  const kept = floorPlanImagesKept();
+  for (const old of floorPlanImageCache.keys()) {
+    if (floorPlanImageCache.size <= kept) break;
+    floorPlanImageCache.delete(old);
+  }
+  img.onload = () => {
+    // Ignore stale loads: the entry may have been dropped before this resolved.
+    if (floorPlanImageCache.get(url) === img) requestRepaint();
+  };
+  img.src = url;
+  return img;
+}
 
 /**
  * Callbacks the consumers install so the async floor-plan decode can trigger
@@ -270,7 +322,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawFloor(ctx, layout, floor, offsetX, offsetY, scale, options.floorPlanUnclipped === true);
   drawZoneFloors(ctx, layout, floor, offsetX, offsetY, scale);
   // #920: a traced plan kept as an underlay lies over the room floors, under the grid and walls.
-  if (layout.floorPlanMode === 'underlay') drawFloorPlanImage(ctx, layout, floor, offsetX, offsetY, scale, options.floorPlanUnclipped === true);
+  if (storeyPlanOf(layout, floor).floorPlanMode === 'underlay') drawFloorPlanImage(ctx, layout, floor, offsetX, offsetY, scale, options.floorPlanUnclipped === true);
   if (options.showFloorBelow) drawFloorBelow(ctx, layout, planFloorIndex(layout.floors, floor), offsetX, offsetY, scale);
   drawGrid(ctx, layout, offsetX, offsetY, scale);
   // The stairwell the floor below cuts through this slab (#290), under everything placed over it.
@@ -508,7 +560,7 @@ function traceZoneRings(ctx: CanvasRenderingContext2D, layout: RoomLayout, zone:
  */
 function drawZoneFloors(ctx: CanvasRenderingContext2D, layout: RoomLayout, floor: FloorLayout, offsetX: number, offsetY: number, scale: number): void {
   if (!floor.zones?.some(hasFloorFinish)) return;
-  if (planIsDrawing(layout) && layout.floors[0]?.id === floor.id) return;
+  if (storeyIsTraced(layout, planFloorIndex(layout.floors, floor))) return;
   for (const patch of zoneFloorPatches(floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)))) {
     ctx.fillStyle = patch.color;
     for (const region of patch.regions) {
@@ -716,10 +768,10 @@ function drawFloor(
   ctx.fillStyle = floor.floorColor;
   ctx.fillRect(offsetX, offsetY, layout.width * scale, layout.height * scale);
   // The drawing is the floor; an underlay (#920) is painted over the room floors instead.
-  if (planIsDrawing(layout)) drawFloorPlanImage(ctx, layout, floor, offsetX, offsetY, scale, unclipped);
+  if (planIsDrawing(storeyPlanOf(layout, floor))) drawFloorPlanImage(ctx, layout, floor, offsetX, offsetY, scale, unclipped);
 }
 
-/** The ground floor's tracing image at its opacity, clipped to the building (dimmed past it while calibrating). */
+/** A storey's own tracing image at its opacity (#936), clipped to the building (dimmed past it while calibrating). */
 function drawFloorPlanImage(
   ctx: CanvasRenderingContext2D,
   layout: RoomLayout,
@@ -729,56 +781,42 @@ function drawFloorPlanImage(
   scale: number,
   unclipped: boolean
 ): void {
-  // The tracing image belongs to the ground floor only, like in 3D
-  // (use-scene-effects keys it on floor index 0) — painting it under every
-  // storey put the ground-floor scan in upstairs blueprints (#218). Derived
-  // here from data both callers already pass, so no caller can forget it.
-  const isGroundFloor = layout.floors[0] === floor || layout.floors[0]?.id === floor.id;
-  const url = isGroundFloor ? layout.floorPlanImage : undefined;
-  if (url) {
-    // naturalWidth guard: a broken image also reports `complete`, and
-    // drawImage on it throws InvalidStateError — which would abort the whole
-    // paint (grid and furniture never drawn) on every repaint (#118).
-    if (floorPlanImageCache?.url === url && floorPlanImageCache.image.complete) {
-      const img = floorPlanImageCache.image;
-      if (img.naturalWidth > 0) {
-        // The rectangle the 3D floor paints too (#726); a calibrated image
-        // may reach past the walls, and is clipped to the building like the floor.
-        const { source, dest } = floorPlanPlacement(img.naturalWidth, img.naturalHeight, floorPlanFitOf(layout));
-        const roomW = layout.width * scale;
-        const roomH = layout.height * scale;
-        const opacity = layout.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY;
-        const paint = (alpha: number, outside: boolean): void => {
-          ctx.save();
-          ctx.beginPath();
-          // Outside: the whole canvas less the building, by the even-odd rule.
-          if (outside) ctx.rect(-1e5, -1e5, 2e5, 2e5);
-          ctx.rect(offsetX, offsetY, roomW, roomH);
-          ctx.clip('evenodd');
-          ctx.globalAlpha = alpha;
-          ctx.drawImage(img, source.x, source.y, source.w, source.h, offsetX + dest.x * roomW, offsetY + dest.y * roomH, dest.w * roomW, dest.h * roomH);
-          ctx.restore();
-        };
-        paint(opacity, false);
-        // While calibrating, the rest of the image shows dimmed around the building.
-        if (unclipped) paint(Math.max(0.15, opacity * 0.45), true);
-      }
-      return;
-    }
-
-    // Not cached (or a different plan): decode once, then trigger a full
-    // repaint so grid/furniture end up on top of the image instead of the
-    // async onload painting over them.
-    if (floorPlanImageCache?.url !== url) {
-      const img = new Image();
-      floorPlanImageCache = { url, image: img };
-      img.onload = () => {
-        // Ignore stale loads if the plan changed again before this resolved.
-        if (floorPlanImageCache?.image === img) requestRepaint?.();
-      };
-      img.src = url;
-    }
-  }
+  // Each storey paints its own image only, like in 3D: painting the ground
+  // floor's under every storey put the ground-floor scan in upstairs
+  // blueprints (#218). Derived here from data both callers already pass, so
+  // no caller can forget it.
+  const index = planFloorIndex(layout.floors, floor);
+  const plan = storeyPlan(layout, index);
+  const url = plan.floorPlanImage;
+  if (!url) return;
+  // Not cached (or a different plan): decode once, then a full repaint puts
+  // grid and furniture on top of the image instead of the async onload
+  // painting over them.
+  const img = cachedFloorPlanImage(url);
+  // naturalWidth guard: a broken image also reports `complete`, and
+  // drawImage on it throws InvalidStateError — which would abort the whole
+  // paint (grid and furniture never drawn) on every repaint (#118).
+  if (!img.complete || img.naturalWidth <= 0) return;
+  // The rectangle the 3D floor paints too (#726); a calibrated image
+  // may reach past the walls, and is clipped to the building like the floor.
+  const { source, dest } = floorPlanPlacement(img.naturalWidth, img.naturalHeight, storeyPlanFit(layout, index));
+  const roomW = layout.width * scale;
+  const roomH = layout.height * scale;
+  const opacity = plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY;
+  const paint = (alpha: number, outside: boolean): void => {
+    ctx.save();
+    ctx.beginPath();
+    // Outside: the whole canvas less the building, by the even-odd rule.
+    if (outside) ctx.rect(-1e5, -1e5, 2e5, 2e5);
+    ctx.rect(offsetX, offsetY, roomW, roomH);
+    ctx.clip('evenodd');
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, source.x, source.y, source.w, source.h, offsetX + dest.x * roomW, offsetY + dest.y * roomH, dest.w * roomW, dest.h * roomH);
+    ctx.restore();
+  };
+  paint(opacity, false);
+  // While calibrating, the rest of the image shows dimmed around the building.
+  if (unclipped) paint(Math.max(0.15, opacity * 0.45), true);
 }
 
 /** How strongly the storey below shows through (#624): a guide, not part of this floor. */
@@ -1389,18 +1427,7 @@ function heatColor(ratio: number): string {
  * then skips it exactly as it does for a live repaint.
  */
 export function ensureFloorPlanImageDecoded(url: string): Promise<void> {
-  let entry = floorPlanImageCache;
-  if (entry?.url !== url) {
-    const img = new Image();
-    entry = { url, image: img };
-    floorPlanImageCache = entry;
-    img.onload = () => {
-      // Same stale-load guard as drawFloor: the plan may change mid-decode.
-      if (floorPlanImageCache?.image === img) requestRepaint();
-    };
-    img.src = url;
-  }
-  const { image } = entry;
+  const image = cachedFloorPlanImage(url);
   if (image.complete) return Promise.resolve();
   return new Promise((resolve) => {
     const done = (): void => resolve();

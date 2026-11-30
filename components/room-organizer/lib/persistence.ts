@@ -1,7 +1,15 @@
 import { notify } from './editor-notices';
 import { t } from './i18n';
 import { sentences as joinSentences } from './message-lists';
-import { comparablePlanImage, compactPlanImage, planStoragePersisted, storedPlanImageRef } from './plan-image-ref';
+import {
+  comparablePlanImage,
+  compactPlanImage,
+  mapPlanHolders,
+  planStoragePersisted,
+  storedPlanImageRef,
+  type PlanFieldsMapper,
+  type PlanImageHouse,
+} from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { askToSaveHere, BUILD_VERSION, newerSaver, savingHereChosen, stampSavedBy } from './saved-by';
 import { localStorageOrNull, STORAGE_KEY } from './saved-house';
@@ -331,16 +339,17 @@ export function saveLayout(layout: RoomLayout, storage?: VersionHistoryStore, ve
     // A plan image already in the image store is saved as its ref (#936),
     // once storage is persistent; otherwise it stays inline unless only the
     // ref fits, before any kept version gives way: a ref beats no save.
+    // Every storey's image (#936).
     const written = compactPlanImage(layout);
-    const byRef = compactPlanImage(layout, true);
     let json = JSON.stringify(written);
+    const byRefJson = JSON.stringify(compactPlanImage(layout, true));
     let evicted: string[];
-    if (written.floorPlanImage !== undefined && byRef.floorPlanImage === undefined) {
+    if (byRefJson.length < json.length) {
       try {
         evicted = setItemEvictingSnapshots(target, STORAGE_KEY, json);
       } catch (error) {
         if (classifyStorageError(error) !== 'quota') throw error;
-        json = JSON.stringify(byRef);
+        json = byRefJson;
         evicted = setItemEvictingSnapshots(target, STORAGE_KEY, json, { evictKept: true });
       }
     } else {
@@ -364,6 +373,16 @@ export function saveLayout(layout: RoomLayout, storage?: VersionHistoryStore, ve
 }
 
 // --- #936 plan image store ---
+/** One storey's stored fields with a confirmed inline image swapped for its ref; the same object otherwise. */
+const swapConfirmedImage: PlanFieldsMapper = (fields) => {
+  const image: unknown = fields.floorPlanImage;
+  const ref = typeof image === 'string' ? storedPlanImageRef(image) : null;
+  if (!ref) return fields;
+  const next = { ...fields, floorPlanImageRef: ref };
+  delete next.floorPlanImage;
+  return next;
+};
+
 /**
  * Swap the saved house's inline floor-plan image for its ref, once the image
  * is confirmed in the image store (#936): the migration of a save made
@@ -382,11 +401,9 @@ export function compactStoredHouse(storage?: VersionHistoryStore, version: strin
     if (!raw || !raw.includes('"floorPlanImage"')) return null;
     const stored: unknown = JSON.parse(raw);
     if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return null;
-    const image = (stored as Record<string, unknown>).floorPlanImage;
-    const ref = typeof image === 'string' ? storedPlanImageRef(image) : null;
-    if (!ref) return null;
-    const compact: Record<string, unknown> = { ...(stored as Record<string, unknown>), floorPlanImageRef: ref };
-    delete compact.floorPlanImage;
+    // The house's own image and each storey's (#936), each only once confirmed.
+    const compact = mapPlanHolders(stored as PlanImageHouse, swapConfirmedImage);
+    if (compact === stored) return null;
     const json = JSON.stringify(compact);
     // Smaller than what it replaces, so it needs no room.
     target.setItem(STORAGE_KEY, json);

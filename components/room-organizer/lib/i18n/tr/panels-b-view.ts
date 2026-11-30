@@ -53,6 +53,7 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'Panelleri kapat',
   sidePanels: 'Yan paneller',
   uploadFailed: 'Görsel yüklenemedi.',
+  uploadHouseChanged: 'Kat planı eklenmedi: görsel okunurken ev ya da kat değişti.',
   setAllGarden: '“{set}” tamamen bahçe eşyalarından oluşuyor ve bahçe eşyaları zemin kata konur.',
   setNoFreeSpot: '“{set}” için boş yer yok — önce biraz yer açın.',
   dismiss: 'Kapat',

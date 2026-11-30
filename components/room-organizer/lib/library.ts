@@ -1,10 +1,11 @@
 import { t } from './i18n';
-import { compactPlanImage } from './plan-image-ref';
+import { compactPlanImage, heldPlanImages } from './plan-image-ref';
 import { safeGetItem, safeRemoveItem } from './safe-storage';
 import { BUILD_VERSION } from './saved-by';
 import { localStorageOrNull } from './saved-house';
 import { MAX_NAME_LENGTH, capText, parseStoredLayout } from './schema';
 import { classifyStorageError, type StorageErrorKind } from './storage-errors';
+import { withoutPlanImages } from './storey-plans';
 import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_META_KEY,
@@ -336,7 +337,7 @@ export function librarySaveFailureMessage(reason: LibrarySaveFailure, layout?: R
     t('storage.libraryRemedy', {
       kept: listKeptVersions().length > 0 ? 1 : 0,
       layouts: readIndex().entries.length > 0 ? 1 : 0,
-      image: layout?.floorPlanImage ? 1 : 0,
+      image: layout && heldPlanImages(layout).length > 0 ? 1 : 0,
     });
   switch (reason) {
     case 'autosave-room':
@@ -381,10 +382,8 @@ const INDEX_SLACK_CHARS = 64;
  * minimum. The image is rewritten at the same size, so it needs no room.
  */
 function autosaveHeadroom(layout: RoomLayout): number {
-  const withoutImage: Partial<RoomLayout> = { ...layout };
-  delete withoutImage.floorPlanImage;
-  delete withoutImage.floorPlanImageRef;
-  return Math.max(AUTOSAVE_HEADROOM_MIN_CHARS, JSON.stringify(withoutImage).length);
+  // Every storey's (#936).
+  return Math.max(AUTOSAVE_HEADROOM_MIN_CHARS, JSON.stringify(withoutPlanImages(layout)).length);
 }
 
 /** Characters the restore points hold: room any save may take back from them (#295). */
