@@ -1,0 +1,428 @@
+/**
+ * The house critic (#1024): what a household would notice about a plan
+ * before living a day in it, good and bad. Long walks between things that
+ * belong together (a bed and the toilet, the stove and the table), a seat
+ * facing the TV, the worktop's length, daylight, the privacy of bedrooms and
+ * bathrooms, doors that swing into each other or into furniture, dead-end
+ * corridors, cramped rooms, the table's seats, and what nobody can reach.
+ *
+ * Pure: it reads the house world (lib/career/house-world.ts) and the
+ * household's size, never the clock or randomness. Each finding names its
+ * kind (a key of the `careerMoveIn` namespace, `lib/career/move-in-text.ts`
+ * words it), a signed weight for the rating, plain params and the items it
+ * is about, so a walker who uses one of them can voice it (lib/career/move-in.ts).
+ */
+
+import { blockedDoorIds, doorSwingBlockedBy } from '../door-clearance';
+import { footprintArea } from '../geometry';
+import { isBedType } from '../npc-seats';
+import { doorSwings, type DoorSwing, type PlacedItem } from '../plan-export/plan-geometry';
+import { MAX_ROOM_COVERAGE, type RoomType } from '../room-score';
+import { spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
+import type { NeedSpot } from '../npc-needs';
+import type { FurnitureItem } from '../types';
+import type { HouseFinding } from './types';
+
+/** Every kind of finding the critic makes. */
+export const CRITIC_KINDS = [
+  'longWalkToToilet',
+  'toiletNearBeds',
+  'kitchenFarFromTable',
+  'kitchenNearTable',
+  'seatFacesTv',
+  'tvNoSeat',
+  'worktopShort',
+  'worktopGenerous',
+  'darkRoom',
+  'brightRoom',
+  'bedroomOffLiving',
+  'privateBedrooms',
+  'bathroomOffLiving',
+  'doorsClash',
+  'doorBlocked',
+  'deadEndCorridor',
+  'crampedRoom',
+  'unreachableSpot',
+  'storeyCutOff',
+  'noToiletOnFloor',
+  'noTable',
+  'tableTooSmall',
+  'tableSeatsEveryone',
+] as const;
+
+export type CriticKind = (typeof CRITIC_KINDS)[number];
+
+/** Beyond this walk (m) from a bed to the nearest toilet, the night is long. */
+export const TOILET_FAR = 12;
+/** Every bed within this of a toilet (m) is a strength. */
+export const TOILET_NEAR = 7;
+/** Beyond this walk (m) from the stove to the table, dinner goes cold. */
+export const TABLE_FAR = 8;
+export const TABLE_NEAR = 4.5;
+/** Worktop (m) under which a kitchen is tiny, and at which it is generous. */
+export const WORKTOP_SHORT = 1.2;
+export const WORKTOP_GENEROUS = 2.4;
+/** Without walls round the kitchen, worktop within this of the stove counts (m). */
+const WORKTOP_REACH = 3.5;
+/** A corridor: no wider than this (m), at least this long, and this much longer than wide. */
+const CORRIDOR_WIDTH = 1.6;
+const CORRIDOR_LENGTH = 3;
+const CORRIDOR_ASPECT = 2.2;
+
+const WORKTOP_TYPES: ReadonlySet<string> = new Set(['counter', 'kitchen-sink', 'corner-counter', 'kitchen-island', 'dishwasher']);
+const COOKER_TYPES: ReadonlySet<string> = new Set(['stove', 'oven-tower']);
+const FOOD_TYPES: ReadonlySet<string> = new Set(['stove', 'oven-tower', 'fridge', 'american-fridge']);
+const LIVING_TYPES: ReadonlySet<RoomType> = new Set(['living', 'kitchen', 'dining']);
+const LIT_TYPES: ReadonlySet<RoomType> = new Set(['living', 'kitchen', 'dining', 'bedroom', 'study']);
+const BRIGHT_TYPES: ReadonlySet<RoomType> = new Set(['living', 'kitchen', 'dining']);
+
+function finding(kind: CriticKind, tone: 'good' | 'bad', weight: number, params: Record<string, string | number> = {}, itemIds?: readonly string[]): HouseFinding {
+  return { kind, tone, weight, params, ...(itemIds && itemIds.length > 0 ? { itemIds } : {}) };
+}
+
+interface FloorSpot {
+  readonly floor: number;
+  readonly spot: NeedSpot;
+}
+
+function allSpots(world: HouseWorld): FloorSpot[] {
+  return world.storeys.flatMap((storey) => storey.spots.map((spot) => ({ floor: storey.index, spot })));
+}
+
+/** The nearest of `targets` from a place, by the walk; Infinity when none is reachable. */
+function nearest(world: HouseWorld, from: Place, targets: readonly FloorSpot[]): { metres: number; to: FloorSpot | null } {
+  let metres = Number.POSITIVE_INFINITY;
+  let to: FloorSpot | null = null;
+  for (const target of targets) {
+    const place = spotPlace(target.floor, target.spot);
+    if (!world.reaches(from, place)) continue;
+    const d = world.distance(from, place);
+    if (d < metres) {
+      metres = d;
+      to = target;
+    }
+  }
+  return { metres, to };
+}
+
+/** One spot per item: the first, so a sofa's three places count once. */
+function perItem(spots: readonly FloorSpot[]): FloorSpot[] {
+  const seen = new Set<string>();
+  return spots.filter(({ spot }) => (seen.has(spot.itemId) ? false : (seen.add(spot.itemId), true)));
+}
+
+/** Bed to toilet (#1024): the worst bed's walk, or a strength when every bed is near one. */
+function toiletWalks(world: HouseWorld, spots: readonly FloorSpot[]): HouseFinding[] {
+  const toilets = spots.filter(({ spot }) => spot.itemType === 'toilet');
+  const beds = perItem(spots.filter(({ spot }) => spot.need === 'energy' && isBedType(spot.itemType)));
+  if (toilets.length === 0 || beds.length === 0) return [];
+  let worst = -1;
+  let worstBed: FloorSpot | null = null;
+  let worstToilet: FloorSpot | null = null;
+  for (const bed of beds) {
+    const { metres, to } = nearest(world, spotPlace(bed.floor, bed.spot), toilets);
+    if (!Number.isFinite(metres)) continue;
+    if (metres > worst) {
+      worst = metres;
+      worstBed = bed;
+      worstToilet = to;
+    }
+  }
+  if (!worstBed || !worstToilet) return [];
+  const ids = [worstBed.spot.itemId, worstToilet.spot.itemId];
+  if (worst > TOILET_FAR) return [finding('longWalkToToilet', 'bad', -5, { metres: Math.round(worst) }, ids)];
+  if (worst <= TOILET_NEAR) return [finding('toiletNearBeds', 'good', 2, { metres: Math.round(worst) }, ids)];
+  return [];
+}
+
+/** Stove to table: dinner carried far, or close at hand. */
+function tableWalks(world: HouseWorld, spots: readonly FloorSpot[]): HouseFinding[] {
+  const cookers = perItem(spots.filter(({ spot }) => FOOD_TYPES.has(spot.itemType) && !spot.meal));
+  const seats = spots.filter(({ spot }) => spot.meal);
+  if (cookers.length === 0 || seats.length === 0) return [];
+  // The cooker that is nearest a table: a second fridge in the garage doesn't spoil the kitchen.
+  let best = Number.POSITIVE_INFINITY;
+  let ids: string[] = [];
+  for (const cooker of cookers) {
+    const { metres, to } = nearest(world, spotPlace(cooker.floor, cooker.spot), seats);
+    if (to && metres < best) {
+      best = metres;
+      ids = [cooker.spot.itemId, to.spot.itemId];
+    }
+  }
+  if (!Number.isFinite(best)) return [];
+  if (best > TABLE_FAR) return [finding('kitchenFarFromTable', 'bad', -4, { metres: Math.round(best) }, ids)];
+  if (best <= TABLE_NEAR) return [finding('kitchenNearTable', 'good', 2, { metres: Math.round(best) }, ids)];
+  return [];
+}
+
+/** A seat facing every TV, or a TV nobody watches from a seat. */
+function tvSeats(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    for (const tv of storey.floor.items) {
+      if (tv.type !== 'tv' || !tv.position) continue;
+      // The screen must face the seat too: a TV turned to the wall is watched by nobody.
+      const facing = (spot: NeedSpot) => {
+        const r = tv.rotation ?? 0;
+        return (spot.x - tv.position!.x) * Math.sin(r) + (spot.z - tv.position!.z) * Math.cos(r) > 0;
+      };
+      const watched = storey.spots.filter((spot) => spot.seatKey !== null && spot.key.startsWith(`${tv.id}>`) && facing(spot));
+      if (watched.length > 0) {
+        const seatIds = [...new Set(watched.map((spot) => spot.seatKey!.split(':')[0]!))];
+        out.push(finding('seatFacesTv', 'good', 3, { seats: watched.length }, [tv.id, ...seatIds]));
+      } else {
+        out.push(finding('tvNoSeat', 'bad', -3, {}, [tv.id]));
+      }
+    }
+  }
+  return out;
+}
+
+/** The kitchen's worktop: in the stove's room, or near it in an open plan. */
+function worktops(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    for (const cooker of storey.floor.items) {
+      if (!COOKER_TYPES.has(cooker.type) || !cooker.position) continue;
+      const room = world.roomAt({ floor: storey.index, ...cooker.position });
+      const walled = room !== null && storey.rooms.length > 1;
+      const tops = storey.floor.items.filter(
+        (item) =>
+          item.position &&
+          WORKTOP_TYPES.has(item.type) &&
+          (walled ? room.items.includes(item) : Math.hypot(item.position.x - cooker.position!.x, item.position.z - cooker.position!.z) <= WORKTOP_REACH)
+      );
+      const length = tops.reduce((sum, item) => sum + item.width, 0);
+      const ids = [cooker.id, ...tops.map((item) => item.id)];
+      if (length < WORKTOP_SHORT) out.push(finding('worktopShort', 'bad', -4, { metres: Math.round(length * 10) / 10 }, ids));
+      else if (length >= WORKTOP_GENEROUS) out.push(finding('worktopGenerous', 'good', 3, { metres: Math.round(length * 10) / 10 }, ids));
+      // One kitchen is judged once.
+      return out;
+    }
+  }
+  return out;
+}
+
+/** Daylight: a lived-in room without a window, or a bright one with two or more. */
+function daylight(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    for (const room of storey.rooms) {
+      if (room.type === null || !LIT_TYPES.has(room.type)) continue;
+      const ids = room.items.map((item) => item.id);
+      if (room.windows === 0) out.push(finding('darkRoom', 'bad', -3, { room: room.type }, ids));
+      else if (room.windows >= 2 && BRIGHT_TYPES.has(room.type)) out.push(finding('brightRoom', 'good', 2, { room: room.type }, ids));
+    }
+  }
+  return out;
+}
+
+/** Privacy: bedrooms and bathrooms that open straight onto the living space. */
+function privacy(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  let bedrooms = 0;
+  let exposed = 0;
+  for (const storey of world.storeys) {
+    bedrooms += storey.rooms.filter((room) => room.type === 'bedroom' && room.doors.length > 0 && storey.rooms.length > 1).length;
+    for (const door of storey.doors) {
+      const [a, b] = door.sides;
+      if (!a || !b) continue;
+      const pair = (x: HouseRoom, y: HouseRoom, type: RoomType): HouseRoom | null => (x.type === type && y.type !== null && LIVING_TYPES.has(y.type) ? y : null);
+      const bedroomOnto = pair(a, b, 'bedroom') ?? pair(b, a, 'bedroom');
+      if (bedroomOnto) {
+        exposed++;
+        out.push(finding('bedroomOffLiving', 'bad', -4, { room: bedroomOnto.type! }, [door.item.id]));
+      }
+      const bathroomOnto = pair(a, b, 'bathroom') ?? pair(b, a, 'bathroom');
+      if (bathroomOnto) out.push(finding('bathroomOffLiving', 'bad', -4, { room: bathroomOnto.type! }, [door.item.id]));
+    }
+  }
+  if (bedrooms > 0 && exposed === 0) out.push(finding('privateBedrooms', 'good', 2, { count: bedrooms }));
+  return out;
+}
+
+/** Whether a point is inside a door's swing (its quarter disc). */
+function inSwing(swing: DoorSwing, x: number, z: number): boolean {
+  const { hinge, strike, leafTip } = swing;
+  const radius = Math.hypot(strike.x - hinge.x, strike.z - hinge.z);
+  const dx = x - hinge.x;
+  const dz = z - hinge.z;
+  if (radius === 0 || dx * dx + dz * dz > radius * radius) return false;
+  return dx * (strike.x - hinge.x) + dz * (strike.z - hinge.z) >= 0 && dx * (leafTip.x - hinge.x) + dz * (leafTip.z - hinge.z) >= 0;
+}
+
+/** Whether two swings share floor: sampled over the first one's quarter disc. */
+function swingsMeet(a: DoorSwing, b: DoorSwing): boolean {
+  const radius = Math.hypot(a.strike.x - a.hinge.x, a.strike.z - a.hinge.z);
+  if (radius === 0) return false;
+  const ux = { x: (a.strike.x - a.hinge.x) / radius, z: (a.strike.z - a.hinge.z) / radius };
+  const vx = { x: (a.leafTip.x - a.hinge.x) / radius, z: (a.leafTip.z - a.hinge.z) / radius };
+  const STEPS = 8;
+  for (let i = 1; i <= STEPS; i++) {
+    for (let j = 0; j <= STEPS; j++) {
+      const r = (radius * i) / STEPS;
+      const angle = (Math.PI / 2) * (j / STEPS);
+      const x = a.hinge.x + (ux.x * Math.cos(angle) + vx.x * Math.sin(angle)) * r * 0.98;
+      const z = a.hinge.z + (ux.z * Math.cos(angle) + vx.z * Math.sin(angle)) * r * 0.98;
+      if (inSwing(b, x, z)) return true;
+    }
+  }
+  return false;
+}
+
+/** Doors whose leaves meet, and doors that can't open for the furniture. */
+function doors(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    const placed = storey.floor.items.filter((item): item is PlacedItem => item.type === 'door' && item.position !== undefined);
+    const swings = placed.map((door) => doorSwings(door));
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        if (swings[i]!.some((a) => swings[j]!.some((b) => swingsMeet(a, b) || swingsMeet(b, a)))) {
+          out.push(finding('doorsClash', 'bad', -3, {}, [placed[i]!.id, placed[j]!.id]));
+        }
+      }
+    }
+    for (const id of blockedDoorIds(storey.floor.items, world.layout)) {
+      const door = storey.floor.items.find((item) => item.id === id)!;
+      const blockers = doorSwingBlockedBy(door, storey.floor.items, world.layout);
+      out.push(finding('doorBlocked', 'bad', -3, {}, [id, ...blockers.map((item) => item.id)]));
+    }
+  }
+  return out;
+}
+
+/** A long narrow room with one way in and nothing in it: a corridor going nowhere. */
+function deadEnds(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  const stairEnds = world.stairs.flatMap((flight) => [flight.lower, flight.upper]);
+  for (const storey of world.storeys) {
+    if (storey.rooms.length < 2) continue;
+    for (const room of storey.rooms) {
+      if (room.type !== null || room.short > CORRIDOR_WIDTH || room.long < CORRIDOR_LENGTH || room.long < room.short * CORRIDOR_ASPECT) continue;
+      if (room.doors.length > 1) continue;
+      if (stairEnds.some((end) => end.floor === storey.index && world.roomAt(end) === room)) continue;
+      if (storey.floor.items.some((item) => item.type === 'stairs' && item.position && world.roomAt({ floor: storey.index, ...item.position }) === room)) continue;
+      out.push(finding('deadEndCorridor', 'bad', -2, { metres: Math.round(room.long * 10) / 10 }, room.doors));
+    }
+  }
+  return out;
+}
+
+/** A typed room whose furniture covers too much of its floor. */
+function cramped(world: HouseWorld): HouseFinding[] {
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    for (const room of storey.rooms) {
+      if (room.type === null || room.area <= 0) continue;
+      const covered = footprintArea(room.items.filter((item) => item.type !== 'rug'));
+      if (covered >= room.area * MAX_ROOM_COVERAGE) out.push(finding('crampedRoom', 'bad', -3, { room: room.type }, room.items.map((item) => item.id)));
+    }
+  }
+  return out;
+}
+
+/**
+ * Where the household lives from: the ground storey's largest indoor
+ * region, at its first free cell. Null for a house with no floor to stand on.
+ */
+export function homePlace(world: HouseWorld): Place | null {
+  for (const storey of world.storeys) {
+    const nav = storey.nav;
+    if (!nav || nav.indoorFreeCount === 0) continue;
+    const sizes = new Map<number, number>();
+    for (let i = 0; i < nav.indoorFreeCount; i++) {
+      const region = nav.region[nav.free[i]!]!;
+      sizes.set(region, (sizes.get(region) ?? 0) + 1);
+    }
+    let region = -1;
+    let size = 0;
+    for (const [r, n] of sizes) if (n > size) [region, size] = [r, n];
+    for (let i = 0; i < nav.indoorFreeCount; i++) {
+      const cell = nav.free[i]!;
+      if (nav.region[cell] !== region) continue;
+      const x = nav.x0 + ((cell % nav.cols) + 0.5) * nav.cellW;
+      const z = nav.z0 + (Math.floor(cell / nav.cols) + 0.5) * nav.cellD;
+      return { floor: storey.index, x, z };
+    }
+  }
+  return null;
+}
+
+/** What nobody reaches: a storey no stairs lead to, a sofa boxed in by the furniture. */
+function reach(world: HouseWorld, spots: readonly FloorSpot[]): HouseFinding[] {
+  const home = homePlace(world);
+  if (!home) return [];
+  const out: HouseFinding[] = [];
+  const cutOff = new Set<number>();
+  for (const storey of world.storeys) {
+    if (storey.index === home.floor || storey.spots.length === 0) continue;
+    const reached = storey.spots.some((spot) => world.reaches(home, spotPlace(storey.index, spot)));
+    if (!reached) {
+      cutOff.add(storey.index);
+      out.push(finding('storeyCutOff', 'bad', -15, { floor: storey.index }));
+    }
+  }
+  const unreachable = perItem(spots.filter(({ floor, spot }) => !cutOff.has(floor) && !world.reaches(home, spotPlace(floor, spot))));
+  for (const { spot } of unreachable) out.push(finding('unreachableSpot', 'bad', -4, { item: spot.itemType }, [spot.itemId]));
+  return out;
+}
+
+/** A storey with beds and no toilet, in a house that has one elsewhere. */
+function toiletPerFloor(world: HouseWorld): HouseFinding[] {
+  if (world.storeys.length < 2) return [];
+  const has = (items: readonly FurnitureItem[], test: (type: string) => boolean) => items.some((item) => item.position && test(item.type));
+  const anyToilet = world.storeys.some((storey) => has(storey.floor.items, (type) => type === 'toilet'));
+  if (!anyToilet) return [];
+  const out: HouseFinding[] = [];
+  for (const storey of world.storeys) {
+    const beds = storey.floor.items.filter((item) => item.position && /(^|-)bed$/.test(item.type));
+    if (beds.length > 0 && !has(storey.floor.items, (type) => type === 'toilet')) {
+      out.push(finding('noToiletOnFloor', 'bad', -3, { floor: storey.index }, beds.map((bed) => bed.id)));
+    }
+  }
+  return out;
+}
+
+/** The table: is there one, and does it seat the household? */
+function table(spots: readonly FloorSpot[], household: number): HouseFinding[] {
+  const meals = spots.filter(({ spot }) => spot.meal);
+  if (meals.length === 0) {
+    const food = spots.some(({ spot }) => FOOD_TYPES.has(spot.itemType));
+    return food ? [finding('noTable', 'bad', -4)] : [];
+  }
+  const perTable = new Map<string, string[]>();
+  for (const { spot } of meals) {
+    const tableId = spot.key.split('>')[0]!;
+    perTable.set(tableId, [...(perTable.get(tableId) ?? []), spot.itemId]);
+  }
+  let bestId = '';
+  let best = 0;
+  for (const [id, chairs] of perTable) if (chairs.length > best) [bestId, best] = [id, chairs.length];
+  const ids = [bestId, ...perTable.get(bestId)!];
+  if (best < household) return [finding('tableTooSmall', 'bad', -3, { seats: best, people: household }, ids)];
+  return [finding('tableSeatsEveryone', 'good', 3, { seats: best, people: household }, ids)];
+}
+
+/**
+ * Every finding about the house, unsorted. `household` is how many live in
+ * it: the table is judged by it.
+ */
+export function critiqueHouse(world: HouseWorld, household: number): HouseFinding[] {
+  const spots = allSpots(world);
+  return [
+    ...toiletWalks(world, spots),
+    ...tableWalks(world, spots),
+    ...tvSeats(world),
+    ...worktops(world),
+    ...daylight(world),
+    ...privacy(world),
+    ...doors(world),
+    ...deadEnds(world),
+    ...cramped(world),
+    ...reach(world, spots),
+    ...toiletPerFloor(world),
+    ...table(spots, household),
+  ];
+}

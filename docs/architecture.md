@@ -206,7 +206,10 @@ components/
     │   ├── career/                      Architect career (#1022–#1030, #1036): types.ts holds the shared shapes (Commission, CommissionRef, MoveInResult, CareerState, CareerLevel, AppMode)
     │   │   ├── levels.ts                Reputation levels and what each opens (#1026)
     │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022)
-    │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
+    │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission, { wishes? }) → MoveInResult (#1023): a headless day 07–23 on the walkers' pure modules, seeded by the commission (no Math.random, no clock), beds shared out, bathroom queues, meals at the table or standing, traits; findings' weights and wishes make the score, the score the stars
+    │   │   ├── house-world.ts           The house as the day and the critic see it: each storey's walker nav, seats, need spots, rooms (typed) and doors, the stairs joining storeys; `distance` (walks over the stairs, legs cached) and `reaches` (#1023)
+    │   │   ├── critic.ts                The house critic (#1024): 23 kinds of finding from the plan (walks bed→toilet and stove→table, a seat facing the TV, worktop, daylight, privacy, doors that clash or are blocked, dead-end corridors, cramped rooms, what nobody reaches, the table's seats)
+    │   │   ├── move-in-text.ts          The move-in day's words: a finding's reason and the line a resident says (`findingText`, `findingLine`, `saidBy`), `residentNamer`, `wishLabel` (#1023, #1024)
     │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode (#1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
@@ -235,6 +238,7 @@ components/
     │   │   ├── editor.ts                Undo/redo labels, removal and lock notices, screen-reader lines (#1040; one per language folder)
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
+    │   │   ├── career-move-in.ts        The move-in day and the critic (#1023, #1024): each finding's reason and voice line, the rating card, the wishes' names (one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
@@ -436,6 +440,7 @@ components/
         ├── wall-draw-chip.tsx           The wall tool's status chip and its typed-length field (#723)
         ├── dock-fold.tsx                Fold toggle for the wall tool's panels in the phone dock
         ├── walk-hud.tsx                 Walkthrough HUD: lock-state hints, sit prompt, floor + clock; touch stick and buttons
+        ├── move-in-card.tsx             The move-in day's rating card (#1023): stars, score, client feedback (top three each way, #1024), wishes met, fee and leftover; Continue → onDone
         ├── walker-card.tsx              The walker card a tap on a walker opens beside the tap: name, what it is doing, a bar per need, what it can't find (#906); lazy, Escape in the capture phase, back above the item sheet
         ├── wall-display-pill.tsx
         ├── wall-paint-panel.tsx
