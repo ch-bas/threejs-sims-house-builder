@@ -1,8 +1,29 @@
 /**
- * Commissions (#1022). STUB: the commissions track implements these with the
- * same signatures; other tracks may call them now.
+ * Commissions (#1022): a client household, a lot, funds and wishes, all
+ * drawn from a seed. Pure and deterministic: the same seed and level give
+ * the same client, so a house needs to store only its `CommissionRef`.
+ *
+ * Funds are priced, not guessed: the household's basics (a bed for
+ * everyone, a kitchen, a bathroom, a table, a sofa, a door, windows, stairs
+ * for each storey above the ground) plus what each wish takes
+ * (`wishShopping`), at the cheapest tier-1 catalogue price, times a slack
+ * that narrows with the level. A brief is always winnable inside its funds.
+ *
+ * A commission sits on the challenge machinery: its house starts as an
+ * empty lot with the funds and the hard budget on, like a challenge brief,
+ * and carries `layout.commission` instead of `layout.challenge`.
  */
-import type { Commission, CommissionRef } from './types';
+import { budgetOf, budgetRemaining, isHardBudgetOn } from '../budget';
+import { canonicalJson } from '../challenges';
+import { DEFAULT_ROOF, FURNITURE_CATALOG } from '../constants';
+import { formatMoney } from '../format';
+import { t } from '../i18n';
+import { INITIAL_GROUND_FLOOR } from '../initial-layout';
+import { CAREER_LEVELS } from './levels';
+import { FIRST_NAME_KEYS, residentNameEnglish, type HouseholdKey } from './names';
+import { BASINS, BEDS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wishes';
+import type { FloorLayout, NeighbourSpec, RoomLayout } from '../types';
+import type { CareerLevel, Commission, CommissionRef, LotKind, LotSpec, Resident, ResidentTrait, WishId } from './types';
 
 export interface CommissionOptions {
   /** The daily brief's date (YYYY-MM-DD); seeds from the date (#1027). */
@@ -11,18 +32,454 @@ export interface CommissionOptions {
   readonly quick?: true;
 }
 
+// --- Seeded randomness ------------------------------------------------------
+
+/** A seed as the generator reads it: a whole number in 0…2³²−1 (anything else folds into that range). */
+export function normalSeed(seed: number): number {
+  return Number.isFinite(seed) ? Math.trunc(seed) >>> 0 : 0;
+}
+
+/** mulberry32: small, fast, good enough for picking names. */
+function rng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let x = state;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type Rand = () => number;
+
+function int(rand: Rand, min: number, max: number): number {
+  return min + Math.floor(rand() * (max - min + 1));
+}
+
+function pick<T>(rand: Rand, list: readonly T[]): T {
+  return list[Math.floor(rand() * list.length)]!;
+}
+
+function shuffled<T>(rand: Rand, list: readonly T[]): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+// --- Levels -----------------------------------------------------------------
+
+/** The level's row; a level past the table plays as the last one, below it as the first. */
+export function levelSpec(level: number): CareerLevel {
+  const whole = Number.isFinite(level) ? Math.trunc(level) : 1;
+  return CAREER_LEVELS.find((row) => row.level === whole) ?? (whole > 1 ? CAREER_LEVELS[CAREER_LEVELS.length - 1]! : CAREER_LEVELS[0]!);
+}
+
+/** A level as the generator reads it: a whole number from 1 up. */
+export function normalLevel(level: number): number {
+  return Number.isFinite(level) ? Math.max(1, Math.trunc(level)) : 1;
+}
+
+// --- Households ---------------------------------------------------------------
+
+/** Traits an adult may have (children have 'child', and sometimes one more). */
+const ADULT_TRAITS: readonly ResidentTrait[] = ['cook', 'worksFromHome', 'avoidsStairs', 'hostsDinners', 'gardener', 'bookworm', 'nightOwl', 'earlyRiser', 'musician'];
+const CHILD_EXTRA: readonly ResidentTrait[] = ['bookworm', 'musician', 'gardener', 'earlyRiser'];
+
+interface HouseholdShape {
+  readonly key: HouseholdKey;
+  readonly adults: number;
+  readonly children: number;
+  readonly elders: number;
+}
+
+/** The households a level offers, larger ones higher up. */
+function householdShape(rand: Rand, level: number): HouseholdShape {
+  const shapes: HouseholdShape[] = [
+    { key: 'couple', adults: 2, children: 0, elders: 0 },
+    { key: 'singleParent', adults: 1, children: 1, elders: 0 },
+    { key: 'flatmates', adults: 2, children: 0, elders: 0 },
+  ];
+  if (level >= 2) {
+    shapes.push({ key: 'family', adults: 2, children: int(rand, 1, 2), elders: 0 });
+    shapes.push({ key: 'grandparents', adults: 0, children: 0, elders: 2 });
+    shapes.push({ key: 'flatmates', adults: 3, children: 0, elders: 0 });
+    shapes.push({ key: 'singleParent', adults: 1, children: 2, elders: 0 });
+  }
+  if (level >= 3) {
+    shapes.push({ key: 'family', adults: 2, children: int(rand, 2, 3), elders: 0 });
+    shapes.push({ key: 'threeGenerations', adults: 2, children: 1, elders: 1 });
+  }
+  if (level >= 4) {
+    shapes.push({ key: 'threeGenerations', adults: 2, children: 2, elders: 1 });
+    shapes.push({ key: 'flatmates', adults: 4, children: 0, elders: 0 });
+  }
+  return pick(rand, shapes);
+}
+
+function makeResidents(rand: Rand, shape: HouseholdShape, level: number): Resident[] {
+  const names = shuffled(rand, FIRST_NAME_KEYS);
+  const residents: Resident[] = [];
+  const traitsPer = level >= 3 ? 2 : 1;
+  const add = (age: number, traits: ResidentTrait[]) => {
+    residents.push({ id: `r${residents.length}`, nameKey: names[residents.length]!, age, traits });
+  };
+  for (let i = 0; i < shape.adults; i++) {
+    const own = shuffled(rand, ADULT_TRAITS.filter((trait) => trait !== 'avoidsStairs')).slice(0, int(rand, 1, traitsPer));
+    add(int(rand, 24, 52), own);
+  }
+  for (let i = 0; i < shape.elders; i++) {
+    // Stairs are what elders most often mind.
+    const own: ResidentTrait[] = rand() < 0.7 ? ['avoidsStairs'] : [];
+    own.push(pick(rand, ADULT_TRAITS.filter((trait) => trait !== 'avoidsStairs' && trait !== 'worksFromHome')));
+    add(int(rand, 66, 84), own);
+  }
+  for (let i = 0; i < shape.children; i++) {
+    const own: ResidentTrait[] = ['child'];
+    if (rand() < 0.4) own.push(pick(rand, CHILD_EXTRA));
+    add(int(rand, 3, 14), own);
+  }
+  return residents;
+}
+
+// --- Lots -------------------------------------------------------------------
+
+/** Floor a resident wants, m², beyond a shared core. */
+const AREA_PER_RESIDENT = 14;
+const AREA_CORE = 24;
+
+function makeLot(rand: Rand, spec: CareerLevel, residents: number): LotSpec {
+  const kind = pick(rand, spec.lots);
+  let width: number;
+  let depth: number;
+  switch (kind) {
+    case 'narrow':
+      width = 6;
+      depth = int(rand, 9, 11);
+      break;
+    case 'corner':
+      width = int(rand, 9, 11);
+      depth = int(rand, 8, 9);
+      break;
+    case 'wideGarden':
+      width = int(rand, 10, 12);
+      depth = int(rand, 7, 8);
+      break;
+    case 'sloped':
+      width = int(rand, 8, 10);
+      depth = int(rand, 8, 9);
+      break;
+    case 'starter':
+    default:
+      width = int(rand, 7, 9);
+      depth = int(rand, 6, 8);
+      break;
+  }
+  const wanted = AREA_CORE + AREA_PER_RESIDENT * residents;
+  const maxFloors = Math.max(1, spec.maxFloors);
+  let floors = Math.min(maxFloors, Math.max(1, Math.ceil(wanted / (width * depth))));
+  // Now and then a small household gets a second storey anyway, where it may.
+  if (floors === 1 && maxFloors > 1 && rand() < 0.3) floors = 2;
+  // Where no more storeys may be had, the lot grows instead.
+  while (width * depth * floors < wanted) {
+    if (kind === 'narrow') depth += 1;
+    else if (width <= depth) width += 1;
+    else depth += 1;
+  }
+  return { kind, width, depth, floors };
+}
+
+// --- Wishes -------------------------------------------------------------------
+
+/** Whether a wish makes sense for this household on this lot, at this level. */
+function wishFits(id: WishId, residents: readonly Resident[], lot: LotSpec, spec: CareerLevel): boolean {
+  switch (id) {
+    case 'noStairsNeeded':
+    case 'bathroomEveryFloor':
+      return lot.floors > 1;
+    case 'kidsShareBedroom':
+      return residents.filter((resident) => resident.traits.includes('child')).length >= 2;
+    case 'musicCorner':
+      // Pianos and hi-fis are beyond the basic catalogue.
+      return spec.catalogueTier >= 2;
+    default:
+      return true;
+  }
+}
+
+/** Wishes any household may have when its residents' own run short. */
+const SHARED_WISHES: readonly WishId[] = ['tableSeatsEveryone', 'gardenSeat', 'brightRooms', 'underBudget', 'bathroomEveryFloor', 'bedroomAwayFromLiving'];
+
+function pickWishes(rand: Rand, residents: readonly Resident[], lot: LotSpec, spec: CareerLevel): WishId[] {
+  const count = Math.max(1, Math.min(5, spec.wishes));
+  const traits = new Set(residents.flatMap((resident) => resident.traits));
+  const own = shuffled(
+    rand,
+    (Object.keys(WISH_TRAIT) as WishId[]).filter((id) => {
+      const trait = WISH_TRAIT[id];
+      return trait !== null && traits.has(trait);
+    })
+  );
+  const wishes: WishId[] = [];
+  for (const id of [...own, ...shuffled(rand, SHARED_WISHES)]) {
+    if (wishes.length >= count) break;
+    if (!wishes.includes(id) && wishFits(id, residents, lot, spec)) wishes.push(id);
+  }
+  return wishes;
+}
+
+// --- Prices -----------------------------------------------------------------
+
+/**
+ * The types every catalogue tier has (#1026): funds are priced from these
+ * where a wish accepts one, so a level-1 brief never leans on an item its
+ * level can't place. Wishes with no basic type (the music corner) are
+ * priced at their cheapest and offered only from tier 2.
+ */
+export const BASIC_TYPES: readonly string[] = [
+  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'table', 'dining-table', 'coffee-table', 'desk', 'bed', 'nightstand', 'wardrobe',
+  'bookshelf', 'fridge', 'stove', 'kitchen-sink', 'counter', 'toilet', 'bathroom-sink', 'bathtub', 'shower', 'tv', 'lamp', 'floor-lamp', 'plant',
+  'rug', 'garden-bench', 'picnic-table', 'stairs', 'door', 'window',
+];
+
+/** Cheapest catalogue price of each type (doors and windows come in styles). */
+const CHEAPEST = new Map<string, number>();
+for (const entry of FURNITURE_CATALOG) {
+  const known = CHEAPEST.get(entry.type);
+  if (known === undefined || entry.price < known) CHEAPEST.set(entry.type, entry.price);
+}
+
+/** The cheapest price for one of `types`: a basic one if any qualifies, else any. */
+export function cheapestOf(types: readonly string[]): number {
+  const basic = types.filter((type) => BASIC_TYPES.includes(type));
+  const prices = (basic.length > 0 ? basic : types).map((type) => CHEAPEST.get(type)).filter((price): price is number => price !== undefined);
+  return prices.length > 0 ? Math.min(...prices) : 0;
+}
+
+/** Households with a couple in them, who share a double bed. */
+const SHARED_BED: ReadonlySet<string> = new Set<HouseholdKey>(['couple', 'family', 'grandparents', 'threeGenerations']);
+
+/** What any household needs bought to live in the house, whatever it wished for. */
+export function basicShopping(commission: Pick<Commission, 'residents' | 'lot' | 'householdKey'>): readonly ShoppingLine[] {
+  const residents = commission.residents.length;
+  // A couple shares a double bed; everyone else gets one of their own.
+  const beds = SHARED_BED.has(commission.householdKey) ? residents - 1 : residents;
+  return [
+    { types: BEDS, count: beds },
+    { types: FRIDGES, count: 1 },
+    { types: COOKERS, count: 1 },
+    { types: ['counter'], count: 1 },
+    { types: ['kitchen-sink'], count: 1 },
+    { types: TOILETS, count: 1 },
+    { types: BASINS, count: 1 },
+    { types: ['shower', 'bathtub'], count: 1 },
+    { types: TABLES, count: 1 },
+    { types: ['chair', 'dining-chair'], count: residents },
+    { types: LIVING.filter((type) => type !== 'tv'), count: 1 },
+    { types: ['lamp', 'floor-lamp'], count: 1 },
+    { types: ['door'], count: 1 },
+    { types: WINDOWS, count: 2 },
+    { types: ['stairs'], count: commission.lot.floors - 1 },
+  ];
+}
+
+function priceOf(lines: readonly ShoppingLine[]): number {
+  return lines.reduce((sum, line) => sum + Math.max(0, line.count) * cheapestOf(line.types), 0);
+}
+
+/** The cheapest the brief can be won for: the basics plus every wish. */
+export function cheapestBuild(commission: Pick<Commission, 'residents' | 'lot' | 'householdKey' | 'wishes'>): number {
+  const windows = windowCount({ width: commission.lot.width, height: commission.lot.depth });
+  return priceOf(basicShopping(commission)) + commission.wishes.reduce((sum, id) => sum + priceOf(wishShopping(id, commission, windows)), 0);
+}
+
+/** Funds over the cheapest build, by level: room to choose at first, tighter later. Never under 1.25, the thrift wish's margin. */
+const SLACK: readonly number[] = [1.6, 1.5, 1.4, 1.32, 1.25];
+
+function slackFor(level: number): number {
+  return SLACK[Math.min(SLACK.length, level) - 1] ?? SLACK[SLACK.length - 1]!;
+}
+
+function roundUp(amount: number, step: number): number {
+  return Math.ceil(amount / step) * step;
+}
+
+// --- Generation -------------------------------------------------------------
+
+/** A commission's id: `c-<seed>-<level>`, `daily-<date>`, or `quick`. */
+export function commissionId(seed: number, level: number, options: CommissionOptions = {}): string {
+  if (options.quick) return 'quick';
+  if (options.daily !== undefined) return `daily-${options.daily}`;
+  return `c-${normalSeed(seed)}-${normalLevel(level)}`;
+}
+
+/** The quick first job (#1029): always the same small brief, whatever the seed. */
+function quickCommission(seed: number): Commission {
+  const residents: Resident[] = [
+    { id: 'r0', nameKey: 'maya', age: 29, traits: ['cook'] },
+    { id: 'r1', nameKey: 'leo', age: 31, traits: ['gardener'] },
+  ];
+  const base = {
+    householdKey: 'couple' as const,
+    residents,
+    lot: { kind: 'starter' as const, width: 6, depth: 5, floors: 1 },
+    wishes: ['kitchenWithWorktop', 'gardenSeat'] as WishId[],
+  };
+  const budget = roundUp(cheapestBuild(base) * slackFor(1), 500);
+  return { id: 'quick', seed: normalSeed(seed), level: 1, ...base, budget, fee: feeFor(budget, 1), quick: true };
+}
+
+function feeFor(budget: number, level: number): number {
+  return roundUp(budget * 0.1 + level * 150, 50);
+}
+
 /** The commission a seed and level give: the same inputs always give the same commission. */
 export function generateCommission(seed: number, level: number, options: CommissionOptions = {}): Commission {
-  void seed; void level; void options;
-  throw new Error('generateCommission: not implemented yet');
+  if (options.quick) return quickCommission(seed);
+  const cleanSeed = normalSeed(seed);
+  const cleanLevel = normalLevel(level);
+  const spec = levelSpec(cleanLevel);
+  // The level stirs the seed, so one seed at two levels gives two clients.
+  const rand = rng(cleanSeed ^ Math.imul(cleanLevel, 0x9e3779b1));
+  const shape = householdShape(rand, cleanLevel);
+  const residents = makeResidents(rand, shape, cleanLevel);
+  const lot = makeLot(rand, spec, residents.length);
+  const wishes = pickWishes(rand, residents, lot, spec);
+  const draft = { householdKey: shape.key, residents, lot, wishes };
+  const budget = roundUp(cheapestBuild(draft) * slackFor(cleanLevel), 500);
+  return {
+    id: commissionId(cleanSeed, cleanLevel, options),
+    seed: cleanSeed,
+    level: cleanLevel,
+    ...draft,
+    budget,
+    fee: feeFor(budget, cleanLevel),
+    ...(options.daily !== undefined ? { daily: options.daily } : {}),
+  };
 }
 
 /** Three offers for the player's level, varied by `seed`. */
 export function offersFor(level: number, seed: number): readonly Commission[] {
-  return [0, 1, 2].map((i) => generateCommission(seed * 3 + i, level));
+  return [0, 1, 2].map((i) => generateCommission(normalSeed(seed) * 3 + i, level));
 }
 
 /** The commission a house's stored ref stands for. */
 export function commissionFromRef(ref: CommissionRef): Commission {
   return generateCommission(ref.seed, ref.level, { ...(ref.daily ? { daily: ref.daily } : {}), ...(ref.quick ? { quick: true as const } : {}) });
+}
+
+/** The ref a house stores for a commission started at `startedAt` (ms since the epoch). */
+export function commissionRef(commission: Commission, startedAt: number): CommissionRef {
+  return {
+    id: commission.id,
+    seed: commission.seed,
+    level: commission.level,
+    ...(commission.daily !== undefined ? { daily: commission.daily } : {}),
+    ...(commission.quick ? { quick: true as const } : {}),
+    startedAt,
+  };
+}
+
+/** The commission a house is played under, or null. */
+export function houseCommission(layout: Pick<RoomLayout, 'commission'>): Commission | null {
+  return layout.commission ? commissionFromRef(layout.commission) : null;
+}
+
+// --- The house it starts from ---------------------------------------------------
+
+const NEIGHBOURS: Partial<Record<LotKind, NeighbourSpec>> = {
+  // A terrace: party walls both sides, the row running on.
+  narrow: { west: true, east: true, street: true },
+  // The end of a row: one neighbour, the street round the corner.
+  corner: { east: true, street: true },
+};
+
+/** How far the sloping lot's garden falls behind the house, metres. */
+export const SLOPE_DROP = 1.2;
+
+/** The English name a commission's house is saved under: "House for Ada & Ben". */
+export function commissionHouseName(commission: Commission): string {
+  const [first, second] = commission.residents;
+  const a = residentNameEnglish(first?.nameKey ?? '');
+  if (commission.residents.length === 2 && second) return `House for ${a} & ${residentNameEnglish(second.nameKey)}`;
+  return `House for ${a} & family`;
+}
+
+/**
+ * The empty house a commission starts from: its lot, its storeys, its funds
+ * with the hard budget on, and its ref. Built as `challengeLayout` builds a
+ * brief's (#909).
+ */
+export function commissionLayout(commission: Commission, startedAt: number): RoomLayout {
+  const { lot } = commission;
+  const floors: FloorLayout[] = Array.from({ length: lot.floors }, (_, index) =>
+    index === 0
+      ? { ...INITIAL_GROUND_FLOOR, items: [] }
+      : { id: `floor-${index + 1}`, name: `Floor ${index + 1}`, floorColor: INITIAL_GROUND_FLOOR.floorColor, items: [] }
+  );
+  const neighbours = NEIGHBOURS[lot.kind];
+  return {
+    name: commissionHouseName(commission),
+    width: lot.width,
+    height: lot.depth,
+    floors,
+    roof: DEFAULT_ROOF,
+    floorPlanOpacity: 0.5,
+    floorPlanFitMode: 'stretch',
+    ...(neighbours ? { neighbours: { ...neighbours, seed: commission.seed & 0x7fffffff } } : {}),
+    ...(lot.kind === 'sloped' ? { terrain: { frontY: 0, backY: -SLOPE_DROP } } : {}),
+    budget: { writeOff: 0, amount: commission.budget },
+    commission: commissionRef(commission, startedAt),
+  };
+}
+
+/** Whether `layout` is a commission's lot as it started, nothing done on it yet (as `isUntouchedChallengeLot`). */
+export function isUntouchedCommissionLot(layout: RoomLayout): boolean {
+  if (!layout.commission) return false;
+  const { id: _id, ...content } = layout;
+  return canonicalJson(content) === canonicalJson(commissionLayout(commissionFromRef(layout.commission), layout.commission.startedAt));
+}
+
+/**
+ * Why the house no longer keeps to its commission's terms, or null when it
+ * does: the hard budget on, the client's funds, spent within them, the lot
+ * as given. As `briefTermsBroken` (#909).
+ */
+export function commissionTermsBroken(layout: RoomLayout, commission: Commission): string | null {
+  if (!isHardBudgetOn(layout)) return t('game.termsBudgetOff');
+  if (budgetOf(layout) > commission.budget) return t('game.termsFundsRaised', { amount: formatMoney(commission.budget) });
+  const remaining = budgetRemaining(layout) ?? 0;
+  if (remaining < 0) return t('game.termsOverspent', { amount: formatMoney(-remaining) });
+  if (layout.width !== commission.lot.width || layout.height !== commission.lot.depth) return t('game.termsLotResized');
+  return null;
+}
+
+// --- Loading ------------------------------------------------------------------
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const REF_KEYS = new Set(['id', 'seed', 'level', 'daily', 'quick', 'startedAt']);
+
+/**
+ * The commission field as loaded from a save or a file. It REPAIRS, never
+ * refuses (see lib/schema.ts): anything that isn't a ref this version can
+ * regenerate (its id must be the one its seed, level and kind give) is
+ * dropped, and the house loads as a free build. Returns `value` itself when
+ * it is already clean.
+ */
+export function repairCommission(value: unknown): CommissionRef | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { id, seed, level, daily, quick, startedAt } = value as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof seed !== 'number' || typeof level !== 'number') return undefined;
+  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isInteger(level) || level < 1 || level > 1000) return undefined;
+  if (daily !== undefined && (typeof daily !== 'string' || !DATE.test(daily))) return undefined;
+  if (quick !== undefined && quick !== true) return undefined;
+  const options: CommissionOptions = { ...(typeof daily === 'string' ? { daily } : {}), ...(quick === true ? { quick: true as const } : {}) };
+  if (id !== commissionId(seed, level, options)) return undefined;
+  const start = typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt >= 0 ? startedAt : 0;
+  const clean = start === startedAt && Object.keys(value).every((key) => REF_KEYS.has(key));
+  if (clean) return value as CommissionRef;
+  return { id, seed, level, ...options, startedAt: start };
 }

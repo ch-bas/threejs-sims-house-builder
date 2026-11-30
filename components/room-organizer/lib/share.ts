@@ -90,6 +90,8 @@ async function encodeShareable(layout: RoomLayout, origin: string): Promise<stri
   delete shareable.floorPlanTransform;
   // And its mode (#920): a kept copy's next upload starts as the drawing.
   delete shareable.floorPlanMode;
+  // A client's commission (#1022) is the player's own game, not the house's.
+  delete shareable.commission;
   const json = JSON.stringify(shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));
   return `${origin}${HASH_PREFIX}${V2_PREFIX}${bytesToBase64Url(compressed)}`;
