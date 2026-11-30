@@ -613,6 +613,8 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
     restorePointsDropped: 0,
   };
   const localPoints = listSnapshots().map((summary) => summary.id);
+  // Read before anything is written: the settings restore may store a mode.
+  const sayFiled = modesMatter(backup);
 
   // The main house of the other mode goes into that mode's slot, not the library.
   const parkMain = mainModeSlot(backup, current);
@@ -653,7 +655,25 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   restoreRecoveryCopies(backup.recoveryCopies, report);
   const remaining = new Set(listSnapshots().map((summary) => summary.id));
   report.restorePointsDropped = localPoints.filter((id) => !remaining.has(id)).length;
+  // A plain backup in a plain browser reads as it always did: no mode talk.
+  if (!sayFiled) report.filedModeHouses = [];
   return report;
+}
+
+/**
+ * Whether modes matter to this restore (#1036): the file carries the other
+ * mode's houses or a career, or this browser has chosen a mode or stamped
+ * its save with one. Only then does the notice name a mode's house.
+ */
+function modesMatter(backup: ParsedBackup): boolean {
+  if (backup.modeHouses.length > 0 || backup.career !== undefined) return true;
+  const storage = localStorageOrNull();
+  if (!storage) return false;
+  try {
+    return storage.getItem(APP_MODE_KEY) !== null || storage.getItem(MAIN_MODE_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function restoreLibrary(backup: ParsedBackup, current: RoomLayout, report: RestoreReport, skipMain: boolean): void {

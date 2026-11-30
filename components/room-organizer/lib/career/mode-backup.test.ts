@@ -128,11 +128,28 @@ describe('backups carry the other mode’s house and the mode (#1036)', () => {
     resetModeGuardForTests();
     const current = house('Fresh', 1);
     window.localStorage.setItem(MAIN, JSON.stringify(current));
+    // This browser chose the home builder: modes matter here.
+    window.localStorage.setItem(APP_MODE_KEY, JSON.stringify({ mode: 'home' }));
     setShownMode('home');
     const report = restoreBackup(reread(text), current);
     expect(window.localStorage.getItem(parkedHouseKey('home'))).toBeNull();
     expect(listSavedLayouts().map((entry) => entry.name)).toContain('My Home (backup)');
     expect(describeRestore(report)).toContain('Your home-builder house from the backup was added to Saved layouts as “My Home (backup)”.');
+  });
+
+  it('keeps the old wording for a plain backup restored in a plain browser', () => {
+    // A browser that never chose a mode: no mode setting, no stamp, no career, no parked house.
+    const text = JSON.stringify(createBackup(house('My Home', 2)));
+    expect(reread(text).modeHouses).toHaveLength(0);
+    window.localStorage.clear();
+    resetAppModeForTests();
+    resetModeGuardForTests();
+    const current = house('Fresh', 1);
+    window.localStorage.setItem(MAIN, JSON.stringify(current));
+    const report = restoreBackup(reread(text), current);
+    expect(listSavedLayouts().map((entry) => entry.name)).toContain('My Home (backup)');
+    expect(report.filedModeHouses).toEqual([]);
+    expect(describeRestore(report)).toBe('Added 1 saved layout. Nothing here was replaced or deleted.');
   });
 
   it('names a game house that went to the library because its slot was taken', () => {
