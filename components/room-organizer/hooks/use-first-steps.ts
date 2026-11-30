@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { subscribeBackupRestored } from '../lib/backup-file';
 import { createChannel } from '../lib/editor-notices';
 import {
   FIRST_STEPS,
@@ -24,6 +25,19 @@ let showing: boolean | undefined;
 /** Help asked for the card in this tab (#931): it shows even over a kept shared house. */
 let asked = false;
 const changed = createChannel<void>();
+
+/**
+ * Forget the record read from storage, so the next read takes what is stored
+ * now: a backup restore can replace it (#707), and this tab's old record
+ * would otherwise be written back over it with the next step.
+ */
+export function reloadFirstSteps(): void {
+  record = undefined;
+  showing = undefined;
+  changed.emit();
+}
+
+subscribeBackupRestored(reloadFirstSteps);
 
 function subscribe(listener: () => void): () => void {
   return changed.subscribe(listener);
