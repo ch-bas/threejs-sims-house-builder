@@ -2615,7 +2615,7 @@ html[data-long-text] .pc-floor-row > button.pc-tile > span > span:last-child {
 
 /* Item actions: equal columns that never grow past the row; a long label
    gives up the tracking and the side padding first, then hyphenates onto a
-   second line that fits the tile's English height (45px), so the sheet
+   second line that fits the tile's English height (45.5px), so the sheet
    covers no more of the scene. */
 html[data-long-text] .pc-item-actions {
   grid-template-columns: none !important;
@@ -2624,7 +2624,7 @@ html[data-long-text] .pc-item-actions {
 }
 html[data-long-text] .pc-item-actions > .pc-tile {
   padding: 3px 1px !important;
-  min-height: 45px;
+  min-height: 45.5px;
 }
 html[data-long-text] .pc-item-actions > .pc-tile > span {
   line-height: 1;
