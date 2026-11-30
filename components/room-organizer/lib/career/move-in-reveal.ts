@@ -190,13 +190,15 @@ const MAX_BACK = 40;
 /**
  * The camera at the front door: out on the street side, a little to the
  * side and above, looking at the door at about head height. Far enough
- * back for the facade, a metre either side, to fit across the view: a
+ * back for the whole facade to fit across the view: a
  * portrait phone stands further back (`aspect`: the view's width / height).
  */
 export function frontDoorPose(layout: Pick<RoomLayout, 'width' | 'height' | 'floors' | 'entrance'>, aspect = 16 / 10): CameraPose {
   const door = frontDoorOf(layout);
   const base = Math.max(8, Math.min(14, Math.max(layout.width, layout.height) * 1.2));
-  const back = Math.min(MAX_BACK, Math.max(base, distanceToFitAcross(layout.width / 2 + 1, aspect)));
+  // Aimed at the door: the facade's far corner is half the width plus the
+  // door's way off the middle from it.
+  const back = Math.min(MAX_BACK, Math.max(base, distanceToFitAcross(layout.width / 2 + Math.abs(door.x) + 0.5, aspect)));
   return {
     target: [door.x, 1.3, door.z],
     position: [door.x + back * 0.3, 1.3 + back * 0.35, door.z - back],

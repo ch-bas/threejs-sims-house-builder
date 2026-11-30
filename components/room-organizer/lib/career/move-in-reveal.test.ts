@@ -181,8 +181,8 @@ describe('the reveal camera on a portrait phone (round 2 nit)', () => {
     const desktop = frontDoorPose(house, 1440 / 900);
     expect(desktop).toEqual(frontDoorPose(house));
     const phone = frontDoorPose(house, 390 / 664);
-    // The facade, a metre either side, fits across the phone's view.
-    expect(Math.abs(phone.position[2] - phone.target[2])).toBeGreaterThanOrEqual(distanceToFitAcross(4, 390 / 664) - 1e-9);
+    // The whole facade, seen from the door 1.6 m off the middle, fits across the phone's view.
+    expect(Math.abs(phone.position[2] - phone.target[2])).toBeGreaterThanOrEqual(distanceToFitAcross(3 + 1.6 + 0.5, 390 / 664) - 1e-9);
     expect(back(phone)).toBeGreaterThan(back(desktop));
     expect(back(phone)).toBeLessThanOrEqual(40 * Math.hypot(1, 0.3, 0.35));
     const dayDesk = dayPose(house, 1440 / 900);
