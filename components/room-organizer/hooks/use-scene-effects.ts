@@ -1444,8 +1444,9 @@ export function useSceneEffects({
   // A gable's ends wear the top storey's walls (#661): only their finish
   // rebuilds it, and only on a gable roof.
   const gableWallsKey = JSON.stringify(gableWallsOf(roofStyle, layout.floors) ?? null);
-  // Party walls pin an L's main ridge along x (#785).
-  const roofTerrace = partyWallsHoldRidge(layout.neighbours);
+  // Party walls pin an L gable's main ridge along x (#785); only there does a party-wall change rebuild the roof.
+  const roofTerrace =
+    !!layout.cutout && layout.roof?.style === 'gable' && layout.roof.ridge !== 'x' && partyWallsHoldRidge(layout.neighbours);
   const roofOnStorey =
     activeFloorIndex === layout.floors.length - 1 ||
     (shownTo >= 0 ? shownTo >= layout.floors.length - 1 : allFloors);
