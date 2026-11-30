@@ -105,6 +105,7 @@ export const careerMoveIn: Translation<typeof en> = {
   fee: 'Honorar ({stars} von 3 Sternen)',
   bonus: 'Bonus für übriges Geld',
   paid: 'Ausgezahlt',
+  refused: 'Die Kundschaft hat das Haus abgelehnt: Darin kann niemand wohnen, also wird nichts bezahlt.',
   continue: 'Weiter',
   residentFallback: 'Bewohner {n}',
   saidBy: '{resident}: „{line}“',

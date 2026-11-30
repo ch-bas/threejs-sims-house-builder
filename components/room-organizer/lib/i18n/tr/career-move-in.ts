@@ -104,6 +104,7 @@ export const careerMoveIn: Translation<typeof en> = {
   fee: 'Ücret (3 üzerinden {stars} yıldız)',
   bonus: 'Kalan para için ikramiye',
   paid: 'Ödenen',
+  refused: 'Müşteriler evi reddetti: Evde yaşanamıyor, bu yüzden hiçbir ödeme yapılmıyor.',
   continue: 'Devam',
   residentFallback: 'Sakin {n}',
   saidBy: '{resident}: “{line}”',

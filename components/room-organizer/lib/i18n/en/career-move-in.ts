@@ -114,6 +114,7 @@ export const careerMoveIn = {
   fee: 'Fee ({stars} of 3 stars)',
   bonus: 'Bonus for money left over',
   paid: 'Paid',
+  refused: 'The clients refused the house: it can’t be lived in, so nothing is paid.',
   continue: 'Continue',
   residentFallback: 'Resident {n}',
   /** A reason with no name of its own, said by a resident: "Ana: …". */

@@ -57,6 +57,13 @@ describe('the move-in rating card (#1023)', () => {
     expect(bothered.map((f) => Math.abs(f.weight))).toEqual([...bothered.map((f) => Math.abs(f.weight))].sort((a, b) => b - a));
   });
 
+  it('says the clients refused an unlivable house, and pays nothing', () => {
+    const refused = runMoveIn(spoilt(({ upper }) => without(upper, 'toilet')), commission);
+    render(<MoveInCard result={refused} commission={commission} onDone={vi.fn()} />);
+    expect(screen.getByText('The clients refused the house: it can’t be lived in, so nothing is paid.')).toBeTruthy();
+    expect(screen.getAllByText('$0')).toHaveLength(3);
+  });
+
   it('Continue and Escape call onDone; focus starts on Continue', async () => {
     const onDone = vi.fn();
     render(<MoveInCard result={result} commission={commission} onDone={onDone} />);

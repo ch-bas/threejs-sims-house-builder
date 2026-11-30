@@ -102,6 +102,7 @@ export const careerMoveIn: Translation<typeof en> = {
   fee: '设计费（{stars} / 3 星）',
   bonus: '剩余资金奖励',
   paid: '实付',
+  refused: '客户拒收了这栋房子：无法居住，因此不支付任何费用。',
   continue: '继续',
   residentFallback: '住户 {n}',
   saidBy: '{resident}：“{line}”',

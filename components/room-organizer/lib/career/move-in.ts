@@ -369,7 +369,9 @@ export const LEFTOVER_BONUS_RATE = 0.1;
 export const STAR_BONUS: Readonly<Record<1 | 2 | 3, number>> = { 1: 0, 2: 0.5, 3: 1 };
 
 /** What the hand-over pays, as the career store settles it (K4's `payFor`, same rule): shown on the card. */
-export function moveInPay(commission: Pick<Commission, 'fee' | 'budget'>, result: Pick<MoveInResult, 'stars' | 'leftover'>): { fee: number; bonus: number; paid: number } {
+export function moveInPay(commission: Pick<Commission, 'fee' | 'budget'>, result: Pick<MoveInResult, 'stars' | 'leftover' | 'dealbreaker'>): { fee: number; bonus: number; paid: number } {
+  // A house the clients refuse pays nothing (#1023 review).
+  if (result.dealbreaker) return { fee: 0, bonus: 0, paid: 0 };
   const positive = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
   const base = positive(commission.fee);
   const fee = Math.round(base * STAR_PAY[result.stars]);
@@ -396,14 +398,15 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   const wishes = options.wishes ? options.wishes(layout, commission) : [];
   const leftover = leftoverOf(layout, commission);
   // A footprint the walk can't be laid on (not a number, or past any lot): one star, nothing lived.
-  if (!walkableFootprint(layout)) return { stars: 1, score: 0, wishes, findings: [], events: [], leftover };
+  if (!walkableFootprint(layout)) return { stars: 1, score: 0, wishes, findings: [], events: [], leftover, dealbreaker: true };
   const world = buildHouseWorld(layout);
   const critic = critiqueHouse(world, commission.residents.length);
   // Several days, the first the one played back: one lucky morning in the bathroom doesn't make the rating (#1023 review).
   const days = Array.from({ length: DAYS }, (_, i) => liveDay(world, critic, commission, daySeed(commission.seed, i)));
   const findings = [...critic, ...morningQueue(world, commission, averageFindings(days.map((day) => day.findings)))].sort(byWeight);
   const score = scoreOf(findings, wishes);
-  return { stars: starsFor(score), score, wishes, findings, events: days[0]!.events, leftover };
+  const refused = findings.some((f) => DEALBREAKERS.has(f.kind));
+  return { stars: starsFor(score), score, wishes, findings, events: days[0]!.events, leftover, ...(refused ? { dealbreaker: true as const } : {}) };
 }
 
 /** Minutes one wash takes in the morning rush. */

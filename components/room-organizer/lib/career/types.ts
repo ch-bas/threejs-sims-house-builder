@@ -140,6 +140,12 @@ export interface MoveInResult {
   readonly events: readonly MoveInEvent[];
   /** Funds the build left unspent. */
   readonly leftover: number;
+  /**
+   * Set when the house is unlivable (no way in, no toilet, nothing to cook
+   * or wash with, a storey out of reach): the clients refuse it and nothing
+   * is paid, fee or bonus. Stars stay at one.
+   */
+  readonly dealbreaker?: true;
 }
 
 /** A finished commission in the career history (#1025). */

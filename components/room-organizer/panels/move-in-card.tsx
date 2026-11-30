@@ -110,6 +110,11 @@ export function MoveInCard({ result, commission, onDone, residentName }: MoveInC
           </section>
         )}
 
+        {result.dealbreaker && (
+          <p className="pc-body" style={REFUSED}>
+            {t('careerMoveIn.refused')}
+          </p>
+        )}
         <dl style={MONEY}>
           <div style={MONEY_ROW}>
             <dt>{t('careerMoveIn.fee', { stars: result.stars })}</dt>
@@ -185,6 +190,7 @@ const SUBHEADING: CSSProperties = { margin: '6px 0 2px', fontSize: 12, fontWeigh
 const LIST: CSSProperties = { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 };
 const ROW: CSSProperties = { display: 'flex', gap: 8, fontSize: 13, lineHeight: 1.4, overflowWrap: 'anywhere' };
 const MARK: CSSProperties = { flexShrink: 0, width: 14, fontWeight: 700, textAlign: 'center' };
+const REFUSED: CSSProperties = { margin: '4px 0 0', fontSize: 13, lineHeight: 1.45, fontWeight: 700, color: BAD };
 const MONEY: CSSProperties = { margin: '4px 0 0', display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 };
 const MONEY_ROW: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12 };
 const MONEY_VALUE: CSSProperties = { margin: 0, fontVariantNumeric: 'tabular-nums', fontWeight: 700 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from '../__testfixtures__/cpu-time';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
+import { ENTRANCE_DOOR_ID } from '../street';
 import { big as bigHouse, door, familyCommission, familyHouse, gridHouse, item, resident, shed, spoilt, wall, without } from './__testfixtures__/houses';
 import { CRITIC_KINDS } from './critic';
 import { DAY_FROM, DAY_KINDS, DAY_TO, moveInPay, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
@@ -331,6 +332,16 @@ describe('round-two holes (#1023, #1024 review)', () => {
       expect(kindsOf(result), name).toContain('noFrontDoor');
       expect(result.stars, name).toBe(1);
     }
+    // A porch whose door was deleted is no way in; with its door it is.
+    const porch = (withDoor: boolean) =>
+      spoilt((f) => {
+        without(f.ground, 'front-door');
+        if (withDoor) f.ground.push({ ...door(ENTRANCE_DOOR_ID, -1.5, 2.8, Math.PI) });
+      });
+    const doorless = day({ ...porch(false), entrance: { width: 1.6, depth: 1.2, offset: -1.5, door: false } });
+    expect(kindsOf(doorless)).toContain('noFrontDoor');
+    expect(doorless.stars).toBe(1);
+    expect(kindsOf(day({ ...porch(true), entrance: { width: 1.6, depth: 1.2, offset: -1.5 } }))).not.toContain('noFrontDoor');
     // The same door on the open side wall is a way in.
     const side = spoilt((f) => {
       without(f.ground, 'front-door');
@@ -346,12 +357,16 @@ describe('round-two holes (#1023, #1024 review)', () => {
     expect(basins.score).toBeLessThanOrEqual(goodDay.score);
   });
 
-  it('pays no leftover bonus for handing over an empty plot', () => {
+  it('pays nothing for an unlivable house, and no leftover bonus at one star', () => {
     const commission = familyCommission({ budget: 50000, fee: 5150 });
     const plot = makeLayout({ width: 10, height: 8, budget: { writeOff: 0, amount: 50000 }, floors: [makeFloor({ items: [door('front', 0, 4, Math.PI)] })] });
     const result = runMoveIn(plot, commission);
     expect(result.stars).toBe(1);
-    expect(moveInPay(commission, result)).toEqual({ fee: Math.round(0.4 * 5150), bonus: 0, paid: Math.round(0.4 * 5150) });
+    expect(result.dealbreaker).toBe(true);
+    expect(moveInPay(commission, result)).toEqual({ fee: 0, bonus: 0, paid: 0 });
+    expect(goodDay.dealbreaker).toBeUndefined();
+    expect(moveInPay(commission, { stars: 1, leftover: 50000 })).toEqual({ fee: Math.round(0.4 * 5150), bonus: 0, paid: Math.round(0.4 * 5150) });
+    expect(day(familyHouse({ width: Number.NaN })).dealbreaker).toBe(true);
     expect(moveInPay(commission, { stars: 2, leftover: 10000 }).bonus).toBe(500);
     expect(moveInPay(commission, { stars: 3, leftover: 100000 }).bonus).toBe(2575);
   });

@@ -102,6 +102,7 @@ export const careerMoveIn: Translation<typeof en> = {
   fee: '設計料（3 つ星中 {stars}）',
   bonus: '残った予算のボーナス',
   paid: '支払額',
+  refused: 'お客様は家の受け取りを断りました。住めないため、支払いはありません。',
   continue: '続ける',
   residentFallback: '住人 {n}',
   saidBy: '{resident}：「{line}」',
