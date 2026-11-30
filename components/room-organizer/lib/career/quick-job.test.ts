@@ -43,10 +43,13 @@ describe('the quick job (#1029)', () => {
     expect(budgetRemaining(sold.layout)).toBe(QUICK.budget);
   });
 
-  it('half built: a front door, windows and a bed, no kitchen or seating yet', () => {
+  it('half built: a front door, windows, a bed, a toilet and a basin, no kitchen or seating yet', () => {
     const types = quickJobItems(6, 5).map((item) => item.type);
     expect(types).toContain('door');
     expect(types).toContain('bed');
+    // Livable but for the wishes: the move-in never refuses it for want of a toilet or a basin.
+    expect(types).toContain('toilet');
+    expect(types).toContain('bathroom-sink');
     expect(types).not.toContain('stove');
     expect(types).not.toContain('sofa');
   });
@@ -74,7 +77,7 @@ describe('the quick job (#1029)', () => {
   it('loads through the schema as a valid house', () => {
     const parsed = parseStoredLayout(JSON.parse(JSON.stringify(quickJobLayout(QUICK, 1))));
     expect(parsed).not.toBeNull();
-    expect(parsed!.floors[0]!.items).toHaveLength(5);
+    expect(parsed!.floors[0]!.items).toHaveLength(7);
   });
 
   it('counts only what the player added', () => {

@@ -53,8 +53,9 @@ export function quickJobLot(commission: Commission): { width: number; depth: num
 }
 
 /**
- * The half-built studio: the front door, a window front and back, and a
- * bed with its nightstand in the corner, each priced at nothing (the
+ * The half-built studio: the front door, a window front and back, a bed
+ * with its nightstand in the corner and a toilet and basin at the back,
+ * each priced at nothing (the
  * client paid for them before the job). Seating, a kitchen and anything
  * else the wishes want are left to the player. Positions follow the
  * opening snap (north wall z = −depth/2, rotation 0; south +depth/2, π);
@@ -79,6 +80,17 @@ export function quickJobItems(width: number, depth: number): FurnitureItem[] {
     {
       id: 'quick-bed', type: 'bed', category: 'bedroom', name: 'Double Bed', width: 2.0, depth: 1.6, height: 0.6,
       color: '#E8E8E8', icon: '🛏️', price: 0, position: { x: -halfW + 1.05, z: -halfD + 0.85 }, rotation: 0,
+    },
+    // A toilet and a basin in the back corner: a home nobody can wash in is
+    // refused at the move-in (the critic's dealbreakers), and the quick job
+    // teaches the wishes, not that.
+    {
+      id: 'quick-toilet', type: 'toilet', category: 'bathroom', name: 'Toilet', width: 0.4, depth: 0.7, height: 0.8,
+      color: '#FAFAFA', icon: '🚽', price: 0, position: { x: halfW - 0.35, z: halfD - 0.4 }, rotation: Math.PI,
+    },
+    {
+      id: 'quick-basin', type: 'bathroom-sink', category: 'bathroom', name: 'Bathroom Sink', width: 0.6, depth: 0.45, height: 0.85,
+      color: '#FAFAFA', icon: '🪞', price: 0, position: { x: halfW - 1.1, z: halfD - 0.25 }, rotation: Math.PI,
     },
     {
       id: 'quick-nightstand', type: 'nightstand', category: 'bedroom', name: 'Nightstand', width: 0.5, depth: 0.4, height: 0.6,
