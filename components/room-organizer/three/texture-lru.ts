@@ -23,7 +23,7 @@ export const TEXTURE_CACHE_CAPACITY = 32;
 export const PATTERN_CACHE_CAPACITY = 12;
 
 /** Every cache made, for `clearTextureCaches`. They are module-level and few. */
-const caches = new Set<{ clear(): void }>();
+const caches = new Set<{ clear(): void; readonly size: number }>();
 
 /**
  * Empty every texture cache (#559): when the editor unmounts. Only clones are
@@ -32,6 +32,13 @@ const caches = new Set<{ clear(): void }>();
  */
 export function clearTextureCaches(): void {
   for (const cache of caches) cache.clear();
+}
+
+/** How many masters every cache holds together: for tests and the unmount probe. */
+export function textureCacheEntries(): number {
+  let entries = 0;
+  for (const cache of caches) entries += cache.size;
+  return entries;
 }
 
 export class DisposableLruCache<T extends { dispose(): void }> {

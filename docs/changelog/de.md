@@ -2,6 +2,20 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Spiel oder Hausbau: zu Beginn wählen, im Hausmenü wechseln; jeder Modus behält sein eigenes Haus ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Kunden vergeben Aufträge mit Budget, Grundstück und Wünschen; ein schneller erster Auftrag ist bald bewertet ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Einzugstag: Die Kunden leben einen Tag in deinem Haus, sagen, was sie denken, und geben ein bis drei Sterne ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Übergebene Häuser bringen Honorar und Ansehen; Stufen öffnen Grundstücke, Objekte, Etagen, schwierigere Kunden ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Ein Tagesauftrag: jeden Tag derselbe Kunde für alle, mit Serie und einem Ergebnis zum Teilen ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- Die Architekten-Karriere unter Verwalten zeigt Einnahmen, Stufe und fertige Häuser ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- Die App auf Indonesisch, Spanisch und brasilianischem Portugiesisch: insgesamt neun Sprachen
+- Eine Sicherung gleicht mit „Ersetzen“ alles Gespeicherte an; „Ersetzen rückgängig“ holt das Vorige zurück ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Sattel- und Walmdächer auf L-förmigen Häusern, im Bild und in jedem Export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Jede Etage lässt sich nach ihrem eigenen Grundrissbild nachzeichnen ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

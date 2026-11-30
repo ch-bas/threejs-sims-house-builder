@@ -24,6 +24,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: 'Objet retiré de « {floor} » : « {item} »',
   removedManyFrom: '{count} objets retirés de « {floor} »',
   removedUnnamed: 'objet',
+  wallGoneWithOne: 'Mur démoli avec « {item} »',
+  wallGoneWithMany: 'Mur démoli avec les {count} objets qu’il portait',
+  wallsGoneWithOne: 'Cloisons supprimées avec « {item} »',
+  wallsGoneWithMany: 'Cloisons supprimées avec les {count} objets qu’elles portaient',
   undoStale: 'La maison a changé depuis. Utilisez Annuler dans la barre d’outils (Ctrl+Z) pour revenir en arrière.',
   undoButton: 'Annuler',
 

@@ -1,0 +1,48 @@
+import { plural, type MessageParams, type Translation } from '../core';
+import type { careerDaily as en } from '../en/career-daily';
+
+const n = (p: MessageParams): number => Number(p.count);
+
+export const careerDaily: Translation<typeof en> = {
+  title: 'デイリー依頼',
+  intro: '1 日に 1 人の依頼主で、全員に同じ依頼が届きます。家を建てて、友だちとスコアを比べましょう。',
+  residents: (p: MessageParams) => plural(n(p), { other: '住人 {count} 人' }, 'ja'),
+  lot: '敷地 {size}',
+  floors: (p: MessageParams) => plural(n(p), { other: '{count} 階建て' }, 'ja'),
+  budget: '予算 {amount}',
+  fee: '報酬 {amount}',
+  wishes: (p: MessageParams) => plural(n(p), { other: '希望 {count} 件' }, 'ja'),
+  streak: (p: MessageParams) => plural(n(p), { other: '{count} 日連続' }, 'ja'),
+  noStreak: 'まだ連続記録はありません。今日の依頼を完了すると始まります。',
+  start: '今日の依頼を始める',
+  playAgain: 'もう一度プレイ',
+  doneToday: '今日は完了しました（スコア {score}）。明日は新しい依頼主が来ます。',
+  notReady: '今日の依頼はまだ準備できていません。',
+  close: 'デイリー依頼を閉じる',
+  fold: 'デイリー依頼を畳む',
+  show: 'デイリー依頼を表示',
+  // A daily brief played again (practice: never paid, never counted)
+  practiceHint: 'もう一度プレイすると練習になります。報酬はなく、記録にも残りません。',
+  practiceCard: '練習です。この家には報酬がなく、キャリアにも数えられません。',
+  practiceNotPaid: '練習（報酬なし）',
+  practiceDone: '練習が終わりました。報酬はなく、記録にも残りません。',
+  resultTitle: 'デイリー依頼の結果',
+  stars: (p: MessageParams) => plural(n(p), { other: '星 {count}/3' }, 'ja'),
+  score: 'スコア',
+  leftover: '残りの資金',
+  topReason: '主な理由',
+  thumbnailAlt: 'あなたが建てた家',
+  beatIt: '目標スコアを超えました：{score}。',
+  missedIt: 'あと少しでした。目標スコアは {score} でした。',
+  share: '結果を共有',
+  continue: '続ける',
+  shareText: 'デイリー依頼 {date}：星 {stars}/3、スコア {score}、残り {leftover}。超えられますか？',
+  sent: '結果を送信しました。',
+  copied: '結果へのリンクをコピーしました。',
+  tooLarge: 'この家はリンクにするには大きすぎるため、結果を共有できません。',
+  toBeat: '目標スコア',
+  toBeatLine: 'スコア {score} · 残り {leftover}',
+  toBeatBar: '目標：スコア {score} · 残り {leftover}',
+  toBeatToday: '今日のデイリー依頼：超えられますか？',
+  toBeatOther: '{date} のデイリー依頼',
+};

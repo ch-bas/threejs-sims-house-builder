@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useEditorView } from '../contexts';
+import { useCatalogShown } from '../hooks/use-app-mode';
 import { useScrollCue } from '../hooks/use-scroll-cue';
 import { useT } from '../hooks/use-t';
 import { buildToolLabel, buildToolsTitle, categoriesForMode, type BuildToolKey } from '../lib/modes';
@@ -44,7 +45,9 @@ export function BuildToolsPanel(props: BuildToolsPanelProps): JSX.Element {
   const [collapsed, setCollapsed] = useState(false);
   // DESIGN lists the structure tools, FURNISH the furniture ones — the mode
   // pill is the way to the other half, not a longer grid (#151).
-  const tools = categoriesForMode(gameMode);
+  const shown = useCatalogShown();
+  // Game mode leaves the security cameras out (#1028).
+  const tools = categoriesForMode(gameMode).filter((key) => shown.category(key));
   const heading = buildToolsTitle(gameMode);
   // In the phone dock the chips scroll sideways; the edges fade while they do.
   const gridRef = useRef<HTMLDivElement>(null);

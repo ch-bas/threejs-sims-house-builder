@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { roofPeakHeight } from '../lib/roof-shape';
 import { disposeObject } from './builder-utils';
 import { buildExportBuilding } from './building-export';
 import type { RoomLayout } from '../lib/types';
@@ -171,6 +172,27 @@ describe('buildExportBuilding (#373)', () => {
       if (node.type === 'GridHelper') grids += 1;
     });
     expect(grids).toBe(0);
+    disposeObject(root);
+  });
+
+  it.each(['gable', 'hipped'] as const)('builds a %s roof over an L, with no dormer (#785)', (style) => {
+    const cutout = { corner: 'sw' as const, width: 3, depth: 2 };
+    const root = buildExportBuilding(THREE, { ...twoStoreys(), cutout, roof: { style, dormers: [{ id: 'd1', side: 'south', width: 1.6 }] } });
+    const roof = root.children.find((child) => child.name === 'Roof')!;
+    let body: THREE.Object3D | undefined;
+    roof.traverse((node) => {
+      if (node instanceof THREE.Mesh && node.name === 'Roof') body = node;
+    });
+    // The shingled body, out to the eaves (the fascia boards stand half a board past them).
+    const box = new THREE.Box3().setFromObject(body!);
+    expect(box.max.x - box.min.x).toBeCloseTo(8.7, 5);
+    expect(box.max.z - box.min.z).toBeCloseTo(6.7, 5);
+    expect(box.max.y - box.min.y).toBeCloseTo(roofPeakHeight(style, 8, 6, cutout), 5);
+    let dormers = 0;
+    roof.traverse((node) => {
+      if (node.userData.dormerId) dormers += 1;
+    });
+    expect(dormers).toBe(0);
     disposeObject(root);
   });
 

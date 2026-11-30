@@ -32,7 +32,7 @@ import {
   removeReceivedLayout,
   shareHashFromText,
 } from '../lib/pasteboard';
-import { planImagePending, planImageProblem, planImageProblemText, resolvePlanImage } from '../lib/plan-image-ref';
+import { pendingPlanImageRef, planImageProblem, planImageProblemText, resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace, subscribeHouseReplaced } from '../lib/restore-point';
 import { newerLibraryNote } from '../lib/saved-by';
 import { MAX_NAME_LENGTH } from '../lib/schema';
@@ -42,7 +42,6 @@ import {
   KEPT_LABEL_MAX_LENGTH,
   VERSION_HISTORY_STORAGE_KEY,
   VERSION_KEPT_STORAGE_KEY,
-  floorPlanFingerprint,
   getKeptVersion,
   getSnapshot,
   keepLayout,
@@ -56,6 +55,7 @@ import {
   subscribeSnapshots,
   unkeepOutcome,
   unkeepVersion,
+  withSnapshotPlans,
 } from '../lib/version-history';
 import { isComposingKey } from '../lib/walk-input';
 import { PlanThumb } from './plan-thumb';
@@ -286,7 +286,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 
   const handleDelete = async (entry: SavedLayoutEntry) => {
     const ok = await askConfirm({
-      title: t('panelsBHouse.deleteSavedTitle', { name: entry.name }),
+      title: t('panelsBHouse.deleteSavedTitle', { name: houseLabel(entry.name) }),
       body: t('panelsBHouse.deleteSavedBody'),
       confirmLabel: t('panelsBHouse.delete'),
       danger: true,
@@ -299,15 +299,15 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   const handleLoad = async (entry: SavedLayoutEntry) => {
     const loaded = loadNamedLayout(entry.id);
     if (!loaded) {
-      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
+      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: houseLabel(entry.name) }), error: true });
       refresh();
       return;
     }
-    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: houseLabel(entry.name) }) }))) return;
     // Read again: another tab may have saved over it while it asked.
     const read = loadNamedLayout(entry.id);
     if (!read) {
-      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: entry.name }), error: true });
+      setLoaded({ section: 'saved', text: () => t('panelsBHouse.cantOpen', { name: houseLabel(entry.name) }), error: true });
       refresh();
       return;
     }
@@ -315,13 +315,15 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     const fresh = await resolvePlanImage(read);
     onLoad(fresh);
     // Written by a newer version (#933): say what may be missing.
-    const imageProblem = planImagePending(fresh) ? planImageProblem(fresh.floorPlanImageRef) : null;
+    // Any storey's (#936).
+    const pendingRef = pendingPlanImageRef(fresh);
+    const imageProblem = pendingRef === undefined ? null : planImageProblem(pendingRef);
     setLoaded({
       section: 'saved',
       text: () => {
         const newer = newerLibraryNote(entry.savedBy);
         const noImage = imageProblem === null ? '' : ` ${planImageProblemText(imageProblem)}`;
-        return `${t('panelsBHouse.loadedNamed', { name: entry.name })}${newer ? ` ${newer}` : ''}${noImage} ${t('panelsBHouse.undoBringsBack')}`;
+        return `${t('panelsBHouse.loadedNamed', { name: houseLabel(entry.name) })}${newer ? ` ${newer}` : ''}${noImage} ${t('panelsBHouse.undoBringsBack')}`;
       },
     });
   };
@@ -331,7 +333,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     const title =
       summary.name === null
         ? t('notices.replaceTitleRestorePoint', { time })
-        : t('notices.replaceTitleNamedFrom', { name: summary.name, time });
+        : t('notices.replaceTitleNamedFrom', { name: houseLabel(summary.name), time });
     if (!(await confirmReplace(currentLayout, { title }))) return;
     const snapshot = read(summary.id);
     if (!snapshot) {
@@ -343,26 +345,12 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       refresh();
       return;
     }
-    // Snapshots are stored without the floor-plan image to spare the
-    // localStorage quota (#231). The current image is put back only when it
-    // is the very image the snapshot was taken with — matching on the house
-    // isn't enough, since unrenamed houses all share one name (#296).
-    // The house on screen after the answer, not when it asked.
-    const shown = layoutStore.getState().layout;
-    let restored: RoomLayout =
-      shown.floorPlanImage &&
-      summary.floorPlanFingerprint !== null &&
-      summary.floorPlanFingerprint === floorPlanFingerprint(shown.floorPlanImage)
-        ? { ...snapshot, floorPlanImage: shown.floorPlanImage }
-        : snapshot;
-    // The point names its image's ref (#936): fetch it from the image store.
-    // A ref that can't be read now is kept unless the image is gone for good
-    // (and kept always when it is the house on screen's), so a save keeps it.
-    const ref = summary.floorPlanRef;
-    if (restored === snapshot && ref !== null) {
-      const resolved = await resolvePlanImage({ ...snapshot, floorPlanImageRef: ref });
-      if (!planImagePending(resolved) || shown.floorPlanImageRef === ref || planImageProblem(ref) !== 'gone') restored = resolved;
-    }
+    // Snapshots are stored without the floor-plan images to spare the
+    // localStorage quota (#231): each storey's comes back from the house on
+    // screen when it is the very image the snapshot was taken with (#296),
+    // or from the image store by ref (#936). The house on screen after the
+    // answer, not when it asked.
+    const restored = await withSnapshotPlans(snapshot, summary, layoutStore.getState().layout);
     // `onLoad` takes the forced restore point of the house on screen (#298,
     // #352) and applies via the same undoable path as a library/template
     // load (applyLayout without history.clear, #222) — one Ctrl+Z away.
@@ -372,7 +360,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       text: () => `${
         summary.name === null
           ? t('panelsBHouse.restoredHouse', { age: formatAge(Date.now() - summary.savedAt) })
-          : t('panelsBHouse.restoredNamed', { name: summary.name, age: formatAge(Date.now() - summary.savedAt) })
+          : t('panelsBHouse.restoredNamed', { name: houseLabel(summary.name), age: formatAge(Date.now() - summary.savedAt) })
       } ${t('panelsBHouse.undoBringsBack')}`,
     });
   };
@@ -488,17 +476,17 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       }
       setPasteStatus(
         result.duplicate
-          ? { kind: 'info', text: () => t('panelsBHouse.alreadyOnBoard', { name: result.entry.name }) }
+          ? { kind: 'info', text: () => t('panelsBHouse.alreadyOnBoard', { name: houseLabel(result.entry.name) }) }
           : {
               kind: 'info',
               text: () =>
                 result.dropped.length > 0
                   ? t('panelsBHouse.addedDropped', {
-                      name: result.entry.name,
+                      name: houseLabel(result.entry.name),
                       max: MAX_RECEIVED_LAYOUTS,
                       dropped: result.dropped.join(t('panelsBHouse.quotedListSeparator')),
                     })
-                  : t('panelsBHouse.added', { name: result.entry.name }),
+                  : t('panelsBHouse.added', { name: houseLabel(result.entry.name) }),
             }
       );
       setPasteText('');
@@ -509,19 +497,19 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   };
 
   const handleLoadReceived = async (entry: PasteboardEntry) => {
-    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: entry.name }) }))) return;
+    if (!(await confirmReplace(currentLayout, { title: t('notices.replaceTitleNamed', { name: houseLabel(entry.name) }) }))) return;
     // Same undoable path as a library load; `onLoad` takes the restore point
     // (#298, #352). The board keeps its copy, so this can be tried freely.
     onLoad(entry.layout);
     setLoaded({
       section: 'received',
-      text: () => `${t('panelsBHouse.loadedNamed', { name: entry.name })} ${t('panelsBHouse.undoBringsBack')}`,
+      text: () => `${t('panelsBHouse.loadedNamed', { name: houseLabel(entry.name) })} ${t('panelsBHouse.undoBringsBack')}`,
     });
   };
 
   const handleRemoveReceived = async (entry: PasteboardEntry) => {
     const ok = await askConfirm({
-      title: t('panelsBHouse.removeReceivedTitle', { name: entry.name }),
+      title: t('panelsBHouse.removeReceivedTitle', { name: houseLabel(entry.name) }),
       body: t('panelsBHouse.removeReceivedBody'),
       confirmLabel: t('panelsBHouse.remove'),
       danger: true,
@@ -622,7 +610,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                     width={THUMB_WIDTH}
                     height={THUMB_HEIGHT}
                     className="rounded border bg-muted shrink-0"
-                    label={t('panelsBHouse.planOf', { name: entry.name })}
+                    label={t('panelsBHouse.planOf', { name: houseLabel(entry.name) })}
                   />
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="font-medium truncate" title={houseLabel(entry.name)}>
@@ -638,7 +626,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                         variant="secondary"
                         className="h-6 px-2"
                         onClick={() => void handleLoadReceived(entry)}
-                        aria-label={t('panelsBHouse.loadNamed', { name: entry.name })}
+                        aria-label={t('panelsBHouse.loadNamed', { name: houseLabel(entry.name) })}
                       >
                         {t('panelsBHouse.load')}
                       </Button>
@@ -647,7 +635,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                         variant="ghost"
                         className="h-6 px-2"
                         onClick={() => void handleRemoveReceived(entry)}
-                        aria-label={t('panelsBHouse.removeNamed', { name: entry.name })}
+                        aria-label={t('panelsBHouse.removeNamed', { name: houseLabel(entry.name) })}
                       >
                         {t('panelsBHouse.remove')}
                       </Button>
@@ -746,7 +734,7 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
           {t('panelsBHouse.countItems', { count: entry.itemCount })} · {formatDate(entry.savedAt)}
         </div>
       </button>
-      <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: entry.name })}>
+      <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: houseLabel(entry.name) })}>
         ✕
       </Button>
     </li>
@@ -776,7 +764,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
       />
       <div className="flex-1 min-w-0" title={formatDateTime(summary.savedAt)}>
         <div className="font-medium">{formatAge(Date.now() - summary.savedAt)}</div>
-        <div className="text-muted-foreground truncate">{summary.name ?? t('panelsBHouse.unknownHouse')}</div>
+        <div className="text-muted-foreground truncate">{summary.name === null ? t('panelsBHouse.unknownHouse') : houseLabel(summary.name)}</div>
         <div className="text-muted-foreground">
           {t('panelsBHouse.countItems', { count: summary.itemCount })} · {t('panelsBHouse.countFloors', { count: summary.floorCount })}
         </div>
@@ -791,7 +779,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
           aria-label={
             summary.name === null
               ? t('panelsBHouse.restoreVersionFrom', { date })
-              : t('panelsBHouse.restoreNamedFrom', { name: summary.name, date })
+              : t('panelsBHouse.restoreNamedFrom', { name: houseLabel(summary.name), date })
           }
         >
           {t('panelsBHouse.restore')}
@@ -805,7 +793,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
           aria-label={
             summary.name === null
               ? t('panelsBHouse.keepVersionFrom', { date })
-              : t('panelsBHouse.keepNamedFrom', { name: summary.name, date })
+              : t('panelsBHouse.keepNamedFrom', { name: houseLabel(summary.name), date })
           }
         >
           {t('panelsBHouse.keep')}
@@ -883,7 +871,7 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
           />
         )}
         <div className="text-muted-foreground truncate">
-          {version.name ?? t('panelsBHouse.unknownHouse')} · {formatAge(Date.now() - version.savedAt)}
+          {version.name ? houseLabel(version.name) : t('panelsBHouse.unknownHouse')} · {formatAge(Date.now() - version.savedAt)}
         </div>
         <div className="text-muted-foreground">
           {t('panelsBHouse.countItems', { count: version.itemCount })} · {t('panelsBHouse.countFloors', { count: version.floorCount })}

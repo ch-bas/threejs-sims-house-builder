@@ -1,3 +1,5 @@
+import { SIGNAL_RING_COUNT, signalRingRadius } from '../lib/plan-export/plan-geometry';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { ROOM_OBJECT_TAGS } from './room-builder';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -6,8 +8,6 @@ type ThreeModule = typeof import('./three-runtime');
 
 const WIFI_RING_COLORS = [0x00ff00, 0xffff00, 0xff6600] as const;
 const CCTV_RING_COLORS = [0x0088ff, 0x00ddff, 0x8800ff] as const;
-
-const RING_COUNT = 3;
 
 export function addSignalOverlays(
   THREE: ThreeModule,
@@ -35,8 +35,9 @@ function addRings(
   opacityFalloff: number,
   yOffset: number
 ): void {
-  for (let i = 1; i <= RING_COUNT; i++) {
-    const radius = (range * i) / RING_COUNT;
+  // The same rings as the plan and the exports (#559).
+  for (let i = 1; i <= SIGNAL_RING_COUNT; i++) {
+    const radius = signalRingRadius(range, i);
     const geometry = new THREE.RingGeometry(radius - 0.05, radius + 0.05, 64);
     const material = new THREE.MeshBasicMaterial({
       color: colors[i - 1]!,
@@ -49,7 +50,7 @@ function addRings(
       toneMapped: false,
       depthWrite: false,
     });
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = markOcclusionOverlay(new THREE.Mesh(geometry, material));
     mesh.position.set(position.x, yOffset + 0.01, position.z);
     mesh.rotation.x = -Math.PI / 2;
     mesh.renderOrder = 980;

@@ -1,4 +1,5 @@
 import { repairHardBudget } from './budget';
+import { repairCommission } from './career/commissions';
 import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
 import { fitFloorsToCutout } from './cutout';
@@ -410,6 +411,7 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   frontage: true,
   budget: true,
   challenge: true,
+  commission: true,
   grounds: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
@@ -426,6 +428,13 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   zones: true,
   dimensions: true,
   height: true,
+  // A storey's own tracing image (#936); never on floors[0], whose plan is the house's.
+  floorPlanImage: true,
+  floorPlanImageRef: true,
+  floorPlanOpacity: true,
+  floorPlanFitMode: true,
+  floorPlanTransform: true,
+  floorPlanMode: true,
 });
 const ITEM_KEYS = keysOf<FurnitureItem>({
   id: true,
@@ -692,7 +701,7 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   // Pinned dimensions (#921) are notes on the plan: a bad one is dropped, never the house.
   const dimensions = floor.dimensions === undefined ? undefined : repairDimensions(floor.dimensions as unknown);
   if (dimensions) patch.dimensions = dimensions;
-  let repaired = rebuild(floor, FLOOR_KEYS, patch);
+  let repaired = repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch));
   if (facade === null) {
     const { facade: _empty, ...rest } = repaired;
     repaired = rest;
@@ -703,6 +712,42 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   }
   return repaired;
 }
+
+/**
+ * An upper storey's own tracing image (#936), repaired, never refused: a
+ * bad field is dropped (the storey loses only that), an opacity is clamped
+ * into range. The same object when nothing needs it.
+ */
+function repairStoreyPlan(floor: FloorLayout): FloorLayout {
+  const bad: (keyof FloorLayout)[] = [];
+  if (floor.floorPlanImage !== undefined && !isDataImageUrl(floor.floorPlanImage)) bad.push('floorPlanImage');
+  if (floor.floorPlanImageRef !== undefined && !isPlanImageRef(floor.floorPlanImageRef)) bad.push('floorPlanImageRef');
+  if (floor.floorPlanFitMode !== undefined && !FIT_MODES.includes(floor.floorPlanFitMode)) bad.push('floorPlanFitMode');
+  if (floor.floorPlanMode !== undefined && !isFloorPlanMode(floor.floorPlanMode)) bad.push('floorPlanMode');
+  if (floor.floorPlanOpacity !== undefined && !isFiniteNumber(floor.floorPlanOpacity)) bad.push('floorPlanOpacity');
+  const transform = floor.floorPlanTransform === undefined ? undefined : repairFloorPlanTransform(floor.floorPlanTransform);
+  if (floor.floorPlanTransform !== undefined && transform === undefined) bad.push('floorPlanTransform');
+  const opacity = isFiniteNumber(floor.floorPlanOpacity) ? Math.min(1, Math.max(0, floor.floorPlanOpacity)) : undefined;
+  const opacityChanged = opacity !== undefined && opacity !== floor.floorPlanOpacity;
+  const transformChanged = transform !== undefined && transform !== floor.floorPlanTransform;
+  if (bad.length === 0 && !opacityChanged && !transformChanged) return floor;
+  const next: FloorLayout = { ...floor };
+  for (const key of bad) delete next[key];
+  if (opacityChanged) next.floorPlanOpacity = opacity;
+  if (transformChanged) next.floorPlanTransform = transform;
+  return next;
+}
+
+/** The ground floor's plan is the house's (#936): plan fields on `floors[0]` itself are dropped. */
+function withoutGroundFloorPlanFields(floors: FloorLayout[]): FloorLayout[] {
+  const ground = floors[0];
+  if (!ground || !PLAN_FIELD_KEYS.some((key) => ground[key] !== undefined)) return floors;
+  const next: FloorLayout = { ...ground };
+  for (const key of PLAN_FIELD_KEYS) delete next[key];
+  return [next, ...floors.slice(1)];
+}
+
+const PLAN_FIELD_KEYS = ['floorPlanImage', 'floorPlanImageRef', 'floorPlanOpacity', 'floorPlanFitMode', 'floorPlanTransform', 'floorPlanMode'] as const;
 
 /**
  * A storey's pinned dimensions as stored (#921): only well-formed pins with
@@ -804,7 +849,7 @@ function repairFields(layout: RoomLayout): RoomLayout {
   }
   const patch: Partial<RoomLayout> = {
     name: capText(layout.name, MAX_NAME_LENGTH),
-    floors: mapSame(mapSame(layout.floors, repairFloor), (floor) => repairZoneShapes(floor, layout)),
+    floors: withoutGroundFloorPlanFields(mapSame(mapSame(layout.floors, repairFloor), (floor) => repairZoneShapes(floor, layout))),
   };
   if (layout.id !== undefined) patch.id = capText(layout.id, MAX_ID_LENGTH);
   if (layout.roof) patch.roof = repairRoof(layout.roof);
@@ -830,12 +875,8 @@ function repairFields(layout: RoomLayout): RoomLayout {
     const problem = entranceProblem(entrance, context);
     if (problem === 'too-low' || problem === 'cutout-clash') patch.floors = mapSame(patch.floors ?? layout.floors, withoutPorchParts);
   }
-  // A pitched roof can't cover an L, so a file that says both gets a flat one
-  // rather than a rectangle over the notch (#727).
-  if (layout.cutout !== undefined) {
-    patch.cutout = pick(layout.cutout, CUTOUT_KEYS);
-    if (patch.roof && (patch.roof.style === 'gable' || patch.roof.style === 'hipped')) patch.roof = { ...patch.roof, style: 'flat' };
-  }
+  // A gable or hipped roof covers an L as two wings (#785): it loads as stored.
+  if (layout.cutout !== undefined) patch.cutout = pick(layout.cutout, CUTOUT_KEYS);
   // The hard budget (#463e) is repaired, never refused: anything that isn't
   // an object switches it off rather than costing the user their house.
   let source = layout;
@@ -857,6 +898,23 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.challenge = challenge;
+    }
+  }
+  // A client's commission (#1022) likewise: one this version can't
+  // regenerate is dropped and the house loads as a free build. A house has
+  // a commission or a challenge, never both: the commission wins.
+  if (layout.commission !== undefined) {
+    const commission = repairCommission(layout.commission);
+    if (commission === undefined) {
+      const { commission: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.commission = commission;
+      if (source.challenge !== undefined) {
+        const { challenge: _dropped, ...rest } = source;
+        source = rest;
+        delete patch.challenge;
+      }
     }
   }
   // Garden surfaces (#924) are repaired, never refused: malformed ones go.

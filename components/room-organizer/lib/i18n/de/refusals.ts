@@ -50,8 +50,8 @@ export const refusals: Translation<typeof en> = {
       ? `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Türen ${opens(p.how, true)}: ${String(p.names)}.`
       : `Es ${p.hung ? 'hängt' : 'steht'} im Bereich, in dem diese Tür ${opens(p.how, false)}: ${String(p.names)}.`,
 
-  pitchedRoofOnL: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Wähle zuerst ein Flachdach oder kein Dach.',
-  pitchedOverCutout: 'Ein Sattel- oder Walmdach passt noch nicht auf ein L-förmiges Haus. Entferne zuerst die Eckaussparung.',
+  dormersOnL: 'Gauben passen nur auf das Dach eines rechteckigen Hauses. Entferne die Gauben, bevor du die Ecke ausschneidest.',
+  dormersNeedRectangle: 'Gauben passen nur auf das Dach eines rechteckigen Hauses: Schließe die Eckaussparung, um eine hinzuzufügen.',
   cutoutThroughEntrance: 'Diese Ecke würde durch den zurückgesetzten Eingang schneiden. Verschieb zuerst den Eingang.',
   stairsInCorner: '„{item}“ steht in dieser Ecke. Verschieb sie zuerst.',
   noClearSpot: 'Für „{item}“ ist kein freier Platz mehr. Schaff Platz oder entferne es zuerst.',
@@ -102,6 +102,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Hier und daneben ist kein freier Platz für die Kopie.',
   noFreeSpotBecause: 'Hier und daneben ist kein freier Platz für die Kopie. {reason}',
 
+  openingOnWallAxis: '„{item}“ bleibt an seiner Wand ausgerichtet: Es lässt sich nur umdrehen.',
   wallItemWontFit: '„{item}“ würde nicht mehr auf diese Wand passen: Verschieb es zuerst.',
   wallBothWontFit: '„{first}“ und „{second}“ würden nicht mehr beide auf diese Wand passen: Verschieb zuerst eins davon.',
   wallDecorOverOpening: '„{decor}“ würde dann vor „{opening}“ hängen: Verschieb zuerst eins davon.',
@@ -121,6 +122,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Gartenobjekte gehören ins Erdgeschoss',
   closeDialogFirst: 'Schließ zuerst den offenen Dialog und versuch es dann noch einmal mit der Datei.',
+  backupTooLarge: 'Diese Sicherung ist zu groß, um sie hier zu öffnen ({size} MB; Sicherungen bis {limit} MB).',
   dropOneFile: 'Leg immer nur eine Datei ab.',
   openOneFile: 'Öffne immer nur eine Datei.',
   dropNotHouseFile: '„{file}“ ist keine Hausdatei. Leg ein Haus oder eine Sicherung als .json ab.',

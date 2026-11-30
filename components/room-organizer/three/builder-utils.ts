@@ -52,6 +52,11 @@ export function markSharedTexture<T extends ThreeNS.Texture>(texture: T): T {
  * materials, and textures (including our procedural CanvasTextures) stay
  * resident on the GPU until explicitly disposed. Every removal path must
  * call this, otherwise repeated scene rebuilds leak GPU memory.
+ *
+ * One owner per texture (#559): every texture a material holds is disposed,
+ * and three counts users per Texture object, not per mesh, so a texture that
+ * another group still on screen also renders must be `markSharedTexture`d
+ * (and freed by its module), or this deletes it under that group.
  */
 export function disposeObject(obj: ThreeNS.Object3D): void {
   obj.traverse((node) => {

@@ -1850,6 +1850,22 @@ html[data-photo] .pc-world [data-confirm-dialog],
 html[data-photo] .pc-world [data-confirm-dialog] * {
   visibility: visible;
 }
+/* Move-in reveal (#1030): html[data-reveal] hides the HUD like photo mode, so
+   nothing edits the house while it is lived in; the scene, the reveal card,
+   the notices and the live region stay. */
+html[data-reveal] .pc-world * {
+  visibility: hidden;
+}
+html[data-reveal] .pc-world .pc-scene-canvas,
+html[data-reveal] .pc-world .pc-move-in-reveal,
+html[data-reveal] .pc-world .pc-move-in-reveal *,
+html[data-reveal] .pc-world .pc-status-toasts,
+html[data-reveal] .pc-world .pc-status-toasts *,
+html[data-reveal] .pc-world [data-announcer],
+html[data-reveal] .pc-world [data-confirm-dialog],
+html[data-reveal] .pc-world [data-confirm-dialog] * {
+  visibility: visible;
+}
 .pc-photo-bar-hint {
   padding: 0 8px 0 12px;
   font-family: var(--pc-font-display);
@@ -2112,6 +2128,21 @@ html[data-photo] .pc-world [data-confirm-dialog] * {
   }
 }
 
+/* A tile the career locks (#1026): its level, top left, at full contrast. */
+.pc-career-lock {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  background: #1f2937;
+  color: #fff;
+  font: 700 9px/1.2 var(--pc-font-display);
+  pointer-events: none;
+}
 /* Catalogue colour variants (#621) */
 /* Swatch dots in the top-right corner of a tile whose entry comes in more
    than one colour. A two-tone ring reads on the dark strip and the light
@@ -2512,4 +2543,316 @@ html:lang(ja) {
 /* A short Japanese tab label ("スタイル") stays on one line. */
 html:lang(ja) [role="tab"] {
   word-break: keep-all;
+}
+
+/* The house menu (#1036): where the badge has no room for its 🌐 button
+   beside the floor and wall pills (measured in lot-badge.tsx, which sets
+   `data-house-menu-folded`), the drawer the badge opens carries the menu
+   instead. */
+.pc-house-menu-card {
+  display: none;
+}
+html[data-house-menu-folded] .pc-house-menu-button {
+  display: none !important;
+}
+html[data-house-menu-folded] .pc-house-menu-card {
+  display: flex;
+}
+
+/* The View menu scrolls when the window is too short for it: its bottom
+   edge fades while more is below (#1036). */
+.pc-view-menu[data-more-after] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+
+/* ================================================================
+   Longer languages (#1044): German runs about 30% longer than English,
+   with French, Turkish, Indonesian, Spanish and Portuguese close behind.
+   `html[data-long-text]` is set for them alone (lib/i18n/core.ts), so
+   English and Chinese keep their layout to the pixel; Japanese joins a rule
+   by name where its katakana compounds need it. No rule shrinks a font or a
+   tap target, and words break only where the language hyphenates them.
+   ================================================================ */
+
+/* A name that would end in "…" takes a second line instead. */
+html[data-long-text] .pc-fit-clamp,
+html:lang(ja) .pc-fit-clamp {
+  white-space: normal;
+  hyphens: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* The Buy tab's narrow category chips: a third line (Auf-be-wah-rung). */
+html[data-long-text] .pc-fit-clamp--3,
+html:lang(ja) .pc-fit-clamp--3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+/* The phone catalogue strip's two-line names hyphenate a long compound. */
+html[data-long-text] .pc-strip-name {
+  hyphens: auto;
+}
+
+/* A button whose label outgrows its line wraps inside it and grows taller;
+   on one line it keeps its height. */
+html[data-long-text] .pc-fit-button,
+html:lang(ja) .pc-fit-button {
+  white-space: normal;
+  height: auto;
+  min-height: 2.25rem;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  line-height: 1.2;
+  text-align: center;
+  hyphens: auto;
+}
+html[data-long-text] .pc-fit-button--sm,
+html:lang(ja) .pc-fit-button--sm {
+  min-height: 2rem;
+}
+
+/* A row's label column (sliders, choices, colour) keeps its width, so the
+   rows' controls stay lined up: a longer word takes a second line,
+   hyphenated (REICH-WEITE, COU-LEUR), and only a word that can't break
+   (the width letter "An") widens it. */
+html[data-long-text] .pc-row-label {
+  flex-shrink: 0;
+  min-width: min-content;
+  line-height: 1.15;
+  hyphens: auto;
+}
+
+/* Drawer tabs keep their padding: each takes the width its name needs
+   (VERWALTEN beside STIL), a long one hyphenates onto a second line, and a
+   name that can't break (CONSTRUIRE on the narrowest phone) moves its tab
+   to a second row rather than spill out of it. */
+html[data-long-text] .pc-side-tabs {
+  display: flex !important;
+  flex-wrap: wrap;
+}
+html[data-long-text] .pc-side-tabs > [role='tab'] {
+  flex: 1 1 auto;
+  min-width: 44px;
+}
+html[data-long-text] .pc-side-tabs > [role='tab'] > span {
+  max-width: 100%;
+  text-align: center;
+  hyphens: auto;
+}
+
+/* Floor switcher heading: the buttons wrap under the title. */
+html[data-long-text] .pc-floor-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+html[data-long-text] .pc-floor-head > div {
+  margin-left: auto;
+}
+/* A floor's row: where the name and its item count don't share a line, the
+   count goes under the name, and the row grows to hold both. */
+html[data-long-text] .pc-floor-row > button.pc-tile > span {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+html[data-long-text] .pc-floor-row > button.pc-tile > span > span:first-child {
+  min-width: 0;
+  hyphens: auto;
+}
+html[data-long-text] .pc-floor-row > button.pc-tile > span > span:last-child {
+  margin-left: auto;
+}
+@media (pointer: coarse) {
+  html[data-long-text] .pc-floor-row > button.pc-tile {
+    height: auto !important;
+    min-height: 44px;
+  }
+}
+
+/* Item actions: equal columns that never grow past the row; a long label
+   gives up the tracking and the side padding first, then hyphenates onto a
+   second line that fits the tile's English height (45.5px), so the sheet
+   covers no more of the scene. */
+html[data-long-text] .pc-item-actions {
+  grid-template-columns: none !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+html[data-long-text] .pc-item-actions > .pc-tile {
+  padding: 3px 1px !important;
+  min-height: 45.5px;
+}
+html[data-long-text] .pc-item-actions > .pc-tile > span {
+  line-height: 1;
+  letter-spacing: 0 !important;
+  max-width: 100%;
+  text-align: center;
+  hyphens: auto;
+}
+
+/* Build tool labels: two lines in the desktop rail's tiles. */
+html[data-long-text] .pc-build-tools-label {
+  white-space: normal !important;
+  text-overflow: clip !important;
+  text-align: center;
+  hyphens: auto;
+  line-height: 1.1 !important;
+  max-height: 2.2em;
+}
+
+/* Touch camera buttons stay round: a caption wider than the button steps
+   out of sight (panels/touch-mode-toggle), and the icon and the button's
+   name remain. */
+.pc-touch-button[data-caption-hidden] > span {
+  display: none;
+}
+
+/* The walk's status chip keeps its one line: the look hint gives way
+   ("…") before the close button would leave the screen. */
+html[data-long-text] .pc-walk-status > .pc-glass {
+  max-width: 100%;
+}
+html[data-long-text] .pc-walk-status .pc-walk-exit {
+  flex-shrink: 0;
+}
+html[data-long-text] .pc-walk-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* On the narrowest phones too little of it would show: it steps aside with
+   its separator. */
+@media (max-width: 359px) {
+  html[data-long-text] .pc-walk-hint,
+  html[data-long-text] .pc-walk-status > .pc-glass > :has(+ .pc-walk-hint) {
+    display: none;
+  }
+}
+
+/* Wall pattern tiles: a two-word or long finish name takes two lines
+   (PAPIER / PEINT, CARRE-LAGE, サイディング) inside the tile. */
+html[data-long-text] .pc-paint-patterns .pc-tile > span,
+html:lang(ja) .pc-paint-patterns .pc-tile > span {
+  white-space: normal !important;
+  max-width: 100%;
+  text-align: center;
+  hyphens: auto;
+}
+
+/* Wherever the mode pill shows its full names (not in the dock, which has
+   short ones), the mode panel grows to the longest (EINRICHTEN, CONCEVOIR)
+   instead of pushing the pill past the screen's edge. */
+@media (min-width: 1101px), (min-width: 769px) and (min-height: 501px) {
+  html[data-long-text] .pc-mode-panel {
+    width: fit-content !important;
+    min-width: 248px;
+  }
+}
+
+@media (max-width: 768px), (max-width: 1100px) and (max-height: 500px) {
+  /* Dock chips: wide enough for the label, in the sideways row. */
+  html[data-long-text] .pc-build-tools-grid .pc-tile {
+    width: auto !important;
+    flex-shrink: 0;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  html[data-long-text] .pc-build-tools-label {
+    white-space: nowrap !important;
+    max-height: none;
+  }
+  /* The paint panel's face and surface toggles give their side padding and
+     tracking to the longer names (INNEN AUSSEN WAND BODEN), so they stay on
+     the title's line instead of wrapping under it and leaving a strip. */
+  html[data-long-text] .pc-hud-left .pc-paint-tabs .pc-tile {
+    min-width: 44px;
+    padding-left: 5px !important;
+    padding-right: 5px !important;
+    letter-spacing: 0 !important;
+  }
+}
+
+/* What's new on a phone (#1044): in a longer language the card keeps
+   English's height for these notes and the notes scroll under its heading
+   (the scroller takes the keyboard), so the card covers no more scene. */
+html[data-long-text] .pc-whats-new--compact,
+html:lang(ja) .pc-whats-new--compact {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+html[data-long-text] .pc-whats-new__notes,
+html:lang(ja) .pc-whats-new__notes {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 500px) {
+  html[data-long-text] .pc-whats-new--compact,
+  html:lang(ja) .pc-whats-new--compact {
+    max-height: min(calc(var(--pc-dock-top, 100dvh) - var(--pc-top-pills-bottom, 120px) - 20px), 267px);
+  }
+}
+@media (min-width: 501px) and (max-width: 768px) {
+  html[data-long-text] .pc-whats-new--compact,
+  html:lang(ja) .pc-whats-new--compact {
+    max-height: min(calc(var(--pc-dock-top, 100dvh) - var(--pc-top-pills-bottom, 120px) - 20px), 183px);
+  }
+}
+html[data-long-text] .pc-whats-new__notes:focus-visible,
+html:lang(ja) .pc-whats-new__notes:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: 2px;
+}
+
+/* The top-right pills on a phone (#1044): in a longer language the walls
+   pill's names (HOCH SCHNITT RUNTER) would push it under the floor pill, a
+   second row of chrome over the scene. The names keep the row: the pills
+   drop their tracking and the walls pill its icons. */
+@media (max-width: 500px) {
+  html[data-long-text] .pc-wall-pill .pc-tile > svg {
+    display: none !important;
+  }
+  html[data-long-text] .pc-wall-pill .pc-tile,
+  html[data-long-text] .pc-floor-pill .pc-tile {
+    letter-spacing: 0 !important;
+  }
+}
+
+/* The dock's mode pill keeps the full mode names the app's text refers to
+   (#1044): each cell takes the width its name needs, and on a phone of 375px
+   or less a name that still doesn't fit takes a second line, hyphenated,
+   inside the 44px cell (a third line grows it). */
+@media (max-width: 768px), (max-width: 1100px) and (max-height: 500px) {
+  html[data-long-text] .pc-mode-pill__cell {
+    flex: 1 1 auto !important;
+    min-width: 44px;
+  }
+}
+@media (max-width: 375px) {
+  html[data-long-text] .pc-mode-pill__cell {
+    height: auto !important;
+    min-height: 44px;
+    padding: 2px 0 !important;
+  }
+  /* Two lines of the 10px name fit the 44px cell with its icon. */
+  html[data-long-text] .pc-mode-pill__cell .pc-mode-label {
+    max-width: 100%;
+    text-align: center;
+    line-height: 1;
+    hyphens: auto;
+  }
+}
+@media (max-width: 500px) {
+  /* The walls pill's tiles keep a 44px width (BAS, BAJO). */
+  html[data-long-text] .pc-wall-pill .pc-tile {
+    min-width: 44px !important;
+  }
+}
+/* A cut What's new list fades at its bottom edge while more follows. */
+.pc-whats-new__notes[data-more-after] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }

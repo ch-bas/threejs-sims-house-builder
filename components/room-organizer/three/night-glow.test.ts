@@ -46,6 +46,24 @@ describe('applyNightGlow (#759)', () => {
     expect(lit.material.opacity).toBe(0.4);
   });
 
+  it('takes the tint out of a pane for a walker inside at night, and gives it back (#953)', () => {
+    const glass = pane('litGlass');
+    glass.material.color.setHex(0x90caf9);
+    const scene = new THREE.Scene();
+    scene.add(furniture('win', glass));
+    applyNightGlow(THREE, scene, { plan: PLAN, level: 1, indoors: true, outsideDark: 1 });
+    expect(glass.material.color.getHex()).not.toBe(0x90caf9);
+    expect(glass.material.color.r).toBeLessThan(0.1 * new THREE.Color(0x90caf9).r + 1e-6);
+    // Repeated, it scales from the builder's tint, not from the last one.
+    applyNightGlow(THREE, scene, { plan: PLAN, level: 1, indoors: true, outsideDark: 1 });
+    expect(glass.material.color.r).toBeGreaterThan(0.05 * new THREE.Color(0x90caf9).r);
+    // The orbit view, and the day, keep the builder's pane.
+    applyNightGlow(THREE, scene, { plan: PLAN, level: 1, indoors: true });
+    expect(glass.material.color.getHex()).toBe(0x90caf9);
+    applyNightGlow(THREE, scene, { plan: PLAN, level: 0, indoors: true, outsideDark: 0 });
+    expect(glass.material.color.getHex()).toBe(0x90caf9);
+  });
+
   it('leaves a ghosted window a ghost', () => {
     const ghost = pane('litGlass', 0.2);
     const scene = new THREE.Scene();

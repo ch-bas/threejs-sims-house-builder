@@ -5,7 +5,9 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
+import { useToolFilter } from '../hooks/use-app-mode';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
+import { removeWallsWithNotice } from '../hooks/use-item-commands';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
@@ -64,6 +66,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   const [importedFile, setImportedFile] = useState<string | null>(null);
   // AR (#937): Quick Look where Safari offers it, a USDZ file elsewhere.
   const usdz = useUsdzExport(layout);
+  // Game mode leaves the planning exports out (#1028).
+  const shows = useToolFilter();
 
   const hasItems = activeFloor.items.length > 0;
   const buildingHasItems = hasItems || layout.floors.some((floor) => floor.items.length > 0);
@@ -127,7 +131,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
             >
               {t('aTools.byCategory')}
             </Button>
@@ -137,7 +141,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
             >
               {t('aTools.bySize')}
             </Button>
@@ -228,7 +232,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 confirmLabel: t('aTools.clearWallsConfirm'),
                 danger: true,
               }).then((ok) => {
-                if (ok) actions.clearInteriorWalls();
+                if (ok) removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all', playCue);
               });
             }}
             variant="outline"
@@ -258,6 +262,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             </Button>
             {/* The inventory lists every floor's items, so it is gated on
                 the building having any, not just this floor (#430). */}
+            {shows('inventoryCsv') && (
             <Button
               onClick={() => downloadInventoryCsv(layout)}
               variant="outline"
@@ -268,6 +273,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               📊 CSV
             </Button>
+            )}
+            {shows('scheduleCsv') && (
             <Button
               onClick={() => downloadScheduleCsv(layout)}
               variant="outline"
@@ -278,6 +285,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               {t('aTools.schedule')}
             </Button>
+            )}
+            {shows('exportGlb') && (
             <Button
               onClick={props.onExportGlb}
               variant="outline"
@@ -288,10 +297,12 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               🧊 GLB
             </Button>
+            )}
             {/* The plan exports of the active floor (#230). Not gated on
                 hasItems: the walls, openings and zones alone are a valid
                 plan — the blueprint included (#437). The SVG lists the
                 floor's items under the plan (#424). */}
+            {shows('printBlueprint') && (
             <Button
               onClick={() =>
                 printInPopup('blueprint', async () => {
@@ -305,6 +316,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               {t('aTools.print')}
             </Button>
+            )}
+            {shows('exportSvg') && (
             <Button
               onClick={() =>
                 downloadPlanFile(async () => ({
@@ -323,6 +336,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               🖼 SVG
             </Button>
+            )}
+            {shows('exportDxf') && (
             <Button
               onClick={() =>
                 downloadPlanFile(async () => ({
@@ -342,9 +357,10 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             >
               📐 DXF
             </Button>
+            )}
             {/* The whole building at one scale (#405): floors stacked down
                 one SVG, side by side in one DXF on the same layers. */}
-            {multiStorey && (
+            {multiStorey && shows('exportSvg') && shows('exportDxf') && (
               <>
                 <Button
                   onClick={() =>
@@ -415,7 +431,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               </Button>
             )}
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
-            <PrintPlanControl />
+            {shows('printToScale') && <PrintPlanControl />}
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">
               {t('aTools.link')}
             </Button>

@@ -2,7 +2,7 @@ import { LAMP_POOL_SIZE, type LampPoolPlan } from '../lib/night-lights';
 import { fitSunShadow, type ShadowBox, type SunShadowFit, type Vec3 } from '../lib/sun-shadow';
 import { disposeScene } from './builder-utils';
 import { applyOutdoorWeather } from './outdoor';
-import { applyOutdoorLampMask, setOutdoorLampMaskLive } from './outdoor-lamps';
+import { applyOutdoorLampMask, setOutdoorLampMaskLive, setOutdoorSkyFill } from './outdoor-lamps';
 import { SKY_RADIUS, followCamera, mulberry32, updateSky } from './sky';
 import type { Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -267,12 +267,17 @@ const FILL_KEY = 'indoorFill';
  * turned from a lamp was black beside a bright wall. 0 is the plain sky fill,
  * and the orbit view always stays there. No light added: it leans the
  * hemisphere over, and `applyTimeOfDay` keeps it through an hour step.
+ * Outdoor surfaces keep the plain sky fill while the lamps are on (#953).
  */
 export function applyIndoorFill(scene: ThreeNS.Scene, fill: number): void {
   scene.userData[FILL_KEY] = fill;
   const hemisphere = scene.children.find((obj) => obj.userData.type === LIGHTING_TAGS.Hemisphere) as ThreeNS.HemisphereLight | undefined;
   const sky = hemisphere?.userData.sky as SkyProfile['hemisphere'] | undefined;
   if (!hemisphere || !sky) return;
+  // Outdoors keeps the plain sky, also seen through a window (#953).
+  const outdoorSky = hemisphere.color.setHex(sky.sky).multiplyScalar(sky.intensity);
+  const outdoorGround = hemisphere.groundColor.setHex(sky.ground).multiplyScalar(sky.intensity);
+  setOutdoorSkyFill(outdoorSky, outdoorGround);
   hemisphere.color.setHex(mixHex(sky.sky, ROOM_BOUNCE_SKY, fill));
   hemisphere.groundColor.setHex(mixHex(sky.ground, ROOM_BOUNCE_GROUND, fill));
   hemisphere.intensity = sky.intensity + (ROOM_BOUNCE - sky.intensity) * fill;
@@ -447,6 +452,11 @@ const NOON_AMBIENT = 0.45;
 const NIGHT_HEMI = 0.14;
 const DUSK_HEMI = 0.42;
 const HEMI_NOON_INTENSITY = 0.37;
+// r187's PMREM (cube render targets, three#34585) spreads the studio light a
+// little differently: faces turned up gain about 1.5 % luminance and walls
+// lose about as much. A single scale can't fix both, and moving fill from the
+// hemisphere light to the ambient one closed less than a point, so these keep
+// their r186 values (#735).
 const NIGHT_ENVIRONMENT = 0.06;
 const DUSK_ENVIRONMENT = 0.33;
 const NOON_ENVIRONMENT = 0.4;

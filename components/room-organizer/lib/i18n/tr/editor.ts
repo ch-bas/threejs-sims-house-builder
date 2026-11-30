@@ -21,6 +21,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: '“{item}” kaldırıldı ({floor})',
   removedManyFrom: '{count} eşya kaldırıldı ({floor})',
   removedUnnamed: 'eşya',
+  wallGoneWithOne: 'Duvar, üzerindeki “{item}” ile birlikte yıkıldı',
+  wallGoneWithMany: 'Duvar, üzerindeki {count} eşyayla birlikte yıkıldı',
+  wallsGoneWithOne: 'İç duvarlar, üzerlerindeki “{item}” ile birlikte kaldırıldı',
+  wallsGoneWithMany: 'İç duvarlar, üzerlerindeki {count} eşyayla birlikte kaldırıldı',
   undoStale: 'Ev o zamandan beri değişti. Geri gitmek için araç çubuğundaki Geri al’ı (Ctrl+Z) kullanın.',
   undoButton: 'Geri al',
 

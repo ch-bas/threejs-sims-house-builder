@@ -11,6 +11,8 @@ import { ROOM_SHAPES } from '../room-shapes';
 import { THEME_LIST } from '../themes';
 import DE from './de';
 import { catalogue as en } from './en/catalogue';
+import ES from './es';
+import ID from './id';
 import JA from './ja';
 import {
   NAME_ALIASES,
@@ -32,12 +34,13 @@ import {
   variantLabel,
   weatherLabel,
 } from './names';
+import PT from './pt';
 import TR from './tr';
 import { setLanguage } from './index';
 import type { CatalogItem } from '../types';
 
 const ENTRIES = FURNITURE_CATALOG as readonly CatalogItem[];
-const OTHERS = { de: DE.catalogue, tr: TR.catalogue, ja: JA.catalogue } as const;
+const OTHERS = { de: DE.catalogue, tr: TR.catalogue, ja: JA.catalogue, id: ID.catalogue, es: ES.catalogue, pt: PT.catalogue } as const;
 const TEMPLATE_KEYS = Object.keys(ROOM_TEMPLATES) as RoomTemplateKey[];
 
 function english(key: string): unknown {
@@ -65,7 +68,7 @@ describe('catalogue names (#1041)', () => {
   });
 
   it('names every type in German, Turkish and Japanese', async () => {
-    for (const lang of ['de', 'tr', 'ja'] as const) {
+    for (const lang of ['de', 'tr', 'ja', 'id', 'es', 'pt'] as const) {
       await setLanguage(lang);
       for (const entry of ENTRIES) {
         expect(catalogueName(entry.type, entry.name, entry.openingStyle), `${lang}: ${entry.name}`).toBe(

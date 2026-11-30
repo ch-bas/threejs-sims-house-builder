@@ -2,6 +2,20 @@
 
 Les lignes « Added » des versions de CHANGELOG.md en français, pour la carte Nouveautés (#1047). Chaque version a exactement autant de points que le changelog anglais, dans le même ordre ; les liens et les parenthèses disparaissent sur la carte, et une ligne de plus de 110 caractères est coupée à un mot. Les versions non traduites s’affichent en anglais.
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- Jeu ou construction libre : choisissez au départ, changez dans le menu de la maison ; chaque mode a sa maison ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- Des clients passent commande : budget, terrain, souhaits ; une première commande rapide est vite notée ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- Emménagement : les clients vivent un jour chez vous, donnent leur avis et une note d’une à trois étoiles ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- Maisons remises : honoraires et réputation ; les niveaux ouvrent terrains, objets, étages et clients exigeants ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- Une commande du jour : le même client pour tous chaque jour, avec une série et un résultat à partager ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- L’écran Carrière d’architecte, dans Gérer, montre vos gains, votre niveau et vos maisons terminées ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- L’application en indonésien, en espagnol et en portugais du Brésil : neuf langues en tout
+- « Remplacer » aligne maisons et réglages sur une sauvegarde ; « Annuler le remplacement » les rétablit ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- Toits à deux pans et à quatre pans sur les maisons en L, à l’écran et dans chaque export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- Chaque étage peut être tracé d’après sa propre image de plan ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

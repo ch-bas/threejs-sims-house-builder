@@ -14,6 +14,7 @@ import {
   subscribeNotices,
   subscribeZoneNameRequests,
   UNDO_STALE_MESSAGE,
+  wallsGoneMessage,
   type Notice,
 } from './editor-notices';
 
@@ -122,6 +123,14 @@ describe('notice actions (#651)', () => {
     expect(removedMessage(['Sofa'])).toBe('Removed Sofa');
     expect(removedMessage(['Sofa', 'Bed', 'Lamp'])).toBe('Removed 3 items');
     expect(removedMessage(['Sofa', 'Bed'], 'Ground floor')).toBe('Removed 2 items from Ground floor');
+  });
+
+  it('says what went with a wall, and nothing when nothing did (#740)', () => {
+    expect(wallsGoneMessage([], 'one')).toBeNull();
+    expect(wallsGoneMessage(['Door'], 'one')).toBe('Removed the wall and its Door');
+    expect(wallsGoneMessage(['Door', 'Window'], 'one')).toBe('Removed the wall and the 2 items on it');
+    expect(wallsGoneMessage(['Door'], 'all')).toBe('Removed the walls and the Door on them');
+    expect(wallsGoneMessage(['Door', 'Window', 'Painting'], 'all')).toBe('Removed the walls and the 3 items on them');
   });
 
   it('finds what a removal took away', () => {

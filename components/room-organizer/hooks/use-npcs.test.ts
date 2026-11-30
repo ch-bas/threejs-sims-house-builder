@@ -9,17 +9,16 @@ import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
 import { type NeedBubbleAtlas, buildNeedBubble } from '../three/need-bubbles';
 import {
   NPC_REPAINT,
-  NPC_SHADOW,
-  NPC_SHADOW_INTERVAL_MS,
+  NPC_MOVED_REPAINT,
   NPC_STILL,
   type NpcSeats,
   type NpcState,
   planNeed,
   planRoute,
   planSeat,
-  npcShadowPacer,
   rehomeNpcs,
   stepNpcs,
+  walkerSun,
   wayAheadBlocked,
 } from './use-npcs';
 import type { KeepOutRect } from '../lib/geometry';
@@ -60,7 +59,7 @@ function walker(overrides: Partial<NpcState> = {}, to = { x: 2, z: 0 }): NpcStat
     mode: overrides.pause ? 'pause' : 'walk',
     phase: 0,
     pause: 0,
-    shadowSettle: 0,
+    repaintSettle: 0,
     seat: null,
     target: { x: 0, z: 0 },
     lift: 0,
@@ -93,19 +92,19 @@ function rigged(overrides: Partial<NpcState> = {}, to?: { x: number; z: number }
   return walker({ group, anim: { mixer, walk, stand: [idle], current: walk }, ...overrides }, to);
 }
 
-describe('stepNpcs shadow requests (#400)', () => {
-  it('a walking figure moves a caster: recompute the shadow map', () => {
-    expect(stepNpcs([rigged()], FRAME, OPEN, 0)).toBe(NPC_SHADOW);
+describe('stepNpcs repaint requests (#400)', () => {
+  it('a walking figure moves: repaint', () => {
+    expect(stepNpcs([rigged()], FRAME, OPEN, 0)).toBe(NPC_MOVED_REPAINT);
   });
 
   it('a rigged figure idling at its waypoint only needs a repaint', () => {
     expect(stepNpcs([rigged({ pause: 3 })], FRAME, OPEN, 0)).toBe(NPC_REPAINT);
   });
 
-  it('keeps the shadow following the pose while a stopped figure settles, then lets it rest', () => {
+  it('keeps repainting while a stopped figure settles, then lets it rest', () => {
     // Arrive at the waypoint this frame.
     const npc = rigged({}, { x: 0.05, z: 0 });
-    expect(stepNpcs([npc], FRAME, OPEN, 0)).toBe(NPC_SHADOW);
+    expect(stepNpcs([npc], FRAME, OPEN, 0)).toBe(NPC_MOVED_REPAINT);
     npc.pause = 10; // make sure it stays put for the rest of the test
     const changes: number[] = [];
     for (let frame = 0; frame < 60; frame += 1) changes.push(stepNpcs([npc], FRAME, OPEN, 0));
@@ -113,21 +112,21 @@ describe('stepNpcs shadow requests (#400)', () => {
     // The 0.35 s crossfade into the standing pose, give or take a frame.
     expect(settled).toBeGreaterThanOrEqual(20);
     expect(settled).toBeLessThanOrEqual(22);
-    expect(changes.slice(0, settled).every((c) => c === NPC_SHADOW)).toBe(true);
+    expect(changes.slice(0, settled).every((c) => c === NPC_MOVED_REPAINT)).toBe(true);
     expect(changes.slice(settled).every((c) => c === NPC_REPAINT)).toBe(true);
   });
 
   it('one walker on the move outweighs another idling', () => {
-    expect(stepNpcs([rigged({ pause: 3 }), rigged()], FRAME, OPEN, 0)).toBe(NPC_SHADOW);
+    expect(stepNpcs([rigged({ pause: 3 }), rigged()], FRAME, OPEN, 0)).toBe(NPC_MOVED_REPAINT);
   });
 
   it('procedural walkers standing still need nothing', () => {
     expect(stepNpcs([walker({ pause: 3 })], FRAME, OPEN, 0)).toBe(NPC_STILL);
   });
 
-  it('turning to face the furniture at a stop moves the shadow, then rests', () => {
+  it('turning to face the furniture at a stop repaints, then rests', () => {
     const npc = walker({ pause: 3, standHeading: Math.PI / 2 });
-    expect(stepNpcs([npc], FRAME, OPEN, 0)).toBe(NPC_SHADOW);
+    expect(stepNpcs([npc], FRAME, OPEN, 0)).toBe(NPC_MOVED_REPAINT);
     for (let frame = 0; frame < 30; frame += 1) stepNpcs([npc], FRAME, OPEN, 0);
     expect(npc.group.rotation.y).toBeCloseTo(Math.PI / 2, 2);
     expect(stepNpcs([npc], FRAME, OPEN, 0)).toBe(NPC_STILL);
@@ -542,7 +541,7 @@ describe('walkers and the player (#585)', () => {
 
     // Probe A: the player stands on the approach point of the chair a walker sits in.
     for (const mode of ['leaveSeat', 'settle'] as const) {
-      it(`a player in the way of ${mode === 'leaveSeat' ? 'getting out of' : 'getting into'} a seat holds the walker, standing and shadowless, then it steps round`, () => {
+      it(`a player in the way of ${mode === 'leaveSeat' ? 'getting out of' : 'getting into'} a seat holds the walker, standing still, then it steps round`, () => {
         const atSeat = { x: seat.x, z: seat.z + 0.2 };
         const npc = seatedRig(
           mode === 'leaveSeat'
@@ -558,9 +557,9 @@ describe('walkers and the player (#585)', () => {
           const change = stepNpcs([npc], FRAME, nav, 0, random, seats, you);
           if (t > 0.5 && t < 2) held.push(change);
         }
-        // Waiting, it stands (no walk cycle) and asks for no shadow passes.
+        // Waiting, it stands (no walk cycle) and asks for no movement repaints.
         expect(held.length).toBeGreaterThan(0);
-        expect(held.every((change) => change !== NPC_SHADOW)).toBe(true);
+        expect(held.every((change) => change !== NPC_MOVED_REPAINT)).toBe(true);
         // Out within the timeout and a few strides, seat given up, clear of the player.
         expect(t).toBeLessThan(2 + 3);
         expect(npc.mode).toBe('pause');
@@ -967,40 +966,6 @@ describe('walkers with needs (#617)', () => {
   });
 });
 
-describe('walker shadow pacing (#668)', () => {
-  it('refreshes the shadow map about ten times a second while walkers move, not every frame', () => {
-    const due = npcShadowPacer();
-    let passes = 0;
-    // Two seconds of walking at 120 frames a second.
-    for (let frame = 0; frame < 240; frame++) if (due(frame * (1000 / 120), true)) passes += 1;
-    expect(NPC_SHADOW_INTERVAL_MS).toBe(100);
-    expect(passes).toBeGreaterThanOrEqual(19);
-    expect(passes).toBeLessThanOrEqual(21);
-  });
-
-  it('keeps ten a second when steps come at 30 a second, with jitter', () => {
-    const due = npcShadowPacer();
-    let passes = 0;
-    let now = 0;
-    for (let step = 0; step < 60; step++) {
-      now += 1000 / 30 + (step % 2 === 0 ? -1.5 : 1.5);
-      if (due(now, true)) passes += 1;
-    }
-    expect(passes).toBeGreaterThanOrEqual(19);
-  });
-
-  it('still gives the last pose its shadow once the walkers stop', () => {
-    const due = npcShadowPacer(100);
-    expect(due(0, true)).toBe(true);
-    // Moved again 10 ms later, then stood still: the move is owed, not lost.
-    expect(due(10, true)).toBe(false);
-    expect(due(50, false)).toBe(false);
-    expect(due(100, false)).toBe(true);
-    // Nothing owed any more: no further passes.
-    expect(due(500, false)).toBe(false);
-  });
-});
-
 describe('need bubbles in the step (#906)', () => {
   // The atlas's views without a canvas (node has no document).
   const atlasOf = (): NeedBubbleAtlas => ({
@@ -1064,5 +1029,22 @@ describe('need bubbles in the step (#906)', () => {
     standing.atlas.hidden = true;
     expect(stepNpcs([standing.npc], FRAME, OPEN, 0)).toBe(NPC_REPAINT);
     expect(standing.bubble.sprite.visible).toBe(false);
+  });
+});
+
+describe('walkerSun (#670)', () => {
+  it('follows the sun light: longer at 18:00 than 16:00, gone at night, weaker under cloud', () => {
+    const four = walkerSun(16, 'clear');
+    const six = walkerSun(18, 'clear');
+    expect(walkerSun(12, 'clear').strength).toBeCloseTo(1, 6);
+    expect(four.strength).toBeGreaterThan(0.6);
+    // A low sun: longer, paler.
+    expect(six.length).toBeGreaterThan(four.length);
+    expect(six.strength).toBeLessThan(four.strength);
+    expect(walkerSun(23, 'clear').strength).toBe(0);
+    expect(walkerSun(Number.NaN, 'clear').strength).toBe(0);
+    expect(walkerSun(16, 'rain').strength).toBeLessThan(four.strength);
+    // Afternoon sun in the west (+x): the streak runs east (-x).
+    expect(Math.sin(four.yaw)).toBeLessThan(0);
   });
 });

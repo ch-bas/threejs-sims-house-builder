@@ -7,10 +7,31 @@ import {
   summarizeBackup,
   type BackupSummary,
 } from './backup';
+import {
+  commitPlan,
+  copiesToPrune,
+  copyRan,
+  metaOf,
+  offeredCopy,
+  planPutBack,
+  planReplace,
+  recoveryRecordFor,
+  samePlan,
+  type CommitFailure,
+  type RecoveryMeta,
+  type ReplaceChanges,
+  type ReplacePlan,
+  type ReplaceRecoveryRecord,
+} from './backup-replace';
 import { askConfirm } from './confirm-dialog';
+import { signalCustomSetsChanged } from './custom-sets';
 import { createChannel, notify } from './editor-notices';
+import { formatAge } from './format';
 import { t } from './i18n';
-import { listPlain } from './message-lists';
+import { houseLabel } from './i18n/names';
+import { listPlain, listSemicolon, sentences } from './message-lists';
+import { localStorageOrNull } from './persistence';
+import { MAX_REPLACE_RECOVERY_RECORDS, recoveryVault, type RecoveryVault } from './replace-recovery';
 import type { RoomLayout } from './types';
 
 /**
@@ -42,6 +63,7 @@ export function describeContents(summary: BackupSummary): string {
     summary.keptVersions > 0 ? t('storage.countKeptVersions', { count: summary.keptVersions }) : null,
     summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
     summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
+    summary.career !== undefined ? t('careerProgress.backupHoldsCareer', { count: summary.career }) : null,
   ].filter((part): part is string => part !== null);
   const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
   return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;
@@ -75,3 +97,229 @@ export async function offerBackupRestore(text: string, fileName: string, current
   restored.emit(undefined);
   return true;
 }
+
+// --- #707 Replace restore ---
+
+/** What a plan changes, in words: "2 saved layouts added; received houses: 3 → 1". */
+export function describeChanges(changes: ReplaceChanges): string {
+  const parts = [
+    changes.libraryAdded > 0 ? t('storage.planLibraryAdded', { count: changes.libraryAdded }) : null,
+    changes.libraryReplaced > 0 ? t('storage.planLibraryReplaced', { count: changes.libraryReplaced }) : null,
+    changes.libraryDeleted > 0 ? t('storage.planLibraryDeleted', { count: changes.libraryDeleted }) : null,
+    changes.libraryUnlisted > 0 ? t('storage.planLibraryUnlisted', { count: changes.libraryUnlisted }) : null,
+    changes.received ? t('storage.planReceived', changes.received) : null,
+    changes.customSets ? t('storage.planCustomSets', changes.customSets) : null,
+    changes.settings > 0 ? t('storage.planSettings', { count: changes.settings }) : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? listSemicolon(parts) : t('storage.planOnlyIndex');
+}
+
+/** What the backup holds that a Replace leaves out, as a sentence, or null. */
+function leftOutText(plan: ReplacePlan): string | null {
+  const left: string[] = [];
+  const { received, customSets } = plan.skipped;
+  if (received.length > 0) {
+    left.push(t('storage.skippedReceived', { count: received.length, names: listPlain(received.map((name) => t('storage.quotedName', { name: houseLabel(name) }))) }));
+  }
+  if (customSets > 0) left.push(t('storage.skippedCustomSets', { count: customSets }));
+  // Never in a Replace's reach (#1025, #1036): this browser keeps its own.
+  if (plan.skipped.career) left.push(t('storage.skippedCareer'));
+  if (plan.skipped.modeHouses > 0) left.push(t('storage.skippedModeHouse'));
+  const lines = [
+    left.length > 0 ? t('storage.restoreNotAdded', { list: listSemicolon(left) }) : null,
+    plan.invalid > 0 ? t('storage.restoreInvalid', { count: plan.invalid }) : null,
+  ].filter((line): line is string => line !== null);
+  return lines.length > 0 ? sentences(lines) : null;
+}
+
+const FAILURE_KEYS: Readonly<Record<CommitFailure | 'vault', Parameters<typeof t>[0]>> = {
+  changed: 'storage.replaceChanged',
+  vault: 'storage.replaceNoVault',
+  quota: 'storage.replaceQuota',
+  'autosave-room': 'storage.replaceAutosaveRoom',
+  blocked: 'storage.replaceBlocked',
+  unknown: 'storage.replaceUnknown',
+};
+
+type Committed =
+  /** `undoOffered`: the copy will be offered as Undo (its mark landed, or storage shows the restore ran). */
+  | { ok: true; record: ReplaceRecoveryRecord; undoOffered: boolean }
+  | { ok: false; reason: CommitFailure | 'vault'; restored: boolean };
+
+/**
+ * The recovery copy, then the commit (#707). Nothing is written to
+ * localStorage before the copy is stored and read back; a commit that fails
+ * puts every key back and the copy goes, since nothing changed. One that
+ * couldn't put everything back keeps the copy: it is the way back. Whether a
+ * copy is offered is decided from storage on every look (`copyRan`); the
+ * committed mark written here only saves that look, so a tab that dies before
+ * the mark lands still leaves its Undo.
+ */
+async function commitWithRecovery(
+  plan: ReplacePlan,
+  kind: ReplaceRecoveryRecord['kind'],
+  storage: Storage,
+  vault: RecoveryVault,
+  current: (() => RoomLayout) | null
+): Promise<Committed> {
+  const record = recoveryRecordFor(plan, kind);
+  if (!(await vault.put(record))) return { ok: false, reason: 'vault', restored: true };
+  // Synchronous from here: no other code of this page runs between the check and the last write.
+  const outcome = commitPlan(plan, storage, current ? { current: current() } : {});
+  if (!outcome.ok && outcome.restored) {
+    // Nothing changed: the copy has nothing to put back.
+    await vault.remove([record.id]);
+    return outcome;
+  }
+  const marked = await vault.markCommitted(record.id);
+  const undoOffered = marked || copyRan(metaOf(record), storage);
+  await pruneCopies(vault, storage, record.id);
+  return outcome.ok ? { ok: true, record, undoOffered } : outcome;
+}
+
+/** Copies whose restore never ran, and all but the newest few that did; `protect` stays. */
+async function pruneCopies(vault: RecoveryVault, storage: Storage, protect: string | null): Promise<void> {
+  const drop = copiesToPrune(await vault.list(), storage, MAX_REPLACE_RECOVERY_RECORDS, protect);
+  if (drop.length > 0) await vault.remove(drop);
+}
+
+function tellFailure(reason: CommitFailure | 'vault', restored: boolean): void {
+  notify(restored ? t(FAILURE_KEYS[reason]) : t('storage.replaceNotRestored'), 'error');
+}
+
+function afterChange(): void {
+  signalCustomSetsChanged();
+  restored.emit(undefined);
+}
+
+/**
+ * Asks, then makes this browser's saved layouts, received houses, custom
+ * sets and settings match the backup in `text` (#707). The question shows
+ * the plan's exact counts; the plan is made again after the answer and must
+ * be the same plan over the same stored values, or nothing is written.
+ * Resolves true when anything changed.
+ */
+export async function offerBackupReplace(text: string, fileName: string, current: () => RoomLayout): Promise<boolean> {
+  const parsed = parseBackup(text);
+  if (!parsed.ok) {
+    notify(BACKUP_FAILURE_TEXT[parsed.reason], 'error');
+    return false;
+  }
+  const storage = localStorageOrNull();
+  const vault = recoveryVault();
+  if (!storage) {
+    notify(t('storage.replaceBlocked'), 'error');
+    return false;
+  }
+  if (!vault) {
+    notify(t('storage.replaceNoVault'), 'error');
+    return false;
+  }
+  // The backup's floor-plan images into the image store before the first
+  // plan (#936): a library house stored by ref then compares as the same
+  // house in the question and in the commit alike.
+  await storeBackupPlanImages(parsed.bundle);
+  // One clock for both plans: the backup's open house is dated the same.
+  const now = Date.now();
+  const asked = planReplace(parsed.bundle, current(), storage, { now });
+  if (asked.ops.length === 0) {
+    notify(sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked)].filter((line): line is string => line !== null)), 'info');
+    return false;
+  }
+  const ok = await askConfirm({
+    title: t('storage.replaceTitle', { file: fileName }),
+    // What a Replace keeps of this browser's own (the career, the other
+    // mode's house) is said before the answer too, not only after it.
+    body: sentences(
+      [t('storage.replaceBody', { changes: describeChanges(asked.changes) }), leftOutText(asked)].filter(
+        (line): line is string => line !== null
+      )
+    ),
+    confirmLabel: t('storage.replaceConfirm'),
+    danger: true,
+  });
+  if (!ok) return false;
+  const plan = planReplace(parsed.bundle, current(), storage, { now });
+  if (!samePlan(asked, plan)) {
+    notify(t('storage.replaceChanged'), 'error');
+    return false;
+  }
+  const outcome = await commitWithRecovery(plan, 'replace', storage, vault, current);
+  if (!outcome.ok) {
+    tellFailure(outcome.reason, outcome.restored);
+    if (!outcome.restored) afterChange();
+    return false;
+  }
+  const left = leftOutText(plan);
+  const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
+  notify(
+    sentences([done, left].filter((line): line is string => line !== null)),
+    left ? 'info' : 'success'
+  );
+  afterChange();
+  return true;
+}
+
+/** The copy Storage & backup offers as Undo: the newest whose restore ran. Reads no values. */
+export async function latestReplaceRecovery(): Promise<Pick<RecoveryMeta, 'id' | 'takenAt' | 'kind'> | null> {
+  const vault = recoveryVault();
+  const storage = localStorageOrNull();
+  if (!vault || !storage) return null;
+  const meta = offeredCopy(await vault.list(), storage);
+  return meta ? { id: meta.id, takenAt: meta.takenAt, kind: meta.kind } : null;
+}
+
+/**
+ * Asks, then puts back what the newest recovery copy holds: the state before
+ * the last Replace (or before the last put-back). It takes a recovery copy of
+ * its own first, so whatever changed since is kept too.
+ */
+export async function offerPutBack(): Promise<boolean> {
+  const storage = localStorageOrNull();
+  const vault = recoveryVault();
+  if (!storage || !vault) {
+    notify(t(storage ? 'storage.replaceNoVault' : 'storage.replaceBlocked'), 'error');
+    return false;
+  }
+  const meta = offeredCopy(await vault.list(), storage);
+  if (!meta) return false;
+  const record = await vault.load(meta.id);
+  if (!record) {
+    notify(t('storage.putBackUnreadable'), 'error');
+    return false;
+  }
+  const asked = planPutBack(record, storage);
+  if (asked.ops.length === 0) {
+    await vault.remove([record.id]);
+    notify(t('storage.putBackNothing'), 'info');
+    afterChange();
+    return false;
+  }
+  const age = formatAge(Math.max(0, Date.now() - record.takenAt));
+  const ok = await askConfirm({
+    title: t(record.kind === 'replace' ? 'storage.putBackTitle' : 'storage.putBackAgainTitle', { age }),
+    body: t('storage.putBackBody', { changes: describeChanges(asked.changes) }),
+    confirmLabel: t('storage.putBackConfirm'),
+    danger: true,
+  });
+  if (!ok) return false;
+  const plan = planPutBack(record, storage);
+  if (!samePlan(asked, plan)) {
+    notify(t('storage.replaceChanged'), 'error');
+    return false;
+  }
+  // No room check against the open house: a put-back returns storage to a
+  // state it held, and refusing it would strand the way back.
+  const outcome = await commitWithRecovery(plan, 'put-back', storage, vault, null);
+  if (!outcome.ok) {
+    tellFailure(outcome.reason, outcome.restored);
+    if (!outcome.restored) afterChange();
+    return false;
+  }
+  // Used up: its own copy, of what was here, is now the newest.
+  await vault.remove([record.id]);
+  notify(t('storage.putBackDone', { changes: describeChanges(plan.changes) }), 'success');
+  afterChange();
+  return true;
+}
+// --- end #707 ---

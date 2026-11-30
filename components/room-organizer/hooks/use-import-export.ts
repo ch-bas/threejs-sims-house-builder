@@ -6,6 +6,7 @@ import {
   readLayoutFromFile,
 } from '../lib/file-io';
 import { t } from '../lib/i18n';
+import { shownHouseName } from '../lib/i18n/names';
 import { exportFileName } from '../lib/plan-export/download';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
@@ -18,6 +19,7 @@ import {
   houseFile,
 } from '../lib/share-delivery';
 import { countEvent } from '../lib/visit-count';
+import { renderStill } from '../three/settled-frame';
 import { markLayoutLoaded } from './use-achievements';
 import { markFirstStep } from './use-first-steps';
 import { layoutStore } from './use-layout-store';
@@ -72,7 +74,8 @@ export function useImportExport({
     // The renderer runs without preserveDrawingBuffer, so render a fresh
     // frame synchronously — the buffer is valid within the same task.
     if (!view2D && rendererRef.current && sceneRef.current && cameraRef.current) {
-      rendererRef.current.render(sceneRef.current, cameraRef.current);
+      // The settled frame (#760) where the tier draws one.
+      renderStill(rendererRef.current, sceneRef.current, cameraRef.current);
     }
     // The plan shows one floor, so its file says which (#427). It is
     // transparent outside the house — the lawn is the canvas's CSS
@@ -175,7 +178,7 @@ export function useImportExport({
         // A file naming its floor-plan image by ref (a stored house's raw
         // download) gets it from this browser's image store, if it is there (#936).
         const next = await resolvePlanImage(await readLayoutFromFile(file));
-        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: next.name }) }))) return false;
+        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: shownHouseName(next.name, next.commission) }) }))) return false;
         // The house on screen after the answer, not when it asked.
         snapshotBeforeReplace(layoutStore.getState().layout);
         commitHistoryNow();

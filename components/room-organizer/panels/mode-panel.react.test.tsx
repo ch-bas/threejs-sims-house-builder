@@ -9,6 +9,7 @@ import { resetFirstStepsForTests } from '../hooks/use-first-steps';
 import { layoutStore } from '../hooks/use-layout-store';
 import { makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { subscribeNotices, type Notice } from '../lib/editor-notices';
+import { setLanguage } from '../lib/i18n';
 import { ModePanel } from './mode-panel';
 import type { GameMode, HardBudget } from '../lib/types';
 
@@ -180,3 +181,21 @@ describe('Help in the View menu (#931)', () => {
   });
 });
 
+
+describe('mode names with break points (#1044)', () => {
+  afterEach(async () => {
+    await act(() => setLanguage('en'));
+  });
+
+  it('are read as the plain word, and English keeps no aria-label', async () => {
+    setup('build');
+    expect(screen.getByRole('button', { name: 'DESIGN' }).hasAttribute('aria-label')).toBe(false);
+    cleanup();
+    await act(() => setLanguage('fr'));
+    // setup() looks the switch up by its English name.
+    expect(() => setup('build')).toThrow();
+    const design = screen.getByRole('button', { name: 'CONCEVOIR' });
+    expect(design.getAttribute('aria-label')).toBe('CONCEVOIR');
+    expect(design.textContent).toContain('CONCE­VOIR');
+  });
+});

@@ -1,6 +1,7 @@
 import { disposeObject, type ThreeModule } from './builder-utils';
 import { fadeGroup } from './collision-tint';
 import { createFurnitureModel } from './furniture-builders';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -78,6 +79,7 @@ export function buildPlacementGhost(THREE: ThreeModule, item: FurnitureItem, sto
   const group = new THREE.Group();
   group.add(model, pad);
   group.userData.type = PLACEMENT_GHOST_TAG;
+  markOcclusionOverlay(group);
   group.visible = false;
   let current: boolean | null = null;
   const setColliding = (colliding: boolean): void => {

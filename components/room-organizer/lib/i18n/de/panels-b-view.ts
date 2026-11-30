@@ -55,6 +55,7 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'Bereiche schließen',
   sidePanels: 'Seitenleiste',
   uploadFailed: 'Bild konnte nicht hochgeladen werden.',
+  uploadHouseChanged: 'Der Grundriss wurde nicht hinzugefügt: Das Haus oder die Etage hat sich geändert, während das Bild gelesen wurde.',
   setAllGarden: 'Das Set „{set}“ besteht nur aus Gartenmöbeln, und die gehören ins Erdgeschoss.',
   setNoFreeSpot: 'Kein freier Platz für das Set „{set}“ – schaff zuerst etwas Platz.',
   dismiss: 'Ausblenden',

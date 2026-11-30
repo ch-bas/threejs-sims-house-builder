@@ -3,6 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { subscribeNotices, type Notice } from '../lib/editor-notices';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { useItemCommands, type UseItemCommandsOptions } from './use-item-commands';
 import type { LayoutActions } from './use-layout-state';
@@ -81,5 +82,25 @@ describe('useItemCommands', () => {
     expect(result.current.canTwistItem('a')).toBe(true);
     const explore = renderHook(() => useItemCommands({ ...setup(makeFloor({ items }), ['a']).options, exploring: true }));
     expect(explore.result.current.canTwistItem('a')).toBe(false);
+  });
+
+  it('R turns a lone door round on its wall, and Shift+R is refused for it (#740)', () => {
+    const door = makeItem({ id: 'd', type: 'door', name: 'Door', width: 0.9, depth: 0.1, position: { x: 0, z: 0 }, rotation: 0 });
+    const { result, actions, options } = setup(makeFloor({ items: [door] }), ['d']);
+    act(() => {
+      result.current.rotateItemHandler('d');
+    });
+    expect(actions.setRotation).toHaveBeenCalledWith('d', Math.PI);
+    expect(options.playCue).toHaveBeenLastCalledWith('rotate');
+    vi.mocked(actions.setRotation).mockClear();
+    vi.mocked(options.playCue).mockClear();
+    const seen: Notice[] = [];
+    const stop = subscribeNotices((notice) => seen.push(notice));
+    act(() => result.current.rotateItemByHandler('d', Math.PI / 12));
+    stop();
+    expect(actions.setRotation).not.toHaveBeenCalled();
+    // One cue, one reason.
+    expect(vi.mocked(options.playCue).mock.calls).toEqual([['refused']]);
+    expect(seen.map((notice) => notice.message)).toEqual(['Door stays lined up with its wall: it can only be turned round.']);
   });
 });

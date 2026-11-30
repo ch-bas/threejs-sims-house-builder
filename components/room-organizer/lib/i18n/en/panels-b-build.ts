@@ -63,7 +63,8 @@ export const panelsBBuild = {
   rectangle: 'Rectangle',
   cutWidth: 'Cut width',
   cutDepth: 'Cut depth',
-  cutoutNote: 'On every floor. The two new walls take the colour of the side they face. A flat roof or none.',
+  cutoutNote: 'On every floor. The two new walls take the colour of the side they face. A flat, gable or hipped roof; dormers need a rectangular house.',
+  dormersRemovedOnL: 'The dormers are gone: an L-shaped house’s roof takes none.',
   cutoutHint: 'Cut a corner out of the house to make an L, on every floor.',
 
   // Room settings: floor plan image
@@ -96,6 +97,9 @@ export const panelsBBuild = {
   planAsGuide: 'A guide to trace walls over',
   planGuideNote: 'Shown on the 2D plan only, under the walls. The house is built as usual and the printout leaves it out.',
   planGroundNote: 'The image is the floor in 3D, and the ground floor builds no outer walls or foundation.',
+  planAsStorey: 'This storey’s floor',
+  planStoreyNote: 'The image is this storey’s floor in 3D, and the storey builds no outer walls.',
+  planForStorey: '{floor}: each storey traces its own image.',
   displacement: 'Enable 3D Displacement Effect',
   displacementNote: 'Creates height variations based on the floor plan image brightness',
   fitMode: 'Fit Mode',

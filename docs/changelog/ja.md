@@ -2,6 +2,20 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
+## [2.1.0] - 2026-11-30
+
+### Added
+- ゲームを遊ぶか、家を建てるだけか：最初に選び、ハウスメニューで切り替え。モードごとに家を保存します ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- 依頼主が予算・敷地・希望つきの依頼を持ち込みます。最初のクイック依頼なら数分で評価まで進めます ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- 入居日：依頼主が家で一日を過ごし、感想を話して、星 1〜3 つで評価します ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- 引き渡した家ごとに報酬と評判を得ます。レベルが上がると敷地、アイテム、階、手ごわい依頼主が開きます ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- デイリー依頼：毎日、全員に同じ依頼主。連続記録と共有できる結果つきです ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- 「管理」の建築家キャリア画面に、収入、レベル、完成した家が表示されます ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- インドネシア語、スペイン語、ブラジル・ポルトガル語に対応し、全 9 言語になりました
+- バックアップから「置き換える」と、保存した家と設定がバックアップと同じになります。「置き換えを取り消す」で元に戻せます ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- L 字形の家にも切妻屋根と寄棟屋根。画面にもすべての書き出しにも反映されます ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- 各階をそれぞれの間取り図の画像からトレースできます ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
 ## [2.0.0] - 2026-11-29
 
 ### Added

@@ -1,0 +1,31 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerReveal as en } from '../en/career-reveal';
+
+export const careerReveal: Translation<typeof en> = {
+  region: '入居日',
+  titleFor: '入居日：{household}',
+  arriving: '玄関に着きました…',
+  clock: '{time} です',
+  dayProgress: '最初の一日',
+  skip: '評価へスキップ',
+  woke: '{resident}さんが起きました。',
+  ate: '{resident}さんがテーブルで食事をしました。',
+  ateStanding: '{resident}さんが立ったまま食事をしました。',
+  washed: '{resident}さんが身支度をしました。',
+  queued: '{resident}さんがお風呂場の順番を待ちました。',
+  worked: '{resident}さんが少し仕事をしました。',
+  played: '{resident}さんが楽しく過ごしました。',
+  rested: '{resident}さんがくつろぎました。',
+  slept: '{resident}さんが寝ました。',
+  wentOutside: '{resident}さんが外に出ました。',
+  said: '{resident}さん：「{text}」',
+  residentFallback: '住人 {n}',
+  householdFallback: 'お客様',
+  findingGood: '気に入ってもらえた点です。',
+  findingBad: '気になった点です。',
+  photoBefore: 'ビフォー',
+  photoAfter: 'アフター',
+  photoKept: 'ビフォー・アフター写真をアルバムに保存しました。',
+  photoAlbumFull: 'アルバムがいっぱいのため、今回の引き渡しのビフォー・アフター写真はありません。',
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: '評価は星 3 つ中 {count} つです。', other: '評価は星 3 つ中 {count} つです。' }, 'ja'),
+};

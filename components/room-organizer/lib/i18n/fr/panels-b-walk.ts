@@ -104,6 +104,6 @@ export const panelsBWalk: Translation<typeof en> = {
   placeUp: 'Poser le mur vers le haut',
   placeDown: 'Poser le mur vers le bas',
   placeRight: 'Poser le mur vers la droite',
-  firstPointTouch: 'Touchez pour poser le premier point du mur',
+  firstPointTouch: 'Touchez pour le 1er point du mur',
   firstPointMouse: 'Cliquez pour poser le premier point du mur',
 };

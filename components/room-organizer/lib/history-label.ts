@@ -1,6 +1,6 @@
 import { sameFloor } from './history-floor';
 import { t, type MessageId } from './i18n';
-import { floorLabel, itemLabel } from './i18n/names';
+import { floorLabel, itemLabel, shownHouseName } from './i18n/names';
 import type { FloorLayout, FurnitureItem, RoomLayout } from './types';
 
 // What an undo or redo step does, for the toolbar's tooltip (#625). Worked out
@@ -107,7 +107,7 @@ function describeFloors(before: RoomLayout, after: RoomLayout): string | null {
  */
 export function describeLayoutChange(before: RoomLayout, after: RoomLayout): string | null {
   if (before === after) return null;
-  if (before.id !== undefined && after.id !== undefined && before.id !== after.id) return t('editor.stepLoad', { name: after.name });
+  if (before.id !== undefined && after.id !== undefined && before.id !== after.id) return t('editor.stepLoad', { name: shownHouseName(after.name, after.commission) });
   // Named first: a cut also moves what stood in the corner, and that isn't what the player did.
   if (before.cutout !== after.cutout) return t('editor.stepHouseShape');
   const floors = describeFloors(before, after);

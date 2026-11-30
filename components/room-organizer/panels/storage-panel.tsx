@@ -8,13 +8,14 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { browserStorageManager } from '../hooks/use-storage-persist';
 import { useT } from '../hooks/use-t';
-import { offerBackupRestore, subscribeBackupRestored } from '../lib/backup-file';
+import { latestReplaceRecovery, offerBackupReplace, offerBackupRestore, offerPutBack, subscribeBackupRestored } from '../lib/backup-file';
 import { queryPersistence, readStorageCare, setBackupReminders, subscribeStorageCare, type StorageCare } from '../lib/backup-reminder';
 import { askConfirm } from '../lib/confirm-dialog';
 import { subscribeCustomSets } from '../lib/custom-sets';
-import { notify } from '../lib/editor-notices';
+import { notify, notifyWithUndo } from '../lib/editor-notices';
 import { formatAge, formatDateTime } from '../lib/format';
-import { deleteNamedLayout, listSavedLayouts, subscribeLibrary } from '../lib/library';
+import { houseLabel } from '../lib/i18n/names';
+import { LIBRARY_KEY_PREFIX, deleteNamedLayout, deleteUnlistedLayout, listSavedLayouts, putBackUnlistedLayout, subscribeLibrary } from '../lib/library';
 import { localStorageOrNull } from '../lib/persistence';
 import {
   STORAGE_QUOTA_CHARS,
@@ -61,6 +62,10 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   const [usage, setUsage] = useState<StorageUsage>(() => measureStorage(null));
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Which restore the file chooser was opened for (#707).
+  const restoreModeRef = useRef<'merge' | 'replace'>('merge');
+  // The newest safety copy a Replace left (#707), offered as Undo replace.
+  const [undoCopy, setUndoCopy] = useState<{ takenAt: number; kind: 'replace' | 'put-back' } | null>(null);
   // Whether the browser keeps this site's storage (#928); null where it can't say.
   const [kept, setKept] = useState<boolean | null>(null);
   const [care, setCare] = useState<StorageCare>(() => readStorageCare());
@@ -108,6 +113,21 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   }, [measure]);
 
   useEffect(() => {
+    let live = true;
+    const read = (): void => {
+      void latestReplaceRecovery().then((copy) => {
+        if (live) setUndoCopy(copy);
+      });
+    };
+    read();
+    const unsubscribe = subscribeBackupRestored(read);
+    return () => {
+      live = false;
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
     const timer = window.setTimeout(measure, REMEASURE_AFTER_EDIT_MS);
     return () => window.clearTimeout(timer);
   }, [currentLayout, measure]);
@@ -131,7 +151,11 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   };
 
   const handleDeleteLibraryHouse = async (slot: string): Promise<void> => {
-    const name = names.get(slot) ?? slot;
+    const name = shownName(names, slot);
+    if (!names.has(slot)) {
+      await deleteUnlisted(slot, name);
+      return;
+    }
     const ok = await askConfirm({
       title: t('panelsBHouse.deleteSavedTitle', { name }),
       body: t('panelsBHouse.cantUndo'),
@@ -144,6 +168,38 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
     changed();
   };
 
+  // A house no listed entry names (#707): its blob goes, and Undo puts it back.
+  const deleteUnlisted = async (slot: string, name: string): Promise<void> => {
+    const ok = await askConfirm({
+      title: t('panelsBHouse.deleteSavedTitle', { name }),
+      confirmLabel: t('panelsBHouse.delete'),
+      danger: true,
+    });
+    if (!ok) return;
+    const removed = deleteUnlistedLayout(slot);
+    if (removed === null) {
+      notify(t('panelsBHouse.cantDeleteNamed', { name }), 'error');
+      changed();
+      return;
+    }
+    const key = `${LIBRARY_KEY_PREFIX}${slot}`;
+    const read = (): string | null => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    notifyWithUndo(t('panelsBHouse.deletedNamed', { name }), {
+      current: read,
+      undo: () => {
+        if (!putBackUnlistedLayout(slot, removed)) notify(t('panelsBHouse.cantPutBackNamed', { name }), 'error');
+        changed();
+      },
+    });
+    changed();
+  };
+
   // #928: shared with the backup reminder's Back up button.
   const handleBackup = (): void => backUpFromClick(currentLayout);
 
@@ -151,10 +207,11 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const offer = restoreModeRef.current === 'replace' ? offerBackupReplace : offerBackupRestore;
     void file.text().then(
       async (text) => {
         // The house on screen after the answer, not when it asked.
-        if (await offerBackupRestore(text, file.name, () => layoutStore.getState().layout)) changed();
+        if (await offer(text, file.name, () => layoutStore.getState().layout)) changed();
       },
       () => notify(t('panelsBHouse.cantReadFile'), 'error')
     );
@@ -215,15 +272,15 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <ul className="space-y-1 text-xs">
               {usage.libraryHouses.map(({ slot, chars }) => (
                 <li key={slot} className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate" title={names.get(slot) ?? slot}>
-                    {names.get(slot) ?? slot}
+                  <span className="min-w-0 flex-1 truncate" title={shownName(names, slot)}>
+                    {shownName(names, slot)}
                   </span>
                   <span className="tabular-nums text-muted-foreground">{formatStorageSize(chars)}</span>
                   <Button
                     variant="outline"
                     size="sm"
                     className="h-8 min-w-8 px-2 text-xs"
-                    aria-label={t('panelsBHouse.deleteSavedNamed', { name: names.get(slot) ?? slot })}
+                    aria-label={t('panelsBHouse.deleteSavedNamed', { name: shownName(names, slot) })}
                     disabled={exploring}
                     title={editHint ?? t('panelsBHouse.deleteSavedHint')}
                     onClick={() => void handleDeleteLibraryHouse(slot)}
@@ -272,7 +329,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
               title={t('panelsBHouse.backupAllHint')}
               onClick={handleBackup}
             >
@@ -281,13 +338,47 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
               disabled={exploring}
               title={editHint ?? t('panelsBHouse.restoreFileHint')}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                restoreModeRef.current = 'merge';
+                fileInputRef.current?.click();
+              }}
             >
               {t('panelsBHouse.restoreFile')}
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs"
+              disabled={exploring}
+              title={editHint ?? t('panelsBHouse.replaceFileHint')}
+              onClick={() => {
+                restoreModeRef.current = 'replace';
+                fileInputRef.current?.click();
+              }}
+            >
+              {t('panelsBHouse.replaceFile')}
+            </Button>
+            {undoCopy && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="col-span-2 text-xs"
+                disabled={exploring}
+                title={editHint ?? t('panelsBHouse.undoReplaceHint')}
+                onClick={() => {
+                  void offerPutBack().then((done) => {
+                    if (done) changed();
+                  });
+                }}
+              >
+                {t(undoCopy.kind === 'replace' ? 'panelsBHouse.undoReplace' : 'panelsBHouse.undoPutBack', {
+                  age: formatAge(Math.max(0, Date.now() - undoCopy.takenAt)),
+                })}
+              </Button>
+            )}
           </div>
         </div>
 
@@ -305,4 +396,10 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
       </CardContent>
     </Card>
   );
+}
+
+/** A library house's name as shown (a default or career name in the language shown), or its slot once it is gone from the list. */
+function shownName(names: ReadonlyMap<string, string>, slot: string): string {
+  const name = names.get(slot);
+  return name === undefined ? slot : houseLabel(name);
 }

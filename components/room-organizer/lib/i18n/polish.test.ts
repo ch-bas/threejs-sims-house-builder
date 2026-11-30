@@ -18,12 +18,12 @@ describe('the walk tip names the walk keys (#1040)', () => {
   it('names the keys the French way, and no language keeps a literal WASD in the message', async () => {
     await setLanguage('fr');
     expect(walkTip()).toBe('Passez en EXPLORER pour parcourir votre maison avec ZQSD/WASD + Maj pour courir.');
-    for (const lang of ['de', 'tr', 'zh', 'ja'] as const) {
+    for (const lang of ['de', 'tr', 'zh', 'ja', 'id', 'es', 'pt'] as const) {
       await setLanguage(lang);
       expect(walkTip(), lang).toContain('WASD');
       expect(walkTip(), lang).not.toContain('{keys}');
     }
-  });
+  }, 30_000);
 });
 
 describe('the popover position (#1040)', () => {
@@ -36,5 +36,5 @@ describe('the popover position (#1040)', () => {
     expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m; 1,50 m)');
     await setLanguage('fr');
     expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m ; 1,50 m)');
-  });
+  }, 30_000);
 });

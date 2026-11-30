@@ -1,8 +1,10 @@
+import { parseDailyResult, type DailyResult } from './career/daily-result';
 import { floorKeepOut } from './floor-keep-out';
 import { hasCollisions, itemInBounds, type CollisionContext } from './geometry';
 import { t } from './i18n';
 import { SHARE_HASH_PREFIX } from './saved-house';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
+import { anyStoreyPlan, withoutSharedPlans } from './storey-plans';
 import { storeyHeight } from './storeys';
 import type { FurnitureItem, RoomLayout } from './types';
 
@@ -46,8 +48,25 @@ export function shareFailureMessage(reason: ShareDecodeFailure): string {
 }
 
 export type ShareDecodeResult =
-  | { ok: true; layout: RoomLayout }
+  /** `daily` only when the link carries a valid daily-brief result (#1027). */
+  | { ok: true; layout: RoomLayout; daily?: DailyResult }
   | { ok: false; reason: ShareDecodeFailure };
+
+/**
+ * The daily brief's result rides in the payload's JSON beside the layout's
+ * own keys (#1027). The schema's whitelist drops it, so an older build opens
+ * such a link as a plain tour, and no house ever stores it; a link without
+ * it is byte-for-byte the link this build made before. Never a RoomLayout
+ * key: the check below fails to compile if one is ever named so.
+ */
+const DAILY_RESULT_KEY = 'dailyResult';
+const dailyKeyIsFree: typeof DAILY_RESULT_KEY extends keyof RoomLayout ? never : true = true;
+void dailyKeyIsFree;
+
+export interface EncodeShareOptions {
+  /** The daily brief's result, for "score to beat" (#1027). Only its four fields are written. */
+  readonly daily?: DailyResult;
+}
 
 export interface EncodeShareUrlResult {
   url: string;
@@ -70,27 +89,34 @@ const CHEAP_ESTIMATE_SLACK = 1.05;
  */
 export async function encodeShareUrl(
   layout: RoomLayout,
-  origin: string
+  origin: string,
+  options: EncodeShareOptions = {}
 ): Promise<EncodeShareUrlResult> {
-  const stripped = layout.floorPlanImage !== undefined || layout.floorPlanImageRef !== undefined;
+  // Rebuilt from its four fields through the parser: nothing else can reach
+  // the link, and a result that isn't one is left out.
+  const given = options.daily;
+  const daily = given
+    ? parseDailyResult({ date: given.date, stars: given.stars, score: given.score, leftover: given.leftover })
+    : null;
+  // Any storey's image (#936).
+  const stripped = anyStoreyPlan(layout);
   // Every item rounded, with none given back its exact place: the shortest
   // JSON the real link can have.
-  const estimate = await encodeShareable(roundLayoutBlindly(layout), origin);
+  const estimate = await encodeShareable(roundLayoutBlindly(layout), origin, daily);
   if (estimate.length > MAX_REASONABLE_URL_LENGTH * CHEAP_ESTIMATE_SLACK) {
     return { url: estimate, strippedFloorPlan: stripped };
   }
-  return { url: await encodeShareable(roundLayoutForShare(layout), origin), strippedFloorPlan: stripped };
+  return { url: await encodeShareable(roundLayoutForShare(layout), origin, daily), strippedFloorPlan: stripped };
 }
 
-async function encodeShareable(layout: RoomLayout, origin: string): Promise<string> {
-  const shareable: RoomLayout = { ...layout };
-  delete shareable.floorPlanImage;
-  delete shareable.floorPlanImageRef; // #936: nor its ref
-  // Its calibration goes with it (#726).
-  delete shareable.floorPlanTransform;
-  // And its mode (#920): a kept copy's next upload starts as the drawing.
-  delete shareable.floorPlanMode;
-  const json = JSON.stringify(shareable);
+async function encodeShareable(layout: RoomLayout, origin: string, daily: DailyResult | null): Promise<string> {
+  // No storey's image, nor its ref (#936), its calibration (#726) or its
+  // mode (#920): a kept copy's next upload starts as the drawing.
+  const shareable: RoomLayout = { ...withoutSharedPlans(layout) };
+  // A client's commission (#1022) is the player's own game, not the house's.
+  delete shareable.commission;
+  // Last, after every layout key, so the layout's part of the JSON is the same as without it.
+  const json = JSON.stringify(daily ? { ...shareable, [DAILY_RESULT_KEY]: daily } : shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));
   return `${origin}${HASH_PREFIX}${V2_PREFIX}${bytesToBase64Url(compressed)}`;
 }
@@ -229,10 +255,18 @@ export async function readShareHash(hash: string): Promise<ShareDecodeResult> {
     const json = new TextDecoder('utf-8', { fatal: true }).decode(jsonBytes);
     const parsed: unknown = JSON.parse(json);
     const layout = parseStoredLayout(parsed);
-    return layout ? { ok: true, layout } : { ok: false, reason: 'unreadable' };
+    if (!layout) return { ok: false, reason: 'unreadable' };
+    // A result that isn't valid is dropped, never the house: the tour opens without a score to beat.
+    const daily = dailyResultIn(parsed);
+    return daily ? { ok: true, layout, daily } : { ok: true, layout };
   } catch {
     return { ok: false, reason: 'unreadable' };
   }
+}
+
+function dailyResultIn(parsed: unknown): DailyResult | null {
+  if (typeof parsed !== 'object' || parsed === null || !Object.hasOwn(parsed, DAILY_RESULT_KEY)) return null;
+  return parseDailyResult((parsed as Readonly<Record<string, unknown>>)[DAILY_RESULT_KEY]);
 }
 
 export function isShareUrlReasonablySized(url: string): boolean {

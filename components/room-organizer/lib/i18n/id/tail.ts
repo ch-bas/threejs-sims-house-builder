@@ -1,0 +1,67 @@
+import { type MessageParams, type Translation, fill, plural } from '../core';
+import type { tail as en } from '../en/tail';
+
+/** Indonesian has one form; the slots fill after. */
+const counted = (p: MessageParams, other: string): string => fill(plural(Number(p.count), { other }, 'id'), p);
+
+export const tail: Translation<typeof en> = {
+  wallsTitle: '🎨 Dinding & lantai',
+  floorPatternLabel: 'Pola lantai',
+  floorPatternAria: 'Pola lantai',
+  wallPatternLabel: 'Pola dinding',
+  wallPatternAria: 'Pola dinding',
+  wallNorth: 'Dinding utara',
+  wallSouth: 'Dinding selatan',
+  wallEast: 'Dinding timur',
+  wallWest: 'Dinding barat',
+  floorSolid: 'Polos',
+  floorWood: 'Papan kayu',
+  floorTile: 'Ubin',
+  floorCarpet: 'Karpet',
+  floorConcrete: 'Beton',
+  wallSolid: 'Polos',
+  wallBrick: 'Bata',
+  wallWallpaper: 'Kertas dinding',
+  wallPanel: 'Panel kayu',
+  wallPlaster: 'Plester',
+  wallSiding: 'Papan luar',
+  wallTile: 'Ubin',
+
+  welcomeTitle: 'Selamat datang di permainan',
+  welcomeTagline: 'Pembangun rumah 3D untuk web modern',
+  welcomeIntro:
+    'Bangun dinding dan pintu di RANCANG, isi ruangan di ISI PERABOT, lalu lihat-lihat di JELAJAHI. Bagaimana Anda ingin memulai?',
+  startEmpty: 'Mulai dari kosong',
+  surpriseTemplate: 'Beri kejutan dengan templat',
+  pickTemplate: 'Atau pilih templat',
+
+  zoneDrawTouch: 'Seret untuk menambah, ketuk untuk menyesuaikan',
+  zoneDrawHint: 'Seret untuk menambah zona · klik zona untuk menyesuaikan · Esc untuk berhenti',
+  stopDrawingZones: 'Berhenti menggambar zona',
+  done: 'Selesai',
+  nameThisZone: 'Beri nama zona ini',
+  zoneName: 'Nama zona',
+  save: 'Simpan',
+
+  zonesTitle: '🏷️ Zona',
+  drawingZones: '✏️ Menggambar zona — klik untuk berhenti',
+  drawZone: '✏️ Gambar zona',
+  drawingHint: 'Seret persegi panjang di Denah 2D, lalu beri nama.',
+  nameRoomsHint: 'Beri nama ruangan di lantai ini untuk melihat biaya dan ukuran masing-masing.',
+  tooManyWalls: 'Ruangan tidak dideteksi di lantai dengan lebih dari {count} dinding.',
+  roomsWithoutName: 'Ruangan tanpa nama',
+  closedRoom: 'Ruangan tertutup · {area}',
+  nameThisRoom: 'Beri nama ruangan ini',
+  zonesOnFloor: 'Zona di lantai ini',
+  zoneColour: 'Warna {zone}',
+  renameZone: 'Ganti nama {zone}',
+  rename: 'Ganti nama',
+  deleteZone: 'Hapus {zone}',
+  zoneStats: (p) => counted(p, '{count} barang · {cost} · {area}'),
+  zoneStatsFollows: (p) => counted(p, '{count} barang · {cost} · {area} · mengikuti dindingnya'),
+  zoneFloorPattern: 'Pola lantai {zone}',
+  zoneFloorColour: 'Warna lantai {zone}',
+  storeyFloor: 'Lantai bawaan',
+  reset: 'Atur ulang',
+  zoneDefaultName: 'Zona {number}',
+};

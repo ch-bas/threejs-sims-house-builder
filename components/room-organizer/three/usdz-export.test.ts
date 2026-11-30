@@ -253,6 +253,19 @@ describe('USDZ export (#937)', () => {
     disposeObject(loaded);
   });
 
+  it.each(['gable', 'hipped'] as const)('carries a %s roof over an L into the archive (#785)', async (style) => {
+    const layout = { ...mirroredLayout(), cutout: { corner: 'ne' as const, width: 3, depth: 2 }, roof: { style } };
+    const model = atTableScale(THREE, buildExportBuilding(THREE, layout));
+    const expected = worldBox(model);
+    const loaded = new USDLoader().parse((await layoutToUsdz(THREE, layout)).buffer);
+    const box = worldBox(loaded);
+    // The roof is the top of the house: the loaded model reaches its peak.
+    expect(box.max.y).toBeCloseTo(expected.max.y, 5);
+    expect(loaded.getObjectByName('Roof')).toBeDefined();
+    disposeObject(model);
+    disposeObject(loaded);
+  });
+
   it('exports the largest template within a CPU budget', async () => {
     const { result, cpuMs } = await measureCpuAsync(() => layoutToUsdz(THREE, ROOM_TEMPLATES.twoStory));
     expect(result.byteLength).toBeGreaterThan(1000);

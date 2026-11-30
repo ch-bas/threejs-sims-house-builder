@@ -8,9 +8,10 @@ import { layoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { calibrateFloorPlan, calibrationProblem, floorPlanFitOf, type CalibrationProblem } from '../lib/floor-plan-fit';
+import { calibrateFloorPlan, calibrationProblem, storeyPlanFit, type CalibrationProblem } from '../lib/floor-plan-fit';
 import { lengthUnitName, parseLength } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
+import { storeyPlan } from '../lib/storey-plans';
 import { Icon } from '../plotcraft/icon';
 import { ChipButton, ChipNameField } from './chip-controls';
 import type { MessageId } from '../lib/i18n';
@@ -36,16 +37,19 @@ export function PlanCalibrationChip(): JSX.Element | null {
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const unit = useLengthUnit();
   const t = useT();
-  const hasImage = !!layout.floorPlanImage;
-  const calibrated = !!layout.floorPlanTransform;
+  // The active storey's own image (#936).
+  const plan = storeyPlan(layout, activeFloorIndex);
+  const hasImage = !!plan.floorPlanImage;
+  const calibrated = !!plan.floorPlanTransform;
   const live = calibration !== null;
   const phase = calibration?.phase;
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  // The image is the ground floor's, and only the plan picks points on it.
+  // The image is the storey's it started on, and only the plan picks points on it.
+  const calibratedFloor = calibration?.floorIndex;
   useEffect(() => {
-    if (live && (!view.view2D || exploring || !hasImage || activeFloorIndex !== 0)) endPlanCalibration();
-  }, [live, view.view2D, exploring, hasImage, activeFloorIndex]);
+    if (live && (!view.view2D || exploring || !hasImage || activeFloorIndex !== calibratedFloor)) endPlanCalibration();
+  }, [live, view.view2D, exploring, hasImage, activeFloorIndex, calibratedFloor]);
   useEffect(() => endPlanCalibration, []);
   // Placing needs a calibration: undone, or fitted from Room settings, back to the points.
   useEffect(() => {
@@ -68,7 +72,7 @@ export function PlanCalibrationChip(): JSX.Element | null {
     const [a, b] = calibration.points;
     if (!a || !b) return;
     const { width, height } = calibration.image;
-    const fit = floorPlanFitOf(current);
+    const fit = storeyPlanFit(current, calibration.floorIndex);
     const problem = calibrationProblem(a, b, metres, width, height, fit);
     const transform = problem ? null : calibrateFloorPlan(a, b, metres, width, height, fit);
     if (!transform) {

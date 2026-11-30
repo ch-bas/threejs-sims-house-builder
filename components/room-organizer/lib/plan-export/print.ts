@@ -14,8 +14,8 @@
 import { CURRENCY_SYMBOL } from '../constants';
 import { formatAmount, formatDate, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { escapeHtml } from '../html-escape';
-import { getLanguage, t } from '../i18n';
-import { floorLabel, houseLabel } from '../i18n/names';
+import { getLanguage, htmlLang as languageTag, t } from '../i18n';
+import { floorLabel, shownHouseName } from '../i18n/names';
 import { itemSchedule, scheduleSizeHeading, scheduleSizeText, shownSchedule, type ScheduleRow } from './plan-geometry';
 import { openPrintPopup, printWhenLoaded } from './print-popup';
 import {
@@ -96,8 +96,8 @@ export function buildPrintDocument(
   });
 
   return renderPrintHtml({
-    title: floors.length > 1 ? t('exports.allFloors', { house: houseLabel(layout.name) }) : `${houseLabel(layout.name)} — ${floorLabel(floor)}`,
-    layoutName: houseLabel(layout.name),
+    title: floors.length > 1 ? t('exports.allFloors', { house: shownHouseName(layout.name, layout.commission) }) : `${shownHouseName(layout.name, layout.commission)} — ${floorLabel(floor)}`,
+    layoutName: shownHouseName(layout.name, layout.commission),
     dims: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
     scaleLabel: printScaleLabel(scale),
     date,
@@ -152,7 +152,7 @@ interface PrintHtmlInput {
  */
 function htmlLang(): string {
   const lang = getLanguage();
-  return lang === 'en' ? '' : ` lang="${lang}"`;
+  return lang === 'en' ? '' : ` lang="${languageTag(lang)}"`;
 }
 
 function renderPrintHtml(input: PrintHtmlInput): string {
