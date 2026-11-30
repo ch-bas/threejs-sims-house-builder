@@ -822,6 +822,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span
+        className="pc-row-label"
         style={{
           width: labelWidth,
           ...(compact ? { flexShrink: 0 } : {}),

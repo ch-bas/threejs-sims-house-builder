@@ -155,7 +155,7 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
     <button
       type="button"
       onClick={onClick}
-      className={`pointer-events-auto pc-tile${active ? ' pc-tile--active' : ''}`}
+      className={`pointer-events-auto pc-tile pc-touch-button${active ? ' pc-tile--active' : ''}`}
       style={{
         width: 44,
         height: 44,

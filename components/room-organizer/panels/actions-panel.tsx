@@ -127,7 +127,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
             >
               {t('aTools.byCategory')}
             </Button>
@@ -137,7 +137,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
             >
               {t('aTools.bySize')}
             </Button>

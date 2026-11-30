@@ -48,6 +48,7 @@ export function SliderRow(props: SliderRowProps): JSX.Element {
     >
       <label
         htmlFor={id}
+        className="pc-row-label"
         style={{
           width: labelWidth,
           fontFamily: 'var(--pc-font-display)',

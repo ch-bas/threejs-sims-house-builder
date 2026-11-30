@@ -272,7 +272,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
               title={t('panelsBHouse.backupAllHint')}
               onClick={handleBackup}
             >
@@ -281,7 +281,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="pc-fit-button text-xs"
               disabled={exploring}
               title={editHint ?? t('panelsBHouse.restoreFileHint')}
               onClick={() => fileInputRef.current?.click()}

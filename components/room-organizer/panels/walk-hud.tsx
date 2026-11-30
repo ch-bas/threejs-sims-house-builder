@@ -310,7 +310,7 @@ function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: stri
   const night = timeOfDay < 6 || timeOfDay >= 19;
   return (
     <div
-      className="pc-top-chip absolute left-1/2"
+      className="pc-top-chip pc-walk-status absolute left-1/2"
       style={{ top: 104, transform: 'translateX(-50%)', zIndex: 31, pointerEvents: 'none' }}
     >
       <HintChip>
