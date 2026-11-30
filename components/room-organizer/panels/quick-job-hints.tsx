@@ -1,0 +1,98 @@
+'use client';
+
+import { useEffect, useSyncExternalStore } from 'react';
+import { useRoomEditor, useViewSettings } from '../contexts';
+import { markCareerStep, useCareerStepsDone } from '../hooks/use-first-steps';
+import { useMoveInPlaying } from '../hooks/use-move-in-reveal';
+import { useQuickJobStarter } from '../hooks/use-quick-job';
+import { useT } from '../hooks/use-t';
+import { isQuickJobHouse, quickJobAdded } from '../lib/career/quick-job';
+import { createChannel } from '../lib/editor-notices';
+import { Icon } from '../plotcraft/icon';
+import { ChipButton } from './chip-controls';
+import type { CareerStepId } from '../lib/first-steps';
+import type { MessageId } from '../lib/i18n';
+
+/**
+ * The quick job's hint chain (#1029): two short steps under the top pills
+ * while the half-built studio is played, add what the wishes ask for, then
+ * hand it over. A step is done for good (first steps' career steps), so a
+ * reload or a second quick job doesn't teach it again. Out of the way on a
+ * walk, in EXPLORE and while the move-in reveal plays; Hide hints puts the
+ * chain away for this tab. It also connects `startQuickJob()` to the
+ * editor, so it is mounted whenever the house can be played.
+ */
+export function QuickJobHints(): JSX.Element | null {
+  // Mounted with the editor (outside a tour): `startQuickJob` reaches it from here.
+  useQuickJobStarter();
+  const t = useT();
+  const { layout } = useRoomEditor();
+  const view = useViewSettings('walkthroughMode', 'view2D');
+  const done = useCareerStepsDone();
+  const playing = useMoveInPlaying();
+  const hidden = useSyncExternalStore(hints.subscribe, readHidden, () => false);
+  const quick = isQuickJobHouse(layout);
+  const added = quick ? quickJobAdded(layout) : 0;
+
+  // Something added for the client: the first step is learnt.
+  useEffect(() => {
+    if (added > 0) markCareerStep('furnishJob');
+  }, [added]);
+
+  const step = HINTS.findIndex((hint) => !done.has(hint.done));
+  const walking = view.walkthroughMode && !view.view2D;
+  if (!quick || hidden || playing || walking || step < 0) return null;
+  const hint = HINTS[step]!;
+  return (
+    <div style={SLOT} role="status">
+      <div className="pc-glass pc-glass--dark" style={BODY} data-scene-occluder="">
+        <Icon name="target" size={14} />
+        <span style={{ flex: 1 }}>
+          <span style={STEP}>{t('careerQuick.step', { n: step + 1, total: HINTS.length })}</span> {t(hint.text)}
+        </span>
+        <ChipButton title={t('careerQuick.hideHints')} ariaLabel={t('careerQuick.hideHints')} onClick={hideHints}>
+          ×
+        </ChipButton>
+      </div>
+    </div>
+  );
+}
+
+const HINTS: readonly { readonly done: CareerStepId; readonly text: MessageId }[] = [
+  { done: 'furnishJob', text: 'careerQuick.hintFurnish' },
+  { done: 'handOver', text: 'careerQuick.hintHandOver' },
+];
+
+let hidden = false;
+const hints = createChannel<void>();
+
+function readHidden(): boolean {
+  return hidden;
+}
+
+function hideHints(): void {
+  hidden = true;
+  hints.emit();
+}
+
+const SLOT: React.CSSProperties = {
+  position: 'absolute',
+  top: 'calc(var(--pc-top-pills-bottom, 60px) + 8px)',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: 31,
+  width: 'max-content',
+  maxWidth: 'min(380px, calc(100vw - 32px))',
+};
+
+const BODY: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'flex-start',
+  gap: 8,
+  padding: '8px 10px',
+  color: 'var(--pc-paper)',
+  fontSize: 12,
+  lineHeight: 1.4,
+};
+
+const STEP: React.CSSProperties = { color: 'var(--pc-sky)', fontWeight: 700 };

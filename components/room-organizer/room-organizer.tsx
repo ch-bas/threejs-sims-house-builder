@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider, useEditorView } from './contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { installCareerFixtures } from './hooks/career-fixtures';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
@@ -30,6 +31,7 @@ import { useSaveStatus, type SaveStatus, type SaveStatusStore } from './hooks/us
 import { useLayoutState } from './hooks/use-layout-state';
 import { layoutStore } from './hooks/use-layout-store';
 import { useMeasureTool } from './hooks/use-measure-tool';
+import { useMoveInReveal } from './hooks/use-move-in-reveal';
 import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementGhost } from './hooks/use-placement-ghost';
 import { useRecentColors } from './hooks/use-recent-colors';
@@ -102,8 +104,10 @@ import { GroundDrawChip } from './panels/ground-draw-chip';
 import { HeaderStats, type HeaderStatsProps } from './panels/header-stats';
 import { ItemContextPopover } from './panels/item-context-popover';
 import { LotBadge } from './panels/lot-badge';
+import { MoveInReveal } from './panels/move-in-reveal';
 import { PlacementHint } from './panels/placement-hint';
 import { PlanCalibrationChip } from './panels/plan-calibration-chip';
+import { QuickJobHints } from './panels/quick-job-hints';
 import { ShortcutsOverlayHost } from './panels/shortcuts-overlay';
 import { SidebarDrawer } from './panels/sidebar-drawer';
 import { StatusToastHost } from './panels/status-toast';
@@ -823,6 +827,11 @@ export function RoomOrganizer(): JSX.Element {
     walkerCards,
   });
 
+  // The move-in reveal (#1030): the hand-over played in the scene.
+  useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, controlsRef, invalidate, playCue });
+  // Runtime checks only: a build made for them has hooks for fixture data (#1029, #1030).
+  useEffect(() => installCareerFixtures(), []);
+
   const tourTogglePlan = useEvent(() => toggle('view2D'));
   // A refused Keep a copy plays the refused cue (#722).
   const keepTourCopyWithCue = useEvent(() => keepTourCopy(playCue));
@@ -1511,6 +1520,9 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      {/* The quick job's hints (#1029) and the move-in reveal (#1030) */}
+      {!touring && <QuickJobHints />}
+      <MoveInReveal />
       <PlanCalibrationChip />
       <StatusToastHost />
       {/* In-app confirm, instead of window.confirm (#649) */}
