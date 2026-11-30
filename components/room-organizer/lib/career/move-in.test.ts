@@ -3,8 +3,9 @@ import { measureCpu } from '../__testfixtures__/cpu-time';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
 import { ENTRANCE_DOOR_ID } from '../street';
 import { big as bigHouse, door, familyCommission, familyHouse, gridHouse, item, resident, shed, spoilt, wall, without } from './__testfixtures__/houses';
+import { payFor } from './career-store';
 import { CRITIC_KINDS } from './critic';
-import { DAY_FROM, DAY_KINDS, DAY_TO, moveInPay, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
+import { DAY_FROM, DAY_KINDS, DAY_TO, runMoveIn, scoreOf, seededRandom, starsFor, type WishEvaluator } from './move-in';
 import type { RoomLayout } from '../types';
 import type { Commission, MoveInResult } from './types';
 
@@ -357,18 +358,18 @@ describe('round-two holes (#1023, #1024 review)', () => {
     expect(basins.score).toBeLessThanOrEqual(goodDay.score);
   });
 
-  it('pays nothing for an unlivable house, and no leftover bonus at one star', () => {
+  it('pays nothing for an unlivable house, and no leftover bonus at one star (the career store\'s payFor, the one pay rule)', () => {
     const commission = familyCommission({ budget: 50000, fee: 5150 });
     const plot = makeLayout({ width: 10, height: 8, budget: { writeOff: 0, amount: 50000 }, floors: [makeFloor({ items: [door('front', 0, 4, Math.PI)] })] });
     const result = runMoveIn(plot, commission);
     expect(result.stars).toBe(1);
     expect(result.dealbreaker).toBe(true);
-    expect(moveInPay(commission, result)).toEqual({ fee: 0, bonus: 0, paid: 0 });
+    expect(payFor(commission, result)).toEqual({ fee: 0, bonus: 0, paid: 0 });
     expect(goodDay.dealbreaker).toBeUndefined();
-    expect(moveInPay(commission, { stars: 1, leftover: 50000 })).toEqual({ fee: Math.round(0.4 * 5150), bonus: 0, paid: Math.round(0.4 * 5150) });
+    expect(payFor(commission, { ...goodDay, stars: 1, leftover: 50000 })).toEqual({ fee: Math.round(0.4 * 5150), bonus: 0, paid: Math.round(0.4 * 5150) });
     expect(day(familyHouse({ width: Number.NaN })).dealbreaker).toBe(true);
-    expect(moveInPay(commission, { stars: 2, leftover: 10000 }).bonus).toBe(500);
-    expect(moveInPay(commission, { stars: 3, leftover: 100000 }).bonus).toBe(2575);
+    expect(payFor(commission, { ...goodDay, stars: 2, leftover: 10000 }).bonus).toBe(500);
+    expect(payFor(commission, { ...goodDay, stars: 3, leftover: 100000 }).bonus).toBe(2575);
   });
 
   it('keeps a 48 m square house of four storeys and six residents under 400 ms of CPU', () => {

@@ -133,13 +133,17 @@ describe('the move-in reveal (#1030)', () => {
     expect(screen.getByText('Ben ate standing up.')).toBeTruthy();
     expect(screen.getByText('Ben: “Something that bothered them.”')).toBeTruthy();
 
-    // The rating: two stars, a cue each, then the reasons and the wishes.
+    // The rating is the move-in card (#1023): two stars landing, a cue each, the reasons, the wishes, the pay.
     advance(12_000);
-    expect(screen.getByRole('img', { name: '2 of 3 stars' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Move-in day' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Rated 2 stars out of 3' })).toBeTruthy();
     advance(6000);
     expect(cues).toEqual(['success', 'place', 'place']);
-    expect(screen.getByText('Something they liked.')).toBeTruthy();
-    expect(screen.getByText('Wish 2')).toBeTruthy();
+    expect(screen.getByText('What they loved')).toBeTruthy();
+    expect(screen.getByText('A kitchen with a proper worktop')).toBeTruthy();
+    // The career store's pay rule: two stars, 75 % of the $500 fee and half the leftover bonus ($25).
+    expect(screen.getByText('$375')).toBeTruthy();
+    expect(screen.getByText('$388')).toBeTruthy();
     const next = screen.getByRole('button', { name: 'Continue' });
     expect(document.activeElement).toBe(next);
 
@@ -167,7 +171,7 @@ describe('the move-in reveal (#1030)', () => {
     expect(store.getState().view.timeOfDay).toBeCloseTo(16, 0);
     advance(600);
     expect(store.getState().view.timeOfDay).toBe(23);
-    expect(screen.getByText('Their rating')).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Move-in day' })).toBeTruthy();
     advance(5000);
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
     act(() => finishMoveIn());
@@ -227,7 +231,7 @@ describe('the move-in reveal (#1030)', () => {
       // Escape skips the day; the rating then waits for Continue.
       fireEvent.keyDown(document.body, { key: 'Escape' });
       advance(1000);
-      expect(screen.getByText('Their rating')).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Move-in day' })).toBeTruthy();
       fireEvent.keyDown(document.body, { key: 'Escape' });
       advance(6000);
       expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();

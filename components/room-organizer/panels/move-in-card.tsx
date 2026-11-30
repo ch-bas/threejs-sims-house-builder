@@ -2,8 +2,10 @@
 
 import { useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
+import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { useT } from '../hooks/use-t';
-import { moveInPay, rankedReasons } from '../lib/career/move-in';
+import { payFor } from '../lib/career/career-store';
+import { rankedReasons } from '../lib/career/move-in';
 import { findingText, residentNamer, wishLabel } from '../lib/career/move-in-text';
 import { formatMoney } from '../lib/format';
 import type { Commission, HouseFinding, MoveInResult, Resident } from '../lib/career/types';
@@ -18,6 +20,11 @@ export interface MoveInCardProps {
   readonly onDone: () => void;
   /** A resident's shown name (the commission track's name pool); "Resident 2" without it. */
   readonly residentName?: (resident: Resident) => string;
+  /**
+   * How many of the earned stars have landed (the move-in reveal lands them
+   * one by one, each with a cue); all of them when absent.
+   */
+  readonly starsLanded?: number;
 }
 
 /** The best and the worst points the card lists: findings that move the rating, most important first. */
@@ -34,16 +41,19 @@ export function cardReasons(findings: readonly HouseFinding[]): { loved: HouseFi
  * household loved and what bothered it (the client feedback, #1024), each
  * wish met or not, the fee and what the build left over. A modal: focus
  * moves in and stays, Escape or Continue calls `onDone`. Nothing on it
- * moves, so reduced motion needs nothing of its own; the reveal
- * (move-in-reveal) lands the stars one by one before it.
+ * moves but the stars, which the move-in reveal lands one by one
+ * (`starsLanded`; at once under reduced motion). It is the reveal's one
+ * rating screen (#1030).
  */
-export function MoveInCard({ result, commission, onDone, residentName }: MoveInCardProps): JSX.Element {
+export function MoveInCard({ result, commission, onDone, residentName, starsLanded = 3 }: MoveInCardProps): JSX.Element {
   const t = useT();
+  const reduced = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   const nameOf = useMemo(() => residentNamer(commission.residents, residentName), [commission.residents, residentName]);
   const { loved, bothered } = cardReasons(result.findings);
-  const pay = moveInPay(commission, result);
+  // One pay rule: the career store's, which the hand-over settles with.
+  const pay = payFor(commission, result);
 
   useDialogFocus(true, dialogRef, { initialFocusRef: continueRef, onEscape: onDone, trap: true, takeFocus: true });
 
@@ -71,11 +81,20 @@ export function MoveInCard({ result, commission, onDone, residentName }: MoveInC
           {t('careerMoveIn.title')}
         </h2>
         <p role="img" aria-label={stars} title={stars} style={STARS}>
-          {[1, 2, 3].map((n) => (
-            <span key={n} aria-hidden="true" style={{ color: n <= result.stars ? 'var(--pc-warn-amber)' : 'var(--pc-paper-faint)' }}>
-              {n <= result.stars ? '★' : '☆'}
-            </span>
-          ))}
+          {[1, 2, 3].map((n) => {
+            const earned = n <= result.stars;
+            // An earned star not landed yet waits above, invisible, then drops in.
+            const waiting = earned && n > starsLanded;
+            return (
+              <span
+                key={n}
+                aria-hidden="true"
+                style={{ ...STAR, ...(reduced ? NO_MOTION : {}), ...(waiting ? STAR_WAITING : {}), color: earned ? 'var(--pc-warn-amber)' : 'var(--pc-paper-faint)' }}
+              >
+                {earned ? '★' : '☆'}
+              </span>
+            );
+          })}
         </p>
         <p className="pc-body" style={SCORE}>
           {t('careerMoveIn.score', { score: result.score })}
@@ -184,6 +203,9 @@ const CARD: CSSProperties = {
 
 const TITLE: CSSProperties = { margin: 0, fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 17, textAlign: 'center' };
 const STARS: CSSProperties = { margin: 0, fontSize: 34, lineHeight: 1, letterSpacing: 6, textAlign: 'center' };
+const STAR: CSSProperties = { display: 'inline-block', transition: 'transform 380ms cubic-bezier(0.2, 1.6, 0.4, 1), opacity 200ms ease-out' };
+const STAR_WAITING: CSSProperties = { transform: 'scale(1.9) translateY(-10px)', opacity: 0 };
+const NO_MOTION: CSSProperties = { transition: 'none' };
 const SCORE: CSSProperties = { margin: 0, fontSize: 13, textAlign: 'center', color: 'var(--pc-paper-soft)' };
 const HEADING: CSSProperties = { margin: '4px 0 2px', fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 14 };
 const SUBHEADING: CSSProperties = { margin: '6px 0 2px', fontSize: 12, fontWeight: 700, color: 'var(--pc-paper-soft)' };

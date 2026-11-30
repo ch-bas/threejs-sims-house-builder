@@ -10,15 +10,6 @@ export const careerReveal = {
   clock: 'It’s {time}',
   dayProgress: 'Their first day',
   skip: 'Skip to the rating',
-  ratingTitle: 'Their rating',
-  /** stars: 1–3. */
-  stars: '{stars} of 3 stars',
-  score: 'Score {score} of 100',
-  wishesTitle: 'Their wishes',
-  wishMet: 'met',
-  wishMissed: 'not met',
-  reasonsTitle: 'What they said',
-  continue: 'Continue',
   /** resident: a resident's first name. */
   woke: '{resident} woke up.',
   ate: '{resident} ate at the table.',
@@ -37,7 +28,6 @@ export const careerReveal = {
   householdFallback: 'your client',
   findingGood: 'Something they liked.',
   findingBad: 'Something that bothered them.',
-  wishFallback: 'Wish {n}',
   photoBefore: 'Before',
   photoAfter: 'After',
   photoKept: 'A before and after photo is in the album.',

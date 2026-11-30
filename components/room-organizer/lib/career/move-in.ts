@@ -361,25 +361,6 @@ export function rankedReasons(findings: readonly HouseFinding[]): RankedReason[]
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total) || byWeight(a.finding, b.finding));
 }
 
-/** What the fee pays by stars (the career store's rule): 40 %, 75 %, all of it. */
-export const STAR_PAY: Readonly<Record<1 | 2 | 3, number>> = { 1: 0.4, 2: 0.75, 3: 1 };
-/** A tenth of the unspent budget is paid as a bonus, up to half the fee ... */
-export const LEFTOVER_BONUS_RATE = 0.1;
-/** ... and scaled by the stars: handing over nothing earns no bonus (#1023 review). */
-export const STAR_BONUS: Readonly<Record<1 | 2 | 3, number>> = { 1: 0, 2: 0.5, 3: 1 };
-
-/** What the hand-over pays, as the career store settles it (K4's `payFor`, same rule): shown on the card. */
-export function moveInPay(commission: Pick<Commission, 'fee' | 'budget'>, result: Pick<MoveInResult, 'stars' | 'leftover' | 'dealbreaker'>): { fee: number; bonus: number; paid: number } {
-  // A house the clients refuse pays nothing (#1023 review).
-  if (result.dealbreaker) return { fee: 0, bonus: 0, paid: 0 };
-  const positive = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
-  const base = positive(commission.fee);
-  const fee = Math.round(base * STAR_PAY[result.stars]);
-  const leftover = Math.min(positive(result.leftover), positive(commission.budget));
-  const bonus = Math.round(Math.min(leftover * LEFTOVER_BONUS_RATE, base / 2) * STAR_BONUS[result.stars]);
-  return { fee, bonus, paid: fee + bonus };
-}
-
 export function starsFor(score: number): 1 | 2 | 3 {
   return score >= THREE_STARS ? 3 : score >= TWO_STARS ? 2 : 1;
 }
