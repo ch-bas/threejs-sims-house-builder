@@ -309,6 +309,12 @@ export function useItemCommands({
         allSelectedIds.size > 1 && allSelectedIds.has(primaryId)
           ? activeFloor.items.filter((item) => allSelectedIds.has(item.id))
           : activeFloor.items.filter((item) => item.id === primaryId);
+      // Career unlocks (#1026): game mode only, as paste and the catalogue tiles.
+      const locked = careerLockRefusal(copying.map((item) => item.type));
+      if (locked !== null) {
+        notifyRefusedOnce(locked, playCue);
+        return;
+      }
       if (refuseOverBudget(purchasePrice(copying))) return;
       // A barn or pocket door's copy lands half a metre along: it needs room
       // for its track there, as the reducer checks (#1034). All or none, with the reason.
