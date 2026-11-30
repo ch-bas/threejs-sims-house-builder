@@ -204,6 +204,11 @@ components/
     │   ├── language.ts                  The language preference (#1038): stored choice (validated) else the browser's, boot load beside the editor chunk, the picker's choice (held until a share-link tour ends, nothing stored when the dictionary can't load)
     │   ├── language-boot.ts             The language storage key and the inline <head> script that sets `<html lang>` before the first paint (light, for app/layout.tsx)
     │   ├── career/                      Architect career (#1022–#1030, #1036): types.ts holds the shared shapes (Commission, CommissionRef, MoveInResult, CareerState, CareerLevel, AppMode)
+    │   │   ├── levels.ts                Reputation levels and what each opens (#1026)
+    │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor, commissionFromRef (#1022)
+    │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
+    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
+    │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode (#1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
     │   │   ├── settings.ts              The View options menu and the language picker (one per language folder)
