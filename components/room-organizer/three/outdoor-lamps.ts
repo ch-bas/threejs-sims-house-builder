@@ -107,10 +107,14 @@ function maskLamps(THREE: ThreeModule, material: ThreeNS.Material, perFace: bool
   const previousKey = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
-    if (!maskLive) return;
+    // Before the day's early return: three keeps the uniforms of a material's
+    // first compile of a program, so a pane compiled by day and lit by night
+    // (or the reverse) would otherwise lose them and keep a stale sky (#953).
+    // Uniforms the shader doesn't declare cost nothing and change no key.
     shader.uniforms.lampReachesOutdoors = lampReachesOutdoors;
     shader.uniforms.outdoorHemiSky = outdoorHemiSky;
     shader.uniforms.outdoorHemiGround = outdoorHemiGround;
+    if (!maskLive) return;
     const lights = maskedLightsChunk(THREE.ShaderChunk.lights_fragment_begin, perFace);
     shader.fragmentShader = `uniform float lampReachesOutdoors[ ${LAMP_POOL_SIZE} ];\nuniform vec3 outdoorHemiSky;\nuniform vec3 outdoorHemiGround;\n${perFace ? 'varying float vOutsideFace;\n' : ''}${shader.fragmentShader.replace(
       '#include <lights_fragment_begin>',

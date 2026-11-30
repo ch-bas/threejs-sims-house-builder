@@ -1016,7 +1016,8 @@ export function useSceneEffects({
   // 400 ms catches orbit gestures, presets, floor switches and walking alike,
   // never per frame. Point lights cast no shadow, so neither the sky nor the
   // shadow map is rebuilt here.
-  const lampLevel = computeSkyProfile(view.timeOfDay).lamps;
+  const skyAtHour = useMemo(() => computeSkyProfile(view.timeOfDay), [view.timeOfDay]);
+  const lampLevel = skyAtHour.lamps;
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1344,7 +1345,7 @@ export function useSceneEffects({
   const panesSeenFromInside = walkerInside || wallDisplay !== 'up';
   // The night through a pane, for a walker inside (#953): only as the sky
   // goes dark, so dusk keeps its glow.
-  const outsideDark = computeSkyProfile(view.timeOfDay).twilight ** 4;
+  const outsideDark = skyAtHour.twilight ** 4;
   useEffect(() => {
     invalidate();
     if (!isReady) return;

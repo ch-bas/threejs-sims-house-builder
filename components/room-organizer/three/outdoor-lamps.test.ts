@@ -59,6 +59,24 @@ describe('indoor lamps on outdoor materials (#664)', () => {
     expect(a.uniforms.outdoorHemiGround?.value).toEqual([0.01, 0.02, 0.03]);
   });
 
+  it('keeps the shared uniforms through a night, day, night round trip (#953)', () => {
+    // three keeps the uniforms of whichever compile last built a new program
+    // for the material, so every compile, day or night, must carry them.
+    const material = new THREE.MeshStandardMaterial();
+    shutOutIndoorLampsOutside(THREE, material);
+    for (const live of [true, false, true, false]) {
+      setOutdoorLampMaskLive(live);
+      const { uniforms, fragmentShader } = compile(material);
+      expect(fragmentShader.includes('outdoorHemiSky'), `live ${live}`).toBe(live);
+      expect(uniforms.outdoorHemiSky, `live ${live}`).toBe(compile(patchedMaterial()).uniforms.outdoorHemiSky);
+      expect(uniforms.outdoorHemiGround, `live ${live}`).toBeDefined();
+      expect(uniforms.lampReachesOutdoors, `live ${live}`).toBeDefined();
+    }
+    setOutdoorSkyFill({ r: 0.4, g: 0.5, b: 0.6 }, { r: 0, g: 0, b: 0 });
+    setOutdoorLampMaskLive(false);
+    expect(compile(material).uniforms.outdoorHemiSky?.value).toEqual([0.4, 0.5, 0.6]);
+  });
+
   it('gives every patched material the same mask, one float per pool slot', () => {
     const a = compile(patchedMaterial());
     const b = compile(patchedMaterial());
