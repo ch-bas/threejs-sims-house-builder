@@ -19,6 +19,7 @@
 import { STORAGE_KEY } from '../constants';
 import { t } from '../i18n';
 import { withHouseId } from '../ids';
+import { INITIAL_LAYOUT } from '../initial-layout';
 import {
   deleteNamedLayout,
   keepRoomShortfall,
@@ -32,7 +33,7 @@ import {
 } from '../library';
 import { parseLayoutJson } from '../persistence';
 import { localStorageOrNull } from '../saved-house';
-import { MAX_NAME_LENGTH, capText } from '../schema';
+import { MAX_NAME_LENGTH, capText, parseStoredLayout } from '../schema';
 import { classifyStorageError } from '../storage-errors';
 import { isTourSession } from '../tour-session';
 import { setItemEvictingSnapshots } from '../version-history';
@@ -384,8 +385,21 @@ export function setActiveCommission(ref: CommissionRef | null, options: SaveCare
 const listeners = new Set<() => void>();
 let detachStorageEvent: (() => void) | null = null;
 
+/**
+ * A listener that throws must not undo a write already made (the hand-over
+ * would lose its house while keeping the pay): its error is raised on its
+ * own, after the others ran.
+ */
 function notifyCareer(): void {
-  for (const listener of [...listeners]) listener();
+  for (const listener of [...listeners]) {
+    try {
+      listener();
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }
 }
 
 /** Subscribe to career changes (other tabs too). */
@@ -559,6 +573,7 @@ export function finishCommission(input: FinishInput, options: SaveCareerOptions 
     const entry = state.history.find((candidate) => finishedKey(candidate.ref) === finishedKey(ref));
     // Another tab handed it over first: this copy is a duplicate.
     if (!entry || entry.libraryId !== id) return { ok: false, reason: 'already' };
+    // Paid and recorded: from here on nothing may take the house back out.
     done = true;
     return {
       ok: true,
@@ -612,9 +627,23 @@ export function careerSaveFailureMessage(failure: CareerSaveFailure): string {
 /** Whether a stored house is the one a history entry handed over. */
 function isFinishedHouse(house: RoomLayout, entry: FinishedCommission): boolean {
   if (entry.houseId !== undefined && house.id !== entry.houseId) return false;
-  // When the house still carries its brief (#1022), it must be this one.
   const brief = parseCommissionRef((house as RoomLayout & { commission?: unknown }).commission);
-  return brief === null || (brief.id === entry.ref.id && brief.startedAt === entry.ref.startedAt);
+  if (brief !== null) return brief.id === entry.ref.id && brief.startedAt === entry.ref.startedAt;
+  // A house without its brief stands for the finished one only while saved
+  // houses can't carry a brief at all (before #1022's schema field): once
+  // they can, a brief-less house with the same id is a later edit, not it.
+  return entry.houseId === undefined || !housesCarryBriefs();
+}
+
+let briefsKept: boolean | null = null;
+
+/** Whether the house schema keeps `commission` (#1022), asked once. */
+function housesCarryBriefs(): boolean {
+  if (briefsKept === null) {
+    const probe = parseStoredLayout({ ...INITIAL_LAYOUT, commission: { id: 'c-1-1', seed: 1, level: 1, startedAt: 1 } });
+    briefsKept = probe !== null && (probe as RoomLayout & { commission?: unknown }).commission !== undefined;
+  }
+  return briefsKept;
 }
 
 /**
@@ -735,8 +764,14 @@ export function careerForBackup(options: CareerStorageOptions = {}): unknown {
   }
 }
 
-/** Tests only: forget the cached read and the last failure. */
+/** Tests only: forget the cached read, the last failure and the schema probe. */
 export function resetCareerStoreForTests(): void {
   cache = null;
   lastFailure = null;
+  briefsKept = null;
+}
+
+/** Tests only: whether saved houses carry their brief (#1022), or null to ask the schema. */
+export function setHousesCarryBriefsForTests(value: boolean | null): void {
+  briefsKept = value;
 }

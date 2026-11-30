@@ -24,7 +24,9 @@ import {
   resetCareerStoreForTests,
   resolveFinishedHouses,
   saveCareer,
+  setHousesCarryBriefsForTests,
   settle,
+  subscribeCareer,
   unreadableCopies,
   updateCareer,
 } from './career-store';
@@ -276,5 +278,32 @@ describe('R6 (gate): the placement paths ask the same unlock rule', () => {
     expect(careerLockRefusal(['sofa', 'chair'])).toBeNull();
     mode.current = 'home';
     expect(careerLockRefusal(['pool'])).toBeNull();
+  });
+});
+
+describe('second review: a later edit never stands in for the finished house', () => {
+  it('once houses carry their brief, a brief-less house with the same id is not it', () => {
+    setHousesCarryBriefsForTests(true);
+    const entry = finished({ ref: ref(1), libraryId: 'job', houseId: 'house-A' });
+    saveCareer({ ...EMPTY_CAREER, money: 4_000, reputation: 20, history: [entry] });
+    const store = (layout: ReturnType<typeof makeLayout>) => localStorage.setItem('standalone-room-organizer-library:job', JSON.stringify(layout));
+    localStorage.setItem('standalone-room-organizer-library:_index', JSON.stringify({ entries: [{ id: 'job', name: 'Job', savedAt: 1, itemCount: 0, floorCount: 1 }] }));
+    store(makeLayout({ id: 'house-A', name: 'Job' }));
+    expect(resolveFinishedHouses([entry]).get(finishedHouseKey(entry))).toBeNull();
+    setHousesCarryBriefsForTests(false);
+    expect(resolveFinishedHouses([entry]).get(finishedHouseKey(entry))).toBe('job');
+  });
+
+  it('a listener that throws after the career write keeps the house and the pay together', () => {
+    const deferred = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(() => undefined);
+    const stop = subscribeCareer(() => {
+      throw new Error('listener');
+    });
+    const outcome = finishCommission({ layout: makeLayout({ id: 'house-A', name: 'Job' }), commission: COMMISSION, ref: ref(1), result: result(3), name: 'Job' });
+    stop();
+    expect(outcome.ok).toBe(true);
+    expect(listSavedLayouts()).toHaveLength(1);
+    expect(loadCareer().money).toBe(4_000);
+    expect(deferred).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,10 +6,10 @@ import { createEditorViewStore } from '../hooks/editor-view-store';
 import { layoutStore } from '../hooks/use-layout-store';
 import { autoAnswerConfirms, type AutoAnswer } from '../lib/__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
-import { EMPTY_CAREER, resetCareerStoreForTests, saveCareer } from '../lib/career/career-store';
+import { EMPTY_CAREER, finishCommission, finishedHouseKey, loadCareer, resetCareerStoreForTests, resolveFinishedHouses, saveCareer } from '../lib/career/career-store';
 import { cancelPendingConfirms } from '../lib/confirm-dialog';
 import { subscribeNotices, type Notice } from '../lib/editor-notices';
-import { listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
+import { deleteNamedLayout, listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
 import { resetTourPhaseForTests, setTourPhase } from '../lib/tour-session';
 import { CareerPanel } from './career-panel';
 import { CatalogStrip } from './catalog-strip';
@@ -221,5 +221,30 @@ describe('the career panel (#1025)', () => {
     render(withView(<CareerPanel currentLayout={layoutStore.getState().layout} onLoad={() => undefined} />));
     expect(screen.getByText('Its saved house was deleted.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Open a copy/ })).toBeNull();
+  });
+
+  it('gives the copy a house of its own, so its later edits never stand in for the rated house (R6c, R6d)', async () => {
+    const commission = {
+      id: 'c-7-1', seed: 7, level: 1, householdKey: 'hh0', residents: [], wishes: [],
+      lot: { kind: 'starter' as const, width: 8, depth: 6, floors: 1 }, budget: 20_000, fee: 4_000,
+    };
+    const done = finishCommission({ layout: job, commission, ref: { id: 'c-7-1', seed: 7, level: 1, startedAt: 1 }, result: { stars: 3, score: 90, wishes: [], findings: [], events: [], leftover: 0 }, name: 'Okafor house' });
+    if (!done.ok) throw new Error('finish');
+    confirms = autoAnswerConfirms(true);
+    const onLoad = vi.fn();
+    render(withView(<CareerPanel currentLayout={makeLayout({ id: 'busy', floors: [makeFloor({ items: [makeItem({ id: 'chair' })] })] })} onLoad={onLoad} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Open a copy of “Okafor house”' }));
+    await waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+    const copy = onLoad.mock.calls[0]![0] as RoomLayout;
+    expect(copy.id).toBeTruthy();
+    expect(copy.id).not.toBe('job');
+    // The player edits the copy, deletes the original, then saves the edit under its name.
+    const edited: RoomLayout = { ...copy, floors: [makeFloor({ items: [makeItem({ id: 'later-edit' })] })] };
+    saveNamedLayout(edited, 'Okafor house (copy)');
+    deleteNamedLayout(done.libraryId);
+    const key = finishedHouseKey(done.entry);
+    expect(resolveFinishedHouses(loadCareer().history).get(key)).toBeNull();
+    saveNamedLayout({ ...edited, name: 'Okafor house' }, 'Okafor house');
+    expect(resolveFinishedHouses(loadCareer().history).get(key)).toBeNull();
   });
 });

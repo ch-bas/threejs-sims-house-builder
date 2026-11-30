@@ -13,6 +13,7 @@ import { notify } from '../lib/editor-notices';
 import { formatDate, formatMoney } from '../lib/format';
 import { t as translate } from '../lib/i18n';
 import { houseLabel } from '../lib/i18n/names';
+import { withHouseId } from '../lib/ids';
 import { librarySaveFailureMessage, listSavedLayouts, loadNamedLayout, saveNamedLayout, subscribeLibrary } from '../lib/library';
 import { listPlain } from '../lib/message-lists';
 import { resolvePlanImage } from '../lib/plan-image-ref';
@@ -119,7 +120,10 @@ export function CareerPanel({ currentLayout, onLoad, actions }: CareerPanelProps
         return;
       }
       const copyName = freeLibraryName(translate('careerProgress.copyName', { name }));
-      const copy: RoomLayout = { ...withoutCommission(read), name: copyName };
+      // A house of its own: a fresh id, so the copy and its later edits never
+      // stand in for the finished house in the history.
+      const { id: _id, ...rest } = withoutCommission(read);
+      const copy = withHouseId<RoomLayout>({ ...rest, name: copyName });
       // A copy is a library entry of its own, under the library's rules (#565).
       const saved = saveNamedLayout(copy, copyName);
       if (!saved.ok) {
