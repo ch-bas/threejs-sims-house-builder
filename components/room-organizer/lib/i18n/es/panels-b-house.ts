@@ -169,6 +169,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Las distribuciones guardadas y la casa abierta se conservan.',
   restorePointsDeleted: 'Se eliminaron los puntos de restauración.',
   cantDeleteNamed: 'No se pudo eliminar «{name}».',
+  cantPutBackNamed: 'No se pudo reponer «{name}»: el almacenamiento del navegador está lleno.',
   cantReadFile: 'No se pudo leer ese archivo.',
   backup: 'Copia de seguridad',
   mayClearHint: 'El navegador puede borrar los datos de este sitio cuando falte espacio o tras semanas sin visitarlo. Un archivo de copia de seguridad guarda una copia.',
@@ -182,6 +183,12 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Copia completa',
   restoreFileHint: 'Añade desde un archivo de copia de seguridad lo que le falta a este navegador',
   restoreFile: '⬆ Restaurar…',
+  replaceFileHint:
+    'Haz que las distribuciones guardadas, las casas recibidas, los conjuntos y los ajustes de este navegador coincidan con un archivo de copia de seguridad',
+  replaceFile: '⬆ Reemplazar…',
+  undoReplace: '↩ Deshacer el reemplazo ({age})',
+  undoPutBack: '↩ Deshacer la reposición ({age})',
+  undoReplaceHint: 'Repón lo que había aquí antes, a partir de la copia preventiva',
   usageCount: 'Recuento de uso anónimo',
   usageCountHelp: 'Cuenta las visitas y algunas acciones de forma anónima: sin cookies ni datos de la casa.',
 

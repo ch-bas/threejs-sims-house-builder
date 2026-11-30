@@ -55,6 +55,7 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'Tutup panel',
   sidePanels: 'Panel samping',
   uploadFailed: 'Gagal mengunggah gambar.',
+  uploadHouseChanged: 'Denah lantai tidak ditambahkan: rumah atau lantainya berubah saat gambar sedang dibaca.',
   setAllGarden: '{set} seluruhnya berisi barang taman, dan barang taman ditempatkan di lantai dasar.',
   setNoFreeSpot: 'Tidak ada tempat kosong untuk {set} — sediakan ruang terlebih dahulu.',
   dismiss: 'Tutup',

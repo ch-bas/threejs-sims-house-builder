@@ -64,6 +64,44 @@ export const storage: Translation<typeof en> = {
       other: '{count} pontos de restauração mais antigos foram descartados',
     })}; nada mais aqui foi substituído ou excluído.`,
   restoreNothingReplaced: 'Nada aqui foi substituído ou excluído.',
+  // lib/backup-file.ts: a Replace restore and its put-back (#707)
+  planLibraryAdded: (p) => plural(n(p), { one: '{count} layout salvo adicionado', other: '{count} layouts salvos adicionados' }),
+  planLibraryReplaced: (p) => plural(n(p), { one: '{count} layout salvo sobrescrito', other: '{count} layouts salvos sobrescritos' }),
+  planLibraryDeleted: (p) => plural(n(p), { one: '{count} layout salvo excluído', other: '{count} layouts salvos excluídos' }),
+  planLibraryUnlisted: (p) =>
+    plural(n(p), {
+      one: '{count} layout salvo que não pode ser listado excluído',
+      other: '{count} layouts salvos que não podem ser listados excluídos',
+    }),
+  planReceived: 'casas recebidas: {before} → {after}',
+  planCustomSets: 'conjuntos personalizados: {before} → {after}',
+  planSettings: (p) => plural(n(p), { one: '{count} configuração alterada', other: '{count} configurações alteradas' }),
+  planOnlyIndex: 'a lista de layouts salvos reescrita',
+  replaceTitle: 'Substituir por “{file}”?',
+  replaceBody:
+    'Os layouts salvos, as casas recebidas, os conjuntos personalizados e as configurações deste navegador vão corresponder ao backup: {changes}. A casa aberta fica como está, e os pontos de restauração, as versões mantidas e as cópias de recuperação são mantidos. Antes, é feita uma cópia de segurança de tudo o que for substituído ou excluído; Desfazer substituição, em Armazenamento e backup, repõe tudo.',
+  replaceConfirm: 'Substituir',
+  replaceNothing: 'Este navegador já corresponde a “{file}”: nada a substituir.',
+  replaceDone: 'Substituído: {changes}. Desfazer substituição, em Armazenamento e backup, repõe o que havia aqui.',
+  replaceDoneNoUndo: 'Substituído: {changes}.',
+  replaceChanged: 'Nada foi substituído: o armazenamento deste navegador mudou depois da pergunta. Tente novamente.',
+  replaceNoVault:
+    'Nada foi substituído: este navegador não conseguiu fazer antes uma cópia de segurança. Use Restaurar para adicionar o que falta.',
+  replaceQuota:
+    'Nada foi substituído: o backup não cabe no armazenamento do navegador, e uma substituição nunca descarta pontos de restauração para liberar espaço. Exclua alguns em Armazenamento e backup ou use Restaurar para adicionar o que falta.',
+  replaceAutosaveRoom:
+    'Nada foi substituído: não sobraria espaço para o salvamento automático, e a casa que você está editando pararia de ser salva.',
+  replaceBlocked: 'Nada foi substituído: este navegador está bloqueando o armazenamento do site.',
+  replaceUnknown: 'Nada foi substituído: o armazenamento do navegador recusou uma gravação.',
+  replaceNotRestored:
+    'O armazenamento do navegador recusou uma gravação no meio do caminho, e nem tudo pôde ser reposto de uma vez. Desfazer substituição, em Armazenamento e backup, repõe o que havia aqui.',
+  putBackTitle: 'Desfazer a substituição feita {age}?',
+  putBackAgainTitle: 'Desfazer a reposição feita {age}?',
+  putBackBody: 'Este navegador volta ao que tinha antes: {changes}. Antes, é feita uma cópia de segurança do que está aqui agora.',
+  putBackConfirm: 'Repor',
+  putBackNothing: 'Este navegador já tem o que a cópia de segurança tem: nada a repor.',
+  putBackDone: 'Reposto: {changes}.',
+  putBackUnreadable: 'A cópia de segurança não pode ser lida, então nada foi reposto.',
 
   // lib/backup-reminder.ts
   reminderNever: 'Suas casas estão apenas neste navegador. Um arquivo de backup guarda uma cópia caso o navegador apague os dados.',

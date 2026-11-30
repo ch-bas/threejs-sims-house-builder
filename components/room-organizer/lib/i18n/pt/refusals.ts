@@ -54,8 +54,8 @@ export const refusals: Translation<typeof en> = {
     }: ${String(p.names)}.`,
 
   // The corner cut-out (lib/cutout)
-  pitchedRoofOnL: 'Um telhado de duas ou quatro águas ainda não pode cobrir uma casa em L. Escolha primeiro um telhado plano ou nenhum telhado.',
-  pitchedOverCutout: 'Um telhado de duas ou quatro águas ainda não pode cobrir uma casa em L. Remova primeiro o recorte do canto.',
+  dormersOnL: 'Águas-furtadas só ficam no telhado de uma casa retangular. Remova as águas-furtadas antes de recortar o canto.',
+  dormersNeedRectangle: 'Águas-furtadas só ficam no telhado de uma casa retangular: preencha o recorte do canto para adicionar uma.',
   cutoutThroughEntrance: 'Esse canto cortaria a entrada recuada. Mova a entrada primeiro.',
   stairsInCorner: 'O item “{item}” está nesse canto. Mova-o primeiro.',
   noClearSpot: 'Não há mais nenhum lugar livre para o item “{item}”. Abra espaço ou remova-o primeiro.',
@@ -110,6 +110,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpotBecause: 'Não há lugar livre para a cópia, nem aqui nem ao lado. {reason}',
 
   // Moving walls (lib/wall-edit, hooks/use-wall-edit, hooks/use-wall-draft)
+  openingOnWallAxis: 'O item “{item}” fica alinhado com a parede: só pode ser virado ao contrário.',
   wallItemWontFit: 'O item “{item}” não caberia mais nessa parede: mova-o primeiro.',
   wallBothWontFit: '“{first}” e “{second}” não caberiam mais juntos nessa parede: mova um dos dois primeiro.',
   wallDecorOverOpening: '“{decor}” acabaria na frente de “{opening}”: mova um dos dois primeiro.',
@@ -131,6 +132,7 @@ export const refusals: Translation<typeof en> = {
   // The catalogue, files and EXPLORE
   gardenOnGround: 'Itens de jardim vão no térreo',
   closeDialogFirst: 'Feche primeiro a caixa de diálogo aberta e tente o arquivo novamente.',
+  backupTooLarge: 'Este backup é grande demais para ser aberto aqui ({size} MB; backups abrem até {limit} MB).',
   dropOneFile: 'Solte um arquivo de cada vez.',
   openOneFile: 'Abra um arquivo de cada vez.',
   dropNotHouseFile: '“{file}” não é um arquivo de casa. Solte uma casa ou um backup em .json.',

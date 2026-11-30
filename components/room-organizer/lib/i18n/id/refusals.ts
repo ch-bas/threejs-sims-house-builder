@@ -46,8 +46,8 @@ export const refusals: Translation<typeof en> = {
   itemInDoorSwing: (p: MessageParams) =>
     `Barang ini ${p.hung ? 'tergantung' : 'berdiri'} di tempat ${String(p.names)} ${opens(p.how)}.`,
 
-  pitchedRoofOnL: 'Atap pelana atau perisai belum dapat menutupi rumah berbentuk L. Pilih atap datar atau tanpa atap terlebih dahulu.',
-  pitchedOverCutout: 'Atap pelana atau perisai belum dapat menutupi rumah berbentuk L. Hapus potongan sudut terlebih dahulu.',
+  dormersOnL: 'Dormer hanya dapat dipasang di atap rumah persegi panjang. Hapus dormer sebelum memotong sudut.',
+  dormersNeedRectangle: 'Dormer hanya dapat dipasang di atap rumah persegi panjang: isi kembali potongan sudut untuk menambahkannya.',
   cutoutThroughEntrance: 'Sudut itu akan memotong pintu masuk yang menjorok ke dalam. Pindahkan pintu masuk terlebih dahulu.',
   stairsInCorner: '{item} berdiri di sudut itu. Pindahkan terlebih dahulu.',
   noClearSpot: 'Tidak ada lagi tempat kosong untuk {item}. Sediakan ruang atau hapus terlebih dahulu.',
@@ -98,6 +98,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpot: 'Tidak ada tempat kosong untuk salinan di sini atau di sampingnya.',
   noFreeSpotBecause: 'Tidak ada tempat kosong untuk salinan di sini atau di sampingnya. {reason}',
 
+  openingOnWallAxis: '{item} tetap sejajar dengan dindingnya: barang ini hanya dapat diputar balik.',
   wallItemWontFit: '{item} tidak akan muat lagi di dinding itu: pindahkan terlebih dahulu.',
   wallBothWontFit: '{first} dan {second} tidak akan muat bersama lagi di dinding itu: pindahkan salah satunya terlebih dahulu.',
   wallDecorOverOpening: '{decor} akan berakhir di atas {opening}: pindahkan salah satunya terlebih dahulu.',
@@ -117,6 +118,7 @@ export const refusals: Translation<typeof en> = {
 
   gardenOnGround: 'Barang taman ditempatkan di lantai dasar',
   closeDialogFirst: 'Tutup dialog yang terbuka terlebih dahulu, lalu coba file itu lagi.',
+  backupTooLarge: 'Cadangan ini terlalu besar untuk dibuka di sini ({size} MB; cadangan dapat dibuka hingga {limit} MB).',
   dropOneFile: 'Lepaskan satu file setiap kali.',
   openOneFile: 'Buka satu file setiap kali.',
   dropNotHouseFile: '“{file}” bukan file rumah. Lepaskan file rumah atau cadangan .json.',

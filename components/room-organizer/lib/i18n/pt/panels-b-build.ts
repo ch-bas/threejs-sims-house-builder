@@ -60,7 +60,9 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: 'Retângulo',
   cutWidth: 'Largura do recorte',
   cutDepth: 'Profundidade do recorte',
-  cutoutNote: 'Em todos os andares. As duas novas paredes recebem a cor do lado para o qual estão voltadas. Telhado plano ou nenhum.',
+  cutoutNote:
+    'Em todos os andares. As duas novas paredes recebem a cor do lado para o qual estão voltadas. Telhado plano, de duas águas ou de quatro águas; águas-furtadas exigem uma casa retangular.',
+  dormersRemovedOnL: 'As águas-furtadas foram removidas: o telhado de uma casa em L não comporta nenhuma.',
   cutoutHint: 'Recorte um canto da casa para formar um L, em todos os andares.',
 
   fitStretchHint: '↔️ Estica a imagem para preencher todo o cômodo',
@@ -92,6 +94,9 @@ export const panelsBBuild: Translation<typeof en> = {
   planAsGuide: 'Um guia para traçar as paredes por cima',
   planGuideNote: 'Exibida apenas na planta 2D, sob as paredes. A casa é construída normalmente e a impressão não a inclui.',
   planGroundNote: 'A imagem é o piso em 3D, e o térreo não recebe paredes externas nem fundação.',
+  planAsStorey: 'O piso deste andar',
+  planStoreyNote: 'A imagem é o piso deste andar em 3D, e o andar não recebe paredes externas.',
+  planForStorey: '{floor}: cada andar traça a própria imagem.',
   displacement: 'Ativar efeito de relevo 3D',
   displacementNote: 'Cria variações de altura com base no brilho da imagem da planta',
   fitMode: 'Modo de ajuste',

@@ -53,6 +53,40 @@ export const storage: Translation<typeof en> = {
   restoreDropped: (p: MessageParams) =>
     `Untuk memberi ruang, ${plural(n(p), { other: '{count} titik pemulihan yang lebih lama' })} dihapus; tidak ada hal lain di sini yang diganti atau dihapus.`,
   restoreNothingReplaced: 'Tidak ada apa pun di sini yang diganti atau dihapus.',
+  // lib/backup-file.ts: a Replace restore and its put-back (#707)
+  planLibraryAdded: (p: MessageParams) => `${savedLayouts(n(p))} ditambahkan`,
+  planLibraryReplaced: (p: MessageParams) => `${savedLayouts(n(p))} ditimpa`,
+  planLibraryDeleted: (p: MessageParams) => `${savedLayouts(n(p))} dihapus`,
+  planLibraryUnlisted: (p: MessageParams) => plural(n(p), { other: '{count} tata letak tersimpan yang tidak dapat dicantumkan dihapus' }),
+  planReceived: 'rumah yang diterima: {before} → {after}',
+  planCustomSets: 'set kustom: {before} → {after}',
+  planSettings: (p: MessageParams) => plural(n(p), { other: '{count} pengaturan diubah' }),
+  planOnlyIndex: 'daftar tata letak tersimpan ditulis ulang',
+  replaceTitle: 'Ganti dengan “{file}”?',
+  replaceBody:
+    'Tata letak tersimpan, rumah yang diterima, set kustom, dan pengaturan di browser ini akan disamakan dengan cadangan: {changes}. Rumah yang terbuka tetap seperti apa adanya, dan titik pemulihan, versi yang dipertahankan, serta salinan yang dipulihkan tetap disimpan. Salinan pengaman dari semua yang diganti atau dihapus dibuat terlebih dahulu; Urungkan penggantian di Penyimpanan & cadangan akan mengembalikannya.',
+  replaceConfirm: 'Ganti',
+  replaceNothing: 'Browser ini sudah sama dengan “{file}”: tidak ada yang perlu diganti.',
+  replaceDone: 'Diganti: {changes}. Urungkan penggantian di Penyimpanan & cadangan akan mengembalikan isi sebelumnya.',
+  replaceDoneNoUndo: 'Diganti: {changes}.',
+  replaceChanged: 'Tidak ada yang diganti: penyimpanan browser ini berubah setelah pertanyaan diajukan. Coba lagi.',
+  replaceNoVault:
+    'Tidak ada yang diganti: browser ini tidak dapat membuat salinan pengaman terlebih dahulu. Gunakan Pulihkan untuk menambahkan yang belum ada.',
+  replaceQuota:
+    'Tidak ada yang diganti: cadangan tidak muat di penyimpanan browser, dan Ganti tidak pernah menghapus titik pemulihan untuk memberi ruang. Hapus beberapa di Penyimpanan & cadangan, atau gunakan Pulihkan untuk menambahkan yang belum ada.',
+  replaceAutosaveRoom:
+    'Tidak ada yang diganti: penggantian ini tidak akan menyisakan ruang untuk simpan otomatis, sehingga rumah yang sedang Anda edit akan berhenti tersimpan.',
+  replaceBlocked: 'Tidak ada yang diganti: browser ini memblokir penyimpanan situs.',
+  replaceUnknown: 'Tidak ada yang diganti: penyimpanan browser menolak penulisan.',
+  replaceNotRestored:
+    'Penyimpanan browser menolak penulisan di tengah jalan, dan tidak semuanya dapat dikembalikan sekaligus. Urungkan penggantian di Penyimpanan & cadangan akan mengembalikan isi sebelumnya.',
+  putBackTitle: 'Urungkan penggantian yang dibuat {age}?',
+  putBackAgainTitle: 'Urungkan pengembalian yang dibuat {age}?',
+  putBackBody: 'Browser ini kembali ke isi sebelumnya: {changes}. Salinan pengaman dari isi saat ini dibuat terlebih dahulu.',
+  putBackConfirm: 'Kembalikan',
+  putBackNothing: 'Browser ini sudah memuat isi salinan pengaman: tidak ada yang perlu dikembalikan.',
+  putBackDone: 'Dikembalikan: {changes}.',
+  putBackUnreadable: 'Salinan pengaman tidak dapat dibaca, sehingga tidak ada yang dikembalikan.',
 
   reminderNever: 'Rumah Anda hanya ada di browser ini. File cadangan menyimpan salinan jika browser menghapus datanya.',
   reminderLast: 'Cadangan terakhir Anda dibuat {age}. Buat cadangan untuk menyimpan perubahan terbaru Anda.',

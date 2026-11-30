@@ -169,6 +169,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Os layouts salvos e a casa aberta são mantidos.',
   restorePointsDeleted: 'Pontos de restauração excluídos.',
   cantDeleteNamed: 'Não foi possível excluir “{name}”.',
+  cantPutBackNamed: 'Não foi possível repor “{name}”: o armazenamento do navegador está cheio.',
   cantReadFile: 'Não foi possível ler esse arquivo.',
   backup: 'Backup',
   mayClearHint: 'O navegador pode apagar os dados deste site quando faltar espaço ou depois de semanas sem visita. Um arquivo de backup guarda uma cópia.',
@@ -182,6 +183,12 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Backup completo',
   restoreFileHint: 'Adicionar o que falta neste navegador a partir de um arquivo de backup',
   restoreFile: '⬆ Restaurar…',
+  replaceFileHint:
+    'Fazer os layouts salvos, as casas recebidas, os conjuntos e as configurações deste navegador corresponderem a um arquivo de backup',
+  replaceFile: '⬆ Substituir…',
+  undoReplace: '↩ Desfazer substituição ({age})',
+  undoPutBack: '↩ Desfazer reposição ({age})',
+  undoReplaceHint: 'Repor o que havia aqui antes, a partir da cópia de segurança',
   usageCount: 'Contagem de uso anônima',
   usageCountHelp: 'Conta visitas e algumas ações, de forma anônima: sem cookies, sem dados da casa.',
 

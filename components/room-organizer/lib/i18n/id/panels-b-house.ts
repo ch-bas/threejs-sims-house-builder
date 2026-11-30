@@ -164,6 +164,7 @@ export const panelsBHouse: Translation<typeof en> = {
   deleteAllPointsBody: 'Tata letak tersimpan dan rumah yang terbuka tetap disimpan.',
   restorePointsDeleted: 'Titik pemulihan dihapus.',
   cantDeleteNamed: 'Tidak dapat menghapus “{name}”.',
+  cantPutBackNamed: 'Tidak dapat mengembalikan “{name}”: penyimpanan browser penuh.',
   cantReadFile: 'Tidak dapat membaca file itu.',
   backup: 'Cadangan',
   mayClearHint:
@@ -179,6 +180,11 @@ export const panelsBHouse: Translation<typeof en> = {
   backupAll: '⬇ Cadangkan',
   restoreFileHint: 'Tambahkan yang belum ada di browser ini dari file cadangan',
   restoreFile: '⬆ Pulihkan…',
+  replaceFileHint: 'Samakan tata letak tersimpan, rumah yang diterima, set, dan pengaturan di browser ini dengan file cadangan',
+  replaceFile: '⬆ Ganti…',
+  undoReplace: '↩ Urungkan penggantian ({age})',
+  undoPutBack: '↩ Urungkan pengembalian ({age})',
+  undoReplaceHint: 'Kembalikan isi sebelumnya dari salinan pengaman',
   usageCount: 'Penghitungan penggunaan anonim',
   usageCountHelp: 'Menghitung kunjungan dan beberapa tindakan secara anonim: tanpa cookie, tanpa data rumah.',
 

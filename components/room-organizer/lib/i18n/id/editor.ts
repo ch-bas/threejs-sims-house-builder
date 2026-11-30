@@ -22,6 +22,10 @@ export const editor: Translation<typeof en> = {
   removedOneFrom: '{item} dihapus dari {floor}',
   removedManyFrom: '{count} barang dihapus dari {floor}',
   removedUnnamed: 'barang',
+  wallGoneWithOne: 'Dinding beserta {item} di dinding itu dihapus',
+  wallGoneWithMany: 'Dinding beserta {count} barang di dinding itu dihapus',
+  wallsGoneWithOne: 'Beberapa dinding beserta {item} di dinding itu dihapus',
+  wallsGoneWithMany: 'Beberapa dinding beserta {count} barang di dinding itu dihapus',
   undoStale: 'Rumah sudah berubah sejak itu. Gunakan Urungkan di bilah alat (Ctrl+Z) untuk mundur.',
   undoButton: 'Urungkan',
 

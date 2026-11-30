@@ -55,10 +55,10 @@ export const refusals: Translation<typeof en> = {
     }: ${String(p.names)}.`,
 
   // The corner cut-out (lib/cutout)
-  pitchedRoofOnL:
-    'Un tejado a dos o cuatro aguas aún no puede cubrir una casa en forma de L. Elige primero un tejado plano o ningún tejado.',
-  pitchedOverCutout:
-    'Un tejado a dos o cuatro aguas aún no puede cubrir una casa en forma de L. Quita primero el recorte de la esquina.',
+  dormersOnL:
+    'Las buhardillas solo van en el tejado de una casa rectangular. Quita las buhardillas antes de recortar la esquina.',
+  dormersNeedRectangle:
+    'Las buhardillas solo van en el tejado de una casa rectangular: rellena el recorte de la esquina para añadir una.',
   cutoutThroughEntrance: 'Esa esquina atravesaría la entrada retranqueada. Mueve primero la entrada.',
   stairsInCorner: 'El objeto «{item}» está en esa esquina. Muévelo primero.',
   noClearSpot: 'No queda ningún sitio libre para el objeto «{item}». Haz espacio o quítalo primero.',
@@ -113,6 +113,7 @@ export const refusals: Translation<typeof en> = {
   noFreeSpotBecause: 'No hay ningún sitio libre para la copia aquí ni al lado. {reason}',
 
   // Moving walls (lib/wall-edit, hooks/use-wall-edit, hooks/use-wall-draft)
+  openingOnWallAxis: 'El objeto «{item}» se mantiene alineado con su pared: solo se le puede dar la vuelta.',
   wallItemWontFit: 'El objeto «{item}» ya no cabría en esa pared: muévelo primero.',
   wallBothWontFit: '«{first}» y «{second}» ya no cabrían los dos en esa pared: mueve uno primero.',
   wallDecorOverOpening: '«{decor}» acabaría sobre «{opening}»: mueve uno primero.',
@@ -134,6 +135,8 @@ export const refusals: Translation<typeof en> = {
   // The catalogue, files and EXPLORE
   gardenOnGround: 'Los objetos de jardín van en la planta baja',
   closeDialogFirst: 'Cierra primero el cuadro de diálogo abierto y vuelve a probar con el archivo.',
+  backupTooLarge:
+    'Esta copia de seguridad es demasiado grande para abrirla aquí ({size} MB; las copias se abren hasta {limit} MB).',
   dropOneFile: 'Suelta un solo archivo cada vez.',
   openOneFile: 'Abre un solo archivo cada vez.',
   dropNotHouseFile: '«{file}» no es un archivo de casa. Suelta una casa o una copia de seguridad .json.',

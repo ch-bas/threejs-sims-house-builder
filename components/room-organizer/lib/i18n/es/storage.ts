@@ -77,6 +77,53 @@ export const storage: Translation<typeof en> = {
       'es',
     )}; nada más se reemplazó ni se eliminó aquí.`,
   restoreNothingReplaced: 'Aquí no se reemplazó ni se eliminó nada.',
+  // lib/backup-file.ts: a Replace restore and its put-back (#707)
+  planLibraryAdded: (p) =>
+    plural(n(p), { one: '{count} distribución guardada añadida', other: '{count} distribuciones guardadas añadidas' }, 'es'),
+  planLibraryReplaced: (p) =>
+    plural(n(p), { one: '{count} distribución guardada sobrescrita', other: '{count} distribuciones guardadas sobrescritas' }, 'es'),
+  planLibraryDeleted: (p) =>
+    plural(n(p), { one: '{count} distribución guardada eliminada', other: '{count} distribuciones guardadas eliminadas' }, 'es'),
+  planLibraryUnlisted: (p) =>
+    plural(
+      n(p),
+      {
+        one: '{count} distribución guardada que no se puede listar eliminada',
+        other: '{count} distribuciones guardadas que no se pueden listar eliminadas',
+      },
+      'es',
+    ),
+  planReceived: 'casas recibidas: {before} → {after}',
+  planCustomSets: 'conjuntos personalizados: {before} → {after}',
+  planSettings: (p) => plural(n(p), { one: '{count} ajuste cambiado', other: '{count} ajustes cambiados' }, 'es'),
+  planOnlyIndex: 'la lista de distribuciones guardadas reescrita',
+  replaceTitle: '¿Reemplazar con «{file}»?',
+  replaceBody:
+    'Las distribuciones guardadas, las casas recibidas, los conjuntos personalizados y los ajustes de este navegador coincidirán con la copia de seguridad: {changes}. La casa abierta se queda como está, y los puntos de restauración, las versiones conservadas y las copias recuperadas se mantienen. Antes se hace una copia preventiva de todo lo que se reemplace o elimine; Deshacer el reemplazo, en Almacenamiento y copia de seguridad, lo repone.',
+  replaceConfirm: 'Reemplazar',
+  replaceNothing: 'Este navegador ya coincide con «{file}»: no hay nada que reemplazar.',
+  replaceDone:
+    'Reemplazado: {changes}. Deshacer el reemplazo, en Almacenamiento y copia de seguridad, repone lo que había aquí.',
+  replaceDoneNoUndo: 'Reemplazado: {changes}.',
+  replaceChanged:
+    'No se reemplazó nada: el almacenamiento de este navegador cambió después de la pregunta. Vuelve a intentarlo.',
+  replaceNoVault:
+    'No se reemplazó nada: este navegador no pudo hacer antes una copia preventiva. Usa Restaurar para añadir lo que falta.',
+  replaceQuota:
+    'No se reemplazó nada: la copia de seguridad no cabe en el almacenamiento del navegador, y un reemplazo nunca elimina puntos de restauración para hacer espacio. Elimina algunos en Almacenamiento y copia de seguridad, o usa Restaurar para añadir lo que falta.',
+  replaceAutosaveRoom:
+    'No se reemplazó nada: no dejaría espacio para el guardado automático, y la casa que estás editando dejaría de guardarse.',
+  replaceBlocked: 'No se reemplazó nada: este navegador está bloqueando el almacenamiento del sitio.',
+  replaceUnknown: 'No se reemplazó nada: el almacenamiento del navegador rechazó una escritura.',
+  replaceNotRestored:
+    'El almacenamiento del navegador rechazó una escritura a medio camino, y no se pudo reponer todo de una vez. Deshacer el reemplazo, en Almacenamiento y copia de seguridad, repone lo que había aquí.',
+  putBackTitle: '¿Deshacer el reemplazo hecho {age}?',
+  putBackAgainTitle: '¿Deshacer la reposición hecha {age}?',
+  putBackBody: 'Este navegador vuelve a lo que tenía antes: {changes}. Antes se hace una copia preventiva de lo que hay ahora.',
+  putBackConfirm: 'Reponer',
+  putBackNothing: 'Este navegador ya tiene lo mismo que la copia preventiva: no hay nada que reponer.',
+  putBackDone: 'Repuesto: {changes}.',
+  putBackUnreadable: 'No se puede leer la copia preventiva, así que no se repuso nada.',
 
   // lib/backup-reminder.ts
   reminderNever:

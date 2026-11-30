@@ -60,7 +60,9 @@ export const panelsBBuild: Translation<typeof en> = {
   rectangle: 'Rectángulo',
   cutWidth: 'Ancho del recorte',
   cutDepth: 'Fondo del recorte',
-  cutoutNote: 'En todas las plantas. Las dos paredes nuevas toman el color del lado al que dan. Tejado plano o sin tejado.',
+  cutoutNote:
+    'En todas las plantas. Las dos paredes nuevas toman el color del lado al que dan. Tejado plano, a dos aguas o a cuatro aguas; las buhardillas necesitan una casa rectangular.',
+  dormersRemovedOnL: 'Se quitaron las buhardillas: el tejado de una casa en forma de L no admite ninguna.',
   cutoutHint: 'Recorta una esquina de la casa para formar una L, en todas las plantas.',
 
   fitStretchHint: '↔️ Estira la imagen para llenar toda la habitación',
@@ -92,6 +94,9 @@ export const panelsBBuild: Translation<typeof en> = {
   planAsGuide: 'Una guía para calcar paredes',
   planGuideNote: 'Solo se muestra en el plano 2D, debajo de las paredes. La casa se construye como siempre y la impresión no lo incluye.',
   planGroundNote: 'La imagen es el suelo en 3D, y la planta baja no construye paredes exteriores ni cimientos.',
+  planAsStorey: 'El suelo de esta planta',
+  planStoreyNote: 'La imagen es el suelo de esta planta en 3D, y la planta no construye paredes exteriores.',
+  planForStorey: '{floor}: cada planta calca su propia imagen.',
   displacement: 'Activar el efecto de relieve 3D',
   displacementNote: 'Crea variaciones de altura según el brillo de la imagen del plano',
   fitMode: 'Modo de ajuste',
