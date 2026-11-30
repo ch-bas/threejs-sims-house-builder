@@ -22,7 +22,7 @@ import { regionsOutside } from './room-detect';
 import { storeyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, clipWallToPorch, entrancePlanOutline, entranceProblem } from './street';
 import { clampZoneRect, isRoomZone, MIN_ZONE_SIZE, plainZone, regionShape, sameZone, zoneRings, zoneShapeFits } from './zones';
-import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofStyle, RoomLayout, RoomZone, Vec2 } from './types';
+import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofSpec, RoomLayout, RoomZone, Vec2 } from './types';
 
 /**
  * What cutting a corner out of the building (#727) does to the house: why it
@@ -30,24 +30,28 @@ import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofSty
  * so the reducer, the panel and the tests share one set of rules.
  */
 
-/** Pitched roofs only cover a rectangle; `three/roof.ts` builds an L flat. */
-export function roofCoversCutout(style: RoofStyle): boolean {
-  return style !== 'gable' && style !== 'hipped';
+/**
+ * Whether the roof keeps dormers an L can't build (#785): a gable or hipped
+ * roof over an L is two crossing wings, and a dormer stands only on a
+ * rectangle's slope. A flat roof's stored dormers aren't built either way.
+ */
+export function roofDormersBlockCutout(roof: Pick<RoofSpec, 'style' | 'dormers'> | undefined): boolean {
+  return (roof?.style === 'gable' || roof?.style === 'hipped') && (roof.dormers?.length ?? 0) > 0;
 }
 
 /** The English refusals, for tests and callers comparing text; shown text comes from the functions below (#1040). */
-export const PITCHED_ROOF_REFUSAL: string = ENGLISH.refusals.pitchedRoofOnL;
-export const PITCHED_OVER_CUTOUT_REFUSAL: string = ENGLISH.refusals.pitchedOverCutout;
+export const DORMERS_ON_L_REFUSAL: string = ENGLISH.refusals.dormersOnL;
+export const DORMERS_NEED_RECTANGLE_NOTE: string = ENGLISH.refusals.dormersNeedRectangle;
 export const ENTRANCE_CLASH_REFUSAL: string = ENGLISH.refusals.cutoutThroughEntrance;
 
-/** Why a pitched roof can't go on the L, in the language shown. */
-export function pitchedRoofRefusal(): string {
-  return t('refusals.pitchedRoofOnL');
+/** Why the corner can't be cut under a roof with dormers, in the language shown. */
+export function dormersOnLRefusal(): string {
+  return t('refusals.dormersOnL');
 }
 
-/** Why the corner can't be cut under a pitched roof, in the language shown. */
-export function pitchedOverCutoutRefusal(): string {
-  return t('refusals.pitchedOverCutout');
+/** Why an L takes no dormers, in the language shown. */
+export function dormersNeedRectangleNote(): string {
+  return t('refusals.dormersNeedRectangle');
 }
 
 const SPOT_STEP = 0.5;
@@ -375,7 +379,7 @@ export function cutoutRefusal(layout: RoomLayout, cutout: FootprintCutout | null
   if (!cutoutFits(cutout, layout.width, layout.height)) {
     return t('refusals.cutoutWings', { length: formatMetres(MIN_WING_SIZE) });
   }
-  if (layout.roof && !roofCoversCutout(layout.roof.style)) return pitchedRoofRefusal();
+  if (roofDormersBlockCutout(layout.roof)) return dormersOnLRefusal();
   return fitNewShape(layout, { ...layout, cutout }).refusal;
 }
 

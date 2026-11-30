@@ -9,7 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { type MessageId, useT } from '../hooks/use-t';
 import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
-import { pitchedOverCutoutRefusal, roofCoversCutout } from '../lib/cutout';
+import { dormersNeedRectangleNote } from '../lib/cutout';
 import {
   DORMER_PRESET_LABELS,
   MAX_DORMER_WIDTH,
@@ -65,16 +65,11 @@ export function RoofPanel(): JSX.Element {
             aria-label={t('panelsBBuild.roofStyleAria')}
           >
             {ROOF_STYLES.map((option) => (
-              <option key={option} value={option} disabled={!!layout.cutout && !roofCoversCutout(option)}>
+              <option key={option} value={option}>
                 {ROOF_LABELS[option]}
               </option>
             ))}
           </Select>
-          {layout.cutout && (
-            <p className="mt-1 text-[10px] text-muted-foreground" role="note">
-              {pitchedOverCutoutRefusal()}
-            </p>
-          )}
         </div>
         {style !== 'none' && (
           <div>
@@ -108,11 +103,13 @@ function RoofShapeControls(): JSX.Element | null {
   const roof = layout.roof;
   if (!roof) return null;
   const pitch = roof.pitch ?? DEFAULT_ROOF_PITCH;
-  const degrees = `${Math.round(roofPitchDegrees(roof, layout.width, layout.height))}°`;
-  const longer: RoofRidge = ridgeAlongX('gable', layout.width, layout.height) ? 'x' : 'z';
+  // On an L the pitch is the main wing's, and the ridge the one that runs through (#785).
+  const degrees = `${Math.round(roofPitchDegrees(roof, layout.width, layout.height, layout.cutout))}°`;
+  const longer: RoofRidge = ridgeAlongX('gable', layout.width, layout.height, layout.cutout) ? 'x' : 'z';
   // Attached houses east or west rule out a north–south ridge (the reducer refuses it).
   const terrace = partyWallsHoldRidge(layout.neighbours);
-  const unfitted = unfittedDormers(roof, layout.width, layout.height).length;
+  // An L builds no dormers at all, which the dormer section says instead.
+  const unfitted = layout.cutout ? 0 : unfittedDormers(roof, layout.width, layout.height).length;
   // Picking the axis the longer side gives keeps it there when the house is resized.
   const axisLabel = (axis: RoofRidge) =>
     axis === 'x'
@@ -189,8 +186,8 @@ function DormersSection(): JSX.Element {
   const style = layout.roof?.style ?? 'none';
   const dormers = layout.roof?.dormers ?? [];
   const sides = roofSlopeSides(layout.roof ?? style, layout.width, layout.height);
-  // Rear (garden) dormers first, the usual loft conversion.
-  const defaultSide = sides.includes('south') ? 'south' : sides[0];
+  // Rear (garden) dormers first, the usual loft conversion. An L takes none (#785).
+  const defaultSide = layout.cutout ? undefined : sides.includes('south') ? 'south' : sides[0];
 
   return (
     <div className="space-y-2 border-t pt-2">
@@ -209,6 +206,11 @@ function DormersSection(): JSX.Element {
           {t('panelsBBuild.addDormer')}
         </Button>
       </div>
+      {layout.cutout && (
+        <p className="text-[10px] text-muted-foreground" role="note">
+          {dormersNeedRectangleNote()}
+        </p>
+      )}
       {dormers.map((dormer, index) => (
         <DormerRow key={dormer.id} dormer={dormer} index={index} sides={sides} />
       ))}
@@ -301,7 +303,7 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
           />
         </div>
       </div>
-      {onSlope && offsetRange === null && (
+      {onSlope && !layout.cutout && offsetRange === null && (
         <p className="text-[10px] text-muted-foreground" role="note">
           {t('panelsBBuild.dormerNoFit')}
         </p>

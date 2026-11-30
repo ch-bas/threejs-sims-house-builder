@@ -46,8 +46,8 @@ export const refusals: Translation<typeof en> = {
   itemInDoorSwing: (p: MessageParams) =>
     `它${p.hung ? '挂' : '放'}在${String(p.names)}${opens(p.how)}的范围内。`,
 
-  pitchedRoofOnL: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先选择平屋顶或不要屋顶。',
-  pitchedOverCutout: '双坡屋顶和四坡屋顶暂时还不能盖在 L 形房屋上。请先移除切角。',
+  dormersOnL: '老虎窗只能设在矩形房屋的屋顶上。请先移除老虎窗，再切角。',
+  dormersNeedRectangle: '老虎窗只能设在矩形房屋的屋顶上：请先填补切角，再添加老虎窗。',
   cutoutThroughEntrance: '这个切角会穿过凹入式入口。请先移动入口。',
   stairsInCorner: '“{item}”在那个角落里。请先移动它。',
   noClearSpot: '已经没有空位可以放“{item}”了。请先腾出空间或移除它。',

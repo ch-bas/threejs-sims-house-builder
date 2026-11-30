@@ -881,7 +881,7 @@ export function RoomOrganizer(): JSX.Element {
   const sceneWalls = sceneWallDisplay(view.wallDisplay, walkthroughActive);
   // A traced ground floor builds no shell walls; an underlay keeps them (#920).
   const tracedGround = planIsDrawing(layout);
-  const roofPeak = roofShows && layout.roof ? roofPeakHeight(layout.roof, layout.width, layout.height) : 0;
+  const roofPeak = roofShows && layout.roof ? roofPeakHeight(layout.roof, layout.width, layout.height, layout.cutout) : 0;
   const framedRoof = useMemo(
     () => (roofShows ? { peak: roofPeak, overhang: ROOF_EAVE_OVERHANG } : null),
     [roofShows, roofPeak]
