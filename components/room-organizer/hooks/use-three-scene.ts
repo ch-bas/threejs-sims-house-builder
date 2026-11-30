@@ -277,9 +277,9 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         renderer.dispose();
         // A real unmount (the canvas is gone, as under the error screen) lets
         // the context go now rather than at garbage collection, so remounts
-        // don't run toward the browser's context limit (#559). A StrictMode or
-        // hot-reload re-run keeps the canvas, and getContext would hand the
-        // next renderer this context back lost.
+        // don't run toward the browser's context limit (#559). A hot-reload
+        // re-run of this effect keeps the canvas, and getContext would hand
+        // the next renderer this context back lost.
         if (!canvas.isConnected) renderer.forceContextLoss();
       });
       // Runs after the scene is freed: placed people and walkers share the
@@ -291,8 +291,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       cleanup.push(() => releaseRoomLightTexture());
       // And the furniture's wood and fabric detail, with the renderer that
       // uploaded it: freed only by the scene effects' unmount, a re-run of
-      // this effect alone (StrictMode) left two 512 px textures on the GPU
-      // per run (#559).
+      // this effect alone (a hot reload) left two 512 px textures on the
+      // GPU per run (#559).
       cleanup.push(() => releaseDetailTextures());
       // Cleanups run last-in-first-out, so this frees the whole graph (stars,
       // moon, furniture, shell, instanced outdoor meshes, sky background)
