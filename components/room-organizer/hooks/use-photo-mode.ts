@@ -16,6 +16,7 @@ import {
 } from '../lib/photo-mode';
 import { downloadBlob } from '../lib/plan-export/download';
 import { countEvent } from '../lib/visit-count';
+import { renderStill } from '../three/settled-frame';
 import { drawsForPhone } from '../three/texture-settings';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { ShotConditions } from '../lib/photo-presets';
@@ -272,7 +273,8 @@ export function usePhotoMode({
     try {
       renderer.setPixelRatio(photoPixelRatio(width, height, screenRatio, maxEdge));
       renderer.setSize(width, height, false);
-      renderer.render(scene, camera);
+      // The settled frame (#760) where the tier draws one.
+      renderStill(renderer, scene, camera);
       // toBlob copies the canvas now; the drawing buffer is still this frame.
       encoded = new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
     } finally {

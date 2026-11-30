@@ -55,7 +55,41 @@ to respect.
   faster than 2048²), high's 4096² (about 64 MB of depth, against 16 MB)
   costs only on the passes that redraw it. A new anisotropy cap reaches the
   textures already built, cached ones included (`three/texture-settings.ts`).
-  The settled high-quality frame of #760 is not built.
+  The settled frame (`three/settled-frame.ts`) is drawn only on an
+  explicit High: Auto keeps every device's resting picture too. After
+  150 ms with no frame drawn, no pointer held on the scene, no frame job and
+  no walk, the loop draws the normal frame again and multiplies GTAO's
+  occlusion over it, fading in over six frames (one under reduced motion).
+  The normal frame itself is untouched, so the picture while moving is the
+  same on every tier and settling only ever darkens; there is no composer,
+  offscreen colour target or second tone-mapping path. The depth and normal
+  pass is our own: each mesh's material is swapped for a normal material
+  of the same side, and unlit, transparent, cut-out, clipped and non-mesh
+  objects draw nothing there; then the overlays tagged in
+  `three/occlusion-overlays.ts` (selection and wall outlines, the placement
+  ghost, camera cones, labels, need bubbles, window and door glass) draw
+  black into the same target, and the blend leaves black pixels alone, so
+  they keep their colour. An allow-list, not "every non-occluder": the sky
+  dome draws full-screen without a depth test and the contact shadows cover
+  the floor, and masking those turned the occlusion off altogether. Sky,
+  clouds, contact shadows and grids take the occlusion of what lies under
+  them. Every swapped material is put back in a
+  `finally`, even when a pick or the draw throws. On High the first frame's
+  shader warm-up also loads the pass and compiles its programs (the normal
+  and mask variants, occlusion, denoise, blend) against the targets they draw
+  to, so the first rest doesn't link programs on the main thread. A settle
+  broken by a frame nobody asked for cuts back to the normal frame at once:
+  fading the occlusion out would draw a stale occlusion over a changed
+  scene and add frames to a single redraw. The occlusion works in CSS pixels (long edge
+  at most 2048) with two extra denoise rounds; one GTAO denoise left visible
+  grain round frames and stairs. A settle broken within a second by a frame
+  nobody asked for doubles the quiet time (up to 4 s); a press, wheel or key
+  resets it. PNG capture and photo mode render through `renderStill`.
+  Measured on an M3 Pro at 2880×1800 (frame time to a 1-pixel read-back):
+  normal frames about 9 ms, the computing frame about 16 ms, fade frames
+  about 9 ms. The addon chunk is about 8 KB gzip and loads on the first
+  rest; first-load JS grows about 2.7 KB, because three's symbols the pass
+  uses stay in the shared engine chunk.
 - **A press on an item never moves the camera.** The drag handlers take
   `pointerdown` in the capture phase, ahead of OrbitControls, and switch
   the controls off as soon as a drag is armed; a tap hands them back. On

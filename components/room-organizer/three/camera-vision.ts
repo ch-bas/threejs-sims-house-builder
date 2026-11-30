@@ -2,6 +2,7 @@ import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M } from '../lib/constants
 import { fitOpeningToStorey } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FurnitureItem } from '../lib/types';
 import { sightBlocked, type WalkCollider } from '../lib/walk-collision';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import { ROOM_OBJECT_TAGS } from './room-builder';
 import type * as ThreeNS from 'three';
 
@@ -291,7 +292,7 @@ function buildCone(
   detectableIds: ReadonlySet<string>,
   occludable: boolean
 ): ThreeNS.Group {
-  const group = new THREE.Group();
+  const group = markOcclusionOverlay(new THREE.Group());
   // Occludable (#552): depth-tested, pulled toward the viewer so the wedge
   // never z-fights the floor or a rug it lies on.
   const depth = occludable

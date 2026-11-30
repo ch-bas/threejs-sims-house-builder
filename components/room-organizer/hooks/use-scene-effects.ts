@@ -56,6 +56,7 @@ import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSkyProfile, isLa
 import { clearMeasurement, renderMeasurement } from '../three/measurement';
 import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
+import { markOcclusionOverlay } from '../three/occlusion-overlays';
 import { setOutdoorVisible } from '../three/outdoor';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
@@ -916,6 +917,7 @@ export function useSceneEffects({
       // Around the frame where it stands, back in its reveal (#758).
       outline.position.z = (group.userData.revealSetback as number | undefined) ?? 0;
       outline.userData.type = 'selection-outline';
+      markOcclusionOverlay(outline);
       outline.userData.signature = wanted.signature;
       // Decoration, not a pointer target: the furniture raycast is recursive
       // and a line's pick threshold would give the item a hit halo (#333).
@@ -1294,6 +1296,7 @@ export function useSceneEffects({
       outline.scale.copy(wallMesh.scale);
       outline.renderOrder = 999;
       outline.userData.type = 'wall-selection';
+      markOcclusionOverlay(outline);
       // Owner reference + initial visibility: applyWallDisplay keeps the
       // outline in lockstep with its wall on every orbit, and a wall already
       // hidden by cutaway must not spawn a visible ghost outline (#133).

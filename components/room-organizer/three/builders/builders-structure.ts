@@ -5,6 +5,7 @@ import { BARN_LEAF, BARN_RAIL_RISE, BARN_STANDOFF, SHUTTER_GAP, barnLeafFace, ba
 import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
+import { markOcclusionOverlayMaterial } from '../occlusion-overlays';
 import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
 import type * as ThreeNS from 'three';
 
@@ -176,13 +177,13 @@ function buildDoubleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
 function buildSlidingDoor({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
   const group = new THREE.Group();
   const frameMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.5 });
-  const glassMat = new THREE.MeshStandardMaterial({
+  const glassMat = markOcclusionOverlayMaterial(new THREE.MeshStandardMaterial({
     color: 0x90caf9,
     roughness: 0.05,
     metalness: 0,
     transparent: true,
     opacity: hasCollision ? 0.5 : 0.35,
-  });
+  }));
   const inner = item.width - 2 * DOOR_FRAME;
   const paneWidth = inner * SLIDING_PANE_SHARE;
   const paneHeight = item.height - DOOR_FRAME;
@@ -627,13 +628,13 @@ export function buildWindow(ctx: BuilderContext): ThreeNS.Group {
   const group = new THREE.Group();
   const frameMat = material(THREE, 0xf5f5f5, hasCollision, opacity, { roughness: 0.5 });
   const sillMat = material(THREE, 0xe6e6e6, hasCollision, opacity, { roughness: 0.6 });
-  const glassMat = new THREE.MeshStandardMaterial({
+  const glassMat = markOcclusionOverlayMaterial(new THREE.MeshStandardMaterial({
     color: baseColor,
     roughness: 0.05,
     metalness: 0,
     transparent: true,
     opacity: hasCollision ? 0.5 : 0.4,
-  });
+  }));
   // Windows sit at their sill (own `sillHeight` or the shared datum), not on
   // the floor — the wall cuts read the same helper so the frame fills the
   // hole exactly (#212, #204); a sill dropped to fit a low storey arrives

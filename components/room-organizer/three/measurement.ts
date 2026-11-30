@@ -1,4 +1,5 @@
 import { removeAndDispose } from './builder-utils';
+import { markOcclusionOverlay } from './occlusion-overlays';
 import type { Vec2 } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -35,7 +36,7 @@ export function renderMeasurement(
     toneMapped: false,
   });
   for (const point of points) {
-    const sphere = new THREE.Mesh(sphereGeo, sphereMat);
+    const sphere = markOcclusionOverlay(new THREE.Mesh(sphereGeo, sphereMat));
     sphere.position.set(point.x, yOffset + 0.05, point.z);
     sphere.userData.type = MEASUREMENT_TAG;
     scene.add(sphere);
@@ -47,7 +48,7 @@ export function renderMeasurement(
       new THREE.Vector3(points[0]!.x, yOffset + 0.05, points[0]!.z),
       new THREE.Vector3(points[1]!.x, yOffset + 0.05, points[1]!.z),
     ]);
-    const line = new THREE.Line(lineGeo, lineMat);
+    const line = markOcclusionOverlay(new THREE.Line(lineGeo, lineMat));
     line.userData.type = MEASUREMENT_TAG;
     scene.add(line);
   }
