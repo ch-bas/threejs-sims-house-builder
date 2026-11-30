@@ -13,6 +13,7 @@ import { addLights, applyShadowQuality, bakeStudioEnvironment, installEnvironmen
 import { releaseRoomLightTexture } from '../three/night-glow';
 import { releasePeopleGeometry } from '../three/people-model';
 import { clearFloorPlanImageCache } from '../three/room-builder';
+import { createSettleSchedule, loadSettledFrame, registerStill, type SettledPipeline, type SettledPipelineFactory } from '../three/settled-frame';
 import { setSkyDetail } from '../three/sky';
 import { clearTextureCaches } from '../three/texture-lru';
 import { setMaxAnisotropy } from '../three/texture-settings';
@@ -127,6 +128,24 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     []
   );
 
+  // #760: the settled frame. Its addon code loads on the first rest on the
+  // high tier; the pipeline (GPU buffers) is made on first use, dropped when
+  // the tier turns it off or the context is lost, and rebuilt on demand.
+  const settledRef = useRef({
+    enabled: false,
+    schedule: createSettleSchedule(),
+    factory: null as SettledPipelineFactory | null,
+    loading: false,
+    pipeline: null as SettledPipeline | null,
+  });
+  const dropSettledPipeline = () => {
+    const settled = settledRef.current;
+    if (!settled.pipeline) return;
+    settled.pipeline.dispose();
+    settled.pipeline = null;
+    if (rendererRef.current) registerStill(rendererRef.current, null);
+  };
+
   const threeModuleRef = useRef<ThreeModule | null>(null);
   const orbitCtorRef = useRef<typeof OrbitControlsType | null>(null);
   const roomEnvCtorRef = useRef<(new () => ThreeNS.Scene) | null>(null);
@@ -191,6 +210,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     if (!isReady || !THREE || !scene || !renderer || !canvas) return;
     const quality = currentQuality(renderQuality);
     if (applySceneQuality(THREE, scene, renderer, quality)) renderer.shadowMap.needsUpdate = true;
+    settledRef.current.enabled = quality.settledFrame;
+    if (!quality.settledFrame) dropSettledPipeline();
     renderer.setPixelRatio(quality.pixelRatio);
     if (canvas.clientWidth > 0 && canvas.clientHeight > 0) renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     dirtyRef.current = true;
@@ -343,12 +364,91 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       addLights(THREE, scene);
       // The tier's anisotropy cap, shadow map and sky: before any scene effect
       // builds a texture (they read the cap as they go) or a frame draws.
-      applySceneQuality(THREE, scene, renderer, currentQuality(handlersRef.current.renderQuality));
+      const startQuality = currentQuality(handlersRef.current.renderQuality);
+      applySceneQuality(THREE, scene, renderer, startQuality);
+      settledRef.current.enabled = startQuality.settledFrame;
+      cleanup.push(dropSettledPipeline);
+
+      // #760: a held pointer on the scene (an orbit or a drag paused
+      // mid-gesture) is not a rest; a press, a wheel or a key anywhere
+      // restarts the settle backoff.
+      let pointerHeld = false;
+      const onPress = () => {
+        pointerHeld = true;
+      };
+      const onRelease = () => {
+        pointerHeld = false;
+      };
+      // A release the page never saw (it ended outside the window) shows as
+      // a move with no button down. Not blur: another window taking focus
+      // mid-orbit doesn't end the press.
+      const onMove = (event: PointerEvent) => {
+        if (pointerHeld && event.buttons === 0) pointerHeld = false;
+      };
+      // Any press counts as input: a HUD button can move the camera too.
+      const onInput = () => settledRef.current.schedule.noteInput();
+      canvas.addEventListener('pointerdown', onPress, true);
+      window.addEventListener('pointerdown', onInput, true);
+      window.addEventListener('pointerup', onRelease, true);
+      window.addEventListener('pointercancel', onRelease, true);
+      window.addEventListener('pointermove', onMove, { capture: true, passive: true });
+      canvas.addEventListener('wheel', onInput, { passive: true });
+      window.addEventListener('keydown', onInput, true);
+      cleanup.push(() => {
+        canvas.removeEventListener('pointerdown', onPress, true);
+        window.removeEventListener('pointerdown', onInput, true);
+        window.removeEventListener('pointerup', onRelease, true);
+        window.removeEventListener('pointercancel', onRelease, true);
+        window.removeEventListener('pointermove', onMove, true);
+        canvas.removeEventListener('wheel', onInput);
+        window.removeEventListener('keydown', onInput, true);
+      });
 
       // While the GPU context is lost the drawing buffer is gone; rendering
       // into it throws and/or wastes work. Pause the render half of the loop
       // until `webglcontextrestored` fires.
       let contextLost = false;
+
+      // #760: on a frame the loop would skip, the settled frame when one is
+      // owed. Never while walking, holding a pointer or running a frame job;
+      // the schedule decides the rest (150 ms quiet, a short fade-in).
+      const settleIfOwed = () => {
+        const settled = settledRef.current;
+        if (!settled.enabled || pointerHeld || handlersRef.current.walkthroughActive || frameJobsRef.current.size > 0) return;
+        const now = performance.now();
+        // Settled: the idle loop stops here, with no layout read.
+        if (!settled.schedule.isDue(now)) return;
+        if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
+        if (!settled.factory) {
+          if (settled.loading) return;
+          settled.loading = true;
+          loadSettledFrame()
+            .then((factory) => {
+              settled.factory = factory;
+            })
+            .catch(() => {
+              // A missing chunk only costs the settled frame; the editor
+              // carries on with the normal one.
+              settled.enabled = false;
+            });
+          return;
+        }
+        const step = settled.schedule.next(now, motionQuery?.matches === true);
+        if (!step) return;
+        if (!settled.pipeline) {
+          settled.pipeline = settled.factory(THREE, renderer);
+          registerStill(renderer, settled.pipeline);
+        }
+        settled.pipeline.render(scene, camera, step.strength, step.computeAo);
+      };
+
+      // OrbitControls redraws past 1e-3 m of movement; a damped glide still
+      // covers about (1 - f) / f times its last step, f the damping factor.
+      const lastCameraPosition = camera.position.clone();
+      const driftLimitSq = () => {
+        const step = controls.enableDamping ? 1e-3 * controls.dampingFactor : 0;
+        return step * step;
+      };
 
       let rafId = 0;
       const tick = () => {
@@ -369,18 +469,29 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
           dirtyRef.current = true;
         }
         const controlsMoved = handlersRef.current.walkthroughActive ? false : controls.update();
+        // #760: OrbitControls redraws only once its damping has moved the
+        // camera past a threshold, so the tail of a glide draws a frame now
+        // and then. The camera still moving by more than that tail could
+        // add up to keeps the settled frame off, or a late frame would
+        // break it a moment after it showed.
+        if (camera.position.distanceToSquared(lastCameraPosition) > driftLimitSq()) settledRef.current.schedule.noteMotion(performance.now());
+        lastCameraPosition.copy(camera.position);
         // #730: no frame until the first scene's shaders are compiled (below).
         if (contextLost || warmingShadersRef.current) return;
         // Decorative loops (#671): every frame while this one draws anyway,
         // otherwise at their own capped rate.
         if (frameBudgetRef.current?.tick(performance.now(), controlsMoved || dirtyRef.current)) dirtyRef.current = true;
-        if (!controlsMoved && !dirtyRef.current) return;
+        if (!controlsMoved && !dirtyRef.current) {
+          settleIfOwed();
+          return;
+        }
         // The 2D plan hides the canvas (0×0): nobody sees the frame, so keep
         // it owed, shadow pass included, and draw it when the canvas shows
         // again, which the resize observer also marks dirty (#667).
         if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return;
         dirtyRef.current = false;
         renderer.render(scene, camera);
+        settledRef.current.schedule.noteFrame(performance.now());
       };
       rafId = requestAnimationFrame(tick);
       cleanup.push(() => cancelAnimationFrame(rafId));
@@ -392,6 +503,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
       const onContextLost = (event: Event) => {
         event.preventDefault();
         contextLost = true;
+        // #760: its buffers are gone with the context; made again on the next rest.
+        dropSettledPipeline();
       };
       const onContextRestored = () => {
         contextLost = false;
