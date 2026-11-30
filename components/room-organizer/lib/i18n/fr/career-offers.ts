@@ -28,4 +28,5 @@ export const careerOffers: Translation<typeof en> = {
   handOver: 'Remettre la maison',
   handOverLater: 'La remise viendra avec le jour de l’emménagement',
   outsideTerms: 'Hors des conditions du client : {terms}.',
+  termsFewerStoreys: 'la commande demande {count} étages et la maison en a moins',
 };

@@ -28,4 +28,5 @@ export const careerOffers: Translation<typeof en> = {
   handOver: '家を引き渡す',
   handOverLater: '引き渡しは入居日とともに始まります',
   outsideTerms: '依頼主の条件から外れています：{terms}。',
+  termsFewerStoreys: '依頼は {count} 階建てですが、家の階数が足りません',
 };

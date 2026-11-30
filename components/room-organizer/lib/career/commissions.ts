@@ -15,15 +15,15 @@
  */
 import { budgetOf, budgetRemaining, isHardBudgetOn } from '../budget';
 import { canonicalJson } from '../challenges';
-import { DEFAULT_ROOF, FURNITURE_CATALOG } from '../constants';
+import { DEFAULT_ROOF, FURNITURE_CATALOG, MAX_FLOORS, MAX_ROOM_DIMENSION } from '../constants';
 import { formatMoney } from '../format';
 import { t } from '../i18n';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { CAREER_LEVELS } from './levels';
-import { FIRST_NAME_KEYS, residentNameEnglish, type HouseholdKey } from './names';
-import { BASINS, BEDS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wishes';
+import { FIRST_NAME_KEYS, isHouseholdKey, residentNameEnglish, type HouseholdKey } from './names';
+import { BASINS, COOKERS, FRIDGES, LIVING, TABLES, TOILETS, WINDOWS, WISH_IDS, WISH_TRAIT, windowCount, wishShopping, type ShoppingLine } from './wishes';
 import type { FloorLayout, NeighbourSpec, RoomLayout } from '../types';
-import type { CareerLevel, Commission, CommissionRef, LotKind, LotSpec, Resident, ResidentTrait, WishId } from './types';
+import type { CareerLevel, Commission, CommissionBrief, CommissionRef, LotKind, LotSpec, Resident, ResidentTrait, WishId } from './types';
 
 export interface CommissionOptions {
   /** The daily brief's date (YYYY-MM-DD); seeds from the date (#1027). */
@@ -78,9 +78,42 @@ export function levelSpec(level: number): CareerLevel {
   return CAREER_LEVELS.find((row) => row.level === whole) ?? (whole > 1 ? CAREER_LEVELS[CAREER_LEVELS.length - 1]! : CAREER_LEVELS[0]!);
 }
 
-/** A level as the generator reads it: a whole number from 1 up. */
+/** The highest level there is. */
+export function topLevel(): number {
+  return CAREER_LEVELS[CAREER_LEVELS.length - 1]?.level ?? 1;
+}
+
+/** A level as the generator reads it: a whole number from 1 to the top level. */
 export function normalLevel(level: number): number {
-  return Number.isFinite(level) ? Math.max(1, Math.trunc(level)) : 1;
+  return Number.isFinite(level) ? Math.min(topLevel(), Math.max(1, Math.trunc(level))) : 1;
+}
+
+/**
+ * The daily brief's seed for a date (#1027): FNV-1a over the date's
+ * characters, then a final mix. The daily track seeds `generateCommission`
+ * with exactly this, so a stored daily ref can be checked against its date.
+ */
+export function dailySeed(date: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < date.length; i++) {
+    hash ^= date.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return hash >>> 0;
+}
+
+/** Whether `date` is a real calendar day written YYYY-MM-DD. */
+export function isCalendarDate(date: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return false;
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const day = new Date(Date.UTC(y, m - 1, d));
+  return day.getUTCFullYear() === y && day.getUTCMonth() === m - 1 && day.getUTCDate() === d;
 }
 
 // --- Households ---------------------------------------------------------------
@@ -240,7 +273,7 @@ function pickWishes(rand: Rand, residents: readonly Resident[], lot: LotSpec, sp
  * priced at their cheapest and offered only from tier 2.
  */
 export const BASIC_TYPES: readonly string[] = [
-  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'table', 'dining-table', 'coffee-table', 'desk', 'bed', 'nightstand', 'wardrobe',
+  'chair', 'dining-chair', 'armchair', 'sofa', 'bench', 'table', 'dining-table', 'coffee-table', 'desk', 'bed', 'single-bed', 'cot', 'nightstand', 'wardrobe',
   'bookshelf', 'fridge', 'stove', 'kitchen-sink', 'counter', 'toilet', 'bathroom-sink', 'bathtub', 'shower', 'tv', 'lamp', 'floor-lamp', 'plant',
   'rug', 'garden-bench', 'picnic-table', 'stairs', 'door', 'window',
 ];
@@ -262,13 +295,18 @@ export function cheapestOf(types: readonly string[]): number {
 /** Households with a couple in them, who share a double bed. */
 const SHARED_BED: ReadonlySet<string> = new Set<HouseholdKey>(['couple', 'family', 'grandparents', 'threeGenerations']);
 
-/** What any household needs bought to live in the house, whatever it wished for. */
+/** What any household needs bought to live in the house, whatever it wished for: children's single beds cover sharing a room. */
 export function basicShopping(commission: Pick<Commission, 'residents' | 'lot' | 'householdKey'>): readonly ShoppingLine[] {
   const residents = commission.residents.length;
   // A couple shares a double bed; everyone else gets one of their own.
-  const beds = SHARED_BED.has(commission.householdKey) ? residents - 1 : residents;
+  const children = commission.residents.filter((resident) => resident.traits.includes('child')).length;
+  // A couple shares a double bed; every other grown-up and every child sleeps in a single one.
+  const doubles = SHARED_BED.has(commission.householdKey) && residents - children >= 2 ? 1 : 0;
+  const singles = residents - children - 2 * doubles;
   return [
-    { types: BEDS, count: beds },
+    { types: ['bed'], count: doubles },
+    { types: ['single-bed', 'bed'], count: singles },
+    { types: ['single-bed'], count: children },
     { types: FRIDGES, count: 1 },
     { types: COOKERS, count: 1 },
     { types: ['counter'], count: 1 },
@@ -333,7 +371,7 @@ function quickCommission(seed: number): Commission {
 }
 
 function feeFor(budget: number, level: number): number {
-  return roundUp(budget * 0.1 + level * 150, 50);
+  return roundUp(budget * 0.1 + normalLevel(level) * 150, 50);
 }
 
 /** The commission a seed and level give: the same inputs always give the same commission. */
@@ -366,9 +404,31 @@ export function offersFor(level: number, seed: number): readonly Commission[] {
   return [0, 1, 2].map((i) => generateCommission(normalSeed(seed) * 3 + i, level));
 }
 
-/** The commission a house's stored ref stands for. */
-export function commissionFromRef(ref: CommissionRef): Commission {
+/** The brief part of a commission, as a house stores it. */
+export function commissionBrief(commission: Commission): CommissionBrief {
+  const { householdKey, residents, lot, budget, fee, wishes } = commission;
+  return { householdKey, residents, lot, budget, fee, wishes };
+}
+
+function regenerate(ref: Pick<CommissionRef, 'seed' | 'level' | 'daily' | 'quick'>): Commission {
   return generateCommission(ref.seed, ref.level, { ...(ref.daily ? { daily: ref.daily } : {}), ...(ref.quick ? { quick: true as const } : {}) });
+}
+
+/**
+ * The commission a house's stored ref stands for: the brief it stored, never
+ * regenerated (tuning the generator must not change a saved client). Only a
+ * ref with no brief, which the schema fills in on load, is generated.
+ */
+export function commissionFromRef(ref: CommissionRef): Commission {
+  if (!ref.brief) return regenerate(ref);
+  return {
+    id: ref.id,
+    seed: ref.seed,
+    level: ref.level,
+    ...ref.brief,
+    ...(ref.daily !== undefined ? { daily: ref.daily } : {}),
+    ...(ref.quick ? { quick: true as const } : {}),
+  };
 }
 
 /** The ref a house stores for a commission started at `startedAt` (ms since the epoch). */
@@ -380,6 +440,7 @@ export function commissionRef(commission: Commission, startedAt: number): Commis
     ...(commission.daily !== undefined ? { daily: commission.daily } : {}),
     ...(commission.quick ? { quick: true as const } : {}),
     startedAt,
+    brief: commissionBrief(commission),
   };
 }
 
@@ -393,8 +454,9 @@ export function houseCommission(layout: Pick<RoomLayout, 'commission'>): Commiss
 const NEIGHBOURS: Partial<Record<LotKind, NeighbourSpec>> = {
   // A terrace: party walls both sides, the row running on.
   narrow: { west: true, east: true, street: true },
-  // The end of a row: one neighbour, the street round the corner.
-  corner: { east: true, street: true },
+  // The end of a row: one neighbour to the east, nothing to the west
+  // (`street` would run the row on along both sides).
+  corner: { east: true },
 };
 
 /** How far the sloping lot's garden falls behind the house, metres. */
@@ -454,32 +516,102 @@ export function commissionTermsBroken(layout: RoomLayout, commission: Commission
   const remaining = budgetRemaining(layout) ?? 0;
   if (remaining < 0) return t('game.termsOverspent', { amount: formatMoney(-remaining) });
   if (layout.width !== commission.lot.width || layout.height !== commission.lot.depth) return t('game.termsLotResized');
+  if (layout.floors.length < commission.lot.floors) return t('careerOffers.termsFewerStoreys', { count: commission.lot.floors });
   return null;
 }
 
 // --- Loading ------------------------------------------------------------------
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const REF_KEYS = new Set(['id', 'seed', 'level', 'daily', 'quick', 'startedAt']);
+const REF_KEYS = new Set(['id', 'seed', 'level', 'daily', 'quick', 'startedAt', 'brief']);
+const BRIEF_KEYS = new Set(['householdKey', 'residents', 'lot', 'budget', 'fee', 'wishes']);
+const RESIDENT_KEYS = new Set(['id', 'nameKey', 'age', 'traits']);
+const LOT_KEYS = new Set(['kind', 'width', 'depth', 'floors']);
+const TRAITS: readonly ResidentTrait[] = ['cook', 'worksFromHome', 'avoidsStairs', 'child', 'hostsDinners', 'gardener', 'bookworm', 'nightOwl', 'earlyRiser', 'musician'];
+const LOT_KINDS: readonly LotKind[] = ['starter', 'narrow', 'corner', 'sloped', 'wideGarden'];
+/** Caps on a stored brief, well past anything the generator makes. */
+const MAX_RESIDENTS = 8;
+const MAX_WISHES = 8;
+const MAX_TRAITS = 4;
+const MAX_MONEY = 100_000_000;
+const KEY_TEXT = /^[A-Za-z][A-Za-z0-9-]{0,31}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function onlyKeys(value: Record<string, unknown>, keys: ReadonlySet<string>): boolean {
+  return Object.keys(value).every((key) => keys.has(key));
+}
+
+function wholeIn(value: unknown, min: number, max: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function repairResident(value: unknown, index: number): Resident | undefined {
+  if (!isRecord(value)) return undefined;
+  const { id, nameKey, age, traits } = value;
+  if (typeof nameKey !== 'string' || !KEY_TEXT.test(nameKey) || !wholeIn(age, 0, 120) || !Array.isArray(traits)) return undefined;
+  const known = [...new Set(traits.filter((trait): trait is ResidentTrait => typeof trait === 'string' && (TRAITS as readonly string[]).includes(trait)))].slice(0, MAX_TRAITS);
+  const cleanId = typeof id === 'string' && /^r\d{1,2}$/.test(id) ? id : `r${index}`;
+  const clean = cleanId === id && known.length === traits.length && onlyKeys(value, RESIDENT_KEYS);
+  return clean ? (value as unknown as Resident) : { id: cleanId, nameKey, age, traits: known };
+}
+
+function repairLot(value: unknown): LotSpec | undefined {
+  if (!isRecord(value)) return undefined;
+  const { kind, width, depth, floors } = value;
+  if (typeof kind !== 'string' || !(LOT_KINDS as readonly string[]).includes(kind)) return undefined;
+  const size = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 2 && n <= MAX_ROOM_DIMENSION;
+  if (!size(width) || !size(depth) || !wholeIn(floors, 1, MAX_FLOORS)) return undefined;
+  return onlyKeys(value, LOT_KEYS) ? (value as unknown as LotSpec) : { kind: kind as LotKind, width, depth, floors };
+}
+
+/**
+ * A stored brief, checked: known household and lot kinds, 1–8 residents with
+ * sane ages and known traits, money in range, known wishes (unknown ones and
+ * repeats dropped, at most 8). Undefined when it can't be trusted; returns
+ * `value` itself when it is already clean.
+ */
+export function repairBrief(value: unknown): CommissionBrief | undefined {
+  if (!isRecord(value)) return undefined;
+  const { householdKey, residents, lot, budget, fee, wishes } = value;
+  if (typeof householdKey !== 'string' || !isHouseholdKey(householdKey)) return undefined;
+  if (!Array.isArray(residents) || residents.length < 1 || residents.length > MAX_RESIDENTS) return undefined;
+  if (!wholeIn(budget, 100, MAX_MONEY) || !wholeIn(fee, 0, MAX_MONEY) || !Array.isArray(wishes) || wishes.length > MAX_WISHES * 2) return undefined;
+  const people = residents.map(repairResident);
+  if (people.some((person) => person === undefined)) return undefined;
+  const cleanLot = repairLot(lot);
+  if (!cleanLot) return undefined;
+  const known = [...new Set(wishes.filter((wish): wish is WishId => typeof wish === 'string' && (WISH_IDS as readonly string[]).includes(wish)))].slice(0, MAX_WISHES);
+  const clean = onlyKeys(value, BRIEF_KEYS) && cleanLot === lot && people.every((person, i) => person === residents[i]) && known.length === wishes.length;
+  if (clean) return value as unknown as CommissionBrief;
+  return { householdKey, residents: people as Resident[], lot: cleanLot, budget, fee, wishes: known };
+}
 
 /**
  * The commission field as loaded from a save or a file. It REPAIRS, never
- * refuses (see lib/schema.ts): anything that isn't a ref this version can
- * regenerate (its id must be the one its seed, level and kind give) is
- * dropped, and the house loads as a free build. Returns `value` itself when
- * it is already clean.
+ * refuses (see lib/schema.ts): a ref whose id doesn't fit its seed, level
+ * and kind is dropped, and the house loads as a free build. A daily ref must
+ * name a real date with that date's seed; a quick job is level 1; a level
+ * past the table is brought down to the top one. A stored brief is checked
+ * (`repairBrief`); a ref without a usable one gets its brief generated, once,
+ * here. Returns `value` itself when it is already clean.
  */
 export function repairCommission(value: unknown): CommissionRef | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const { id, seed, level, daily, quick, startedAt } = value as Record<string, unknown>;
-  if (typeof id !== 'string' || typeof seed !== 'number' || typeof level !== 'number') return undefined;
-  if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isInteger(level) || level < 1 || level > 1000) return undefined;
-  if (daily !== undefined && (typeof daily !== 'string' || !DATE.test(daily))) return undefined;
+  if (!isRecord(value)) return undefined;
+  const { id, seed, level, daily, quick, startedAt, brief } = value;
+  if (typeof id !== 'string' || !wholeIn(seed, 0, 0xffffffff) || !wholeIn(level, 1, 1000)) return undefined;
+  if (daily !== undefined && (typeof daily !== 'string' || !isCalendarDate(daily) || seed !== dailySeed(daily))) return undefined;
   if (quick !== undefined && quick !== true) return undefined;
   const options: CommissionOptions = { ...(typeof daily === 'string' ? { daily } : {}), ...(quick === true ? { quick: true as const } : {}) };
-  if (id !== commissionId(seed, level, options)) return undefined;
+  // A quick job is level 1; any other level past the table plays as the top one.
+  const cleanLevel = quick === true ? 1 : normalLevel(level);
+  const cleanId = commissionId(seed, cleanLevel, options);
+  if (id !== cleanId && id !== commissionId(seed, level, options) && id !== `c-${seed}-${level}`) return undefined;
   const start = typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt >= 0 ? startedAt : 0;
-  const clean = start === startedAt && Object.keys(value).every((key) => REF_KEYS.has(key));
-  if (clean) return value as CommissionRef;
-  return { id, seed, level, ...options, startedAt: start };
+  const cleanBrief = brief === undefined ? undefined : repairBrief(brief);
+  const clean = id === cleanId && level === cleanLevel && start === startedAt && cleanBrief !== undefined && cleanBrief === brief && onlyKeys(value, REF_KEYS);
+  if (clean) return value as unknown as CommissionRef;
+  const base = { id: cleanId, seed, level: cleanLevel, ...options, startedAt: start };
+  return { ...base, brief: cleanBrief ?? commissionBrief(regenerate(base)) };
 }

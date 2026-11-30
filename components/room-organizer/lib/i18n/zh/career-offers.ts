@@ -28,4 +28,5 @@ export const careerOffers: Translation<typeof en> = {
   handOver: '交付房屋',
   handOverLater: '交付将随入住日开放',
   outsideTerms: '不符合客户的条件：{terms}。',
+  termsFewerStoreys: '委托要求 {count} 层，房屋的楼层更少',
 };

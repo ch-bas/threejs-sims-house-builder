@@ -28,4 +28,5 @@ export const careerOffers: Translation<typeof en> = {
   handOver: 'Haus übergeben',
   handOverLater: 'Die Übergabe kommt mit dem Einzugstag',
   outsideTerms: 'Außerhalb der Vorgaben der Kundschaft: {terms}.',
+  termsFewerStoreys: 'der Auftrag verlangt {count} Etagen, das Haus hat weniger',
 };

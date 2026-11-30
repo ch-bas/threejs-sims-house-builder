@@ -28,4 +28,5 @@ export const careerOffers: Translation<typeof en> = {
   handOver: 'Evi teslim edin',
   handOverLater: 'Teslim, taşınma günüyle birlikte gelecek',
   outsideTerms: 'Müşterinin koşulları dışında: {terms}.',
+  termsFewerStoreys: 'iş {count} kat istiyor, evde daha az kat var',
 };

@@ -27,4 +27,6 @@ export const careerOffers = {
   handOver: 'Hand over the house',
   handOverLater: 'Handing over comes with the move-in day',
   outsideTerms: "Outside the client's terms: {terms}.",
+  /** One of the terms, after "Outside the client's terms:". */
+  termsFewerStoreys: 'the brief asks for {count} storeys and the house has fewer',
 } as const;

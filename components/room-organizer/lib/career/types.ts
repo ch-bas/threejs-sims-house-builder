@@ -85,8 +85,24 @@ export interface Commission {
 }
 
 /**
- * What a commission house stores about its brief (`RoomLayout.commission`).
- * Enough to regenerate the Commission (seed + level + kind), plus when it began.
+ * The client's brief as generated (#1022): who, the lot, the money and the
+ * wishes. A house stores it whole, so tuning the generator never turns a
+ * saved commission into another client.
+ */
+export interface CommissionBrief {
+  readonly householdKey: string;
+  readonly residents: readonly Resident[];
+  readonly lot: LotSpec;
+  readonly budget: number;
+  readonly fee: number;
+  readonly wishes: readonly WishId[];
+}
+
+/**
+ * What a commission house stores about its brief (`RoomLayout.commission`):
+ * its id, seed and level (for display and the history), when it began, and
+ * the brief itself. A ref without a brief (none was ever saved) is
+ * regenerated once from seed + level + kind on load.
  */
 export interface CommissionRef {
   readonly id: string;
@@ -96,6 +112,8 @@ export interface CommissionRef {
   readonly quick?: true;
   /** ms since the epoch. */
   readonly startedAt: number;
+  /** The brief as it was offered (added by the commissions track; always present after a load). */
+  readonly brief?: CommissionBrief;
 }
 
 export interface WishResult {

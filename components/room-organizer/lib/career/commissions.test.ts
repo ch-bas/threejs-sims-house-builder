@@ -7,22 +7,24 @@ import { parseStoredLayout } from '../schema';
 import { decodeShareUrl, encodeShareUrl } from '../share';
 import {
   BASIC_TYPES,
+  commissionBrief,
   commissionFromRef,
   commissionLayout,
   commissionRef,
   commissionTermsBroken,
+  dailySeed,
   generateCommission,
   houseCommission,
   isUntouchedCommissionLot,
   levelSpec,
   offersFor,
+  repairBrief,
   repairCommission,
 } from './commissions';
 import { CAREER_LEVELS } from './levels';
 import { FIRST_NAME_KEYS } from './names';
 import {
   BASINS,
-  BEDS,
   COOKERS,
   DESK_SEATS,
   DESKS,
@@ -168,10 +170,12 @@ function cheapestWinningHouse(c: Commission): RoomLayout {
   for (let i = 0; i < seatCount(c); i++) ground.push(buy(['chair', 'dining-chair'], -0.6 + (i % 4) * 0.4, i < 4 ? 0.6 : -0.6));
   // Living: a sofa and a lamp, at the front.
   ground.push(buy(['sofa', 'loveseat', 'corner-sofa'], -hw + 1, -hd + 1.5), buy(['lamp', 'floor-lamp'], -hw + 0.3, -hd + 2));
-  // Beds at the back, side by side; a couple shares one.
-  const shares = ['couple', 'family', 'grandparents', 'threeGenerations'].includes(c.householdKey);
-  const beds = c.residents.length - (shares ? 1 : 0);
-  for (let i = 0; i < beds; i++) ground.push(buy(BEDS, hw - 0.8 - (i % 3) * 1.1, hd - 1 - Math.floor(i / 3) * 0.3));
+  // Beds at the back, side by side: a couple shares a double, everyone else
+  // and every child gets a single (the children's in one room: no walls here).
+  const children = c.residents.filter((r) => r.traits.includes('child')).length;
+  const doubles = ['couple', 'family', 'grandparents', 'threeGenerations'].includes(c.householdKey) && c.residents.length - children >= 2 ? 1 : 0;
+  const beds = [...Array<string[]>(doubles).fill(['bed']), ...Array<string[]>(c.residents.length - 2 * doubles).fill(['single-bed'])];
+  beds.forEach((types, i) => ground.push(buy(types, hw - 0.8 - (i % 3) * 1.1, hd - 1 - Math.floor(i / 3) * 0.3)));
   // A door and two windows.
   ground.push(buy(['door'], 0, -hd), buy(['window'], -1, hd), buy(['window'], 1, hd));
   if (wishes.has('homeOffice')) for (let i = 0; i < deskCount(c); i++) ground.push(buy(DESKS, -hw + 1 + i * 1.5, hd - 1.5), buy(DESK_SEATS, -hw + 1 + i * 1.5, hd - 0.9));
@@ -230,6 +234,56 @@ describe('funds (#1022)', () => {
 
 // --- The house it starts from, and loading it ----------------------------------
 
+describe('a stored brief (#1022)', () => {
+  it('is what the house keeps: the generator can change without changing a saved client', () => {
+    const c = generateCommission(4242, 3);
+    const ref = commissionRef(c, 9);
+    expect(ref.brief).toEqual(commissionBrief(c));
+    // A ref whose seed would now generate someone else still reads back its own client.
+    const elsewhere = { ...ref, seed: 1 };
+    expect(commissionFromRef(elsewhere)).toMatchObject(commissionBrief(c));
+    // Through JSON and the schema, unchanged.
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(commissionLayout(c, 9))));
+    expect(loaded?.commission).toEqual(ref);
+    expect(houseCommission(loaded!)).toEqual(c);
+  });
+
+  it('is generated once for a ref that has none', () => {
+    const c = generateCommission(77, 2);
+    const { brief: _brief, ...old } = commissionRef(c, 5);
+    expect(repairCommission(old)?.brief).toEqual(commissionBrief(c));
+  });
+
+  it('is checked: kinds, sizes, money and wishes; a bad one is generated again', () => {
+    const c = generateCommission(77, 2);
+    const ref = commissionRef(c, 5);
+    const brief = commissionBrief(c);
+    expect(repairBrief(brief)).toBe(brief);
+    const unknownWish = repairBrief({ ...brief, wishes: [...brief.wishes, 'flyingCar', brief.wishes[0]] });
+    expect(unknownWish?.wishes).toEqual(brief.wishes);
+    const unknownTrait = repairBrief({ ...brief, residents: [{ ...brief.residents[0]!, traits: ['cook', 'juggler'] }, ...brief.residents.slice(1)] });
+    expect(unknownTrait?.residents[0]?.traits).toEqual(['cook']);
+    for (const bad of [
+      { ...brief, householdKey: 'castle' },
+      { ...brief, residents: [] },
+      { ...brief, residents: Array.from({ length: 9 }, () => brief.residents[0]) },
+      { ...brief, residents: [{ ...brief.residents[0]!, age: 300 }] },
+      { ...brief, residents: [{ ...brief.residents[0]!, nameKey: '<script>' }] },
+      { ...brief, lot: { ...brief.lot, kind: 'moon' } },
+      { ...brief, lot: { ...brief.lot, width: 1e9 } },
+      { ...brief, lot: { ...brief.lot, floors: 40 } },
+      { ...brief, budget: -5 },
+      { ...brief, budget: 1e12 },
+      { ...brief, fee: 0.5 },
+      { ...brief, wishes: Array.from({ length: 50 }, () => 'gardenSeat') },
+      'brief',
+    ]) {
+      expect(repairBrief(bad), JSON.stringify(bad).slice(0, 80)).toBeUndefined();
+      expect(repairCommission({ ...ref, brief: bad })?.brief).toEqual(brief);
+    }
+  });
+});
+
 describe('commissionLayout and the schema (#1022)', () => {
   const c = generateCommission(1234, 3);
 
@@ -247,7 +301,8 @@ describe('commissionLayout and the schema (#1022)', () => {
   it('gives each lot kind its street', () => {
     const kinds = new Map(SEEDS.map((seed) => generateCommission(seed, 5)).map((x) => [x.lot.kind, x]));
     expect(commissionLayout(kinds.get('narrow')!, 0).neighbours).toMatchObject({ west: true, east: true });
-    expect(commissionLayout(kinds.get('corner')!, 0).neighbours).toMatchObject({ east: true });
+    // The end of a row: a neighbour east, nobody west, no row running on.
+    expect(commissionLayout(kinds.get('corner')!, 0).neighbours).toEqual({ east: true, seed: expect.any(Number) as number });
     expect(commissionLayout(kinds.get('sloped')!, 0).terrain).toEqual({ frontY: 0, backY: -1.2 });
     expect(commissionLayout(kinds.get('starter')!, 0).neighbours).toBeUndefined();
   });
@@ -266,13 +321,24 @@ describe('commissionLayout and the schema (#1022)', () => {
   it('drops a commission it cannot regenerate, and repairs the rest', () => {
     const ref = commissionRef(c, 1000);
     expect(repairCommission(ref)).toBe(ref);
-    for (const bad of [null, 'c-1-1', [], { ...ref, id: 'c-1-9' }, { ...ref, seed: -1 }, { ...ref, seed: 1.5 }, { ...ref, level: 0 }, { ...ref, daily: 'today' }, { ...ref, quick: 'yes' }, { ...ref, id: 42 }]) {
+    for (const bad of [null, 'c-1-1', [], { ...ref, id: 'c-1-9' }, { ...ref, seed: -1 }, { ...ref, seed: 1.5 }, { ...ref, level: 0 }, { ...ref, level: 2.5 }, { ...ref, daily: 'today' }, { ...ref, quick: 'yes' }, { ...ref, id: 42 }]) {
       expect(repairCommission(bad), JSON.stringify(bad)).toBeUndefined();
     }
     expect(repairCommission({ ...ref, startedAt: -5 })).toEqual({ ...ref, startedAt: 0 });
     expect(repairCommission({ ...ref, extra: 1 })).toEqual(ref);
-    expect(repairCommission({ id: 'quick', seed: 3, level: 1, quick: true, startedAt: 1 })).toEqual({ id: 'quick', seed: 3, level: 1, quick: true, startedAt: 1 });
-    expect(repairCommission({ id: 'daily-2026-11-29', seed: 3, level: 2, daily: '2026-11-29', startedAt: 1 })).toBeDefined();
+    // A quick job is level 1, whatever the ref says.
+    expect(repairCommission({ id: 'quick', seed: 3, level: 4, quick: true, startedAt: 1 })).toMatchObject({ id: 'quick', seed: 3, level: 1, quick: true, startedAt: 1, brief: commissionBrief(generateCommission(3, 1, { quick: true })) });
+    // A daily ref names a real date, with that date's seed.
+    const seed = dailySeed('2026-11-29');
+    expect(repairCommission({ id: 'daily-2026-11-29', seed, level: 2, daily: '2026-11-29', startedAt: 1 })?.brief).toEqual(commissionBrief(generateCommission(seed, 2, { daily: '2026-11-29' })));
+    expect(repairCommission({ id: 'daily-2026-11-29', seed: 3, level: 2, daily: '2026-11-29', startedAt: 1 })).toBeUndefined();
+    expect(repairCommission({ id: 'daily-2026-02-30', seed: dailySeed('2026-02-30'), level: 2, daily: '2026-02-30', startedAt: 1 })).toBeUndefined();
+    expect(dailySeed('2026-11-29')).toBe(dailySeed('2026-11-29'));
+    expect(dailySeed('2026-11-29')).not.toBe(dailySeed('2026-11-30'));
+    // A level past the table plays as the top one.
+    const top = CAREER_LEVELS.length;
+    expect(repairCommission({ id: 'c-7-99', seed: 7, level: 99, startedAt: 1 })).toMatchObject({ id: `c-7-${top}`, level: top });
+    expect(generateCommission(7, 99).level).toBe(top);
 
     const stored = { ...commissionLayout(c, 1000), commission: { ...ref, id: 'c-0-0' } };
     const loaded = parseStoredLayout(JSON.parse(JSON.stringify(stored)));
@@ -301,5 +367,10 @@ describe('commissionLayout and the schema (#1022)', () => {
     expect(commissionTermsBroken({ ...layout, budget: { writeOff: 0, amount: c.budget, enabled: false } }, c)).toMatch(/\S/);
     expect(commissionTermsBroken({ ...layout, budget: { writeOff: 0, amount: c.budget + 1 } }, c)).toMatch(/\S/);
     expect(commissionTermsBroken({ ...layout, width: layout.width + 1 }, c)).toMatch(/\S/);
+    // A storey of the brief's taken away.
+    const tall = generateCommission(SEEDS.find((seed) => generateCommission(seed, 3).lot.floors > 1)!, 3);
+    const tallHouse = commissionLayout(tall, 0);
+    expect(commissionTermsBroken(tallHouse, tall)).toBeNull();
+    expect(commissionTermsBroken({ ...tallHouse, floors: tallHouse.floors.slice(0, 1) }, tall)).toMatch(/storeys/);
   });
 });
