@@ -1,0 +1,61 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerProgress as en } from '../en/career-progress';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+const signed = (p: MessageParams): string => {
+  const delta = n(p, 'delta');
+  return delta < 0 ? `\u2212${Math.abs(delta)}` : `+${delta}`;
+};
+
+export const careerProgress: Translation<typeof en> = {
+  itemLocked: 'Se débloque au niveau d’architecte {level}. Terminez des commandes pour gagner en réputation.',
+  lockedBadge: 'Niv. {level}',
+  floorsLocked: 'Plus d’étages au niveau d’architecte {level}.',
+  alreadyHandedOver: 'Cette maison a déjà été livrée : elle figure dans l’historique de votre carrière.',
+  notWhileTouring: 'Votre carrière n’est pas enregistrée pendant la visite d’une maison partagée.',
+  newerCareer: 'Votre carrière a été enregistrée par une version plus récente de l’application, celle-ci ne la modifie donc pas. Rechargez la page pour mettre à jour.',
+  noRoom: 'Impossible d’enregistrer votre carrière : le stockage de ce navigateur est plein. Supprimez un agencement enregistré ou un ancien point de restauration, puis réessayez.',
+  invalidCareer: 'Cette livraison n’a pas pu être enregistrée : son résultat était incohérent. Rien n’a été payé ni enregistré.',
+  storageBlocked: 'Impossible d’enregistrer votre carrière : ce navigateur bloque le stockage pour ce site.',
+  backupHoldsCareer: (p) => plural(n(p), { one: 'votre carrière d’architecte ({count} maison terminée)', other: 'votre carrière d’architecte ({count} maisons terminées)' }),
+  restoredCareer: (p) => plural(n(p), { one: '{count} maison terminée pour votre carrière', other: '{count} maisons terminées pour votre carrière' }),
+  failedCareer: 'votre carrière',
+  title: 'Carrière d’architecte',
+  level: 'Niveau {level}',
+  earnings: 'Gains',
+  reputation: 'Réputation',
+  towardsNext: 'Progression vers le niveau suivant',
+  progressText: '{into} sur {span} de réputation jusqu’au niveau {level}',
+  topLevel: 'Niveau maximal atteint',
+  nextOpens: 'Le niveau {level} débloque : {list}',
+  lotStarter: 'des terrains de départ',
+  lotNarrow: 'des terrains étroits mitoyens',
+  lotCorner: 'des terrains d’angle',
+  lotSloped: 'des terrains en pente',
+  lotWideGarden: 'des terrains avec un grand jardin',
+  unlockTier2: 'une plus grande partie du catalogue',
+  unlockTier3: 'les pièces haut de gamme',
+  unlockFloors: (p) => plural(n(p), { one: 'jusqu’à {count} étage', other: 'jusqu’à {count} étages' }),
+  unlockWishes: (p) => plural(n(p), { one: 'des clients avec {count} souhait', other: 'des clients avec {count} souhaits' }),
+  levelReached: 'Niveau d’architecte {level} ! Nouveau : {list}.',
+  history: 'Maisons terminées',
+  historyEmpty: 'Aucune maison livrée pour l’instant. Chacune rapporte ses honoraires et renforce votre réputation.',
+  starsLabel: (p) => plural(n(p), { one: '{count} étoile sur 3', other: '{count} étoiles sur 3' }),
+  paid: 'Payé : {amount}',
+  reputationChange: (p) => `${signed(p)} de réputation`,
+  dailyTag: 'Commande du jour',
+  quickTag: 'Commande rapide',
+  commissionFallback: 'Commande',
+  houseGone: 'Sa maison enregistrée a été supprimée.',
+  noNewTab: 'Le navigateur n’a pas ouvert de nouvel onglet. Autorisez les fenêtres pop-up pour ce site, puis réessayez.',
+  tooBigToView: 'Cette maison est trop grande pour s’ouvrir sous forme de lien.',
+  view: 'Voir',
+  viewHint: 'L’ouvrir en lecture seule dans un nouvel onglet',
+  viewNamed: 'Voir « {name} »',
+  copy: 'Ouvrir une copie',
+  copyHint: 'Enregistrer une copie dans votre bibliothèque et l’ouvrir pour continuer à construire',
+  copyNamed: 'Ouvrir une copie de « {name} »',
+  copyQuestion: 'Ouvrir une copie de « {name} » ?',
+  copyName: '{name} (copie)',
+  openedCopy: 'Copie de « {name} » ouverte. Annuler ramène la maison que vous aviez.',
+};

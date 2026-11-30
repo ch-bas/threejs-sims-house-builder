@@ -209,10 +209,11 @@ components/
     │   │   ├── wishes.ts                Clients' wishes (#1022): each WishId a pure predicate over the house (checkWish → met, have, need; indoor wishes count only what stands inside the walls, children share a detected room, a chair serves the nearest desk or table only), its label and the reason it isn't met, whose it is, and what meeting it costs (wishShopping)
     │   │   ├── names.ts                 Name pools (#1022): first-name keys and household kinds, traits and lot kinds, shown through the careerClients dictionary
     │   │   ├── move-in.ts               The move-in day: runMoveIn(layout, commission) → MoveInResult, deterministic (#1023)
-    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025)
+    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025); validated record under its own key, restore points give way to it, the house's save never does, refused when the autosave would lose its headroom, never written in a tour; payFor, finishCommission (house → its own library entry, then the pay; both or neither), mergeCareer for the add-only backup restore (idempotent at the history cap); forged values refused (ceilings, reputation per star); a finished house is known by its house id (resolveFinishedHouses), its library slot never reused; careerLockRefusal for paste, sets and room copies
     │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
     │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
     │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
+    │   │   ├── unlocks.ts               What each level opens (#1026): catalogue tier per item type (1 basics, 2 most of Catalogue II, 3 premium), lots, storeys; typeLockedLevel and careerFloorLimit gate game mode only
     │   │   └── app-mode.ts              Game or Home builder: getAppMode, setAppMode, subscribeAppMode, "show every tool" (one validated key; existing players are 'home' unwritten; a tour writes nothing, #1036)
     │   ├── i18n/                        Translations (#1038): core.ts (t, plural, languages, lazy de/tr/fr/zh/ja; `htmlLang`: zh is `zh-Hans`), index.ts (typed `ns.key` ids); en/, de/, tr/, fr/ (#1048), zh/ (#1049), ja/ (#1050) hold one file per namespace with the same keys
     │   │   ├── common.ts                Words shared across the interface (one per language folder)
@@ -243,6 +244,7 @@ components/
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
+    │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
@@ -386,6 +388,7 @@ components/
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-career.ts                The career save as React state, and what it locks in game mode: catalogue tiles, the storey limit (#1025, #1026)
     │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
@@ -436,6 +439,7 @@ components/
         ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
         ├── themes-panel.tsx
         ├── library-panel.tsx
+        ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load)
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
         ├── statistics-panel.tsx

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useEditorView, useEditorViewActions } from '../contexts';
 import { useCatalogShown } from '../hooks/use-app-mode';
+import { useCareerLocks } from '../hooks/use-career';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
@@ -16,6 +17,7 @@ import { CCTV_MODELS } from '../lib/cctv-models';
 import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogueName, categoryLabel, variantLabel } from '../lib/i18n/names';
+import { CareerLockBadge } from './catalog-strip';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { CatalogItem, CategoryMeta, FurnitureCategory } from '../lib/types';
@@ -43,6 +45,8 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
   // Hard budget (#463e): tiles over what's left grey out; null when off.
   const remaining = useBudgetRemaining();
   const refuse = useRefusal();
+  // Career unlocks (#1026): game mode only; a locked tile shows its level.
+  const { lockedLevel, lockReason } = useCareerLocks();
   const { pickOf, setPick } = useVariantPicks();
   const [filter, setFilter] = useState<FilterKey>('all');
   // The search lives in the editor view store, shared with the 3D highlight;
@@ -105,7 +109,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
               // The tile places the colour its dots picked (#621).
               const item = withVariant(entry, pickOf(entry));
               const blockedReason =
-                catalogTileBlockedReason(item, activeFloorIndex) ?? budgetBlockedReason(item.price, remaining);
+                catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
               const add = () => {
                 // A greyed tile says why rather than doing nothing (#642).
                 if (blockedReason) refuse(blockedReason);
@@ -121,6 +125,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
                   blockedReason={blockedReason}
                   onAdd={add}
                   roving={tileProps(index, add)}
+                  lockedLevel={lockedLevel(item.type)}
                   overBudget={budgetBlockedReason(item.price, remaining) !== null}
                 />
               );
@@ -208,9 +213,11 @@ interface CatalogTileProps {
   roving: RovingTileProps;
   /** Greyed by the hard budget (#463e): the price line says so (no tooltip on touch). */
   overBudget?: boolean;
+  /** Locked by the career (#1026): the level that opens it, shown on the tile. */
+  lockedLevel?: number | null;
 }
 
-function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, overBudget }: CatalogTileProps): JSX.Element {
+function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, overBudget, lockedLevel = null }: CatalogTileProps): JSX.Element {
   const t = useT();
   const blocked = blockedReason !== null;
   const name = catalogueName(item.type, item.name, item.openingStyle);
@@ -263,11 +270,13 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       </div>
     </button>
   );
-  if (!entry.variants) return tile;
+  const badge = lockedLevel === null ? null : <CareerLockBadge level={lockedLevel} />;
+  if (!entry.variants && !badge) return tile;
   return (
     <div className="pc-variant-tile">
       {tile}
-      <VariantDots entry={entry} picked={picked} onPick={onPick} />
+      {badge}
+      {entry.variants && <VariantDots entry={entry} picked={picked} onPick={onPick} />}
     </div>
   );
 }

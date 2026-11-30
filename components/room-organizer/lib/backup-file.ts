@@ -42,6 +42,7 @@ export function describeContents(summary: BackupSummary): string {
     summary.keptVersions > 0 ? t('storage.countKeptVersions', { count: summary.keptVersions }) : null,
     summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
     summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
+    summary.career !== undefined ? t('careerProgress.backupHoldsCareer', { count: summary.career }) : null,
   ].filter((part): part is string => part !== null);
   const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
   return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;

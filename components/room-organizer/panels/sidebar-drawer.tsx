@@ -14,6 +14,7 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { alignSelection, distributeSelection } from '../lib/alignment';
 import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { careerLockRefusal } from '../lib/career/career-store';
 import { collisionMessage } from '../lib/collision-reason';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { readImageAsDataUrl } from '../lib/file-io';
@@ -346,6 +347,12 @@ const DrawerBody = memo(function DrawerBody({
               }
               if (items.length === 0) {
                 notifyRefused(t('panelsBView.setNoFreeSpot', { set: set.label }), playCue);
+                return;
+              }
+              // Career unlocks (#1026): game mode only, as the catalogue tiles.
+              const locked = careerLockRefusal(items.map((item) => item.type));
+              if (locked !== null) {
+                notifyRefused(locked, playCue);
                 return;
               }
               // Hard budget (#463e): say why instead of a silent refusal.

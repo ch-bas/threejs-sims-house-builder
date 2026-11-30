@@ -7,6 +7,7 @@ import { aTools } from './a-tools';
 import { careerClients } from './career-clients';
 import { careerMode } from './career-mode';
 import { careerOffers } from './career-offers';
+import { careerProgress } from './career-progress';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
@@ -40,6 +41,7 @@ const FR: LanguageCatalogue = {
   careerClients,
   careerMode,
   careerOffers,
+  careerProgress,
   catalogue,
   common,
   editor,

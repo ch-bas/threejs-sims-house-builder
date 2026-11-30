@@ -15,3 +15,29 @@ export function levelFor(reputation: number): CareerLevel {
   for (const level of CAREER_LEVELS) if (reputation >= level.reputation) best = level;
   return best;
 }
+
+/** The level after `level`, or null at the top. */
+export function nextLevel(level: number): CareerLevel | null {
+  return CAREER_LEVELS.find((candidate) => candidate.level > level) ?? null;
+}
+
+export interface LevelProgress {
+  readonly level: CareerLevel;
+  /** The next level, or null at the top. */
+  readonly next: CareerLevel | null;
+  /** Reputation earned since this level, and needed from it to the next (0 at the top). */
+  readonly into: number;
+  readonly span: number;
+  /** 0–1 towards the next level; 1 at the top. */
+  readonly fraction: number;
+}
+
+/** How far a reputation is through its level. */
+export function levelProgress(reputation: number): LevelProgress {
+  const level = levelFor(reputation);
+  const next = nextLevel(level.level);
+  if (!next) return { level, next, into: Math.max(0, reputation - level.reputation), span: 0, fraction: 1 };
+  const span = next.reputation - level.reputation;
+  const into = Math.min(span, Math.max(0, reputation - level.reputation));
+  return { level, next, into, span, fraction: span > 0 ? into / span : 1 };
+}

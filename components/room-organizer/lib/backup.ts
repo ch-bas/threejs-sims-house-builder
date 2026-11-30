@@ -1,4 +1,5 @@
 import { APP_MODE_KEY, readAppMode } from './career/app-mode';
+import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } from './career/career-store';
 import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
 import { STORAGE_KEY } from './constants';
@@ -35,7 +36,7 @@ import {
   listSnapshots,
   readKeptEntriesForBackup,
 } from './version-history';
-import type { AppMode } from './career/types';
+import type { AppMode, CareerState } from './career/types';
 import type { RoomLayout } from './types';
 
 /**
@@ -115,6 +116,11 @@ export interface BackupBundle {
    * it lack the part, which reads as empty; an older editor ignores it.
    */
   modeHouses?: { mode: AppMode; layout: unknown }[];
+  /**
+   * The architect career (#1025), as stored; absent when there is none.
+   * Files written before it lack the part; an older editor ignores it.
+   */
+  career?: unknown;
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses';
@@ -135,6 +141,8 @@ export interface ParsedBackup {
   settings: Record<string, string>;
   /** The other mode's houses (#1036): `stored` as the file holds it, `layout` as it opens. */
   modeHouses: { mode: AppMode; stored: RoomLayout; layout: RoomLayout }[];
+  /** The career the file holds, validated (#1025); absent when it holds none. */
+  career?: CareerState;
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -184,6 +192,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     const value = readKey(storage, key);
     if (value !== null) settings[key] = value;
   }
+  const career = careerForBackup();
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -197,6 +206,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     customSets: listCustomSets(),
     settings,
     modeHouses: storage ? storedModeHouses(storage) : [],
+    ...(career !== null ? { career } : {}),
   };
 }
 
@@ -371,6 +381,10 @@ export function parseBackup(text: string): BackupParseResult {
     invalid += 1;
   }
 
+  // The career (#1025): one record, validated whole.
+  const career = json.career === undefined || json.career === null ? null : parseCareer(json.career);
+  if (json.career !== undefined && json.career !== null && !career) invalid += 1;
+
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
@@ -398,6 +412,7 @@ export function parseBackup(text: string): BackupParseResult {
       customSets,
       settings,
       modeHouses,
+      ...(career ? { career } : {}),
       invalid,
     },
   };
@@ -411,6 +426,8 @@ export interface BackupSummary {
   keptVersions: number;
   received: number;
   customSets: number;
+  /** Finished houses in the file's career (#1025); absent when it holds no career. */
+  career?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -424,6 +441,7 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     keptVersions: backup.keptVersions.length,
     received: backup.received.length,
     customSets: backup.customSets.length,
+    ...(backup.career ? { career: backup.career.history.length } : {}),
     invalid: backup.invalid,
   };
 }
@@ -439,6 +457,8 @@ export interface RestoreReport {
   settings: number;
   /** The other mode's houses put back as that mode's house (#1036); absent in reports made before. */
   modeHouses?: number;
+  /** Finished houses the career gained (#1025); absent when the file held no career. */
+  career?: number;
   /** Entries or parts of the file that failed validation and were left out. */
   invalid: number;
   /** Left out for lack of room under a cap, beside what this browser keeps. */
@@ -536,6 +556,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   }
 
   restoreSettings(backup.settings, report);
+  restoreCareer(backup.career, current, report);
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the
@@ -643,6 +664,29 @@ function restoreModeHouses(backup: ParsedBackup, current: RoomLayout, report: Re
   }
 }
 
+/**
+ * The career (#1025), add-only like the rest (`mergeCareer`): a browser
+ * without one takes the file's, otherwise the finished houses it lacks are
+ * added with their pay and reputation. Stored like any career write:
+ * restore points give way, the open house's save never does.
+ */
+function restoreCareer(career: CareerState | undefined, current: RoomLayout, report: RestoreReport): void {
+  if (!career) return;
+  // A career that can't be merged is skipped: the rest of the restore goes on.
+  try {
+    const local = loadCareer();
+    const merged = mergeCareer(local, career);
+    if (merged.state === local) {
+      report.career = 0;
+      return;
+    }
+    if (saveCareer(merged.state, { house: current })) report.career = merged.added;
+    else report.failed.push(t('careerProgress.failedCareer'));
+  } catch {
+    report.failed.push(t('careerProgress.failedCareer'));
+  }
+}
+
 /** A setting is written only where this browser has none. */
 function restoreSettings(settings: Record<string, string>, report: RestoreReport): void {
   const storage = localStorageOrNull();
@@ -679,6 +723,7 @@ export function describeRestore(report: RestoreReport): string {
   if (report.customSets > 0) added.push(t('storage.countCustomSets', { count: report.customSets }));
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
   if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
+  if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
 
   const { skipped } = report;
   const left: string[] = [];
