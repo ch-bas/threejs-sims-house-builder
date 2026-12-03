@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useRoomEditor, useSelection } from '../contexts';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
+import { countEvent } from '../lib/visit-count';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
 import { markCareerStep } from './use-first-steps';
@@ -49,6 +50,7 @@ export function useQuickJobStarter(): void {
     markLayoutLoaded();
     selectOnly(null);
     markCareerStep('quickJob');
+    countEvent('career');
     return true;
   });
   useEffect(() => {

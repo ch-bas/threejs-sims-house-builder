@@ -25,7 +25,7 @@ import { isShareHash } from './share';
 import { isTourSession, subscribeTourPhase } from './tour-session';
 
 /** The actions counted, each at most once per visit, by these fixed names. */
-export const VISIT_COUNT_EVENTS = ['explore', 'photo', 'ar-view', 'usdz', 'backup', 'share-link', 'template'] as const;
+export const VISIT_COUNT_EVENTS = ['explore', 'photo', 'ar-view', 'usdz', 'backup', 'share-link', 'template', 'career', 'hand-over'] as const;
 export type VisitCountEvent = (typeof VISIT_COUNT_EVENTS)[number];
 
 /** The page paths a visit counts as: the editor, or a share link's tour. */

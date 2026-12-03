@@ -10,6 +10,7 @@ import { unlockList, unlocksAt } from '../lib/career/unlocks';
 import { createChannel, notify, notifyRefused, type RefusedCue } from '../lib/editor-notices';
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
+import { countEvent } from '../lib/visit-count';
 import { useEvent } from './use-event';
 import { handOverCommission } from './use-move-in-reveal';
 import type { HandedOver, HandOverRefusal, RevealTexts } from './move-in-reveal-store';
@@ -90,6 +91,7 @@ export function settleHandOver(result: MoveInResult, handed: HandedOver, playCue
     notifyRefused(finishFailureMessage(outcome, layout), playCue);
     return outcome;
   }
+  countEvent('hand-over');
   notify(t('careerProgress.paid', { amount: formatMoney(outcome.pay.paid) }), 'success');
   if (outcome.levelAfter > outcome.levelBefore) {
     const opens = unlocksAt(outcome.levelAfter);
