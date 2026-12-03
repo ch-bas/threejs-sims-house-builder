@@ -7,6 +7,7 @@ import { isUntouchedChallengeLot } from '../lib/challenges';
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
+import { countEvent } from '../lib/visit-count';
 import { notifyBriefStarted } from './commission-offers-store';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
@@ -39,6 +40,7 @@ export function useStartCommission(): (commission: Commission) => Promise<boolea
     markLayoutLoaded();
     selectOnly(null);
     notifyBriefStarted();
+    countEvent('career');
     return true;
   });
 }
