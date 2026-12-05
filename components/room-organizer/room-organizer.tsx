@@ -20,11 +20,10 @@ import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEditorGhost } from './hooks/use-editor-ghost';
 import { useEditorPhoto } from './hooks/use-editor-photo';
 import { useEvent } from './hooks/use-event';
-import { notWhileExploring } from './hooks/use-exploring';
-import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
 import { useFirstStepsAsked } from './hooks/use-first-steps';
 import { useFloorKeepOut } from './hooks/use-floor-keep-out';
 import { useHistory } from './hooks/use-history';
+import { useHouseFileOpening } from './hooks/use-house-file-opening';
 import { useHouseLoading } from './hooks/use-house-loading';
 import { useImportExport } from './hooks/use-import-export';
 import { useItemCommands } from './hooks/use-item-commands';
@@ -62,7 +61,6 @@ import { hasCollisions } from './lib/geometry';
 import { cueHaptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
-import { t } from './lib/i18n';
 import { runsRoundLot } from './lib/item-run';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
@@ -849,18 +847,8 @@ export function RoomOrganizer(): JSX.Element {
   const stableFitToRoom = useEvent(fitToRoom);
   const stableScreenshot = useEvent(handleScreenshot);
   const stableImport = useEvent(handleImport);
-  // A house file dropped anywhere on the page opens like Import (#934)...
-  const fileDropLock = touring
-    ? t('refusals.notWhileTouring')
-    : exploring
-      ? notWhileExploring()
-      : photoActive
-        ? t('panelsB.fileInPhotoMode')
-        : null;
-  const fileOpening = { lockedReason: fileDropLock, openHouse: stableImport, refuse: (message: string) => notifyRefused(message, playCue) };
-  const { dragging: fileDragging, blockedReason: fileDropBlocked } = useFileDrop(fileOpening);
-  // ...and so does a .json file the installed app is opened with.
-  useLaunchedFiles(fileOpening);
+  // A house file dropped on the page, or one the installed app opens, opens like Import (#934).
+  const { dragging: fileDragging, blockedReason: fileDropBlocked } = useHouseFileOpening({ touring, exploring, photoActive, openHouse: stableImport, playCue });
   const stableExportGlb = useEvent(handleExportGlb);
   const stableShareLink = useEvent(handleShareLink);
   const stablePlaceFromCatalog = useEvent(placeFromCatalog);
