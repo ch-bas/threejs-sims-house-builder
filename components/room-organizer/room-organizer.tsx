@@ -3,20 +3,19 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { EditorViewProvider, useEditorView } from './contexts/editor-view-context';
+import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
 import { subscribeBriefStarted } from './hooks/commission-offers-store';
-import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
+import { createEditorViewStore, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
 import { useAnnouncedKeys } from './hooks/use-announced-keys';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
-import { useCameraPad, useCameraTargetOnStorey } from './hooks/use-camera-presets';
+import { useCameraPad } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useDeviceViewChoices } from './hooks/use-device-view-choices';
-import { useEdgeVar } from './hooks/use-edge-var';
 import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEditorGhost } from './hooks/use-editor-ghost';
 import { useEditorPhoto } from './hooks/use-editor-photo';
@@ -30,7 +29,6 @@ import { useImportExport } from './hooks/use-import-export';
 import { useItemCommands } from './hooks/use-item-commands';
 import { useItemDrag } from './hooks/use-item-drag';
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts';
-import { useSaveStatus, type SaveStatus, type SaveStatusStore } from './hooks/use-layout-persistence';
 import { useLayoutState } from './hooks/use-layout-state';
 import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoModeActive } from './hooks/use-photo-mode';
@@ -39,7 +37,7 @@ import { usePlanZones } from './hooks/use-plan-zones';
 import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
 import { useSceneClock } from './hooks/use-scene-clock';
-import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from './hooks/use-scene-effects';
+import { measurementDistance } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
 import { useServiceWorker } from './hooks/use-service-worker';
@@ -83,9 +81,8 @@ import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
 import { FirstStepsCard } from './panels/first-steps-card';
-import { FloorPill } from './panels/floor-pill';
 import { GroundDrawChip } from './panels/ground-draw-chip';
-import { HeaderStats, type HeaderStatsProps } from './panels/header-stats';
+import { HeaderStatsBar } from './panels/header-stats-bar';
 import { ItemContextPopover } from './panels/item-context-popover';
 import { LotBadge } from './panels/lot-badge';
 import { PlacementHint } from './panels/placement-hint';
@@ -93,13 +90,14 @@ import { PlanCalibrationChip } from './panels/plan-calibration-chip';
 import { ShortcutsOverlayHost } from './panels/shortcuts-overlay';
 import { SidebarDrawer } from './panels/sidebar-drawer';
 import { StatusToastHost } from './panels/status-toast';
+import { TopRightPills } from './panels/top-right-pills';
 import { TouchModeToggle } from './panels/touch-mode-toggle';
 import { TourBanner } from './panels/tour-banner';
 import { Viewport } from './panels/viewport';
-import { WallDisplayPill } from './panels/wall-display-pill';
 import { WelcomeBanner, isReturningVisit } from './panels/welcome-banner';
 import { WhatsNewCard } from './panels/whats-new-card';
 import { ZoneNameChip } from './panels/zone-name-chip';
+import { SceneEffects, type SceneEffectsProps } from './scene-effects';
 import { clearWallGhosts, renderWallGhosts } from './three/interior-walls';
 import type { HoverInfo } from './hooks/use-three-scene';
 import type { RoomLayout, ViewSettings } from './lib/types';
@@ -140,9 +138,6 @@ const INITIAL_VIEW_SETTINGS: ViewSettings = {
 export function RoomOrganizer(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvas2DRef = useRef<HTMLCanvasElement>(null);
-  // Top-centre chips sit below the top-right pills however they wrap (#308).
-  const topRightRef = useRef<HTMLDivElement>(null);
-  useEdgeVar(topRightRef, '--pc-top-pills-bottom', 'bottom');
 
   const { layout, activeFloor, activeFloorIndex, actions } = useLayoutState();
   const activeFloorY = floorElevation(layout.floors, activeFloorIndex);
@@ -956,57 +951,17 @@ export function RoomOrganizer(): JSX.Element {
 
       {/* Top-center: live stats */}
       {!touring && (
-      <div
-        className="pc-header-stats"
-        style={{
-          position: 'absolute',
-          top: 16,
-          // Boxed between the widest title badge + sidebar toggle and the
-          // top-right pills, so it wraps instead of sliding under them (#299).
-          left: 398,
-          right: 303,
-          zIndex: 30,
-          display: 'flex',
-          justifyContent: 'center',
-          pointerEvents: 'none',
-        }}
-      >
-        {/* Covers the 2D plan's top edge on a desktop window (#381). */}
-        <div
-          className="pc-glass pc-glass--dark"
-          data-plan-occluder=""
-          style={{ padding: '8px 12px', pointerEvents: 'auto' }}
-        >
-          <SaveStatusHeaderStats
-            saveStatus={saveStatus}
-            remoteChange={remoteLayout !== null}
-            onAdoptRemote={adoptRemoteLayout}
-            onDismissRemote={clearRemoteLayout}
-            onShare={stableShareLink}
-          />
-        </div>
-      </div>
+        <HeaderStatsBar
+          saveStatus={saveStatus}
+          remoteChange={remoteLayout !== null}
+          onAdoptRemote={adoptRemoteLayout}
+          onDismissRemote={clearRemoteLayout}
+          onShare={stableShareLink}
+        />
       )}
 
       {/* Top-right: floor pill + wall display */}
-      <div
-        ref={topRightRef}
-        className="pc-top-right"
-        data-scene-occluder=""
-        style={{
-          position: 'absolute',
-          top: 16,
-          right: 16,
-          zIndex: 30,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: 8,
-        }}
-      >
-        <FloorPill />
-        <WallDisplayPill />
-      </div>
+      <TopRightPills />
 
       {/* Selection popover lives on the right edge */}
       {selectedItem && (
@@ -1176,43 +1131,6 @@ export function RoomOrganizer(): JSX.Element {
     </RoomEditorProvider>
     </EditorViewProvider>
   );
-}
-
-// The save status's only subscriber, so a flip re-renders the header, not
-// the editor (#3).
-function SaveStatusHeaderStats({
-  saveStatus,
-  ...props
-}: { saveStatus: SaveStatusStore } & Omit<HeaderStatsProps, keyof SaveStatus>): JSX.Element {
-  return <HeaderStats {...props} {...useSaveStatus(saveStatus)} />;
-}
-
-type SceneEffectsProps = Omit<UseSceneEffectsParams, 'view' | 'highlightedIds' | 'lampsOff' | 'tvsOn'>;
-
-// Renders nothing: it owns the scene effects, subscribed to the whole view
-// (time of day included) and to the catalog search's highlighted items.
-function SceneEffects(props: SceneEffectsProps): null {
-  const view = useEditorView((state) => state.view);
-  // A string key, so a keystroke that matches the same items keeps the set's
-  // identity and leaves the furniture effect alone.
-  const highlightKey = useEditorView((state) => catalogHighlightKey(state.catalogQuery, props.activeFloor.items));
-  const highlightedIds = useMemo(() => highlightIdsFromKey(highlightKey), [highlightKey]);
-  // Lamps switched off in EXPLORE (#910).
-  const lampsOff = useEditorView((state) => state.lampsOff);
-  // TVs switched on in EXPLORE (#910).
-  const tvsOn = useEditorView((state) => state.tvsOn);
-  // Ahead of the scene effects (#393); a floor switch glides (#930).
-  const { layout, activeFloor, activeFloorIndex, cameraRef, controlsRef, invalidate } = props;
-  useCameraTargetOnStorey({
-    cameraRef,
-    controlsRef,
-    targetY: floorElevation(layout.floors, activeFloorIndex) + storeyHeight(activeFloor) / 2,
-    floorIndex: activeFloorIndex,
-    walkthroughActive: view.walkthroughMode && !view.view2D,
-    invalidate,
-  });
-  useSceneEffects({ ...props, view, highlightedIds, lampsOff, tvsOn });
-  return null;
 }
 
 export default RoomOrganizer;

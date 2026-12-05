@@ -56,6 +56,7 @@ components/
 ├── ui/                                  shadcn-style primitives
 └── room-organizer/
     ├── room-organizer.tsx               Orchestrator: wires the hooks into the contexts and composes the panels
+    ├── scene-effects.tsx                Renders nothing: the scene effects and the storey camera target, subscribed to the whole view and the catalogue highlight so a clock tick re-renders it alone (#148)
     ├── index.ts                         Barrel export
     ├── contexts/                        React Context (eliminates prop drilling)
     │   ├── room-editor-context.tsx      Layout, actions, history, collisions, engine state
@@ -487,6 +488,7 @@ components/
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx
+        ├── header-stats-bar.tsx         The header stats' box at the top centre, between the title badge and the pills (#299, #381); the save status's only subscriber (#3)
         ├── time-of-day-panel.tsx
         ├── camera-presets-panel.tsx
         ├── camera-pad.tsx
@@ -499,6 +501,7 @@ components/
         ├── move-in-card.tsx             The move-in day's rating card (#1023): stars, score, client feedback (top three each way, #1024), wishes met, the pay by the career store's payFor (nothing for a dealbreaker); the reveal's rating screen, its stars landing as `starsLanded` says; Continue → onDone
         ├── walker-card.tsx              The walker card a tap on a walker opens beside the tap: name, what it is doing, a bar per need, what it can't find (#906); lazy, Escape in the capture phase, back above the item sheet
         ├── wall-display-pill.tsx
+        ├── top-right-pills.tsx          The floor pill and wall display at the top right; publishes its bottom edge as --pc-top-pills-bottom (#308)
         ├── wall-paint-panel.tsx
         ├── actions-panel.tsx
         ├── print-options.tsx            Print / PDF button and its folding options (paper, orientation, scale, outdoor, every floor)
