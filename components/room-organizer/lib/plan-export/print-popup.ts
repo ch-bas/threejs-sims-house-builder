@@ -10,9 +10,10 @@ import { t } from '../i18n';
 
 /**
  * Which sheet a print popup is for: each has its own whole-sentence messages
- * (#1040, #1047). The estimate and the shopping list: #1105, #1127.
+ * (#1040, #1047). The estimate, the shopping list and the cut-outs: #1105,
+ * #1127, #1126.
  */
-export type PrintSheetKind = 'plan' | 'blueprint' | 'estimate' | 'shopping';
+export type PrintSheetKind = 'plan' | 'blueprint' | 'estimate' | 'shopping' | 'cutouts';
 
 /** The sheet's name in console messages, which stay English. */
 const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = {
@@ -20,6 +21,7 @@ const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = {
   blueprint: 'the blueprint',
   estimate: 'the estimate',
   shopping: 'the shopping list',
+  cutouts: 'the cut-outs',
 };
 
 /** Pop-ups are blocked: the notice for `kind`, in the current language. */
@@ -33,6 +35,8 @@ function blockedMessage(kind: PrintSheetKind): string {
       return t('takeoff.popupBlockedEstimate');
     case 'shopping':
       return t('takeoff.popupBlockedShopping');
+    case 'cutouts':
+      return t('takeoff.popupBlockedCutouts');
   }
 }
 
@@ -47,6 +51,8 @@ function printFailedMessage(kind: PrintSheetKind): string {
       return t('takeoff.printFailedEstimate');
     case 'shopping':
       return t('takeoff.printFailedShopping');
+    case 'cutouts':
+      return t('takeoff.printFailedCutouts');
   }
 }
 
@@ -61,6 +67,8 @@ function loadFailedMessage(kind: PrintSheetKind): string {
       return t('takeoff.loadFailedEstimate');
     case 'shopping':
       return t('takeoff.loadFailedShopping');
+    case 'cutouts':
+      return t('takeoff.loadFailedCutouts');
   }
 }
 

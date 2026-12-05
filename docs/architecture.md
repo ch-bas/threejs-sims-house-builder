@@ -258,7 +258,7 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
-    │   │   ├── takeoff.ts               The materials estimate and the shopping list (#1105, #1127; one per language folder)
+    │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -279,7 +279,8 @@ components/
     │       ├── download.ts              Blob download + the one filename rule, exportFileName (DOM)
     │       ├── print-scale.ts           Print-to-scale maths the options panel and the plan fit read: paper, scale pick, items a sheet keeps (#435)
     │       ├── print-popup.ts           The print popup: opened inside the click, filled by code loaded after it (#589); prints once loaded (#445)
-    │       ├── sheet-html.ts            The plain printable page the estimate and the shopping list share (#1105, #1127)
+    │       ├── sheet-html.ts            The plain printable page the estimate, the shopping list and the cut-outs share (#1105, #1127, #1126)
+    │       ├── cutouts.ts               Furniture cut-outs (#1126): footprints at the plan print's scale and paper, packed in rows page by page, labelled, with a scale check bar
     │       └── print.ts                 Print-to-scale document: paper, orientation, scale, outdoor and all-floors options (#435, #405); popup → Save-as-PDF
     ├── three/                           Three.js builders, no React
     │   ├── furniture-builders.ts        Registry + factory: furniture type → mesh builder
@@ -507,6 +508,7 @@ components/
         ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
         ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
         ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
+        ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx

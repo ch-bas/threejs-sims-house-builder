@@ -1,4 +1,4 @@
-/** The materials estimate (#1105) and the shopping list (#1127). */
+/** The materials estimate (#1105), the shopping list (#1127) and the furniture cut-outs (#1126). */
 export const takeoff = {
   // panels/takeoff-panel.tsx, lib/takeoff-sheet.ts
   title: 'Materials estimate',
@@ -48,10 +48,13 @@ export const takeoff = {
   // lib/plan-export/print-popup.ts: the three new sheets
   popupBlockedEstimate: 'Pop-ups are blocked — allow pop-ups for this site to print the estimate.',
   popupBlockedShopping: 'Pop-ups are blocked — allow pop-ups for this site to print the shopping list.',
+  popupBlockedCutouts: 'Pop-ups are blocked — allow pop-ups for this site to print the cut-outs.',
   printFailedEstimate: 'Couldn’t print the estimate. Close some tabs and try again.',
   printFailedShopping: 'Couldn’t print the shopping list. Close some tabs and try again.',
+  printFailedCutouts: 'Couldn’t print the cut-outs. Close some tabs and try again.',
   loadFailedEstimate: 'Couldn’t load what printing the estimate needs. Check your connection and try again.',
   loadFailedShopping: 'Couldn’t load what printing the shopping list needs. Check your connection and try again.',
+  loadFailedCutouts: 'Couldn’t load what printing the cut-outs needs. Check your connection and try again.',
   // panels/shopping-list-panel.tsx, lib/shopping-list.ts
   shoppingTitle: 'Shopping list',
   shoppingIntro: 'Room by room, with prices. Ticks and notes stay on this device, apart from the house.',
@@ -75,4 +78,17 @@ export const takeoff = {
   colPrice: 'Price',
   colBought: 'Bought',
   colNote: 'Note',
+  // panels/cutouts-print-button.tsx, lib/plan-export/cutouts.ts
+  cutoutsButton: 'Print furniture cut-outs',
+  cutoutsHintSelected: 'Prints the selected items’ footprints at this scale, to cut out and lay on the printed plan.',
+  cutoutsHintAll: 'Prints the footprint of every item on the printed floors at this scale, to cut out and lay on the printed plan.',
+  cutoutsNone: 'There’s no furniture to cut out on the printed floors.',
+  cutoutsTitle: 'Furniture cut-outs: {house}',
+  /** scale: "1:50 (A4 portrait)". */
+  cutoutsIntro: 'Scale {scale}. Print at 100% and cut along the dashed lines.',
+  /** scale: "1:50"; length: "20 mm". */
+  cutoutsCheck: 'Check the print: this bar is 1 m at {scale}, {length} on paper.',
+  cutoutsShrunk: 'The plan doesn’t fit the paper at this scale and prints shrunk, so these cut-outs won’t match it. Pick a coarser scale or bigger paper.',
+  /** names: a list of item names. */
+  cutoutsTooBig: 'Too big for the page at this scale: {names}.',
 } as const;
