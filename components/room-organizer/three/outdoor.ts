@@ -1,5 +1,5 @@
 import { cutoutRect } from '../lib/footprint';
-import { discOnGround } from '../lib/grounds';
+import { discOnGround, type LaidGround } from '../lib/grounds';
 import { GRASS_DROP, LOT_MARGIN, PAVEMENT_DEPTH, ROAD_DEPTH, groundHeightAt, hasNeighbourOn, outdoorGroundSize, roadEdges } from '../lib/site';
 import { removeAndDispose } from './builder-utils';
 import { buildGroundPatches, tintGroundPatches } from './ground-patches';
@@ -82,11 +82,11 @@ export interface OutdoorSite {
    */
   richScenery?: boolean;
   /**
-   * The garden surfaces drawn on the lot (#924), as `shownGrounds` gives
+   * The garden surfaces drawn on the lot (#924), as `laidGrounds` gives
    * them: laid on the ground, and the stepping-stone path and the shrubs
    * leave them clear.
    */
-  grounds?: readonly GroundPatch[];
+  grounds?: readonly LaidGround[];
 }
 
 export function setOutdoorVisible(

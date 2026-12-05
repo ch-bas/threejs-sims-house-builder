@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DECK_RISE } from './grounds';
 import { stairSteps, stairToWorld } from './stairs';
 import { ROOF_STAIR_GAP } from './storeys';
 import {
@@ -17,6 +18,7 @@ import {
   buildWalkWorld,
   distanceToStairwell,
   eyeOffsetForStorey,
+  outsideGroundY,
   seesNeighbourStoreys,
   walkSurfaceAt,
   type WalkBuilding,
@@ -383,5 +385,38 @@ describe('walk world — under the roof over an L (#785)', () => {
   it('walls the walker in by the L whatever roof it wears', () => {
     const flat = colliders(lHouse('flat'), 1);
     for (const style of ['gable', 'hipped'] as const) expect(colliders(lHouse(style), 1)).toEqual(flat);
+  });
+});
+
+describe('a deck on the lot (#924)', () => {
+  const deck = { id: 'd', kind: 'deck' as const, x: 5, z: -2, w: 2, d: 3 };
+
+  it('is a step up from the lawn, on a slope too, and only while it is drawn', () => {
+    const hill: WalkBuilding = { width: 8, depth: 8, floors: [{ items: [] }], terrain: { frontY: 1, backY: 0 }, grounds: [deck] };
+    const world = buildWalkWorld(hill);
+    expect(outsideGroundY(world, 6, 0)).toBeCloseTo(0.5 + DECK_RISE, 9);
+    expect(outsideGroundY(world, 6, 2)).toBeCloseTo(0.25, 9);
+    const out: WalkSurface = { y: 0, kind: 'ground', floorIndex: -1 };
+    expect(walkSurfaceAt(world, 6, 0, 0.5, 'ground', out)).toBe(true);
+    expect(out.y).toBeCloseTo(0.5 + DECK_RISE, 9);
+    // The house grew over it: not drawn, not stood on.
+    expect(outsideGroundY(buildWalkWorld({ ...hill, width: 11 }), 6, 0)).toBeCloseTo(0.5, 9);
+    // Paving lies in the lawn.
+    expect(buildWalkWorld({ ...hill, grounds: [{ ...deck, kind: 'paving' }] }).raised).toEqual([]);
+  });
+
+  it('crosses the back door threshold onto a terrace level with the floor', () => {
+    // The lot falls 0.6 m behind the house; the deck is against the back wall.
+    const terrace = { id: 't', kind: 'deck' as const, x: -2, z: 4, w: 4, d: 2.5 };
+    const b = building([SOUTH_DOOR], [], { terrain: { frontY: 0, backY: -0.6 }, grounds: [terrace] });
+    const w = walk(b, walker(0, 3), 0, 2.5);
+    expect(w.z).toBeGreaterThan(5);
+    expect(w.kind).toBe('ground');
+    // Level out of the door: no step down, no rise above the floor.
+    expect(w.y).toBe(0);
+    // Its far edge stands 0.6 m over the fallen lawn: more than a step, so the walker stops there.
+    const edge = walk(b, w, 0, 1.5);
+    expect(edge.z).toBeCloseTo(6.5, 6);
+    expect(edge.y).toBe(0);
   });
 });

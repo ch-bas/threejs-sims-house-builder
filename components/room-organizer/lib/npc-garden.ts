@@ -20,13 +20,13 @@
 
 import { type KeepOutBuilding, cutoutKeepOut } from './floor-keep-out';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding } from './footprint';
-import { buildingRects, groundAt as groundPatchAt, groundLot, shownGrounds } from './grounds';
+import { GROUND_RISE, buildingRects, groundAt as groundPatchAt, groundLot, shownGrounds } from './grounds';
 import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, buildNpcNav, cellAt, isFreeAt, isOutdoorCell } from './npc-path';
 import { type NpcSeat, findNpcSeats } from './npc-seats';
 import { doorWalkSpan } from './opening-style';
 import { entranceKeepOut, entrancePlanOutline } from './street';
 import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, streetSiteOf } from './walk-collision';
-import { buildWalkWorld, outsideGroundY } from './walk-world';
+import { buildWalkWorld, deckUnder, outsideGroundY } from './walk-world';
 import type { NeedSpot } from './npc-needs';
 import type { FloorLayout, Frontage, FurnitureItem, GroundPatch, NeighbourSpec, Weather } from './types';
 
@@ -99,7 +99,8 @@ export function gardenSignature(building: GardenBuilding): string {
     building.frontage ?? null,
     building.neighbours ?? null,
     building.cutout ?? null,
-    shownGrounds({ ...building, frontage: building.frontage }).map((g) => [g.x, g.z, g.w, g.d]),
+    // The kind too: paving and a deck stand at different heights (#924).
+    shownGrounds({ ...building, frontage: building.frontage }).map((g) => [g.kind, g.x, g.z, g.w, g.d]),
     floor?.hiddenWalls ?? null,
     building.floors.map((f) => f.height ?? null),
   ]);
@@ -159,6 +160,9 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number): Np
     entrance: building.entrance,
     frontage: building.frontage,
     cutout: building.cutout,
+    // A walker steps up onto a deck (#924).
+    grounds: building.grounds,
+    ...(building.neighbours ? { neighbours: building.neighbours } : {}),
   };
   const world = buildWalkWorld(walkBuilding);
   const colliders: WalkCollider[] = [
@@ -199,10 +203,15 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number): Np
     indoors,
     blocked,
     groundAt: (x, z) => {
-      const y = outsideGroundY(world, x, z) - (world.elevations[floorIndex] ?? 0);
-      // Eased in from the floor's height at the walls (#913).
+      const floorY = world.elevations[floorIndex] ?? 0;
+      // A deck against the house is level with the floor: nothing to ease (#924).
+      const deck = deckUnder(world, x, z);
+      if (deck?.level !== undefined) return deck.level - floorY;
+      const rise = deck ? GROUND_RISE[deck.kind] : 0;
+      const y = outsideGroundY(world, x, z) - rise - floorY;
+      // The slope is eased in from the floor's height at the walls (#913); a deck's rise stands on it whole.
       const gap = Math.min(...rects.map((r) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))));
-      return gap >= THRESHOLD_BLEND ? y : y * (gap / THRESHOLD_BLEND);
+      return (gap >= THRESHOLD_BLEND ? y : y * (gap / THRESHOLD_BLEND)) + rise;
     },
     maxStep: world.maxStep,
     colliders,

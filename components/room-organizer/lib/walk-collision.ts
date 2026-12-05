@@ -15,10 +15,11 @@
 
 import { canopyOf } from './canopy';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
+import { gardenStandY } from './grounds';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
-import { gardenGroundY, hasNeighbours } from './site';
+import { hasNeighbours } from './site';
 import { STAIRWELL_RAIL_HEIGHT, STAIRWELL_RAIL_INSET, stairwellRailSegments } from './stairwell-rail';
 import { floorElevation, interiorWallHeight, storeyHeight } from './storeys';
 import { entranceGeometry, entranceWallCut } from './street';
@@ -849,7 +850,17 @@ export function buildWalkerColliders(
       baseY: floorElevation(building.floors, index),
       storeyHeight: storeyHeight(floor),
       groundUnder: (item, at) =>
-        gardenGroundY(item, index, at, { width: building.width, height: building.depth, cutout: building.cutout, terrain: building.terrain }),
+        gardenStandY(item, index, at, {
+          width: building.width,
+          height: building.depth,
+          cutout: building.cutout,
+          terrain: building.terrain,
+          entrance: building.entrance,
+          frontage: building.frontage,
+          neighbours: building.neighbours,
+          floors: building.floors,
+          grounds: building.grounds,
+        }),
     }),
     ...buildShellColliders(building, index),
   ]);
