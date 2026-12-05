@@ -16,6 +16,7 @@ import {
   type NpcState,
   collectWatchedTvs,
   drawMoods,
+  dropLostTv,
   planNeed,
   planRoute,
   planSeat,
@@ -694,6 +695,29 @@ describe('walkers with needs (#617)', () => {
     expect(lit).toBe(true);
     expect(npc.mode).toBe('walk');
     expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+  });
+
+  it('stops watching when the floor is edited and no spot offers its TV from where it is (#910)', () => {
+    const sofaSeat = seatList.find((seat) => seat.itemId === 'sofa')!;
+    const seated = walker({ mode: 'seated', seat: sofaSeat, using: 'fun', watching: 'tv', pause: 5 });
+    const standing = walker({ mode: 'pause', using: 'fun', watching: 'tv', pause: 5 });
+    // As found: the sofa faces the TV; nobody stands to watch it, as a seat faces it.
+    dropLostTv(seated, spots);
+    expect(seated.watching).toBe('tv');
+    // The TV moved behind the sofa: no seat faces it, so the sofa spot goes.
+    const turned = items.map((item) => (item.id === 'tv' ? { ...item, position: { x: -2, z: -3.9 } } : item));
+    const after = findNeedSpots(turned, findNpcSeats(turned));
+    dropLostTv(seated, after);
+    expect(seated.watching).toBeNull();
+    // Deleted: nobody watches it standing either.
+    const gone = items.filter((item) => item.id !== 'tv');
+    dropLostTv(standing, findNeedSpots(gone, findNpcSeats(gone)));
+    expect(standing.watching).toBeNull();
+    // A standing watcher holding its next trip's seat still counts as standing.
+    const lone = [{ ...furniture('tv', 'tv', 0, 3, 1.5, 0.4, Math.PI), height: 0.5 }];
+    const ahead = walker({ mode: 'pause', using: 'fun', watching: 'tv', pause: 5, seat: sofaSeat });
+    dropLostTv(ahead, findNeedSpots(lone, []));
+    expect(ahead.watching).toBe('tv');
   });
 
   it("doesn't head for the fridge another walker stands at, or the place the player sits", () => {

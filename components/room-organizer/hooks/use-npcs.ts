@@ -625,6 +625,21 @@ export function collectWatchedTvs(npcs: readonly NpcState[], out: Set<string>): 
   return out;
 }
 
+/**
+ * #910: after the floor's spots are found again, a walker keeps watching
+ * only while some spot still offers its TV from where it is: its seat, or
+ * standing (no seat). A TV deleted, moved out of range or turned away goes
+ * off, though the walker sees its stop out.
+ */
+export function dropLostTv(npc: NpcState, spots: readonly NeedSpot[]): void {
+  const tv = npc.watching;
+  if (!tv) return;
+  // Standing at a stop, the seat it holds (if any) is the next trip's.
+  const seatKey = npc.mode === 'seated' ? (npc.seat?.key ?? null) : null;
+  if (spots.some((spot) => spot.tv === tv && spot.seatKey === seatKey)) return;
+  npc.watching = null;
+}
+
 /** Light the TVs the shown walkers watch, darken the rest they left (#910); true when a screen changed. */
 function lightWatchedTvs(scene: ThreeNS.Scene, storeys: ReadonlyMap<string, StoreyWalkers>): boolean {
   watchedScratch.clear();
@@ -785,6 +800,8 @@ function syncNpcStoreys(
       // #906: what each walker can reach changed with the floor.
       // Garden walkers (#913): what they can use now, the garden open or closed.
       if (nav) for (const npc of storey.npcs) refreshStranded(npc, nav, open ? storey.spots : storey.indoor.spots);
+      // #910: a TV moved, turned away or deleted under a watcher goes off.
+      for (const npc of storey.npcs) dropLostTv(npc, storey.spots);
     }
 
     const nav = storey.nav;

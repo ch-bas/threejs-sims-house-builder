@@ -5,6 +5,7 @@ import { doorTrackRefusal } from '../lib/opening-walls';
 import { gardenGroundY } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
+import { isTvScreen } from '../three/tv-screens';
 import type { LayoutActions } from './use-layout-state';
 import type { FloorLayout, FootprintCutout, TerrainSpec } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -154,27 +155,7 @@ export function useItemDrag({
     [standGroup]
   );
 
-  // Live collision feedback during the fast-path: tint the dragged group's
-  // emissive channel instead of rebuilding its meshes. Original emissive
-  // values (lamp glow, TV screens) are stashed on material.userData and
-  // restored on release.
-  const setDragCollisionTint = useCallback((group: ThreeNS.Object3D, colliding: boolean) => {
-    group.traverse((node) => {
-      const material = (node as ThreeNS.Mesh).material;
-      const materials = Array.isArray(material) ? material : material ? [material] : [];
-      for (const mat of materials) {
-        const std = mat as ThreeNS.MeshStandardMaterial;
-        if (!std.emissive) continue;
-        if (colliding) {
-          if (std.userData.dragTint === undefined) std.userData.dragTint = std.emissive.getHex();
-          std.emissive.setHex(0x7f1d1d);
-        } else if (std.userData.dragTint !== undefined) {
-          std.emissive.setHex(std.userData.dragTint as number);
-          delete std.userData.dragTint;
-        }
-      }
-    });
-  }, []);
+  const setDragCollisionTint = dragCollisionTint;
 
   // The held items' floor patches go at the start of the gesture and stay gone
   // until the drop: once each way, never per move (#754). `moves` paints them
@@ -405,4 +386,30 @@ export function useItemDrag({
     handleDragCancel,
     isDragActive,
   };
+}
+
+/**
+ * Live collision feedback during the fast-path: tint the dragged group's
+ * emissive channel instead of rebuilding its meshes. Original emissive
+ * values (lamp glow) are stashed on material.userData and restored on
+ * release. A TV's screen is left alone (#910): its glow is three/tv-screens'
+ * to write, and a walker may switch it off mid-drag, which a restore on
+ * release would undo.
+ */
+export function dragCollisionTint(group: ThreeNS.Object3D, colliding: boolean): void {
+  group.traverse((node) => {
+    const material = (node as ThreeNS.Mesh).material;
+    const materials = Array.isArray(material) ? material : material ? [material] : [];
+    for (const mat of materials) {
+      const std = mat as ThreeNS.MeshStandardMaterial;
+      if (!std.emissive || isTvScreen(std)) continue;
+      if (colliding) {
+        if (std.userData.dragTint === undefined) std.userData.dragTint = std.emissive.getHex();
+        std.emissive.setHex(0x7f1d1d);
+      } else if (std.userData.dragTint !== undefined) {
+        std.emissive.setHex(std.userData.dragTint as number);
+        delete std.userData.dragTint;
+      }
+    }
+  });
 }

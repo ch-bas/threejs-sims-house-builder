@@ -6,6 +6,7 @@ import { streetSiteOf } from '../lib/walk-collision';
 import { modeAfterExplore, rememberModeBeforeExplore } from '../lib/walkthrough-view';
 import { type DoorWalker, createDoorSwinger, doorWalkersOf } from '../three/door-leaves';
 import { computeSkyProfile } from '../three/lighting';
+import { clearTvPlayerOff, togglePlayerTv, tvLit } from '../three/tv-screens';
 import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
@@ -105,10 +106,20 @@ export function useSceneLife({
   // they were when EXPLORE ends, and for a whole-house load (marked by `markLayoutLoaded`),
   // since template and copied houses reuse item ids. An item deleted or gone
   // with the house is dropped from the set.
+  // The player's override on a TV a walker watches (three/tv-screens) goes with them.
   useEffect(() => {
-    if (!walkthroughActive) viewStore.getState().actions.resetSwitches();
-  }, [walkthroughActive, viewStore]);
+    if (walkthroughActive) return;
+    viewStore.getState().actions.resetSwitches();
+    const scene = sceneRef.current;
+    if (scene && clearTvPlayerOff(scene)) invalidate();
+  }, [walkthroughActive, viewStore, sceneRef, invalidate]);
   useEffect(() => {
+    const scene = sceneRef.current;
+    if (scene) {
+      const loaded = isLoadedLayout(layout);
+      const kept = (id: string) => layout.floors.some((floor) => floor.items.some((item) => item.id === id));
+      if (clearTvPlayerOff(scene, loaded ? undefined : kept)) invalidate();
+    }
     const { lampsOff, tvsOn, actions } = viewStore.getState();
     if (lampsOff.size === 0 && tvsOn.size === 0) return;
     if (isLoadedLayout(layout)) {
@@ -116,7 +127,7 @@ export function useSceneLife({
       return;
     }
     actions.resetSwitches(new Set(layout.floors.flatMap((floor) => floor.items.map((item) => item.id))));
-  }, [layout, viewStore]);
+  }, [layout, viewStore, sceneRef, invalidate]);
 
   // Lamps and TVs switched with `E` (#910): the store's session sets, read live.
   const switches = useMemo<WalkSwitches>(
@@ -124,10 +135,20 @@ export function useSceneLife({
       lit: () => computeSkyProfile(viewStore.getState().view.timeOfDay).lamps > 0,
       isOff: (id) => viewStore.getState().lampsOff.has(id),
       toggle: (id) => viewStore.getState().actions.switchLamp(id),
-      tvOn: (id) => viewStore.getState().tvsOn.has(id),
-      toggleTv: (id) => viewStore.getState().actions.switchTv(id),
+      // A TV is on for the player, or watched by a walker the player didn't switch it off on (#910).
+      tvOn: (id) => {
+        const scene = sceneRef.current;
+        const { tvsOn } = viewStore.getState();
+        return scene ? tvLit(scene, id, tvsOn) : tvsOn.has(id);
+      },
+      toggleTv: (id) => {
+        const scene = sceneRef.current;
+        const { tvsOn, actions } = viewStore.getState();
+        if (!scene) actions.switchTv(id);
+        else if (togglePlayerTv(scene, id, tvsOn, actions.switchTv)) invalidate();
+      },
     }),
-    [viewStore]
+    [viewStore, sceneRef, invalidate]
   );
 
   const walk = useWalkthrough({
