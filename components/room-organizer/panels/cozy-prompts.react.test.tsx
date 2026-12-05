@@ -6,12 +6,13 @@ import { RoomEditorProvider, type RoomEditorContextValue } from '../contexts/roo
 import { SelectionProvider, type SelectionContextValue } from '../contexts/selection-context';
 import { createEditorViewStore } from '../hooks/editor-view-store';
 import { makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
-import { COZY_FINISHED_KEY, resetCozyFinishedCache, takeCozyPhotoMoment } from '../lib/cozy-finished';
+import { COZY_FINISHED_KEY, clearCozyPhotoMoment, isCozyPhotoMoment, resetCozyFinishedCache, setCozyPhotoMoment } from '../lib/cozy-finished';
 import { COZY_PROMPT_LIST, cozyLayout, cozyPromptById } from '../lib/cozy-prompts';
 import { isPhotoMode, leavePhotoMode } from '../lib/photo-mode';
 import { resetTourPhaseForTests, setTourPhase } from '../lib/tour-session';
 import { CozyPromptCard } from './cozy-prompt-card';
 import { CozyPromptsPanel } from './cozy-prompts-panel';
+import { PhotoBar } from './photo-bar';
 import type { RoomLayout } from '../lib/types';
 
 const calls: string[] = [];
@@ -55,7 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   leavePhotoMode();
-  takeCozyPhotoMoment();
+  clearCozyPhotoMoment();
   resetTourPhaseForTests();
 });
 
@@ -133,13 +134,15 @@ describe('cosy prompt checklist (#1124)', () => {
     expect((screen.getByRole('button', { name: 'I’m done: take a photo' }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('finishing remembers the prompt and opens photo mode on the album', () => {
-    renderWith(cozyLayout(cozyPromptById('tiny-bathroom')!), <CozyPromptCard />);
+  it('finishing remembers the prompt and opens photo mode on the album, the room framed', () => {
+    const onFit = vi.fn();
+    renderWith(cozyLayout(cozyPromptById('tiny-bathroom')!), <CozyPromptCard onFit={onFit} />);
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'I’m done: take a photo' }));
     });
     expect(isPhotoMode()).toBe(true);
-    expect(takeCozyPhotoMoment()).toBe(true);
+    expect(onFit).toHaveBeenCalledTimes(1);
+    expect(isCozyPhotoMoment()).toBe(true);
     expect(localStorage.getItem(COZY_FINISHED_KEY)).toBe('["tiny-bathroom"]');
     expect(screen.getByText('Finished. Keep decorating if you like.')).toBeTruthy();
     // A load earned nothing, and finishing loads nothing.
@@ -171,5 +174,24 @@ describe('cosy prompt checklist (#1124)', () => {
       await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
     });
     expect(isPhotoMode()).toBe(true);
+  });
+});
+
+describe('the photo moment (#1124)', () => {
+  const bar = () => (
+    <PhotoBar onTake={() => Promise.resolve()} onKeep={() => Promise.resolve({ kind: 'cancelled' })} houseId="house-1" houseName="Tiny bathroom" onDone={vi.fn()} />
+  );
+
+  it('opens the shutter on the album: the hint asks, Save to album has focus', () => {
+    setCozyPhotoMoment();
+    render(bar());
+    expect(screen.getByText('Lovely. Save a shot to the album?')).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Save to album');
+  });
+
+  it('opens an ordinary shutter on Take photo', () => {
+    render(bar());
+    expect(screen.getByText('Frame the shot')).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Take photo');
   });
 });

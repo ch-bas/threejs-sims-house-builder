@@ -3,7 +3,7 @@
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
-import { takeCozyPhotoMoment } from '../lib/cozy-finished';
+import { clearCozyPhotoMoment, isCozyPhotoMoment } from '../lib/cozy-finished';
 import { t as translate } from '../lib/i18n';
 import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
@@ -133,7 +133,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
   // A cosy prompt just finished (#1124): the hint offers the album, and Save to album has focus.
-  const [cozyMoment, setCozyMoment] = useState(takeCozyPhotoMoment);
+  const [cozyMoment, setCozyMoment] = useState(isCozyPhotoMoment);
   const albumId = useId();
   const presetsId = useId();
   const album = usePhotoAlbum(onKeep ? houseId : undefined);
@@ -199,6 +199,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     setSaving(true);
     setMessage(null);
     setCozyMoment(false);
+    clearCozyPhotoMoment();
     void onTake().finally(() => setSaving(false));
   };
   const keep = () => {
@@ -206,6 +207,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     setSaving(true);
     setMessage(null);
     setCozyMoment(false);
+    clearCozyPhotoMoment();
     void onKeep()
       .then((result) => setMessage(albumSaveMessage(result) ? () => () => albumSaveMessage(result) : null))
       .finally(() => {

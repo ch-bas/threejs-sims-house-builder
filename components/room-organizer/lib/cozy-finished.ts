@@ -1,4 +1,5 @@
 import { COZY_PROMPT_LIST, isCozyPromptId } from './cozy-prompts';
+import { isPhotoMode, subscribePhotoMode } from './photo-mode';
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { isTourSession } from './tour-session';
 
@@ -69,15 +70,34 @@ export function resetCozyFinishedCache(): void {
 // --- The photo moment --------------------------------------------------------
 
 let photoMoment = false;
+let stopFollowing: (() => void) | null = null;
 
-/** A prompt was just finished: the shutter opening next offers the album first. */
+/**
+ * A prompt was just finished: the shutter offers the album first, for as
+ * long as this stay in photo mode lasts (a remount of the shutter keeps it).
+ * Set before photo mode starts; it ends with photo mode.
+ */
 export function setCozyPhotoMoment(): void {
   photoMoment = true;
+  stopFollowing?.();
+  let started = isPhotoMode();
+  stopFollowing = subscribePhotoMode((active) => {
+    if (active) {
+      started = true;
+      return;
+    }
+    if (started) clearCozyPhotoMoment();
+  });
 }
 
-/** Whether the shutter opens on a finished prompt; read once, then cleared. */
-export function takeCozyPhotoMoment(): boolean {
-  const moment = photoMoment;
+/** Whether the shutter opens on a finished prompt. */
+export function isCozyPhotoMoment(): boolean {
+  return photoMoment;
+}
+
+/** The moment is over: a photo was taken or kept, or photo mode ended. */
+export function clearCozyPhotoMoment(): void {
   photoMoment = false;
-  return moment;
+  stopFollowing?.();
+  stopFollowing = null;
 }

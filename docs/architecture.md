@@ -73,7 +73,7 @@ components/
     │   ├── cutout.ts                    The L-shaped footprint's rules: why a cut is refused, and bringing every storey inside it (#727)
     │   ├── cozy-prompts.ts              Cosy prompts (#1124): ten small decorating prompts as data, each with a ready shell (room, doors and windows, partitions; no budget, no roof) built by `cozyLayout`, `layout.cozy` repair, names saved in English and shown translated
     │   ├── cozy-wishes.ts               A cosy prompt's soft ticks (#1124): career wishes (`checkWish`) for no one in particular, or item types inside the walls or in the garden; never a condition to finish
-    │   ├── cozy-finished.ts             The cosy prompts finished (#1124): one validated key, never read or written in a tour, carried by backups; the photo moment flag the shutter reads once
+    │   ├── cozy-finished.ts             The cosy prompts finished (#1124): one validated key, never read or written in a tour, carried by backups; the photo moment the shutter offers the album for, one stay in photo mode long
     │   ├── footprint.ts                 Shared footprint primitives: rotatedHalfExtents, LOW_PROFILE_MAX_HEIGHT, clampToFootprint; the building's outline: the optional corner cut-out, footprintOutline, isInsideBuilding, clampToBuilding, shellWalls (a leaf, so walk-collision can import it)
     │   ├── html-escape.ts               escapeHtml for the blueprint and print popups and the SVG export
     │   ├── facade.ts                    The outer walls' outside finish: the facade's own pattern and colours, the inside finish for the rest; setting and clearing it (#918)
@@ -493,7 +493,7 @@ components/
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
         ├── cozy-prompts-panel.tsx       Cosy prompts in the drawer under the templates and challenges, both modes, with what sets them apart and which are finished (#1124)
         ├── cozy-prompt-chip.tsx         Mounts the cosy checklist while the house has a prompt, never on a walk; loads the card on first use (#1124)
-        ├── cozy-prompt-card.tsx         The cosy checklist: soft ticks and I'm done, which records the prompt and opens photo mode on the album (#1124)
+        ├── cozy-prompt-card.tsx         The cosy checklist: soft ticks and I'm done, which records the prompt, frames the room (onFit) and opens photo mode on the album (#1124)
         ├── commission-card.tsx          The commission card: household, funds left, wishes ticking off live with what each lacks, Hand over (onHandOver); none in a tour or on a walk (#1022)
         ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
         ├── move-in-reveal.tsx           The move-in reveal's card: clock and the day's lines with Skip, then the one rating screen, the move-in card (move-in-card.tsx) with its stars landing one by one; Continue ends the reveal (#1030)

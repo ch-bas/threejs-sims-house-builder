@@ -8,10 +8,12 @@ import {
   parseCozyFinished,
   resetCozyFinishedCache,
   serializeCozyFinished,
+  clearCozyPhotoMoment,
+  isCozyPhotoMoment,
   setCozyPhotoMoment,
   subscribeCozyFinished,
-  takeCozyPhotoMoment,
 } from './cozy-finished';
+import { enterPhotoMode, leavePhotoMode } from './photo-mode';
 import { resetTourPhaseForTests, setTourPhase } from './tour-session';
 
 beforeEach(() => {
@@ -68,10 +70,24 @@ describe('finished cosy prompts (#1124)', () => {
     expect(BACKUP_SETTINGS_KEYS).toContain(COZY_FINISHED_KEY);
   });
 
-  it('hands the photo moment to the next shutter once', () => {
-    expect(takeCozyPhotoMoment()).toBe(false);
+  it('keeps the photo moment for one stay in photo mode', () => {
+    expect(isCozyPhotoMoment()).toBe(false);
     setCozyPhotoMoment();
-    expect(takeCozyPhotoMoment()).toBe(true);
-    expect(takeCozyPhotoMoment()).toBe(false);
+    expect(isCozyPhotoMoment()).toBe(true);
+    enterPhotoMode();
+    expect(isCozyPhotoMoment()).toBe(true);
+    leavePhotoMode();
+    expect(isCozyPhotoMoment()).toBe(false);
+    enterPhotoMode();
+    expect(isCozyPhotoMoment()).toBe(false);
+    leavePhotoMode();
+  });
+
+  it('ends the moment once a photo is taken', () => {
+    setCozyPhotoMoment();
+    enterPhotoMode();
+    clearCozyPhotoMoment();
+    expect(isCozyPhotoMoment()).toBe(false);
+    leavePhotoMode();
   });
 });

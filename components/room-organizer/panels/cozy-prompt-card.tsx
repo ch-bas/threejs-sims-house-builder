@@ -9,7 +9,6 @@ import { cozyName } from '../lib/cozy-prompts';
 import { cozyProgress } from '../lib/cozy-wishes';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { enterPhotoMode } from '../lib/photo-mode';
-import { Icon } from '../plotcraft/icon';
 import { useCoveredByTopChip } from './challenge-chip';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -22,7 +21,7 @@ const NONE: ReadonlySet<string> = new Set();
  * title on phones, like the challenge checklist, and hidden under a tool's
  * top chip.
  */
-export function CozyPromptCard(): JSX.Element | null {
+export function CozyPromptCard({ onFit }: { onFit?: () => void }): JSX.Element | null {
   const t = useT();
   const language = useLanguage();
   const unit = useLengthUnit();
@@ -49,11 +48,16 @@ export function CozyPromptCard(): JSX.Element | null {
     // The shutter opens on the album, the moment's own question.
     setCozyPhotoMoment();
     // Photo mode is 3D only: from the plan, the scene comes back first.
+    // The room is framed, then the HUD goes.
+    const moment = () => {
+      onFit?.();
+      enterPhotoMode(opener);
+    };
     if (view2D) {
       toggle('view2D');
-      requestAnimationFrame(() => enterPhotoMode(opener));
+      requestAnimationFrame(moment);
     } else {
-      enterPhotoMode(opener);
+      moment();
     }
   };
   return (
@@ -81,7 +85,7 @@ export function CozyPromptCard(): JSX.Element | null {
       {expanded && (
         <div id={WISHES_ID}>
           <p style={KIND}>
-            <Icon name="sparkle" size={11} /> {t('cozy.chipKind')} · {t('cozy.chipNote')}
+            {t('cozy.chipKind')} · {t('cozy.chipNote')}
           </p>
           <ul style={LIST} aria-label={t('cozy.wishesOf', { name })}>
             {ticks.map((tick) => (
