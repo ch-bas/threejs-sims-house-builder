@@ -355,7 +355,7 @@ function BookedWhileOff(): JSX.Element | null {
   const booked = useLayoutStore((s) => bookedWhileOff(s.layout));
   if (booked === null || booked <= 0) return null;
   return (
-    <div className="pc-hud-header" data-booked-off="" style={{ fontSize: 9, opacity: 0.8, marginTop: 4 }}>
+    <div className="pc-booked-off" data-booked-off="">
       {t('panelsBEdit.bookedWhileOff', { amount: formatMoney(booked) })}
     </div>
   );
