@@ -6,6 +6,7 @@ import { findNeedSpots } from '../lib/npc-needs';
 import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt } from '../lib/npc-path';
 import { needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
+import { moodColour, moodSize } from '../lib/walker-card';
 import { type NeedBubbleAtlas, buildNeedBubble } from '../three/need-bubbles';
 import { createWalkerMoods } from '../three/walker-moods';
 import {
@@ -1052,14 +1053,20 @@ describe('mood diamonds (#617)', () => {
     expect(moods.mesh.count).toBe(0);
     expect(drawMoods(moods, storeys, 2, false)).toBe(true);
     expect(moods.mesh.count).toBe(2);
-    expect(colourOf(moods, 0)).toBe(0x43d15a);
-    expect(colourOf(moods, 1)).toBe(0xe53935);
+    expect(colourOf(moods, 0)).toBe(moodColour(1));
+    expect(colourOf(moods, 1)).toBe(moodColour(0));
     const scaleOf = (index: number) => {
       const matrix = new THREE.Matrix4();
       moods.mesh.getMatrixAt(index, matrix);
       return matrix.elements[0]!;
     };
-    expect(scaleOf(1)).toBeGreaterThan(scaleOf(0));
+    // The miserable one is smaller, the selected one larger: selected and miserable.
+    expect(scaleOf(0)).toBeCloseTo(1);
+    expect(scaleOf(1)).toBeCloseTo(moodSize(0) * 1.35);
+    drawMoods(moods, storeys, 1, false);
+    expect(scaleOf(0)).toBeCloseTo(1.35);
+    expect(scaleOf(1)).toBeCloseTo(moodSize(0));
+    drawMoods(moods, storeys, 2, false);
     // Unchanged: nothing to repaint.
     expect(drawMoods(moods, storeys, 2, false)).toBe(false);
     // A photo or a walk hides them; closing the card too.
@@ -1087,18 +1094,35 @@ describe('mood diamonds (#617)', () => {
     expect(moods.mesh.count).toBe(1);
   });
 
-  it('sits lower over a sitter than over a walker standing', () => {
+  const heightOf = (moods: ReturnType<typeof createWalkerMoods>, index: number) => {
+    const matrix = new THREE.Matrix4();
+    moods.mesh.getMatrixAt(index, matrix);
+    return matrix.elements[13]!;
+  };
+
+  it('sits lower over a sitter than over a walker standing, but only once down in the seat', () => {
     const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
     const standing = walker({ id: 1, pause: 5 });
     const sitting = walker({ id: 2, pause: 5, mode: 'seated' });
-    drawMoods(moods, storeyOf([standing, sitting]), 1, false);
-    const heightOf = (index: number) => {
-      const matrix = new THREE.Matrix4();
-      moods.mesh.getMatrixAt(index, matrix);
-      return matrix.elements[13]!;
-    };
-    expect(heightOf(1)).toBeLessThan(heightOf(0));
-    expect(heightOf(0)).toBeGreaterThan(1.9);
+    const sittingDown = walker({ id: 3, pause: 5, mode: 'sitDown' });
+    const turning = walker({ id: 4, pause: 5, mode: 'turn' });
+    const leaving = walker({ id: 5, pause: 5, mode: 'leaveSeat' });
+    drawMoods(moods, storeyOf([standing, sitting, sittingDown, turning, leaving]), 1, false);
+    expect(heightOf(moods, 1)).toBeLessThan(heightOf(moods, 0));
+    expect(heightOf(moods, 2)).toBe(heightOf(moods, 1));
+    expect(heightOf(moods, 3)).toBe(heightOf(moods, 0));
+    expect(heightOf(moods, 4)).toBe(heightOf(moods, 0));
+    expect(heightOf(moods, 0)).toBeGreaterThan(1.9);
+  });
+
+  it('keeps under a low ceiling indoors', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const npc = walker({ id: 1, pause: 5 });
+    drawMoods(moods, new Map([['f', { shown: true, outdoorsOnly: false, npcs: [npc], moodCeilingY: 1.9 }]]), 1, false);
+    expect(heightOf(moods, 0)).toBeCloseTo(1.9);
+    drawMoods(moods, new Map([['f', { shown: true, outdoorsOnly: false, npcs: [npc], moodCeilingY: 5 }]]), 1, false);
+    expect(heightOf(moods, 0)).toBeGreaterThan(1.9);
+    expect(heightOf(moods, 0)).toBeLessThan(5);
   });
 });
 

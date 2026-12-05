@@ -36,9 +36,9 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
-import { floorElevation } from '../lib/storeys';
+import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
-import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, strandedNeeds, walkerMood } from '../lib/walker-card';
+import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, moodSize, strandedNeeds, walkerMood } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
@@ -308,6 +308,8 @@ interface StoreyWalkers {
   /** The seats and spots indoors, for while the garden is closed (#913); the same as `seats`/`spots` without a lot. */
   indoor: { seats: NpcSeats; spots: readonly NeedSpot[] };
   floorY: number;
+  /** #617: the highest a mood diamond's centre goes indoors: under the storey's ceiling. */
+  moodCeilingY: number;
   /** The storey's index now: a floor added below moves it up. */
   index: number;
   shown: boolean;
@@ -581,6 +583,19 @@ const MOOD_HEIGHT = 2.12;
 const SEATED_MOOD_HEIGHT = 1.68;
 /** The diamond over the walker whose card is open stands out. */
 const SELECTED_MOOD_SIZE = 1.35;
+/** A diamond's centre keeps this far under the ceiling (m): its half height at the selected size, and a gap. */
+const MOOD_CEILING_GAP = 0.3;
+
+/** What `drawMoods` reads of a storey's walkers. */
+export interface MoodStorey {
+  shown: boolean;
+  outdoorsOnly: boolean;
+  npcs: readonly NpcState[];
+  /** Indoors, a diamond's centre stays under this (the storey's ceiling less a gap); Infinity for none. */
+  moodCeilingY?: number;
+  /** The storey's nav: a walker out on its lot has the sky over it, not the ceiling. */
+  nav?: NpcNav | null;
+}
 
 /**
  * #617: no diamonds in a photo (with the bubbles), nor on a walk, where the
@@ -592,11 +607,12 @@ function moodsHidden(stage: NpcStage | null, handOff: NpcHandOff | undefined): b
 
 /**
  * The mood diamonds (#617): while a walker's card is open (`selected`), one
- * over every walker shown, in its mood's colour (`walkerMood`), the
- * selected one larger. None over a walker whose thought bubble shows: the
+ * over every walker shown, in its mood's colour (`walkerMood`), darker
+ * and smaller the lower the mood, the selected one larger, kept under the
+ * ceiling indoors. None over a walker whose thought bubble shows: the
  * bubble says it already. True when what is drawn changed.
  */
-export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, { shown: boolean; outdoorsOnly: boolean; npcs: readonly NpcState[] }>, selected: number | null, hidden: boolean): boolean {
+export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, MoodStorey>, selected: number | null, hidden: boolean): boolean {
   moods.begin();
   if (selected !== null && !hidden) {
     for (const storey of storeys.values()) {
@@ -604,8 +620,13 @@ export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, { sho
       for (const npc of storey.npcs) {
         if (!npc.group.visible || npc.bubble?.sprite.visible) continue;
         const { x, y, z } = npc.group.position;
-        const above = inSeat(npc) ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale;
-        moods.put(x, y + above, z, moodColour(walkerMood(npc.needs)), npc.id === selected ? SELECTED_MOOD_SIZE : 1);
+        // Lower over a sitter: only once down in the seat (on the way in and out it stands).
+        const seated = npc.mode === 'seated' || npc.mode === 'sitDown';
+        let top = y + (seated ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale);
+        const ceiling = storey.moodCeilingY ?? Number.POSITIVE_INFINITY;
+        if (top > ceiling && !(storey.nav?.outdoor && onTheLot(storey.nav, x, z))) top = ceiling;
+        const mood = walkerMood(npc.needs);
+        moods.put(x, top, z, moodColour(mood), moodSize(mood) * (npc.id === selected ? SELECTED_MOOD_SIZE : 1));
       }
     }
   }
@@ -746,7 +767,7 @@ function syncNpcStoreys(
       if (!shown) return;
       storey = {
         npcs: [], nav: null, signature: null, seats: EMPTY_SEATS, spots: NO_SPOTS, seatItems: null,
-        indoor: { seats: EMPTY_SEATS, spots: NO_SPOTS }, floorY: 0, index, shown: false, outdoorsOnly: false, outside: [],
+        indoor: { seats: EMPTY_SEATS, spots: NO_SPOTS }, floorY: 0, moodCeilingY: Number.POSITIVE_INFINITY, index, shown: false, outdoorsOnly: false, outside: [],
       };
       storeys.set(floor.id, storey);
     }
@@ -759,6 +780,7 @@ function syncNpcStoreys(
       changed = true;
     }
     storey.floorY = floorY;
+    storey.moodCeilingY = floorY + storeyHeight(floor) - MOOD_CEILING_GAP;
     if (storey.index !== index) {
       storey.index = index;
       for (const npc of storey.npcs) npc.body.floorIndex = index;

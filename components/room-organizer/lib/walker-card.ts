@@ -94,14 +94,33 @@ export function walkerMood(needs: Readonly<NpcNeeds>): number {
 const MOOD_LOW = [0xe5, 0x39, 0x35] as const;
 const MOOD_MID = [0xff, 0xb3, 0x00] as const;
 const MOOD_HIGH = [0x43, 0xd1, 0x5a] as const;
+/**
+ * A low mood is also darker (#617), so the diamonds read without colour
+ * vision too: each colour is scaled by this at mood 0, rising to full at 1.
+ */
+const MOOD_DARKEST = 0.5;
 
-/** The colour (sRGB hex) of the diamond over a walker in `mood`: red, through amber at a half, to green. */
+/**
+ * The colour (sRGB hex) of the diamond over a walker in `mood`: red, through
+ * amber at a half, to green, and darker the lower the mood, so its
+ * lightness alone orders the moods. Allocation-free.
+ */
 export function moodColour(mood: number): number {
   const m = Math.min(1, Math.max(0, Number.isFinite(mood) ? mood : 1));
-  const [from, to, t] = m < 0.5 ? [MOOD_LOW, MOOD_MID, m / 0.5] : [MOOD_MID, MOOD_HIGH, (m - 0.5) / 0.5];
+  const low = m < 0.5;
+  const from = low ? MOOD_LOW : MOOD_MID;
+  const to = low ? MOOD_MID : MOOD_HIGH;
+  const t = low ? m / 0.5 : (m - 0.5) / 0.5;
+  const shade = MOOD_DARKEST + (1 - MOOD_DARKEST) * m;
   let hex = 0;
-  for (let channel = 0; channel < 3; channel++) hex = (hex << 8) | Math.round(from[channel]! + (to[channel]! - from[channel]!) * t);
+  for (let channel = 0; channel < 3; channel++) hex = (hex << 8) | Math.round((from[channel]! + (to[channel]! - from[channel]!) * t) * shade);
   return hex;
+}
+
+/** The diamond's size for `mood`, besides its colour (#617): smaller the lower the mood, full size when content. */
+export function moodSize(mood: number): number {
+  const m = Math.min(1, Math.max(0, Number.isFinite(mood) ? mood : 1));
+  return 0.7 + 0.3 * m;
 }
 
 /** What the open card shows: a copy, so the walk can go on changing its own. */

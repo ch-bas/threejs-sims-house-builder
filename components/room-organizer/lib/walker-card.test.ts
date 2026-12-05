@@ -11,6 +11,7 @@ import {
   bubbleNeed,
   createWalkerCards,
   moodColour,
+  moodSize,
   needBit,
   strandedNeeds,
   walkerMood,
@@ -214,9 +215,11 @@ describe('walker mood (#617)', () => {
   });
 
   it('is red when miserable, amber at a half, green when content', () => {
-    expect(moodColour(0)).toBe(0xe53935);
-    expect(moodColour(0.5)).toBe(0xffb300);
     expect(moodColour(1)).toBe(0x43d15a);
+    const channels = (hex: number) => [(hex >> 16) & 0xff, (hex >> 8) & 0xff, hex & 0xff];
+    // Red, darkened to half; amber at three quarters.
+    expect(channels(moodColour(0))).toEqual([0x73, 0x1d, 0x1b]);
+    expect(channels(moodColour(0.5))).toEqual([0xbf, 0x86, 0x00]);
     expect(moodColour(-3)).toBe(moodColour(0));
     expect(moodColour(Number.NaN)).toBe(moodColour(1));
     // Greener as the mood rises.
@@ -224,5 +227,28 @@ describe('walker mood (#617)', () => {
     const red = (hex: number) => (hex >> 16) & 0xff;
     expect(red(moodColour(0.8))).toBeLessThan(red(moodColour(0.6)));
     expect(green(moodColour(0.3))).toBeGreaterThan(green(moodColour(0.1)));
+  });
+
+  it('reads without colour: lightness and size both rise with the mood', () => {
+    // Relative luminance of an sRGB hex.
+    const luminance = (hex: number) => {
+      const lin = (v: number) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin((hex >> 16) & 0xff) + 0.7152 * lin((hex >> 8) & 0xff) + 0.0722 * lin(hex & 0xff);
+    };
+    let last = -1;
+    let lastSize = 0;
+    for (let mood = 0; mood <= 1.0001; mood += MOOD_STEP) {
+      const now = luminance(moodColour(mood));
+      expect(now).toBeGreaterThan(last);
+      last = now;
+      expect(moodSize(mood)).toBeGreaterThan(lastSize);
+      lastSize = moodSize(mood);
+    }
+    expect(moodSize(1)).toBe(1);
+    expect(moodSize(0)).toBeCloseTo(0.7);
+    expect(moodSize(Number.NaN)).toBe(1);
   });
 });
