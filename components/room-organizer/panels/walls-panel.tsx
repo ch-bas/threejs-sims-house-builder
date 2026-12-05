@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useRoomEditor } from '../contexts';
 import { type MessageId, useT } from '../hooks/use-t';
+import { InlineIcon } from '../plotcraft/icon';
 import type { FloorPattern, WallId, WallPattern } from '../lib/types';
 
 const WALL_LABELS: Record<WallId, MessageId> = {
@@ -48,7 +49,7 @@ export function WallsPanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('tail.wallsTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="palette" />{t('tail.wallsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div>

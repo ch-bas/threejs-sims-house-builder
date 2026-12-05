@@ -4,7 +4,7 @@ import type { tail as en } from '../en/tail';
 const counted = (p: MessageParams, one: string, other: string): string => fill(plural(Number(p.count), { one, other }, 'de'), p);
 
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 Wände & Boden',
+  wallsTitle: 'Wände & Boden',
   floorPatternLabel: 'Bodenmuster',
   floorPatternAria: 'Bodenmuster',
   wallPatternLabel: 'Wandmuster',
@@ -42,9 +42,9 @@ export const tail: Translation<typeof en> = {
   zoneName: 'Name der Zone',
   save: 'Speichern',
 
-  zonesTitle: '🏷️ Zonen',
-  drawingZones: '✏️ Zonen zeichnen — Klick beendet',
-  drawZone: '✏️ Zone zeichnen',
+  zonesTitle: 'Zonen',
+  drawingZones: 'Zonen zeichnen — Klick beendet',
+  drawZone: 'Zone zeichnen',
   drawingHint: 'Ziehe ein Rechteck im 2D-Grundriss und benenne es dann.',
   nameRoomsHint: 'Benenne die Räume dieser Etage, um zu sehen, was jeder kostet und misst.',
   tooManyWalls: 'Auf einer Etage mit mehr als {count} Wänden werden keine Räume erkannt.',

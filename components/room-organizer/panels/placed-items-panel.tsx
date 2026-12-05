@@ -8,6 +8,7 @@ import { useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { useLanguage, useT } from '../hooks/use-t';
 import { itemLabel } from '../lib/i18n/names';
+import { Icon, iconForItem, InlineIcon } from '../plotcraft/icon';
 
 export interface PlacedItemsPanelProps {
   onRotate(id: string): void;
@@ -115,11 +116,11 @@ export function PlacedItemsPanel({
                   aria-current={selectedItemId === item.id ? 'true' : undefined}
                   className="text-sm flex items-center gap-2 text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <span aria-hidden="true">{item.icon}</span>
+                  <InlineIcon name={iconForItem(item.type, item.category, item.openingStyle)} gap={false} />
                   <span>{itemLabel(item)}</span>
-                  {item.locked && <span role="img" aria-label={t('panelsBEdit.locked')}>🔒</span>}
-                  {item.mirrored && <span role="img" aria-label={t('panelsBEdit.mirrored')}>↔️</span>}
-                  {isColliding && <span role="img" aria-label={t('panelsBEdit.collision')} title={t('panelsBEdit.collidesOrOut')}>⚠️</span>}
+                  {item.locked && <span role="img" aria-label={t('panelsBEdit.locked')}><InlineIcon name="lock" gap={false} /></span>}
+                  {item.mirrored && <span role="img" aria-label={t('panelsBEdit.mirrored')}><InlineIcon name="mirror" gap={false} /></span>}
+                  {isColliding && <span role="img" aria-label={t('panelsBEdit.collision')} title={t('panelsBEdit.collidesOrOut')}><InlineIcon name="warn" gap={false} /></span>}
                 </button>
                 <div className="flex gap-1">
                   <Button
@@ -133,7 +134,7 @@ export function PlacedItemsPanel({
                     }}
                     aria-label={t('panelsBEdit.rotateItem', { item: itemLabel(item) })}
                   >
-                    ↻
+                    <Icon name="rotate" size={14} />
                   </Button>
                   <Button
                     size="sm"
@@ -144,7 +145,7 @@ export function PlacedItemsPanel({
                     }}
                     aria-label={t('panelsBEdit.removeItem', { item: itemLabel(item) })}
                   >
-                    ✕
+                    <Icon name="close" size={12} />
                   </Button>
                 </div>
               </div>

@@ -221,7 +221,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
           lineHeight: 1,
         }}
       >
-        <span aria-hidden>🌐</span>
+        <Icon name="globe" size={16} />
       </button>
       {menuOpen && !folded && <HouseMenu anchorRef={menuButtonRef} onClose={closeMenu} />}
       <button

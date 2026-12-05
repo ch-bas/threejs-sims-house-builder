@@ -123,7 +123,41 @@ export type PlotcraftIconName =
   | 'link'
   // Catalogue II (#1032)
   | 'bunk-bed'
-  | 'coat-stand';
+  | 'coat-stand'
+  // Drawer panels (#438): the glyphs that were emoji
+  | 'check'
+  | 'camera'
+  | 'download'
+  | 'upload'
+  | 'folder'
+  | 'printer'
+  | 'chart'
+  | 'dice'
+  | 'gear'
+  | 'trophy'
+  | 'pin'
+  | 'clock'
+  | 'pause'
+  | 'play'
+  | 'mountain'
+  | 'clipboard'
+  | 'phone'
+  | 'keyboard'
+  | 'arrows-h'
+  | 'arrows-v'
+  | 'arrow-ne'
+  | 'search'
+  | 'globe'
+  | 'move'
+  | 'list'
+  | 'sun'
+  | 'moon'
+  | 'sunrise'
+  | 'sunset'
+  | 'cloud-sun'
+  | 'rain'
+  | 'snow'
+  | 'palette';
 
 const PATHS: Record<PlotcraftIconName, ReactNode> = {
   wall: (
@@ -827,6 +861,201 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <circle cx="12" cy="3.5" r="1" />
     </>
   ),
+  // ---- drawer panels (#438) ----
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  camera: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="1.5" />
+      <path d="M8 7l1.5 -3h5L16 7" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7 10l5 5l5 -5" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V5" />
+      <path d="M7 10l5 -5l5 5" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  folder: (
+    <path d="M3 7a1 1 0 0 1 1 -1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1z" />
+  ),
+  printer: (
+    <>
+      <path d="M7 9V4h10v5" />
+      <path d="M7 17H4.5a1.5 1.5 0 0 1 -1.5 -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5H17" />
+      <path d="M7 14h10v7H7z" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-6M12 20V6M17 20v-10" />
+    </>
+  ),
+  dice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="8.5" cy="8.5" r=".9" fill="currentColor" />
+      <circle cx="15.5" cy="8.5" r=".9" fill="currentColor" />
+      <circle cx="12" cy="12" r=".9" fill="currentColor" />
+      <circle cx="8.5" cy="15.5" r=".9" fill="currentColor" />
+      <circle cx="15.5" cy="15.5" r=".9" fill="currentColor" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="12" cy="12" r="6" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2 -2.2M16.2 7.8l2.2 -2.2" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1 -8 0z" />
+      <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1 -3 4" />
+      <path d="M12 13v4M9.5 17h5M8 20h8" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M9 3h6l-1 6l3 3v2H7v-2l3 -3z" />
+      <path d="M12 14v7" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </>
+  ),
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M7 5l11 7l-11 7z" />,
+  mountain: (
+    <>
+      <path d="M3 19l6 -10l4 6l2 -3l6 7z" />
+      <path d="M7.3 12l1.7 1l1.6 -1" />
+    </>
+  ),
+  clipboard: (
+    <>
+      <rect x="5" y="5" width="14" height="16" rx="1.5" />
+      <path d="M9 3h6v3H9z" />
+      <path d="M9 11h6M9 15h4" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 18h2" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="1.5" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+    </>
+  ),
+  'arrows-h': (
+    <>
+      <path d="M4 12h16" />
+      <path d="M7 9l-3 3l3 3M17 9l3 3l-3 3" />
+    </>
+  ),
+  'arrows-v': (
+    <>
+      <path d="M12 4v16" />
+      <path d="M9 7l3 -3l3 3M9 17l3 3l3 -3" />
+    </>
+  ),
+  'arrow-ne': (
+    <>
+      <path d="M7 17L17 7" />
+      <path d="M9 7h8v8" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.3 -4.3" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17" />
+      <path d="M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1 -3.5 8.5c-2.3 -2.4 -3.5 -5.2 -3.5 -8.5s1.2 -6.1 3.5 -8.5z" />
+    </>
+  ),
+  move: (
+    <>
+      <path d="M12 3v18M3 12h18" />
+      <path d="M9 6l3 -3l3 3M9 18l3 3l3 -3M6 9l-3 3l3 3M18 9l3 3l-3 3" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="5" cy="6" r=".8" fill="currentColor" />
+      <circle cx="5" cy="12" r=".8" fill="currentColor" />
+      <circle cx="5" cy="18" r=".8" fill="currentColor" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4 -1.4M17.3 6.7l1.4 -1.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  sunrise: (
+    <>
+      <path d="M3 18h18M7 18a5 5 0 0 1 10 0" />
+      <path d="M12 3v6M9.5 5.5L12 3l2.5 2.5" />
+      <path d="M4.5 13l1.5 1M19.5 13l-1.5 1" />
+    </>
+  ),
+  sunset: (
+    <>
+      <path d="M3 18h18M7 18a5 5 0 0 1 10 0" />
+      <path d="M12 3v6M9.5 6.5L12 9l2.5 -2.5" />
+      <path d="M4.5 13l1.5 1M19.5 13l-1.5 1" />
+    </>
+  ),
+  'cloud-sun': (
+    <>
+      <circle cx="8" cy="8" r="2.5" />
+      <path d="M8 3v1M3 8h1M4.5 4.5l.7 .7M11.5 4.5l-.7 .7" />
+      <path d="M8 20h9a3.5 3.5 0 0 0 0 -7a5 5 0 0 0 -9.4 1.4A2.8 2.8 0 0 0 8 20z" />
+    </>
+  ),
+  rain: (
+    <>
+      <path d="M7 14h10a3.5 3.5 0 0 0 0 -7a5 5 0 0 0 -9.4 1.4A2.8 2.8 0 0 0 7 14z" />
+      <path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" />
+    </>
+  ),
+  snow: (
+    <>
+      <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6 -9" />
+      <path d="M10 4.5l2 1.5l2 -1.5M10 19.5l2 -1.5l2 1.5" />
+    </>
+  ),
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8 -.8 1.8 -1.7c0 -1.2 -1 -1.6 -1 -2.6c0 -.9 .7 -1.7 1.7 -1.7H17a4 4 0 0 0 4 -4c0 -4.4 -4 -8 -9 -8z" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10" cy="7" r="1" />
+      <circle cx="14.5" cy="7" r="1" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
@@ -851,6 +1080,31 @@ export function Icon({ name, size = 24, ...props }: IconProps): JSX.Element {
     >
       {PATHS[name]}
     </svg>
+  );
+}
+
+/**
+ * An icon set in a line of text, where the drawer panels had an emoji (#438):
+ * one em tall, on the text's baseline, in the text's colour (so it keeps the
+ * text's contrast in every state), with a gap before the label. Decorative:
+ * the label next to it carries the name.
+ */
+export function InlineIcon({ name, size, style, gap = true, ...props }: Omit<IconProps, 'size'> & { size?: number | undefined; gap?: boolean }): JSX.Element {
+  return (
+    <Icon
+      name={name}
+      size={size ?? 16}
+      style={{
+        display: 'inline-block',
+        flexShrink: 0,
+        verticalAlign: '-0.2em',
+        width: size === undefined ? '1.15em' : size,
+        height: size === undefined ? '1.15em' : size,
+        ...(gap ? { marginInlineEnd: '0.35em' } : {}),
+        ...style,
+      }}
+      {...props}
+    />
   );
 }
 
@@ -934,6 +1188,17 @@ const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {
   kitchen: 'fireplace', bathroom: 'bath', electronics: 'light',
   security: 'vision', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'window',
 };
+
+/** The drawer's category rail (#438): what each category's emoji showed. */
+const CATEGORY_RAIL_ICON: Record<string, PlotcraftIconName> = {
+  seating: 'chair', tables: 'table', bedroom: 'bed', storage: 'bookshelf', kitchen: 'stove', bathroom: 'bath',
+  electronics: 'tv', security: 'cctv', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'stairs',
+};
+
+/** A catalogue category's glyph in the drawer's category rail. */
+export function iconForCategory(category: string): PlotcraftIconName {
+  return (Object.hasOwn(CATEGORY_RAIL_ICON, category) ? CATEGORY_RAIL_ICON[category] : undefined) ?? 'box';
+}
 
 export function iconForItem(type: string, category?: string, openingStyle?: string): PlotcraftIconName {
   // A door or window type has its own glyph (#922).

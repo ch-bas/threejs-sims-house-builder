@@ -179,7 +179,9 @@ describe('LibraryPanel: kept versions (#935)', () => {
     render(<LibraryPanel currentLayout={live} onLoad={onLoad} />);
     fireEvent.click(screen.getByRole('button', { name: /^Keep Cottage/ }));
     const list = screen.getByRole('list', { name: 'Kept versions' });
-    expect(list.textContent).toMatch(/📌 Cottage/);
+    expect(list.textContent).toMatch(/^Cottage/);
+    // The pin is a line icon now (#438), hidden from the accessible name.
+    expect(list.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(listKeptVersions()).toHaveLength(1);
     expect(screen.queryByRole('button', { name: /^Keep Cottage/ })).toBeNull();
 

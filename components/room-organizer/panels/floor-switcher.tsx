@@ -269,7 +269,7 @@ export function FloorSwitcher(): JSX.Element {
                 className="h-7 w-7 p-0 text-slate-200 hover:text-white hover:bg-white/10"
                 title={t('aHeader.rename')}
               >
-                ✎
+                <Icon name="build" size={13} />
               </Button>
               <Button
                 size="sm"

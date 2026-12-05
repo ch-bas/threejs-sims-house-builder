@@ -3,7 +3,7 @@ import type { tail as en } from '../en/tail';
 
 // Japanese has one form for every count.
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 壁と床',
+  wallsTitle: '壁と床',
   floorPatternLabel: '床の模様',
   floorPatternAria: '床の模様',
   wallPatternLabel: '壁の模様',
@@ -40,9 +40,9 @@ export const tail: Translation<typeof en> = {
   zoneName: 'ゾーン名',
   save: '保存',
 
-  zonesTitle: '🏷️ ゾーン',
-  drawingZones: '✏️ ゾーンを描画中 — クリックで終了',
-  drawZone: '✏️ ゾーンを描く',
+  zonesTitle: 'ゾーン',
+  drawingZones: 'ゾーンを描画中 — クリックで終了',
+  drawZone: 'ゾーンを描く',
   drawingHint: '2D 間取り図で長方形をドラッグし、名前を付けます。',
   nameRoomsHint: 'この階の部屋に名前を付けると、それぞれの費用と面積が表示されます。',
   tooManyWalls: '壁が {count} 枚を超える階では部屋を検出しません。',

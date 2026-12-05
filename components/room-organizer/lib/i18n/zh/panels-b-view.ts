@@ -40,7 +40,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: '键盘快捷键',
   closeEsc: '关闭（Esc）',
   nudge: '微调 {step}（Shift：{bigStep}）',
-  shortcutsCard: '⌨️ 快捷键',
+  shortcutsCard: '快捷键',
   panelSections: '面板分区',
   tabBuild: '建造',
   tabBuildHint: '楼层、墙体、屋顶、尺寸',

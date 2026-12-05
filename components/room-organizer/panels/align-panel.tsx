@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
+import { InlineIcon } from '../plotcraft/icon';
 import type { AlignEdge, DistributeAxis } from '../lib/alignment';
 import type { MessageId } from '../lib/i18n';
 
@@ -27,7 +28,7 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('aTools.alignTitle', { count: selectionCount })}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="ruler" />{t('aTools.alignTitle', { count: selectionCount })}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-3 gap-1">
@@ -52,7 +53,7 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
             onClick={() => onDistribute('x')}
             title={t('aTools.distributeXHint')}
           >
-            {t('aTools.distributeX')}
+            <InlineIcon name="arrows-h" />{t('aTools.distributeX')}
           </Button>
           <Button
             size="sm"
@@ -62,7 +63,7 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
             onClick={() => onDistribute('z')}
             title={t('aTools.distributeZHint')}
           >
-            {t('aTools.distributeZ')}
+            <InlineIcon name="arrows-v" />{t('aTools.distributeZ')}
           </Button>
         </div>
         {!canDistribute && (

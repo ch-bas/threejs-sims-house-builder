@@ -40,7 +40,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'Klavye kısayolları',
   closeEsc: 'Kapat (Esc)',
   nudge: '{step} kaydır (Shift: {bigStep})',
-  shortcutsCard: '⌨️ Kısayollar',
+  shortcutsCard: 'Kısayollar',
   panelSections: 'Panel bölümleri',
   tabBuild: 'İnşa',
   tabBuildHint: 'Katlar, duvarlar, çatı, ölçüler',

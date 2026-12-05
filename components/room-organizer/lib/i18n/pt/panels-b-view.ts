@@ -42,7 +42,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'Atalhos de teclado',
   closeEsc: 'Fechar (Esc)',
   nudge: 'Deslocar {step} (Shift: {bigStep})',
-  shortcutsCard: '⌨️ Atalhos',
+  shortcutsCard: 'Atalhos',
   panelSections: 'Seções do painel',
   tabBuild: 'Construir',
   tabBuildHint: 'Andares, paredes, telhado, medidas',

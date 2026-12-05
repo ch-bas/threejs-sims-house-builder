@@ -9,6 +9,7 @@ import { useT } from '../hooks/use-t';
 import { formatArea, formatSize } from '../lib/format';
 import { GROUND_KINDS, GROUND_MISFIT_NOTES, MAX_GROUNDS, groundArea, groundMisfit } from '../lib/grounds';
 import { groundLabel } from '../lib/i18n/names';
+import { Icon, InlineIcon } from '../plotcraft/icon';
 import type { GroundKind } from '../lib/types';
 
 export interface GroundsPanelProps {
@@ -45,7 +46,7 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('aCatalogue.gardenSurfaces')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="plant" />{t('aCatalogue.gardenSurfaces')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('aCatalogue.layGround')}>
@@ -103,7 +104,7 @@ export function GroundsPanel({ onDrawStart }: GroundsPanelProps = {}): JSX.Eleme
                     aria-label={t('aCatalogue.removeGround', { label })}
                     onClick={() => actions.removeGround(ground.id)}
                   >
-                    ✕
+                    <Icon name="close" size={12} />
                   </Button>
                 </li>
               );

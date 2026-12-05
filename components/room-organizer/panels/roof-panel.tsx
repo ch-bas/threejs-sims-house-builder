@@ -28,6 +28,7 @@ import { notifyWithUndo } from '../lib/editor-notices';
 import { lengthUnitSymbol } from '../lib/format';
 import { DEFAULT_ROOF_PITCH, MAX_ROOF_PITCH, MIN_ROOF_PITCH, partyWallsHoldRidge, ridgeAlongX, roofAsBuilt, roofPitchDegrees } from '../lib/roof-shape';
 import { buildingHeight } from '../lib/storeys';
+import { InlineIcon } from '../plotcraft/icon';
 import { ROOF_LABELS } from '../three/roof';
 import { RoomDimensionInput } from './room-settings-panel';
 import type { DormerSpec, RoofRidge, RoofStyle, WallId } from '../lib/types';
@@ -46,7 +47,7 @@ export function RoofPanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBBuild.roofTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="roof" />{t('panelsBBuild.roofTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* The plan draws no roof or dormers: say so instead of letting the
