@@ -7,6 +7,7 @@ import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, c
 import { needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
 import { type NeedBubbleAtlas, buildNeedBubble } from '../three/need-bubbles';
+import { createWalkerMoods } from '../three/walker-moods';
 import {
   NPC_REPAINT,
   NPC_MOVED_REPAINT,
@@ -14,6 +15,7 @@ import {
   type NpcSeats,
   type NpcState,
   collectWatchedTvs,
+  drawMoods,
   planNeed,
   planRoute,
   planSeat,
@@ -1004,6 +1006,75 @@ describe('walkers with needs (#617)', () => {
     for (let frame = 0; frame < 60; frame++) stepNpcs([npc], FRAME, OPEN, 0);
     expect(npc.needs.fun).toBeLessThan(1);
     expect(npc.needs.hunger).toBeLessThan(1);
+  });
+});
+
+describe('mood diamonds (#617)', () => {
+  const storeyOf = (npcs: NpcState[], shown = true) => new Map([['f', { shown, outdoorsOnly: false, npcs }]]);
+  const colourOf = (moods: ReturnType<typeof createWalkerMoods>, index: number) => {
+    const colour = new THREE.Color();
+    moods.mesh.getColorAt(index, colour);
+    return colour.getHex();
+  };
+
+  it('shows one over every walker shown while a card is open, the selected one larger, and none once it closes', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const happy = walker({ id: 1, needs: { hunger: 1, energy: 1, fun: 1, hygiene: 1 }, pause: 5 });
+    const sad = walker({ id: 2, needs: { hunger: 0, energy: 0, fun: 0, hygiene: 0 }, pause: 5 });
+    const hidden = walker({ id: 3, pause: 5 });
+    hidden.group.visible = false;
+    const storeys = storeyOf([happy, sad, hidden]);
+    expect(drawMoods(moods, storeys, null, false)).toBe(false);
+    expect(moods.mesh.count).toBe(0);
+    expect(drawMoods(moods, storeys, 2, false)).toBe(true);
+    expect(moods.mesh.count).toBe(2);
+    expect(colourOf(moods, 0)).toBe(0x43d15a);
+    expect(colourOf(moods, 1)).toBe(0xe53935);
+    const scaleOf = (index: number) => {
+      const matrix = new THREE.Matrix4();
+      moods.mesh.getMatrixAt(index, matrix);
+      return matrix.elements[0]!;
+    };
+    expect(scaleOf(1)).toBeGreaterThan(scaleOf(0));
+    // Unchanged: nothing to repaint.
+    expect(drawMoods(moods, storeys, 2, false)).toBe(false);
+    // A photo or a walk hides them; closing the card too.
+    expect(drawMoods(moods, storeys, 2, true)).toBe(true);
+    expect(moods.mesh.count).toBe(0);
+    drawMoods(moods, storeys, 2, false);
+    expect(drawMoods(moods, storeys, null, false)).toBe(true);
+    expect(moods.mesh.count).toBe(0);
+  });
+
+  it('none over a parked storey, nor over a walker whose bubble shows', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const npc = walker({ id: 1, pause: 5 });
+    drawMoods(moods, storeyOf([npc], false), 1, false);
+    expect(moods.mesh.count).toBe(0);
+    const atlas: NeedBubbleAtlas = {
+      textures: { hunger: new THREE.Texture(), energy: new THREE.Texture(), fun: new THREE.Texture(), hygiene: new THREE.Texture() },
+      hidden: false,
+      dispose: () => {},
+    };
+    const bubble = buildNeedBubble(THREE as unknown as typeof import('../three/three-runtime'), atlas);
+    bubble.sprite.visible = true;
+    const thinking = walker({ id: 2, pause: 5, bubble });
+    drawMoods(moods, storeyOf([npc, thinking]), 1, false);
+    expect(moods.mesh.count).toBe(1);
+  });
+
+  it('sits lower over a sitter than over a walker standing', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const standing = walker({ id: 1, pause: 5 });
+    const sitting = walker({ id: 2, pause: 5, mode: 'seated' });
+    drawMoods(moods, storeyOf([standing, sitting]), 1, false);
+    const heightOf = (index: number) => {
+      const matrix = new THREE.Matrix4();
+      moods.mesh.getMatrixAt(index, matrix);
+      return matrix.elements[13]!;
+    };
+    expect(heightOf(1)).toBeLessThan(heightOf(0));
+    expect(heightOf(0)).toBeGreaterThan(1.9);
   });
 });
 

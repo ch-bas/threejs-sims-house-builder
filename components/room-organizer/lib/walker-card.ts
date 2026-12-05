@@ -3,8 +3,9 @@
  * walker whose most pressing need nothing it can reach meets, and the card
  * a tap on a walker opens. Pure: the bubble pick, the needs nothing meets
  * for a walker, and the small store the walk (hooks/use-npcs.ts) publishes
- * the card's snapshot to, twice a second. The card's words (names, lines)
- * live in lib/walker-card-text.ts, loaded with the card.
+ * the card's snapshot to, twice a second; and the mood (#617) the diamonds
+ * over the walkers show while the card is open. The card's words (names,
+ * lines) live in lib/walker-card-text.ts, loaded with the card.
  */
 
 import { NEED_KINDS, type NeedKind, type NeedSpot, type NpcNeeds, urgency } from './npc-needs';
@@ -67,6 +68,40 @@ export function bubbleNeed(needs: NpcNeeds, stranded: number, doing: Readonly<Wa
   }
   if (worst === null || worst === doing.seeking || (stranded & needBit(worst)) === 0) return null;
   return worst;
+}
+
+/** A mood is drawn in steps of this much, so a need running down repaints the diamonds now and then, not every frame. */
+export const MOOD_STEP = 0.05;
+
+/**
+ * How a walker feels (#617), 0 (miserable) to 1 (content): its lowest need
+ * counts twice as much as the average of all four, so one empty need sours
+ * the mood however well the rest are met. In `MOOD_STEP`s. Allocation-free.
+ */
+export function walkerMood(needs: Readonly<NpcNeeds>): number {
+  let lowest = 1;
+  let sum = 0;
+  for (const need of NEED_KINDS) {
+    const level = Math.min(1, Math.max(0, needs[need]));
+    lowest = Math.min(lowest, level);
+    sum += level;
+  }
+  const mood = (2 * lowest + sum / NEED_KINDS.length) / 3;
+  return Math.round(mood / MOOD_STEP) * MOOD_STEP;
+}
+
+/** The mood diamond's colours (sRGB): red when miserable, amber in between, green when content. */
+const MOOD_LOW = [0xe5, 0x39, 0x35] as const;
+const MOOD_MID = [0xff, 0xb3, 0x00] as const;
+const MOOD_HIGH = [0x43, 0xd1, 0x5a] as const;
+
+/** The colour (sRGB hex) of the diamond over a walker in `mood`: red, through amber at a half, to green. */
+export function moodColour(mood: number): number {
+  const m = Math.min(1, Math.max(0, Number.isFinite(mood) ? mood : 1));
+  const [from, to, t] = m < 0.5 ? [MOOD_LOW, MOOD_MID, m / 0.5] : [MOOD_MID, MOOD_HIGH, (m - 0.5) / 0.5];
+  let hex = 0;
+  for (let channel = 0; channel < 3; channel++) hex = (hex << 8) | Math.round(from[channel]! + (to[channel]! - from[channel]!) * t);
+  return hex;
 }
 
 /** What the open card shows: a copy, so the walk can go on changing its own. */

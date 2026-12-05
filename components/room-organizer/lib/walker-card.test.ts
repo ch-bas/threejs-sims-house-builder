@@ -7,10 +7,13 @@ import {
   BUBBLE_URGENCY,
   type WalkerCardSnapshot,
   type WalkerDoing,
+  MOOD_STEP,
   bubbleNeed,
   createWalkerCards,
+  moodColour,
   needBit,
   strandedNeeds,
+  walkerMood,
 } from './walker-card';
 import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerName } from './walker-card-text';
 
@@ -181,5 +184,45 @@ describe('where the card goes (#906)', () => {
     const everywhere = [{ left: 0, top: 0, right: 390, bottom: 400 }];
     const at = placeWalkerCard({ x: 200, y: 300 }, size, phone, everywhere);
     expect(at.top).toBe(408);
+  });
+});
+
+describe('walker mood (#617)', () => {
+  it('is content with every need met and miserable with none', () => {
+    expect(walkerMood(needs(1, 1, 1, 1))).toBe(1);
+    expect(walkerMood(needs(0, 0, 0, 0))).toBe(0);
+  });
+
+  it('one empty need sours a mood the rest would make good', () => {
+    const one = walkerMood(needs(0, 1, 1, 1));
+    expect(one).toBeLessThan(0.5);
+    expect(one).toBeGreaterThan(0);
+    // Lower than an even spread with the same total.
+    expect(one).toBeLessThan(walkerMood(needs(0.75, 0.75, 0.75, 0.75)));
+  });
+
+  it('moves in whole steps, so a need running down changes it only now and then', () => {
+    const steps = new Set<number>();
+    for (let level = 1; level >= 0.6; level -= 0.001) steps.add(walkerMood(needs(level, 1, 1, 1)));
+    expect(steps.size).toBeLessThanOrEqual(Math.ceil(0.4 / MOOD_STEP) + 1);
+    for (const mood of steps) expect(Math.abs(mood / MOOD_STEP - Math.round(mood / MOOD_STEP))).toBeLessThan(1e-9);
+  });
+
+  it('clamps needs outside 0..1', () => {
+    expect(walkerMood(needs(2, 2, 2, 2))).toBe(1);
+    expect(walkerMood(needs(-1, -1, -1, -1))).toBe(0);
+  });
+
+  it('is red when miserable, amber at a half, green when content', () => {
+    expect(moodColour(0)).toBe(0xe53935);
+    expect(moodColour(0.5)).toBe(0xffb300);
+    expect(moodColour(1)).toBe(0x43d15a);
+    expect(moodColour(-3)).toBe(moodColour(0));
+    expect(moodColour(Number.NaN)).toBe(moodColour(1));
+    // Greener as the mood rises.
+    const green = (hex: number) => (hex >> 8) & 0xff;
+    const red = (hex: number) => (hex >> 16) & 0xff;
+    expect(red(moodColour(0.8))).toBeLessThan(red(moodColour(0.6)));
+    expect(green(moodColour(0.3))).toBeGreaterThan(green(moodColour(0.1)));
   });
 });

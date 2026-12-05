@@ -38,7 +38,7 @@ import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedu
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
 import { floorElevation } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
-import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
+import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, strandedNeeds, walkerMood } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
@@ -56,6 +56,7 @@ import {
 } from '../three/people-model';
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
+import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { useReducedMotion } from './use-reduced-motion';
 import type { FurnitureItem, InteriorWall, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
@@ -327,6 +328,8 @@ interface NpcStage {
   people: PeopleModel | null;
   /** The thought bubbles' atlas (#906), freed with the walkers. */
   bubbles: NeedBubbleAtlas | null;
+  /** The mood diamonds (#617): one instanced mesh for every walker, freed with the walkers. */
+  moods: WalkerMoods | null;
   /** The discs under the walkers' feet (#670), freed with the walkers. */
   contacts: FigureContacts | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
@@ -381,6 +384,7 @@ export function useNpcs(options: UseNpcsOptions): void {
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
     // #910: a parked walker's TV goes off with it.
     if (lightWatchedTvs(stage.scene, storeysRef.current)) inputs.invalidate?.();
+    if (stage.moods && drawMoods(stage.moods, storeysRef.current, inputs.cards?.selected() ?? null, moodsHidden(stage, inputs.handOff))) inputs.invalidate?.();
     // A walker parked or gone closes its card, with or without a step (reduced motion).
     if (inputs.cards && inputs.cards.selected() !== null) publishCard(inputs.cards, storeysRef.current);
   };
@@ -394,7 +398,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     const bubbles = createNeedBubbleAtlas(THREE);
     bubbles.hidden = hideBubblesRef.current;
     const contacts = createFigureContacts(THREE);
-    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, nextSeed: 0 };
+    const moods = createWalkerMoods(THREE, scene);
+    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, moods, nextSeed: 0 };
     // #670: the walkers' sun streaks follow the hour and the weather, set
     // only when either changes: from the walk step, the clock's own
     // subscription and the weather (so reduced motion's standing walkers
@@ -428,8 +433,11 @@ export function useNpcs(options: UseNpcsOptions): void {
       const shownCards = inputsRef.current.cards;
       if (shownCards && shownCards.selected() !== null) publishCard(shownCards, storeys);
     };
+    // #617: the mood diamonds show while a card is open, and go with it.
+    const showMoods = (): boolean => drawMoods(moods, storeys, inputsRef.current.cards?.selected() ?? null, moodsHidden(stageRef.current, inputsRef.current.handOff));
     const stopCards = inputsRef.current.cards?.subscribe(() => {
       if (inputsRef.current.cards?.snapshot() === null) fillCard();
+      if (showMoods()) inputsRef.current.invalidate?.();
     });
     // One step of the walk, on the scene's frame budget (#671); true asks for
     // a repaint. Parked storeys don't step.
@@ -476,6 +484,7 @@ export function useNpcs(options: UseNpcsOptions): void {
       if (followSun() && change === NPC_STILL) change = NPC_REPAINT;
       // #910: the TVs being watched glow (an emissive write, no light).
       if (lightWatchedTvs(scene, storeys) && change === NPC_STILL) change = NPC_REPAINT;
+      if (showMoods() && change === NPC_STILL) change = NPC_REPAINT;
       cardClock += delta;
       if (cardClock >= WALKER_CARD_INTERVAL) {
         cardClock = 0;
@@ -500,6 +509,7 @@ export function useNpcs(options: UseNpcsOptions): void {
       setWatchedTvs(scene, watchedScratch);
       bubbles.dispose();
       contacts.dispose();
+      moods.dispose();
       const shared = inputsRef.current.handOff;
       if (shared) shared.bodies = [];
       stageRef.current = null;
@@ -559,8 +569,47 @@ export function useNpcs(options: UseNpcsOptions): void {
     atlas.hidden = hideBubbles;
     let changed = false;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (refreshBubble(npc)) changed = true;
+    // #617: the mood diamonds hide for a photo too.
+    const stage = stageRef.current;
+    if (stage?.moods && drawMoods(stage.moods, storeysRef.current, inputsRef.current.cards?.selected() ?? null, moodsHidden(stage, inputsRef.current.handOff))) changed = true;
     if (changed) inputsRef.current.invalidate?.();
   }, [hideBubbles, enabled, riggedModelReady]);
+}
+
+/** A mood diamond's centre over a standing walker's feet (m, at its height scale 1), and over a sitter's seat. */
+const MOOD_HEIGHT = 2.12;
+const SEATED_MOOD_HEIGHT = 1.68;
+/** The diamond over the walker whose card is open stands out. */
+const SELECTED_MOOD_SIZE = 1.35;
+
+/**
+ * #617: no diamonds in a photo (with the bubbles), nor on a walk, where the
+ * card doesn't show either.
+ */
+function moodsHidden(stage: NpcStage | null, handOff: NpcHandOff | undefined): boolean {
+  return Boolean(stage?.bubbles?.hidden) || Boolean(handOff?.player.present);
+}
+
+/**
+ * The mood diamonds (#617): while a walker's card is open (`selected`), one
+ * over every walker shown, in its mood's colour (`walkerMood`), the
+ * selected one larger. None over a walker whose thought bubble shows: the
+ * bubble says it already. True when what is drawn changed.
+ */
+export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, { shown: boolean; outdoorsOnly: boolean; npcs: readonly NpcState[] }>, selected: number | null, hidden: boolean): boolean {
+  moods.begin();
+  if (selected !== null && !hidden) {
+    for (const storey of storeys.values()) {
+      if (!storey.shown && !storey.outdoorsOnly) continue;
+      for (const npc of storey.npcs) {
+        if (!npc.group.visible || npc.bubble?.sprite.visible) continue;
+        const { x, y, z } = npc.group.position;
+        const above = inSeat(npc) ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale;
+        moods.put(x, y + above, z, moodColour(walkerMood(npc.needs)), npc.id === selected ? SELECTED_MOOD_SIZE : 1);
+      }
+    }
+  }
+  return moods.end();
 }
 
 /** The TVs watched now, refilled each step (no allocation once grown). */
