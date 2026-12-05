@@ -1,5 +1,6 @@
-import { MAX_ROOM_DIMENSION } from './constants';
+import { MAX_ROOM_DIMENSION, ROOM_INPUT_MAX, ROOM_INPUT_MIN } from './constants';
 import { storeyPlan } from './storey-plans';
+import { ENTRANCE_DOOR_ID } from './street';
 import type { FloorPlanFields, FloorPlanFitMode, FloorPlanMode, FloorPlanTransform, RoomLayout, Vec2 } from './types';
 
 /**
@@ -216,17 +217,19 @@ export interface PlanRect {
 /**
  * `bounds` grown to hold the whole calibrated image (#726), so its walls
  * can be marked where they reach past the house: the plan's zoom never
- * goes below the fit.
+ * goes below the fit. Grown by `MAX_ROOM_DIMENSION` at most on each side,
+ * so a huge scan can't shrink the house to a speck.
  */
 export function boundsWithPlanImage<B extends PlanRect>(bounds: B, imageWidth: number, imageHeight: number, transform: FloorPlanTransform): B {
   const halfW = (imageWidth * transform.scale) / 2;
   const halfD = (imageHeight * transform.scale) / 2;
   if (!Number.isFinite(halfW) || !Number.isFinite(halfD) || halfW <= 0 || halfD <= 0) return bounds;
+  const reach = MAX_ROOM_DIMENSION;
   const grown = {
-    minX: Math.min(bounds.minX, transform.offsetX - halfW),
-    minZ: Math.min(bounds.minZ, transform.offsetZ - halfD),
-    maxX: Math.max(bounds.maxX, transform.offsetX + halfW),
-    maxZ: Math.max(bounds.maxZ, transform.offsetZ + halfD),
+    minX: Math.min(bounds.minX, Math.max(bounds.minX - reach, transform.offsetX - halfW)),
+    minZ: Math.min(bounds.minZ, Math.max(bounds.minZ - reach, transform.offsetZ - halfD)),
+    maxX: Math.max(bounds.maxX, Math.min(bounds.maxX + reach, transform.offsetX + halfW)),
+    maxZ: Math.max(bounds.maxZ, Math.min(bounds.maxZ + reach, transform.offsetZ + halfD)),
   };
   const same = grown.minX === bounds.minX && grown.minZ === bounds.minZ && grown.maxX === bounds.maxX && grown.maxZ === bounds.maxZ;
   return same ? bounds : { ...bounds, ...grown };
@@ -238,14 +241,7 @@ export function movedFloorPlan(transform: FloorPlanTransform, dx: number, dz: nu
   return { ...transform, offsetX: clampOffset(transform.offsetX + dx), offsetZ: clampOffset(transform.offsetZ + dz) };
 }
 
-/**
- * The house sizes a traced plan may set (#726): Room settings' Width and
- * Depth range, so the fit never makes a house those fields can't show.
- */
-export const HOUSE_FROM_PLAN_MIN = 2;
-export const HOUSE_FROM_PLAN_MAX = 20;
-
-/** Why two corners can't size the house: a side under or over what Room settings takes. */
+/** Why two corners can't size the house: a side under or over what Room settings takes (`ROOM_INPUT_MIN`..`ROOM_INPUT_MAX`). */
 export type PlanCornersProblem = 'small' | 'large';
 
 /** The house two opposite outside corners marked on a calibrated plan describe (#726). */
@@ -254,8 +250,26 @@ export interface HouseFromPlan {
   width: number;
   /** Along z, metres, to the centimetre. */
   depth: number;
-  /** The calibration moved so the corners' rectangle sits on the resized house. */
-  transform: FloorPlanTransform;
+  /** How far every calibrated image moves (metres) so the corners' rectangle sits on the resized house. */
+  shift: Vec2;
+}
+
+/** A shift of the plan images this small (metres) is no move at all for the confirm: under a centimetre. */
+export const PLAN_SHIFT_UNNOTICED = 0.01;
+
+/**
+ * Whether any storey holds something drawn over its plan (#726): interior
+ * walls, rooms, pinned dimensions or items other than the entrance door.
+ * Those stay put when `fitHouseToPlan` moves the images under them.
+ */
+export function hasTracedContent(layout: RoomLayout): boolean {
+  return layout.floors.some(
+    (floor) =>
+      (floor.interiorWalls?.length ?? 0) > 0 ||
+      (floor.zones?.length ?? 0) > 0 ||
+      (floor.dimensions?.length ?? 0) > 0 ||
+      floor.items.some((item) => item.id !== ENTRANCE_DOOR_ID)
+  );
 }
 
 const toCentimetre = (metres: number): number => Math.round(metres * 100) / 100;
@@ -268,22 +282,22 @@ export function planCornerSides(a: Vec2, b: Vec2): { width: number; depth: numbe
 /** What stops `houseFromPlanCorners`, or null when the corners can size the house. */
 export function planCornersProblem(a: Vec2, b: Vec2): PlanCornersProblem | null {
   const { width, depth } = planCornerSides(a, b);
-  if (!Number.isFinite(width) || !Number.isFinite(depth) || width < HOUSE_FROM_PLAN_MIN || depth < HOUSE_FROM_PLAN_MIN) return 'small';
-  if (width > HOUSE_FROM_PLAN_MAX || depth > HOUSE_FROM_PLAN_MAX) return 'large';
+  if (!Number.isFinite(width) || !Number.isFinite(depth) || width < ROOM_INPUT_MIN || depth < ROOM_INPUT_MIN) return 'small';
+  if (width > ROOM_INPUT_MAX || depth > ROOM_INPUT_MAX) return 'large';
   return null;
 }
 
 /**
  * The house's width and depth from two opposite outside corners marked on
- * the calibrated plan (world metres, where the plan shows them now), with
- * the calibration shifted so the rectangle they span lands on the resized
- * house (#726). A resize keeps the house's centre, so the image moves by the
- * rectangle's centre instead. Null when `planCornersProblem` names one.
+ * the calibrated plan (world metres, where the plan shows them now), and
+ * the shift that puts the rectangle they span on the resized house (#726).
+ * A resize keeps the house's centre, so the images move by the rectangle's
+ * centre instead. Null when `planCornersProblem` names one.
  */
-export function houseFromPlanCorners(a: Vec2, b: Vec2, transform: FloorPlanTransform): HouseFromPlan | null {
+export function houseFromPlanCorners(a: Vec2, b: Vec2): HouseFromPlan | null {
   if (planCornersProblem(a, b)) return null;
   const { width, depth } = planCornerSides(a, b);
-  return { width, depth, transform: movedFloorPlan(transform, -(a.x + b.x) / 2, -(a.z + b.z) / 2) };
+  return { width, depth, shift: { x: -(a.x + b.x) / 2, z: -(a.z + b.z) / 2 } };
 }
 
 /**

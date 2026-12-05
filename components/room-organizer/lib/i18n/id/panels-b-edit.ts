@@ -123,4 +123,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Kembali',
   calCornersSmall: 'Sudut-sudut itu terlalu berdekatan: setiap sisi rumah perlu setidaknya {length}',
   calCornersLarge: 'Sudut-sudut itu terlalu berjauhan: setiap sisi rumah paling panjang {length}',
+  calBackHint: 'Kembali ke penempatan denah',
+  calShiftTitle: 'Pindahkan denah di bawah yang sudah Anda gambar?',
+  calShiftBody: 'Gambar denah dipindahkan agar dindingnya sejajar dengan rumah yang diubah ukurannya. Dinding, ruangan, dan perabot yang sudah Anda gambar tetap di tempatnya, jadi periksa lagi terhadap denah setelahnya.',
+  calShiftConfirm: 'Ubah ukuran dan pindahkan denah',
 };

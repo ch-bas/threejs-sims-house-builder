@@ -11,7 +11,7 @@ import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } fro
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { repairFloorPlanTransform } from '../lib/floor-plan-fit';
+import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
 import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
@@ -78,6 +78,7 @@ import type {
   SofaShape,
   StairsShape,
   TerrainSpec,
+  Vec2,
   WallId,
   WallPattern,
   FootprintCutout,
@@ -91,8 +92,8 @@ export type LayoutAction =
   | { type: 'setName'; name: string }
   | { type: 'setWidth'; width: number }
   | { type: 'setHeight'; height: number }
-  /** The house resized to a calibrated plan's walls, and the active storey's image moved onto it, in one step (#726). */
-  | { type: 'fitHouseToPlan'; width: number; depth: number; transform: FloorPlanTransform }
+  /** The house resized to a calibrated plan's walls, every storey's calibrated image moved by `shift`, in one step (#726). */
+  | { type: 'fitHouseToPlan'; width: number; depth: number; shift: Vec2 }
   | { type: 'setCutout'; cutout: FootprintCutout | null }
   // floor-scoped finishes — target the active floor
   | { type: 'setFloorColor'; color: string }
@@ -299,19 +300,30 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return height === layout.height ? layout : pinsFollowFootprint(layout, refitFootprint(layout, layout.width, height));
       });
     // Both sides at once, as a resize from Room settings would refit them,
-    // and refused whole (the image stays put) when the cut can't take the size.
+    // and refused whole (the images stay put) when the cut can't take the
+    // size. Every storey's calibrated image moves by the same shift, so
+    // stacked scans stay lined up; what is drawn over them stays put.
     case 'fitHouseToPlan': {
       const width = clampRoomDimension(action.width);
       const depth = clampRoomDimension(action.depth);
       const before = state.layout;
-      if (!hasPlanImage(storeyPlan(before, state.activeFloorIndex))) return state;
+      const plan = storeyPlan(before, state.activeFloorIndex);
+      if (!hasPlanImage(plan) || !plan.floorPlanTransform) return state;
       const sized = width === before.width && depth === before.height
         ? state
         : resizeRefusal(before, width, depth) === null
           ? withLayout(state, (layout) => pinsFollowFootprint(layout, refitFootprint(layout, width, depth)))
           : null;
       if (!sized) return state;
-      return withPlan(sized, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
+      const { x: dx, z: dz } = action.shift;
+      return withLayout(sized, (layout) =>
+        mapPlanHolders(layout, (fields) => {
+          const current = fields.floorPlanTransform;
+          if (!current || !hasPlanImage(fields)) return fields;
+          const moved = movedFloorPlan(current, dx, dz);
+          return moved === current ? fields : withPlanTransform(fields, moved);
+        })
+      );
     }
 
     // -- site (#202) -------------------------------------------------------

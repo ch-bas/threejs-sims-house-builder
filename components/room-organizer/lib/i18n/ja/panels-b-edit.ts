@@ -122,4 +122,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: '戻る',
   calCornersSmall: '角が近すぎます。家の各辺は {length} 以上必要です',
   calCornersLarge: '角が離れすぎています。家の各辺は {length} までです',
+  calBackHint: '間取り図の配置に戻る',
+  calShiftTitle: '描いた内容の下で間取り図を移動しますか？',
+  calShiftBody: '間取り図の画像は、壁がサイズ変更後の家に合うように移動します。描いた壁、部屋、家具はそのままなので、あとで間取り図と照らし合わせてください。',
+  calShiftConfirm: 'サイズを変更して間取り図を移動',
 };

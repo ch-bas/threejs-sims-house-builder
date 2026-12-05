@@ -129,4 +129,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Atrás',
   calCornersSmall: 'Esas esquinas están demasiado juntas: cada lado de la casa necesita al menos {length}',
   calCornersLarge: 'Esas esquinas están demasiado separadas: cada lado de la casa puede medir como máximo {length}',
+  calBackHint: 'Volver a colocar el plano',
+  calShiftTitle: '¿Mover el plano bajo lo que has dibujado?',
+  calShiftBody: 'La imagen del plano se mueve para alinear sus paredes con la casa redimensionada. Las paredes, habitaciones y muebles que has dibujado se quedan donde están, así que compruébalos después con el plano.',
+  calShiftConfirm: 'Cambiar tamaño y mover el plano',
 };

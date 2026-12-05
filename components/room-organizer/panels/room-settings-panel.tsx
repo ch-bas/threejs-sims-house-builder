@@ -14,7 +14,7 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
 import { type MessageId, useT } from '../hooks/use-t';
-import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ROOM_DIMENSION } from '../lib/constants';
+import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ROOM_DIMENSION, ROOM_INPUT_MAX, ROOM_INPUT_MIN } from '../lib/constants';
 import { cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, zonesInCorner } from '../lib/cutout';
 import { notifyWithUndo } from '../lib/editor-notices';
 import { MIN_CUTOUT_SIZE, MIN_WING_SIZE } from '../lib/footprint';
@@ -26,9 +26,6 @@ import { storeyPlan } from '../lib/storey-plans';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FloorPlanFitMode, type FootprintCorner, type FootprintCutout } from '../lib/types';
 import { isComposingKey } from '../lib/walk-input';
-
-const ROOM_INPUT_MIN = 2;
-const ROOM_INPUT_MAX = 20;
 
 const CORNER_LABELS: Record<FootprintCorner, MessageId> = {
   nw: 'panelsBBuild.cornerNw',

@@ -123,4 +123,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Retour',
   calCornersSmall: 'Ces angles sont trop proches : chaque côté de la maison doit mesurer au moins {length}',
   calCornersLarge: 'Ces angles sont trop éloignés : chaque côté de la maison peut mesurer au plus {length}',
+  calBackHint: 'Revenir au placement du plan',
+  calShiftTitle: 'Déplacer le plan sous ce que vous avez dessiné ?',
+  calShiftBody: 'L’image du plan se déplace pour aligner ses murs sur la maison redimensionnée. Les murs, pièces et meubles que vous avez dessinés restent en place : vérifiez-les ensuite par rapport au plan.',
+  calShiftConfirm: 'Redimensionner et déplacer le plan',
 };

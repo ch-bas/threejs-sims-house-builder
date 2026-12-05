@@ -124,4 +124,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Zurück',
   calCornersSmall: 'Diese Ecken liegen zu nah beieinander: Jede Hausseite braucht mindestens {length}',
   calCornersLarge: 'Diese Ecken liegen zu weit auseinander: Jede Hausseite darf höchstens {length} lang sein',
+  calBackHint: 'Zurück zum Platzieren des Grundrisses',
+  calShiftTitle: 'Grundriss unter deiner Zeichnung verschieben?',
+  calShiftBody: 'Das Grundrissbild wird verschoben, damit seine Wände am angepassten Haus liegen. Gezeichnete Wände, Räume und Möbel bleiben, wo sie sind – prüfe sie danach am Grundriss.',
+  calShiftConfirm: 'Anpassen und Grundriss verschieben',
 };

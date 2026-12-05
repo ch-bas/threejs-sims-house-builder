@@ -130,4 +130,8 @@ export const panelsBEdit = {
   calBack: 'Back',
   calCornersSmall: 'Those corners are too close together: each side of the house needs at least {length}',
   calCornersLarge: 'Those corners are too far apart: each side of the house can be at most {length}',
+  calBackHint: 'Back to placing the plan',
+  calShiftTitle: 'Move the plan under what you drew?',
+  calShiftBody: 'The plan image moves to line its walls up with the resized house. The walls, rooms and furniture you have drawn stay where they are, so check them against the plan afterwards.',
+  calShiftConfirm: 'Resize and move the plan',
 } as const satisfies Record<string, string | ((p: Readonly<Record<string, string | number>>) => string)>;

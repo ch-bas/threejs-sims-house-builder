@@ -124,4 +124,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Geri',
   calCornersSmall: 'Bu köşeler birbirine çok yakın: evin her kenarı en az {length} olmalı',
   calCornersLarge: 'Bu köşeler birbirinden çok uzak: evin her kenarı en fazla {length} olabilir',
+  calBackHint: 'Planı yerleştirmeye geri dönün',
+  calShiftTitle: 'Plan, çizdiklerinizin altında taşınsın mı?',
+  calShiftBody: 'Plan görüntüsü, duvarları yeniden boyutlandırılan evle hizalanacak şekilde taşınır. Çizdiğiniz duvarlar, odalar ve eşyalar yerinde kalır; ardından bunları planla karşılaştırın.',
+  calShiftConfirm: 'Yeniden boyutlandır ve planı taşı',
 };

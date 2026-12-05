@@ -129,4 +129,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: 'Voltar',
   calCornersSmall: 'Esses cantos estão muito próximos: cada lado da casa precisa de pelo menos {length}',
   calCornersLarge: 'Esses cantos estão muito afastados: cada lado da casa pode ter no máximo {length}',
+  calBackHint: 'Voltar a posicionar a planta',
+  calShiftTitle: 'Mover a planta sob o que você desenhou?',
+  calShiftBody: 'A imagem da planta se move para alinhar as paredes com a casa redimensionada. As paredes, cômodos e móveis que você desenhou ficam onde estão; confira-os com a planta depois.',
+  calShiftConfirm: 'Redimensionar e mover a planta',
 };

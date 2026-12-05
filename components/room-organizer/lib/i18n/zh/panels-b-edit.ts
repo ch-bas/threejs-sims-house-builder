@@ -122,4 +122,8 @@ export const panelsBEdit: Translation<typeof en> = {
   calBack: '返回',
   calCornersSmall: '这两个角离得太近：房屋每边至少需要 {length}',
   calCornersLarge: '这两个角离得太远：房屋每边最多 {length}',
+  calBackHint: '返回放置平面图',
+  calShiftTitle: '在你绘制的内容下移动平面图？',
+  calShiftBody: '平面图图像会移动，使其墙体与调整后的房屋对齐。你已绘制的墙、房间和家具保持原位，之后请对照平面图检查。',
+  calShiftConfirm: '调整尺寸并移动平面图',
 };

@@ -22,7 +22,7 @@ import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
 import { getGroundDrawKind } from './ground-draw';
-import { addCalibrationPoint, calibrationFitBounds, getPlanCalibration, marksCorners } from './plan-calibration';
+import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
@@ -320,7 +320,7 @@ export function useCanvas2DInteraction(
     const viewFit = planViewFit(layout, activeFloor);
     // Marking the house's corners (#726), the whole calibrated image fits, as painted.
     const index = planFloorIndex(layout.floors, activeFloor);
-    const bounds = calibrationFitBounds(viewFit.bounds, getPlanCalibration(), index, storeyPlan(layout, index).floorPlanTransform);
+    const bounds = calibrationFitBounds(viewFit.bounds, cornersFitOf(getPlanCalibration()), index, storeyPlan(layout, index).floorPlanTransform);
     return { bounds, offPlan: viewFit.offPlan, ...planFit(canvas, boundsSize(bounds)) };
   }, []);
 

@@ -40,6 +40,9 @@ export const ROOF_STYLE_DEFAULT_COLORS: Readonly<Record<RoofStyle, string>> = {
  * collision math while still accepting any realistic custom layout.
  */
 export const MAX_ROOM_DIMENSION = 100;
+/** The house sides Room settings' Width and Depth fields take, metres (also a plan's house size, #726). */
+export const ROOM_INPUT_MIN = 2;
+export const ROOM_INPUT_MAX = 20;
 // Item dims from external data (share URLs, imports) need a cap too: a
 // width of 1e12 passes a bare positivity check and destroys the scene scale
 // (camera framing, collision math, shadow map) (#121).

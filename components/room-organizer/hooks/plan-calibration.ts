@@ -48,6 +48,19 @@ export function getPlanCalibration(): PlanCalibration | null {
   return current;
 }
 
+/** What the plan fit needs of a session marking the house's corners: the storey and its image's size. */
+export interface CornersFit {
+  floorIndex: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
+/** The corners fit of a session, or null when it isn't marking corners. */
+export function cornersFitOf(session: PlanCalibration | null): CornersFit | null {
+  if (!session || !marksCorners(session.phase)) return null;
+  return { floorIndex: session.floorIndex, imageWidth: session.image.width, imageHeight: session.image.height };
+}
+
 /**
  * The plan's fit bounds while house corners are marked on storey
  * `floorIndex` (#726): grown to the whole calibrated image, so walls past
@@ -56,12 +69,12 @@ export function getPlanCalibration(): PlanCalibration | null {
  */
 export function calibrationFitBounds<B extends PlanRect>(
   bounds: B,
-  session: PlanCalibration | null,
+  corners: CornersFit | null,
   floorIndex: number,
   transform: FloorPlanTransform | undefined
 ): B {
-  if (!session || !marksCorners(session.phase) || session.floorIndex !== floorIndex || !transform) return bounds;
-  return boundsWithPlanImage(bounds, session.image.width, session.image.height, transform);
+  if (!corners || corners.floorIndex !== floorIndex || !transform) return bounds;
+  return boundsWithPlanImage(bounds, corners.imageWidth, corners.imageHeight, transform);
 }
 
 /** Start picking points on storey `floorIndex`'s image, of this size. */
@@ -85,6 +98,17 @@ export function setCalibrationPhase(phase: CalibrationPhase): void {
   // The points mark the length while it's typed, and the house while its
   // size is offered; the other steps clear them.
   emit({ ...current, phase, points: phase === 'distance' || phase === 'size' ? current.points : [] });
+}
+
+/**
+ * Back to marking corners with only `keep` marked (#726): a second corner
+ * that can't size the house is taken back, and a calibration changed under
+ * the marks (undo, redo, a load) clears them. Only while corners are marked.
+ */
+export function restartCorners(keep: readonly Vec2[] = []): void {
+  if (!current || !marksCorners(current.phase)) return;
+  if (current.phase === 'corners' && current.points.length === keep.length && current.points.every((point, i) => point === keep[i])) return;
+  emit({ ...current, phase: 'corners', points: keep.slice(0, 1) });
 }
 
 function subscribe(listener: () => void): () => void {

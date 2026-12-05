@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { MAX_ROOM_DIMENSION, ROOM_INPUT_MAX, ROOM_INPUT_MIN } from './constants';
 import {
   calibrateFloorPlan,
   calibrationProblem,
@@ -8,8 +10,7 @@ import {
   floorPlanFitOf,
   boundsWithPlanImage,
   floorPlanPlacement,
-  HOUSE_FROM_PLAN_MAX,
-  HOUSE_FROM_PLAN_MIN,
+  hasTracedContent,
   houseFromPlanCorners,
   imagePixelAt,
   planCornerSides,
@@ -176,19 +177,20 @@ describe('house size from a calibrated plan (#726)', () => {
     const b = { x: 5.1, z: 4.0 };
     expect(planCornerSides(a, b)).toEqual({ width: 8.3, depth: 6.5 });
     expect(planCornerSides(b, a)).toEqual({ width: 8.3, depth: 6.5 });
-    const house = houseFromPlanCorners(b, a, transform);
+    const house = houseFromPlanCorners(b, a);
     expect(house).toMatchObject({ width: 8.3, depth: 6.5 });
-    expect(house?.transform.scale).toBe(transform.scale);
+    expect(house?.shift.x).toBeCloseTo(-0.948, 9);
+    expect(house?.shift.z).toBeCloseTo(-0.75, 9);
   });
 
   it('moves the image so the marked corners land on the resized house', () => {
     const before: FloorPlanFit = { width: 8, depth: 6, mode: 'stretch', transform };
     const a = { x: -2, z: -1.5 };
     const b = { x: 4.5, z: 3.5 };
-    const house = houseFromPlanCorners(a, b, transform);
+    const house = houseFromPlanCorners(a, b);
     expect(house).not.toBeNull();
     if (!house) return;
-    const after: FloorPlanFit = { width: house.width, depth: house.depth, mode: 'stretch', transform: house.transform };
+    const after: FloorPlanFit = { width: house.width, depth: house.depth, mode: 'stretch', transform: movedFloorPlan(transform, house.shift.x, house.shift.z) };
     // The image pixel under each marked corner is now under the house's corner.
     const pixelA = imagePixelAt(a, 1000, 800, before);
     const pixelB = imagePixelAt(b, 1000, 800, before);
@@ -202,12 +204,12 @@ describe('house size from a calibrated plan (#726)', () => {
 
   it('refuses a side outside the range Room settings takes', () => {
     const origin = { x: 0, z: 0 };
-    expect(planCornersProblem(origin, { x: HOUSE_FROM_PLAN_MIN, z: HOUSE_FROM_PLAN_MAX })).toBeNull();
-    expect(planCornersProblem(origin, { x: HOUSE_FROM_PLAN_MIN - 0.1, z: 5 })).toBe('small');
+    expect(planCornersProblem(origin, { x: ROOM_INPUT_MIN, z: ROOM_INPUT_MAX })).toBeNull();
+    expect(planCornersProblem(origin, { x: ROOM_INPUT_MIN - 0.1, z: 5 })).toBe('small');
     expect(planCornersProblem(origin, { x: 5, z: 0 })).toBe('small');
-    expect(planCornersProblem(origin, { x: 5, z: HOUSE_FROM_PLAN_MAX + 0.1 })).toBe('large');
+    expect(planCornersProblem(origin, { x: 5, z: ROOM_INPUT_MAX + 0.1 })).toBe('large');
     expect(planCornersProblem(origin, { x: Number.NaN, z: 5 })).toBe('small');
-    expect(houseFromPlanCorners(origin, { x: 1, z: 1 }, transform)).toBeNull();
+    expect(houseFromPlanCorners(origin, { x: 1, z: 1 })).toBeNull();
   });
 
   it('grows the plan fit to the whole calibrated image, and keeps bounds that hold it already', () => {
@@ -217,5 +219,24 @@ describe('house size from a calibrated plan (#726)', () => {
     const wide = { minX: -10, minZ: -10, maxX: 10, maxZ: 10 };
     expect(boundsWithPlanImage(wide, 1200, 900, transform)).toBe(wide);
     expect(boundsWithPlanImage(room, 0, 900, transform)).toBe(room);
+  });
+
+  it('grows the fit by at most MAX_ROOM_DIMENSION each side, however big the scan', () => {
+    const room = { minX: -4, minZ: -3, maxX: 4, maxZ: 3 };
+    const huge = { scale: 1, offsetX: 0, offsetZ: 0 };
+    expect(boundsWithPlanImage(room, 10_000, 10_000, huge)).toEqual({
+      minX: -4 - MAX_ROOM_DIMENSION,
+      minZ: -3 - MAX_ROOM_DIMENSION,
+      maxX: 4 + MAX_ROOM_DIMENSION,
+      maxZ: 3 + MAX_ROOM_DIMENSION,
+    });
+  });
+
+  it('knows when something is drawn over the plans: walls, rooms, pins or items, not the entrance door', () => {
+    expect(hasTracedContent(makeLayout({ floors: [makeFloor({ items: [] })] }))).toBe(false);
+    expect(hasTracedContent(makeLayout({ floors: [makeFloor({ items: [makeItem({ id: 'entrance-door' })] })] }))).toBe(false);
+    expect(hasTracedContent(makeLayout({ floors: [makeFloor({ items: [] }), makeFloor({ id: 'up', items: [makeItem()] })] }))).toBe(true);
+    const wall = { id: 'w', x1: 0, z1: 0, x2: 1, z2: 0 };
+    expect(hasTracedContent(makeLayout({ floors: [makeFloor({ items: [], interiorWalls: [wall as never] })] }))).toBe(true);
   });
 });
