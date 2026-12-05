@@ -34,6 +34,7 @@ function older(a, b) {
  */
 export function shortLine(bullet) {
   const text = bullet
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s*\([^()]*\)/g, '')
     .replace(/[`*_]/g, '')
@@ -42,6 +43,24 @@ export function shortLine(bullet) {
   if (text.length <= MAX_LINE) return text;
   const word = text.lastIndexOf(' ', MAX_LINE - 1);
   return `${text.slice(0, word > 0 ? word : MAX_LINE - 1).replace(/[\s,:;.–-]+$/, '')}…`;
+}
+
+/** A "Show me" marker: `<!-- show-me: language -->` anywhere in a bullet, unseen on GitHub. */
+const SHOW_ME_MARK = /<!--\s*show-me:\s*([a-z][a-z0-9-]*)\s*-->/g;
+
+/**
+ * Where a bullet's "Show me" link may point (#931): its markers, then its
+ * issue numbers (`#123`), each once and in order. The app maps them to a
+ * place (`lib/show-me.ts`); the build knows no places.
+ */
+export function bulletHints(bullet) {
+  const hints = [];
+  const add = (hint) => {
+    if (!hints.includes(hint)) hints.push(hint);
+  };
+  for (const match of bullet.matchAll(SHOW_ME_MARK)) add(match[1]);
+  for (const match of bullet.replace(SHOW_ME_MARK, '').matchAll(/#(\d{1,6})\b/g)) add(`#${match[1]}`);
+  return hints;
 }
 
 /** A bullet's bold lead ("**Walkers sit down:** …"), the area it belongs to; null without one. */
@@ -113,10 +132,16 @@ function newestAdded(changelog, version) {
   return addedSections(changelog).find((section) => older(parse(section.version), current) <= 0 && section.bullets.length > 0) ?? null;
 }
 
-/** The card's content from a section's bullets at the picked places; null when nothing is left. */
-function cardLines(version, bullets, indices) {
-  const items = indices.map((index) => shortLine(bullets[index])).filter((item) => item !== '');
-  return items.length > 0 ? { version, items } : null;
+/**
+ * The card's content from a section's bullets at the picked places; null
+ * when nothing is left. With `sources` (the English bullets), each line
+ * also gets its "Show me" hints, as `hints` beside `items`, when any has one.
+ */
+function cardLines(version, bullets, indices, sources) {
+  const lines = indices.map((index) => ({ item: shortLine(bullets[index]), hints: sources ? bulletHints(sources[index]) : [] })).filter((line) => line.item !== '');
+  if (lines.length === 0) return null;
+  const card = { version, items: lines.map((line) => line.item) };
+  return lines.some((line) => line.hints.length > 0) ? { ...card, hints: lines.map((line) => line.hints) } : card;
 }
 
 /**
@@ -128,7 +153,7 @@ function cardLines(version, bullets, indices) {
  */
 export function whatsNewFor(changelog, version) {
   const found = newestAdded(changelog, version);
-  return found ? cardLines(found.version, found.bullets, pickIndices(found.bullets)) : null;
+  return found ? cardLines(found.version, found.bullets, pickIndices(found.bullets), found.bullets) : null;
 }
 
 /**

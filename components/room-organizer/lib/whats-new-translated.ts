@@ -26,11 +26,13 @@ export function readTranslatedWhatsNew(raw: string | undefined): Readonly<Record
 
 /**
  * The card for `lang`, when this build has a translation of `english`'s
- * version; null otherwise, and the card shows English.
+ * version; null otherwise, and the card shows English. The lines are the
+ * English picks, so they keep the English lines' "Show me" hints (#931).
  */
 export function translatedFor(cards: Readonly<Record<string, WhatsNew>>, lang: string, english: WhatsNew | null): WhatsNew | null {
   const card = Object.hasOwn(cards, lang) ? cards[lang] : undefined;
-  return card && english && card.version === english.version ? card : null;
+  if (!card || !english || card.version !== english.version) return null;
+  return english.hints && english.hints.length === card.items.length ? { ...card, hints: english.hints } : card;
 }
 
 /** This build's translated cards; none outside a Next build (tests). */

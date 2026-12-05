@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_ITEMS,
   MAX_LINE,
+  bulletHints,
   changelogLanguage,
   pickBullets,
   pickIndices,
@@ -49,6 +50,7 @@ describe('whatsNewFor', () => {
     expect(whatsNewFor(CHANGELOG, '1.3.0')).toEqual({
       version: '1.3.0',
       items: ['Measure on the plan: points snap to corners', 'In EXPLORE, E switches a TV on'],
+      hints: [['#921'], []],
     });
   });
 
@@ -178,5 +180,20 @@ describe('translatedWhatsNewFor', () => {
         }
       }
     }
+  });
+});
+
+describe('bulletHints (#931)', () => {
+  it('reads a bullet’s show-me markers, then its issues, each once', () => {
+    expect(bulletHints('Roofs ([#785](https://x/issues/785), [#1](https://x/issues/1)) and [#785](https://x/issues/785)')).toEqual(['#785', '#1']);
+    expect(bulletHints('Nine languages <!-- show-me: language --> ([#7](u))')).toEqual(['language', '#7']);
+    expect(bulletHints('Plain')).toEqual([]);
+  });
+
+  it('keeps the marker off the card’s line, and lines without hints have no hints field', () => {
+    expect(shortLine('Nine languages <!-- show-me: language -->')).toBe('Nine languages');
+    const log = '## [1.0.0]\n\n### Added\n- Plain\n- Marked <!-- show-me: roof -->\n';
+    expect(whatsNewFor(log, '1.0.0')).toEqual({ version: '1.0.0', items: ['Plain', 'Marked'], hints: [[], ['roof']] });
+    expect(whatsNewFor('## [1.0.0]\n\n### Added\n- Plain\n', '1.0.0')).toEqual({ version: '1.0.0', items: ['Plain'] });
   });
 });

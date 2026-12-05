@@ -20,4 +20,10 @@ describe('the translated What’s new lines (#1047)', () => {
     expect(translatedFor(cards, 'constructor', english)).toBeNull();
     expect(translatedFor(cards, 'de', null)).toBeNull();
   });
+
+  it('keeps the English lines’ "Show me" hints (#931): the lines are the same picks', () => {
+    const cards = readTranslatedWhatsNew(JSON.stringify({ de: { version: '1.39.0', items: ['Eine Karte'] } }));
+    expect(translatedFor(cards, 'de', { ...english, hints: [['#931']] })).toEqual({ version: '1.39.0', items: ['Eine Karte'], hints: [['#931']] });
+    expect(translatedFor(cards, 'de', { version: '1.39.0', items: ['a', 'b'], hints: [['#1'], []] })).toEqual({ version: '1.39.0', items: ['Eine Karte'] });
+  });
 });
