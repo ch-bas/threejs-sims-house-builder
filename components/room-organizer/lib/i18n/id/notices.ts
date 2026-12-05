@@ -25,6 +25,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Ganti rumah Anda saat ini dengan {incoming}?',
   templateLabel: 'templat {name}',
   sellBackNote: ' Dengan anggaran ketat aktif, perabot dijual kembali seharga {rate}%.',
+  sellBackNoteOff: ' Saat anggaran ketat nonaktif, kerugian {loss}% dari penjualan kembali tetap dicatat untuk saat diaktifkan lagi.',
   replaceTitleNamed: 'Ganti rumah Anda saat ini dengan “{name}”?',
   replaceTitleNamedFrom: 'Ganti rumah Anda saat ini dengan “{name}” dari {time}?',
   replaceTitleRestorePoint: 'Ganti rumah Anda saat ini dengan titik pemulihan dari {time}?',

@@ -11,7 +11,7 @@ import { removeWallsWithNotice } from '../hooks/use-item-commands';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
-import { budgetOf, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
+import { budgetOf, sellBackNoteFor } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
@@ -194,7 +194,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 // asking (#105, #223).
                 void askConfirm({
                   title: t('aTools.clearFloorQuestion'),
-                  body: t('aTools.undoBringsThemBack', { note: isHardBudgetOn(layout) ? hardBudgetSellBackNote() : '' }),
+                  body: t('aTools.undoBringsThemBack', { note: sellBackNoteFor(layout) }),
                   confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {

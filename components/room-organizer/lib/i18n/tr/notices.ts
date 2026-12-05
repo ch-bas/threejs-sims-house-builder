@@ -26,6 +26,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Mevcut evinizi {incoming} ile değiştirmek istiyor musunuz?',
   templateLabel: '“{name}” şablonu',
   sellBackNote: ' Katı bütçe açıkken mobilyalar %{rate} değerle geri satılır.',
+  sellBackNoteOff: ' Katı bütçe kapalıyken de geri satıştaki %{loss} kayıp, yeniden açıldığında sayılmak üzere kaydedilir.',
   replaceTitleNamed: 'Mevcut evinizi “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleNamedFrom: 'Mevcut evinizi {time} tarihli “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleRestorePoint: 'Mevcut evinizi {time} tarihli geri yükleme noktasıyla değiştirmek istiyor musunuz?',

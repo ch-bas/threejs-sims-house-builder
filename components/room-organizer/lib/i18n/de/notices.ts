@@ -27,6 +27,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Dein aktuelles Haus ersetzen durch {incoming}?',
   templateLabel: 'Vorlage „{name}“',
   sellBackNote: ' Mit festem Budget wird die Einrichtung zu {rate} % zurückverkauft.',
+  sellBackNoteOff: ' Auch bei ausgeschaltetem festem Budget werden die {loss} % Verlust beim Rückverkauf verbucht und zählen, sobald es wieder an ist.',
   replaceTitleNamed: 'Dein aktuelles Haus durch „{name}“ ersetzen?',
   replaceTitleNamedFrom: 'Dein aktuelles Haus durch „{name}“ von {time} ersetzen?',
   replaceTitleRestorePoint: 'Dein aktuelles Haus durch den Wiederherstellungspunkt von {time} ersetzen?',

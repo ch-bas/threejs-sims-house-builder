@@ -24,6 +24,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: '要用{incoming}替换当前的房屋吗？',
   templateLabel: '“{name}”模板',
   sellBackNote: '开启严格预算时，家具按 {rate}% 卖回。',
+  sellBackNoteOff: '严格预算关闭时，卖回损失的 {loss}% 仍会记下，重新开启后计入。',
   replaceTitleNamed: '要用“{name}”替换当前的房屋吗？',
   replaceTitleNamedFrom: '要用{time} 的“{name}”替换当前的房屋吗？',
   replaceTitleRestorePoint: '要用{time} 的恢复点替换当前的房屋吗？',

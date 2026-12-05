@@ -26,6 +26,7 @@ export const notices = {
   replaceTitle: 'Replace your current house with {incoming}?',
   templateLabel: '{name} template',
   sellBackNote: ' With the hard budget on, the furniture sells back at {rate}%.',
+  sellBackNoteOff: ' With the hard budget off, the {loss}% lost selling back is still booked for when it comes back on.',
   replaceTitleNamed: 'Replace your current house with “{name}”?',
   replaceTitleNamedFrom: 'Replace your current house with “{name}” from {time}?',
   replaceTitleRestorePoint: 'Replace your current house with the restore point from {time}?',

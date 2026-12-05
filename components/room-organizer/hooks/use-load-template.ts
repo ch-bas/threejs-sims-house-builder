@@ -1,5 +1,5 @@
 import { useRoomEditor, useSelection } from '../contexts';
-import { hardBudgetSellBackNote, isHardBudgetOn, loadTemplateUnderBudget, SELL_BACK_RATE } from '../lib/budget';
+import { loadTemplateUnderBudget, SELL_BACK_RATE, sellBackNoteFor } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { formatNumber } from '../lib/format';
@@ -32,7 +32,7 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
       notifyRefused(asked.refusal, playCue);
       return false;
     }
-    const note = isHardBudgetOn(house) ? hardBudgetSellBackNote() : '';
+    const note = sellBackNoteFor(house);
     if (!(await confirmReplace(house, { title: t('notices.replaceTitleTemplate', { template: template.name }) }, { note }))) return false;
     // Read again after the answer: another tab's version may have
     // been adopted while it asked, and its budget is what counts.

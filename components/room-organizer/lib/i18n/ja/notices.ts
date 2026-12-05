@@ -24,6 +24,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: '今の家を{incoming}に置き換えますか？',
   templateLabel: 'テンプレート「{name}」',
   sellBackNote: '予算制限がオンのため、家具は {rate}% で売却されます。',
+  sellBackNoteOff: '予算制限がオフでも、売却で失う {loss}% は記録され、オンに戻すと計上されます。',
   replaceTitleNamed: '今の家を「{name}」に置き換えますか？',
   replaceTitleNamedFrom: '今の家を {time} の「{name}」に置き換えますか？',
   replaceTitleRestorePoint: '今の家を {time} の復元ポイントに置き換えますか？',

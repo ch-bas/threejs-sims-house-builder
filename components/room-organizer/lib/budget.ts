@@ -7,9 +7,11 @@ import type { FurnitureItem, HardBudget, RoomLayout } from './types';
 /*
  * Budget as a game (#463e). The hard budget is opt-in per house: with
  * `layout.budget` absent the budget only advises, as it always has. Once
- * switched on, the field stays: switching off keeps the write-off as
+ * switched on, the field stays: switching off keeps it as
  * `{ writeOff, enabled: false }`, so off-and-on again can't wipe the 20 %
- * lost on sales. A house that never sold anything drops the field again.
+ * lost on sales. Sales go on being booked while it is off (#609), counted
+ * once it is back on: switching it off, selling at full price and
+ * switching it on again would otherwise dodge the loss without a trace.
  *
  * Where the money lives: what you have spent is never stored. It is the
  * price of everything standing in the house, plus `budget.writeOff` — what
@@ -29,6 +31,17 @@ export const HARD_BUDGET_SELL_BACK_NOTE = ` With the hard budget on, the furnitu
 /** `HARD_BUDGET_SELL_BACK_NOTE` in the language shown (#1040): what a confirm adds under the hard budget. */
 export function hardBudgetSellBackNote(): string {
   return t('notices.sellBackNote', { rate: Math.round(SELL_BACK_RATE * 100) });
+}
+
+/**
+ * What a confirm that removes furniture adds for `layout` (#609): the
+ * sell-back rate while the hard budget is on; while it is switched off,
+ * that the loss is still booked for when it comes back on; nothing for a
+ * house that never used it.
+ */
+export function sellBackNoteFor(layout: Pick<RoomLayout, 'budget'>): string {
+  if (isHardBudgetOn(layout)) return hardBudgetSellBackNote();
+  return layout.budget ? t('notices.sellBackNoteOff', { loss: Math.round((1 - SELL_BACK_RATE) * 100) }) : '';
 }
 
 /** Cap on the stored write-off: far past any house the editor can hold. */
@@ -114,6 +127,20 @@ export function withFunds<T extends Pick<RoomLayout, 'budget'>>(layout: T, amoun
     return rest as T;
   }
   return { ...layout, budget };
+}
+
+/**
+ * `layout` with the hard budget switched `on`, or `layout` itself when it
+ * already is. The write-off and the funds stay through both switches, and
+ * switching off keeps the field (`enabled: false`) even for a house that
+ * sold nothing yet, so what it sells while off is still booked (#609).
+ */
+export function switchHardBudget<T extends Pick<RoomLayout, 'budget'>>(layout: T, on: boolean): T {
+  if (isHardBudgetOn(layout) === on) return layout;
+  const writeOff = layout.budget?.writeOff ?? 0;
+  const amount = layout.budget?.amount;
+  const funds = amount !== undefined ? { amount } : {};
+  return { ...layout, budget: on ? { writeOff, ...funds } : { writeOff, enabled: false as const, ...funds } };
 }
 
 /** True while the hard budget is switched on. */
@@ -213,13 +240,15 @@ export function hardBudgetLoss(
 
 /**
  * `layout` with the sale of `items` booked to the write-off, or `layout`
- * itself when the hard budget is off or the sale loses nothing.
+ * itself when the house never used the hard budget or the sale loses
+ * nothing. A switched-off budget books too (#609): the loss counts again
+ * once it is back on, so off, sell, on is no way round it.
  */
 export function bookSale<T extends Pick<RoomLayout, 'budget'>>(
   layout: T,
   items: readonly Pick<FurnitureItem, 'id' | 'price'>[]
 ): T {
-  const loss = hardBudgetLoss(layout, items);
+  const loss = layout.budget ? sellBackLoss(items) : 0;
   if (loss === 0 || !layout.budget) return layout;
   return { ...layout, budget: { ...layout.budget, writeOff: Math.min(MAX_WRITE_OFF, layout.budget.writeOff + loss) } };
 }
@@ -232,11 +261,11 @@ export type TemplateLoad<T> =
 /**
  * `template` as it replaces `current` (#691). The budget is the player's, not
  * the template's: `current.budget` carries over, enabled flag, write-off and funds,
- * and a house that never had one gets none. Under the hard budget a template
- * is a purchase like any other: the outgoing furniture sells back at
- * SELL_BACK_RATE, the same as Clear floor (#534), and a template whose
- * furniture costs more than is then left is refused. `writtenOff` is what
- * that sale lost.
+ * and a house that never had one gets none. The outgoing furniture sells
+ * back at SELL_BACK_RATE, the same as Clear floor (#534), booked even with
+ * the hard budget switched off (#609). Under the hard budget a template is a
+ * purchase like any other: one whose furniture costs more than is then left
+ * is refused. `writtenOff` is what that sale lost.
  */
 export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayout, template: T, label: string): TemplateLoad<T> {
   const { budget: _theirs, ...rest } = template;
@@ -244,7 +273,8 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
   const sold = bookSale(current, current.floors.flatMap((floor) => floor.items));
   const budget = sold.budget ?? current.budget;
   const layout = { ...rest, budget } as T;
-  if (!isHardBudgetOn(current)) return { layout, refusal: null, writtenOff: 0 };
+  const writtenOff = budget.writeOff - current.budget.writeOff;
+  if (!isHardBudgetOn(current)) return { layout, refusal: null, writtenOff };
   const price = purchasePrice(template.floors.flatMap((floor) => floor.items));
   const left = budgetOf(current) - budget.writeOff;
   if (price > 0 && price > left) {
@@ -258,7 +288,7 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
       writtenOff: 0,
     };
   }
-  return { layout, refusal: null, writtenOff: budget.writeOff - current.budget.writeOff };
+  return { layout, refusal: null, writtenOff };
 }
 
 /**
