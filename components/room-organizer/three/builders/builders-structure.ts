@@ -6,7 +6,7 @@ import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { markOcclusionOverlayMaterial } from '../occlusion-overlays';
-import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
+import { EXTERIOR_SILL_KEY, HEAD_TRIM_DEPTH, REVEAL_BOARD, REVEAL_FILL_KEY, REVEAL_HEAD_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
 import type * as ThreeNS from 'three';
 
 /**
@@ -24,6 +24,57 @@ const ARCH_PROUD = 0.002;
 const TALL_WINDOW_TRANSOM = 0.78;
 /** Between a double door's two leaves where they meet. */
 const DOOR_LEAF_MEETING_GAP = 0.004;
+
+/** How tall a door's head trim is, and how far it runs past the lining each side. */
+const HEAD_TRIM_HEIGHT = 0.07;
+const HEAD_TRIM_OVERHANG = 0.035;
+/** Between the top of the opening and the trim's underside. */
+const HEAD_TRIM_LIFT = 0.002;
+
+/** The storey height a builder assumes when it is given none. */
+const DEFAULT_STOREY = 3;
+
+/**
+ * The moulded board over a door on the facade (#758). Only a door set into
+ * a reveal gets one (`createFurnitureModel`), built hidden: `setBackOpening`
+ * shows it on the outdoor face of the wall plane, over the opening and its
+ * lining. None on a barn door, which is never set back, nor where it would
+ * reach the ceiling of a low storey.
+ */
+export function addDoorHeadTrim({ THREE, item, hasCollision, opacity, storeyHeight }: BuilderContext, group: ThreeNS.Group): void {
+  if (item.type !== 'door' || doorStyle(item) === 'barn') return;
+  if (item.height + HEAD_TRIM_LIFT + HEAD_TRIM_HEIGHT > (storeyHeight ?? DEFAULT_STOREY) - HEAD_TRIM_LIFT) return;
+  const trimMat = material(THREE, 0xf2efe8, hasCollision, opacity, { roughness: 0.6 });
+  const width = item.width + 2 * (REVEAL_BOARD + HEAD_TRIM_OVERHANG);
+  const trim = mesh(THREE, softBox(THREE, width, HEAD_TRIM_HEIGHT, HEAD_TRIM_DEPTH, EDGE.wood), trimMat);
+  trim.position.set(0, item.height + HEAD_TRIM_LIFT + HEAD_TRIM_HEIGHT / 2, 0);
+  trim.userData[REVEAL_HEAD_KEY] = true;
+  trim.visible = false;
+  group.add(trim);
+}
+
+/**
+ * A plain leaf with a panel moulding (#758): four raised panels on each
+ * face, two tall below and two short above, merged with the slab into one
+ * geometry, so the leaf is still one draw. Centred on x and z, standing on
+ * y = 0, `w` × `h` × `t`. The panels sink a millimetre into the slab, so no
+ * face of theirs shares one of its faces (#276).
+ */
+function panelledLeaf(THREE: BuilderContext['THREE'], w: number, h: number, t: number): ThreeNS.BufferGeometry {
+  const slab = new THREE.BoxGeometry(w, h, t);
+  slab.translate(0, h / 2, 0);
+  const parts: ThreeNS.BufferGeometry[] = [slab];
+  // Proud of the slab by less than the leaf's gap at its jamb, so a leaf swung square still clears it.
+  const raise = 0.0035;
+  for (const z of [-1, 1]) {
+    for (const dx of [-1, 1]) {
+      for (const [y, ph] of [[h * 0.29, h * 0.4], [h * 0.75, h * 0.28]] as const) {
+        parts.push(placedBox(THREE, w * 0.3, ph, raise, dx * w * 0.2, y, z * (t / 2 + raise / 2 - 0.001), 0.0012));
+      }
+    }
+  }
+  return mergeParts(THREE, parts);
+}
 
 /** A door, by its type (#922, #1034): one leaf, two, a sliding pane, an open archway, and the doors of Catalogue II. */
 export function buildDoor(ctx: BuilderContext): ThreeNS.Group {
@@ -142,7 +193,7 @@ function buildDoubleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
   // Each leaf from just inside its casing to just short of the middle.
   const leafWidth = -hingeX - DOOR_LEAF_MEETING_GAP;
   const back = hingeX - (-item.width / 2 + DOOR_FRAME + DOOR_LEAF_MEETING_GAP);
-  const leafGeo = new THREE.BoxGeometry(leafWidth + back, item.height * 0.97, leafThickness);
+  const leafGeo = glazed ? null : panelledLeaf(THREE, leafWidth + back, item.height * 0.97, leafThickness);
   const side = item.swingOut ? -1 : undefined;
   const handleGeo = new THREE.SphereGeometry(0.04, 12, 10);
   for (const sign of [1, -1] as const) {
@@ -155,9 +206,9 @@ function buildDoubleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
       const leaf = glazedLeaf(THREE, leafWidth + back, item.height * 0.97, leafThickness, frameMat, glassMat, 3, 0.14);
       leaf.position.set((sign * (leafWidth - back)) / 2, item.height * 0.015, 0);
       pivot.add(leaf);
-    } else {
+    } else if (leafGeo) {
       const slab = mesh(THREE, leafGeo, frameMat);
-      slab.position.set((sign * (leafWidth - back)) / 2, item.height / 2, 0);
+      slab.position.set((sign * (leafWidth - back)) / 2, item.height * 0.015, 0);
       pivot.add(slab);
     }
     const handle = mesh(THREE, handleGeo, handleMat);
@@ -308,12 +359,8 @@ function buildSingleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
     leaf.position.set(-hingeX, item.height * 0.015, 0);
     pivot.add(leaf);
   } else {
-    const slab = mesh(
-      THREE,
-      new THREE.BoxGeometry(leafWidth, item.height * 0.97, leafThickness),
-      frameMat
-    );
-    slab.position.set(-hingeX, item.height / 2, 0);
+    const slab = mesh(THREE, panelledLeaf(THREE, leafWidth, item.height * 0.97, leafThickness), frameMat);
+    slab.position.set(-hingeX, item.height * 0.015, 0);
     pivot.add(slab);
   }
 

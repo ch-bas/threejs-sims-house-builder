@@ -308,7 +308,7 @@ components/
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
     │   ├── usdz-export.ts               The export building as a 1:50 USDZ for AR Quick Look (#937): rigged people baked into their pose, mirrors folded into geometry, two-sided parts given an inside copy, three's USDZExporter
     │   ├── wall-openings.ts             Door / window → exterior wall cutouts
-    │   ├── reveals.ts                   Window and door reveals in the outer walls: linings, and the set-back of the frame (#758)
+    │   ├── reveals.ts                   Window and door reveals in the outer walls: linings, the set-back of the frame, a door's head trim (#758)
     │   ├── interior-walls.ts            Drawn-segment interior walls with cutouts
     │   ├── stairwell-rail.ts            The stairwell guard rail mesh: posts, handrail, bottom rail and balusters merged per storey; hides with the partitions (#923)
     │   ├── measurement.ts               Distance-tool spheres + line (3D; the plan draws its own, canvas-2d/plan-measure.ts)
@@ -326,7 +326,7 @@ components/
     │   ├── floor-patterns.ts            Procedural CanvasTexture floors
     │   ├── wall-patterns.ts             Procedural CanvasTexture walls
     │   ├── surface-maps.ts              Normal and roughness maps from a pattern's height tile (#757)
-    │   ├── texture-settings.ts          Renderer anisotropy captured at init, for the CanvasTexture builders
+    │   ├── texture-settings.ts          Renderer anisotropy captured at init, for the CanvasTexture builders; the Low tier's shell-detail switch (reveals)
     │   ├── texture-lru.ts               LRU cache for texture masters (evict + dispose)
     │   ├── signal-overlay.ts            Wi-Fi / CCTV ring overlays
     │   ├── camera-vision.ts             Directional CCTV vision-cone overlays; no alert through walls (#590), depth-tested under another storey or while walking (#552)

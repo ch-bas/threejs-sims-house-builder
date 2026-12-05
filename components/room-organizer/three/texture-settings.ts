@@ -85,7 +85,22 @@ export function patternReliefEnabled(): boolean {
   return getPatternSize() > PHONE_PATTERN_SIZE;
 }
 
-/** Doors and windows set into reveals in the outer walls (#758): not on phones. */
-export function revealsEnabled(): boolean {
-  return getPatternSize() > PHONE_PATTERN_SIZE;
+let lowDetail = false;
+
+/**
+ * The explicit Low quality tier (#758): the shell's close-range detail
+ * (reveals, door head trims) is left out, as on phones. Auto
+ * never sets it: a phone's Auto is Low already and drops them by device, and
+ * every other device's Auto keeps them. True when it changed.
+ */
+export function setLowShellDetail(low: boolean): boolean {
+  if (low === lowDetail) return false;
+  lowDetail = low;
+  return true;
 }
+
+/** Doors and windows set into reveals in the outer walls (#758): not on phones, nor on the Low tier. */
+export function revealsEnabled(): boolean {
+  return !lowDetail && getPatternSize() > PHONE_PATTERN_SIZE;
+}
+

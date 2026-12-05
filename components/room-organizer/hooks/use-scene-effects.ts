@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
 import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
@@ -67,6 +67,7 @@ import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeR
 import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
+import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { usePlanCalibration } from './plan-calibration';
@@ -278,6 +279,13 @@ export function useSceneEffects({
   // so nothing is ghosted. Leaving restores the user's own choice.
   const allFloors = view.showAllFloors || walkthroughActive;
   const roofStyle = layout.roof?.style;
+  // An explicit Low tier leaves the shell's close-range detail out (reveals,
+  // door head trims; #758). Set in a layout effect, so
+  // every build effect of the same commit reads it; Auto never sets it.
+  const lowShellDetail = view.renderQuality === 'low';
+  useLayoutEffect(() => {
+    setLowShellDetail(lowShellDetail);
+  }, [lowShellDetail]);
   const ghostOtherFloors = otherFloorGhostOpacity(allFloors, wallDisplay, false) !== undefined;
   // Every storey is built while walking, but indoors only the walker's is
   // drawn, with its neighbours while it is on or near the stairs: a tall
@@ -379,8 +387,8 @@ export function useSceneEffects({
   }, [heldPlansKey]);
   useEffect(() => clearFloorPlanDecodes, []);
   const revealWallsKey = useMemo(
-    () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? [])]),
-    [tracedPlansKey, layout.floors]
+    () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? []), lowShellDetail]),
+    [tracedPlansKey, layout.floors, lowShellDetail]
   );
 
   const interiorWallsKey = useMemo(
@@ -600,6 +608,8 @@ export function useSceneEffects({
     tracedPlansKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
+    // Linings (#758).
+    lowShellDetail,
   ]);
 
   // Cutaway on orbit

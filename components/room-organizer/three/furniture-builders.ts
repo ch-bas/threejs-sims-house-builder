@@ -45,7 +45,7 @@ import {
   buildConsoleTable, buildFarmhouseTable, buildGlassCoffeeTable, buildBarTable,
 } from './builders/builders-seating-ii';
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
-import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
+import { addDoorHeadTrim, buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
 import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
@@ -230,6 +230,8 @@ export function createFurnitureModel(
   // an Object.prototype member and crash the editor on every load (#568).
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
+  // A door set into a reveal wears a head trim on the facade (#758).
+  if (revealSetback !== 0) addDoorHeadTrim(ctx, group);
   setBackOpening(group, revealSetback);
   if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
   return group;
