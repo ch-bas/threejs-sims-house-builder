@@ -229,7 +229,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
           size="sm"
           className="w-full text-xs"
         >
-          📐 {t('panelsBBuild.houseFromPlan')}
+          <InlineIcon name="home" />{t('panelsBBuild.houseFromPlan')}
         </Button>
       )}
       {transform && (
