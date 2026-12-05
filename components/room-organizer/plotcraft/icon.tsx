@@ -44,6 +44,14 @@ export type PlotcraftIconName =
   | 'exercise-bike'
   | 'hot-tub'
   | 'car'
+  // #1114: flex and multigenerational pieces; #1116: favourites and the eyedropper
+  | 'wall-bed'
+  | 'grab-rail'
+  | 'level-shower'
+  | 'stair-lift'
+  | 'star'
+  | 'star-filled'
+  | 'pipette'
   | 'wood-stove'
   | 'column'
   | 'screen'
@@ -355,6 +363,48 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <path d="M2 12h20v6a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2z" />
       <path d="M2 15h20" />
       <path d="M8 9c-1 -1.5 1 -2.5 0 -4M12 9c-1 -1.5 1 -2.5 0 -4M16 9c-1 -1.5 1 -2.5 0 -4" />
+    </>
+  ),
+  'wall-bed': (
+    <>
+      <path d="M4 3h16v18M4 3v18" />
+      <path d="M4 14h16M4 17h16" />
+      <path d="M6 14v-2h4v2" />
+      <path d="M7 17v4M17 17v4" />
+    </>
+  ),
+  'grab-rail': (
+    <>
+      <path d="M3 4v16" />
+      <path d="M3 9h3M3 15h3" />
+      <path d="M6 9a3 3 0 0 1 3 -3h9a3 3 0 0 1 0 6H9" />
+      <path d="M6 15h12" />
+    </>
+  ),
+  'level-shower': (
+    <>
+      <path d="M2 21h20" />
+      <path d="M17 21V5" />
+      <path d="M6 3v4M4 7h4" />
+      <path d="M5 10l-1 2M7 10l1 2M6 13v2" />
+      <path d="M10 20.5h4" />
+    </>
+  ),
+  'stair-lift': (
+    <>
+      <path d="M3 21h4v-4h4v-4h4v-4h4" />
+      <path d="M4 15l14 -12" />
+      <path d="M7 11h4v-4" />
+      <path d="M7 11v2h5" />
+    </>
+  ),
+  star: <path d="M12 3l2.7 5.6l6.1 .9l-4.4 4.3l1 6.1l-5.4 -2.9l-5.4 2.9l1 -6.1l-4.4 -4.3l6.1 -.9z" />,
+  'star-filled': <path d="M12 3l2.7 5.6l6.1 .9l-4.4 4.3l1 6.1l-5.4 -2.9l-5.4 2.9l1 -6.1l-4.4 -4.3l6.1 -.9z" fill="currentColor" />,
+  pipette: (
+    <>
+      <path d="M14 4l6 6" />
+      <path d="M17 7l2.5 -2.5a1.5 1.5 0 0 0 -2 -2L15 5" />
+      <path d="M15 6l-10 10l-1 4l4 -1l10 -10" />
     </>
   ),
   car: (
@@ -1322,6 +1372,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
   // #621
   treadmill: 'treadmill', 'exercise-bike': 'exercise-bike', 'hot-tub': 'hot-tub', car: 'car',
+  // #1114
+  'wall-bed': 'wall-bed', 'grab-rail': 'grab-rail', 'level-access-shower': 'level-shower', 'stair-lift': 'stair-lift',
 };
 
 /**

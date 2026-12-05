@@ -299,4 +299,12 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'दोपहर',
   'time:dusk': 'शाम',
   'time:midnight': 'रात',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'दीवार में मुड़ने वाला पलंग',
+  'grab-rail': 'सहारे की रेलिंग',
+  'level-access-shower': 'बिना देहरी का शॉवर',
+  'stair-lift': 'सीढ़ी लिफ़्ट',
+  'template:officeGuest': 'दफ़्तर और मेहमान कमरा',
+  'template:inLawSuite': 'भूतल पर बुज़ुर्गों का सुइट',
 };

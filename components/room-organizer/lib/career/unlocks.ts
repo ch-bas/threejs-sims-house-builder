@@ -91,6 +91,10 @@ const TYPE_TIERS: Readonly<Record<string, 2 | 3>> = {
   // #621
   treadmill: 2,
   'exercise-bike': 2,
+  // #1114: the grab rail stays a basic; the wall bed, the shower and the lift come with experience.
+  'wall-bed': 2,
+  'level-access-shower': 2,
+  'stair-lift': 2,
 };
 
 /** The catalogue tier an item type belongs to: 1 for the starter catalogue and any type not listed. */

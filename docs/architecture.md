@@ -66,7 +66,7 @@ components/
     │   └── index.ts                    Barrel
     ├── lib/                             Pure domain code, no React/Three
     │   ├── types.ts                     RoomLayout / FloorLayout / ViewSettings / etc.
-    │   ├── constants.ts                 Catalog (164 items in 12 categories) with colour variants, templates, MAX_FLOORS
+    │   ├── constants.ts                 Catalog (168 items in 12 categories) with colour variants, templates, MAX_FLOORS
     │   ├── schema.ts                    Type guards, legacy migration, caps that repair (never refuse)
     │   ├── geometry.ts                  Collision (items, keep-out, partitions), bounds, snap, auto-organize
     │   ├── collision-reason.ts          The sentence for why an item shows red (rules live in geometry.ts)
@@ -304,6 +304,7 @@ components/
     │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
     │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
+    │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
     │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone

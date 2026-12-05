@@ -312,4 +312,12 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Mediodía',
   'time:dusk': 'Atardecer',
   'time:midnight': 'Noche',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Cama abatible',
+  'grab-rail': 'Barra de apoyo',
+  'level-access-shower': 'Ducha a ras de suelo',
+  'stair-lift': 'Salvaescaleras',
+  'template:officeGuest': 'Despacho y cuarto de invitados',
+  'template:inLawSuite': 'Suite para mayores en planta baja',
 };

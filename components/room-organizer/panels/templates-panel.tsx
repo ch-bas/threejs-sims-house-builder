@@ -23,6 +23,9 @@ export const TEMPLATE_LABELS: Readonly<Record<RoomTemplateKey, string>> = {
   bathroom: '🛁 Bathroom',
   studio: '🏠 Studio Apartment',
   twoStory: '🏡 Two-Story Home',
+  // #1114
+  officeGuest: '🛏️ Home Office / Guest Room',
+  inLawSuite: '🏠 Ground-Floor In-Law Suite',
 };
 
 /** Every template, in the select's order (the start chooser shows them too, #721). */

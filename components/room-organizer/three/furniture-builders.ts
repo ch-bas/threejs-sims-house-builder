@@ -17,6 +17,7 @@ import {
 import {
   buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera, buildTreadmill, buildExerciseBike,
 } from './builders/builders-electronics';
+import { buildGrabRail, buildLevelAccessShower, buildStairLift, buildWallBed } from './builders/builders-flex';
 import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
@@ -203,6 +204,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'exercise-bike': buildExerciseBike,
   'hot-tub': buildHotTub,
   car: buildCar,
+  // #1114
+  'wall-bed': buildWallBed,
+  'grab-rail': buildGrabRail,
+  'level-access-shower': buildLevelAccessShower,
+  'stair-lift': buildStairLift,
 };
 
 /**

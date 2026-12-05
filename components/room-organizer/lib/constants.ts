@@ -412,9 +412,32 @@ export const FURNITURE_CATALOG = [
     type: 'car', category: 'outdoor', name: 'Car', width: 1.8, depth: 4.3, height: 1.45, color: '#B23A3A', icon: '🚗', price: 7500,
     variants: [{ name: 'Red', color: '#B23A3A' }, { name: 'Silver', color: '#B0BEC5' }, { name: 'Black', color: '#263238' }, { name: 'Sea blue', color: '#2E86AB' }],
   },
+  // #1114: flex and multigenerational pieces. The wall bed is shown folded
+  // down (a bed to the walkers); its colour is the cabinet's. The grab rail
+  // hangs on a wall (lib/mount-band); the stair lift stands beside a stair,
+  // its rail rising towards +z as the stairs do.
+  {
+    type: 'wall-bed', category: 'bedroom', name: 'Fold-down Wall Bed', width: 1.6, depth: 2.2, height: 2.2, color: '#ECEFF1', icon: '🛏️', price: 1450,
+    variants: [{ name: 'White', color: '#ECEFF1' }, { name: 'Oak', color: '#B5895A' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  {
+    type: 'grab-rail', category: 'bathroom', name: 'Grab Rail', width: 0.6, depth: 0.1, height: 0.08, color: '#B0BEC5', icon: '🦯', price: 45,
+    variants: [{ name: 'Chrome', color: '#B0BEC5' }, { name: 'White', color: '#F5F5F5' }, { name: 'Black', color: '#263238' }],
+  },
+  {
+    type: 'level-access-shower', category: 'bathroom', name: 'Level-access Shower', width: 1.4, depth: 1.0, height: 2.1, color: '#CFD8DC', icon: '🚿', price: 1350,
+    variants: [{ name: 'Grey', color: '#CFD8DC' }, { name: 'White', color: '#F5F5F5' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  {
+    type: 'stair-lift', category: 'structure', name: 'Stair Lift', width: 0.75, depth: 2.4, height: 2.9, color: '#B8A99A', icon: '💺', price: 3200,
+    variants: [{ name: 'Oatmeal', color: '#B8A99A' }, { name: 'Slate', color: '#4A5568' }, { name: 'Navy', color: '#34495E' }],
+  },
 ] as const satisfies readonly CatalogItem[];
 
-export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';
+export type RoomTemplateKey =
+  | 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory'
+  // #1114
+  | 'officeGuest' | 'inLawSuite';
 
 function singleFloorTemplate(
   name: string,
@@ -468,6 +491,20 @@ function templateOpening(
           : { position: { x: -halfW, z: along }, rotation: Math.PI / 2 };
   return { id, type, category: 'structure', ...catalog, ...seat };
 }
+
+/**
+ * A template piece straight from its catalogue entry (#1114): the first
+ * entry of `type`, in its own colour, never carrying the entry's variants.
+ */
+function templatePiece(id: string, type: string, position: { x: number; z: number }, rotation = 0): FloorLayout['items'][number] {
+  const entry = (FURNITURE_CATALOG as readonly CatalogItem[]).find((candidate) => candidate.type === type);
+  if (!entry) throw new Error(`no catalogue entry for ${type}`);
+  const { variants: _variants, ...fields } = entry;
+  return { ...fields, id, position, rotation };
+}
+
+/** #1114: the in-law suite's bathroom, walled off in the north-east corner, its doorway 1.1 m wide. */
+const IN_LAW_SUITE = { width: 7, depth: 5 } as const;
 
 export const ROOM_TEMPLATES = {
   bedroom: singleFloorTemplate('Bedroom', 4, 3.5, '#F5E6D3', [
@@ -571,6 +608,55 @@ export const ROOM_TEMPLATES = {
           { id: 'ff-stairs', type: 'stairs', category: 'structure', name: 'Stairs', width: 1.2, depth: 2.4, height: 3.0, color: '#8B4513', icon: '🪜', price: 1500, position: { x: 2.0, z: 1.0 }, rotation: 0 },
           templateOpening('ff-window-1', 'window', 'north', -1.5, { width: 6, depth: 5 }),
           templateOpening('ff-window-2', 'window', 'west', 0, { width: 6, depth: 5 }),
+        ],
+      },
+    ],
+  },
+  // #1114: a study whose wall bed folds down for a guest.
+  officeGuest: singleFloorTemplate('Home Office / Guest Room', 4, 3.5, '#E8DCC4', [
+    templatePiece('wall-bed-1', 'wall-bed', { x: -1.1, z: -0.65 }),
+    templatePiece('desk-1', 'desk', { x: 1.2, z: -1.45 }),
+    templatePiece('computer-1', 'computer', { x: 1.2, z: -1.45 }),
+    templatePiece('chair-1', 'office-chair', { x: 1.2, z: -0.75 }, Math.PI),
+    templatePiece('lamp-1', 'lamp', { x: 0.15, z: -1.55 }),
+    templatePiece('bookshelf-1', 'bookshelf', { x: 1.85, z: 0.9 }, -Math.PI / 2),
+    templatePiece('plant-1', 'plant', { x: -1.7, z: 1.45 }),
+    templateOpening('door-1', 'door', 'south', 0.9, { width: 4, depth: 3.5 }),
+    templateOpening('window-1', 'window', 'east', -0.8, { width: 4, depth: 3.5 }),
+    templateOpening('window-2', 'window', 'west', 1.0, { width: 4, depth: 3.5 }),
+  ]),
+  // #1114: a step-free suite on one level: a bedroom with a sitting corner,
+  // a kitchenette, and a walled-off bathroom with a level-access shower and
+  // a grab rail by the toilet.
+  inLawSuite: {
+    name: 'Ground-Floor In-Law Suite',
+    width: IN_LAW_SUITE.width,
+    height: IN_LAW_SUITE.depth,
+    floors: [
+      {
+        id: 'ground',
+        name: 'Ground Floor',
+        floorColor: '#E8E0D4',
+        interiorWalls: [
+          { id: 'suite-wall-1', x1: 1, z1: -2.5, x2: 1, z2: -0.6 },
+          { id: 'suite-wall-2', x1: 1, z1: 0.5, x2: 3.5, z2: 0.5 },
+        ],
+        items: [
+          templatePiece('bed-1', 'bed', { x: -2.3, z: -1.7 }),
+          templatePiece('nightstand-1', 'nightstand', { x: -0.95, z: -2.3 }),
+          templatePiece('wardrobe-1', 'wardrobe', { x: -3.2, z: 0.6 }, Math.PI / 2),
+          templatePiece('armchair-1', 'armchair', { x: -1.0, z: 0.9 }),
+          templatePiece('tv-1', 'tv', { x: -1.0, z: 2.3 }, Math.PI),
+          templatePiece('fridge-1', 'fridge', { x: 1.6, z: 2.15 }, Math.PI),
+          templatePiece('counter-1', 'counter', { x: 2.6, z: 2.2 }, Math.PI),
+          templatePiece('shower-1', 'level-access-shower', { x: 2.7, z: -2.0 }),
+          templatePiece('toilet-1', 'toilet', { x: 3.15, z: -0.6 }, -Math.PI / 2),
+          templatePiece('grab-rail-1', 'grab-rail', { x: 3.45, z: -1.15 }, -Math.PI / 2),
+          templatePiece('sink-1', 'bathroom-sink', { x: 2.3, z: 0.2 }, Math.PI),
+          templateOpening('door-1', 'door', 'south', 0.3, IN_LAW_SUITE),
+          templateOpening('window-1', 'window', 'west', -1.5, IN_LAW_SUITE),
+          templateOpening('window-2', 'window', 'east', 1.5, IN_LAW_SUITE),
+          templateOpening('window-3', 'window', 'south', -2.5, IN_LAW_SUITE),
         ],
       },
     ],

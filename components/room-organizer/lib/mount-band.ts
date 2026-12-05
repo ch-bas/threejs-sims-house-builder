@@ -24,6 +24,8 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1035)
   'chandelier',
   'wall-light',
+  // #1114
+  'grab-rail',
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -75,6 +77,8 @@ export const RADIATOR_MOUNT_Y = 0.15;
 export const RADIATOR_VALVE_DROP = 0.08;
 export const BOILER_MOUNT_Y = 1.35;
 export const BOILER_PIPE_DROP = 0.15;
+/** #1114: a grab rail's bar at about the height of a hand pushing up from a seat. */
+export const GRAB_RAIL_MOUNT_Y = 0.8;
 /** Curtain panels hang from just under the rod for 95 % of the item height. */
 export const CURTAIN_PANEL_TOP_OFFSET = 0.06;
 export const CURTAIN_PANEL_FRACTION = 0.95;
@@ -129,6 +133,8 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   boiler: { mount: BOILER_MOUNT_Y, below: BOILER_PIPE_DROP, above: 0 },
   // Catalogue II (#1035)
   'wall-light': { mount: WALL_LIGHT_MOUNT_Y, below: 0, above: 0 },
+  // #1114
+  'grab-rail': { mount: GRAB_RAIL_MOUNT_Y, below: 0, above: 0 },
 };
 
 /**
@@ -177,7 +183,9 @@ export function mountBand(
     case 'mirror':
     case 'wall-clock':
     // Catalogue II (#1035)
-    case 'wall-light': {
+    case 'wall-light':
+    // #1114
+    case 'grab-rail': {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }

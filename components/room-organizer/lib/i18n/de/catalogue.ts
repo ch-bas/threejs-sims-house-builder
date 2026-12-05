@@ -312,4 +312,12 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Mittag',
   'time:dusk': 'Abend',
   'time:midnight': 'Nacht',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Schrankbett',
+  'grab-rail': 'Haltegriff',
+  'level-access-shower': 'Bodengleiche Dusche',
+  'stair-lift': 'Treppenlift',
+  'template:officeGuest': 'Arbeits- und Gästezimmer',
+  'template:inLawSuite': 'Einliegerwohnung im Erdgeschoss',
 };

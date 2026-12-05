@@ -312,4 +312,12 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Öğle',
   'time:dusk': 'Alaca\u00ADkaranlık',
   'time:midnight': 'Gece',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Katlanır Duvar Yatağı',
+  'grab-rail': 'Tutunma Barı',
+  'level-access-shower': 'Eşiksiz Duş',
+  'stair-lift': 'Merdiven Asansörü',
+  'template:officeGuest': 'Çalışma ve Misafir Odası',
+  'template:inLawSuite': 'Zemin Kat Ebeveyn Dairesi',
 };

@@ -70,7 +70,7 @@ describe('mountBand on a low storey (#610)', () => {
 
   it('keeps every hung decor item under the ceiling of a 1.2 m loft', () => {
     expect(decor.map((entry) => entry.type).sort()).toEqual([
-      'boiler', 'cooker-hood', 'curtains', 'mirror', 'mirror-cabinet', 'painting', 'radiator', 'towel-rail', 'wall-clock',
+      'boiler', 'cooker-hood', 'curtains', 'grab-rail', 'mirror', 'mirror-cabinet', 'painting', 'radiator', 'towel-rail', 'wall-clock',
       'wall-cupboard', 'wall-light', 'wall-shelf',
     ]);
     for (const entry of decor) {

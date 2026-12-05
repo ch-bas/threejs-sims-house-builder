@@ -77,6 +77,9 @@ const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
   'double-vanity': 'hygiene',
   // Catalogue II (#1035); the trampoline and the swing set are garden fun (lib/npc-garden).
   'upright-piano': 'fun',
+  // #1114
+  'wall-bed': 'energy',
+  'level-access-shower': 'hygiene',
 };
 
 /** Between mealtimes, the chance that a walker takes what it got from the fridge to the table. */
