@@ -45,7 +45,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'Pintasan keyboard',
   closeEsc: 'Tutup (Esc)',
   nudge: 'Geser {step} (Shift: {bigStep})',
-  shortcutsCard: '⌨️ Pintasan',
+  shortcutsCard: 'Pintasan',
   panelSections: 'Bagian panel',
   tabBuild: 'Bangun',
   tabBuildHint: 'Lantai, dinding, atap, ukuran',

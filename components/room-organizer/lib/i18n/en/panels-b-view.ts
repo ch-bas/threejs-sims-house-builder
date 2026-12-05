@@ -49,7 +49,7 @@ export const panelsBView = {
   shortcutsTitle: 'Keyboard shortcuts',
   closeEsc: 'Close (Esc)',
   nudge: 'Nudge {step} (Shift: {bigStep})',
-  shortcutsCard: '⌨️ Shortcuts',
+  shortcutsCard: 'Shortcuts',
   // Sidebar tabs and drawer
   panelSections: 'Panel sections',
   tabBuild: 'Build',

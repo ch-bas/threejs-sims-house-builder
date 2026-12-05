@@ -26,6 +26,7 @@ import { storeyPlan } from '../lib/storey-plans';
 import { MAX_STOREY_HEIGHT, MIN_STOREY_HEIGHT, storeyHeight } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FloorPlanFitMode, type FootprintCorner, type FootprintCutout } from '../lib/types';
 import { isComposingKey } from '../lib/walk-input';
+import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 
 const CORNER_LABELS: Record<FootprintCorner, MessageId> = {
   nw: 'panelsBBuild.cornerNw',
@@ -135,6 +136,12 @@ const FIT_MODE_HINTS: Record<FloorPlanFitMode, MessageId> = {
   contain: 'panelsBBuild.fitContainHint',
 };
 
+const FIT_MODE_ICONS: Record<FloorPlanFitMode, PlotcraftIconName> = {
+  stretch: 'arrows-h',
+  cover: 'ruler',
+  contain: 'painting',
+};
+
 /** The traced image's size in pixels, or null when it can't be decoded. */
 async function imageSize(url: string): Promise<{ width: number; height: number } | null> {
   const image = new Image();
@@ -198,7 +205,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
           size="sm"
           className="flex-1 text-xs"
         >
-          📏 {transform ? t('panelsBBuild.measureAgain') : t('panelsBBuild.calibrateScale')}
+          <InlineIcon name="ruler" />{transform ? t('panelsBBuild.measureAgain') : t('panelsBBuild.calibrateScale')}
         </Button>
         {transform && (
           <Button
@@ -209,7 +216,7 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
             size="sm"
             className="flex-1 text-xs"
           >
-            ✋ {t('panelsBBuild.move')}
+            <InlineIcon name="move" />{t('panelsBBuild.move')}
           </Button>
         )}
       </div>
@@ -371,7 +378,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           <div className="mt-2 space-y-2">
             {plan.floorPlanImage ? (
               <>
-                <div className="text-xs text-muted-foreground bg-green-50 p-2 rounded">{t('panelsBBuild.planUploaded')}</div>
+                <div className="text-xs text-emerald-200 bg-emerald-500/15 p-2 rounded"><InlineIcon name="check" />{t('panelsBBuild.planUploaded')}</div>
                 <div>
                   <Label htmlFor={opacityId} className="text-xs">
                     {t('panelsBBuild.opacity', { percent: ((plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0) })}
@@ -454,6 +461,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                     <option value="contain">{t('panelsBBuild.fitContain')}</option>
                   </Select>
                   <p className="text-xs text-muted-foreground mt-1">
+                    <InlineIcon name={FIT_MODE_ICONS[plan.floorPlanFitMode ?? 'stretch']} />
                     {t(FIT_MODE_HINTS[plan.floorPlanFitMode ?? 'stretch'])}
                   </p>
                 </div>
@@ -490,7 +498,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
                   size="sm"
                   className="w-full text-xs"
                 >
-                  {t('panelsBBuild.uploadPlan')}
+                  <InlineIcon name="upload" />{t('panelsBBuild.uploadPlan')}
                 </Button>
                 <p className="text-xs text-muted-foreground">{t('panelsBBuild.uploadPlanNote')}</p>
               </>

@@ -45,7 +45,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'キーボードショートカット',
   closeEsc: '閉じる（Esc）',
   nudge: '{step} ずつ移動（Shift：{bigStep}）',
-  shortcutsCard: '⌨️ ショートカット',
+  shortcutsCard: 'ショートカット',
   panelSections: 'パネルのセクション',
   tabBuild: '建築',
   tabBuildHint: '階、壁、屋根、寸法',

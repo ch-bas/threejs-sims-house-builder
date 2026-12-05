@@ -58,6 +58,7 @@ import {
   withSnapshotPlans,
 } from '../lib/version-history';
 import { isComposingKey } from '../lib/walk-input';
+import { Icon, InlineIcon } from '../plotcraft/icon';
 import { PlanThumb } from './plan-thumb';
 import { RecoveryEntry } from './recovery-entry';
 import type { ConfirmOptions } from '../lib/confirm-dialog';
@@ -522,7 +523,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBHouse.savedLayoutsTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="bookshelf" />{t('panelsBHouse.savedLayoutsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-2">
@@ -535,7 +536,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
             className="text-xs"
           />
           <Button onClick={() => void handleSave()} size="sm">
-            {t('panelsBHouse.save')}
+            <InlineIcon name="save" />{t('panelsBHouse.save')}
           </Button>
         </div>
         <LoadedStatus note={loaded} section="saved" />
@@ -561,7 +562,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
           </ul>
         )}
         <div className="border-t pt-3 space-y-2">
-          <div className="text-sm font-semibold">{t('panelsBHouse.pasteboardTitle')}</div>
+          <div className="text-sm font-semibold"><InlineIcon name="clipboard" />{t('panelsBHouse.pasteboardTitle')}</div>
           <p className="text-xs text-muted-foreground">{t('panelsBHouse.pasteboardHelp')}</p>
           <form
             className="flex gap-2"
@@ -649,7 +650,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
         <div className="border-t pt-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 ref={historyHeadingRef} tabIndex={-1} className="text-sm font-semibold outline-none">
-              {t('panelsBHouse.historyTitle')}
+              <InlineIcon name="clock" />{t('panelsBHouse.historyTitle')}
             </h3>
             <Button
               size="sm"
@@ -658,7 +659,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
               onClick={handleKeepCurrent}
               title={t('panelsBHouse.keepCurrentHint')}
             >
-              {t('panelsBHouse.keepCurrent')}
+              <InlineIcon name="pin" />{t('panelsBHouse.keepCurrent')}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">{t('panelsBHouse.historyHelp')}</p>
@@ -735,7 +736,7 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
         </div>
       </button>
       <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: houseLabel(entry.name) })}>
-        ✕
+        <Icon name="close" size={12} />
       </Button>
     </li>
   );
@@ -782,7 +783,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
               : t('panelsBHouse.restoreNamedFrom', { name: houseLabel(summary.name), date })
           }
         >
-          {t('panelsBHouse.restore')}
+          <InlineIcon name="undo" />{t('panelsBHouse.restore')}
         </Button>
         <Button
           size="sm"
@@ -796,7 +797,7 @@ function HistoryRow({ summary, change, onRestore, onKeep }: HistoryRowProps): JS
               : t('panelsBHouse.keepNamedFrom', { name: houseLabel(summary.name), date })
           }
         >
-          {t('panelsBHouse.keep')}
+          <InlineIcon name="pin" />{t('panelsBHouse.keep')}
         </Button>
       </div>
     </li>
@@ -848,7 +849,7 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
       <PlanThumb layout={load} width={THUMB_WIDTH} height={THUMB_HEIGHT} className="rounded border bg-muted shrink-0" />
       <div className="flex-1 min-w-0" title={when}>
         {draft === null ? (
-          <div className="font-medium truncate">📌 {version.label}</div>
+          <div className="font-medium truncate"><InlineIcon name="pin" />{version.label}</div>
         ) : (
           <Input
             value={draft}
@@ -880,10 +881,10 @@ function KeptRow({ version, takeFocus, onFocused, onRestore, onRename, onUnkeep 
           {draft === null ? (
             <>
               <Button ref={restoreRef} size="sm" variant="ghost" className="h-6 px-2" onClick={onRestore} aria-label={t('panelsBHouse.restoreNamedFrom', { name: version.label, date: when })}>
-                {t('panelsBHouse.restore')}
+                <InlineIcon name="undo" />{t('panelsBHouse.restore')}
               </Button>
               <Button ref={renameRef} size="sm" variant="ghost" className="h-6 px-2" onClick={() => setDraft(version.label)} aria-label={t('panelsBHouse.renameNamed', { label: version.label })}>
-                {t('panelsBHouse.rename')}
+                <InlineIcon name="build" />{t('panelsBHouse.rename')}
               </Button>
               <Button
                 size="sm"

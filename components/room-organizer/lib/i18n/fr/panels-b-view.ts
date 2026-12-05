@@ -45,7 +45,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'Raccourcis clavier',
   closeEsc: 'Fermer (Échap)',
   nudge: 'Décaler de {step} (Maj : {bigStep})',
-  shortcutsCard: '⌨️ Raccourcis',
+  shortcutsCard: 'Raccourcis',
   panelSections: 'Sections du panneau',
   tabBuild: 'Construire',
   tabBuildHint: 'Étages, murs, toit, cotes',

@@ -13,7 +13,7 @@ export const panelsBBuild = {
   off: 'Off',
 
   // Roof
-  roofTitle: '🏠 Roof',
+  roofTitle: 'Roof',
   roofStyleLabel: 'Style',
   roofStyleAria: 'Roof style',
   roofColour: 'Colour',
@@ -68,9 +68,9 @@ export const panelsBBuild = {
   cutoutHint: 'Cut a corner out of the house to make an L, on every floor.',
 
   // Room settings: floor plan image
-  fitStretchHint: '↔️ Stretches image to fill entire room',
-  fitCoverHint: '📐 Covers room, may crop image',
-  fitContainHint: '🖼️ Shows full image, may have gaps',
+  fitStretchHint: 'Stretches image to fill entire room',
+  fitCoverHint: 'Covers room, may crop image',
+  fitContainHint: 'Shows full image, may have gaps',
   planUnreadable: "The floor plan image couldn't be read",
   calibratedFt: 'Calibrated: 1 ft is {pixels} image pixels.',
   calibratedM: 'Calibrated: 1 m is {pixels} image pixels.',
@@ -92,7 +92,7 @@ export const panelsBBuild = {
   storeyHint: '{floor}, floor to floor. Try {basement} for a basement or {loft} for a loft knee wall.',
   floorColour: 'Floor colour',
   floorPlanImage: 'Floor Plan Image',
-  planUploaded: '✓ Floor plan uploaded',
+  planUploaded: 'Floor plan uploaded',
   opacity: 'Opacity: {percent}%',
   usePlanAs: 'Use the plan as',
   planAsGround: 'The ground floor',
@@ -109,7 +109,7 @@ export const panelsBBuild = {
   fitCover: 'Cover (No Gaps)',
   fitContain: 'Contain (Show All)',
   removePlan: 'Remove Floor Plan',
-  uploadPlan: '📤 Upload Floor Plan',
+  uploadPlan: 'Upload Floor Plan',
   uploadPlanNote: 'Upload an image to overlay on your room layout',
 
   // Room transfer row
@@ -145,13 +145,13 @@ export const panelsBBuild = {
   neighbourEast: 'East',
   neighbourStreet: 'Street',
   neighbourAcross: 'Across the road',
-  siteTitle: '⛰️ Site',
+  siteTitle: 'Site',
   slopedSite: 'Sloped site',
   streetLevel: 'Street level ({unit})',
   gardenLevel: 'Garden level ({unit})',
   neighbours: 'Neighbours',
   shuffleStreetTitle: 'Re-roll the houses along the street',
-  shuffleStreet: '🎲 Shuffle street',
+  shuffleStreet: 'Shuffle street',
   frontage: 'Frontage',
   frontGarden: 'Front garden',
   pavement: 'Pavement',
@@ -170,10 +170,10 @@ export const panelsBBuild = {
   noon: 'Noon',
   dusk: 'Dusk',
   night: 'Night',
-  timeOfDayTitle: '🕒 Time of Day',
+  timeOfDayTitle: 'Time of Day',
   timeOfDayAria: 'Time of day',
-  stopTime: '⏸ Stop time',
-  speedUpTime: '▶ Speed up time',
+  stopTime: 'Stop time',
+  speedUpTime: 'Speed up time',
   weatherAria: 'Weather',
 
   // Statistics
@@ -181,7 +181,7 @@ export const panelsBBuild = {
   nothingYet: 'nothing yet',
   storeyLacks: '{floor}: {needs}',
   roomNumber: 'Room {number}',
-  statsTitle: '📊 Statistics',
+  statsTitle: 'Statistics',
   wholeHouse: 'Whole house',
   items: 'Items',
   floors: 'Floors',

@@ -30,6 +30,7 @@ import {
 } from '../lib/storage-meter';
 import { clearSnapshots, subscribeSnapshots } from '../lib/version-history';
 import { buildSiteCode, loadUsageCountChoice, saveUsageCountChoice, subscribeUsageCountChoice } from '../lib/visit-count';
+import { InlineIcon } from '../plotcraft/icon';
 import type { RoomLayout } from '../lib/types';
 
 export interface StoragePanelProps {
@@ -231,7 +232,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   return (
     <Card ref={cardRef}>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBHouse.storageTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="save" />{t('panelsBHouse.storageTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -305,7 +306,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                     title={editHint ?? t('panelsBHouse.deleteSavedHint')}
                     onClick={() => void handleDeleteLibraryHouse(slot)}
                   >
-                    🗑
+                    <InlineIcon name="demolish" gap={false} />
                   </Button>
                 </li>
               ))}
@@ -321,6 +322,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
           title={editHint}
           onClick={() => void handleClearRestorePoints()}
         >
+          <InlineIcon name="demolish" />
           {restorePointChars > 0
             ? t('panelsBHouse.deleteAllPointsSize', { size: formatStorageSize(restorePointChars) })
             : t('panelsBHouse.deleteAllPoints')}
@@ -353,7 +355,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
               title={t('panelsBHouse.backupAllHint')}
               onClick={handleBackup}
             >
-              {t('panelsBHouse.backupAll')}
+              <InlineIcon name="download" />{t('panelsBHouse.backupAll')}
             </Button>
             <Button
               variant="outline"
@@ -366,7 +368,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                 fileInputRef.current?.click();
               }}
             >
-              {t('panelsBHouse.restoreFile')}
+              <InlineIcon name="upload" />{t('panelsBHouse.restoreFile')}
             </Button>
             <Button
               variant="outline"
@@ -379,7 +381,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                 fileInputRef.current?.click();
               }}
             >
-              {t('panelsBHouse.replaceFile')}
+              <InlineIcon name="upload" />{t('panelsBHouse.replaceFile')}
             </Button>
             {undoCopy && (
               <Button
@@ -394,6 +396,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                   });
                 }}
               >
+                <InlineIcon name="undo" />
                 {t(undoCopy.kind === 'replace' ? 'panelsBHouse.undoReplace' : 'panelsBHouse.undoPutBack', {
                   age: formatAge(Math.max(0, Date.now() - undoCopy.takenAt)),
                 })}

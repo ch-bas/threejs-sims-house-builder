@@ -9,7 +9,7 @@ import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
 import { ignoresKey } from '../lib/walk-input';
 import { parseWallLength, type WallSnapKind } from '../lib/wall-snap';
-import { Icon } from '../plotcraft/icon';
+import { Icon, InlineIcon } from '../plotcraft/icon';
 import { ChipButton } from './chip-controls';
 import type { MessageId } from '../lib/i18n';
 import type { Vec2 } from '../lib/types';
@@ -149,7 +149,7 @@ export function WallDrawChip({ status, onLength, onFieldOpen }: WallDrawChipProp
           )}
           {status.stamp.refusal && (
             <div className="pc-blurb" style={{ fontSize: 11, paddingLeft: 20 }}>
-              ⚠ {status.stamp.refusal}
+              <InlineIcon name="warn" />{status.stamp.refusal}
             </div>
           )}
         </>

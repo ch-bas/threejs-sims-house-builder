@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
 import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
+import { InlineIcon } from '../plotcraft/icon';
 
 export interface AchievementsPanelProps {
   unlocked: ReadonlySet<string>;
@@ -22,7 +23,7 @@ export function AchievementsPanel({ unlocked }: AchievementsPanelProps): JSX.Ele
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center justify-between">
-          <span>{t('aGame.achievementsTitle')}</span>
+          <span><InlineIcon name="trophy" />{t('aGame.achievementsTitle')}</span>
           <span className="text-xs text-muted-foreground">
             {unlockedCount}/{MAIN.length}
           </span>
@@ -76,8 +77,8 @@ function AchievementList({ list, unlocked, className = '' }: { list: readonly Ac
             key={achievement.id}
             className={`flex items-start gap-2 text-xs p-2 rounded border ${isUnlocked ? 'border-border bg-card' : 'border-dashed border-border'}`}
           >
-            <span role="img" aria-label={isUnlocked ? t('aGame.unlocked') : t('aGame.locked')} className={`text-base ${isUnlocked ? '' : 'grayscale opacity-60'}`}>
-              {isUnlocked ? achievement.icon : '🔒'}
+            <span role="img" aria-label={isUnlocked ? t('aGame.unlocked') : t('aGame.locked')} className={`text-base ${isUnlocked ? '' : 'text-muted-foreground'}`}>
+              {isUnlocked ? achievement.icon : <InlineIcon name="lock" gap={false} />}
             </span>
             <div className="flex-1">
               <p className="font-medium">{achievement.name}</p>

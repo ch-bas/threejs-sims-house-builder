@@ -45,7 +45,7 @@ export const panelsBView: Translation<typeof en> = {
   shortcutsTitle: 'Tastenkürzel',
   closeEsc: 'Schließen (Esc)',
   nudge: 'Verschieben um {step} (Umschalt: {bigStep})',
-  shortcutsCard: '⌨️ Tastenkürzel',
+  shortcutsCard: 'Tastenkürzel',
   panelSections: 'Bereiche',
   tabBuild: 'Bauen',
   tabBuildHint: 'Etagen, Wände, Dach, Maße',

@@ -17,6 +17,7 @@ import { floorRooms, hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect'
 import { houseRoomScores, ROOM_CHECKS, ROOM_TYPE_LABELS, roomCheckLabel, type RoomType } from '../lib/room-score';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from '../lib/street';
 import { zoneContains, zoneStats } from '../lib/zones';
+import { iconForCategory, InlineIcon } from '../plotcraft/icon';
 
 /** A row's name with its storey's once the house has several (the storey in the current language). */
 function withStorey(name: string, storey: string | null): string {
@@ -136,7 +137,7 @@ export function StatisticsPanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBBuild.statsTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="chart" />{t('panelsBBuild.statsTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
         <p className="text-muted-foreground">{t('panelsBBuild.wholeHouse')}</p>
@@ -154,7 +155,7 @@ export function StatisticsPanel(): JSX.Element {
             label={activeFloorName === undefined ? t('panelsBBuild.collisionsHere') : t('panelsBBuild.collisionsOn', { floor: activeFloorName })}
             highlight
           >
-            ⚠️ {collisionsOnActiveFloor}
+            <InlineIcon name="warn" />{collisionsOnActiveFloor}
           </StatRow>
         )}
 
@@ -174,7 +175,7 @@ export function StatisticsPanel(): JSX.Element {
           <div className="pt-2 border-t space-y-1">
             <p className="text-muted-foreground">{t('panelsBBuild.byCategory')}</p>
             {CATEGORIES.filter((category) => counts.has(category.key)).map((category) => (
-              <StatRow key={category.key} label={`${category.icon} ${categoryLabel(category.key)}`}>
+              <StatRow key={category.key} label={<><InlineIcon name={iconForCategory(category.key)} />{categoryLabel(category.key)}</>}>
                 {counts.get(category.key) ?? 0}
               </StatRow>
             ))}
@@ -287,7 +288,7 @@ export function StatisticsPanel(): JSX.Element {
 }
 
 interface StatRowProps {
-  label: string;
+  label: React.ReactNode;
   highlight?: boolean;
   children: React.ReactNode;
 }

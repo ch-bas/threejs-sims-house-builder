@@ -6,7 +6,7 @@ const counted = (p: MessageParams, one: string, other: string): string => fill(p
 /** The panels the first passes missed (#1039): walls and floor, the start chooser, zones and the zone chip. */
 export const tail = {
   // Walls & floor
-  wallsTitle: '🎨 Walls & Floor',
+  wallsTitle: 'Walls & Floor',
   floorPatternLabel: 'Floor Pattern',
   floorPatternAria: 'Floor pattern',
   wallPatternLabel: 'Wall Pattern',
@@ -46,9 +46,9 @@ export const tail = {
   save: 'Save',
 
   // Zones panel
-  zonesTitle: '🏷️ Zones',
-  drawingZones: '✏️ Drawing zones — click to stop',
-  drawZone: '✏️ Draw zone',
+  zonesTitle: 'Zones',
+  drawingZones: 'Drawing zones — click to stop',
+  drawZone: 'Draw zone',
   drawingHint: 'Drag a rectangle on the 2D plan, then name it.',
   nameRoomsHint: 'Name the rooms of this floor to see what each one costs and measures.',
   tooManyWalls: 'Rooms aren’t found on a floor with over {count} walls.',

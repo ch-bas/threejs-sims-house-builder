@@ -14,7 +14,7 @@ export const panelsBHouse = {
   undoBringsBack: 'Undo brings back the house it replaced.',
   delete: 'Delete',
   remove: 'Remove',
-  restore: '↩️ Restore',
+  restore: 'Restore',
   cantUndo: 'This can’t be undone.',
   countItems: (p: MessageParams) => counted(p, '{count} item', '{count} items'),
   countFloors: (p: MessageParams) => counted(p, '{count} floor', '{count} floors'),
@@ -23,9 +23,9 @@ export const panelsBHouse = {
   deletedNamed: 'Deleted “{name}”.',
 
   // Library: saved layouts
-  savedLayoutsTitle: '📚 Saved Layouts',
+  savedLayoutsTitle: 'Saved Layouts',
   layoutName: 'Layout name',
-  save: '💾 Save',
+  save: 'Save',
   noSaved: 'No saved layouts yet.',
   unreadableSaved: (p: MessageParams) =>
     counted(
@@ -48,7 +48,7 @@ export const panelsBHouse = {
   deleteNamed: 'Delete {name}',
 
   // Library: paste-board
-  pasteboardTitle: '📮 Paste-board',
+  pasteboardTitle: 'Paste-board',
   pasteboardHelp: 'Houses friends shared with you. Paste a share link to keep it here without replacing your own house.',
   pastePlaceholder: 'Paste a share link…',
   shareLink: 'Share link',
@@ -76,9 +76,9 @@ export const panelsBHouse = {
   removeReceivedBody: 'The link it came from still opens it.',
 
   // Library: history
-  historyTitle: '🕘 History',
+  historyTitle: 'History',
   keepCurrentHint: 'Keep the house as it is now: it stays until you stop keeping it',
-  keepCurrent: '📌 Keep this version',
+  keepCurrent: 'Keep this version',
   historyHelp: 'Automatic restore points, saved every few minutes while you build. Keep one to hold on to it.',
   keptVersions: 'Kept versions',
   noRestorePoints: 'No restore points yet.',
@@ -121,10 +121,10 @@ export const panelsBHouse = {
   keepHint: 'Keep this version: it stays until you stop keeping it',
   keepNamedFrom: 'Keep {name} from {date}',
   keepVersionFrom: 'Keep version from {date}',
-  keep: '📌 Keep',
+  keep: 'Keep',
   keptName: 'Name of this kept version',
   renameNamed: 'Rename {label}',
-  rename: '✏️ Rename',
+  rename: 'Rename',
   unpinHint: 'Stop keeping: it goes back among the restore points',
   stopKeepingNamed: 'Stop keeping {label}',
   unpin: 'Unpin',
@@ -147,7 +147,7 @@ export const panelsBHouse = {
   deleteRecovered: 'Delete the recovered copy',
 
   // Print
-  printButton: '📄 Print / PDF (to scale)',
+  printButton: 'Print / PDF (to scale)',
   printOptions: 'Print options',
   paper: 'Paper',
   orientation: 'Orientation',
@@ -162,7 +162,7 @@ export const panelsBHouse = {
   print: 'Print',
 
   // Storage & backup
-  storageTitle: '💽 Storage & backup',
+  storageTitle: 'Storage & backup',
   usedInBrowser: '{used} of about {quota} used in this browser',
   storageUsed: 'Browser storage used',
   usedOf: '{used} of about {quota}',
@@ -171,8 +171,8 @@ export const panelsBHouse = {
   savedLayoutsHeading: 'Saved layouts',
   deleteSavedNamed: 'Delete saved layout {name}',
   deleteSavedHint: 'Delete this saved layout…',
-  deleteAllPoints: '🧹 Delete all restore points',
-  deleteAllPointsSize: '🧹 Delete all restore points ({size})',
+  deleteAllPoints: 'Delete all restore points',
+  deleteAllPointsSize: 'Delete all restore points ({size})',
   deleteAllPointsTitle: 'Delete every restore point?',
   deleteAllPointsBody: 'Saved layouts and the open house are kept.',
   restorePointsDeleted: 'Restore points deleted.',
@@ -188,13 +188,13 @@ export const panelsBHouse = {
   remindHint: 'At most once a week, after edits on three days with no backup, or two weeks after the last one',
   remind: 'Remind me to back up',
   backupAllHint: 'Download the house, saved layouts, restore points, sets and settings as one file',
-  backupAll: '⬇ Back up all',
+  backupAll: 'Back up all',
   restoreFileHint: 'Add what this browser lacks from a backup file',
-  restoreFile: '⬆ Restore…',
+  restoreFile: 'Restore…',
   replaceFileHint: 'Make this browser’s saved layouts, received houses, sets and settings match a backup file',
-  replaceFile: '⬆ Replace…',
-  undoReplace: '↩ Undo replace ({age})',
-  undoPutBack: '↩ Undo put-back ({age})',
+  replaceFile: 'Replace…',
+  undoReplace: 'Undo replace ({age})',
+  undoPutBack: 'Undo put-back ({age})',
   undoReplaceHint: 'Put back what was here before, from the safety copy',
   usageCount: 'Anonymous usage count',
   usageCountHelp: 'Counts visits and a few actions, anonymously: no cookies, no house data.',
@@ -210,11 +210,11 @@ export const panelsBHouse = {
   challengeDone: 'Done',
 
   // Themes
-  themes: '🎭 Themes',
+  themes: 'Themes',
   themesHelp: 'Applies new walls, floor, and category-based colours. Use Undo to revert.',
 
   // Furniture sets
-  setsTitle: '📦 Furniture Sets',
+  setsTitle: 'Furniture Sets',
   setTooSmall: 'The room is too small for this set',
   roomTooSmall: 'Room too small',
   deleteSetNamed: 'Delete set "{name}"',

@@ -33,11 +33,6 @@ export function templateName(key: RoomTemplateKey): string {
   return TEMPLATE_LABELS[key].replace(/^\S+\s/, '');
 }
 
-/** A template's emoji, which the select shows before its name. */
-function templateIcon(key: RoomTemplateKey): string {
-  return TEMPLATE_LABELS[key].split(' ')[0] ?? '';
-}
-
 export interface TemplatesPanelProps {
   /** Resolves false when the user declined replacing the current house. */
   /** Resolves true once the template replaced the house (after the in-app confirm, #649). */
@@ -86,7 +81,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
         >
           {TEMPLATE_KEYS.map((key) => (
             <option key={key} value={key}>
-              {`${templateIcon(key)} ${templateLabel(key)}`}
+              {templateLabel(key)}
             </option>
           ))}
         </Select>

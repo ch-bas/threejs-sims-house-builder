@@ -17,6 +17,7 @@ import { isOpening, isWallMounted, openingTurn } from '../lib/opening-snap';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
+import { InlineIcon } from '../plotcraft/icon';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
 import type { MessageId } from '../lib/i18n';
@@ -89,7 +90,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
-          {item.locked && <span role="img" aria-label={t('wiring.itemLocked')}>🔒</span>}
+          {item.locked && <span role="img" aria-label={t('wiring.itemLocked')}><InlineIcon name="lock" gap={false} /></span>}
           {t('panelsBEdit.editItem', { item: itemLabel(item) })}
         </CardTitle>
       </CardHeader>
@@ -142,7 +143,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             title={lockedTitle}
             onClick={() => actions.toggleMirror(item.id)}
           >
-            🪞 {item.mirrored ? t('panelsBEdit.unmirror') : t('panelsBEdit.mirror')}
+            <InlineIcon name="mirror" />{item.mirrored ? t('panelsBEdit.unmirror') : t('panelsBEdit.mirror')}
           </Button>
           <Button
             variant={item.locked ? 'default' : 'outline'}
@@ -150,7 +151,8 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             className="flex-1 text-xs"
             onClick={() => actions.setLocked(item.id, !item.locked)}
           >
-            {item.locked ? `🔒 ${t('panelsBEdit.unlock')}` : `🔓 ${t('panelsBEdit.lock')}`}
+            <InlineIcon name={item.locked ? 'lock' : 'unlock'} />
+            {item.locked ? t('panelsBEdit.unlock') : t('panelsBEdit.lock')}
           </Button>
         </div>
         <Button
@@ -165,7 +167,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           }
           onClick={() => actions.moveItem(item.id, 0, 0)}
         >
-          🎯 {t('panelsBEdit.centreInRoom')}
+          <InlineIcon name="target" />{t('panelsBEdit.centreInRoom')}
         </Button>
 
         <ColorSwatchPicker
@@ -182,7 +184,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           onClick={() => actions.setColor(item.id, randomHexColor())}
           className="text-xs w-full"
         >
-          🎲 {t('panelsBEdit.randomiseColour')}
+          <InlineIcon name="dice" />{t('panelsBEdit.randomiseColour')}
         </Button>
 
         {item.type === 'sofa' && (
@@ -266,7 +268,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
         )}
 
         {props.collision !== null && (
-          <div className="text-xs text-red-600 bg-red-50 p-2 rounded">⚠️ {props.collision}</div>
+          <div className="text-xs text-red-600 bg-red-50 p-2 rounded"><InlineIcon name="warn" />{props.collision}</div>
         )}
 
         <div className="pt-2 border-t">
@@ -276,7 +278,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             className="w-full text-xs"
             size="sm"
           >
-            📋 {t('panelsBEdit.duplicateItem')}
+            <InlineIcon name="copy" />{t('panelsBEdit.duplicateItem')}
           </Button>
         </div>
       </CardContent>

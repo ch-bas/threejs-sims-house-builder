@@ -7,21 +7,22 @@ import { useEditorView, useEditorViewActions, useViewSettings } from '../context
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useT } from '../hooks/use-t';
 import { timePresetLabel, weatherLabel } from '../lib/i18n/names';
+import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
 import type { Weather } from '../lib/types';
 
-const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: string }> = [
-  { key: 'dawn', icon: '🌅' },
-  { key: 'noon', icon: '☀️' },
-  { key: 'dusk', icon: '🌇' },
-  { key: 'midnight', icon: '🌙' },
+const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: PlotcraftIconName }> = [
+  { key: 'dawn', icon: 'sunrise' },
+  { key: 'noon', icon: 'sun' },
+  { key: 'dusk', icon: 'sunset' },
+  { key: 'midnight', icon: 'moon' },
 ];
 
 /** Weather over the lot (#189); view-only, like the hour. */
-const WEATHERS: ReadonlyArray<{ key: Weather; icon: string }> = [
-  { key: 'clear', icon: '🌤️' },
-  { key: 'rain', icon: '🌧️' },
-  { key: 'snow', icon: '❄️' },
+const WEATHERS: ReadonlyArray<{ key: Weather; icon: PlotcraftIconName }> = [
+  { key: 'clear', icon: 'cloud-sun' },
+  { key: 'rain', icon: 'rain' },
+  { key: 'snow', icon: 'snow' },
 ];
 
 export function TimeOfDayPanel(): JSX.Element {
@@ -40,7 +41,7 @@ export function TimeOfDayPanel(): JSX.Element {
     <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center justify-between">
-          <span>{t('panelsBBuild.timeOfDayTitle')}</span>
+          <span><InlineIcon name="clock" />{t('panelsBBuild.timeOfDayTitle')}</span>
           <span className="text-xs font-mono text-muted-foreground">{clockLabel}</span>
         </CardTitle>
       </CardHeader>
@@ -66,7 +67,7 @@ export function TimeOfDayPanel(): JSX.Element {
               onClick={() => setView((v) => ({ ...v, timeOfDay: TIME_PRESETS[preset.key] }))}
               className="pc-fit-button pc-fit-button--sm text-[10px] h-8 px-1 flex flex-col"
             >
-              <span>{preset.icon}</span>
+              <InlineIcon name={preset.icon} size={14} gap={false} />
               <span>{timePresetLabel(preset.key)}</span>
             </Button>
           ))}
@@ -79,6 +80,7 @@ export function TimeOfDayPanel(): JSX.Element {
           disabled={disabled}
           className="w-full text-xs"
         >
+          <InlineIcon name={autoCycleLighting ? 'pause' : 'play'} />
           {autoCycleLighting ? t('panelsBBuild.stopTime') : t('panelsBBuild.speedUpTime')}
         </Button>
         <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label={t('panelsBBuild.weatherAria')}>
@@ -100,7 +102,7 @@ export function TimeOfDayPanel(): JSX.Element {
                 })}
                 className="pc-fit-button pc-fit-button--sm text-[10px] h-8 px-1 flex flex-col"
               >
-                <span>{option.icon}</span>
+                <InlineIcon name={option.icon} size={14} gap={false} />
                 <span>{weatherLabel(option.key)}</span>
               </Button>
             );
