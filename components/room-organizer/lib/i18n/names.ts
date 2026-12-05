@@ -10,9 +10,9 @@
  * placed items carried before the catalogue had it (`NAME_ALIASES`).
  */
 import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
+import { challengeNameKey } from '../challenge-keys';
 import { FURNITURE_CATALOG } from '../constants';
 import { catalogue } from './en/catalogue';
-import { challengeNameKey } from '../challenge-keys';
 import { ENGLISH, getLanguage, t, type MessageId } from './index';
 import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
