@@ -20,6 +20,7 @@ import { common } from './common';
 import { editor } from './editor';
 import { exports } from './exports';
 import { format } from './format';
+import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
 import { notices } from './notices';
@@ -57,6 +58,7 @@ export const EN = {
   editor,
   exports,
   format,
+  furniture,
   game,
   keys,
   notices,

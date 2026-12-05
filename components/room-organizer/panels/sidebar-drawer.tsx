@@ -43,6 +43,7 @@ import { GroundsPanel } from './grounds-panel';
 import { HouseMenuCard } from './house-menu';
 import { ItemResizePanel } from './item-resize-panel';
 import { LibraryPanel } from './library-panel';
+import { MyFurniturePanel } from './my-furniture-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
 import { RoofPanel } from './roof-panel';
 import { RoomSettingsPanel } from './room-settings-panel';
@@ -378,6 +379,8 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.catalogue">
             <MemoFurnitureCatalogPanel onAdd={addFromCatalog} />
           </ShowMeSection>
+
+          <MyFurniturePanel onAdd={addFromCatalog} />
 
           <SetsPanel
             onAddSet={(set) => {

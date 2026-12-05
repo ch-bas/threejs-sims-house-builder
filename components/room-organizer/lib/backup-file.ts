@@ -30,6 +30,7 @@ import { formatAge } from './format';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
 import { listPlain, listSemicolon, sentences } from './message-lists';
+import { importMyFurniture } from './my-furniture';
 import { localStorageOrNull } from './persistence';
 import { MAX_REPLACE_RECOVERY_RECORDS, recoveryVault, type RecoveryVault } from './replace-recovery';
 import type { RoomLayout } from './types';
@@ -64,6 +65,7 @@ export function describeContents(summary: BackupSummary): string {
     summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
     summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
     summary.career !== undefined ? t('careerProgress.backupHoldsCareer', { count: summary.career }) : null,
+    summary.myFurniture !== undefined ? t('furniture.countPieces', { count: summary.myFurniture }) : null,
   ].filter((part): part is string => part !== null);
   const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
   return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;
@@ -250,6 +252,8 @@ export async function offerBackupReplace(text: string, fileName: string, current
     if (!outcome.restored) afterChange();
     return false;
   }
+  // My furniture (#1110) is outside a Replace's reach: the file's pieces are only added, as a Merge adds them.
+  if (parsed.bundle.myFurniture) importMyFurniture(parsed.bundle.myFurniture);
   const left = leftOutText(plan);
   const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
   notify(
