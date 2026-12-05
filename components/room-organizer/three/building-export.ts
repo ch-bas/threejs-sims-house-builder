@@ -23,6 +23,7 @@ import { buildRoof, gableWallsOf } from './roof';
 import { ROOM_OBJECT_TAGS, buildRoom, loadFloorPlanImage } from './room-builder';
 import { buildStairwellRail } from './stairwell-rail';
 import { stripRelief } from './surface-maps';
+import { withoutLowShellDetail } from './texture-settings';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings } from './wall-openings';
 import type { RoomLayout } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -60,6 +61,11 @@ export async function prepareExportBuilding(THREE: ThreeModule, layout: RoomLayo
  * The caller owns the result and frees it with `disposeObject`.
  */
 export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
+  // The file is the house, whatever quality tier the view is on (#758).
+  return withoutLowShellDetail(() => buildBuilding(THREE, layout));
+}
+
+function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
   const root = new THREE.Group();
   root.name = layout.name.trim() || 'House';
   const width = layout.width;

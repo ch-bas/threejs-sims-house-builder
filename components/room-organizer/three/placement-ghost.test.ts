@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeItem } from '../lib/__testfixtures__/fixtures';
 import { buildPlacementGhost, PLACEMENT_GHOST_TAG } from './placement-ghost';
+import { REVEAL_HEAD_KEY, REVEAL_SETBACK } from './reveals';
+import { setLowShellDetail } from './texture-settings';
 
 const materialsOf = (root: THREE.Object3D): THREE.Material[] => {
   const out: THREE.Material[] = [];
@@ -52,5 +54,37 @@ describe('buildPlacementGhost (#463 d)', () => {
     expect(blocked).not.toEqual(free);
     ghost.setColliding(false);
     expect(glow()).toEqual(free);
+  });
+});
+
+describe('the ghost of a door over an outer wall (#758)', () => {
+  afterEach(() => {
+    setLowShellDetail(false);
+  });
+  const door = () => makeItem({ type: 'door', width: 0.9, depth: 0.12, height: 2.05 });
+  const trimOf = (root: THREE.Object3D) => {
+    let found: THREE.Object3D | undefined;
+    root.traverse((node) => {
+      if (node.userData[REVEAL_HEAD_KEY] === true) found = node;
+    });
+    return found;
+  };
+
+  it('carries its head trim hidden, shows it while set back and hides it off the wall', () => {
+    const ghost = buildPlacementGhost(THREE, door(), 3);
+    const trim = trimOf(ghost.group)!;
+    expect(trim.visible).toBe(false);
+    ghost.setSetback(REVEAL_SETBACK);
+    expect(trim.visible).toBe(true);
+    ghost.setSetback(0);
+    expect(trim.visible).toBe(false);
+    ghost.dispose();
+  });
+
+  it('carries none on the Low tier, on a barn door, or under a low ceiling', () => {
+    expect(trimOf(buildPlacementGhost(THREE, makeItem({ type: 'door', width: 0.9, depth: 0.12, height: 2.05, openingStyle: 'barn' }), 3).group)).toBeUndefined();
+    expect(trimOf(buildPlacementGhost(THREE, door(), 2.1).group)).toBeUndefined();
+    setLowShellDetail(true);
+    expect(trimOf(buildPlacementGhost(THREE, door(), 3).group)).toBeUndefined();
   });
 });

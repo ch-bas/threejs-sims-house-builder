@@ -258,4 +258,14 @@ describe('the Low tier (#758)', () => {
     expect(setLowShellDetail(false)).toBe(true);
     expect(openingSetback(window(), owner(window()), context)).toBe(REVEAL_SETBACK);
   });
+
+  it('never reaches the GLB: the file is the house, not the view', () => {
+    setLowShellDetail(true);
+    const root = buildExportBuilding(THREE, makeLayout({ width: 8, height: 6, floors: [makeFloor({ items: [window(), door()] })] }));
+    expect(root.getObjectByName('Reveal north')).toBeDefined();
+    expect(root.getObjectByName('Window')!.userData.revealSetback).toBe(REVEAL_SETBACK);
+    disposeObject(root);
+    // And the view's tier is back as it was.
+    expect(openingSetback(window(), owner(window()), context)).toBe(0);
+  });
 });

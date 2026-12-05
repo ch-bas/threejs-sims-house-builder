@@ -99,6 +99,21 @@ export function setLowShellDetail(low: boolean): boolean {
   return true;
 }
 
+/**
+ * Run `build` as if no Low tier were picked: an export is the house, not the
+ * view, so it never depends on the on-screen tier. A phone's exports still
+ * follow the device, as its pattern sizes do.
+ */
+export function withoutLowShellDetail<T>(build: () => T): T {
+  const was = lowDetail;
+  lowDetail = false;
+  try {
+    return build();
+  } finally {
+    lowDetail = was;
+  }
+}
+
 /** Doors and windows set into reveals in the outer walls (#758): not on phones, nor on the Low tier. */
 export function revealsEnabled(): boolean {
   return !lowDetail && getPatternSize() > PHONE_PATTERN_SIZE;
