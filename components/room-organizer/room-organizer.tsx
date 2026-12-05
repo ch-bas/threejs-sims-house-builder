@@ -8,7 +8,7 @@ import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room
 import { SelectionProvider } from './contexts/selection-context';
 import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
-import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
+import { setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
 import { useAnnouncedKeys } from './hooks/use-announced-keys';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
@@ -41,6 +41,7 @@ import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from
 import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
 import { useServiceWorker } from './hooks/use-service-worker';
+import { useShortcutHandlers } from './hooks/use-shortcut-handlers';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
 import { useLanguage } from './hooks/use-t';
 import { useThreeScene } from './hooks/use-three-scene';
@@ -71,7 +72,6 @@ import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
 import { activeStoreyRoomScores } from './lib/room-score';
-import { toggleShortcutsOverlay } from './lib/shortcut-overlay';
 import { gardenGroundY, groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
 import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
@@ -979,102 +979,41 @@ export function RoomOrganizer(): JSX.Element {
     rotateItemBy: rotateItemByHandler,
     toggleLock,
   });
-  const shortcutHandlers = useMemo(
-    () => ({
-      removeItem: removeItemOrSelection,
-      removeRow: removeItem,
-      duplicateItem: duplicateSelected,
-      copySelection: copySelectionToClipboard,
-      pasteClipboard: pasteFromClipboard,
-      ...announcedKeys,
-      refuseLocked: refuseLockedItem,
-      toggle2D: () => toggle('view2D'),
-      toggleMeasurements: () => toggle('showMeasurements'),
-      toggleSnap: () => toggle('snapToGrid'),
-      toggleSignals: () => toggle('showWiFiSignals'),
-      undo: history.undo,
-      redo: history.redo,
-      deselect: () => {
-        if (cancelWallHold()) {
-          repaintPlan();
-          return;
-        }
-        if (escapeDraft()) return;
-        // A second Escape, with no draft pending, leaves wall-draw mode (#349).
-        if (view.drawWallMode) {
-          toggle('drawWallMode');
-          return;
-        }
-        // Likewise for the distance tool (#341), once a picked pin is let go (#921).
-        if (view.measurementMode && measuredPinId !== null) {
-          selectMeasuredPin(null);
-          return;
-        }
-        if (view.measurementMode) {
-          toggle('measurementMode');
-          return;
-        }
-        // And for the garden-surface tool (#924), likewise folded away.
-        if (getGroundDrawKind()) {
-          setGroundDrawKind(null);
-          return;
-        }
-        // And for zone drawing, whose drawer button is folded away (#439).
-        if (view.drawZoneMode) {
-          toggle('drawZoneMode');
-          return;
-        }
-        clearItemSelection();
-        setSelectedWall(null);
-      },
-      focusOnSelection: () => focusOnItem(selectedItem),
-      advanceTime,
-      changeFloor,
-      toggleSidebar: () => setSidebarCollapsed((c) => !c),
-      // #932: the `?` overlay
-      toggleShortcuts: toggleShortcutsOverlay,
-      removeInteriorWall,
-      toggleExteriorWall,
-      // Only while a keyboard placement is pending, so Enter/Escape otherwise
-      // keep their ordinary meaning (#168).
-      ...(placingId ? { confirmPlacement, cancelPlacement } : {}),
-      // A placement ghost (#463 d) takes them the same way.
-      ...(ghost ? { confirmPlacement: () => placementGhost.confirm(), cancelPlacement: placementGhost.cancel } : {}),
-    }),
-    [
-      placingId,
-      confirmPlacement,
-      cancelPlacement,
-      ghost,
-      placementGhost,
-      removeItemOrSelection,
-      removeItem,
-      duplicateSelected,
-      copySelectionToClipboard,
-      pasteFromClipboard,
-      announcedKeys,
-      refuseLockedItem,
-      removeInteriorWall,
-      toggleExteriorWall,
-      toggle,
-      history.undo,
-      history.redo,
-      selectedItem,
-      focusOnItem,
-      advanceTime,
-      changeFloor,
-      escapeDraft,
-      cancelWallHold,
-      repaintPlan,
-      view.drawWallMode,
-      view.measurementMode,
-      measuredPinId,
-      selectMeasuredPin,
-      view.drawZoneMode,
-      clearItemSelection,
-      setSelectedWall,
-    ]
-  );
+  const shortcutHandlers = useShortcutHandlers({
+    removeItemOrSelection,
+    removeItem,
+    duplicateSelected,
+    copySelectionToClipboard,
+    pasteFromClipboard,
+    announcedKeys,
+    refuseLockedItem,
+    removeInteriorWall,
+    toggleExteriorWall,
+    toggle,
+    undo: history.undo,
+    redo: history.redo,
+    selectedItem,
+    focusOnItem,
+    advanceTime,
+    changeFloor,
+    setSidebarCollapsed,
+    cancelWallHold,
+    repaintPlan,
+    escapeDraft,
+    drawWallMode: view.drawWallMode,
+    measurementMode: view.measurementMode,
+    drawZoneMode: view.drawZoneMode,
+    measuredPinId,
+    selectMeasuredPin,
+    clearItemSelection,
+    setSelectedWall,
+    placingId,
+    confirmPlacement,
+    cancelPlacement,
+    ghost,
+    placementGhost,
+  });
+
 
   // The wall gesture commits on release, like an item drag: what would change
   // the house under it waits.

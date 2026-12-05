@@ -400,6 +400,7 @@ components/
     │   ├── use-recent-colors.ts         Persisted LRU colour palette
     │   ├── use-keyboard-shortcuts.ts    Centralised key handling
     │   ├── use-announced-keys.ts        Nudge, turn and lock keys that say what they did once the keys settle (#929); a waiting line goes with the selection
+    │   ├── use-shortcut-handlers.ts     What each editor key does; Escape steps back one thing at a time (held wall, draft, wall tool, picked pin, distance tool, garden surface, zones, selection)
     │   ├── use-keyboard-placement.ts    Enter-on-tile placement session, tile click → ghost pick-up, roving tile focus
     │   ├── use-placement-ghost.ts       The ghost in hand: follows the pointer in 3D and 2D, click/tap places (#463 d), a drag lays a run (#915)
     │   ├── use-dialog-focus.ts          Overlay focus: move in, trap (with companions), Escape, restore
