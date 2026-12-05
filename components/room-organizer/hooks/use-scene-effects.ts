@@ -71,6 +71,7 @@ import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
+import { deliveryOverlay } from './delivery-store';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
@@ -1695,6 +1696,7 @@ export function useSceneEffects({
         zoom: planZoomOf(canvas),
         unit: lengthUnit,
         roomScores,
+        deliveryRoute: deliveryOverlay(),
       });
     };
 

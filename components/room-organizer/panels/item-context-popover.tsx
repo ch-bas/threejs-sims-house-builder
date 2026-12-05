@@ -27,6 +27,7 @@ import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/stree
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
+import { DeliveryCheck } from './delivery-check';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
@@ -476,6 +477,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               />
             ))}
           </div>
+
+          <DeliveryCheck item={item} />
 
           {item.type === 'sofa' && (
             <SofaShapeSegmented

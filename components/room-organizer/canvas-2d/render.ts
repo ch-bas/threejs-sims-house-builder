@@ -22,6 +22,7 @@ import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { storeyPlan, storeyPlanOf } from '../lib/storey-plans';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
+import { drawDeliveryRoute, type DeliveryOverlay } from './delivery-overlay';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
@@ -131,6 +132,8 @@ export interface Render2DOptions {
    * Game state, not drawing data: thumbnails, the blueprint and the exports never pass it.
    */
   roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'>> | undefined;
+  /** The delivery check's route and pinch point (#1109): the editor's plan, never prints, thumbnails or exports. */
+  deliveryRoute?: DeliveryOverlay | null | undefined;
 }
 
 const PADDING = PLAN_PADDING_PX;
@@ -293,6 +296,11 @@ export function addFloorPlanRepaintHandler(handler: () => void): () => void {
   return () => repaintHandlers.delete(handler);
 }
 
+/** Repaint every plan on screen: an overlay outside the editor's state changed (the delivery route, #1109). */
+export function requestFloorPlanRepaint(): void {
+  requestRepaint();
+}
+
 function requestRepaint(): void {
   for (const handler of repaintHandlers) handler();
 }
@@ -392,6 +400,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   if (options.calibrationPoints?.length) drawCalibrationPoints(ctx, layout, options.calibrationPoints, offsetX, offsetY, scale, options.calibrationRect === true);
   // The measure tool (#921).
   if (options.measurePreview) drawMeasurePreview(ctx, layout, options.measurePreview, offsetX, offsetY, scale, unit);
+  // The delivery check's route (#1109): the editor's plan only.
+  if (options.deliveryRoute) drawDeliveryRoute(ctx, layout, floor, options.deliveryRoute, { scale, offsetX, offsetY });
 }
 
 /**
