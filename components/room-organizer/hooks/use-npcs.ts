@@ -42,7 +42,7 @@ import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, m
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
-import { computeSkyProfile } from '../three/lighting';
+import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
   PEOPLE_CLIPS,
@@ -57,8 +57,9 @@ import {
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
+import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
-import type { FurnitureItem, InteriorWall, Weather } from '../lib/types';
+import type { FurnitureItem, InteriorWall, SunSite, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
 import type * as ThreeNS from 'three';
 
@@ -410,10 +411,12 @@ export function useNpcs(options: UseNpcsOptions): void {
     const followSun = (): boolean => {
       const hour = inputsRef.current.clock?.current ?? Number.NaN;
       const weather = inputsRef.current.weather ?? 'clear';
-      const key = `${hour}|${weather}`;
+      // The true sun's site (#1106), read live like the clock.
+      const site = layoutStore.getState().layout.sunSite ?? null;
+      const key = `${hour}|${weather}|${site ? JSON.stringify(site) : ''}`;
       if (key === sunKey) return false;
       sunKey = key;
-      if (!contacts.setSun(walkerSun(hour, weather))) return false;
+      if (!contacts.setSun(walkerSun(hour, weather, site))) return false;
       for (const storey of storeys.values()) {
         if (storey.nav) for (const npc of storey.npcs) groundContact(npc, storey.nav, storey.floorY);
       }
@@ -1460,10 +1463,10 @@ const NOON_SUN = computeSkyProfile(12).sun.intensity;
  * a clear noon, so it pales with a low sun and under cloud as placed people's
  * real shadows do, and gone over twilight. No clock: none.
  */
-export function walkerSun(hour: number, weather: Weather): FigureSun {
+export function walkerSun(hour: number, weather: Weather, site: SunSite | null = null): FigureSun {
   if (!Number.isFinite(hour)) return NO_FIGURE_SUN;
   const time = ((hour % 24) + 24) % 24;
-  const sky = computeSkyProfile(time, weather);
+  const sky = computeSiteSkyProfile(time, weather, site);
   return figureSun(sky.sun.position, ((1 - sky.twilight) * sky.sun.intensity) / NOON_SUN);
 }
 

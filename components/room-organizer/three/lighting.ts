@@ -1,10 +1,11 @@
 import { LAMP_POOL_SIZE, type LampPoolPlan } from '../lib/night-lights';
+import { stylisedHour, sunLightDirection, sunPosition } from '../lib/solar';
 import { fitSunShadow, type ShadowBox, type SunShadowFit, type Vec3 } from '../lib/sun-shadow';
 import { disposeScene } from './builder-utils';
 import { applyOutdoorWeather } from './outdoor';
 import { applyOutdoorLampMask, setOutdoorLampMaskLive, setOutdoorSkyFill } from './outdoor-lamps';
 import { SKY_RADIUS, followCamera, mulberry32, updateSky } from './sky';
-import type { Weather } from '../lib/types';
+import type { SunSite, Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
@@ -139,14 +140,15 @@ export function applyTimeOfDay(
   scene: ThreeNS.Scene,
   hour: number,
   weather: Weather = 'clear',
-  shadowBox: ShadowBox = DEFAULT_SHADOW_BOX
+  shadowBox: ShadowBox = DEFAULT_SHADOW_BOX,
+  site: SunSite | null = null
 ): void {
   const time = ((hour % 24) + 24) % 24;
-  const profile = computeSkyProfile(time, weather);
+  const profile = computeSiteSkyProfile(time, weather, site);
   applyOutdoorWeather(scene, weather);
 
   updateSky(THREE, scene, profile, weather);
-  updateNightSky(THREE, scene, computeNightSky(time));
+  updateNightSky(THREE, scene, computeSiteNightSky(time, site));
   scene.environmentIntensity = profile.environment;
 
   for (const obj of scene.children) {
@@ -423,6 +425,45 @@ export function computeSkyProfile(hour: number, weather: Weather = 'clear'): Sky
     background: overcastHex(clear.background, cast.grey, cast.lift),
     backgroundTop: overcastHex(clear.backgroundTop, cast.grey, cast.lift),
   };
+}
+
+/**
+ * The sky for a house with a true-sun site (#1106): the stylised profile at
+ * the hour whose sun stands as high as the true one (`stylisedHour`), so
+ * colours, fills, twilight and lamps follow the real sunrise and sunset,
+ * with the light and the disc turned to the true sun. The moon keeps the
+ * clock's arc. No site: `computeSkyProfile` itself, untouched. Only
+ * directions, colours and intensities change: no light is added or
+ * removed, so no shader program changes.
+ */
+export function computeSiteSkyProfile(hour: number, weather: Weather = 'clear', site: SunSite | null = null): SkyProfile {
+  if (!site) return computeSkyProfile(hour, weather);
+  const time = ((hour % 24) + 24) % 24;
+  const styled = stylisedHour(site.latitude, site.day, time);
+  const profile = computeSkyProfile(styled, weather);
+  const place = sunPosition(site.latitude, site.day, time, site.bearing);
+  const sunDisc: Vec3 = [place.direction[0] * 14, place.direction[1] * 14, place.direction[2] * 14];
+  if (isMoonHour(styled)) {
+    return { ...profile, sunDisc, sun: { ...profile.sun, position: moonDirection(time) } };
+  }
+  const [x, y, z] = sunLightDirection(place);
+  return { ...profile, sunDisc, sun: { ...profile.sun, position: [x * 14, y * 14, z * 14] } };
+}
+
+/** Whether the stylised profile at `hour` has handed the light to the moon. */
+function isMoonHour(hour: number): boolean {
+  const time = ((hour % 24) + 24) % 24;
+  if (time >= 6 && time <= 18) return false;
+  const hoursFromSun = time < 6 ? 6 - time : time - 18;
+  return hoursFromSun > TWILIGHT_HOURS;
+}
+
+/** Stars by the true sun's depth (#1106), the moon on the clock's own arc. */
+export function computeSiteNightSky(hour: number, site: SunSite | null = null): NightSky {
+  const time = ((hour % 24) + 24) % 24;
+  if (!site) return computeNightSky(time);
+  const styled = computeNightSky(stylisedHour(site.latitude, site.day, time));
+  return { ...styled, moonT: computeNightSky(time).moonT };
 }
 
 /** Pull a colour toward its own luminance by `grey`, then scale it by `lift`. */

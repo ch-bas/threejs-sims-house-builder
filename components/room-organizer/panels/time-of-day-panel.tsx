@@ -9,6 +9,7 @@ import { useT } from '../hooks/use-t';
 import { timePresetLabel, weatherLabel } from '../lib/i18n/names';
 import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
+import { SunDateSlider } from './sun-site-panel';
 import type { Weather } from '../lib/types';
 
 const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: PlotcraftIconName }> = [
@@ -57,6 +58,7 @@ export function TimeOfDayPanel(): JSX.Element {
           className="w-full"
           aria-label={t('panelsBBuild.timeOfDayAria')}
         />
+        <SunDateSlider />
         <div className="grid grid-cols-4 gap-1">
           {PRESETS.map((preset) => (
             <Button

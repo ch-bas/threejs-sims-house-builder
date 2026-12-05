@@ -30,6 +30,7 @@ import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
+import { sun } from './sun';
 import { tail } from './tail';
 import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
@@ -68,6 +69,7 @@ const PT: LanguageCatalogue = {
   refusals,
   settings,
   storage,
+  sun,
   tail,
   wallPaint,
   whatsNew,

@@ -414,3 +414,20 @@ export function formatMoney(amount: number, options: { signed?: boolean; compact
       : formatAmount(size);
   return `${sign}${CURRENCY_SYMBOL}${text}`;
 }
+
+/**
+ * A day of the year (1..365) as a day and month, "21 Jun" (#1106): no year
+ * and no time zone, read off a fixed non-leap year in UTC. English is en-GB.
+ */
+export function formatDayOfYear(day: number, lang: Lang = getLanguage()): string {
+  const clamped = Math.max(1, Math.min(365, Math.round(Number.isFinite(day) ? day : 1)));
+  const date = new Date(Date.UTC(2025, 0, clamped));
+  const locales = lang === 'en' ? ['en-GB'] : dateLocales(lang);
+  return date.toLocaleDateString(locales, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+/** A solar hour as a clock reads it, "05:42" (#1106); hours past midnight wrap. */
+export function formatSolarClock(hour: number): string {
+  const minutes = Math.round((((hour % 24) + 24) % 24) * 60) % (24 * 60);
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}

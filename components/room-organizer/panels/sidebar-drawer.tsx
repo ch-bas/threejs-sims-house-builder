@@ -52,6 +52,7 @@ import { DRAWER_FULL_SCREEN_QUERY, SIDE_PANELS_ID, SIDE_TABPANEL_ID, SidebarTabs
 import { SitePanel } from './site-panel';
 import { StatisticsPanel } from './statistics-panel';
 import { StoragePanel } from './storage-panel';
+import { SunSitePanel } from './sun-site-panel';
 import { TemplatesPanel } from './templates-panel';
 import { ThemesPanel } from './themes-panel';
 import { TimeOfDayPanel } from './time-of-day-panel';
@@ -364,6 +365,7 @@ const DrawerBody = memo(function DrawerBody({
 
           <ShowMeSection name="drawer.site">
             <SitePanel />
+            <SunSitePanel />
           </ShowMeSection>
 
           {/* Garden surfaces (#924): drawn on the plan, so it folds away too. */}

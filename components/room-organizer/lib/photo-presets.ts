@@ -7,7 +7,8 @@
  */
 
 import { weatherLabel } from './i18n/names';
-import type { CameraPreset, Weather } from './types';
+import { sunDay } from './solar';
+import type { CameraPreset, SunSite, Weather } from './types';
 
 export interface ShotPreset {
   id: string;
@@ -15,7 +16,7 @@ export interface ShotPreset {
   label: string;
   /** One of the editor's camera presets (`use-camera-presets`). */
   camera: CameraPreset;
-  /** The scene's hour, [0, 24). Sunrise is 06:00 and sunset 18:00 (three/lighting). */
+  /** The scene's hour, [0, 24). Sunrise is 06:00 and sunset 18:00 (three/lighting); a true-sun site moves some (`shotHour`). */
   hour: number;
   weather: Weather;
 }
@@ -51,7 +52,30 @@ export function sceneLabel(hour: number, weather: string): string {
   return `${sceneHourLabel(hour)} · ${weatherLabel(weather)}`;
 }
 
-/** The conditions `preset` sets: its hour and weather, the clock stopped. */
-export function presetConditions(preset: Pick<ShotPreset, 'hour' | 'weather'>): ShotConditions {
-  return { hour: preset.hour, weather: preset.weather, autoCycle: false };
+/** The conditions `preset` sets: its hour (`shotHour`) and weather, the clock stopped. */
+export function presetConditions(preset: Pick<ShotPreset, 'hour' | 'weather'> & { id?: string }, site: SunSite | null = null): ShotConditions {
+  return { hour: shotHour(preset, site), weather: preset.weather, autoCycle: false };
+}
+
+/**
+ * A preset's hour for a house with a true-sun site (#1106): the golden hour
+ * an hour before the true sunset, the morning two hours after the true
+ * sunrise, the night two hours past sunset (at 21:30 at the earliest). No
+ * site, a day the sun doesn't rise or set, or any other preset: its own hour.
+ */
+export function shotHour(preset: Pick<ShotPreset, 'hour'> & { id?: string }, site: SunSite | null): number {
+  if (!site) return preset.hour;
+  const { sunrise, sunset } = sunDay(site.latitude, site.day);
+  if (sunrise === null || sunset === null) return preset.hour;
+  const quarter = (hour: number) => Math.round(hour * 4) / 4;
+  switch (preset.id) {
+    case 'golden':
+      return quarter(sunset - 1);
+    case 'morning':
+      return quarter(sunrise + 2);
+    case 'night':
+      return Math.min(23.75, quarter(Math.max(preset.hour, sunset + 2)));
+    default:
+      return preset.hour;
+  }
 }

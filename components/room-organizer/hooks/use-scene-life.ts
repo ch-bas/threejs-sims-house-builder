@@ -5,12 +5,13 @@ import { streetDryBoxes } from '../lib/street-row';
 import { streetSiteOf } from '../lib/walk-collision';
 import { modeAfterExplore, rememberModeBeforeExplore } from '../lib/walkthrough-view';
 import { type DoorWalker, createDoorSwinger, doorWalkersOf } from '../three/door-leaves';
-import { computeSkyProfile } from '../three/lighting';
+import { computeSiteSkyProfile } from '../three/lighting';
 import { clearTvPlayerOff, togglePlayerTv, tvLit } from '../three/tv-screens';
 import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
+import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
 import { usePeopleModel } from './use-people-model';
 import { usePhotoModeActive } from './use-photo-mode';
@@ -134,7 +135,7 @@ export function useSceneLife({
   // Lamps and TVs switched with `E` (#910): the store's session sets, read live.
   const switches = useMemo<WalkSwitches>(
     () => ({
-      lit: () => computeSkyProfile(viewStore.getState().view.timeOfDay).lamps > 0,
+      lit: () => computeSiteSkyProfile(viewStore.getState().view.timeOfDay, 'clear', layoutStore.getState().layout.sunSite ?? null).lamps > 0,
       isOff: (id) => viewStore.getState().lampsOff.has(id),
       toggle: (id) => viewStore.getState().actions.switchLamp(id),
       // A TV is on for the player, or watched by a walker the player didn't switch it off on (#910).

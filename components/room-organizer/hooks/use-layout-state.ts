@@ -36,6 +36,7 @@ import type {
   RoomZone,
   SofaShape,
   StairsShape,
+  SunSite,
   TerrainSpec,
   Vec2,
   WallId,
@@ -99,6 +100,8 @@ export interface LayoutActions {
   /** Recessed entrance and street frontage (#204). */
   setEntrance(entrance: EntranceSpec | null): void;
   setFrontage(frontage: Frontage): void;
+  /** The true sun's site (#1106); `null` returns to the stylised sun. */
+  setSunSite(site: SunSite | null): void;
   /** A window's own sill height; `null` returns it to the shared datum. */
   setSillHeight(id: string, sillHeight: number | null): void;
   /** Straight or winder stairs (#205); `leadIn` sets the winder's extra up-flight steps. */

@@ -183,6 +183,8 @@ components/
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
+    │   ├── solar.ts                     True sun (#1106): sun position from latitude, day, solar hour and street bearing; sunrise/sunset with polar clamping; the stylised hour the sky profile reads; the site's day (`siteDayOfYear`, `siteDate`); the city list
+    │   ├── sun-hours.ts                 Approximate hours of direct sun per room on the site's day: windows and glazed doors in outside walls against the sun, CPU-sampled (#1106)
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
@@ -266,6 +268,7 @@ components/
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -333,8 +336,9 @@ components/
     │   ├── texture-settings.ts          Renderer anisotropy captured at init, for the CanvasTexture builders; the Low tier's shell-detail switch (reveals, room corners)
     │   ├── texture-lru.ts               LRU cache for texture masters (evict + dispose)
     │   ├── signal-overlay.ts            Wi-Fi / CCTV ring overlays
+    │   ├── sun-hours-overlay.ts         The sun-hours floor tint of the active storey's rooms (#1106)
     │   ├── camera-vision.ts             Directional CCTV vision-cone overlays; no alert through walls (#590), depth-tested under another storey or while walking (#552)
-    │   ├── lighting.ts                  Sun-arc continuous time of day (+ weather overcast)
+    │   ├── lighting.ts                  Sun-arc continuous time of day (+ weather overcast); the true sun of a site (#1106)
     │   ├── weather.ts                   Rain / snow particle field (one InstancedMesh; the fall runs in the vertex shader, #669)
     │   ├── frame-budget.ts              One capped, focus-paused frame budget for the decorative loops (#671)
     │   ├── settled-frame.ts             The settled frame: ambient occlusion multiplied over the normal frame once the scene rests, explicit High only; GTAO loaded lazily; stills for PNG and photo capture (#760)
@@ -354,6 +358,7 @@ components/
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
     ├── canvas-2d/plan-zoom.ts           The on-screen plan's view zoom and pan (pinch, wheel, double tap back to the fit): view state over the fit, kept per canvas
     ├── canvas-2d/stairs-symbol.ts       Stair treads + climb arrow, stairwell voids on the floor above
+    ├── canvas-2d/sun-hours-overlay.ts   Sun-hours room tints, labels and the "approximate" legend on the plan (#1106)
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
     ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
@@ -477,6 +482,7 @@ components/
         ├── zones-panel.tsx              Room zones: list, rename, recolour, delete, draw toggle, name a detected room
         ├── roof-panel.tsx
         ├── site-panel.tsx               Slope, neighbours + street, frontage, entrance
+        ├── sun-site-panel.tsx           True sun (#1106): latitude or city, street bearing, sun-hours switch; the date slider beside the hour
         ├── grounds-panel.tsx            Garden surfaces (#924): pick a kind to lay on the plan; list with kind, size, remove
         ├── room-settings-panel.tsx
         ├── furniture-catalog-panel.tsx

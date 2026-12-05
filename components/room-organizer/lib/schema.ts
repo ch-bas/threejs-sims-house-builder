@@ -12,6 +12,7 @@ import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensi
 import { isPlanImageRef } from './plan-image-ref';
 import { clampRoofPitch } from './roof-shape';
 import { NEIGHBOUR_FLAGS, isStreetSeed, isTerrainY } from './site';
+import { cleanSunSite } from './solar';
 import { isStairsLeadIn, isStairsShape } from './stairs';
 import { isStoreyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceProblem, entranceWithinStorey, isEntranceSpec, isSillHeight } from './street';
@@ -413,6 +414,7 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   challenge: true,
   commission: true,
   grounds: true,
+  sunSite: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
   id: true,
@@ -925,6 +927,17 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.grounds = grounds;
+    }
+  }
+  // The true sun's site (#1106) is repaired, never refused: one that isn't
+  // a site goes, and the house keeps the stylised sun.
+  if (layout.sunSite !== undefined) {
+    const sunSite = cleanSunSite(layout.sunSite);
+    if (sunSite === null) {
+      const { sunSite: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.sunSite = sunSite;
     }
   }
   return rebuild(source, LAYOUT_KEYS, patch);

@@ -28,9 +28,11 @@ import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, dr
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
+import { drawSunHours, drawSunHoursLegend } from './sun-hours-overlay';
 import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
+import type { RoomSunHours } from '../lib/sun-hours';
 import type { FloorLayout, FurnitureItem, GroundKind, RoomLayout, Vec2, WallId } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -131,6 +133,8 @@ export interface Render2DOptions {
    * Game state, not drawing data: thumbnails, the blueprint and the exports never pass it.
    */
   roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'>> | undefined;
+  /** The sun-hours overlay (#1106): the active storey's rooms with their hours, and the site's day. The editor's plan only. */
+  sunHours?: { rooms: readonly RoomSunHours[]; day: number } | undefined;
 }
 
 const PADDING = PLAN_PADDING_PX;
@@ -335,6 +339,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawRoomOutline(ctx, layout, floor, offsetX, offsetY, scale);
   // Garden surfaces (#924): behind what is painted so far, so outside only.
   drawGrounds(ctx, layout, floor, { scale, offsetX, offsetY });
+  if (options.sunHours) drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);
   const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores);
@@ -358,6 +363,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
 
+  const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
     const plan: Rect = {
@@ -366,7 +372,20 @@ export function render2DTopDown(options: Render2DOptions): void {
       right: offsetX + (fit.maxX + layout.width / 2) * scale,
       bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
     };
-    drawHeatmapLegend(ctx, heatmapPeak, unit, planLegendSpot({ width: viewWidth, height: viewHeight }, plan, options.hudRects ?? [], HEATMAP_LEGEND_SIZE));
+    const spot = planLegendSpot({ width: viewWidth, height: viewHeight }, plan, options.hudRects ?? [], HEATMAP_LEGEND_SIZE);
+    drawHeatmapLegend(ctx, heatmapPeak, unit, spot);
+    legendHud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
+  }
+  // The sun-hours legend (#1106) keeps clear of the heatmap's too.
+  if (options.sunHours) {
+    const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
+    const plan: Rect = {
+      left: offsetX + (fit.minX + layout.width / 2) * scale,
+      top: offsetY + (fit.minZ + layout.height / 2) * scale,
+      right: offsetX + (fit.maxX + layout.width / 2) * scale,
+      bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
+    };
+    drawSunHoursLegend(ctx, options.sunHours.day, { width: viewWidth, height: viewHeight }, plan, legendHud);
   }
 
   if (options.offPlan && options.offPlan.length > 0) {
