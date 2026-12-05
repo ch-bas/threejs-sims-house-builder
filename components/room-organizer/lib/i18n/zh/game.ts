@@ -69,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: '一个天黑后也好用的家。',
   chLivedInName: '烟火气',
   chLivedInBrief: '两层楼，楼上楼下谁都不缺什么。',
+  chFullHouseName: '满堂',
+  chFullHouseBrief: '三间卧室、两间浴室，两层楼里谁都不缺什么。',
+  chDinnerPartyName: '晚宴',
+  chDinnerPartyBrief: '厨房、餐厅和客厅，都能招待客人。',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `${p.count} 间${room}，达到 ${p.stars}★ 或以上`;

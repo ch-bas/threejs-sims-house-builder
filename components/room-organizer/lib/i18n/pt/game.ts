@@ -71,6 +71,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: 'Uma casa que funciona depois que escurece.',
   chLivedInName: 'Casa habitada',
   chLivedInBrief: 'Dois andares onde não falta nada a ninguém, em cima ou embaixo.',
+  chFullHouseName: 'Casa cheia',
+  chFullHouseBrief: 'Três quartos, dois banheiros e nada faltando a ninguém, em dois andares.',
+  chDinnerPartyName: 'Jantar com amigos',
+  chDinnerPartyBrief: 'Uma cozinha, uma sala de jantar e uma sala de estar à altura dos convidados.',
   /** room: a RoomType; count; stars. */
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)];

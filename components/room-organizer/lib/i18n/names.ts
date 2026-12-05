@@ -12,7 +12,7 @@
 import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
 import { FURNITURE_CATALOG } from '../constants';
 import { catalogue } from './en/catalogue';
-import { getLanguage, t, type MessageId } from './index';
+import { ENGLISH, getLanguage, t, type MessageId } from './index';
 import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
 import type { QualityChoice } from '../render-quality';
@@ -205,8 +205,22 @@ function splitCopySuffix(name: string): { base: string; suffix: string } {
 function generatedHouseName(name: string): string | null {
   if (name === 'My Home') return t('aHeader.houseDefault');
   if (name === 'Untitled') return t('aHeader.houseUntitled');
+  const brief = challengeNameId(name);
+  if (brief) return t(brief);
   const career = parseHouseName(name);
   return career ? houseNameShown(career.residents, career.quick) : null;
+}
+
+/**
+ * The message of the challenge brief (#909) whose English name a brief's
+ * house was saved under ("Starter home"), or null. Read from the messages,
+ * not lib/challenges.ts, which reaches back here through the room scores.
+ */
+function challengeNameId(name: string): MessageId | null {
+  for (const [key, value] of Object.entries(ENGLISH.game)) {
+    if (value === name && /^ch[A-Z]\w*Name$/.test(key)) return `game.${key}` as MessageId;
+  }
+  return null;
 }
 
 /**

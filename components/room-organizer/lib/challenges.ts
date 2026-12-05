@@ -61,7 +61,7 @@ export interface Challenge {
   readonly savedName: string;
 }
 
-type ChallengeKey = 'Starter' | 'Shoestring' | 'Family' | 'ShowHome' | 'NightShift' | 'LivedIn';
+type ChallengeKey = 'Starter' | 'Shoestring' | 'Family' | 'ShowHome' | 'NightShift' | 'LivedIn' | 'FullHouse' | 'DinnerParty';
 
 /** A brief whose name and line are said in the language shown, read when shown. */
 function brief(key: ChallengeKey, fields: Omit<Challenge, 'name' | 'brief' | 'savedName'>): Challenge {
@@ -153,6 +153,35 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'floors', count: 2 },
       { kind: 'needs-met' },
       { kind: 'room', type: 'bedroom', count: 2, minStars: 3 },
+    ],
+  }),
+  // A household that never goes without (#909): needs met on both storeys,
+  // three bedrooms and a bathroom per storey.
+  brief('FullHouse', {
+    id: 'full-house',
+    width: 10,
+    depth: 8,
+    floors: 1,
+    funds: 12_000,
+    badge: '🏘️',
+    goals: [
+      { kind: 'floors', count: 2 },
+      { kind: 'needs-met' },
+      { kind: 'room', type: 'bedroom', count: 3, minStars: 3 },
+      { kind: 'room', type: 'bathroom', count: 2, minStars: 3 },
+    ],
+  }),
+  brief('DinnerParty', {
+    id: 'dinner-party',
+    width: 9,
+    depth: 7,
+    floors: 1,
+    funds: 8_000,
+    badge: '🥂',
+    goals: [
+      { kind: 'room', type: 'kitchen', count: 1, minStars: 4 },
+      { kind: 'room', type: 'dining', count: 1, minStars: 4 },
+      { kind: 'room', type: 'living', count: 1, minStars: 3 },
     ],
   }),
 ];

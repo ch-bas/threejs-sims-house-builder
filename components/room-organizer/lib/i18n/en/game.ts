@@ -71,6 +71,10 @@ export const game = {
   chNightShiftBrief: 'A home that works after dark.',
   chLivedInName: 'Lived-in',
   chLivedInBrief: 'Two storeys where nobody goes without, upstairs or down.',
+  chFullHouseName: 'Full house',
+  chFullHouseBrief: 'Three bedrooms, two bathrooms and nobody going without, over two storeys.',
+  chDinnerPartyName: 'Dinner party',
+  chDinnerPartyBrief: 'A kitchen, a dining room and a living room fit for guests.',
   /** room: a RoomType; count; stars. */
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);

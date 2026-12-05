@@ -69,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: '暗くなってからも快適に過ごせる家。',
   chLivedInName: '暮らしのある家',
   chLivedInBrief: '上の階でも下の階でも、誰も不自由しない 2 階建て。',
+  chFullHouseName: '大家族の家',
+  chFullHouseBrief: '寝室 3 つ、バスルーム 2 つ、誰も不自由しない 2 階建て。',
+  chDinnerPartyName: 'ディナーパーティー',
+  chDinnerPartyBrief: 'お客様を迎えられるキッチン、ダイニング、リビング。',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `★${p.stars} 以上の${room}を ${p.count} つ`;

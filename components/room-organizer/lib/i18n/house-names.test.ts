@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commissionLayout, commissionRef, generateCommission } from '../career/commissions';
 import { residentLine, residentNames } from '../career/names';
 import { quickJobCommission, quickJobLayout } from '../career/quick-job';
+import { CHALLENGES, challengeLayout } from '../challenges';
 import { houseLabel, shownHouseName } from './names';
 import { setLanguage, type Lang } from './index';
 import type { Commission, Resident } from '../career/types';
@@ -98,5 +99,20 @@ describe('career house names (#1022)', () => {
     const house = commissionLayout(commissionFor(['hana', 'omar']), 0);
     expect(shownHouseName(house.name, house.commission)).toBe(commissionName);
     expect(houseLabel(house.name)).toBe(commissionName);
+  });
+});
+
+describe('challenge house names (#909)', () => {
+  it('shows a brief’s house under the brief’s name in the language shown, saved in English', async () => {
+    const starter = challengeLayout(CHALLENGES[0]!, 0);
+    expect(starter.name).toBe('Starter home');
+    expect(shownHouseName(starter.name)).toBe('Starter home');
+    await setLanguage('de');
+    for (const challenge of CHALLENGES) {
+      expect(shownHouseName(challengeLayout(challenge, 0).name)).toBe(challenge.name);
+    }
+    expect(houseLabel('Full house (2)')).toBe('Volles Haus (2)');
+    // Only a brief's name: other house names stay as typed.
+    expect(houseLabel('Starter')).toBe('Starter');
   });
 });
