@@ -18,6 +18,7 @@ import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useEdgeVar } from './hooks/use-edge-var';
 import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEditorGhost } from './hooks/use-editor-ghost';
+import { useEditorPhoto } from './hooks/use-editor-photo';
 import { useEvent } from './hooks/use-event';
 import { notWhileExploring } from './hooks/use-exploring';
 import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
@@ -32,10 +33,11 @@ import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts';
 import { useSaveStatus, type SaveStatus, type SaveStatusStore } from './hooks/use-layout-persistence';
 import { useLayoutState } from './hooks/use-layout-state';
 import { useMeasureTool } from './hooks/use-measure-tool';
-import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
+import { usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementFlow } from './hooks/use-placement-flow';
 import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
+import { useSceneClock } from './hooks/use-scene-clock';
 import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
@@ -167,7 +169,6 @@ export function RoomOrganizer(): JSX.Element {
   const view = useStore(viewStore, useShallow(viewExceptTime));
   // The garden-surface tool (#924) owns the plan's presses while it is on.
   const groundDrawing = useGroundDrawKind() !== null;
-  const autoCycleLighting = useStore(viewStore, (state) => state.autoCycleLighting);
 
   // First-person walkthrough only runs in the 3D view; the 2D top-down renderer
   // has no PointerLockControls. This single signal gates walkthrough-aware
@@ -735,15 +736,11 @@ export function RoomOrganizer(): JSX.Element {
   });
 
   // L2 photo (#626): HUD-less capture of the 3D view.
-  const photo = usePhotoMode({
+  const photo = useEditorPhoto({
     available: isReady && !view.view2D,
     houseName: layout.name,
-    // G4 album (#912): photos are kept per house, with the scene's hour and weather.
     houseId: layout.id,
-    readConditions: () => {
-      const { timeOfDay, weather } = viewStore.getState().view;
-      return { hour: timeOfDay, weather };
-    },
+    viewStore,
     rendererRef,
     sceneRef,
     cameraRef,
@@ -753,39 +750,18 @@ export function RoomOrganizer(): JSX.Element {
       deselectAll();
       setHover(null);
     },
-    // W4 shot presets (#912): an hour, a weather and a camera preset, all view settings.
-    shot: {
-      read: () => {
-        const { view: { timeOfDay, weather }, autoCycleLighting: autoCycle } = viewStore.getState();
-        return { hour: timeOfDay, weather, autoCycle };
-      },
-      write: ({ hour, weather, autoCycle }) => {
-        const { setView: setViewSettings, setAutoCycleLighting } = viewStore.getState().actions;
-        setAutoCycleLighting(autoCycle);
-        setViewSettings((v) => ({ ...v, timeOfDay: hour, weather }));
-      },
-      frame: (camera) => applyPreset(camera),
-    },
+    applyPreset,
   });
 
-  // Advance the time-of-day at roughly 1 in-game hour per second when on.
-  useEffect(() => {
-    if (!autoCycleLighting) return undefined;
-    const intervalId = window.setInterval(() => {
-      setView((v) => ({ ...v, timeOfDay: (v.timeOfDay + 0.25) % 24 }));
-    }, 250);
-    return () => window.clearInterval(intervalId);
-  }, [autoCycleLighting, setView]);
+  // The auto cycle, and `[` / `]` and the touch walk HUD's clock (#688).
+  const advanceTime = useSceneClock(viewStore);
 
   // Achievement unlocks ping the success chime.
   useEffect(() => {
     if (pendingAchievements.length > 0) playCue('success');
   }, [pendingAchievements, playCue]);
 
-  // `[` / `]` and PgUp / PgDn, and the touch walk HUD's clock and floor buttons (#688).
-  const advanceTime = useEvent((deltaHours: number) => {
-    setView((v) => ({ ...v, timeOfDay: (((v.timeOfDay + deltaHours) % 24) + 24) % 24 }));
-  });
+  // PgUp / PgDn, and the touch walk HUD's floor buttons (#688).
   const changeFloor = useEvent((delta: number) => {
     const next = activeFloorIndex + delta;
     if (next < 0 || next >= layout.floors.length) return;
