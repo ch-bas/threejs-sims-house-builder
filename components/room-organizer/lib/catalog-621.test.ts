@@ -3,14 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { iconForItem } from '../plotcraft/icon';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { catalogueTier } from './career/unlocks';
 import { CATEGORIES, FURNITURE_CATALOG } from './constants';
 import { contactBlob } from './contact-shadow';
 import { collisionReason } from './geometry';
 import { setLanguage } from './i18n';
 import { catalogueName, openingStyleLabel, variantLabel } from './i18n/names';
-import { SLIDING_WINDOW_PANE_SHARE, WINDOW_FRAME, WINDOW_STYLES, openingStyleEntry, openingStyleFits, openingStylePatch } from './opening-style';
+import { SLIDING_WINDOW_PANE_SHARE, WINDOW_FRAME, WINDOW_SASH_OFFSET_SHARE, WINDOW_STYLES, openingStyleEntry, openingStyleFits, openingStylePatch } from './opening-style';
 import { openingPlanMarks, type PlacedItem } from './plan-export/plan-geometry';
 import { parseStoredLayout } from './schema';
+import { THEME_EXEMPT_TYPES } from './themes';
 import type { CatalogItem, FurnitureItem, WindowStyle } from './types';
 
 /** #621: two window styles, exercise gear, a hot tub and a car. */
@@ -46,7 +48,7 @@ describe('the #621 catalogue entries', () => {
   it('adds a sash and a sliding window as window styles, each with one catalogue entry', () => {
     for (const style of NEW_WINDOWS) {
       expect(WINDOW_STYLES).toContain(style);
-      const found = FURNITURE_CATALOG.filter((c: CatalogItem) => c.type === 'window' && c.openingStyle === style);
+      const found: readonly CatalogItem[] = (FURNITURE_CATALOG as readonly CatalogItem[]).filter((c) => c.type === 'window' && c.openingStyle === style);
       expect(found, style).toHaveLength(1);
       expect(found[0]!.category).toBe('structure');
       expect((found[0]!.sillHeight ?? 0.9) + found[0]!.height, style).toBeLessThanOrEqual(2.2);
@@ -91,21 +93,39 @@ describe('the #621 catalogue entries', () => {
     for (const type of NEW_TYPES) expect(iconForItem(type), type).not.toBe('box');
   });
 
-  it('names them in every language, variants included', async () => {
+  it('names them in every language, translated wherever the language has its own word, variants included', async () => {
+    // Names a language really does borrow from English: "treadmill" in Indonesian.
+    const BORROWED = new Set(['id:treadmill']);
+    const names = () => [
+      ...NEW_TYPES.map((type) => [type, catalogueName(type, entry(type).name)] as const),
+      ...NEW_WINDOWS.flatMap((style) => [
+        [`window:${style}`, catalogueName('window', openingStyleEntry('window', style)!.name, style)] as const,
+        [`style:window:${style}`, openingStyleLabel('window', style)] as const,
+      ]),
+    ];
     try {
-      for (const lang of ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] as const) {
+      await setLanguage('en');
+      const english = new Map(names());
+      expect(english.get('car')).toBe('Car');
+      expect(english.get('style:window:slider')).toBe('Sliding');
+      for (const lang of ['de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] as const) {
         await setLanguage(lang);
-        for (const type of NEW_TYPES) expect(catalogueName(type, entry(type).name).trim().length, `${lang} ${type}`).toBeGreaterThan(0);
-        for (const style of NEW_WINDOWS) {
-          expect(catalogueName('window', openingStyleEntry('window', style)!.name, style).length, `${lang} ${style}`).toBeGreaterThan(0);
-          expect(openingStyleLabel('window', style).length, `${lang} ${style}`).toBeGreaterThan(0);
+        for (const [key, name] of names()) {
+          expect(name.trim().length, `${lang} ${key}`).toBeGreaterThan(0);
+          if (!BORROWED.has(`${lang}:${key}`)) expect(name, `${lang} ${key}`).not.toBe(english.get(key));
         }
         for (const type of NEW_TYPES) for (const variant of entry(type).variants ?? []) expect(variantLabel(variant.name).length).toBeGreaterThan(0);
-        if (lang !== 'en') expect(catalogueName('car', 'Car')).not.toBe('Car');
       }
     } finally {
       await setLanguage('en');
     }
+  });
+
+  it('keeps the car and the hot tub out of the themes, and the car unlocked late in a career', () => {
+    expect(THEME_EXEMPT_TYPES.has('car')).toBe(true);
+    expect(THEME_EXEMPT_TYPES.has('hot-tub')).toBe(true);
+    expect(catalogueTier('car')).toBe(3);
+    expect(catalogueTier('exercise-bike')).toBe(2);
   });
 });
 
@@ -125,8 +145,9 @@ describe('the sash and sliding windows (#621)', () => {
     expect(overhead).toEqual([]);
     expect(solid).toHaveLength(2);
     const [back, front] = solid as [(typeof solid)[0], (typeof solid)[0]];
-    expect(back.from.z).toBeCloseTo(-2 - 0.03);
-    expect(front.from.z).toBeCloseTo(-2 + 0.03);
+    // As deep either side of the glass line as the mesh builds them.
+    expect(back.from.z).toBeCloseTo(-2 - 0.12 * WINDOW_SASH_OFFSET_SHARE);
+    expect(front.from.z).toBeCloseTo(-2 + 0.12 * WINDOW_SASH_OFFSET_SHARE);
     const inner = 1.5 / 2 - WINDOW_FRAME;
     expect(back.from.x).toBeCloseTo(-inner);
     expect(back.to.x).toBeCloseTo(-inner + 2 * inner * SLIDING_WINDOW_PANE_SHARE);
@@ -195,6 +216,29 @@ describe('the exercise gear, the hot tub and the car (#621)', () => {
       const colours = meshes(build(item)).map((m) => (m.material as THREE.MeshStandardMaterial).color.getHexString());
       expect(colours, type).toContain('123456');
     }
+  });
+
+  it('leaves a parked car\'s lamps all but dark', () => {
+    const glowing = meshes(build(placed('car'))).map((m) => m.material as THREE.MeshStandardMaterial).filter((m) => m.emissive.getHex() !== 0);
+    expect(glowing).toHaveLength(2);
+    for (const lamp of glowing) expect(lamp.emissiveIntensity).toBeLessThanOrEqual(0.05);
+  });
+
+  it('builds a sliding window\'s panes where the plan draws them', () => {
+    const item = windowOf('slider');
+    const local = { ...item, position: { x: 0, z: 0 } };
+    const frames = meshes(build(local)).filter((m) => !m.userData.litGlass && (m.material as THREE.MeshStandardMaterial).color.getHex() === 0xf5f5f5);
+    const [back, front] = openingPlanMarks(local as PlacedItem, item.depth).solid;
+    const marks = [back!.from.z, front!.from.z];
+    // The merged pane frames centre at the glass line; their two halves stand at the plan's offsets.
+    const paneFrames = frames.find((m) => {
+      const box = new THREE.Box3().setFromObject(m);
+      return box.max.z - box.min.z < item.depth * 0.6 && box.max.z - box.min.z > item.depth * 0.4;
+    });
+    expect(paneFrames).toBeDefined();
+    const box = new THREE.Box3().setFromObject(paneFrames!);
+    expect((box.min.z + box.max.z) / 2 - (marks[0]! + marks[1]!) / 2).toBeCloseTo(0, 5);
+    expect(box.max.z).toBeCloseTo(marks[1]! + (item.depth * 0.22) / 2, 5);
   });
 
   it('keeps the hot tub\'s water fixed and casting no shadow', () => {

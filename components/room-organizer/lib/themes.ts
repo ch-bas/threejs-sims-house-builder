@@ -157,6 +157,9 @@ export const THEME_EXEMPT_TYPES: ReadonlySet<string> = new Set([
   'stepping-stone',
   // The shade that glows
   'pendant-light',
+  // A car's paint and a hot tub's timber cladding (#621): the outdoor palette's green on either reads as a toy.
+  'car',
+  'hot-tub',
 ]);
 
 /**

@@ -156,7 +156,7 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Bogenfenster',
   'window:strip': 'Fensterband',
   'window:shuttered': 'Fenster mit Läden',
-  'window:sash': 'Hebefenster',
+  'window:sash': 'Hubfenster',
   'window:slider': 'Schiebefenster',
   fireplace: 'Kamin',
   'wood-stove': 'Kaminofen',
@@ -247,7 +247,7 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Bogen',
   'style:window:strip': 'Band',
   'style:window:shuttered': 'Läden',
-  'style:window:sash': 'Hebe',
+  'style:window:sash': 'Hub',
   'style:window:slider': 'Schiebe',
 
   'theme:modern': 'Modern',

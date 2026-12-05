@@ -84,6 +84,11 @@ describe('catalogue tiers', () => {
     }
     expect(catalogueTier('pool')).toBe(3);
     expect(catalogueTier('loveseat')).toBe(2);
+    // #621
+    expect(catalogueTier('hot-tub')).toBe(3);
+    expect(catalogueTier('car')).toBe(3);
+    expect(catalogueTier('treadmill')).toBe(2);
+    expect(catalogueTier('exercise-bike')).toBe(2);
   });
 
   it('never lock a type the table doesn’t know, nor a key of Object', () => {

@@ -107,6 +107,12 @@ export const WINDOW_FRAME = 0.06;
  * the other, the −X one on the window's −Z side.
  */
 export const SLIDING_WINDOW_PANE_SHARE = 0.52;
+/**
+ * How far a sash window's two sashes and a sliding window's two panes stand
+ * either side of the glass line, as a share of the window's depth (#621):
+ * the mesh builds them there and the plan, SVG and DXF draw them there.
+ */
+export const WINDOW_SASH_OFFSET_SHARE = 0.13;
 /** A front door's leaf, as a share of the whole width: the side lights either side share the rest (#1034). */
 export const SIDELIGHT_LEAF_SHARE = 0.58;
 /** How much of a bi-fold's opening its folded pair takes up beside the hinge jamb, metres (#1034). */

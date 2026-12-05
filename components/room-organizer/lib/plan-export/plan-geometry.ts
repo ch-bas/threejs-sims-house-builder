@@ -23,6 +23,7 @@ import {
   SLIDING_PANE_SHARE,
   SLIDING_WINDOW_PANE_SHARE,
   WINDOW_FRAME,
+  WINDOW_SASH_OFFSET_SHARE,
   doorLeafSpans,
   doorStyle,
   sidelightLeafWidth,
@@ -323,7 +324,8 @@ function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: Ope
       const flip = item.mirrored ? -1 : 1;
       const inner = Math.max(0, half - WINDOW_FRAME);
       const pane = inner * 2 * SLIDING_WINDOW_PANE_SHARE;
-      const offset = wallThickness / 4;
+      // Where the mesh puts them: a share of the frame's depth either side of the glass.
+      const offset = wallThickness * WINDOW_SASH_OFFSET_SHARE;
       return {
         solid: [
           { from: at(flip * -inner, -offset), to: at(flip * (-inner + pane), -offset) },

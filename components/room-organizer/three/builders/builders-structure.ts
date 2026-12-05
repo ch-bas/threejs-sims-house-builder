@@ -6,6 +6,7 @@ import {
   SLIDING_PANE_SHARE,
   SLIDING_WINDOW_PANE_SHARE,
   WINDOW_FRAME,
+  WINDOW_SASH_OFFSET_SHARE,
   archHead,
   doorStyle,
   sidelightLeafWidth,
@@ -761,7 +762,7 @@ function addSashes({ THREE, item, hasCollision, opacity }: BuilderContext, group
   const bottom = sillHeight + frameThickness;
   const meet = bottom + innerH * (0.5 + SASH_MEETING_LIFT);
   const depth = item.depth * 0.22;
-  const zOff = item.depth * 0.13;
+  const zOff = item.depth * WINDOW_SASH_OFFSET_SHARE;
   const upperH = bottom + innerH - (meet - WINDOW_SASH / 2);
   const lowerH = meet + WINDOW_SASH / 2 - bottom;
   const upperY = meet - WINDOW_SASH / 2 + upperH / 2;
@@ -797,7 +798,7 @@ function addSlidingPanes({ THREE, item, hasCollision, opacity }: BuilderContext,
   const pane = inner * 2 * SLIDING_WINDOW_PANE_SHARE;
   const midY = sillHeight + item.height / 2;
   const depth = item.depth * 0.22;
-  const zOff = item.depth * 0.13;
+  const zOff = item.depth * WINDOW_SASH_OFFSET_SHARE;
   const parts: ThreeNS.BufferGeometry[] = [
     ...sashFrame(THREE, pane, innerH, depth, -inner + pane / 2, midY, -zOff),
     ...sashFrame(THREE, pane, innerH, depth, inner - pane / 2, midY, zOff),

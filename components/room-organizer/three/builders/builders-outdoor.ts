@@ -389,6 +389,11 @@ const HUBCAP = 0xc0c6ca;
 /** A car's wheel radius, metres, and its tyre's width. */
 const WHEEL_RADIUS = 0.32;
 const TYRE_WIDTH = 0.22;
+/**
+ * A parked car's lamps are off: just enough glow to read as glass by day.
+ * They are not lamps (`lib/night-lights`), so the night doesn't light them.
+ */
+const CAR_LAMP_GLOW = 0.04;
 
 /**
  * A small family car (#621), its length along the item's depth and its
@@ -404,8 +409,8 @@ export function buildCar({ THREE, item, hasCollision, baseColor, opacity }: Buil
   const trimMat = material(THREE, hasCollision ? 0xff0000 : CAR_TRIM, hasCollision, opacity, { roughness: 0.7 });
   const tyreMat = material(THREE, hasCollision ? 0xff0000 : TYRE, hasCollision, opacity, { roughness: 0.95 });
   const hubMat = material(THREE, hasCollision ? 0xff0000 : HUBCAP, hasCollision, opacity, { roughness: 0.3, metalness: 1 });
-  const headMat = material(THREE, hasCollision ? 0xff0000 : 0xf5f5f0, hasCollision, opacity, { roughness: 0.1, emissive: 0xfff4d6, emissiveIntensity: 0.25 });
-  const tailMat = material(THREE, hasCollision ? 0xff0000 : 0xb71c1c, hasCollision, opacity, { roughness: 0.2, emissive: 0x7f0000, emissiveIntensity: 0.3 });
+  const headMat = material(THREE, hasCollision ? 0xff0000 : 0xf5f5f0, hasCollision, opacity, { roughness: 0.1, emissive: 0xfff4d6, emissiveIntensity: CAR_LAMP_GLOW });
+  const tailMat = material(THREE, hasCollision ? 0xff0000 : 0xb71c1c, hasCollision, opacity, { roughness: 0.2, emissive: 0x7f0000, emissiveIntensity: CAR_LAMP_GLOW });
 
   const r = Math.min(WHEEL_RADIUS, h * 0.24);
   const bodyBottom = r * 0.9;

@@ -27,6 +27,9 @@ const TYPE_TIERS: Readonly<Record<string, 2 | 3>> = {
   'american-fridge': 3,
   'oven-tower': 3,
   'garden-shed': 3,
+  // #621
+  'hot-tub': 3,
+  car: 3,
   'farmhouse-table': 3,
   // Tier 2: most of Catalogue II (#1031–#1035). Single bed and cot stay
   // basics: a child's room must be possible from the first job.
@@ -85,6 +88,9 @@ const TYPE_TIERS: Readonly<Record<string, 2 | 3>> = {
   'fire-pit': 2,
   column: 2,
   'room-divider': 2,
+  // #621
+  treadmill: 2,
+  'exercise-bike': 2,
 };
 
 /** The catalogue tier an item type belongs to: 1 for the starter catalogue and any type not listed. */
