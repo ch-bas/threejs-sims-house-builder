@@ -94,8 +94,10 @@ export function useSceneLife({
       cutout: layout.cutout,
       ...(layout.neighbours ? { neighbours: layout.neighbours } : {}),
       ...(walkRoofStyle ? { roof: { style: walkRoofStyle, ...(walkRoofColor ? { color: walkRoofColor } : {}) } } : {}),
+      // A deck is a step up from the lawn (#924).
+      ...(layout.grounds ? { grounds: layout.grounds } : {}),
     }),
-    [layout.width, layout.height, layout.floors, layout.terrain, layout.entrance, layout.frontage, layout.cutout, layout.neighbours, walkRoofStyle, walkRoofColor]
+    [layout.width, layout.height, layout.floors, layout.terrain, layout.entrance, layout.frontage, layout.cutout, layout.neighbours, layout.grounds, walkRoofStyle, walkRoofColor]
   );
 
   // The player and the walkers, to each other (#585).

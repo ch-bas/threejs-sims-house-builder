@@ -1,9 +1,9 @@
 import { MAX_ROOM_DIMENSION } from './constants';
-import { cutoutRect, trimRectToCutout, type FootprintRect } from './footprint';
+import { cutoutRect, isInsideBuilding, trimRectToCutout, type FootprintBuilding, type FootprintRect } from './footprint';
 import { t } from './i18n';
-import { LOT_MARGIN, hasNeighbourOn } from './site';
+import { LOT_MARGIN, gardenGroundY, groundHeightAt, hasNeighbourOn } from './site';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
-import type { Frontage, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, Vec2 } from './types';
+import type { Frontage, FurnitureItem, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, Vec2 } from './types';
 
 /**
  * Garden surfaces (#924): paving, gravel, a timber deck or a lawn, drawn as
@@ -376,6 +376,62 @@ export function groundsSceneKey(layout: GroundSite & { grounds?: readonly Ground
 export function groundsFromSceneKey(key: string): GroundPatch[] {
   if (key === '') return [];
   return (JSON.parse(key) as Array<[GroundKind, number, number, number, number]>).map(([kind, x, z, w, d], index) => ({ id: `shown-${index}`, kind, x, z, w, d }));
+}
+
+/** A timber deck stands this far proud of the ground (m): one low step up. */
+export const DECK_RISE = 0.15;
+
+/** How far each kind stands proud of the ground: the deck is raised, the rest lie in it. */
+export const GROUND_RISE: Readonly<Record<GroundKind, number>> = { paving: 0, gravel: 0, deck: DECK_RISE, lawn: 0 };
+
+/**
+ * What the garden ground reads of a house: the footprint and slope, the
+ * stored surfaces, and what decides which of them are drawn. A caller that
+ * passes only the shown surfaces may leave the rest out: a surface that fits
+ * the whole rule also fits any part of it.
+ */
+export interface GardenStandSite extends FootprintBuilding, Pick<GroundSite, 'terrain' | 'entrance' | 'neighbours' | 'frontage'> {
+  floors?: GroundSite['floors'] | undefined;
+  grounds?: readonly GroundPatch[] | undefined;
+}
+
+/**
+ * How far the drawn surface under (x, z) stands proud of the ground: a deck's
+ * rise, else 0. Last drawn first, as `groundAt`; only a surface under the
+ * point is checked against the rule (`groundFits`), so a lot full of
+ * surfaces costs nothing away from them.
+ */
+export function groundRiseAt(site: GardenStandSite, x: number, z: number): number {
+  const grounds = site.grounds;
+  if (!grounds || grounds.length === 0) return 0;
+  let fitSite: GroundSite | null = null;
+  for (let i = grounds.length - 1; i >= 0; i--) {
+    const ground = grounds[i]!;
+    if (x < ground.x || x > ground.x + ground.w || z < ground.z || z > ground.z + ground.d) continue;
+    fitSite ??= { ...site, cutout: site.cutout ?? undefined, floors: site.floors ?? [] };
+    if (groundFits(ground, fitSite)) return GROUND_RISE[ground.kind];
+  }
+  return 0;
+}
+
+/**
+ * Where a garden item stands (#665, #924): `gardenGroundY`'s slope, raised
+ * by the deck under it. Null for anything that stands on its storey's floor,
+ * and on a flat site off any deck, where the ground is the ground floor's
+ * datum. Every reader of the garden ground goes through this one.
+ */
+export function gardenStandY(item: Pick<FurnitureItem, 'category'>, floorIndex: number, at: Vec2, site: GardenStandSite): number | null {
+  if (floorIndex !== 0 || item.category !== 'outdoor') return null;
+  const rise = groundRiseAt(site, at.x, at.z);
+  if (rise === 0) return gardenGroundY(item, floorIndex, at, site);
+  if (isInsideBuilding(site, at.x, at.z)) return null;
+  return groundHeightAt(site.terrain, at.z, site.height / 2) + rise;
+}
+
+/** The shown surfaces that stand proud of the ground, as a `groundsSceneKey`: all that garden items' heights read of them. */
+export function raisedGroundsKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
+  const raised = shownGrounds(layout).filter((ground) => GROUND_RISE[ground.kind] > 0);
+  return raised.length === 0 ? '' : JSON.stringify(raised.map(({ kind, x, z, w, d }) => [kind, x, z, w, d]));
 }
 
 /** The world bounds of the shown surfaces, or null with none. */

@@ -159,6 +159,9 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number): Np
     entrance: building.entrance,
     frontage: building.frontage,
     cutout: building.cutout,
+    // A walker steps up onto a deck (#924).
+    grounds: building.grounds,
+    ...(building.neighbours ? { neighbours: building.neighbours } : {}),
   };
   const world = buildWalkWorld(walkBuilding);
   const colliders: WalkCollider[] = [

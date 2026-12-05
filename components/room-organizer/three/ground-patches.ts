@@ -1,6 +1,6 @@
+import { GROUND_RISE, type GroundRect } from '../lib/grounds';
 import { GRASS_DROP, groundHeightAt } from '../lib/site';
 import { layGroundSurface, type GroundSurface } from './ground-surfaces';
-import type { GroundRect } from '../lib/grounds';
 import type { GroundKind, TerrainSpec, Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -9,9 +9,10 @@ type ThreeModule = typeof import('./three-runtime');
 /**
  * Garden surfaces in 3D (#924): each kind is one mesh of low slabs on the
  * ground line, every patch of that kind merged into it. A slab's top lies
- * just under the ground line (y = 0 on a flat site), where garden items
- * stand, so a chair on the deck stands on its boards and nothing z-fights the
- * item's base; its sides drop to under the grass, which is `GRASS_DROP` down.
+ * just under where garden items stand (`gardenStandY`): the ground line for
+ * paving, gravel and lawn, a step up for the deck, so a chair on the deck
+ * stands on its boards and nothing z-fights the item's base; its sides drop
+ * to under the grass, which is `GRASS_DROP` down.
  * On a sloped site the slab follows the slope, rows on its two kinks, as the
  * lawn does (three/terrain.ts).
  */
@@ -19,12 +20,16 @@ type ThreeModule = typeof import('./three-runtime');
 /** Marks the patch meshes among the lot's scenery. */
 export const GROUND_PATCH_ROLE = 'ground-patch';
 
-/** Each kind's top, metres relative to the ground line: all clear of the grass and of each other's edges. */
+/**
+ * Each kind's top, metres relative to the ground line: all clear of the
+ * grass and of each other's edges. The deck stands `DECK_RISE` proud, its top
+ * just under where `gardenStandY` stands a garden item on it.
+ */
 const TOP: Record<GroundKind, number> = {
-  paving: -0.006,
-  gravel: -0.016,
-  deck: -0.004,
-  lawn: -0.034,
+  paving: GROUND_RISE.paving - 0.006,
+  gravel: GROUND_RISE.gravel - 0.016,
+  deck: GROUND_RISE.deck - 0.004,
+  lawn: GROUND_RISE.lawn - 0.034,
 };
 /** The sides reach this far under the grass, so no gap shows at a slab's foot. */
 const FOOT = -GRASS_DROP - 0.01;

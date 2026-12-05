@@ -1,10 +1,11 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
+import { gardenStandY } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
-import { gardenGroundY } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
+import { layoutStore } from './use-layout-store';
 import type { LayoutActions } from './use-layout-state';
 import type { FloorLayout, FootprintCutout, TerrainSpec } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -131,16 +132,20 @@ export function useItemDrag({
     [activeFloorIndex]
   );
 
-  // A garden item on a sloped site stands on the ground under it, as the
-  // furniture effect will stand it (#665): on the fast path it follows the
-  // slope and doesn't pop at the drop. Only the ground floor's items ever do,
-  // so their floor is the datum, y = 0.
+  // A garden item on a sloped site stands on the ground under it, and on a
+  // deck on the deck, as the furniture effect will stand it (#665, #924): on
+  // the fast path it follows the slope, steps up onto a deck and doesn't pop
+  // at the drop. Only the ground floor's items ever do, so their floor is the
+  // datum, y = 0. The surfaces are read from the store at the move: the drag
+  // never re-renders this hook.
   const standGroup = useCallback(
     (group: ThreeNS.Object3D, itemId: string, at: { x: number; z: number }) => {
-      if (!terrain || activeFloorIndex !== 0) return;
+      if (activeFloorIndex !== 0) return;
+      const { layout } = layoutStore.getState();
+      if (!terrain && !layout.grounds?.length) return;
       const item = activeFloor.items.find((entry) => entry.id === itemId);
       if (!item) return;
-      group.position.y = gardenGroundY(item, 0, at, { width: roomWidth, height: roomDepth, cutout, terrain }) ?? 0;
+      group.position.y = gardenStandY(item, 0, at, { ...layout, width: roomWidth, height: roomDepth, cutout, terrain }) ?? 0;
     },
     [terrain, activeFloorIndex, activeFloor.items, roomWidth, roomDepth, cutout]
   );

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DECK_RISE } from './grounds';
 import { stairSteps, stairToWorld } from './stairs';
 import { ROOF_STAIR_GAP } from './storeys';
 import {
@@ -17,6 +18,7 @@ import {
   buildWalkWorld,
   distanceToStairwell,
   eyeOffsetForStorey,
+  outsideGroundY,
   seesNeighbourStoreys,
   walkSurfaceAt,
   type WalkBuilding,
@@ -383,5 +385,23 @@ describe('walk world — under the roof over an L (#785)', () => {
   it('walls the walker in by the L whatever roof it wears', () => {
     const flat = colliders(lHouse('flat'), 1);
     for (const style of ['gable', 'hipped'] as const) expect(colliders(lHouse(style), 1)).toEqual(flat);
+  });
+});
+
+describe('a deck on the lot (#924)', () => {
+  const deck = { id: 'd', kind: 'deck' as const, x: 5, z: -2, w: 2, d: 3 };
+
+  it('is a step up from the lawn, on a slope too, and only while it is drawn', () => {
+    const hill: WalkBuilding = { width: 8, depth: 8, floors: [{ items: [] }], terrain: { frontY: 1, backY: 0 }, grounds: [deck] };
+    const world = buildWalkWorld(hill);
+    expect(outsideGroundY(world, 6, 0)).toBeCloseTo(0.5 + DECK_RISE, 9);
+    expect(outsideGroundY(world, 6, 2)).toBeCloseTo(0.25, 9);
+    const out: WalkSurface = { y: 0, kind: 'ground', floorIndex: -1 };
+    expect(walkSurfaceAt(world, 6, 0, 0.5, 'ground', out)).toBe(true);
+    expect(out.y).toBeCloseTo(0.5 + DECK_RISE, 9);
+    // The house grew over it: not drawn, not stood on.
+    expect(outsideGroundY(buildWalkWorld({ ...hill, width: 11 }), 6, 0)).toBeCloseTo(0.5, 9);
+    // Paving lies in the lawn.
+    expect(buildWalkWorld({ ...hill, grounds: [{ ...deck, kind: 'paving' }] }).raised).toEqual([]);
   });
 });

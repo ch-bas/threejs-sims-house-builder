@@ -14,11 +14,12 @@
  */
 
 import { cutoutRect, type FootprintRect } from './footprint';
+import { GROUND_RISE, shownGrounds, type GroundRect } from './grounds';
 import { groundHeightAt, outdoorGroundSize } from './site';
 import { STAIR_STEP_COUNT, stairSteps, stairToWorld, stairTopNosing, stairwellParts } from './stairs';
 import { stairRise, storeyHeight, floorElevation, underRoof } from './storeys';
 import { entranceGeometry, entranceSteps, entranceWallCut } from './street';
-import type { EntranceSpec, FloorLayout, FootprintCutout, Frontage, FurnitureItem, RoofStyle, TerrainSpec } from './types';
+import type { EntranceSpec, FloorLayout, FootprintCutout, Frontage, FurnitureItem, GroundPatch, NeighbourSpec, RoofStyle, TerrainSpec } from './types';
 
 export type WalkSurfaceKind = 'floor' | 'tread' | 'ground';
 
@@ -43,6 +44,10 @@ export interface WalkBuilding {
   cutout?: FootprintCutout | undefined;
   /** A flight under the roof stops at the attic plate (#654). */
   roof?: { style: RoofStyle; color?: string };
+  /** The garden surfaces (#924): a drawn deck is a step up from the lawn. */
+  grounds?: readonly GroundPatch[] | undefined;
+  /** Which surfaces are drawn reads the party walls too. */
+  neighbours?: NeighbourSpec;
 }
 
 /** A convex polygon in world XZ, with its bounds. */
@@ -128,6 +133,8 @@ export interface WalkWorld {
   terrain: TerrainSpec | undefined;
   /** The lot the walker may roam outside the house. */
   lotHalfSize: number;
+  /** The drawn surfaces that stand proud of the lawn (a deck, #924), with their rise. */
+  raised: ReadonlyArray<GroundRect & { rise: number }>;
 }
 
 /** Steps up to this are always allowed (a kerb, a threshold strip). */
@@ -213,6 +220,7 @@ export function buildWalkWorld(building: WalkBuilding): WalkWorld {
     porch,
     terrain: building.terrain,
     lotHalfSize: outdoorGroundSize(building.width, building.depth) / 2 - LOT_EDGE_MARGIN,
+    raised: raisedGrounds(building),
   };
 }
 
@@ -450,20 +458,40 @@ export function walkSurfaceAt(
   }
 
   if (Math.abs(x) > world.lotHalfSize || Math.abs(z) > world.lotHalfSize) return false;
-  const porchY = porch ? porchHeightAt(porch, x, z) : Number.NaN;
-  const y = Number.isNaN(porchY) ? groundHeightAt(world.terrain, z, world.halfDepth) : porchY;
-  offer(world, footY, fromKind, y, 'ground', -1, out);
+  offer(world, footY, fromKind, outsideGroundY(world, x, z), 'ground', -1, out);
   return pick.found;
 }
 
 /**
  * The ground a walker stands on at (x, z) outside the walls: the porch, its
- * steps, or the lot's slope (#913, the walkers' garden nav). Doesn't check
- * the lot's edge.
+ * steps, a deck (#924), or the lot's slope (#913, the walkers' garden nav).
+ * Doesn't check the lot's edge.
  */
 export function outsideGroundY(world: WalkWorld, x: number, z: number): number {
   const porchY = world.porch ? porchHeightAt(world.porch, x, z) : Number.NaN;
-  return Number.isNaN(porchY) ? groundHeightAt(world.terrain, z, world.halfDepth) : porchY;
+  if (!Number.isNaN(porchY)) return porchY;
+  let rise = 0;
+  for (const deck of world.raised) {
+    if (x >= deck.x && x <= deck.x + deck.w && z >= deck.z && z <= deck.z + deck.d) rise = Math.max(rise, deck.rise);
+  }
+  return groundHeightAt(world.terrain, z, world.halfDepth) + rise;
+}
+
+/** The building's drawn surfaces that stand proud of the lawn: what `outsideGroundY` steps up onto. */
+function raisedGrounds(building: WalkBuilding): Array<GroundRect & { rise: number }> {
+  if (!building.grounds || building.grounds.length === 0) return [];
+  const shown = shownGrounds({
+    width: building.width,
+    height: building.depth,
+    floors: building.floors,
+    grounds: building.grounds,
+    terrain: building.terrain,
+    entrance: building.entrance,
+    frontage: building.frontage,
+    cutout: building.cutout,
+    neighbours: building.neighbours,
+  });
+  return shown.flatMap(({ kind, x, z, w, d }) => (GROUND_RISE[kind] > 0 ? [{ x, z, w, d, rise: GROUND_RISE[kind] }] : []));
 }
 
 function rectDistance(minX: number, maxX: number, minZ: number, maxZ: number, x: number, z: number): number {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { makeLayout } from '../lib/__testfixtures__/fixtures';
+import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { DECK_RISE } from '../lib/grounds';
 import { GRASS_DROP, groundHeightAt } from '../lib/site';
 import { buildExportBuilding } from './building-export';
 import { GROUND_PATCH_ROLE, buildGroundPatchGeometry, buildGroundPatches, groundPatchColor, tintGroundPatches } from './ground-patches';
@@ -32,6 +33,12 @@ describe('garden surfaces in 3D (#924)', () => {
     let lowest = Infinity;
     for (let i = 0; i < position.count; i++) lowest = Math.min(lowest, position.getY(i));
     expect(lowest).toBeLessThan(-GRASS_DROP);
+  });
+
+  it('stands a deck a step proud of the ground, just under where garden items stand on it', () => {
+    const hill = { frontY: 1, backY: 0 };
+    const top = tops(buildGroundPatchGeometry(THREE, [deck], 'deck', hill, 3));
+    for (const vertex of top) expect(vertex.y).toBeCloseTo(groundHeightAt(hill, vertex.z, 3) + DECK_RISE - 0.004, 6);
   });
 
   it('follows a sloped site with a row on each kink it crosses', () => {
@@ -84,5 +91,16 @@ describe('garden surfaces in 3D (#924)', () => {
     const garden = root.children.find((child) => child.name === 'Garden surfaces');
     expect(garden?.children.map((child) => child.name)).toEqual(['paving']);
     expect(buildExportBuilding(THREE, makeLayout()).children.some((child) => child.name === 'Garden surfaces')).toBe(false);
+  });
+
+  it('stands a garden item on the deck in the GLB', () => {
+    const bench = makeItem({ id: 'bench', type: 'garden-bench', category: 'outdoor', position: { x: -6, z: 1 } });
+    const layout = makeLayout({ width: 8, height: 6, grounds: [deck], floors: [makeFloor({ items: [bench] })] });
+    const root = buildExportBuilding(THREE, layout);
+    let found: THREE.Object3D | undefined;
+    root.traverse((node) => {
+      if (node.userData.id === 'bench') found = node;
+    });
+    expect(found?.position.y).toBeCloseTo(DECK_RISE, 9);
   });
 });

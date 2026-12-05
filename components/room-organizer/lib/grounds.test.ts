@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeLayout } from './__testfixtures__/fixtures';
 import {
+  DECK_RISE,
+  GROUND_RISE,
   MAX_GROUNDS,
   buildingRects,
   discOnGround,
   drawnGround,
   fitGround,
+  gardenStandY,
   groundAt,
+  groundRiseAt,
+  groundsFromSceneKey,
+  raisedGroundsKey,
   groundBlockers,
   groundFits,
   groundMisfit,
@@ -19,6 +26,7 @@ import {
   shownGrounds,
   withGroundAdded,
 } from './grounds';
+import { groundHeightAt } from './site';
 import type { GroundPatch } from './types';
 
 const patch = (overrides: Partial<GroundPatch> = {}): GroundPatch => ({ id: 'g1', kind: 'paving', x: 4, z: -2, w: 2, d: 3, ...overrides });
@@ -150,5 +158,51 @@ describe('garden surfaces (#924)', () => {
     // Past the lot, 6 m round the house.
     expect(groundMisfit({ x: 9, z: 0, w: 2, d: 1 }, house)).toBe('off-lot');
     expect(groundMisfit({ x: 20, z: 0, w: 2, d: 1 }, house)).toBe('off-lot');
+  });
+});
+
+describe('garden items on a deck (#924)', () => {
+  const house = makeLayout({ width: 8, height: 6 });
+  const deck = patch({ id: 'd1', kind: 'deck', x: 4, z: -2, w: 2, d: 3 });
+  const paving = patch({ id: 'p1', kind: 'paving', x: -7, z: 0, w: 2, d: 2 });
+  const bench = { category: 'outdoor' } as const;
+
+  it('raises a garden item on a drawn deck, on a flat site and on a slope', () => {
+    const flat = { ...house, grounds: [deck, paving] };
+    expect(groundRiseAt(flat, 5, 0)).toBe(DECK_RISE);
+    expect(gardenStandY(bench, 0, { x: 5, z: 0 }, flat)).toBe(DECK_RISE);
+    // Paving and the lawn lie in the ground: a flat site stands nothing up.
+    expect(gardenStandY(bench, 0, { x: -6, z: 1 }, flat)).toBeNull();
+    expect(gardenStandY(bench, 0, { x: 5, z: 3 }, flat)).toBeNull();
+    const hill = { ...flat, terrain: { frontY: 1, backY: 0 } };
+    expect(gardenStandY(bench, 0, { x: 5, z: 0 }, hill)).toBeCloseTo(groundHeightAt(hill.terrain, 0, 3) + DECK_RISE, 9);
+    expect(gardenStandY(bench, 0, { x: -6, z: 1 }, hill)).toBeCloseTo(groundHeightAt(hill.terrain, 1, 3), 9);
+  });
+
+  it('leaves indoor items, upper storeys and covered decks alone', () => {
+    const flat = { ...house, grounds: [deck] };
+    expect(gardenStandY({ category: 'seating' }, 0, { x: 5, z: 0 }, flat)).toBeNull();
+    expect(gardenStandY(bench, 1, { x: 5, z: 0 }, flat)).toBeNull();
+    // The house grew over the deck: it isn't drawn, so nothing stands on it.
+    const grown = { ...flat, width: 10 };
+    expect(groundRiseAt(grown, 5.5, 0)).toBe(0);
+    expect(gardenStandY(bench, 0, { x: 5.5, z: 0 }, grown)).toBeNull();
+  });
+
+  it('keys only the drawn decks', () => {
+    expect(raisedGroundsKey({ ...house, grounds: [paving] })).toBe('');
+    const key = raisedGroundsKey({ ...house, grounds: [paving, deck] });
+    expect(groundsFromSceneKey(key).map((g) => g.kind)).toEqual(['deck']);
+    expect(raisedGroundsKey({ ...house, width: 10, grounds: [deck] })).toBe('');
+    expect(GROUND_RISE.paving).toBe(0);
+  });
+
+  it('checks the rule only for a surface under the point', () => {
+    const many = Array.from({ length: 32 }, (_, i) => patch({ id: `g${i}`, kind: 'deck', x: -7 + (i % 4) * 0.5, z: 4 + Math.floor(i / 4) * 0.3, w: 0.4, d: 0.25 }));
+    const site = { ...house, grounds: many };
+    const { cpuMs } = measureCpu(() => {
+      for (let i = 0; i < 20000; i++) groundRiseAt(site, 0, -5);
+    });
+    expect(cpuMs).toBeLessThan(200);
   });
 });

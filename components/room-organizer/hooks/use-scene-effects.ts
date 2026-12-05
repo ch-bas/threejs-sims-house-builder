@@ -17,7 +17,7 @@ import {
   planFurniture,
 } from '../lib/furniture-scene';
 import { hasCollisions } from '../lib/geometry';
-import { groundsFromSceneKey, groundsSceneKey } from '../lib/grounds';
+import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey } from '../lib/grounds';
 import { subscribeLanguage } from '../lib/i18n';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
@@ -26,7 +26,7 @@ import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
-import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
+import { hasNeighbours, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -423,19 +423,22 @@ export function useSceneEffects({
   // placed on a lit storey the pool stays lit (`keepLit`), even with every
   // one switched off, so the last switch recompiles nothing.
   const isLampOff = useCallback((id: string) => lampsOff.has(id), [lampsOff]);
+  // The decks garden items stand on (#924), as a value: all their heights read of the surfaces.
+  const raisedKey = useMemo(() => raisedGroundsKey(layout), [layout]);
   const lampsKeys = useMemo(() => {
     const rendered = { activeFloorIndex: litStorey, showAllFloors: litAllFloors };
     const building = {
       width: layout.width,
       height: layout.height,
       ...(layout.cutout ? { cutout: layout.cutout } : {}),
-      // A garden lamp's bulb rides the slope with its post (#665).
+      // A garden lamp's bulb rides the slope with its post (#665), and a deck (#924).
       ...(layout.terrain ? { terrain: layout.terrain } : {}),
+      ...(raisedKey ? { grounds: groundsFromSceneKey(raisedKey) } : {}),
     };
     const lamps = collectLampLights(layout.floors, rendered, building, isLampOff);
     const keepLit = lamps.length === 0 && lampsOff.size > 0 && collectLampLights(layout.floors, rendered, building).length > 0;
     return { lampsKey: JSON.stringify(lamps), keepLampPoolLit: keepLit };
-  }, [layout.floors, litStorey, litAllFloors, layout.width, layout.height, layout.cutout, layout.terrain, isLampOff, lampsOff.size]);
+  }, [layout.floors, litStorey, litAllFloors, layout.width, layout.height, layout.cutout, layout.terrain, raisedKey, isLampOff, lampsOff.size]);
   const { lampsKey, keepLampPoolLit } = lampsKeys;
 
   // Wall preview during draw mode. On the plan it is the plan's to draw: the
@@ -713,12 +716,13 @@ export function useSceneEffects({
 
     const planned = new Map<string, PlannedFurniture>();
     const nextBuildKeys = new Map<string, string>();
-    // A garden item stands on the ground under it on a sloped site (#665).
+    // A garden item stands on the ground under it on a sloped site (#665), and on a deck (#924).
     const site = {
       width: layout.width,
       height: layout.height,
       cutout: layout.cutout,
       terrain: terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined,
+      grounds: groundsFromSceneKey(raisedKey),
     };
     for (const { index, items, collisions } of furniturePlan) {
       const floor = layout.floors[index];
@@ -754,7 +758,7 @@ export function useSceneEffects({
         const shutters = droppedShutters(item, revealBuilding);
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
-        const standY = (item.position ? gardenGroundY(item, index, item.position, site) : null) ?? floorY;
+        const standY = (item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY;
         planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
         nextBuildKeys.set(
           key,
@@ -849,8 +853,8 @@ export function useSceneEffects({
     revealWallsKey,
     // A stair's rise reads whether it is under a roof (#654).
     roofStyle,
-    // Garden items stand on the ground (#665).
-    terrainFrontY, terrainBackY,
+    // Garden items stand on the ground (#665) and on a deck (#924).
+    terrainFrontY, terrainBackY, raisedKey,
     // Not read in the body: createFurnitureModel picks the rigged person up
     // from the model cache, and this re-runs the build once it's filled.
     peopleModelReady,
@@ -1467,14 +1471,14 @@ export function useSceneEffects({
       return;
     }
     const terrain = terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined;
-    const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain };
+    const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain, grounds: groundsFromSceneKey(raisedKey) };
     renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) =>
-      item.position ? gardenGroundY(item, activeFloorIndex, item.position, site) : null
+      item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null
     );
     // activeFloor.items is read through labelsKey only (#409); the storey
     // height, which places a hung item's label (#657), through its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, language, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, layout.width, layout.height, layout.cutout]);
+  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, language, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, raisedKey, layout.width, layout.height, layout.cutout]);
 
   // Roof (#283). Which storey is active only shows or hides it: the roof is
   // built while it is on screen and kept, hidden, below the top storey, so a
