@@ -160,6 +160,7 @@ export function HouseMenu({ anchorRef, onClose }: HouseMenuProps): JSX.Element {
     <div
       ref={menuRef}
       id={HOUSE_MENU_ID}
+      data-show-me="house"
       role="group"
       aria-label={t('careerMode.menuTitle')}
       className="pc-glass pc-glass--dark pc-house-menu"
@@ -191,6 +192,7 @@ export function HouseMenuCard(): JSX.Element {
     <section
       aria-label={t('careerMode.menuTitle')}
       className="pc-glass pc-glass--dark pc-house-menu-card"
+      data-show-me="house"
       style={{ padding: 10, flexDirection: 'column', gap: 10, borderRadius: 14 }}
     >
       <HouseMenuContent />

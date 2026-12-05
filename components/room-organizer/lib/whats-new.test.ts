@@ -29,6 +29,14 @@ describe('readWhatsNew', () => {
     expect(readWhatsNew(JSON.stringify({ version: '1.0.0', items: [3, ' '] }))).toBeNull();
     expect(readWhatsNew(JSON.stringify({ version: '1.0.0', items: ['ok', 3] }))).toEqual({ version: '1.0.0', items: ['ok'] });
   });
+
+  it('keeps each line’s "Show me" hints with it, and only when there is one list per line', () => {
+    const raw = JSON.stringify({ version: '2.1.0', items: ['a', 3, 'b', 'c'], hints: [['#785'], ['#1'], [], ['language', 7]] });
+    expect(readWhatsNew(raw)).toEqual({ version: '2.1.0', items: ['a', 'b', 'c'], hints: [['#785'], [], ['language']] });
+    expect(readWhatsNew(JSON.stringify({ version: '2.1.0', items: ['a', 'b'], hints: [['#785']] }))).toEqual({ version: '2.1.0', items: ['a', 'b'] });
+    expect(readWhatsNew(JSON.stringify({ version: '2.1.0', items: ['a'], hints: [[]] }))).toEqual({ version: '2.1.0', items: ['a'] });
+    expect(readWhatsNew(JSON.stringify({ version: '2.1.0', items: ['a'], hints: 'x' }))).toEqual({ version: '2.1.0', items: ['a'] });
+  });
 });
 
 describe('whatsNewIsNews', () => {

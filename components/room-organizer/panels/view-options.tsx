@@ -157,6 +157,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
                 <button
                   type="button"
                   className="pc-tile pc-photo-entry"
+                  data-show-me="view.photo"
                   disabled={view.view2D}
                   title={view.view2D ? t('settings.photoModeOff') : t('settings.photoModeTitle')}
                   onClick={() => {
@@ -188,7 +189,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
       ))}
       {/* The language (#1038) has a labelled row of its own, so it is easy
           to find; its radios wrap to two even rows past six. */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div data-show-me="view.language" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
           {t('settings.language')}
         </div>
@@ -238,7 +239,7 @@ function HelpEntries({ onShow, onShortcuts }: { onShow(card: 'gettingStarted' | 
   const t = useT();
   const mac = useAppleKeys();
   return (
-    <div role="group" aria-label={t('settings.help')} className="pc-help-entries" style={{ gap: 6, whiteSpace: 'nowrap' }}>
+    <div role="group" aria-label={t('settings.help')} data-show-me="view.help" className="pc-help-entries" style={{ gap: 6, whiteSpace: 'nowrap' }}>
       <button
         type="button"
         className="pc-tile pc-photo-entry"
@@ -280,7 +281,7 @@ const UNIT_NAMES: Record<LengthUnit, { short: string; name: MessageId; title: Me
 function UnitPicker({ unit, onChoose }: { unit: LengthUnit; onChoose(next: LengthUnit): void }): JSX.Element {
   const t = useT();
   return (
-    <div role="radiogroup" aria-label={t('settings.lengthUnits')} style={{ display: 'flex', gap: 6 }}>
+    <div role="radiogroup" aria-label={t('settings.lengthUnits')} data-show-me="view.units" style={{ display: 'flex', gap: 6 }}>
       {LENGTH_UNITS.map((option) => (
         <button
           key={option}
@@ -312,7 +313,7 @@ function UnitPicker({ unit, onChoose }: { unit: LengthUnit; onChoose(next: Lengt
 function QualityPicker({ choice, onChoose, aside }: { choice: QualityChoice; onChoose(next: QualityChoice): void; aside?: ReactNode }): JSX.Element {
   const t = useT();
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <div data-show-me="view.quality" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
           {t('settings.quality')}
@@ -357,6 +358,7 @@ function ViewSwitch({
     <button
       type="button"
       role="switch"
+      data-show-me={`view.${option.key}`}
       aria-checked={on}
       onClick={onToggle}
       title={t(option.hint)}

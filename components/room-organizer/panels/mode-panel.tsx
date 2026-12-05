@@ -2,6 +2,7 @@
 
 import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useEditorView, useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
+import { useShowMeRequests } from '../hooks/show-me';
 import { useEdgeVar } from '../hooks/use-edge-var';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useBudgetRemaining, useFunds, useLayoutActions } from '../hooks/use-layout-store';
@@ -90,6 +91,16 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
       else moreButtonRef.current?.focus();
     });
   }, []);
+  // "Show me" on What's new (#931): the View menu, out of the phone's tray
+  // when the tray holds its button; anything else closes it.
+  useShowMeRequests((place) => {
+    if (place.kind !== 'view') {
+      setViewMenuOpen(false);
+      return;
+    }
+    if (viewButtonRef.current?.getClientRects().length === 0) setMoreOpen(true);
+    setViewMenuOpen(true);
+  });
 
   return (
     <div

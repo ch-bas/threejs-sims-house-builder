@@ -21,9 +21,15 @@ vi.mock('../contexts', async (original) => ({
   useSelection: () => ({ selectOnly: vi.fn() }),
 }));
 
+const showMe = vi.hoisted(() => vi.fn());
+vi.mock('../hooks/show-me', async (original) => ({
+  ...(await original<typeof import('../hooks/show-me')>()),
+  requestShowMe: showMe,
+}));
+
 // The build stamps the lines in; lib/whats-new reads them once, when the card first loads it.
 beforeAll(async () => {
-  vi.stubEnv('NEXT_PUBLIC_WHATS_NEW', JSON.stringify({ version: '1.38.0', items: ['Measure on the plan', 'Garden surfaces'] }));
+  vi.stubEnv('NEXT_PUBLIC_WHATS_NEW', JSON.stringify({ version: '1.38.0', items: ['Measure on the plan', 'Garden surfaces'], hints: [['measure'], ['#1']] }));
   await import('../lib/whats-new');
   vi.unstubAllEnvs();
 });
@@ -118,5 +124,20 @@ describe('WhatsNewCard', () => {
     setup();
     const card = await screen.findByRole('region', { name: 'What’s new' });
     expect(card.classList.contains('pc-whats-new--compact')).toBe(true);
+  });
+
+  it('offers "Show me" on a line whose feature has a place, and opens it (#931)', async () => {
+    showMe.mockClear();
+    act(() => openWhatsNew());
+    setup();
+    await screen.findByRole('region', { name: 'What’s new' });
+    const links = screen.getAllByRole('button', { name: 'Show me' });
+    // Garden surfaces' hint has no place: one link.
+    expect(links).toHaveLength(1);
+    const link = links[0];
+    if (!link) throw new Error('no link');
+    expect(document.getElementById(link.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Measure on the plan');
+    fireEvent.click(link);
+    expect(showMe).toHaveBeenCalledWith('measure');
   });
 });

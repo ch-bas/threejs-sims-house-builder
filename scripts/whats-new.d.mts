@@ -8,9 +8,11 @@ export function pickIndices(bullets: readonly string[]): number[];
 
 export function pickBullets(bullets: readonly string[]): string[];
 
-export function whatsNewFor(changelog: string, version: string): { version: string; items: string[] } | null;
+export function bulletHints(bullet: string): string[];
 
-export function whatsNewFromFile(readText: () => string, version: string): { version: string; items: string[] } | null;
+export function whatsNewFor(changelog: string, version: string): { version: string; items: string[]; hints?: string[][] } | null;
+
+export function whatsNewFromFile(readText: () => string, version: string): { version: string; items: string[]; hints?: string[][] } | null;
 
 export function translatedWhatsNewFor(changelog: string, translated: string, version: string): { version: string; items: string[] } | null;
 

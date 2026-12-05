@@ -4,6 +4,7 @@ import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type Reac
 import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
 import { openCommissionOffers } from '../hooks/commission-offers-store';
+import { useShowMeRequests } from '../hooks/show-me';
 import { markLayoutLoaded } from '../hooks/use-achievements';
 import { useAppMode } from '../hooks/use-app-mode';
 import { BACK_LAYER } from '../hooks/use-back-dismiss';
@@ -131,6 +132,10 @@ export const SidebarDrawer = memo(function SidebarDrawer({
     setSidebarTabRaw(tab);
     safeSetItem(SIDEBAR_TAB_KEY, tab);
   };
+  // "Show me" on What's new (#931): the tab its panel is on.
+  useShowMeRequests((place) => {
+    if (place.kind === 'drawer') setSidebarTab(place.tab);
+  });
   // All tabs share one scroll container: open each at the top instead of at
   // the previous tab's offset (#378). Layout effect, so it never paints scrolled.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -332,31 +337,47 @@ const DrawerBody = memo(function DrawerBody({
 
       {sidebarTab === 'build' && (
         <>
-          <FloorSwitcher />
+          <ShowMeSection name="drawer.floors">
+            <FloorSwitcher />
+          </ShowMeSection>
 
-          <RoomSettingsPanel
-            onFloorPlanUpload={handleFloorPlanUpload}
-            onCalibrateStart={onCollapse}
-          />
+          <ShowMeSection name="drawer.room">
+            <RoomSettingsPanel
+              onFloorPlanUpload={handleFloorPlanUpload}
+              onCalibrateStart={onCollapse}
+            />
+          </ShowMeSection>
 
-          <WallsPanel />
+          <ShowMeSection name="drawer.walls">
+            <WallsPanel />
+          </ShowMeSection>
 
           {/* Drawing happens on the plan the drawer covers, so switching
               the mode on folds the drawer away (#323). */}
-          <ZonesPanel onDrawStart={onCollapse} />
+          <ShowMeSection name="drawer.zones">
+            <ZonesPanel onDrawStart={onCollapse} />
+          </ShowMeSection>
 
-          <RoofPanel />
+          <ShowMeSection name="drawer.roof">
+            <RoofPanel />
+          </ShowMeSection>
 
-          <SitePanel />
+          <ShowMeSection name="drawer.site">
+            <SitePanel />
+          </ShowMeSection>
 
           {/* Garden surfaces (#924): drawn on the plan, so it folds away too. */}
-          <GroundsPanel onDrawStart={onCollapse} />
+          <ShowMeSection name="drawer.grounds">
+            <GroundsPanel onDrawStart={onCollapse} />
+          </ShowMeSection>
         </>
       )}
 
       {sidebarTab === 'buy' && (
         <>
-          <MemoFurnitureCatalogPanel onAdd={addFromCatalog} />
+          <ShowMeSection name="drawer.catalogue">
+            <MemoFurnitureCatalogPanel onAdd={addFromCatalog} />
+          </ShowMeSection>
 
           <SetsPanel
             onAddSet={(set) => {
@@ -417,21 +438,25 @@ const DrawerBody = memo(function DrawerBody({
       {sidebarTab === 'style' && (
         <>
           <EditLock locked={exploring}>
-          <ThemesPanel
-            onApply={(themeKey) => {
-              // Re-clicking the active theme changes nothing: no undo step (#598).
-              const themed = applyTheme(layout, themeKey);
-              if (sameLayoutContent(themed, layout)) return;
-              // Loads are discrete steps: an edit still in the debounce
-              // window keeps an undo entry of its own (#555).
-              history.commitNow();
-              actions.applyLayout(themed);
-            }}
-          />
+          <ShowMeSection name="drawer.themes">
+            <ThemesPanel
+              onApply={(themeKey) => {
+                // Re-clicking the active theme changes nothing: no undo step (#598).
+                const themed = applyTheme(layout, themeKey);
+                if (sameLayoutContent(themed, layout)) return;
+                // Loads are discrete steps: an edit still in the debounce
+                // window keeps an undo entry of its own (#555).
+                history.commitNow();
+                actions.applyLayout(themed);
+              }}
+            />
+          </ShowMeSection>
 
           </EditLock>
 
-          <TimeOfDayPanel />
+          <ShowMeSection name="drawer.time">
+            <TimeOfDayPanel />
+          </ShowMeSection>
 
           {selectedItem && (
             <EditLock locked={exploring}>
@@ -446,55 +471,71 @@ const DrawerBody = memo(function DrawerBody({
 
       {sidebarTab === 'manage' && (
         <>
-          <CameraPresetsPanel
-            disabled={!isReady || view.view2D || view.walkthroughMode}
-            screenshotDisabled={!isReady || view.walkthroughMode}
-            onApply={onApplyPreset}
-            onFit={onFitToRoom}
-            onScreenshot={onScreenshot}
-          />
+          <ShowMeSection name="drawer.cameras">
+            <CameraPresetsPanel
+              disabled={!isReady || view.view2D || view.walkthroughMode}
+              screenshotDisabled={!isReady || view.walkthroughMode}
+              onApply={onApplyPreset}
+              onFit={onFitToRoom}
+              onScreenshot={onScreenshot}
+            />
+          </ShowMeSection>
 
-          <ActionsPanel
-            onImport={onImport}
-            onExportGlb={onExportGlb}
-            onShareLink={onShareLink}
-          />
+          <ShowMeSection name="drawer.export">
+            <ActionsPanel
+              onImport={onImport}
+              onExportGlb={onExportGlb}
+              onShareLink={onShareLink}
+            />
+          </ShowMeSection>
 
           {/* The architect career (#1025): game mode only, never in a tour or on a walk */}
           {appMode === 'game' && !isTourSession() && !view.walkthroughMode && (
-            <Suspense fallback={null}>
-              <LazyCareerPanel
-                currentLayout={layout}
-                onLoad={openHouse}
-                actions={
-                  <Button
-                    variant="outline"
-                    className="mt-2 w-full"
-                    disabled={exploring}
-                    {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
-                    onClick={() => openCommissionOffers()}
-                  >
-                    {t('careerOffers.entry')}
-                  </Button>
-                }
-              />
-            </Suspense>
+            <ShowMeSection name="drawer.career">
+              <Suspense fallback={null}>
+                <LazyCareerPanel
+                  currentLayout={layout}
+                  onLoad={openHouse}
+                  actions={
+                    <Button
+                      variant="outline"
+                      className="mt-2 w-full"
+                      disabled={exploring}
+                      {...(exploring ? { title: notWhileExploring() } : { title: t('careerOffers.entryHelp') })}
+                      onClick={() => openCommissionOffers()}
+                    >
+                      {t('careerOffers.entry')}
+                    </Button>
+                  }
+                />
+              </Suspense>
+            </ShowMeSection>
           )}
 
           <EditLock locked={exploring}>
-          <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
+          <ShowMeSection name="drawer.templates">
+            <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
+          </ShowMeSection>
 
-          <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
+          <ShowMeSection name="drawer.library">
+            <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
+          </ShowMeSection>
 
           </EditLock>
 
-          <StoragePanel
-            currentLayout={layout}
-            onStorageChanged={() => setLibraryRevision((revision) => revision + 1)}
-          />
+          <ShowMeSection name="drawer.storage">
+            <StoragePanel
+              currentLayout={layout}
+              onStorageChanged={() => setLibraryRevision((revision) => revision + 1)}
+            />
+          </ShowMeSection>
 
-          <StatisticsPanel />
-          <AchievementsPanel unlocked={unlockedAchievements} />
+          <ShowMeSection name="drawer.statistics">
+            <StatisticsPanel />
+          </ShowMeSection>
+          <ShowMeSection name="drawer.achievements">
+            <AchievementsPanel unlocked={unlockedAchievements} />
+          </ShowMeSection>
           <ShortcutsPanel />
         </>
       )}
@@ -503,6 +544,18 @@ const DrawerBody = memo(function DrawerBody({
 });
 
 const MemoFurnitureCatalogPanel = memo(FurnitureCatalogPanel);
+
+/**
+ * A place "Show me" on What's new can point to (#931, `lib/show-me.ts`):
+ * `display: contents`, so the panel inside lays out exactly as without it.
+ */
+function ShowMeSection({ name, children }: { name: string; children: ReactNode }): JSX.Element {
+  return (
+    <div data-show-me={name} style={{ display: 'contents' }}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * Turns every control inside off while `locked` (#643): a disabled fieldset

@@ -26,7 +26,8 @@ export function readTranslatedWhatsNew(raw: string | undefined): Readonly<Record
 
 /**
  * The card for `lang`, when this build has a translation of `english`'s
- * version; null otherwise, and the card shows English.
+ * version; null otherwise, and the card shows English. Its "Show me" hints
+ * (#931) are stamped per language, from its own bullets.
  */
 export function translatedFor(cards: Readonly<Record<string, WhatsNew>>, lang: string, english: WhatsNew | null): WhatsNew | null {
   const card = Object.hasOwn(cards, lang) ? cards[lang] : undefined;

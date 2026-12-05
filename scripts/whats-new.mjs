@@ -34,6 +34,7 @@ function older(a, b) {
  */
 export function shortLine(bullet) {
   const text = bullet
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s*\([^()]*\)/g, '')
     .replace(/[`*_]/g, '')
@@ -42,6 +43,24 @@ export function shortLine(bullet) {
   if (text.length <= MAX_LINE) return text;
   const word = text.lastIndexOf(' ', MAX_LINE - 1);
   return `${text.slice(0, word > 0 ? word : MAX_LINE - 1).replace(/[\s,:;.–-]+$/, '')}…`;
+}
+
+/** A "Show me" marker: `<!-- show-me: language -->` anywhere in a bullet, unseen on GitHub. */
+const SHOW_ME_MARK = /<!--\s*show-me:\s*([a-z][a-z0-9-]*)\s*-->/g;
+
+/**
+ * Where a bullet's "Show me" link may point (#931): its markers, then its
+ * issue numbers (`#123`), each once and in order. The app maps them to a
+ * place (`lib/show-me.ts`); the build knows no places.
+ */
+export function bulletHints(bullet) {
+  const hints = [];
+  const add = (hint) => {
+    if (!hints.includes(hint)) hints.push(hint);
+  };
+  for (const match of bullet.matchAll(SHOW_ME_MARK)) add(match[1]);
+  for (const match of bullet.replace(SHOW_ME_MARK, '').matchAll(/#(\d{1,6})\b/g)) add(`#${match[1]}`);
+  return hints;
 }
 
 /** A bullet's bold lead ("**Walkers sit down:** …"), the area it belongs to; null without one. */
@@ -113,10 +132,16 @@ function newestAdded(changelog, version) {
   return addedSections(changelog).find((section) => older(parse(section.version), current) <= 0 && section.bullets.length > 0) ?? null;
 }
 
-/** The card's content from a section's bullets at the picked places; null when nothing is left. */
+/**
+ * The card's content from a section's bullets at the picked places; null
+ * when nothing is left. Each line also gets its own bullet's "Show me"
+ * hints (#931), as `hints` beside `items`, when any line has one.
+ */
 function cardLines(version, bullets, indices) {
-  const items = indices.map((index) => shortLine(bullets[index])).filter((item) => item !== '');
-  return items.length > 0 ? { version, items } : null;
+  const lines = indices.map((index) => ({ item: shortLine(bullets[index]), hints: bulletHints(bullets[index]) })).filter((line) => line.item !== '');
+  if (lines.length === 0) return null;
+  const card = { version, items: lines.map((line) => line.item) };
+  return lines.some((line) => line.hints.length > 0) ? { ...card, hints: lines.map((line) => line.hints) } : card;
 }
 
 /**
@@ -137,7 +162,8 @@ export function whatsNewFor(changelog, version) {
  * their `### Added` bullets, one per English bullet in the same order. The
  * picks are the English ones, so every language shows the same lines. Null
  * when that version isn't translated, or not bullet for bullet: the card
- * then shows English.
+ * then shows English. Each line's "Show me" hints (#931) come from the
+ * language's own bullet, so they stay with their line.
  */
 export function translatedWhatsNewFor(changelog, translated, version) {
   const found = newestAdded(changelog, version);

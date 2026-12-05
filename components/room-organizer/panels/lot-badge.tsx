@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useShowMeRequests } from '../hooks/show-me';
 import { useActiveFloor, useLayoutStore } from '../hooks/use-layout-store';
 import { useLanguage, useT } from '../hooks/use-t';
 import { floorLabel, shownHouseName } from '../lib/i18n/names';
+import { drawerWanted } from '../lib/show-me';
 import { Icon } from '../plotcraft/icon';
 import { HOUSE_MENU_ID, HouseMenu } from './house-menu';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
@@ -133,6 +135,12 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   useEffect(() => {
     if (folded) setMenuOpen(false);
   }, [folded]);
+  // "Show me" on What's new (#931): the drawer opens for its panels and folds
+  // away for anything it would cover; the house menu opens here unless folded.
+  useShowMeRequests((place) => {
+    if (drawerWanted(place, folded) === sidebarCollapsed) onToggleSidebar();
+    if (place.kind === 'house' && !folded) setMenuOpen(true);
+  });
 
   return (
     <div

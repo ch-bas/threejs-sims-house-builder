@@ -1,11 +1,18 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useViewSettings } from '../contexts';
+import { requestShowMe } from '../hooks/show-me';
+import { useAppMode, useShowAllTools } from '../hooks/use-app-mode';
+import { useExploring } from '../hooks/use-exploring';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { usePhotoModeActive } from '../hooks/use-photo-mode';
 import { useLanguage, useT } from '../hooks/use-t';
+import { useTourPhase } from '../hooks/use-tour-phase';
 import { closeWhatsNew, useWhatsNewState, whatsNewSeenBefore, whatsNewShown } from '../hooks/use-whats-new';
 import { whatsNewIsNews } from '../lib/app-version';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
+import { showMeAvailable, showMeFor, type ShowMeContext } from '../lib/show-me';
 import { HudCard, focusModePanel } from './hud-card';
 import type { Lang } from '../lib/i18n';
 import type { WhatsNew } from '../lib/whats-new';
@@ -56,6 +63,15 @@ export function WhatsNewCard(): JSX.Element | null {
   const t = useT();
   const lang = useLanguage();
   const cardRef = useRef<HTMLElement>(null);
+  const lineId = useId();
+  // "Show me" (#931): never in a tour, EXPLORE or photo mode (the card waits
+  // those out anyway); the career's place only in the game.
+  const tourPhase = useTourPhase();
+  const exploring = useExploring();
+  const photo = usePhotoModeActive();
+  const appMode = useAppMode();
+  const allTools = useShowAllTools();
+  const { view2D } = useViewSettings('view2D');
   // undefined while the lines load. A language switch keeps the lines shown until the new ones arrive.
   const [content, setContent] = useState<WhatsNew | null | undefined>(undefined);
 
@@ -84,6 +100,7 @@ export function WhatsNewCard(): JSX.Element | null {
 
   // A phone: a sheet over the dock, capped and scrolling inside (#931).
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
+  const showMeContext: ShowMeContext = { touring: tourPhase === 'touring', exploring: exploring || photo, gameMode: appMode === 'game', allTools, compact, plan2D: view2D };
 
   // Whether the phone's notes are cut (a longer language's capped card,
   // #1044): only then is the scroller a Tab stop, and it fades at the bottom
@@ -121,9 +138,23 @@ export function WhatsNewCard(): JSX.Element | null {
   const notes = (
     <>
       <ul className="pc-first-steps__tips" style={{ margin: 0, paddingLeft: 16, listStyle: 'disc' }}>
-        {content.items.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
+        {content.items.map((item, index) => {
+          const place = showMeFor(content.hints?.[index]);
+          const shown = place !== null && showMeAvailable(place, showMeContext);
+          return (
+            <li key={item}>
+              <span id={`${lineId}-${index}`}>{item}</span>
+              {shown && (
+                <>
+                  {' '}
+                  <button type="button" className="pc-whats-new__show" aria-describedby={`${lineId}-${index}`} onClick={() => requestShowMe(place)}>
+                    {t('whatsNew.showMe')}
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {state === 'update' && (
         <p className="pc-blurb" style={{ fontSize: 11, margin: '8px 0 0' }}>
