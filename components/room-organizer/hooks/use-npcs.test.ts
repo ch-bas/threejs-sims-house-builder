@@ -6,13 +6,18 @@ import { findNeedSpots } from '../lib/npc-needs';
 import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt } from '../lib/npc-path';
 import { needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
+import { moodColour, moodSize } from '../lib/walker-card';
 import { type NeedBubbleAtlas, buildNeedBubble } from '../three/need-bubbles';
+import { createWalkerMoods } from '../three/walker-moods';
 import {
   NPC_REPAINT,
   NPC_MOVED_REPAINT,
   NPC_STILL,
   type NpcSeats,
   type NpcState,
+  collectWatchedTvs,
+  drawMoods,
+  dropLostTv,
   planNeed,
   planRoute,
   planSeat,
@@ -653,6 +658,69 @@ describe('walkers with needs (#617)', () => {
     expect(uses).toEqual(new Set(['seat:sofa', 'shelf']));
   });
 
+  it('switches the TV on while watching it from the sofa, and off when it gets up (#910)', () => {
+    for (let trial = 0; trial < 6; trial++) {
+      const npc = needy({ hunger: 0.9, energy: 0.9, fun: 0.02, hygiene: 1 });
+      const random = seeded(trial + 1);
+      live(npc, 40, () => npc.using === 'fun' && (npc.mode === 'seated' || npc.anim!.current === npc.anim!.pickUp), random);
+      const watched = collectWatchedTvs([npc], new Set());
+      if (npc.mode !== 'seated') {
+        expect(watched.size).toBe(0);
+        continue;
+      }
+      expect([...watched]).toEqual(['tv']);
+      // Hidden (its storey parked): the TV is off.
+      npc.group.visible = false;
+      expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+      npc.group.visible = true;
+      live(npc, 30, () => npc.mode === 'leaveSeat', random);
+      expect(npc.mode).toBe('leaveSeat');
+      expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+      return;
+    }
+    throw new Error('nobody sat down to watch');
+  });
+
+  it('a walker watching a TV standing (no seat faces it) lights it until it walks on (#910)', () => {
+    const lone = { ...furniture('tv2', 'tv', 0, 3, 1.5, 0.4, Math.PI), height: 0.5 };
+    const loneItems = [lone];
+    const loneNav = makeNav(loneItems);
+    const loneSpots = findNeedSpots(loneItems, []);
+    const npc = needy({ hunger: 1, energy: 1, fun: 0.02, hygiene: 1 });
+    let lit = false;
+    const random = seeded(910);
+    for (let t = 0; t < 30 && !(lit && npc.mode === 'walk'); t += FRAME) {
+      stepNpcs([npc], FRAME, loneNav, 0, random, new Map(), null, loneSpots);
+      if (collectWatchedTvs([npc], new Set()).has('tv2')) lit = true;
+    }
+    expect(lit).toBe(true);
+    expect(npc.mode).toBe('walk');
+    expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+  });
+
+  it('stops watching when the floor is edited and no spot offers its TV from where it is (#910)', () => {
+    const sofaSeat = seatList.find((seat) => seat.itemId === 'sofa')!;
+    const seated = walker({ mode: 'seated', seat: sofaSeat, using: 'fun', watching: 'tv', pause: 5 });
+    const standing = walker({ mode: 'pause', using: 'fun', watching: 'tv', pause: 5 });
+    // As found: the sofa faces the TV; nobody stands to watch it, as a seat faces it.
+    dropLostTv(seated, spots);
+    expect(seated.watching).toBe('tv');
+    // The TV moved behind the sofa: no seat faces it, so the sofa spot goes.
+    const turned = items.map((item) => (item.id === 'tv' ? { ...item, position: { x: -2, z: -3.9 } } : item));
+    const after = findNeedSpots(turned, findNpcSeats(turned));
+    dropLostTv(seated, after);
+    expect(seated.watching).toBeNull();
+    // Deleted: nobody watches it standing either.
+    const gone = items.filter((item) => item.id !== 'tv');
+    dropLostTv(standing, findNeedSpots(gone, findNpcSeats(gone)));
+    expect(standing.watching).toBeNull();
+    // A standing watcher holding its next trip's seat still counts as standing.
+    const lone = [{ ...furniture('tv', 'tv', 0, 3, 1.5, 0.4, Math.PI), height: 0.5 }];
+    const ahead = walker({ mode: 'pause', using: 'fun', watching: 'tv', pause: 5, seat: sofaSeat });
+    dropLostTv(ahead, findNeedSpots(lone, []));
+    expect(ahead.watching).toBe('tv');
+  });
+
   it("doesn't head for the fridge another walker stands at, or the place the player sits", () => {
     const npc = needy({ hunger: 0.05, energy: 0.05, fun: 0.9, hygiene: 1 });
     const fridgeSpot = spots.find((spot) => spot.itemId === 'fridge')!;
@@ -963,6 +1031,98 @@ describe('walkers with needs (#617)', () => {
     for (let frame = 0; frame < 60; frame++) stepNpcs([npc], FRAME, OPEN, 0);
     expect(npc.needs.fun).toBeLessThan(1);
     expect(npc.needs.hunger).toBeLessThan(1);
+  });
+});
+
+describe('mood diamonds (#617)', () => {
+  const storeyOf = (npcs: NpcState[], shown = true) => new Map([['f', { shown, outdoorsOnly: false, npcs }]]);
+  const colourOf = (moods: ReturnType<typeof createWalkerMoods>, index: number) => {
+    const colour = new THREE.Color();
+    moods.mesh.getColorAt(index, colour);
+    return colour.getHex();
+  };
+
+  it('shows one over every walker shown while a card is open, the selected one larger, and none once it closes', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const happy = walker({ id: 1, needs: { hunger: 1, energy: 1, fun: 1, hygiene: 1 }, pause: 5 });
+    const sad = walker({ id: 2, needs: { hunger: 0, energy: 0, fun: 0, hygiene: 0 }, pause: 5 });
+    const hidden = walker({ id: 3, pause: 5 });
+    hidden.group.visible = false;
+    const storeys = storeyOf([happy, sad, hidden]);
+    expect(drawMoods(moods, storeys, null, false)).toBe(false);
+    expect(moods.mesh.count).toBe(0);
+    expect(drawMoods(moods, storeys, 2, false)).toBe(true);
+    expect(moods.mesh.count).toBe(2);
+    expect(colourOf(moods, 0)).toBe(moodColour(1));
+    expect(colourOf(moods, 1)).toBe(moodColour(0));
+    const scaleOf = (index: number) => {
+      const matrix = new THREE.Matrix4();
+      moods.mesh.getMatrixAt(index, matrix);
+      return matrix.elements[0]!;
+    };
+    // The miserable one is smaller, the selected one larger: selected and miserable.
+    expect(scaleOf(0)).toBeCloseTo(1);
+    expect(scaleOf(1)).toBeCloseTo(moodSize(0) * 1.35);
+    drawMoods(moods, storeys, 1, false);
+    expect(scaleOf(0)).toBeCloseTo(1.35);
+    expect(scaleOf(1)).toBeCloseTo(moodSize(0));
+    drawMoods(moods, storeys, 2, false);
+    // Unchanged: nothing to repaint.
+    expect(drawMoods(moods, storeys, 2, false)).toBe(false);
+    // A photo or a walk hides them; closing the card too.
+    expect(drawMoods(moods, storeys, 2, true)).toBe(true);
+    expect(moods.mesh.count).toBe(0);
+    drawMoods(moods, storeys, 2, false);
+    expect(drawMoods(moods, storeys, null, false)).toBe(true);
+    expect(moods.mesh.count).toBe(0);
+  });
+
+  it('none over a parked storey, nor over a walker whose bubble shows', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const npc = walker({ id: 1, pause: 5 });
+    drawMoods(moods, storeyOf([npc], false), 1, false);
+    expect(moods.mesh.count).toBe(0);
+    const atlas: NeedBubbleAtlas = {
+      textures: { hunger: new THREE.Texture(), energy: new THREE.Texture(), fun: new THREE.Texture(), hygiene: new THREE.Texture() },
+      hidden: false,
+      dispose: () => {},
+    };
+    const bubble = buildNeedBubble(THREE as unknown as typeof import('../three/three-runtime'), atlas);
+    bubble.sprite.visible = true;
+    const thinking = walker({ id: 2, pause: 5, bubble });
+    drawMoods(moods, storeyOf([npc, thinking]), 1, false);
+    expect(moods.mesh.count).toBe(1);
+  });
+
+  const heightOf = (moods: ReturnType<typeof createWalkerMoods>, index: number) => {
+    const matrix = new THREE.Matrix4();
+    moods.mesh.getMatrixAt(index, matrix);
+    return matrix.elements[13]!;
+  };
+
+  it('sits lower over a sitter than over a walker standing, but only once down in the seat', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const standing = walker({ id: 1, pause: 5 });
+    const sitting = walker({ id: 2, pause: 5, mode: 'seated' });
+    const sittingDown = walker({ id: 3, pause: 5, mode: 'sitDown' });
+    const turning = walker({ id: 4, pause: 5, mode: 'turn' });
+    const leaving = walker({ id: 5, pause: 5, mode: 'leaveSeat' });
+    drawMoods(moods, storeyOf([standing, sitting, sittingDown, turning, leaving]), 1, false);
+    expect(heightOf(moods, 1)).toBeLessThan(heightOf(moods, 0));
+    expect(heightOf(moods, 2)).toBe(heightOf(moods, 1));
+    expect(heightOf(moods, 3)).toBe(heightOf(moods, 0));
+    expect(heightOf(moods, 4)).toBe(heightOf(moods, 0));
+    expect(heightOf(moods, 0)).toBeGreaterThan(1.9);
+  });
+
+  it('keeps under a low ceiling indoors', () => {
+    const moods = createWalkerMoods(THREE as unknown as typeof import('../three/three-runtime'), new THREE.Scene());
+    const npc = walker({ id: 1, pause: 5 });
+    drawMoods(moods, new Map([['f', { shown: true, outdoorsOnly: false, npcs: [npc], moodCeilingY: 1.9 }]]), 1, false);
+    expect(heightOf(moods, 0)).toBeCloseTo(1.9);
+    drawMoods(moods, new Map([['f', { shown: true, outdoorsOnly: false, npcs: [npc], moodCeilingY: 5 }]]), 1, false);
+    expect(heightOf(moods, 0)).toBeGreaterThan(1.9);
+    expect(heightOf(moods, 0)).toBeLessThan(5);
   });
 });
 

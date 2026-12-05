@@ -142,6 +142,8 @@ export interface NeedSpot {
    * stove is eaten. Never a stop of its own: only `pickMealSpot` offers it.
    */
   meal?: true;
+  /** The TV watched from here (#910): its item id, lit while a walker watches it. */
+  tv?: string;
 }
 
 /**
@@ -165,7 +167,8 @@ export function findNeedSpots(items: readonly FurnitureItem[], seats: readonly N
     const range = Object.hasOwn(SCREEN_RANGE, item.type) ? SCREEN_RANGE[item.type]! : 0;
     if (range > 0) {
       const watching = seats.filter((seat) => !isBedType(seat.itemType) && !seat.mealOnly && facesScreen(seat, item.position!, range));
-      for (const seat of watching) spots.push({ ...seatSpot(seat, need), key: `${item.id}>${seat.key}` });
+      const tv = item.type === 'tv' ? { tv: item.id } : {};
+      for (const seat of watching) spots.push({ ...seatSpot(seat, need), key: `${item.id}>${seat.key}`, ...tv });
       if (watching.length > 0) continue;
     }
     const rotation = item.rotation ?? 0;
@@ -180,6 +183,7 @@ export function findNeedSpots(items: readonly FurnitureItem[], seats: readonly N
       // Facing back at the item's front.
       heading: rotation + Math.PI,
       seatKey: null,
+      ...(item.type === 'tv' ? { tv: item.id } : {}),
     });
   }
   // Chairs pulled up to a table: where a meal is eaten (#904).

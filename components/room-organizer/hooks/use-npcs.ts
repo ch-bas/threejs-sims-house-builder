@@ -36,9 +36,9 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
-import { floorElevation } from '../lib/storeys';
+import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
-import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, strandedNeeds } from '../lib/walker-card';
+import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, moodSize, strandedNeeds, walkerMood } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
@@ -55,6 +55,8 @@ import {
   getPeopleModel,
 } from '../three/people-model';
 import { lookForSeed } from '../three/people-outfits';
+import { setWatchedTvs } from '../three/tv-screens';
+import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { useReducedMotion } from './use-reduced-motion';
 import type { FurnitureItem, InteriorWall, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
@@ -141,6 +143,10 @@ export interface NpcState {
   bubble?: NeedBubble;
   /** #906: the needs nothing it can reach meets (`strandedNeeds`), refreshed at each stop and floor edit. */
   stranded?: number;
+  /** #910: the TV the trip under way is to watch (its item id), set with `seeking`; null for anything else. */
+  tvFor?: string | null;
+  /** #910: the TV it is watching now, lit while it does; null when it isn't. */
+  watching?: string | null;
 }
 
 export interface NpcAnimation {
@@ -302,6 +308,8 @@ interface StoreyWalkers {
   /** The seats and spots indoors, for while the garden is closed (#913); the same as `seats`/`spots` without a lot. */
   indoor: { seats: NpcSeats; spots: readonly NeedSpot[] };
   floorY: number;
+  /** #617: the highest a mood diamond's centre goes indoors: under the storey's ceiling. */
+  moodCeilingY: number;
   /** The storey's index now: a floor added below moves it up. */
   index: number;
   shown: boolean;
@@ -322,6 +330,8 @@ interface NpcStage {
   people: PeopleModel | null;
   /** The thought bubbles' atlas (#906), freed with the walkers. */
   bubbles: NeedBubbleAtlas | null;
+  /** The mood diamonds (#617): one instanced mesh for every walker, freed with the walkers. */
+  moods: WalkerMoods | null;
   /** The discs under the walkers' feet (#670), freed with the walkers. */
   contacts: FigureContacts | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
@@ -374,6 +384,9 @@ export function useNpcs(options: UseNpcsOptions): void {
     // The hour may have moved on with no step to see it (reduced motion).
     if (sunRef.current()) inputs.invalidate?.();
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
+    // #910: a parked walker's TV goes off with it.
+    if (lightWatchedTvs(stage.scene, storeysRef.current)) inputs.invalidate?.();
+    if (stage.moods && drawMoods(stage.moods, storeysRef.current, inputs.cards?.selected() ?? null, moodsHidden(stage, inputs.handOff))) inputs.invalidate?.();
     // A walker parked or gone closes its card, with or without a step (reduced motion).
     if (inputs.cards && inputs.cards.selected() !== null) publishCard(inputs.cards, storeysRef.current);
   };
@@ -387,7 +400,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     const bubbles = createNeedBubbleAtlas(THREE);
     bubbles.hidden = hideBubblesRef.current;
     const contacts = createFigureContacts(THREE);
-    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, nextSeed: 0 };
+    const moods = createWalkerMoods(THREE, scene);
+    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, moods, nextSeed: 0 };
     // #670: the walkers' sun streaks follow the hour and the weather, set
     // only when either changes: from the walk step, the clock's own
     // subscription and the weather (so reduced motion's standing walkers
@@ -421,8 +435,11 @@ export function useNpcs(options: UseNpcsOptions): void {
       const shownCards = inputsRef.current.cards;
       if (shownCards && shownCards.selected() !== null) publishCard(shownCards, storeys);
     };
+    // #617: the mood diamonds show while a card is open, and go with it.
+    const showMoods = (): boolean => drawMoods(moods, storeys, inputsRef.current.cards?.selected() ?? null, moodsHidden(stageRef.current, inputsRef.current.handOff));
     const stopCards = inputsRef.current.cards?.subscribe(() => {
       if (inputsRef.current.cards?.snapshot() === null) fillCard();
+      if (showMoods()) inputsRef.current.invalidate?.();
     });
     // One step of the walk, on the scene's frame budget (#671); true asks for
     // a repaint. Parked storeys don't step.
@@ -467,6 +484,9 @@ export function useNpcs(options: UseNpcsOptions): void {
         }
       }
       if (followSun() && change === NPC_STILL) change = NPC_REPAINT;
+      // #910: the TVs being watched glow (an emissive write, no light).
+      if (lightWatchedTvs(scene, storeys) && change === NPC_STILL) change = NPC_REPAINT;
+      if (showMoods() && change === NPC_STILL) change = NPC_REPAINT;
       cardClock += delta;
       if (cardClock >= WALKER_CARD_INTERVAL) {
         cardClock = 0;
@@ -486,8 +506,12 @@ export function useNpcs(options: UseNpcsOptions): void {
       inputsRef.current.cards?.close();
       for (const storey of storeys.values()) removeNpcs(scene, storey.npcs);
       storeys.clear();
+      // #910: nobody is watching any more.
+      watchedScratch.clear();
+      setWatchedTvs(scene, watchedScratch);
       bubbles.dispose();
       contacts.dispose();
+      moods.dispose();
       const shared = inputsRef.current.handOff;
       if (shared) shared.bodies = [];
       stageRef.current = null;
@@ -547,8 +571,101 @@ export function useNpcs(options: UseNpcsOptions): void {
     atlas.hidden = hideBubbles;
     let changed = false;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (refreshBubble(npc)) changed = true;
+    // #617: the mood diamonds hide for a photo too.
+    const stage = stageRef.current;
+    if (stage?.moods && drawMoods(stage.moods, storeysRef.current, inputsRef.current.cards?.selected() ?? null, moodsHidden(stage, inputsRef.current.handOff))) changed = true;
     if (changed) inputsRef.current.invalidate?.();
   }, [hideBubbles, enabled, riggedModelReady]);
+}
+
+/** A mood diamond's centre over a standing walker's feet (m, at its height scale 1), and over a sitter's seat. */
+const MOOD_HEIGHT = 2.12;
+const SEATED_MOOD_HEIGHT = 1.68;
+/** The diamond over the walker whose card is open stands out. */
+const SELECTED_MOOD_SIZE = 1.35;
+/** A diamond's centre keeps this far under the ceiling (m): its half height at the selected size, and a gap. */
+const MOOD_CEILING_GAP = 0.3;
+
+/** What `drawMoods` reads of a storey's walkers. */
+export interface MoodStorey {
+  shown: boolean;
+  outdoorsOnly: boolean;
+  npcs: readonly NpcState[];
+  /** Indoors, a diamond's centre stays under this (the storey's ceiling less a gap); Infinity for none. */
+  moodCeilingY?: number;
+  /** The storey's nav: a walker out on its lot has the sky over it, not the ceiling. */
+  nav?: NpcNav | null;
+}
+
+/**
+ * #617: no diamonds in a photo (with the bubbles), nor on a walk, where the
+ * card doesn't show either.
+ */
+function moodsHidden(stage: NpcStage | null, handOff: NpcHandOff | undefined): boolean {
+  return Boolean(stage?.bubbles?.hidden) || Boolean(handOff?.player.present);
+}
+
+/**
+ * The mood diamonds (#617): while a walker's card is open (`selected`), one
+ * over every walker shown, in its mood's colour (`walkerMood`), darker
+ * and smaller the lower the mood, the selected one larger, kept under the
+ * ceiling indoors. None over a walker whose thought bubble shows: the
+ * bubble says it already. True when what is drawn changed.
+ */
+export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, MoodStorey>, selected: number | null, hidden: boolean): boolean {
+  moods.begin();
+  if (selected !== null && !hidden) {
+    for (const storey of storeys.values()) {
+      if (!storey.shown && !storey.outdoorsOnly) continue;
+      for (const npc of storey.npcs) {
+        if (!npc.group.visible || npc.bubble?.sprite.visible) continue;
+        const { x, y, z } = npc.group.position;
+        // Lower over a sitter: only once down in the seat (on the way in and out it stands).
+        const seated = npc.mode === 'seated' || npc.mode === 'sitDown';
+        let top = y + (seated ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale);
+        const ceiling = storey.moodCeilingY ?? Number.POSITIVE_INFINITY;
+        if (top > ceiling && !(storey.nav?.outdoor && onTheLot(storey.nav, x, z))) top = ceiling;
+        const mood = walkerMood(npc.needs);
+        moods.put(x, top, z, moodColour(mood), moodSize(mood) * (npc.id === selected ? SELECTED_MOOD_SIZE : 1));
+      }
+    }
+  }
+  return moods.end();
+}
+
+/** The TVs watched now, refilled each step (no allocation once grown). */
+const watchedScratch = new Set<string>();
+
+/**
+ * #910: the TVs walkers are watching (seated or standing in front, using it
+ * for fun), added to `out`. Only walkers shown count: a parked walker's TV
+ * is off.
+ */
+export function collectWatchedTvs(npcs: readonly NpcState[], out: Set<string>): Set<string> {
+  for (const npc of npcs) if (npc.watching && npc.using === 'fun' && npc.group.visible) out.add(npc.watching);
+  return out;
+}
+
+/**
+ * #910: after the floor's spots are found again, a walker keeps watching
+ * only while some spot still offers its TV from where it is: its seat, or
+ * standing (no seat). A TV deleted, moved out of range or turned away goes
+ * off, though the walker sees its stop out.
+ */
+export function dropLostTv(npc: NpcState, spots: readonly NeedSpot[]): void {
+  const tv = npc.watching;
+  if (!tv) return;
+  // Standing at a stop, the seat it holds (if any) is the next trip's.
+  const seatKey = npc.mode === 'seated' ? (npc.seat?.key ?? null) : null;
+  if (spots.some((spot) => spot.tv === tv && spot.seatKey === seatKey)) return;
+  npc.watching = null;
+}
+
+/** Light the TVs the shown walkers watch, darken the rest they left (#910); true when a screen changed. */
+function lightWatchedTvs(scene: ThreeNS.Scene, storeys: ReadonlyMap<string, StoreyWalkers>): boolean {
+  watchedScratch.clear();
+  for (const storey of storeys.values()) if (storey.shown || storey.outdoorsOnly) collectWatchedTvs(storey.npcs, watchedScratch);
+  return setWatchedTvs(scene, watchedScratch);
 }
 
 /** Show or hide a walker's bubble for what it needs now (#906); true when what is drawn changed. */
@@ -650,7 +767,7 @@ function syncNpcStoreys(
       if (!shown) return;
       storey = {
         npcs: [], nav: null, signature: null, seats: EMPTY_SEATS, spots: NO_SPOTS, seatItems: null,
-        indoor: { seats: EMPTY_SEATS, spots: NO_SPOTS }, floorY: 0, index, shown: false, outdoorsOnly: false, outside: [],
+        indoor: { seats: EMPTY_SEATS, spots: NO_SPOTS }, floorY: 0, moodCeilingY: Number.POSITIVE_INFINITY, index, shown: false, outdoorsOnly: false, outside: [],
       };
       storeys.set(floor.id, storey);
     }
@@ -663,6 +780,7 @@ function syncNpcStoreys(
       changed = true;
     }
     storey.floorY = floorY;
+    storey.moodCeilingY = floorY + storeyHeight(floor) - MOOD_CEILING_GAP;
     if (storey.index !== index) {
       storey.index = index;
       for (const npc of storey.npcs) npc.body.floorIndex = index;
@@ -704,6 +822,8 @@ function syncNpcStoreys(
       // #906: what each walker can reach changed with the floor.
       // Garden walkers (#913): what they can use now, the garden open or closed.
       if (nav) for (const npc of storey.npcs) refreshStranded(npc, nav, open ? storey.spots : storey.indoor.spots);
+      // #910: a TV moved, turned away or deleted under a watcher goes off.
+      for (const npc of storey.npcs) dropLostTv(npc, storey.spots);
     }
 
     const nav = storey.nav;
@@ -1204,6 +1324,7 @@ export function planNeed(
     npc.arrivalHeading = spot.heading;
   }
   npc.seeking = spot.need;
+  npc.tvFor = spot.tv ?? null;
   return true;
 }
 
@@ -1431,6 +1552,8 @@ export function stepNpcs(
           npc.mode = 'seated';
           // In the seat for a need: resting, or watching TV (#617).
           npc.using = npc.seeking;
+          // #910: watching TV from the sofa switches it on.
+          npc.watching = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
           npc.seeking = null;
           // At night a rest in a bed or on the sofa is a sleep (#907).
           npc.asleep = npc.using === 'energy' && isSleepHour(hour);
@@ -1636,6 +1759,8 @@ function arriveAtStop(
   refreshStranded(npc, nav, spots);
   // Arrived where it set out for (not dropped short of a seat it lost).
   npc.using = npc.destination >= 0 ? npc.seeking : null;
+  // #910: the TV it came to watch standing, before the next trip is planned.
+  const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
   // Food from the fridge is eaten at the table when a chair there is free (#904).
@@ -1652,6 +1777,7 @@ function arriveAtStop(
   if (!toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
   // planNeed and planRoute leave what this stop is for alone.
   npc.using = using;
+  npc.watching = tv;
   npc.mode = 'pause';
   const activities = npc.anim?.activities ?? [];
   if (using) {
@@ -1700,6 +1826,7 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 
 function startWalking(npc: NpcState): void {
   npc.using = null;
+  npc.watching = null;
   npc.mode = 'walk';
   npc.pause = 0;
   npc.stuck = 0;
@@ -1708,6 +1835,8 @@ function startWalking(npc: NpcState): void {
 
 function standUp(npc: NpcState): void {
   npc.asleep = false;
+  // #910: up off the sofa, the TV goes off.
+  npc.watching = null;
   npc.mode = 'standUp';
   npc.pause = 0;
   if (!npc.anim?.sit) return;
