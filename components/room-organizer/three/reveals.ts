@@ -40,6 +40,15 @@ export const EXTERIOR_SILL_KEY = 'exteriorSill';
  */
 export const REVEAL_FILL_KEY = 'revealFill';
 /**
+ * userData flag on a door's head trim (#758): a moulded board over the
+ * opening on the facade. Built hidden; `setBackOpening` shows it, on the
+ * outdoor face of the wall plane, only while the door is set back, so only
+ * a door in a built outer wall wears one, and the Low tier none.
+ */
+export const REVEAL_HEAD_KEY = 'revealHead';
+/** How far a door's head trim stands out of the facade. */
+export const HEAD_TRIM_DEPTH = 0.05;
+/**
  * Parts of a door or window that hang on a wall face rather than stand in
  * the opening (#1034), and how the wall it is in places them
  * (`placeWallFaceParts`). Kept off the object, like the door leaves' data,
@@ -223,6 +232,10 @@ export function setBackOpening(group: ThreeNS.Object3D, setback: number): void {
       const sign = setback < 0 ? -1 : 1;
       child.position.z = sign * REVEAL_WALL_GAP;
       child.scale.z = child.visible ? sign * (reach - REVEAL_WALL_GAP) : 1;
+    } else if (child.userData[REVEAL_HEAD_KEY] === true) {
+      // On the outdoor face, just clear of the plane (#276); never set back.
+      child.visible = setback !== 0;
+      child.position.z = (setback < 0 ? 1 : -1) * (REVEAL_WALL_GAP + HEAD_TRIM_DEPTH / 2);
     } else if (WALL_FACE_PARTS.has(child)) {
       continue;
     } else if (child.userData[EXTERIOR_SILL_KEY] !== true) child.position.z += setback - current;

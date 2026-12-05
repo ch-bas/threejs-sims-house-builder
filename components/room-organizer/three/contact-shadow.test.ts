@@ -96,6 +96,16 @@ describe('paintContactPlan (#754)', () => {
     expect(Math.max(...blurs)).toBeLessThan(0.5 * size.scale);
   });
 
+  it('blurs once a layer, however many patches: a blur a patch took 70 ms on a 150-item floor', () => {
+    const { ctx, calls } = recorder();
+    const blobs = Array.from({ length: 150 }, (_, i) => ({ id: `${i}`, x: i % 10, z: i % 7, width: 1, depth: 1, rotation: 0.3, raised: i % 2 === 0 }));
+    paintContactPlan(ctx, plan({ walls: [], doors: [], holes: [], blobs }), size);
+    // Solid: wide patch and core; raised: one patch.
+    expect(filled(calls, 'source-over')).toHaveLength(3);
+    // Every patch still traced, once a layer.
+    expect(calls.filter((call) => call.startsWith('move'))).toHaveLength(75 * 2 + 75);
+  });
+
   // The intent is no blow-up (about 1 ms of CPU today); measured in CPU
   // time so a busy machine can't fail it (#733).
   it('stays quick on a 150-item floor', () => {

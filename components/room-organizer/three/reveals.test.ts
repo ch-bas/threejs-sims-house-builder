@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { BASEBOARD_WALL_GAP } from './baseboard';
 import { disposeObject } from './builder-utils';
 import { buildExportBuilding } from './building-export';
 import { createFurnitureModel } from './furniture-builders';
-import { EXTERIOR_SILL_KEY, REVEAL_BOARD, REVEAL_DECOR_GAP, REVEAL_DEPTH, REVEAL_SETBACK, REVEAL_WALL_GAP, openingOnHiddenWall, openingSetback, revealBoxes, revealSetbacks, setBackOpening } from './reveals';
+import { EXTERIOR_SILL_KEY, HEAD_TRIM_DEPTH, REVEAL_BOARD, REVEAL_DECOR_GAP, REVEAL_DEPTH, REVEAL_HEAD_KEY, REVEAL_SETBACK, REVEAL_WALL_GAP, openingOnHiddenWall, openingSetback, revealBoxes, revealSetbacks, setBackOpening } from './reveals';
 import { buildRoom } from './room-builder';
+import { setLowShellDetail } from './texture-settings';
 import { classifyOpeningOwners, computeWallOpenings } from './wall-openings';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -177,5 +178,94 @@ describe('reveal linings (#758)', () => {
     const win = root.getObjectByName('Window')!;
     expect(win.userData.revealSetback).toBe(REVEAL_SETBACK);
     disposeObject(root);
+  });
+});
+
+describe('door head trim (#758)', () => {
+  const trimOf = (group: ThreeNS.Object3D) => group.children.find((child) => child.userData[REVEAL_HEAD_KEY] === true);
+
+  it('stands over a set-back door on the outdoor face, clear of the plane, and never moves back with it', () => {
+    for (const setback of [REVEAL_SETBACK, -REVEAL_SETBACK]) {
+      const group = createFurnitureModel(THREE, door(), false, 3, setback);
+      const trim = trimOf(group)!;
+      expect(trim.visible).toBe(true);
+      const outward = setback > 0 ? -1 : 1;
+      expect(trim.position.z).toBeCloseTo(outward * (REVEAL_WALL_GAP + HEAD_TRIM_DEPTH / 2));
+      group.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(trim);
+      // Over the hole and its lining, never into the wall plane.
+      expect(box.min.y).toBeGreaterThan(door().height);
+      expect(box.max.x - box.min.x).toBeGreaterThan(door().width + 2 * REVEAL_BOARD);
+      if (outward < 0) expect(box.max.z).toBeLessThanOrEqual(-REVEAL_WALL_GAP + 1e-6);
+      else expect(box.min.z).toBeGreaterThanOrEqual(REVEAL_WALL_GAP - 1e-6);
+      disposeObject(group);
+    }
+  });
+
+  it('is left off a door not set back, a barn door, a window, and a door that fills a low storey', () => {
+    expect(trimOf(createFurnitureModel(THREE, door(), false, 3, 0))).toBeUndefined();
+    expect(trimOf(createFurnitureModel(THREE, door({ openingStyle: 'barn' }), false, 3, REVEAL_SETBACK))).toBeUndefined();
+    expect(trimOf(createFurnitureModel(THREE, window(), false, 3, REVEAL_SETBACK))).toBeUndefined();
+    expect(trimOf(createFurnitureModel(THREE, door({ height: 2.05 }), false, 2.1, REVEAL_SETBACK))).toBeUndefined();
+  });
+
+  it('goes into the GLB with the set-back door', () => {
+    const root = buildExportBuilding(THREE, makeLayout({ width: 8, height: 6, floors: [makeFloor({ items: [door()] })] }));
+    expect(trimOf(root.getObjectByName('Door')!)?.visible).toBe(true);
+    disposeObject(root);
+  });
+});
+
+describe('panelled door leaves (#758)', () => {
+  it('moulds a plain leaf with raised panels on both faces, still one mesh, inside the door frame', () => {
+    for (const style of [undefined, 'double'] as const) {
+      const item = door(style ? { openingStyle: style } : {});
+      const group = createFurnitureModel(THREE, item, false, 3);
+      group.updateMatrixWorld(true);
+      const slabs: ThreeNS.Mesh[] = [];
+      group.traverse((node) => {
+        const mesh = node as ThreeNS.Mesh;
+        if (node.parent?.name === 'door-leaf' && mesh.isMesh && !(mesh.geometry instanceof THREE.SphereGeometry) && mesh.geometry.getAttribute('position').count > 24) slabs.push(mesh);
+      });
+      expect(slabs.length).toBe(style === 'double' ? 2 : 1);
+      for (const slab of slabs) {
+        const box = new THREE.Box3().setFromObject(slab);
+        // Proud of the 6 cm leaf on both sides, never past the 12 cm frame.
+        expect(box.max.z).toBeGreaterThan(item.depth / 4 + 1e-3);
+        expect(box.min.z).toBeLessThan(-item.depth / 4 - 1e-3);
+        expect(box.max.z).toBeLessThan(item.depth / 2);
+      }
+      disposeObject(group);
+    }
+  });
+});
+
+describe('the Low tier (#758)', () => {
+  afterEach(() => {
+    setLowShellDetail(false);
+  });
+
+  it('sets nothing back and lines nothing', () => {
+    expect(setLowShellDetail(true)).toBe(true);
+    expect(openingSetback(window(), owner(window()), context)).toBe(0);
+    const scene = new THREE.Scene();
+    buildRoom(THREE, {
+      scene, width: 8, depth: 6, floorColor: '#ccc', wallOpenings: computeWallOpenings([window(), door()], 8, 6, 3),
+      floorPlanImage: null, floorPlanOpacity: 1, floorPlanFitMode: 'stretch', floorPlan3DEffect: false,
+    });
+    expect(scene.children.some((o) => o.name.startsWith('Reveal '))).toBe(false);
+    disposeObject(scene);
+    expect(setLowShellDetail(false)).toBe(true);
+    expect(openingSetback(window(), owner(window()), context)).toBe(REVEAL_SETBACK);
+  });
+
+  it('never reaches the GLB: the file is the house, not the view', () => {
+    setLowShellDetail(true);
+    const root = buildExportBuilding(THREE, makeLayout({ width: 8, height: 6, floors: [makeFloor({ items: [window(), door()] })] }));
+    expect(root.getObjectByName('Reveal north')).toBeDefined();
+    expect(root.getObjectByName('Window')!.userData.revealSetback).toBe(REVEAL_SETBACK);
+    disposeObject(root);
+    // And the view's tier is back as it was.
+    expect(openingSetback(window(), owner(window()), context)).toBe(0);
   });
 });

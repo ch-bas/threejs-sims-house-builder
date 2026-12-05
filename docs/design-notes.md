@@ -55,6 +55,14 @@ to respect.
   faster than 2048²), high's 4096² (about 64 MB of depth, against 16 MB)
   costs only on the passes that redraw it. A new anisotropy cap reaches the
   textures already built, cached ones included (`three/texture-settings.ts`).
+  "Auto keeps the picture" means Auto never loses quality, not that the
+  house never gains detail: the v2.2.0 shell detail (room-corner strips,
+  door head trims, panelled leaves; #754, #758) shows on Auto on desktop
+  and tablet. Phones keep none of the strips, trims or reveals (by device,
+  as their Auto is Low); an explicit Low drops them on any device, through
+  `setLowShellDetail`. Panelled leaves are geometry merged into the slab and
+  show on every tier. Exports ignore the on-screen tier
+  (`withoutLowShellDetail`): the file is the house, not the view.
   The settled frame (`three/settled-frame.ts`) is drawn only on an
   explicit High: Auto keeps every device's resting picture too. After
   150 ms with no frame drawn, no pointer held on the scene, no frame job and
