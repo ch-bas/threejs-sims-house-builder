@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import type { Vec2 } from '../lib/types';
+import { boundsWithPlanImage, type PlanRect } from '../lib/floor-plan-fit';
+import type { FloorPlanTransform, Vec2 } from '../lib/types';
 
 /**
  * The traced plan's calibration session (#726), in the 2D plan: pick two
@@ -45,6 +46,22 @@ function emit(next: PlanCalibration | null): void {
 
 export function getPlanCalibration(): PlanCalibration | null {
   return current;
+}
+
+/**
+ * The plan's fit bounds while house corners are marked on storey
+ * `floorIndex` (#726): grown to the whole calibrated image, so walls past
+ * the house can be reached. Both the painter and the pointer mapping take
+ * it, so they agree. `bounds` itself otherwise.
+ */
+export function calibrationFitBounds<B extends PlanRect>(
+  bounds: B,
+  session: PlanCalibration | null,
+  floorIndex: number,
+  transform: FloorPlanTransform | undefined
+): B {
+  if (!session || !marksCorners(session.phase) || session.floorIndex !== floorIndex || !transform) return bounds;
+  return boundsWithPlanImage(bounds, session.image.width, session.image.height, transform);
 }
 
 /** Start picking points on storey `floorIndex`'s image, of this size. */

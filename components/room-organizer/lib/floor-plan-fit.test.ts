@@ -6,6 +6,7 @@ import {
   floorPlanCanvasLayout,
   floorPlanCanvasLayoutFor,
   floorPlanFitOf,
+  boundsWithPlanImage,
   floorPlanPlacement,
   HOUSE_FROM_PLAN_MAX,
   HOUSE_FROM_PLAN_MIN,
@@ -207,5 +208,14 @@ describe('house size from a calibrated plan (#726)', () => {
     expect(planCornersProblem(origin, { x: 5, z: HOUSE_FROM_PLAN_MAX + 0.1 })).toBe('large');
     expect(planCornersProblem(origin, { x: Number.NaN, z: 5 })).toBe('small');
     expect(houseFromPlanCorners(origin, { x: 1, z: 1 }, transform)).toBeNull();
+  });
+
+  it('grows the plan fit to the whole calibrated image, and keeps bounds that hold it already', () => {
+    const room = { minX: -4, minZ: -3, maxX: 4, maxZ: 3 };
+    // 1200 × 900 px at 1 cm: 12 m × 9 m, centred at (0.7, -0.4).
+    expect(boundsWithPlanImage(room, 1200, 900, transform)).toEqual({ minX: -5.3, minZ: -4.9, maxX: 6.7, maxZ: 4.1 });
+    const wide = { minX: -10, minZ: -10, maxX: 10, maxZ: 10 };
+    expect(boundsWithPlanImage(wide, 1200, 900, transform)).toBe(wide);
+    expect(boundsWithPlanImage(room, 0, 900, transform)).toBe(room);
   });
 });

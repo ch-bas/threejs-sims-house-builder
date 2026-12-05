@@ -205,6 +205,33 @@ export function calibrateFloorPlan(
   };
 }
 
+/** World bounds, metres, room-centred (as `PlanBounds`, lib/plan-view-fit.ts). */
+export interface PlanRect {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
+/**
+ * `bounds` grown to hold the whole calibrated image (#726), so its walls
+ * can be marked where they reach past the house: the plan's zoom never
+ * goes below the fit.
+ */
+export function boundsWithPlanImage<B extends PlanRect>(bounds: B, imageWidth: number, imageHeight: number, transform: FloorPlanTransform): B {
+  const halfW = (imageWidth * transform.scale) / 2;
+  const halfD = (imageHeight * transform.scale) / 2;
+  if (!Number.isFinite(halfW) || !Number.isFinite(halfD) || halfW <= 0 || halfD <= 0) return bounds;
+  const grown = {
+    minX: Math.min(bounds.minX, transform.offsetX - halfW),
+    minZ: Math.min(bounds.minZ, transform.offsetZ - halfD),
+    maxX: Math.max(bounds.maxX, transform.offsetX + halfW),
+    maxZ: Math.max(bounds.maxZ, transform.offsetZ + halfD),
+  };
+  const same = grown.minX === bounds.minX && grown.minZ === bounds.minZ && grown.maxX === bounds.maxX && grown.maxZ === bounds.maxZ;
+  return same ? bounds : { ...bounds, ...grown };
+}
+
 /** The calibrated image moved by (dx, dz) metres, kept within reach of the room. */
 export function movedFloorPlan(transform: FloorPlanTransform, dx: number, dz: number): FloorPlanTransform {
   if (!Number.isFinite(dx) || !Number.isFinite(dz) || (dx === 0 && dz === 0)) return transform;
