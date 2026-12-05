@@ -1,9 +1,9 @@
 import { MAX_ROOM_DIMENSION } from './constants';
-import { cutoutRect, isInsideBuilding, trimRectToCutout, type FootprintBuilding, type FootprintRect } from './footprint';
+import { cutoutRect, isInsideBuilding, rotatedHalfExtents, trimRectToCutout, type FootprintBuilding, type FootprintRect } from './footprint';
 import { t } from './i18n';
 import { LOT_MARGIN, gardenGroundY, groundHeightAt, hasNeighbourOn } from './site';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
-import type { Frontage, FurnitureItem, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, Vec2 } from './types';
+import type { Frontage, FurnitureItem, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, TerrainSpec, Vec2 } from './types';
 
 /**
  * Garden surfaces (#924): paving, gravel, a timber deck or a lawn, drawn as
@@ -366,23 +366,95 @@ export function discOnGround(grounds: readonly GroundRect[], x: number, z: numbe
   return grounds.some((g) => x + radius > g.x && x - radius < g.x + g.w && z + radius > g.z && z - radius < g.z + g.d);
 }
 
-/** What the 3D lot and the GLB build the surfaces from: kind and rectangle of each shown one. */
-export function groundsSceneKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
-  const shown = shownGrounds(layout);
-  return shown.length === 0 ? '' : JSON.stringify(shown.map(({ kind, x, z, w, d }) => [kind, x, z, w, d]));
-}
-
-/** The surfaces a `groundsSceneKey` names, for an effect keyed on it (ids are not part of the picture). */
-export function groundsFromSceneKey(key: string): GroundPatch[] {
-  if (key === '') return [];
-  return (JSON.parse(key) as Array<[GroundKind, number, number, number, number]>).map(([kind, x, z, w, d], index) => ({ id: `shown-${index}`, kind, x, z, w, d }));
-}
-
 /** A timber deck stands this far proud of the ground (m): one low step up. */
 export const DECK_RISE = 0.15;
 
 /** How far each kind stands proud of the ground: the deck is raised, the rest lie in it. */
 export const GROUND_RISE: Readonly<Record<GroundKind, number>> = { paving: 0, gravel: 0, deck: DECK_RISE, lawn: 0 };
+
+/** A deck's boards lie this far under where garden items stand on them, so nothing z-fights an item's base. */
+export const DECK_BOARD_GAP = 0.004;
+
+/** The ground floor's datum: the floor a deck against the house is laid level with. */
+const FLOOR_DATUM = 0;
+/** Ground this little over the datum still counts as level with it: a flat site. */
+const DATUM_TOLERANCE = 0.01;
+
+/**
+ * A surface as it is laid. `level` is set on a raised surface against the
+ * house (within the plinth's band of the walls): a level platform whose
+ * items stand at the ground floor's datum, its boards `DECK_BOARD_GAP` under
+ * it, so it never stands above the floor or over a door's foot; on a lot
+ * falling away from the house it is a raised terrace. Without `level` a
+ * raised surface stands its rise over the slope.
+ */
+export interface LaidGround extends GroundPatch {
+  level?: number;
+}
+
+/** The gap between a surface and a rectangle (0 when they touch or overlap). */
+function rectGap(a: GroundRect, b: FootprintRect): number {
+  const dx = Math.max(b.x0 - (a.x + a.w), a.x - b.x1, 0);
+  const dz = Math.max(b.z0 - (a.z + a.d), a.z - b.z1, 0);
+  return Math.hypot(dx, dz);
+}
+
+/**
+ * Where items stand on a raised surface against the house: the floor's
+ * datum. Undefined for one that stands its rise over the slope: away from
+ * the house, a kind that lies in the ground, or where the hill beside the
+ * house rises over the floor (a level deck would be buried in it; the
+ * floor's doors there are under the ground already).
+ */
+export function deckLevel(
+  ground: GroundRect & { kind: GroundKind },
+  site: Pick<GroundSite, 'width' | 'height' | 'terrain'> & { cutout?: FootprintBuilding['cutout'] }
+): number | undefined {
+  if (GROUND_RISE[ground.kind] <= 0) return undefined;
+  const house = buildingRects({ width: site.width, height: site.height, cutout: site.cutout ?? undefined });
+  if (!house.some((rect) => rectGap(ground, rect) <= PLINTH_LEDGE + 1e-9)) return undefined;
+  const halfDepth = site.height / 2;
+  // The slope is linear in z: its highest point under the deck is at an edge.
+  const highest = Math.max(groundHeightAt(site.terrain, ground.z, halfDepth), groundHeightAt(site.terrain, ground.z + ground.d, halfDepth));
+  return highest > FLOOR_DATUM + DATUM_TOLERANCE ? undefined : FLOOR_DATUM;
+}
+
+function laid(ground: GroundPatch, site: Parameters<typeof deckLevel>[1]): LaidGround {
+  const level = deckLevel(ground, site);
+  return level === undefined ? ground : { ...ground, level };
+}
+
+/** The shown surfaces as they are laid: what the 3D lot, the GLB and the walk world build. */
+export function laidGrounds(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): LaidGround[] {
+  return shownGrounds(layout).map((ground) => laid(ground, layout));
+}
+
+/** Where an item on `ground` stands at depth z: its level, or its rise over the slope. */
+export function standOnGround(ground: LaidGround, terrain: TerrainSpec | undefined, halfDepth: number, z: number): number {
+  return ground.level ?? groundHeightAt(terrain, z, halfDepth) + GROUND_RISE[ground.kind];
+}
+
+type SceneEntry = [GroundKind, number, number, number, number, number?];
+
+/** What the 3D lot and the GLB build the surfaces from: kind, rectangle and level of each shown one. */
+export function groundsSceneKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
+  const shown = laidGrounds(layout);
+  if (shown.length === 0) return '';
+  return JSON.stringify(shown.map(({ kind, x, z, w, d, level }): SceneEntry => (level === undefined ? [kind, x, z, w, d] : [kind, x, z, w, d, level])));
+}
+
+/** The surfaces a `groundsSceneKey` names, for an effect keyed on it (ids are not part of the picture). */
+export function groundsFromSceneKey(key: string): LaidGround[] {
+  if (key === '') return [];
+  return (JSON.parse(key) as SceneEntry[]).map(([kind, x, z, w, d, level], index) => ({ id: `shown-${index}`, kind, x, z, w, d, ...(level !== undefined ? { level } : {}) }));
+}
+
+/** The raised surfaces of a `groundsSceneKey`, as one: all that garden items' heights read of the surfaces. */
+export function raisedGroundsKey(groundsKey: string): string {
+  if (groundsKey === '') return '';
+  const raised = (JSON.parse(groundsKey) as SceneEntry[]).filter(([kind]) => GROUND_RISE[kind] > 0);
+  return raised.length === 0 ? '' : JSON.stringify(raised);
+}
 
 /**
  * What the garden ground reads of a house: the footprint and slope, the
@@ -396,42 +468,54 @@ export interface GardenStandSite extends FootprintBuilding, Pick<GroundSite, 'te
 }
 
 /**
- * How far the drawn surface under (x, z) stands proud of the ground: a deck's
- * rise, else 0. Last drawn first, as `groundAt`; only a surface under the
- * point is checked against the rule (`groundFits`), so a lot full of
- * surfaces costs nothing away from them.
+ * Where an item stands on the drawn raised surface under (x, z), or null off
+ * one (a surface that lies in the ground counts as off). Last drawn first,
+ * as `groundAt`; only a surface under the point is checked against the rule
+ * (`groundFits`), so a lot full of surfaces costs nothing away from them.
  */
-export function groundRiseAt(site: GardenStandSite, x: number, z: number): number {
+export function groundStandAt(site: GardenStandSite, x: number, z: number): number | null {
   const grounds = site.grounds;
-  if (!grounds || grounds.length === 0) return 0;
+  if (!grounds || grounds.length === 0) return null;
   let fitSite: GroundSite | null = null;
   for (let i = grounds.length - 1; i >= 0; i--) {
     const ground = grounds[i]!;
     if (x < ground.x || x > ground.x + ground.w || z < ground.z || z > ground.z + ground.d) continue;
     fitSite ??= { ...site, cutout: site.cutout ?? undefined, floors: site.floors ?? [] };
-    if (groundFits(ground, fitSite)) return GROUND_RISE[ground.kind];
+    if (!groundFits(ground, fitSite)) continue;
+    if (GROUND_RISE[ground.kind] <= 0) return null;
+    return standOnGround(laid(ground, fitSite), site.terrain, site.height / 2, z);
   }
-  return 0;
+  return null;
 }
 
 /**
- * Where a garden item stands (#665, #924): `gardenGroundY`'s slope, raised
- * by the deck under it. Null for anything that stands on its storey's floor,
- * and on a flat site off any deck, where the ground is the ground floor's
- * datum. Every reader of the garden ground goes through this one.
+ * Where a garden item stands (#665, #924): `gardenGroundY`'s slope, or the
+ * highest raised surface under its footprint (its centre and the corners of
+ * its turned box), whichever is higher. Null for anything that stands on
+ * its storey's floor, and on a flat site off any deck, where the ground is
+ * the ground floor's datum. Every reader of the garden ground goes through
+ * this one.
  */
-export function gardenStandY(item: Pick<FurnitureItem, 'category'>, floorIndex: number, at: Vec2, site: GardenStandSite): number | null {
-  if (floorIndex !== 0 || item.category !== 'outdoor') return null;
-  const rise = groundRiseAt(site, at.x, at.z);
-  if (rise === 0) return gardenGroundY(item, floorIndex, at, site);
+export function gardenStandY(
+  item: Pick<FurnitureItem, 'category'> & Partial<Pick<FurnitureItem, 'width' | 'depth' | 'rotation'>>,
+  floorIndex: number,
+  at: Vec2,
+  site: GardenStandSite
+): number | null {
+  const slope = gardenGroundY(item, floorIndex, at, site);
+  if (floorIndex !== 0 || item.category !== 'outdoor' || !site.grounds?.length) return slope;
   if (isInsideBuilding(site, at.x, at.z)) return null;
-  return groundHeightAt(site.terrain, at.z, site.height / 2) + rise;
-}
-
-/** The shown surfaces that stand proud of the ground, as a `groundsSceneKey`: all that garden items' heights read of them. */
-export function raisedGroundsKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
-  const raised = shownGrounds(layout).filter((ground) => GROUND_RISE[ground.kind] > 0);
-  return raised.length === 0 ? '' : JSON.stringify(raised.map(({ kind, x, z, w, d }) => [kind, x, z, w, d]));
+  const samples: Vec2[] = [at];
+  if (item.width !== undefined && item.depth !== undefined) {
+    const { halfW, halfD } = rotatedHalfExtents({ width: item.width, depth: item.depth, ...(item.rotation !== undefined ? { rotation: item.rotation } : {}) });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) samples.push({ x: at.x + sx * halfW, z: at.z + sz * halfD });
+  }
+  let best: number | null = null;
+  for (const point of samples) {
+    const y = groundStandAt(site, point.x, point.z);
+    if (y !== null && (best === null || y > best)) best = y;
+  }
+  return best === null ? slope : Math.max(best, slope ?? FLOOR_DATUM);
 }
 
 /** The world bounds of the shown surfaces, or null with none. */

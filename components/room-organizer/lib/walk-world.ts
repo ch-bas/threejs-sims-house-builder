@@ -14,7 +14,7 @@
  */
 
 import { cutoutRect, type FootprintRect } from './footprint';
-import { GROUND_RISE, shownGrounds, type GroundRect } from './grounds';
+import { GROUND_RISE, laidGrounds, standOnGround, type LaidGround } from './grounds';
 import { groundHeightAt, outdoorGroundSize } from './site';
 import { STAIR_STEP_COUNT, stairSteps, stairToWorld, stairTopNosing, stairwellParts } from './stairs';
 import { stairRise, storeyHeight, floorElevation, underRoof } from './storeys';
@@ -134,7 +134,7 @@ export interface WalkWorld {
   /** The lot the walker may roam outside the house. */
   lotHalfSize: number;
   /** The drawn surfaces that stand proud of the lawn (a deck, #924), with their rise. */
-  raised: ReadonlyArray<GroundRect & { rise: number }>;
+  raised: readonly LaidGround[];
 }
 
 /** Steps up to this are always allowed (a kerb, a threshold strip). */
@@ -470,17 +470,22 @@ export function walkSurfaceAt(
 export function outsideGroundY(world: WalkWorld, x: number, z: number): number {
   const porchY = world.porch ? porchHeightAt(world.porch, x, z) : Number.NaN;
   if (!Number.isNaN(porchY)) return porchY;
-  let rise = 0;
-  for (const deck of world.raised) {
-    if (x >= deck.x && x <= deck.x + deck.w && z >= deck.z && z <= deck.z + deck.d) rise = Math.max(rise, deck.rise);
-  }
-  return groundHeightAt(world.terrain, z, world.halfDepth) + rise;
+  const deck = deckUnder(world, x, z);
+  return deck ? standOnGround(deck, world.terrain, world.halfDepth, z) : groundHeightAt(world.terrain, z, world.halfDepth);
 }
 
-/** The building's drawn surfaces that stand proud of the lawn: what `outsideGroundY` steps up onto. */
-function raisedGrounds(building: WalkBuilding): Array<GroundRect & { rise: number }> {
+/** The drawn raised surface under (x, z), or null: a deck to stand on (`standOnGround`). */
+export function deckUnder(world: WalkWorld, x: number, z: number): LaidGround | null {
+  for (const deck of world.raised) {
+    if (x >= deck.x && x <= deck.x + deck.w && z >= deck.z && z <= deck.z + deck.d) return deck;
+  }
+  return null;
+}
+
+/** The building's drawn surfaces that stand proud of the lawn, as laid: what `outsideGroundY` steps up onto. */
+function raisedGrounds(building: WalkBuilding): LaidGround[] {
   if (!building.grounds || building.grounds.length === 0) return [];
-  const shown = shownGrounds({
+  const shown = laidGrounds({
     width: building.width,
     height: building.depth,
     floors: building.floors,
@@ -491,7 +496,7 @@ function raisedGrounds(building: WalkBuilding): Array<GroundRect & { rise: numbe
     cutout: building.cutout,
     neighbours: building.neighbours,
   });
-  return shown.flatMap(({ kind, x, z, w, d }) => (GROUND_RISE[kind] > 0 ? [{ x, z, w, d, rise: GROUND_RISE[kind] }] : []));
+  return shown.filter((ground) => GROUND_RISE[ground.kind] > 0);
 }
 
 function rectDistance(minX: number, maxX: number, minZ: number, maxZ: number, x: number, z: number): number {

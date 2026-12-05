@@ -1,4 +1,4 @@
-import { GROUND_RISE, type GroundRect } from '../lib/grounds';
+import { DECK_BOARD_GAP, GROUND_RISE, type GroundRect } from '../lib/grounds';
 import { GRASS_DROP, groundHeightAt } from '../lib/site';
 import { layGroundSurface, type GroundSurface } from './ground-surfaces';
 import type { GroundKind, TerrainSpec, Weather } from '../lib/types';
@@ -14,7 +14,9 @@ type ThreeModule = typeof import('./three-runtime');
  * stands on its boards and nothing z-fights the item's base; its sides drop
  * to under the grass, which is `GRASS_DROP` down.
  * On a sloped site the slab follows the slope, rows on its two kinks, as the
- * lawn does (three/terrain.ts).
+ * lawn does (three/terrain.ts). A deck against the house (`level`, see
+ * `LaidGround`) is a level platform instead, its sides reaching down to the
+ * ground: a raised terrace on a lot falling away from the house.
  */
 
 /** Marks the patch meshes among the lot's scenery. */
@@ -28,7 +30,7 @@ export const GROUND_PATCH_ROLE = 'ground-patch';
 const TOP: Record<GroundKind, number> = {
   paving: GROUND_RISE.paving - 0.006,
   gravel: GROUND_RISE.gravel - 0.016,
-  deck: GROUND_RISE.deck - 0.004,
+  deck: GROUND_RISE.deck - DECK_BOARD_GAP,
   lawn: GROUND_RISE.lawn - 0.034,
 };
 /** The sides reach this far under the grass, so no gap shows at a slab's foot. */
@@ -72,7 +74,7 @@ function rowStops(z0: number, z1: number, halfDepth: number, sloped: boolean): n
 /** One kind's slabs as one geometry: group 0 the tops, group 1 the sides. */
 export function buildGroundPatchGeometry(
   THREE: ThreeModule,
-  rects: readonly GroundRect[],
+  rects: ReadonlyArray<GroundRect & { level?: number | undefined }>,
   kind: GroundKind,
   terrain: TerrainSpec | undefined,
   halfDepth: number
@@ -85,12 +87,14 @@ export function buildGroundPatchGeometry(
   for (const rect of rects) {
     const x0 = rect.x;
     const x1 = rect.x + rect.w;
+    // Where the boards lie at depth z: level against the house, else over the slope.
+    const topAt = (z: number) => (rect.level !== undefined ? rect.level - DECK_BOARD_GAP : ground(z) + top);
     const stops = rowStops(rect.z, rect.z + rect.d, halfDepth, terrain !== undefined);
     for (let i = 0; i + 1 < stops.length; i++) {
       const za = stops[i]!;
       const zb = stops[i + 1]!;
-      const ya = ground(za) + top;
-      const yb = ground(zb) + top;
+      const ya = topAt(za);
+      const yb = topAt(zb);
       // Facing up: wound counter-clockwise seen from above.
       quad(tops, [x0, ya, za], [x0, yb, zb], [x1, yb, zb], [x1, ya, za]);
       // West and east sides, facing out.
@@ -100,8 +104,8 @@ export function buildGroundPatchGeometry(
     const zN = rect.z;
     const zS = rect.z + rect.d;
     // North (−z) and south sides.
-    quad(sides, [x1, ground(zN) + FOOT, zN], [x0, ground(zN) + FOOT, zN], [x0, ground(zN) + top, zN], [x1, ground(zN) + top, zN]);
-    quad(sides, [x0, ground(zS) + FOOT, zS], [x1, ground(zS) + FOOT, zS], [x1, ground(zS) + top, zS], [x0, ground(zS) + top, zS]);
+    quad(sides, [x1, ground(zN) + FOOT, zN], [x0, ground(zN) + FOOT, zN], [x0, topAt(zN), zN], [x1, topAt(zN), zN]);
+    quad(sides, [x0, ground(zS) + FOOT, zS], [x1, ground(zS) + FOOT, zS], [x1, topAt(zS), zS], [x0, topAt(zS), zS]);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([...tops, ...sides], 3));
@@ -119,7 +123,7 @@ export function buildGroundPatchGeometry(
  */
 export function buildGroundPatches(
   THREE: ThreeModule,
-  grounds: ReadonlyArray<GroundRect & { kind: GroundKind }>,
+  grounds: ReadonlyArray<GroundRect & { kind: GroundKind; level?: number | undefined }>,
   options: GroundPatchOptions
 ): ThreeNS.Group {
   const group = new THREE.Group();

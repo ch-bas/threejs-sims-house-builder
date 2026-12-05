@@ -423,8 +423,10 @@ export function useSceneEffects({
   // placed on a lit storey the pool stays lit (`keepLit`), even with every
   // one switched off, so the last switch recompiles nothing.
   const isLampOff = useCallback((id: string) => lampsOff.has(id), [lampsOff]);
-  // The decks garden items stand on (#924), as a value: all their heights read of the surfaces.
-  const raisedKey = useMemo(() => raisedGroundsKey(layout), [layout]);
+  // Garden surfaces (#924): what the lot draws of them, as a value; and of
+  // those the decks garden items stand on, all their heights read.
+  const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
+  const raisedKey = useMemo(() => raisedGroundsKey(groundsKey), [groundsKey]);
   const lampsKeys = useMemo(() => {
     const rendered = { activeFloorIndex: litStorey, showAllFloors: litAllFloors };
     const building = {
@@ -1098,8 +1100,6 @@ export function useSceneEffects({
   // Read once per choice: it asks matchMedia.
   const quality = useMemo(() => currentQuality(view.renderQuality), [view.renderQuality]);
   const { groundTile, richScenery } = quality;
-  // Garden surfaces (#924): what the lot draws of them, as a value.
-  const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
   useEffect(() => {
     invalidate();
     if (!isReady) return;

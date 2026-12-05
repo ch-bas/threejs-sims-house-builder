@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { floorKeepOut } from './floor-keep-out';
+import { DECK_RISE } from './grounds';
 import { GARDEN_CLOSES, GARDEN_OPENS, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot, reachableGardenSpots } from './npc-garden';
 import { findNeedSpots, householdLacks } from './npc-needs';
 import {
@@ -278,6 +279,23 @@ describe('the garden nav (#913)', () => {
     expect(gardenSignature(a)).toBe(gardenSignature(house([BACK_DOOR])));
     expect(gardenSignature(a)).not.toBe(gardenSignature({ ...a, terrain: { frontY: 0, backY: 0.2 } }));
     expect(gardenSignature(a)).not.toBe(gardenSignature({ ...a, grounds: [{ id: 'g', kind: 'lawn', x: -2, z: 5, w: 2, d: 2 }] }));
+    // Paving re-laid as a deck stands higher: the lot is rebuilt (#924).
+    const paved = { ...a, grounds: [{ id: 'g', kind: 'paving' as const, x: -2, z: 5, w: 2, d: 2 }] };
+    expect(gardenSignature(paved)).not.toBe(gardenSignature({ ...paved, grounds: [{ ...paved.grounds[0]!, kind: 'deck' as const }] }));
+  });
+
+  it('stands a walker a whole deck rise up, easing in only the slope by the walls (#924)', () => {
+    // Behind the house, the ground 0.4 m down; a free-standing deck 0.4 m off the back wall reaches into the eased band.
+    const deck = { id: 'd', kind: 'deck' as const, x: -2, z: 4.4, w: 4, d: 2 };
+    const layout = house([BACK_DOOR, BENCH], { terrain: { frontY: 0, backY: -0.4 }, grounds: [deck] });
+    const lot = gardenNavInput(layout, 0)!;
+    // 0.45 m from the wall: the slope eased to 0.9 of itself, the rise added whole.
+    expect(lot.groundAt(0, 4.45)).toBeCloseTo(-0.4 * 0.9 + DECK_RISE, 6);
+    // Far from the walls: slope and rise.
+    expect(lot.groundAt(0, 6)).toBeCloseTo(-0.4 + DECK_RISE, 6);
+    // A deck against the wall is level with the floor, however the slope eases.
+    const terrace = house([BACK_DOOR, BENCH], { terrain: { frontY: 0, backY: -0.4 }, grounds: [{ ...deck, z: 4 }] });
+    expect(gardenNavInput(terrace, 0)!.groundAt(0, 4.2)).toBe(0);
   });
 
   it('a big fenced garden builds and routes quickly', () => {

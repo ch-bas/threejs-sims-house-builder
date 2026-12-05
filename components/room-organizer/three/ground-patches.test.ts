@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { DECK_RISE } from '../lib/grounds';
+import { DOOR_LEAF_NAME, DOOR_OPEN_ANGLE } from '../lib/door-swing';
+import { DECK_BOARD_GAP, DECK_RISE, laidGrounds } from '../lib/grounds';
 import { GRASS_DROP, groundHeightAt } from '../lib/site';
 import { buildExportBuilding } from './building-export';
+import { createFurnitureModel } from './furniture-builders';
 import { GROUND_PATCH_ROLE, buildGroundPatchGeometry, buildGroundPatches, groundPatchColor, tintGroundPatches } from './ground-patches';
 import { applyOutdoorWeather, setOutdoorVisible } from './outdoor';
 import type { GroundPatch } from '../lib/types';
@@ -93,14 +95,53 @@ describe('garden surfaces in 3D (#924)', () => {
     expect(buildExportBuilding(THREE, makeLayout()).children.some((child) => child.name === 'Garden surfaces')).toBe(false);
   });
 
-  it('stands a garden item on the deck in the GLB', () => {
-    const bench = makeItem({ id: 'bench', type: 'garden-bench', category: 'outdoor', position: { x: -6, z: 1 } });
-    const layout = makeLayout({ width: 8, height: 6, grounds: [deck], floors: [makeFloor({ items: [bench] })] });
-    const root = buildExportBuilding(THREE, layout);
-    let found: THREE.Object3D | undefined;
-    root.traverse((node) => {
-      if (node.userData.id === 'bench') found = node;
-    });
-    expect(found?.position.y).toBeCloseTo(DECK_RISE, 9);
+  it('stands a garden item on the deck in the GLB: its rise away from the house, level against it', () => {
+    const bench = makeItem({ id: 'bench', type: 'garden-bench', category: 'outdoor', width: 1.5, depth: 0.5, position: { x: -6.5, z: 1 } });
+    const benchY = (grounds: GroundPatch[], terrain?: { frontY: number; backY: number }): number | undefined => {
+      const layout = makeLayout({ width: 8, height: 6, grounds, floors: [makeFloor({ items: [bench] })], ...(terrain ? { terrain } : {}) });
+      let found: THREE.Object3D | undefined;
+      buildExportBuilding(THREE, layout).traverse((node) => {
+        if (node.userData.id === 'bench') found = node;
+      });
+      return found?.position.y;
+    };
+    // Half a metre off the west wall: a free-standing deck.
+    expect(benchY([{ ...deck, x: -7.5 }])).toBeCloseTo(DECK_RISE, 9);
+    // Against the west wall, on a lot falling away to the back: level with the floor.
+    expect(benchY([deck], { frontY: 0, backY: -0.6 })).toBe(0);
+  });
+
+  it('lays a deck against the house as a level terrace that a swung-out back door clears', () => {
+    // A lot falling away behind the house; a deck against the back wall.
+    const terrain = { frontY: 0, backY: -0.8 };
+    const terrace: GroundPatch = { id: 't', kind: 'deck', x: -2, z: 3, w: 4, d: 2.5 };
+    const layout = makeLayout({ width: 8, height: 6, terrain, grounds: [terrace] });
+    const [laid] = laidGrounds(layout);
+    expect(laid?.level).toBe(0);
+    const geometry = buildGroundPatchGeometry(THREE, [laid!], 'deck', terrain, 3);
+    const boards = tops(geometry);
+    // Level, at the floor less the board gap, however far the ground falls.
+    for (const vertex of boards) expect(vertex.y).toBeCloseTo(-DECK_BOARD_GAP, 9);
+    // Its sides reach down to the fallen ground.
+    const position = geometry.getAttribute('position');
+    let lowest = Infinity;
+    for (let i = 0; i < position.count; i++) lowest = Math.min(lowest, position.getY(i));
+    expect(lowest).toBeLessThan(groundHeightAt(terrain, 5.5, 3));
+
+    // A back door opening out onto it: the leaf, swung open over the boards, stays above them.
+    const door = makeItem({ id: 'door', type: 'door', name: 'Door', category: 'structure', width: 0.9, depth: 0.15, height: 2.05, position: { x: 0, z: 3 }, rotation: Math.PI, swingOut: true });
+    const group = createFurnitureModel(THREE, door, false);
+    group.position.set(0, 0, 3);
+    group.rotation.y = Math.PI;
+    const leaf = group.getObjectByName(DOOR_LEAF_NAME)!;
+    let overDeck = false;
+    for (const angle of [DOOR_OPEN_ANGLE, -DOOR_OPEN_ANGLE]) {
+      leaf.rotation.y = angle;
+      group.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(leaf);
+      expect(box.min.y).toBeGreaterThan(-DECK_BOARD_GAP);
+      if (box.max.z > terrace.z + 0.3) overDeck = true;
+    }
+    expect(overDeck).toBe(true);
   });
 });

@@ -404,4 +404,19 @@ describe('a deck on the lot (#924)', () => {
     // Paving lies in the lawn.
     expect(buildWalkWorld({ ...hill, grounds: [{ ...deck, kind: 'paving' }] }).raised).toEqual([]);
   });
+
+  it('crosses the back door threshold onto a terrace level with the floor', () => {
+    // The lot falls 0.6 m behind the house; the deck is against the back wall.
+    const terrace = { id: 't', kind: 'deck' as const, x: -2, z: 4, w: 4, d: 2.5 };
+    const b = building([SOUTH_DOOR], [], { terrain: { frontY: 0, backY: -0.6 }, grounds: [terrace] });
+    const w = walk(b, walker(0, 3), 0, 2.5);
+    expect(w.z).toBeGreaterThan(5);
+    expect(w.kind).toBe('ground');
+    // Level out of the door: no step down, no rise above the floor.
+    expect(w.y).toBe(0);
+    // Its far edge stands 0.6 m over the fallen lawn: more than a step, so the walker stops there.
+    const edge = walk(b, w, 0, 1.5);
+    expect(edge.z).toBeCloseTo(6.5, 6);
+    expect(edge.y).toBe(0);
+  });
 });
