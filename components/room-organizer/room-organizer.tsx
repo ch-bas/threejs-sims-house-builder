@@ -44,14 +44,13 @@ import { useShortcutHandlers } from './hooks/use-shortcut-handlers';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
 import { useLanguage } from './hooks/use-t';
 import { useThreeScene } from './hooks/use-three-scene';
-import { useTourPhase } from './hooks/use-tour-phase';
+import { useTourSession } from './hooks/use-tour-session';
 import { useUpdatePrompt } from './hooks/use-update-prompt';
 import { useVisitCount } from './hooks/use-visit-count';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
-import { offerWhatsNew, useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
+import { useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
 import { announce, describeHistoryStep } from './lib/announce';
-import { APP_VERSION, offersWhatsNew, settleSeenVersion, versionSeenBefore } from './lib/app-version';
 import { catalogItemFromDrag } from './lib/catalog-variants';
 import { collisionMessage } from './lib/collision-reason';
 import { FURNITURE_CATALOG } from './lib/constants';
@@ -401,39 +400,19 @@ export function RoomOrganizer(): JSX.Element {
     clearTransientSelection,
   });
 
-  // The shared-link tour (#722): EXPLORE for as long as it lasts, then
-  // DESIGN, whichever way it ends.
-  const tourPhase = useTourPhase();
+  // The shared-link tour (#722) and What's new after an update (#931).
+  const { tourPhase, touring, togglePlan: tourTogglePlan, keepCopy: keepTourCopyWithCue, walk: tourWalk } = useTourSession({
+    viewStore,
+    keepTourCopy,
+    playCue,
+    selectOnly,
+    setSelectedWall,
+    isReturningVisit,
+  });
   // Text this component builds (the file-drop refusal) follows the language.
   useLanguage();
-  // #931: What's new for a returning player after an update. Not during a
-  // tour, which writes nothing to the visitor's storage (#722). The seen
-  // version is stamped now only when there is nothing to tell; otherwise
-  // once the card has shown or closed (use-whats-new).
-  useEffect(() => {
-    if (tourPhase === 'touring') return;
-    const seen = versionSeenBefore();
-    if (tourPhase === 'none' && offersWhatsNew(seen, APP_VERSION, isReturningVisit())) offerWhatsNew(seen);
-    else settleSeenVersion();
-  }, [tourPhase]);
   const whatsNew = useWhatsNewState();
   const firstStepsAsked = useFirstStepsAsked();
-  const touring = tourPhase === 'touring';
-  const wasTouringRef = useRef(touring);
-  useEffect(() => {
-    const { setGameMode } = viewStore.getState().actions;
-    if (touring) {
-      wasTouringRef.current = true;
-      return viewStore.subscribe((state) => {
-        if (state.gameMode !== 'live') setGameMode('live');
-      });
-    }
-    if (!wasTouringRef.current) return undefined;
-    wasTouringRef.current = false;
-    setView((v) => (v.walkthroughMode ? { ...v, walkthroughMode: false } : v));
-    setGameMode('build');
-    return undefined;
-  }, [touring, viewStore, setView]);
 
   const hasSignalItems = useMemo(
     () => activeFloor.items.some((item) => item.isWiFiAccessPoint || item.isCCTV),
@@ -689,18 +668,6 @@ export function RoomOrganizer(): JSX.Element {
     if (process.env.NEXT_PUBLIC_CAREER_FIXTURES !== '1') return;
     void import('./hooks/career-fixtures').then((module) => module.installCareerFixtures());
   }, []);
-
-  const tourTogglePlan = useEvent(() => toggle('view2D'));
-  // A refused Keep a copy plays the refused cue (#722).
-  const keepTourCopyWithCue = useEvent(() => keepTourCopy(playCue));
-
-  // The tour's Walk through (#722), as EXPLORE starts it from the mode panel.
-  // The walk's HUD exits it.
-  const tourWalk = useEvent(() => {
-    selectOnly(null);
-    setSelectedWall(null);
-    setView((v) => ({ ...v, view2D: false, walkthroughMode: true }));
-  });
 
   // Called from a child so that a time-of-day tick or a search keystroke,
   // which the scene effects read, re-renders that child alone (#148).
