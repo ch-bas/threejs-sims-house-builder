@@ -55,6 +55,7 @@ import {
   getPeopleModel,
 } from '../three/people-model';
 import { lookForSeed } from '../three/people-outfits';
+import { setWatchedTvs } from '../three/tv-screens';
 import { useReducedMotion } from './use-reduced-motion';
 import type { FurnitureItem, InteriorWall, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
@@ -141,6 +142,10 @@ export interface NpcState {
   bubble?: NeedBubble;
   /** #906: the needs nothing it can reach meets (`strandedNeeds`), refreshed at each stop and floor edit. */
   stranded?: number;
+  /** #910: the TV the trip under way is to watch (its item id), set with `seeking`; null for anything else. */
+  tvFor?: string | null;
+  /** #910: the TV it is watching now, lit while it does; null when it isn't. */
+  watching?: string | null;
 }
 
 export interface NpcAnimation {
@@ -374,6 +379,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     // The hour may have moved on with no step to see it (reduced motion).
     if (sunRef.current()) inputs.invalidate?.();
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
+    // #910: a parked walker's TV goes off with it.
+    if (lightWatchedTvs(stage.scene, storeysRef.current)) inputs.invalidate?.();
     // A walker parked or gone closes its card, with or without a step (reduced motion).
     if (inputs.cards && inputs.cards.selected() !== null) publishCard(inputs.cards, storeysRef.current);
   };
@@ -467,6 +474,8 @@ export function useNpcs(options: UseNpcsOptions): void {
         }
       }
       if (followSun() && change === NPC_STILL) change = NPC_REPAINT;
+      // #910: the TVs being watched glow (an emissive write, no light).
+      if (lightWatchedTvs(scene, storeys) && change === NPC_STILL) change = NPC_REPAINT;
       cardClock += delta;
       if (cardClock >= WALKER_CARD_INTERVAL) {
         cardClock = 0;
@@ -486,6 +495,9 @@ export function useNpcs(options: UseNpcsOptions): void {
       inputsRef.current.cards?.close();
       for (const storey of storeys.values()) removeNpcs(scene, storey.npcs);
       storeys.clear();
+      // #910: nobody is watching any more.
+      watchedScratch.clear();
+      setWatchedTvs(scene, watchedScratch);
       bubbles.dispose();
       contacts.dispose();
       const shared = inputsRef.current.handOff;
@@ -549,6 +561,26 @@ export function useNpcs(options: UseNpcsOptions): void {
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (refreshBubble(npc)) changed = true;
     if (changed) inputsRef.current.invalidate?.();
   }, [hideBubbles, enabled, riggedModelReady]);
+}
+
+/** The TVs watched now, refilled each step (no allocation once grown). */
+const watchedScratch = new Set<string>();
+
+/**
+ * #910: the TVs walkers are watching (seated or standing in front, using it
+ * for fun), added to `out`. Only walkers shown count: a parked walker's TV
+ * is off.
+ */
+export function collectWatchedTvs(npcs: readonly NpcState[], out: Set<string>): Set<string> {
+  for (const npc of npcs) if (npc.watching && npc.using === 'fun' && npc.group.visible) out.add(npc.watching);
+  return out;
+}
+
+/** Light the TVs the shown walkers watch, darken the rest they left (#910); true when a screen changed. */
+function lightWatchedTvs(scene: ThreeNS.Scene, storeys: ReadonlyMap<string, StoreyWalkers>): boolean {
+  watchedScratch.clear();
+  for (const storey of storeys.values()) if (storey.shown || storey.outdoorsOnly) collectWatchedTvs(storey.npcs, watchedScratch);
+  return setWatchedTvs(scene, watchedScratch);
 }
 
 /** Show or hide a walker's bubble for what it needs now (#906); true when what is drawn changed. */
@@ -1204,6 +1236,7 @@ export function planNeed(
     npc.arrivalHeading = spot.heading;
   }
   npc.seeking = spot.need;
+  npc.tvFor = spot.tv ?? null;
   return true;
 }
 
@@ -1431,6 +1464,8 @@ export function stepNpcs(
           npc.mode = 'seated';
           // In the seat for a need: resting, or watching TV (#617).
           npc.using = npc.seeking;
+          // #910: watching TV from the sofa switches it on.
+          npc.watching = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
           npc.seeking = null;
           // At night a rest in a bed or on the sofa is a sleep (#907).
           npc.asleep = npc.using === 'energy' && isSleepHour(hour);
@@ -1636,6 +1671,8 @@ function arriveAtStop(
   refreshStranded(npc, nav, spots);
   // Arrived where it set out for (not dropped short of a seat it lost).
   npc.using = npc.destination >= 0 ? npc.seeking : null;
+  // #910: the TV it came to watch standing, before the next trip is planned.
+  const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
   // Food from the fridge is eaten at the table when a chair there is free (#904).
@@ -1652,6 +1689,7 @@ function arriveAtStop(
   if (!toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
   // planNeed and planRoute leave what this stop is for alone.
   npc.using = using;
+  npc.watching = tv;
   npc.mode = 'pause';
   const activities = npc.anim?.activities ?? [];
   if (using) {
@@ -1700,6 +1738,7 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 
 function startWalking(npc: NpcState): void {
   npc.using = null;
+  npc.watching = null;
   npc.mode = 'walk';
   npc.pause = 0;
   npc.stuck = 0;
@@ -1708,6 +1747,8 @@ function startWalking(npc: NpcState): void {
 
 function standUp(npc: NpcState): void {
   npc.asleep = false;
+  // #910: up off the sofa, the TV goes off.
+  npc.watching = null;
   npc.mode = 'standUp';
   npc.pause = 0;
   if (!npc.anim?.sit) return;

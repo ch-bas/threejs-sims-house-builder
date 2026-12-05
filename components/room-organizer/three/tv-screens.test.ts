@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { buildTV } from './builders/builders-electronics';
 import { ROOM_OBJECT_TAGS } from './room-builder';
-import { TV_GLOW_COLOR, TV_GLOW_INTENSITY, applyTvScreens } from './tv-screens';
+import { TV_GLOW_COLOR, TV_GLOW_INTENSITY, applyTvScreens, setWatchedTvs } from './tv-screens';
 import type { BuilderContext } from './builder-utils';
 import type { FurnitureItem } from '../lib/types';
 
@@ -86,5 +86,51 @@ describe('applyTvScreens (#910)', () => {
     scene.add(group);
     expect(applyTvScreens(scene, new Set(['lamp']))).toBe(false);
     expect((lamp.material as THREE.MeshStandardMaterial).emissive.getHex()).toBe(0x222222);
+  });
+});
+
+describe('setWatchedTvs (#910)', () => {
+  it('a walker watching lights the TV, and its leaving darkens it', () => {
+    const scene = new THREE.Scene();
+    const tv = placed('tv');
+    scene.add(tv);
+    expect(setWatchedTvs(scene, new Set(['tv']))).toBe(true);
+    expect(glowing(tv)).toHaveLength(1);
+    // An equal set, even a new object, changes nothing.
+    expect(setWatchedTvs(scene, new Set(['tv']))).toBe(false);
+    expect(setWatchedTvs(scene, new Set())).toBe(true);
+    expect(glowing(tv)).toHaveLength(0);
+  });
+
+  it("never turns off what the player switched on, and the player's switch never darkens a watched TV", () => {
+    const scene = new THREE.Scene();
+    const tv = placed('tv');
+    scene.add(tv);
+    applyTvScreens(scene, new Set(['tv']));
+    setWatchedTvs(scene, new Set(['tv']));
+    expect(setWatchedTvs(scene, new Set())).toBe(false);
+    expect(glowing(tv)).toHaveLength(1);
+    setWatchedTvs(scene, new Set(['tv']));
+    expect(applyTvScreens(scene, new Set())).toBe(false);
+    expect(glowing(tv)).toHaveLength(1);
+    // A kept or rebuilt group lands on the same picture from either set.
+    const rebuilt = placed('tv');
+    scene.remove(tv);
+    scene.add(rebuilt);
+    applyTvScreens(scene, new Set());
+    expect(glowing(rebuilt)).toHaveLength(1);
+  });
+
+  it('keeps the sets of two scenes apart', () => {
+    const a = new THREE.Scene();
+    const b = new THREE.Scene();
+    const tvA = placed('tv');
+    const tvB = placed('tv');
+    a.add(tvA);
+    b.add(tvB);
+    setWatchedTvs(a, new Set(['tv']));
+    applyTvScreens(b, new Set());
+    expect(glowing(tvA)).toHaveLength(1);
+    expect(glowing(tvB)).toHaveLength(0);
   });
 });

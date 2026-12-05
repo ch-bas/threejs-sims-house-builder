@@ -13,6 +13,7 @@ import {
   NPC_STILL,
   type NpcSeats,
   type NpcState,
+  collectWatchedTvs,
   planNeed,
   planRoute,
   planSeat,
@@ -651,6 +652,46 @@ describe('walkers with needs (#617)', () => {
       uses.add(npc.mode === 'seated' ? `seat:${npc.seat!.itemId}` : 'shelf');
     }
     expect(uses).toEqual(new Set(['seat:sofa', 'shelf']));
+  });
+
+  it('switches the TV on while watching it from the sofa, and off when it gets up (#910)', () => {
+    for (let trial = 0; trial < 6; trial++) {
+      const npc = needy({ hunger: 0.9, energy: 0.9, fun: 0.02, hygiene: 1 });
+      const random = seeded(trial + 1);
+      live(npc, 40, () => npc.using === 'fun' && (npc.mode === 'seated' || npc.anim!.current === npc.anim!.pickUp), random);
+      const watched = collectWatchedTvs([npc], new Set());
+      if (npc.mode !== 'seated') {
+        expect(watched.size).toBe(0);
+        continue;
+      }
+      expect([...watched]).toEqual(['tv']);
+      // Hidden (its storey parked): the TV is off.
+      npc.group.visible = false;
+      expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+      npc.group.visible = true;
+      live(npc, 30, () => npc.mode === 'leaveSeat', random);
+      expect(npc.mode).toBe('leaveSeat');
+      expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
+      return;
+    }
+    throw new Error('nobody sat down to watch');
+  });
+
+  it('a walker watching a TV standing (no seat faces it) lights it until it walks on (#910)', () => {
+    const lone = { ...furniture('tv2', 'tv', 0, 3, 1.5, 0.4, Math.PI), height: 0.5 };
+    const loneItems = [lone];
+    const loneNav = makeNav(loneItems);
+    const loneSpots = findNeedSpots(loneItems, []);
+    const npc = needy({ hunger: 1, energy: 1, fun: 0.02, hygiene: 1 });
+    let lit = false;
+    const random = seeded(910);
+    for (let t = 0; t < 30 && !(lit && npc.mode === 'walk'); t += FRAME) {
+      stepNpcs([npc], FRAME, loneNav, 0, random, new Map(), null, loneSpots);
+      if (collectWatchedTvs([npc], new Set()).has('tv2')) lit = true;
+    }
+    expect(lit).toBe(true);
+    expect(npc.mode).toBe('walk');
+    expect(collectWatchedTvs([npc], new Set()).size).toBe(0);
   });
 
   it("doesn't head for the fridge another walker stands at, or the place the player sits", () => {
