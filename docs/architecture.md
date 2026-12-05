@@ -176,7 +176,7 @@ components/
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
-    │   ├── show-me.ts                   What's new "Show me" places (#931): place ids, issue number → place, a line's hints (marker first, then issues) to a place, and when one can open
+    │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
     │   ├── shortcut-overlay.ts          Whether the `?` shortcut overlay is open: toggled by `?` and the Help menu; the ghost and wall-length keys give way to it (#932)
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules

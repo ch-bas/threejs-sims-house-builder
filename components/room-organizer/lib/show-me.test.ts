@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { bulletHints, whatsNewFor } from '../../../scripts/whats-new.mjs';
 import {
   SHOW_ME_BY_ISSUE,
   SHOW_ME_PLACES,
@@ -15,7 +16,7 @@ import {
 
 // What's new "Show me" (#931): a line's hints to a place on screen.
 
-const FREE = { touring: false, exploring: false, gameMode: false, compact: false };
+const FREE = { touring: false, exploring: false, gameMode: false, allTools: false, compact: false, plan2D: false };
 
 describe('showMeFor', () => {
   it('maps a line’s issue to its place, the first one that has a place', () => {
@@ -26,6 +27,7 @@ describe('showMeFor', () => {
 
   it('takes a marker before any issue, and ignores unknown markers', () => {
     expect(showMeFor(['#785', 'language'])).toBe('language');
+    expect(showMeFor(['#936'])).toBe('floor-plan');
     expect(showMeFor(['nowhere', '#785'])).toBe('roof');
   });
 
@@ -49,6 +51,21 @@ describe('showMeAvailable', () => {
   it('offers the career only in the game', () => {
     expect(showMeAvailable('career', FREE)).toBe(false);
     expect(showMeAvailable('career', { ...FREE, gameMode: true })).toBe(true);
+  });
+
+  it('offers no link to a tool the game leaves out, unless every tool shows', () => {
+    const game = { ...FREE, gameMode: true };
+    expect(showMeAvailable('floor-plan', FREE)).toBe(true);
+    expect(showMeAvailable('floor-plan', game)).toBe(false);
+    expect(showMeAvailable('plan-export', game)).toBe(false);
+    expect(showMeAvailable('floor-plan', { ...game, allTools: true })).toBe(true);
+    // The panel itself shows in the game.
+    expect(showMeAvailable('room', game)).toBe(true);
+  });
+
+  it('offers Photo mode only while the 3D view shows', () => {
+    expect(showMeAvailable('photo', FREE)).toBe(true);
+    expect(showMeAvailable('photo', { ...FREE, plan2D: true })).toBe(false);
   });
 
   it('offers the shortcut sheet only off a phone', () => {
@@ -105,5 +122,29 @@ describe('the places on screen', () => {
     expect(showMeSelector('measure')).toBe('[data-show-me="view.measurementMode"]');
     expect(showMeSelector('house-menu')).toBe('[data-show-me="house"]');
     expect(showMeSelector('shortcuts')).toBe('');
+  });
+});
+
+describe('the changelog (#931)', () => {
+  const changelog = readFileSync(join(__dirname, '../../../CHANGELOG.md'), 'utf8');
+  const version = (JSON.parse(readFileSync(join(__dirname, '../../../package.json'), 'utf8')) as { version: string }).version;
+
+  it('names only real places in its show-me markers', () => {
+    const marks = [...changelog.matchAll(/<!--\s*show-me:\s*([^\s>]*)\s*-->/g)].map((match) => match[1] ?? '');
+    for (const mark of marks) expect(isShowMeId(mark), mark).toBe(true);
+    // A marker the build can't read (bad spelling) would just go missing.
+    const loose = changelog.match(/<!--\s*show-me\b[^>]*-->/g) ?? [];
+    expect(loose).toHaveLength(marks.length);
+  });
+
+  it('gives the current card at least one line with a link', () => {
+    const card = whatsNewFor(changelog, version);
+    expect(card).not.toBeNull();
+    const linked = (card?.hints ?? []).filter((hints) => showMeFor(hints) !== null);
+    expect(linked.length).toBeGreaterThan(0);
+  });
+
+  it('reads a bullet the way the app maps it', () => {
+    expect(showMeFor(bulletHints('Roofs <!-- show-me: roof --> ([#1036](u))'))).toBe('roof');
   });
 });

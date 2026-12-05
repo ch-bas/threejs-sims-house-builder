@@ -29,7 +29,7 @@ vi.mock('../hooks/show-me', async (original) => ({
 
 // The build stamps the lines in; lib/whats-new reads them once, when the card first loads it.
 beforeAll(async () => {
-  vi.stubEnv('NEXT_PUBLIC_WHATS_NEW', JSON.stringify({ version: '1.38.0', items: ['Measure on the plan', 'Garden surfaces'], hints: [['#921'], ['#1']] }));
+  vi.stubEnv('NEXT_PUBLIC_WHATS_NEW', JSON.stringify({ version: '1.38.0', items: ['Measure on the plan', 'Garden surfaces'], hints: [['measure'], ['#1']] }));
   await import('../lib/whats-new');
   vi.unstubAllEnvs();
 });

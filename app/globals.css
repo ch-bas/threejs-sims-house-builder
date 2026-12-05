@@ -2860,7 +2860,7 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 /* v22-help */
 /* What's new "Show me" (#931): a link-like button after its line, in the
    cyan the HUD uses for actions (well past 4.5:1 on the dark glass), a
-   bigger target on touch. The place it opens is outlined for a moment. */
+   44px target on touch like the Help entries. The place it opens is outlined for a moment. */
 .pc-whats-new__show {
   display: inline;
   padding: 0 2px;
@@ -2886,12 +2886,11 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   .pc-whats-new__show {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: 44px;
     padding: 0 6px;
   }
 }
 [data-show-me-flash] {
   outline: 2px solid var(--pc-cyan-glow);
-  outline-offset: 2px;
-  border-radius: 8px;
+  outline-offset: -2px;
 }

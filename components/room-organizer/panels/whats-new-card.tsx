@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useViewSettings } from '../contexts';
 import { requestShowMe } from '../hooks/show-me';
-import { useAppMode } from '../hooks/use-app-mode';
+import { useAppMode, useShowAllTools } from '../hooks/use-app-mode';
 import { useExploring } from '../hooks/use-exploring';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { usePhotoModeActive } from '../hooks/use-photo-mode';
@@ -69,6 +70,8 @@ export function WhatsNewCard(): JSX.Element | null {
   const exploring = useExploring();
   const photo = usePhotoModeActive();
   const appMode = useAppMode();
+  const allTools = useShowAllTools();
+  const { view2D } = useViewSettings('view2D');
   // undefined while the lines load. A language switch keeps the lines shown until the new ones arrive.
   const [content, setContent] = useState<WhatsNew | null | undefined>(undefined);
 
@@ -97,7 +100,7 @@ export function WhatsNewCard(): JSX.Element | null {
 
   // A phone: a sheet over the dock, capped and scrolling inside (#931).
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
-  const showMeContext: ShowMeContext = { touring: tourPhase === 'touring', exploring: exploring || photo, gameMode: appMode === 'game', compact };
+  const showMeContext: ShowMeContext = { touring: tourPhase === 'touring', exploring: exploring || photo, gameMode: appMode === 'game', allTools, compact, plan2D: view2D };
 
   // Whether the phone's notes are cut (a longer language's capped card,
   // #1044): only then is the scroller a Tab stop, and it fades at the bottom

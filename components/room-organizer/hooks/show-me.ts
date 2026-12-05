@@ -17,7 +17,7 @@ const requests = createChannel<ShowMePlace>();
 
 /** Frames to wait for the place to render (the career panel loads lazily). */
 const LAND_FRAMES = 90;
-/** How long the outline stays. */
+/** How long the outline (and the held-key guard) stays. */
 const FLASH_MS = 1800;
 
 let landing = 0;
@@ -25,13 +25,22 @@ let landing = 0;
 /** Opens the place for `id` and focuses it. Nothing in a share-link tour. */
 export function requestShowMe(id: ShowMeId): void {
   if (isTourSession()) return;
+  endLanding();
   const place: ShowMePlace = SHOW_ME_PLACES[id];
   requests.emit(place);
   if (place.kind === 'shortcuts') {
+    landing += 1;
     openShortcutsOverlay();
     return;
   }
-  land(showMeSelector(id), place.kind === 'drawer' ? `#pc-side-tab-${place.tab}` : null);
+  land(showMeSelector(id), fallbackFor(place));
+}
+
+/** Where focus goes when the place doesn't show or is off: its tab, or the View menu. */
+function fallbackFor(place: ShowMePlace): string | null {
+  if (place.kind === 'drawer') return `#pc-side-tab-${place.tab}`;
+  if (place.kind === 'view') return '.pc-view-menu';
+  return null;
 }
 
 /** The element a mark stands for: a `display: contents` wrapper lends its first child. */
@@ -51,6 +60,8 @@ function land(selector: string, fallback: string | null): void {
       element = shown(mark);
       if (element) break;
     }
+    // A control that is off (Photo mode on the plan) is no place to land.
+    if (element?.matches(':disabled')) element = null;
     // Two frames at least, so the drawer's own focus-on-open has run first.
     if (element && frames > 2) {
       focusPlace(element);
@@ -60,26 +71,68 @@ function land(selector: string, fallback: string | null): void {
       window.requestAnimationFrame(step);
       return;
     }
-    const tab = fallback ? document.querySelector<HTMLElement>(fallback) : null;
-    tab?.focus();
+    const other = fallback ? document.querySelector<HTMLElement>(fallback) : null;
+    if (other && other.getClientRects().length > 0) focusPlace(other);
   };
   window.requestAnimationFrame(step);
 }
 
-const FOCUSABLE = 'button:not(:disabled), a[href], input, select, textarea, [tabindex]';
+/** Reachable with Tab: an element focusable only by script (`tabindex="-1"`) is not. */
+const FOCUSABLE =
+  'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const HEADING = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
+
+/**
+ * What takes the keyboard in a place: the place itself when it is a control,
+ * else its heading (named by its text, so a reader hears where focus is),
+ * else its first control, else the place.
+ */
+export function focusTarget(place: HTMLElement): HTMLElement {
+  if (place.matches(FOCUSABLE)) return place;
+  return place.querySelector<HTMLElement>(HEADING) ?? place.querySelector<HTMLElement>(FOCUSABLE) ?? place;
+}
+
+/** The landing on screen: its outline, timer and key guard. */
+let current: { end(): void } | null = null;
+
+/** Ends the last landing at once: outline off, timer cleared, key guard gone. */
+function endLanding(): void {
+  current?.end();
+  current = null;
+}
 
 function focusPlace(place: HTMLElement): void {
-  // A box of no height (Help's row) lends its first control.
-  const element = place.getBoundingClientRect().height < 1 ? place.querySelector<HTMLElement>(FOCUSABLE) ?? place : place;
-  const focusable = element.matches(FOCUSABLE);
-  if (!focusable) element.setAttribute('tabindex', '-1');
-  element.focus({ preventScroll: true });
-  element.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  element.setAttribute('data-show-me-flash', '');
-  window.setTimeout(() => {
-    element.removeAttribute('data-show-me-flash');
-    if (!focusable && document.activeElement !== element) element.removeAttribute('tabindex');
-  }, FLASH_MS);
+  endLanding();
+  const target = focusTarget(place);
+  // A heading or a bare box is focusable for this one landing: off again on blur.
+  if (!target.matches(FOCUSABLE) && !target.hasAttribute('tabindex')) {
+    target.setAttribute('tabindex', '-1');
+    target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+  }
+  target.focus({ preventScroll: true });
+  place.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  place.setAttribute('data-show-me-flash', '');
+  // Enter held on the link repeats on whatever has focus now: the repeats
+  // are swallowed until the key comes up.
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (!event.repeat) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const removeGuard = (): void => {
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', removeGuard, true);
+  };
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', removeGuard, true);
+  const timer = window.setTimeout(endLanding, FLASH_MS);
+  current = {
+    end() {
+      window.clearTimeout(timer);
+      place.removeAttribute('data-show-me-flash');
+      removeGuard();
+    },
+  };
 }
 
 /** Calls `listener` with each place asked for while mounted. */
