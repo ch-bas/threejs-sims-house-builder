@@ -41,6 +41,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: 'Restant',
   hardBudget: 'Budget strict',
   hardBudgetHint: 'Budget strict : impossible d’acheter au-delà du budget, Démolir rembourse 80 %',
+  bookedWhileOff: '{amount} comptés à la réactivation',
   gameMode: 'Mode de jeu',
   historyAndView: 'Historique et options d’affichage',
   undo: 'Annuler',

@@ -44,15 +44,17 @@ describe('household funds (#609)', () => {
     expect(clampFunds(Infinity)).toBeNull();
   });
 
-  it('withFunds stores only what differs from the default and drops an empty field', () => {
+  it('withFunds stores only what differs from the default, and keeps a switched-off field (#609)', () => {
     const plain = makeLayout();
     const set = withFunds(plain, 8000);
     expect(set.budget).toEqual({ writeOff: 0, enabled: false, amount: 8000 });
     expect(withFunds(set, 8000)).toBe(set);
     expect(withFunds(plain, DEFAULT_BUDGET)).toBe(plain);
     expect(withFunds(plain, Number.NaN)).toBe(plain);
-    // Back to the default: a house that never used the budget looks as it did.
-    expect('budget' in withFunds(set, DEFAULT_BUDGET)).toBe(false);
+    // Back to the default: the amount goes, the switched-off field stays (it may hold furniture).
+    expect(withFunds(set, DEFAULT_BUDGET).budget).toEqual({ writeOff: 0, enabled: false });
+    const held = makeLayout({ budget: { writeOff: 0, enabled: false, amount: 9000, held: ['a'] } });
+    expect(withFunds(held, DEFAULT_BUDGET).budget).toEqual({ writeOff: 0, enabled: false, held: ['a'] });
     // On, or carrying a write-off: the field stays without the amount.
     expect(withFunds(makeLayout({ budget: { writeOff: 0, amount: 9000 } }), DEFAULT_BUDGET).budget).toEqual({ writeOff: 0 });
     const kept = makeLayout({ budget: { writeOff: 30, enabled: false, amount: 9000 } });
@@ -86,7 +88,7 @@ describe('reducer: setFunds (#609)', () => {
     expect(state.layout.budget).toEqual({ writeOff: 0, amount: 8000 });
     expect(budgetRemaining(state.layout)).toBe(7350);
     state = layoutReducer(state, { type: 'setHardBudget', on: false });
-    expect(state.layout.budget).toEqual({ writeOff: 0, enabled: false, amount: 8000 });
+    expect(state.layout.budget).toEqual({ writeOff: 0, enabled: false, amount: 8000, held: ['sofa'] });
   });
 
   it('a sale keeps the funds', () => {

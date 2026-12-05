@@ -41,6 +41,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: 'Sisa',
   hardBudget: 'Anggaran ketat',
   hardBudgetHint: 'Anggaran ketat: tidak bisa membeli melebihi anggaran, Bongkar mengembalikan 80%',
+  bookedWhileOff: '{amount} dicatat untuk saat aktif lagi',
   gameMode: 'Mode permainan',
   historyAndView: 'Riwayat dan opsi tampilan',
   undo: 'Urungkan',

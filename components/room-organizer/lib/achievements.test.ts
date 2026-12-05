@@ -2,16 +2,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_LAYOUT, layoutReducer } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { ACHIEVEMENTS, achievementsEarned } from './achievements';
+import { ACHIEVEMENTS, achievementsEarned, ROOM_GOAL_IDS } from './achievements';
 import { DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
 import { hasCollisions } from './geometry';
-import { houseRoomScores, ROOM_CHECKS } from './room-score';
+import { setLanguage } from './i18n';
+import { furnishedRooms, houseRoomScores, ROOM_CHECKS } from './room-score';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone } from './types';
 
 // The room goals' collision passes are counted (#903): the real check, watched.
 vi.mock('./geometry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./geometry')>();
   return { ...actual, hasCollisions: vi.fn(actual.hasCollisions) };
+});
+
+// Which goals read the room scores (ROOM_GOAL_IDS): the real scorer, watched.
+vi.mock('./room-score', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./room-score')>();
+  return { ...actual, furnishedRooms: vi.fn(actual.furnishedRooms) };
 });
 
 function achievement(id: string) {
@@ -235,7 +242,7 @@ describe('achievementsEarned (#450)', () => {
     const counts = ACHIEVEMENTS.filter((a) => a.progress !== undefined).map((a) => a.id);
     expect(counts.sort()).toEqual(
       [
-        'big-spender', 'decorator', 'door-installer', 'first-steps', 'five-stars', 'furnished', 'going-up', 'green-thumb',
+        'big-spender', 'chefs-kitchen', 'decorator', 'door-installer', 'first-steps', 'five-star-bedroom', 'five-stars', 'furnished', 'going-up', 'green-thumb',
         'home-sweet-home', 'night-owl', 'overstuffed', 'penthouse', 'real-kitchen', 'sky-high', 'wall-whisperer',
         'wifi-everywhere', 'window-watcher',
       ].sort()
@@ -282,6 +289,30 @@ describe('room goals (#903)', () => {
     expect(goal('five-stars').isMet(house(noLamp))).toBe(false);
     expect(goal('five-stars').progress?.(house(noLamp))).toBe(ROOM_CHECKS.length - 1);
     expect(earnedIds('edit', house(noLamp), house(fiveStarKitchen))).toContain('five-stars');
+  });
+
+  it('Chef’s Kitchen and Five-Star Bedroom ask five stars of a room of their own kind (#613)', () => {
+    const chef = goal('chefs-kitchen');
+    const bedroom = goal('five-star-bedroom');
+    expect(chef.isMet(house(fiveStarKitchen))).toBe(true);
+    // A five-star kitchen is no five-star bedroom.
+    expect(bedroom.isMet(house(fiveStarKitchen))).toBe(false);
+    expect(bedroom.progress?.(house(fiveStarKitchen))).toBe(0);
+    const noLamp = fiveStarKitchen.filter((item) => item.id !== 'lamp');
+    expect(chef.isMet(house(noLamp))).toBe(false);
+    expect(chef.progress?.(house(noLamp))).toBe(ROOM_CHECKS.length - 1);
+    expect(earnedIds('edit', house(noLamp), house(fiveStarKitchen))).toEqual(expect.arrayContaining(['chefs-kitchen', 'five-stars']));
+    expect(earnedIds('edit', house(noLamp), house(fiveStarKitchen))).not.toContain('five-star-bedroom');
+    // The same kitchen's furniture around a bed makes a bedroom (first match wins: no fridge, stove and counter).
+    const bed = at('bed', 'bed', -2.5, -2, { width: 1, depth: 0.6 });
+    const fiveStarBedroom = [bed, lamp, ...decor, window];
+    expect(houseRoomScores(house(fiveStarBedroom))[0]).toMatchObject({ type: 'bedroom', stars: ROOM_CHECKS.length });
+    expect(bedroom.isMet(house(fiveStarBedroom))).toBe(true);
+    expect(chef.isMet(house(fiveStarBedroom))).toBe(false);
+    expect(earnedIds('loaded', house([]), house(fiveStarBedroom))).toEqual([]);
+    expect(earnedIds('edit', house([bed, lamp, window]), house(fiveStarBedroom))).toContain('five-star-bedroom');
+    expect(bedroom.name).toBe('Five-Star Bedroom');
+    expect(chef.description).toBe(`Made a kitchen that meets every check: ${ROOM_CHECKS.length} stars.`);
   });
 
   it('Home Sweet Home counts the four rooms that have three stars', () => {
@@ -382,7 +413,7 @@ describe('room goals (#903)', () => {
   it('with every room goal earned, scores rooms only for a house played under an unearned brief (#909)', () => {
     const storey = (id: string): FloorLayout =>
       makeFloor({ id, name: id, items: fiveStarKitchen.map((item) => ({ ...item, id: `${id}-${item.id}` })), zones: [kitchenZone] });
-    const roomGoals = ['real-kitchen', 'five-stars', 'home-sweet-home', 'night-owl'];
+    const roomGoals = ['real-kitchen', 'five-stars', 'five-star-bedroom', 'chefs-kitchen', 'home-sweet-home', 'night-owl'];
     const unlocked = new Set(ACHIEVEMENTS.map((a) => a.id).filter((id) => !id.startsWith('challenge-')).concat(roomGoals));
     const known = { floorIndex: 0, ids: new Set<string>() };
     const watched = vi.mocked(hasCollisions);
@@ -408,7 +439,7 @@ describe('room goals (#903)', () => {
     const floors = ['g', '1', '2', '3'].map(storey);
     const before = makeLayout({ floors });
     // Everything else unlocked, so only the room goals look at the house.
-    const others = new Set(ACHIEVEMENTS.map((a) => a.id).filter((id) => !['real-kitchen', 'five-stars', 'home-sweet-home', 'night-owl'].includes(id)));
+    const others = new Set(ACHIEVEMENTS.map((a) => a.id).filter((id) => !['real-kitchen', 'five-stars', 'five-star-bedroom', 'chefs-kitchen', 'home-sweet-home', 'night-owl'].includes(id)));
     achievementsEarned('edit', makeLayout(), before, others);
     const edited = floors[2]!;
     const after = makeLayout({ floors: floors.map((floor) => (floor === edited ? { ...floor, items: [...floor.items, at('x', 'chair', 2, 2)] } : floor)) });
@@ -417,5 +448,39 @@ describe('room goals (#903)', () => {
     achievementsEarned('edit', before, after, others);
     const checked = new Set(watched.mock.calls.map((call) => call[1]));
     expect(checked).toEqual(new Set([after.floors[2]!.items]));
+  });
+});
+
+describe('ROOM_GOAL_IDS (#613)', () => {
+  it('lists exactly the achievements that read the room scores, so none is earned without its rooms primed', () => {
+    const zone: RoomZone = { id: 'k', name: 'Kitchen', color: '#ffffff', x: -4, z: -4, w: 4, d: 3 };
+    const items = ['fridge', 'stove', 'counter', 'bed', 'lamp'].map((type, i) =>
+      makeItem({ id: type, type, name: type, width: 0.5, depth: 0.5, position: { x: -3.5 + i * 0.7, z: -3 } })
+    );
+    const watched = vi.mocked(furnishedRooms);
+    const readers = ACHIEVEMENTS.filter((achievement) => achievement.challengeId === undefined).filter((achievement) => {
+      // A fresh layout each time: the scores are kept per layout.
+      const layout = makeLayout({ floors: [makeFloor({ items: [...items], zones: [zone] })] });
+      watched.mockClear();
+      achievement.isMet(layout);
+      achievement.progress?.(layout);
+      return watched.mock.calls.length > 0;
+    });
+    expect(readers.map((achievement) => achievement.id).sort()).toEqual([...ROOM_GOAL_IDS].sort());
+  });
+});
+
+describe('money in achievement descriptions', () => {
+  it('is written the way the language writes money', async () => {
+    const goal = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!;
+    expect(goal('open-plan').description).toBe('Built a layout under $3,000 with at least 5 items.');
+    expect(goal('big-spender').description).toBe('Own over $10,000 of furniture.');
+    await setLanguage('de');
+    try {
+      expect(goal('open-plan').description).toContain('$3.000');
+      expect(goal('big-spender').description).toContain('$10.000');
+    } finally {
+      await setLanguage('en');
+    }
   });
 });

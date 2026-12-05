@@ -26,6 +26,7 @@ export const notices = {
   replaceTitle: 'Replace your current house with {incoming}?',
   templateLabel: '{name} template',
   sellBackNote: ' With the hard budget on, the furniture sells back at {rate}%.',
+  sellBackNoteOff: ' With the hard budget off, furniture that stood when it went off still sells back at {rate}%, booked for when it comes back on.',
   replaceTitleNamed: 'Replace your current house with “{name}”?',
   replaceTitleNamedFrom: 'Replace your current house with “{name}” from {time}?',
   replaceTitleRestorePoint: 'Replace your current house with the restore point from {time}?',
@@ -39,6 +40,7 @@ export const notices = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'The furniture it replaced sold back at {rate}%: {amount} written off.',
+  templateBookedLater: 'The furniture it replaced sold back at {rate}%: {amount} booked for when the hard budget is back on.',
   challengeFundsNote: " The challenge brings its own funds, {funds}, with the hard budget on; this house's funds come back with it.",
 
   // hooks/use-house-loading.ts

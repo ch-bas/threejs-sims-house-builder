@@ -236,7 +236,7 @@ export function layoutToSvg(layout: RoomLayout, shown: FloorLayout, options: Svg
   const sheet = renderSheet(layout, floor, options, options.idPrefix ?? '');
   return [
     svgOpen(sheet.widthPx, sheet.heightPx),
-    `<title>${escapeHtml(`${shownHouseName(layout.name, layout.commission)} — ${floorLabel(floor)}`)}</title>`,
+    `<title>${escapeHtml(`${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`)}</title>`,
     ...sheet.body,
     `</svg>`,
   ].join('\n');
@@ -259,7 +259,7 @@ export function buildingToSvg(building: RoomLayout, options: SvgExportOptions = 
   const heightPx = sheets.reduce((sum, { sheet }) => sum + sheet.heightPx, 0);
   const parts: string[] = [
     svgOpen(widthPx, heightPx),
-    `<title>${escapeHtml(shownHouseName(layout.name, layout.commission))}</title>`,
+    `<title>${escapeHtml(shownHouseName(layout.name, layout.commission, layout.challenge))}</title>`,
     `<rect width="${fmt(widthPx)}" height="${fmt(heightPx)}" fill="${theme.background}"/>`,
   ];
   let top = 0;
@@ -382,7 +382,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
   const wallContext = openingWallContext(layout, planFloorIndex(layout.floors, floor));
-  const title = `${shownHouseName(layout.name, layout.commission)} — ${floorLabel(floor)}`;
+  const title = `${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`;
 
   const body: string[] = [
     `<rect width="${fmt(sheet.widthPx)}" height="${fmt(sheet.heightPx)}" fill="${theme.background}"/>`,

@@ -46,6 +46,10 @@ export const game: Translation<typeof en> = {
   achKitchenDesc: '把一个区域布置成厨房：冰箱、灶台，以及台面或水槽。',
   achFiveStarsName: '五星好评',
   achFiveStarsDesc: '打造了一个满足所有条件的房间：{count} 星。',
+  achBedroomFiveName: '五星卧室',
+  achBedroomFiveDesc: '打造了一间满足所有条件的卧室：{count} 星。',
+  achChefName: '大厨厨房',
+  achChefDesc: '打造了一间满足所有条件的厨房：{count} 星。',
   achHomeName: '温馨小家',
   achHomeDesc: '卧室、厨房、浴室和客厅各一间，每间都达到 {stars} 星或以上。',
   achNightOwlName: '夜猫子',
@@ -65,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: '一个天黑后也好用的家。',
   chLivedInName: '烟火气',
   chLivedInBrief: '两层楼，楼上楼下谁都不缺什么。',
+  chFullHouseName: '满堂',
+  chFullHouseBrief: '三间卧室、两间浴室，两层楼里谁都不缺什么。',
+  chDinnerPartyName: '晚宴',
+  chDinnerPartyBrief: '厨房、餐厅和客厅，都能招待客人。',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `${p.count} 间${room}，达到 ${p.stars}★ 或以上`;

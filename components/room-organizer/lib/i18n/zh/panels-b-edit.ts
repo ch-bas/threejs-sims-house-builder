@@ -41,6 +41,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: '剩余',
   hardBudget: '严格预算',
   hardBudgetHint: '严格预算：不能超出预算购买，拆除可退还 80%',
+  bookedWhileOff: '{amount} 将在重新开启后计入',
   gameMode: '游戏模式',
   historyAndView: '历史和视图选项',
   undo: '撤销',

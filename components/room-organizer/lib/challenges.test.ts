@@ -27,9 +27,9 @@ function houseWith(rooms: ReturnType<typeof room>[], extra: Partial<RoomLayout> 
 }
 
 describe('challenge briefs (#909)', () => {
-  it('lists five or six briefs with distinct ids, funds and two to four goals each', () => {
+  it('lists five to eight briefs with distinct ids, funds and two to four goals each', () => {
     expect(CHALLENGES.length).toBeGreaterThanOrEqual(5);
-    expect(CHALLENGES.length).toBeLessThanOrEqual(6);
+    expect(CHALLENGES.length).toBeLessThanOrEqual(8);
     expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(CHALLENGES.length);
     for (const challenge of CHALLENGES) {
       expect(challenge.goals.length).toBeGreaterThanOrEqual(2);
@@ -209,6 +209,69 @@ describe('Lived-in (#909)', () => {
       return { ...floor, items: floor.items.filter((item) => item.type !== 'lamp') };
     };
     expect(challengeProgress({ ...lot, floors: [dark(lot.floors[0]!.id), dark('upstairs')] })!.goals.map((goal) => goal.met)).toEqual([true, true, false]);
+  });
+});
+
+describe('Full house and Dinner party (#909)', () => {
+  /** The cheapest catalogue entry of `type`, bought and placed at (x, z). */
+  const buy = (id: string, type: string, x: number, z: number, rotation = 0): FurnitureItem => {
+    const entry = FURNITURE_CATALOG.filter((candidate) => candidate.type === type).sort((a, b) => a.price - b.price)[0]!;
+    return { ...entry, id, position: { x, z }, rotation } as FurnitureItem;
+  };
+  const zone = (id: string, x: number, z: number, w: number, d: number): RoomZone => ({ id, name: id, color: '#ffffff', x, z, w, d });
+  const stairsPrice = Math.min(...FURNITURE_CATALOG.filter((entry) => entry.type === 'stairs').map((entry) => entry.price));
+
+  /** A Full house storey on the 10 x 8 m lot: `beds` bedrooms along the north wall, a bathroom, and something to eat and do. */
+  const fullStorey = (id: string, beds: number) =>
+    makeFloor({
+      id,
+      name: id,
+      items: [
+        ...Array.from({ length: beds }, (_, i) => [buy(`${id}-bed${i}`, 'single-bed', -4 + i * 3, -2.5), buy(`${id}-lamp${i}`, 'lamp', -3 + i * 3, -3.5)]).flat(),
+        buy(`${id}-toilet`, 'toilet', 3, 2.5),
+        buy(`${id}-basin`, 'bathroom-sink', 4.2, 2.5),
+        buy(`${id}-bathlamp`, 'lamp', 4.5, 1.2),
+        buy(`${id}-stove`, 'stove', -3, 2.5),
+        buy(`${id}-shelf`, 'bookshelf', -1, 3.5),
+      ],
+      zones: [...Array.from({ length: beds }, (_, i) => zone(`${id}-bed${i}`, -5 + i * 3, -4, 3, 3.5)), zone(`${id}-bath`, 2, 0.5, 3, 3.5)],
+    });
+
+  it('Full house can be met within its funds, stairs bought, with little to spare', () => {
+    const challenge = challengeById('full-house')!;
+    const lot = challengeLayout(challenge, 0);
+    const house: RoomLayout = { ...lot, floors: [fullStorey(lot.floors[0]!.id, 2), fullStorey('upstairs', 1)] };
+    const progress = challengeProgress(house)!;
+    expect(progress.goals.map((goal) => goal.met)).toEqual([true, true, true, true]);
+    expect(progress.termsBroken).toBeNull();
+    const least = budgetSpent(house) + stairsPrice;
+    expect(least).toBeLessThanOrEqual(challenge.funds);
+    expect(least).toBeGreaterThan(challenge.funds * 0.5);
+    // One storey without a bathroom: two bathrooms and every need fall short.
+    const dry = { ...house.floors[1]!, items: house.floors[1]!.items.filter((item) => item.type !== 'toilet' && item.type !== 'bathroom-sink') };
+    expect(challengeProgress({ ...house, floors: [house.floors[0]!, dry] })!.goals.map((goal) => goal.met)).toEqual([true, false, true, false]);
+  });
+
+  it('Dinner party asks four stars of the kitchen and the dining room', () => {
+    const challenge = challengeById('dinner-party')!;
+    const lot = challengeLayout(challenge, 0);
+    // Three 3 x 3.5 m rooms along the 9 m north wall, each with a lamp and a window.
+    const lit = (id: string, x: number) => [buy(`${id}-lamp`, 'lamp', x + 2.6, -0.8), buy(`${id}-win`, 'window', x + 1.5, -3.45)];
+    const items = [
+      buy('fridge', 'fridge', -4, -2.5), buy('stove', 'stove', -3.1, -2.5), buy('counter', 'counter', -2.6, -1.4), ...lit('kit', -4.5),
+      buy('table', 'round-dining-table', 0, -2), ...lit('din', -1.5),
+      buy('sofa', 'loveseat', 3, -2), ...lit('liv', 1.5),
+    ];
+    const zones = [zone('kit', -4.5, -3.5, 3, 3.5), zone('din', -1.5, -3.5, 3, 3.5), zone('liv', 1.5, -3.5, 3, 3.5)];
+    const house: RoomLayout = { ...lot, floors: [{ ...lot.floors[0]!, items, zones }] };
+    const progress = challengeProgress(house)!;
+    expect(progress.goals.map((goal) => goal.met)).toEqual([true, true, true]);
+    expect(progress.termsBroken).toBeNull();
+    expect(budgetSpent(house)).toBeLessThanOrEqual(challenge.funds);
+    expect(budgetSpent(house)).toBeGreaterThan(challenge.funds * 0.5);
+    // In the dark the kitchen and dining room drop to three stars.
+    const dark = items.filter((item) => item.type !== 'lamp');
+    expect(challengeProgress({ ...house, floors: [{ ...house.floors[0]!, items: dark }] })!.goals.map((goal) => goal.met)).toEqual([false, false, true]);
   });
 });
 

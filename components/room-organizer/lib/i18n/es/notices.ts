@@ -26,6 +26,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: '¿Reemplazar tu casa actual por {incoming}?',
   templateLabel: 'la plantilla {name}',
   sellBackNote: ' Con el presupuesto estricto activado, los muebles se revenden al {rate} %.',
+  sellBackNoteOff: ' Con el presupuesto estricto desactivado, los muebles que ya estaban al desactivarlo se siguen revendiendo al {rate} %, anotado para cuando vuelva a activarse.',
   replaceTitleNamed: '¿Reemplazar tu casa actual por «{name}»?',
   replaceTitleNamedFrom: '¿Reemplazar tu casa actual por «{name}» de {time}?',
   replaceTitleRestorePoint: '¿Reemplazar tu casa actual por el punto de restauración de {time}?',
@@ -39,6 +40,7 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Los muebles reemplazados se revendieron al {rate} %: {amount} dados por perdidos.',
+  templateBookedLater: 'Los muebles reemplazados se revendieron al {rate} %: {amount} anotados para cuando el presupuesto estricto vuelva a activarse.',
   challengeFundsNote:
     ' El desafío trae sus propios fondos, {funds}, con el presupuesto estricto activado; los fondos de esta casa vuelven con ella.',
 

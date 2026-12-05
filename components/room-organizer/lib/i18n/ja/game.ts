@@ -46,6 +46,10 @@ export const game: Translation<typeof en> = {
   achKitchenDesc: 'ゾーンをキッチンとして整えました：冷蔵庫、コンロ、調理台かシンク。',
   achFiveStarsName: '五つ星',
   achFiveStarsDesc: 'すべてのチェックを満たす部屋を作りました：星 {count} つ。',
+  achBedroomFiveName: '五つ星の寝室',
+  achBedroomFiveDesc: 'すべてのチェックを満たす寝室を作りました：星 {count} つ。',
+  achChefName: 'シェフのキッチン',
+  achChefDesc: 'すべてのチェックを満たすキッチンを作りました：星 {count} つ。',
   achHomeName: 'ホーム・スイート・ホーム',
   achHomeDesc: '寝室、キッチン、バスルーム、リビングがそろい、どれも星 {stars} つ以上です。',
   achNightOwlName: '夜ふかし',
@@ -65,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: '暗くなってからも快適に過ごせる家。',
   chLivedInName: '暮らしのある家',
   chLivedInBrief: '上の階でも下の階でも、誰も不自由しない 2 階建て。',
+  chFullHouseName: '大家族の家',
+  chFullHouseBrief: '寝室 3 つ、バスルーム 2 つ、誰も不自由しない 2 階建て。',
+  chDinnerPartyName: 'ディナーパーティー',
+  chDinnerPartyBrief: 'お客様を迎えられるキッチン、ダイニング、リビング。',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `★${p.stars} 以上の${room}を ${p.count} つ`;

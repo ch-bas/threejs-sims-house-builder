@@ -42,6 +42,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: 'Kalan',
   hardBudget: 'Katı bütçe',
   hardBudgetHint: 'Katı bütçe: bütçenin ötesinde alım yapılamaz, “Yık” %80 iade eder',
+  bookedWhileOff: '{amount}, yeniden açıldığında sayılacak',
   gameMode: 'Oyun modu',
   historyAndView: 'Geçmiş ve görünüm seçenekleri',
   undo: 'Geri al',

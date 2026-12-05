@@ -25,6 +25,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Ganti rumah Anda saat ini dengan {incoming}?',
   templateLabel: 'templat {name}',
   sellBackNote: ' Dengan anggaran ketat aktif, perabot dijual kembali seharga {rate}%.',
+  sellBackNoteOff: ' Saat anggaran ketat nonaktif, perabot yang sudah ada sebelum dinonaktifkan tetap dijual kembali seharga {rate}%, dicatat untuk saat diaktifkan lagi.',
   replaceTitleNamed: 'Ganti rumah Anda saat ini dengan “{name}”?',
   replaceTitleNamedFrom: 'Ganti rumah Anda saat ini dengan “{name}” dari {time}?',
   replaceTitleRestorePoint: 'Ganti rumah Anda saat ini dengan titik pemulihan dari {time}?',
@@ -37,6 +38,7 @@ export const notices: Translation<typeof en> = {
   replaceConfirm: 'Ganti',
 
   templateSoldBack: 'Perabot yang diganti dijual kembali seharga {rate}%: {amount} dihapusbukukan.',
+  templateBookedLater: 'Perabot yang diganti dijual kembali seharga {rate}%: {amount} dicatat untuk saat anggaran ketat aktif lagi.',
   challengeFundsNote: ' Tantangan ini membawa dananya sendiri, {funds}, dengan anggaran ketat aktif; dana rumah ini kembali bersamanya.',
 
   sharedHouseName: 'rumah yang dibagikan',

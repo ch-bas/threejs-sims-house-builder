@@ -7,9 +7,12 @@ import type { FurnitureItem, HardBudget, RoomLayout } from './types';
 /*
  * Budget as a game (#463e). The hard budget is opt-in per house: with
  * `layout.budget` absent the budget only advises, as it always has. Once
- * switched on, the field stays: switching off keeps the write-off as
- * `{ writeOff, enabled: false }`, so off-and-on again can't wipe the 20 %
- * lost on sales. A house that never sold anything drops the field again.
+ * switched on, the field stays: switching off keeps it as
+ * `{ writeOff, enabled: false, held }`, so off-and-on again can't wipe the
+ * 20 % lost on sales. `held` is the furniture that stood when it went off
+ * (#609): selling one of those while it is off still books the loss, counted
+ * once it is back on, so off, sell, on is no way round it. What is bought
+ * and sold while it is off is free play and books nothing.
  *
  * Where the money lives: what you have spent is never stored. It is the
  * price of everything standing in the house, plus `budget.writeOff` — what
@@ -29,6 +32,52 @@ export const HARD_BUDGET_SELL_BACK_NOTE = ` With the hard budget on, the furnitu
 /** `HARD_BUDGET_SELL_BACK_NOTE` in the language shown (#1040): what a confirm adds under the hard budget. */
 export function hardBudgetSellBackNote(): string {
   return t('notices.sellBackNote', { rate: Math.round(SELL_BACK_RATE * 100) });
+}
+
+/**
+ * What a confirm that removes `items` adds for `layout` (#609): the
+ * sell-back rate while the hard budget is on; while it is switched off, and
+ * some of `items` stood when it went off (`held`), that their loss is still
+ * booked for when it comes back on; nothing otherwise.
+ */
+export function sellBackNoteFor(layout: Pick<RoomLayout, 'budget'>, items: readonly Pick<FurnitureItem, 'id' | 'price'>[]): string {
+  if (isHardBudgetOn(layout)) return hardBudgetSellBackNote();
+  return heldSaleLoss(layout, items) > 0 ? t('notices.sellBackNoteOff', { rate: Math.round(SELL_BACK_RATE * 100) }) : '';
+}
+
+/** Most item ids `held` keeps: far past any house the editor can hold. */
+export const MAX_HELD_ITEMS = 20_000;
+/** Longest item id `held` keeps. */
+const MAX_HELD_ID_LENGTH = 200;
+
+/** The ids of the furniture standing in `layout` (all storeys, the porch door aside), capped at MAX_HELD_ITEMS. */
+function standingIds(layout: Pick<RoomLayout, 'floors'>): string[] {
+  const ids: string[] = [];
+  for (const floor of layout.floors) {
+    for (const item of floor.items) {
+      if (item.id === ENTRANCE_DOOR_ID || item.id.length > MAX_HELD_ID_LENGTH) continue;
+      ids.push(item.id);
+      if (ids.length >= MAX_HELD_ITEMS) return ids;
+    }
+  }
+  return ids;
+}
+
+/** What selling `items` loses while the hard budget is off: only those it held (#609). */
+function heldSaleLoss(layout: Pick<RoomLayout, 'budget'>, items: readonly Pick<FurnitureItem, 'id' | 'price'>[]): number {
+  const held = layout.budget?.held;
+  if (isHardBudgetOn(layout) || !held || held.length === 0) return 0;
+  const ids = new Set(held);
+  return sellBackLoss(items.filter((item) => ids.has(item.id)));
+}
+
+/**
+ * While the hard budget is off, what is booked for when it comes back on:
+ * the write-off, which counts again then (#609). Null while it is on or
+ * never used.
+ */
+export function bookedWhileOff(layout: Pick<RoomLayout, 'budget'>): number | null {
+  return layout.budget && !isHardBudgetOn(layout) ? layout.budget.writeOff : null;
 }
 
 /** Cap on the stored write-off: far past any house the editor can hold. */
@@ -100,20 +149,32 @@ export function readFunds(text: string): FundsEntry | null {
 
 /**
  * `layout` with its funds set to `amount` (#609), or `layout` itself when
- * nothing changes. The default is never stored, and a budget field left
- * holding nothing (off, no write-off, default funds) is dropped, so a house
- * that sets 25,000 again looks the way it did before.
+ * nothing changes. The default is never stored. A switched-off field keeps
+ * the rest (write-off, `held`): it is what makes off, sell, on cost the loss.
  */
 export function withFunds<T extends Pick<RoomLayout, 'budget'>>(layout: T, amount: number): T {
   const funds = clampFunds(amount);
   if (funds === null || funds === budgetOf(layout)) return layout;
   const { amount: _old, ...base } = layout.budget ?? { writeOff: 0, enabled: false as const };
   const budget: HardBudget = funds === DEFAULT_BUDGET ? base : { ...base, amount: funds };
-  if (budget.amount === undefined && budget.enabled === false && budget.writeOff === 0) {
-    const { budget: _none, ...rest } = layout;
-    return rest as T;
-  }
   return { ...layout, budget };
+}
+
+/**
+ * `layout` with the hard budget switched `on`, or `layout` itself when it
+ * already is (or is off and never used). The write-off and the funds stay
+ * through both switches. Switching off keeps the field (`enabled: false`)
+ * and records in `held` the furniture standing then (#609), whose sale
+ * while off is still booked; switching on drops `held`.
+ */
+export function switchHardBudget<T extends Pick<RoomLayout, 'budget' | 'floors'>>(layout: T, on: boolean): T {
+  if (isHardBudgetOn(layout) === on || (!on && !layout.budget)) return layout;
+  const writeOff = layout.budget?.writeOff ?? 0;
+  const amount = layout.budget?.amount;
+  const funds = amount !== undefined ? { amount } : {};
+  if (on) return { ...layout, budget: { writeOff, ...funds } };
+  const held = standingIds(layout);
+  return { ...layout, budget: { writeOff, enabled: false as const, ...funds, ...(held.length > 0 ? { held } : {}) } };
 }
 
 /** True while the hard budget is switched on. */
@@ -213,15 +274,32 @@ export function hardBudgetLoss(
 
 /**
  * `layout` with the sale of `items` booked to the write-off, or `layout`
- * itself when the hard budget is off or the sale loses nothing.
+ * itself when nothing is booked. While the hard budget is on every sale
+ * books its loss. While it is off (#609) only the furniture it held when it
+ * went off does, counted once it is back on, and leaves `held`; what was
+ * bought and sold while off books nothing.
  */
 export function bookSale<T extends Pick<RoomLayout, 'budget'>>(
   layout: T,
   items: readonly Pick<FurnitureItem, 'id' | 'price'>[]
 ): T {
-  const loss = hardBudgetLoss(layout, items);
-  if (loss === 0 || !layout.budget) return layout;
-  return { ...layout, budget: { ...layout.budget, writeOff: Math.min(MAX_WRITE_OFF, layout.budget.writeOff + loss) } };
+  const budget = layout.budget;
+  if (!budget) return layout;
+  if (isHardBudgetOn(layout)) {
+    const loss = sellBackLoss(items);
+    return loss === 0 ? layout : { ...layout, budget: { ...budget, writeOff: Math.min(MAX_WRITE_OFF, budget.writeOff + loss) } };
+  }
+  const held = budget.held;
+  if (!held || held.length === 0) return layout;
+  const sold = new Set(items.map((item) => item.id));
+  if (!held.some((id) => sold.has(id))) return layout;
+  const loss = heldSaleLoss(layout, items);
+  const { held: _held, ...rest } = budget;
+  const left = held.filter((id) => !sold.has(id));
+  return {
+    ...layout,
+    budget: { ...rest, writeOff: Math.min(MAX_WRITE_OFF, budget.writeOff + loss), ...(left.length > 0 ? { held: left } : {}) },
+  };
 }
 
 /** A template load under the hard budget (#691): the house to apply, or why not. */
@@ -232,9 +310,10 @@ export type TemplateLoad<T> =
 /**
  * `template` as it replaces `current` (#691). The budget is the player's, not
  * the template's: `current.budget` carries over, enabled flag, write-off and funds,
- * and a house that never had one gets none. Under the hard budget a template
- * is a purchase like any other: the outgoing furniture sells back at
- * SELL_BACK_RATE, the same as Clear floor (#534), and a template whose
+ * and a house that never had one gets none. The outgoing furniture sells
+ * back at SELL_BACK_RATE, the same as Clear floor (#534); with the hard
+ * budget switched off, only what it held when it went off is booked (#609).
+ * Under the hard budget a template is a purchase like any other: one whose
  * furniture costs more than is then left is refused. `writtenOff` is what
  * that sale lost.
  */
@@ -242,9 +321,11 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
   const { budget: _theirs, ...rest } = template;
   if (!current.budget) return { layout: rest as T, refusal: null, writtenOff: 0 };
   const sold = bookSale(current, current.floors.flatMap((floor) => floor.items));
-  const budget = sold.budget ?? current.budget;
+  // The outgoing house is gone: nothing of it is held any more (#609).
+  const { held: _held, ...budget } = sold.budget ?? current.budget;
   const layout = { ...rest, budget } as T;
-  if (!isHardBudgetOn(current)) return { layout, refusal: null, writtenOff: 0 };
+  const writtenOff = budget.writeOff - current.budget.writeOff;
+  if (!isHardBudgetOn(current)) return { layout, refusal: null, writtenOff };
   const price = purchasePrice(template.floors.flatMap((floor) => floor.items));
   const left = budgetOf(current) - budget.writeOff;
   if (price > 0 && price > left) {
@@ -258,7 +339,7 @@ export function loadTemplateUnderBudget<T extends RoomLayout>(current: RoomLayou
       writtenOff: 0,
     };
   }
-  return { layout, refusal: null, writtenOff: budget.writeOff - current.budget.writeOff };
+  return { layout, refusal: null, writtenOff };
 }
 
 /**
@@ -290,17 +371,45 @@ function isFunds(value: unknown): value is number {
  */
 export function repairHardBudget(value: unknown): HardBudget | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const { writeOff: raw, enabled, amount } = value as { writeOff?: unknown; enabled?: unknown; amount?: unknown };
+  const { writeOff: raw, enabled, amount, held } = value as { writeOff?: unknown; enabled?: unknown; amount?: unknown; held?: unknown };
   const off = enabled === false;
   const hasAmount = 'amount' in value;
+  const hasHeld = 'held' in value;
   const clean =
-    Object.keys(value).length === 1 + (off ? 1 : 0) + (hasAmount ? 1 : 0) && isWriteOff(raw) && (!hasAmount || isFunds(amount));
+    Object.keys(value).length === 1 + (off ? 1 : 0) + (hasAmount ? 1 : 0) + (hasHeld ? 1 : 0) &&
+    isWriteOff(raw) &&
+    (!hasAmount || isFunds(amount)) &&
+    (!hasHeld || (off && isHeld(held)));
   if (clean) return value as HardBudget;
   const writeOff = typeof raw === 'number' && Number.isFinite(raw) ? Math.min(MAX_WRITE_OFF, Math.max(0, raw)) : 0;
   const funds = typeof amount === 'number' ? clampFunds(amount) : null;
+  // `held` (#609) only means anything while off: kept as unique, sane ids.
+  const ids = off ? repairHeld(held) : [];
   return {
     writeOff,
     ...(off ? { enabled: false as const } : {}),
     ...(funds !== null ? { amount: funds } : {}),
+    ...(ids.length > 0 ? { held: ids } : {}),
   };
+}
+
+function isHeldId(id: unknown): id is string {
+  return typeof id === 'string' && id.length > 0 && id.length <= MAX_HELD_ID_LENGTH;
+}
+
+/** A stored `held` the schema accepts as it is: a non-empty list of unique, sane ids within the cap. */
+function isHeld(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_HELD_ITEMS &&
+    value.every(isHeldId) &&
+    new Set(value).size === value.length
+  );
+}
+
+/** The usable part of a stored `held`: its sane ids, once each, within the cap. */
+function repairHeld(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return Array.from(new Set(value.filter(isHeldId))).slice(0, MAX_HELD_ITEMS);
 }

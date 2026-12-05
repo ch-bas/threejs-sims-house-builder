@@ -44,6 +44,7 @@ export const panelsBEdit = {
   fundsLeftShort: 'Left',
   hardBudget: 'Hard budget',
   hardBudgetHint: "Hard budget: can't buy past the budget, Demolish refunds 80%",
+  bookedWhileOff: '{amount} booked for when it’s back on',
   gameMode: 'Game mode',
   historyAndView: 'History and view options',
   undo: 'Undo',

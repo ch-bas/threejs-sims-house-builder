@@ -178,7 +178,7 @@ export function useImportExport({
         // A file naming its floor-plan image by ref (a stored house's raw
         // download) gets it from this browser's image store, if it is there (#936).
         const next = await resolvePlanImage(await readLayoutFromFile(file));
-        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: shownHouseName(next.name, next.commission) }) }))) return false;
+        if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: shownHouseName(next.name, next.commission, next.challenge) }) }))) return false;
         // The house on screen after the answer, not when it asked.
         snapshotBeforeReplace(layoutStore.getState().layout);
         commitHistoryNow();

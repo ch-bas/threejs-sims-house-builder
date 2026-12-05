@@ -24,6 +24,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: '要用{incoming}替换当前的房屋吗？',
   templateLabel: '“{name}”模板',
   sellBackNote: '开启严格预算时，家具按 {rate}% 卖回。',
+  sellBackNoteOff: '严格预算关闭时，关闭前已有的家具仍按 {rate}% 卖回，损失记下，重新开启后计入。',
   replaceTitleNamed: '要用“{name}”替换当前的房屋吗？',
   replaceTitleNamedFrom: '要用{time} 的“{name}”替换当前的房屋吗？',
   replaceTitleRestorePoint: '要用{time} 的恢复点替换当前的房屋吗？',
@@ -36,6 +37,7 @@ export const notices: Translation<typeof en> = {
   replaceConfirm: '替换',
 
   templateSoldBack: '被替换的家具已按 {rate}% 卖回：损失 {amount}。',
+  templateBookedLater: '被替换的家具已按 {rate}% 卖回：{amount} 已记下，严格预算重新开启后计入。',
   challengeFundsNote: '挑战自带资金 {funds}，并开启严格预算；这栋房屋的资金会随房屋一起恢复。',
 
   sharedHouseName: '分享的房屋',

@@ -46,6 +46,10 @@ export const game: Translation<typeof en> = {
   achKitchenDesc: 'Mengisi sebuah zona sebagai dapur: kulkas, kompor, dan meja dapur atau bak cuci.',
   achFiveStarsName: 'Bintang Lima',
   achFiveStarsDesc: 'Membuat ruangan yang memenuhi setiap syarat: {count} bintang.',
+  achBedroomFiveName: 'Kamar Tidur Bintang Lima',
+  achBedroomFiveDesc: 'Membuat kamar tidur yang memenuhi setiap syarat: {count} bintang.',
+  achChefName: 'Dapur Koki',
+  achChefDesc: 'Membuat dapur yang memenuhi setiap syarat: {count} bintang.',
   achHomeName: 'Rumahku Istanaku',
   achHomeDesc: 'Kamar tidur, dapur, kamar mandi, dan ruang keluarga, masing-masing dengan {stars} bintang atau lebih.',
   achNightOwlName: 'Burung Hantu',
@@ -65,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: 'Rumah yang tetap nyaman setelah gelap.',
   chLivedInName: 'Rumah yang hidup',
   chLivedInBrief: 'Dua lantai tempat tidak ada yang kekurangan, di atas maupun di bawah.',
+  chFullHouseName: 'Rumah penuh',
+  chFullHouseBrief: 'Tiga kamar tidur, dua kamar mandi, dan tidak ada yang kekurangan, di dua lantai.',
+  chDinnerPartyName: 'Pesta makan malam',
+  chDinnerPartyBrief: 'Dapur, ruang makan, dan ruang keluarga yang layak untuk tamu.',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `${p.count === 1 ? `Satu ${room}` : `${p.count} ${room}`} dengan ${p.stars}★ atau lebih`;

@@ -770,9 +770,16 @@ to respect.
   state; `applyLayout` is exempt, so undo and loads restore verbatim. The
   copy, paste and set call sites check `purchaseRefusal` first, so a
   refused buy keeps the selection and explains itself. Switching off keeps
-  a non-zero write-off as `{ writeOff, enabled: false }`, so off-and-on
-  can't wipe the loss; a budget that never sold anything leaves no field,
-  and a house that never used it stays byte-identical.
+  the field as `{ writeOff, enabled: false, held }`, so off-and-on can't
+  wipe the loss (#609). `held` lists the ids of the furniture standing when
+  it went off: selling one of those while off still books its 20 % (and
+  drops it from the list), counted once the budget is back on, so off,
+  sell, on is no way round it. What is bought and sold while off is free
+  play and books nothing; a template loaded while off books only what was
+  held. Switching on drops `held`; `repairHardBudget` keeps it only while
+  off, as unique, sane ids within `MAX_HELD_ITEMS`. While off, a line under
+  the switch says what is booked for when it comes back on. A house that
+  never used the hard budget has no field and stays byte-identical.
 - **Drag fast-path.** While dragging, meshes are moved directly and the
   single state dispatch is deferred to drag end — no per-mousemove scene
   rebuild. Collision feedback stays live via an emissive tint on the dragged

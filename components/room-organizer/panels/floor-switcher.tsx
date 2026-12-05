@@ -9,7 +9,7 @@ import { layoutStore, useActiveFloorIndex, useLayoutActions, useLayoutStore } fr
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { floorCloneRefusal, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
+import { floorCloneRefusal, sellBackNoteFor } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { MAX_FLOORS } from '../lib/constants';
 import { formatMetres } from '../lib/format';
@@ -30,7 +30,6 @@ export function FloorSwitcher(): JSX.Element {
   // Layout slices come from the store via atomic selectors; view/toggle stay on
   // the context (mixed consumption — the incremental migration path).
   const floors = useLayoutStore((s) => s.layout.floors);
-  const hardBudget = useLayoutStore((s) => isHardBudgetOn(s.layout));
   const activeFloorIndex = useActiveFloorIndex();
   const actions = useLayoutActions();
   const view = useViewSettings('showAllFloors', 'view2D');
@@ -282,7 +281,7 @@ export function FloorSwitcher(): JSX.Element {
                   }
                   void askConfirm({
                     title: t('aHeader.removeFloorQuestion', { name: floorLabel(floor), count: floor.items.length }),
-                    body: t('aHeader.undoBringsFloorBack', { note: hardBudget ? hardBudgetSellBackNote() : '' }),
+                    body: t('aHeader.undoBringsFloorBack', { note: sellBackNoteFor(layoutStore.getState().layout, floor.items) }),
                     confirmLabel: t('aHeader.removeFloor'),
                     danger: true,
                   }).then((ok) => {

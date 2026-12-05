@@ -47,6 +47,10 @@ export const game = {
   achKitchenDesc: 'Furnished a zone as a kitchen: a fridge, a stove and a counter or sink.',
   achFiveStarsName: 'Five Stars',
   achFiveStarsDesc: 'Made a room that meets every check: {count} stars.',
+  achBedroomFiveName: 'Five-Star Bedroom',
+  achBedroomFiveDesc: 'Made a bedroom that meets every check: {count} stars.',
+  achChefName: 'Chef’s Kitchen',
+  achChefDesc: 'Made a kitchen that meets every check: {count} stars.',
   achHomeName: 'Home Sweet Home',
   achHomeDesc: 'A bedroom, kitchen, bathroom and living room, each with {stars} stars or more.',
   achNightOwlName: 'Night Owl',
@@ -67,6 +71,10 @@ export const game = {
   chNightShiftBrief: 'A home that works after dark.',
   chLivedInName: 'Lived-in',
   chLivedInBrief: 'Two storeys where nobody goes without, upstairs or down.',
+  chFullHouseName: 'Full house',
+  chFullHouseBrief: 'Three bedrooms, two bathrooms and nobody going without, over two storeys.',
+  chDinnerPartyName: 'Dinner party',
+  chDinnerPartyBrief: 'A kitchen, a dining room and a living room fit for guests.',
   /** room: a RoomType; count; stars. */
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);

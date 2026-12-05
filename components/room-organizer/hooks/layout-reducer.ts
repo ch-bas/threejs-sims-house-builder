@@ -1,4 +1,4 @@
-import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, withFunds } from '../lib/budget';
+import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, switchHardBudget, withFunds } from '../lib/budget';
 import { catalogFields } from '../lib/catalog-variants';
 import {
   DEFAULT_ROOF,
@@ -619,19 +619,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     }
 
     case 'setHardBudget':
-      // Off keeps a write-off, so off-and-on can't wipe sale losses; a
-      // budget that never sold anything leaves no field behind.
-      return withLayout(state, (layout) => {
-        if (isHardBudgetOn(layout) === action.on) return layout;
-        const writeOff = layout.budget?.writeOff ?? 0;
-        // The funds (#609) stay through both switches.
-        const amount = layout.budget?.amount;
-        const funds = amount !== undefined ? { amount } : {};
-        if (action.on) return { ...layout, budget: { writeOff, ...funds } };
-        if (writeOff > 0 || amount !== undefined) return { ...layout, budget: { writeOff, enabled: false, ...funds } };
-        const { budget: _off, ...rest } = layout;
-        return rest;
-      });
+      // Off keeps the field, write-off and funds, so off-and-on can't wipe
+      // sale losses and a sale while off is still booked (#609).
+      return withLayout(state, (layout) => switchHardBudget(layout, action.on));
 
     case 'setFunds':
       // Lowering the funds under what is already spent is allowed, like
