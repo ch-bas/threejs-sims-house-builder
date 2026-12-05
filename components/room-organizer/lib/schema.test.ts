@@ -723,6 +723,7 @@ describe('persisted-field whitelist and bounds (#350)', () => {
       stairsLeadIn: 1,
       sillHeight: 0.9,
       groupId: 'group-1',
+      customShape: 'l-shape',
     };
     const layout = makeLayout({ floors: [makeFloor({ items: [item] })] });
     expect(parseStoredLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);

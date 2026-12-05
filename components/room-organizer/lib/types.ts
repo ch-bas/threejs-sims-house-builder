@@ -291,7 +291,12 @@ export interface FurnitureItem {
    * unchanged for layouts that never used groups.
    */
   groupId?: string;
+  /** A piece of the player's own furniture (#1110, type `custom-box`): its body. See lib/custom-furniture.ts. */
+  customShape?: CustomShape;
 }
+
+/** The bodies a piece of the player's own furniture comes in (#1110). */
+export type CustomShape = 'box' | 'l-shape' | 'cylinder';
 
 export type CameraPreset = 'iso' | 'top' | 'front' | 'corner';
 

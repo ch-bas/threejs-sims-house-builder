@@ -51,6 +51,7 @@ import {
   coverageRings,
   interiorWallDimensions,
   itemWorldCorners,
+  itemWorldOutline,
   layoutWithoutPinnedDimensions,
   doorSwings,
   openingAxes,
@@ -614,9 +615,10 @@ function emitFloor(
       corners.forEach((corner, i) => doc.line('FURNITURE', corner, corners[(i + 1) % corners.length]!, true));
       continue;
     }
+    // The player's own L-shaped or round piece is drawn by its shape (#1110).
     doc.polyline(
       'FURNITURE',
-      itemWorldCorners(item).map((corner) => cad(corner.x, corner.z)),
+      itemWorldOutline(item).map((corner) => cad(corner.x, corner.z)),
       true
     );
     doc.text('LABELS', cad(item.position.x, item.position.z), LABEL_TEXT_HEIGHT, item.name, 'centre');

@@ -13,6 +13,7 @@
  */
 
 import { CURRENCY_SYMBOL } from '../constants';
+import { customOutline, hasCustomOutline } from '../custom-furniture';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
 import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
@@ -740,7 +741,10 @@ function renderFurniture(
   if (isOverheadUnit(item.type)) {
     return `<g transform="${transform}"><rect class="furniture overhead" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="none" stroke="${theme.furnitureStroke}" stroke-width="1" stroke-dasharray="6 4"/></g>`;
   }
-  const rect = `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
+  // The player's own L-shaped or round piece is drawn by its shape (#1110).
+  const rect = hasCustomOutline(item)
+    ? `<polygon class="furniture" points="${customOutline(item).map((point) => `${fmt(point.x * scale)},${fmt(point.z * scale)}`).join(' ')}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`
+    : `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
   // Tiny footprints (cameras, vases) can't carry a legible in-rect label.
   const label =
     Math.min(w, d) >= MIN_LABEL_EDGE_PX
