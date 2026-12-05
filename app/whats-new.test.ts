@@ -132,6 +132,8 @@ describe('translatedWhatsNewFor', () => {
     expect(translatedWhatsNewFor(CHANGELOG, GERMAN, '1.3.1')).toEqual({
       version: '1.3.0',
       items: ['Messen im Grundriss: Punkte rasten an Ecken ein', 'Beim Erkunden schaltet E einen Fernseher ein'],
+      // Its own bullets' hints (#931), so they stay with their lines.
+      hints: [['#921'], []],
     });
   });
 
@@ -192,6 +194,8 @@ describe('bulletHints (#931)', () => {
 
   it('keeps the marker off the card’s line, and lines without hints have no hints field', () => {
     expect(shortLine('Nine languages <!-- show-me: language -->')).toBe('Nine languages');
+    // An unclosed comment never reaches the card.
+    expect(shortLine('Nine languages <!-- show-me: lang')).toBe('Nine languages');
     const log = '## [1.0.0]\n\n### Added\n- Plain\n- Marked <!-- show-me: roof -->\n';
     expect(whatsNewFor(log, '1.0.0')).toEqual({ version: '1.0.0', items: ['Plain', 'Marked'], hints: [[], ['roof']] });
     expect(whatsNewFor('## [1.0.0]\n\n### Added\n- Plain\n', '1.0.0')).toEqual({ version: '1.0.0', items: ['Plain'] });

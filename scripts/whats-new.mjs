@@ -34,7 +34,7 @@ function older(a, b) {
  */
 export function shortLine(bullet) {
   const text = bullet
-    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s*\([^()]*\)/g, '')
     .replace(/[`*_]/g, '')
@@ -134,11 +134,11 @@ function newestAdded(changelog, version) {
 
 /**
  * The card's content from a section's bullets at the picked places; null
- * when nothing is left. With `sources` (the English bullets), each line
- * also gets its "Show me" hints, as `hints` beside `items`, when any has one.
+ * when nothing is left. Each line also gets its own bullet's "Show me"
+ * hints (#931), as `hints` beside `items`, when any line has one.
  */
-function cardLines(version, bullets, indices, sources) {
-  const lines = indices.map((index) => ({ item: shortLine(bullets[index]), hints: sources ? bulletHints(sources[index]) : [] })).filter((line) => line.item !== '');
+function cardLines(version, bullets, indices) {
+  const lines = indices.map((index) => ({ item: shortLine(bullets[index]), hints: bulletHints(bullets[index]) })).filter((line) => line.item !== '');
   if (lines.length === 0) return null;
   const card = { version, items: lines.map((line) => line.item) };
   return lines.some((line) => line.hints.length > 0) ? { ...card, hints: lines.map((line) => line.hints) } : card;
@@ -153,7 +153,7 @@ function cardLines(version, bullets, indices, sources) {
  */
 export function whatsNewFor(changelog, version) {
   const found = newestAdded(changelog, version);
-  return found ? cardLines(found.version, found.bullets, pickIndices(found.bullets), found.bullets) : null;
+  return found ? cardLines(found.version, found.bullets, pickIndices(found.bullets)) : null;
 }
 
 /**
@@ -162,7 +162,8 @@ export function whatsNewFor(changelog, version) {
  * their `### Added` bullets, one per English bullet in the same order. The
  * picks are the English ones, so every language shows the same lines. Null
  * when that version isn't translated, or not bullet for bullet: the card
- * then shows English.
+ * then shows English. Each line's "Show me" hints (#931) come from the
+ * language's own bullet, so they stay with their line.
  */
 export function translatedWhatsNewFor(changelog, translated, version) {
   const found = newestAdded(changelog, version);
