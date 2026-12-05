@@ -403,6 +403,7 @@ components/
     │   ├── use-shortcut-handlers.ts     What each editor key does; Escape steps back one thing at a time (held wall, draft, wall tool, picked pin, distance tool, garden surface, zones, selection)
     │   ├── use-keyboard-placement.ts    Enter-on-tile placement session, tile click → ghost pick-up, roving tile focus
     │   ├── use-placement-ghost.ts       The ghost in hand: follows the pointer in 3D and 2D, click/tap places (#463 d), a drag lays a run (#915)
+    │   ├── use-placement-flow.ts        Catalogue placement as the editor runs it: snapping with the wall buzz, drags dropped in EXPLORE, one cue and undo step per add or run, the keyboard session, a soft-budget yes landing late (#649)
     │   ├── use-dialog-focus.ts          Overlay focus: move in, trap (with companions), Escape, restore
     │   ├── use-back-dismiss.ts          Android back closes the top surface (Escape dialogs, then drawer, then item sheet) via one CloseWatcher, in Escape order (#926)
     │   ├── use-shift-held.ts            Whether Shift is down, for tools that read it between pointer events (#723)

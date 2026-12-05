@@ -8,7 +8,7 @@ import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room
 import { SelectionProvider } from './contexts/selection-context';
 import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { catalogHighlightKey, createEditorViewStore, highlightIdsFromKey, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
-import { setGroundDrawKind, useGroundDrawKind } from './hooks/ground-draw';
+import { useGroundDrawKind } from './hooks/ground-draw';
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
 import { useAnnouncedKeys } from './hooks/use-announced-keys';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
@@ -27,13 +27,12 @@ import { useHouseLoading } from './hooks/use-house-loading';
 import { useImportExport } from './hooks/use-import-export';
 import { useItemCommands } from './hooks/use-item-commands';
 import { useItemDrag } from './hooks/use-item-drag';
-import { useItemPlacement } from './hooks/use-item-placement';
-import { useKeyboardPlacement } from './hooks/use-keyboard-placement';
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts';
 import { useSaveStatus, type SaveStatus, type SaveStatusStore } from './hooks/use-layout-persistence';
 import { useLayoutState } from './hooks/use-layout-state';
 import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
+import { usePlacementFlow } from './hooks/use-placement-flow';
 import { usePlacementGhost } from './hooks/use-placement-ghost';
 import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
@@ -53,7 +52,6 @@ import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
 import { offerWhatsNew, useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
 import { announce, describeHistoryStep } from './lib/announce';
 import { APP_VERSION, offersWhatsNew, settleSeenVersion, versionSeenBefore } from './lib/app-version';
-import { budgetOf, furnitureSpend } from './lib/budget';
 import { catalogItemFromDrag } from './lib/catalog-variants';
 import { collisionMessage } from './lib/collision-reason';
 import { FURNITURE_CATALOG } from './lib/constants';
@@ -61,7 +59,7 @@ import { swingClearanceNote } from './lib/door-clearance';
 import { notifyRefused } from './lib/editor-notices';
 import { storeyIsTraced } from './lib/floor-plan-fit';
 import { hasCollisions } from './lib/geometry';
-import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
+import { cueHaptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { t } from './lib/i18n';
@@ -112,7 +110,7 @@ import { revealSetbacks } from './three/reveals';
 import { classifyOpeningOwners } from './three/wall-openings';
 import type { HoverInfo } from './hooks/use-three-scene';
 import type { DetectedRoom } from './lib/room-detect';
-import type { CatalogItem, FurnitureItem, RoomLayout, ViewSettings } from './lib/types';
+import type { FurnitureItem, RoomLayout, ViewSettings } from './lib/types';
 
 // G4 album (#912): the shutter and its album load as photo mode opens.
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
@@ -447,138 +445,47 @@ export function RoomOrganizer(): JSX.Element {
     [activeFloor.items]
   );
 
-  // What the header counts: the porch door is free (#600). The soft-budget
-  // confirm reads it, so the hard budget's write-off doesn't matter here.
-  const buildingCost = useMemo(() => furnitureSpend({ floors: layout.floors }), [layout.floors]);
-
-  // Set once the keyboard placement and the ghost exist, below.
-  const placedAfterConfirmRef = useRef<(id: string, catalogItem: CatalogItem) => void>(() => {});
-  const runPlacedAfterConfirmRef = useRef<(ids: string[]) => void>(() => {});
-
-  const { snapPosition: snapPlacement, lastSnapWall, getDragPlaneY, snapCatalogPlacement, placeCatalogItem, placeRun } = useItemPlacement({
-    activeFloor,
-    activeFloorY,
-    roomWidth: layout.width,
-    roomDepth: layout.height,
-    buildingCost,
-    budget: budgetOf(layout),
-    actions,
-    view,
-    allSelectedIds,
-    frontGap,
-    cutout: layout.cutout,
-    refusePurchase: refuseOverBudget,
-    refuseOpening: refuseOpeningPlace,
-    // A soft-budget buy agreed to in the in-app question lands after the
-    // place call returned '' (#649).
-    onPlacedAfterConfirm: (id: string, catalogItem: CatalogItem) => placedAfterConfirmRef.current(id, catalogItem),
-    onRunPlacedAfterConfirm: (ids: string[]) => runPlacedAfterConfirmRef.current(ids),
-  });
-
-  // A drag, in either view, buzzes once as the item snaps onto a wall (#687):
-  // every move's snap goes through here, and every drag starts through
-  // startItemDrag, which forgets the last drag's wall.
-  const [snapTicker] = useState(createSnapTicker);
   // The walker card (#906): a tap on a walker opens it, the walkers fill it in.
   const [walkerCards] = useState(createWalkerCards);
   const walkerCardOpen = useSyncExternalStore(walkerCards.subscribe, () => walkerCards.selected() !== null, () => false);
-  const snapPosition = useCallback(
-    (id: string, x: number, z: number) => {
-      const snapped = snapPlacement(id, x, z);
-      if (snapTicker.next(lastSnapWall()) && view.hapticsEnabled) haptic('snap');
-      return snapped;
-    },
-    [snapPlacement, lastSnapWall, snapTicker, view.hapticsEnabled]
-  );
-  // A drag that slipped past the views' own gates still edits nothing in
-  // EXPLORE (#722): no session opens, and without one a move would dispatch
-  // directly, so moves are dropped too.
-  const exploringRef = useRef(exploring);
-  exploringRef.current = exploring;
-  const startItemDrag = useCallback(
-    (id: string) => {
-      if (exploringRef.current) return;
-      snapTicker.reset();
-      handleDragStart(id);
-    },
-    [snapTicker, handleDragStart]
-  );
-  const guardedDrag = useCallback(
-    (id: string, x: number, z: number) => {
-      if (exploringRef.current) return;
-      handleDrag(id, x, z);
-    },
-    [handleDrag]
-  );
 
-  // Every catalog add (tile click, keyboard, drag-drop) comes through here,
-  // so each chimes once (#460). '' = declined or refused: nothing was added.
-  const placeDiscrete = useCallback(
-    (catalogItem: CatalogItem, position?: { x: number; z: number }, rotation?: number): string => {
-      commitHistoryNow();
-      return chimePlacement(placeCatalogItem(catalogItem, position, rotation));
-    },
-    [commitHistoryNow, placeCatalogItem, chimePlacement]
-  );
-  // A run of fence, hedge or stones (#915): one undo step, one cue.
-  const placeRunDiscrete = useCallback(
-    (items: FurnitureItem[]): string => {
-      commitHistoryNow();
-      return chimePlacement(placeRun(items));
-    },
-    [commitHistoryNow, placeRun, chimePlacement]
-  );
-  // A laid run is selected whole, so Demolish takes it back in one go.
-  const selectRun = useCallback(
-    (ids: readonly string[]) => {
-      setSelectedItemId(ids[0] ?? null);
-      setExtraSelectedIds(new Set(ids.slice(1)));
-    },
-    [setSelectedItemId, setExtraSelectedIds]
-  );
-
-  // Keyboard placement (#168): Enter on a catalog tile places through the
-  // wrapped `placeCatalogItem` and keeps the item unlocked until Enter/Escape.
   const {
+    snapPosition,
+    getDragPlaneY,
+    snapCatalogPlacement,
+    startItemDrag,
+    guardedDrag,
+    placeDiscrete,
+    placeRunDiscrete,
+    selectRun,
     placingId,
-    placeCatalogItem: placeFromCatalog,
+    placeFromCatalog,
     confirmPlacement,
     cancelPlacement,
     ghost,
     endGhost,
-    adoptDeferredPlacement,
-  } = useKeyboardPlacement({
+  } = usePlacementFlow({
     layout,
-    selectedItemId,
+    activeFloor,
+    activeFloorY,
     actions,
+    view,
+    allSelectedIds,
+    frontGap,
     history,
+    commitHistoryNow,
+    chimePlacement,
+    refuseOverBudget,
+    refuseOpening: refuseOpeningPlace,
+    exploring,
+    selectedItemId,
     selectOnly,
-    placeCatalogItem: placeDiscrete,
-    // The drawer's backdrop would take the click meant to place it.
-    // Picking an item up ends the garden-surface tool (#924), as starting the
-    // tool puts the ghost down.
-    onGhostPickUp: useCallback(() => {
-      setGroundDrawKind(null);
-      setSidebarCollapsed(true);
-    }, []),
+    setSelectedItemId,
+    setExtraSelectedIds,
+    setSidebarCollapsed,
+    handleDragStart,
+    handleDrag,
   });
-
-  // The soft-budget yes, placed after the place call returned: the same
-  // chime and selection as placeDiscrete, the keyboard session if a tile's
-  // Enter asked, and no selection while a Shift-held ghost stays in hand.
-  placedAfterConfirmRef.current = (id, catalogItem) => {
-    const placed = chimePlacement(id);
-    if (!placed) return;
-    if (ghost) return;
-    selectOnly(placed);
-    adoptDeferredPlacement(placed, catalogItem);
-  };
-  // The same for a run (#915): chimed once, the whole run selected.
-  runPlacedAfterConfirmRef.current = (ids) => {
-    const placed = chimePlacement(ids[0] ?? '');
-    if (!placed || ghost) return;
-    selectRun(ids);
-  };
 
   // EXPLORE edits nothing, so it shows no handles either.
   const planZoneId = exploring ? null : selectedZoneId;
