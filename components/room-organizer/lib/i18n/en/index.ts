@@ -34,6 +34,7 @@ import { refusals } from './refusals';
 import { settings } from './settings';
 import { storage } from './storage';
 import { tail } from './tail';
+import { takeoff } from './takeoff';
 import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
@@ -71,6 +72,7 @@ export const EN = {
   settings,
   storage,
   tail,
+  takeoff,
   wallPaint,
   whatsNew,
   wiring,

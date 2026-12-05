@@ -15,6 +15,7 @@ import { NEIGHBOUR_FLAGS, isStreetSeed, isTerrainY } from './site';
 import { isStairsLeadIn, isStairsShape } from './stairs';
 import { isStoreyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceProblem, entranceWithinStorey, isEntranceSpec, isSillHeight } from './street';
+import { repairTakeoffRates } from './takeoff';
 import { MAX_ZONES, isRoomZone, plainZone, zoneShapeFits } from './zones';
 import type {
   DormerOpening,
@@ -413,6 +414,7 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   challenge: true,
   commission: true,
   grounds: true,
+  takeoff: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
   id: true,
@@ -925,6 +927,16 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.grounds = grounds;
+    }
+  }
+  // The take-off's rates (#1105) are repaired field by field; nothing usable drops the key.
+  if (layout.takeoff !== undefined) {
+    const takeoff = repairTakeoffRates(layout.takeoff);
+    if (takeoff === undefined) {
+      const { takeoff: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.takeoff = takeoff;
     }
   }
   return rebuild(source, LAYOUT_KEYS, patch);

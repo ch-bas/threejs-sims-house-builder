@@ -1,5 +1,6 @@
 import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
+import type { TakeoffRates } from './takeoff';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
 
@@ -622,6 +623,8 @@ export interface RoomLayout {
   commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
+  /** The materials take-off's rates (#1105); see lib/takeoff.ts. Absent: the defaults. */
+  takeoff?: TakeoffRates;
 }
 
 /** Default floor-to-floor height of a storey in metres; see `FloorLayout.height`. */

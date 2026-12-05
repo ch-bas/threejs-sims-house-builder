@@ -141,6 +141,8 @@ components/
     │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
+    │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, openings off), skirting, outside walls; the house's rates (`RoomLayout.takeoff`, repaired on load) and priced lines with a total
+    │   ├── takeoff-sheet.ts             The estimate as people read it: line labels, quantities in the shown unit, the CSV (metric) and the printed sheet (#1105)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
     │   ├── item-run.ts                  Fence, hedge and stepping-stone runs: sections along a line, end snap, corner insets, round the lot (#915)
     │   ├── sounds.ts                    Web-Audio synth for UI cues (place, remove, rotate, success, refused); owns the page's one AudioContext
@@ -255,6 +257,7 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── takeoff.ts               The materials estimate (#1105; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -275,6 +278,7 @@ components/
     │       ├── download.ts              Blob download + the one filename rule, exportFileName (DOM)
     │       ├── print-scale.ts           Print-to-scale maths the options panel and the plan fit read: paper, scale pick, items a sheet keeps (#435)
     │       ├── print-popup.ts           The print popup: opened inside the click, filled by code loaded after it (#589); prints once loaded (#445)
+    │       ├── sheet-html.ts            The plain printable page the estimate prints on (#1105)
     │       └── print.ts                 Print-to-scale document: paper, orientation, scale, outdoor and all-floors options (#435, #405); popup → Save-as-PDF
     ├── three/                           Three.js builders, no React
     │   ├── furniture-builders.ts        Registry + factory: furniture type → mesh builder
@@ -499,6 +503,8 @@ components/
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
         ├── statistics-panel.tsx
+        ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
+        ├── takeoff-lazy.tsx             Loads the estimate as its own chunk, under Statistics
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx

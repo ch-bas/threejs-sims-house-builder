@@ -206,6 +206,8 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     },
     updateGround: (id, patch) => dispatch({ type: 'updateGround', id, patch }),
     removeGround: (id) => dispatch({ type: 'removeGround', id }),
+    // Take-off rates (#1105).
+    setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
   };
 
   return {

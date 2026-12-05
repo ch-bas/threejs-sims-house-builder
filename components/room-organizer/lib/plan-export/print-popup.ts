@@ -8,25 +8,53 @@
 import { notify } from '../editor-notices';
 import { t } from '../i18n';
 
-/** Which sheet a print popup is for: each has its own whole-sentence messages (#1040, #1047). */
-export type PrintSheetKind = 'plan' | 'blueprint';
+/**
+ * Which sheet a print popup is for: each has its own whole-sentence messages
+ * (#1040, #1047). The estimate: #1105.
+ */
+export type PrintSheetKind = 'plan' | 'blueprint' | 'estimate';
 
 /** The sheet's name in console messages, which stay English. */
-const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = { plan: 'the plan', blueprint: 'the blueprint' };
+const CONSOLE_NAME: Readonly<Record<PrintSheetKind, string>> = {
+  plan: 'the plan',
+  blueprint: 'the blueprint',
+  estimate: 'the estimate',
+};
 
 /** Pop-ups are blocked: the notice for `kind`, in the current language. */
 function blockedMessage(kind: PrintSheetKind): string {
-  return kind === 'plan' ? t('plan.popupBlockedPlan') : t('plan.popupBlockedBlueprint');
+  switch (kind) {
+    case 'plan':
+      return t('plan.popupBlockedPlan');
+    case 'blueprint':
+      return t('plan.popupBlockedBlueprint');
+    case 'estimate':
+      return t('takeoff.popupBlockedEstimate');
+  }
 }
 
 /** The fill threw. */
 function printFailedMessage(kind: PrintSheetKind): string {
-  return kind === 'plan' ? t('plan.printFailedPlan') : t('plan.printFailedBlueprint');
+  switch (kind) {
+    case 'plan':
+      return t('plan.printFailedPlan');
+    case 'blueprint':
+      return t('plan.printFailedBlueprint');
+    case 'estimate':
+      return t('takeoff.printFailedEstimate');
+  }
 }
 
 /** The code that fills it didn't load. */
 function loadFailedMessage(kind: PrintSheetKind): string {
-  return kind === 'plan' ? t('plan.printLoadFailedPlan') : t('plan.printLoadFailedBlueprint');
+  switch (kind) {
+    case 'plan':
+      return t('plan.printLoadFailedPlan');
+    case 'blueprint':
+      return t('plan.printLoadFailedBlueprint');
+    case 'estimate':
+      return t('takeoff.loadFailedEstimate');
+  }
 }
 
 /**

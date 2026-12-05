@@ -52,6 +52,7 @@ import { DRAWER_FULL_SCREEN_QUERY, SIDE_PANELS_ID, SIDE_TABPANEL_ID, SidebarTabs
 import { SitePanel } from './site-panel';
 import { StatisticsPanel } from './statistics-panel';
 import { StoragePanel } from './storage-panel';
+import { PlanAndBuyPanels } from './takeoff-lazy';
 import { TemplatesPanel } from './templates-panel';
 import { ThemesPanel } from './themes-panel';
 import { TimeOfDayPanel } from './time-of-day-panel';
@@ -533,6 +534,7 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.statistics">
             <StatisticsPanel />
           </ShowMeSection>
+          <PlanAndBuyPanels />
           <ShowMeSection name="drawer.achievements">
             <AchievementsPanel unlocked={unlockedAchievements} />
           </ShowMeSection>

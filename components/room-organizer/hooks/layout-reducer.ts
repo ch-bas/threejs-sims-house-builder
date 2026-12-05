@@ -52,6 +52,7 @@ import {
   entranceWithinStorey,
   sameEntrance,
 } from '../lib/street';
+import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff';
 import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
@@ -183,7 +184,9 @@ export type LayoutAction =
   // garden surfaces (#924) — on the building, not a floor
   | { type: 'addGround'; ground: GroundPatch }
   | { type: 'updateGround'; id: string; patch: GroundPatchEdit }
-  | { type: 'removeGround'; id: string };
+  | { type: 'removeGround'; id: string }
+  // materials take-off rates (#1105) — on the building
+  | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1265,6 +1268,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => withGroundUpdated(layout, action.id, action.patch));
     case 'removeGround':
       return withLayout(state, (layout) => withGroundRemoved(layout, action.id));
+
+    // -- take-off rates (#1105): clamped, defaults stored as nothing ----------
+    case 'setTakeoffRates':
+      return withLayout(state, (layout) => withTakeoffRates(layout, action.rates));
 
     case 'removeZone':
       return withActiveFloor(state, (floor) => {

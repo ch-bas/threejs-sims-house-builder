@@ -1,0 +1,52 @@
+/** The materials estimate (#1105). */
+export const takeoff = {
+  // panels/takeoff-panel.tsx, lib/takeoff-sheet.ts
+  title: 'Materials estimate',
+  estimateNote: 'An estimate from the plan, not a quote. Check sizes and prices before you buy.',
+  wholeFloor: 'Whole floor',
+  roomNumber: 'Room {number}',
+  outsideWalls: 'Outside walls',
+  surfaceFloor: 'Floor',
+  surfaceWalls: 'Walls',
+  surfaceSkirting: 'Skirting',
+  materialPaint: 'Paint',
+  materialWallTiles: 'Wall tiles',
+  materialWallpaper: 'Wallpaper',
+  materialFloorTiles: 'Floor tiles',
+  materialWoodFloor: 'Wood flooring',
+  materialCarpet: 'Carpet',
+  materialConcrete: 'Concrete',
+  materialPlainFloor: 'Plain flooring',
+  materialSkirting: 'Skirting board',
+  /** amount: a decimal number of litres. */
+  litres: '{amount} L',
+  rates: 'Rates',
+  /** unit: the area unit, "m²" or "sq ft". */
+  coverage: 'One litre of paint covers ({unit})',
+  coats: 'Coats of paint',
+  waste: 'Cutting allowance on tiles and coverings (%)',
+  /** material: a material name; unit: "L", "m²", "sq ft", "m" or "ft". */
+  priceLabel: '{material}: price per {unit}',
+  resetRates: 'Back to the default rates',
+  total: 'Total (estimate)',
+  csvHint: 'Download the estimate as a spreadsheet, in metres.',
+  print: 'Print',
+  printEstimateHint: 'Print the estimate as a sheet to take to the shop.',
+  nothingToMeasure: 'Nothing to measure yet.',
+  colFloor: 'Floor',
+  colRoom: 'Room',
+  colMaterial: 'Material',
+  colMeasured: 'Measured',
+  colToBuy: 'To buy',
+  colUnitPrice: 'Unit price',
+  colCost: 'Cost',
+  sheetTitle: 'Materials estimate: {house}',
+  /** coverage: an area such as "10 m²"; coats: a whole number; waste: a percentage number. */
+  ratesSummary: 'One litre of paint covers {coverage}, {coats} coats. Tiles and coverings include a {waste}% cutting allowance.',
+  printedOn: 'Printed {date}',
+  stepRates: 'change the estimate rates',
+  // lib/plan-export/print-popup.ts: the three new sheets
+  popupBlockedEstimate: 'Pop-ups are blocked — allow pop-ups for this site to print the estimate.',
+  printFailedEstimate: 'Couldn’t print the estimate. Close some tabs and try again.',
+  loadFailedEstimate: 'Couldn’t load what printing the estimate needs. Check your connection and try again.',
+} as const;

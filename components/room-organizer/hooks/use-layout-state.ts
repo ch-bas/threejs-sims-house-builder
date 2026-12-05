@@ -15,6 +15,7 @@ import {
 import type { DormerInput, DormerPatch } from '../lib/dormers';
 import type { GroundPatchEdit } from '../lib/grounds';
 import type { RoomTransfer } from '../lib/room-transfer';
+import type { TakeoffRatesEdit } from '../lib/takeoff';
 import type {
   CatalogItem,
   EntranceSpec,
@@ -166,6 +167,8 @@ export interface LayoutActions {
   addGround(ground: Omit<GroundPatch, 'id'>): string;
   updateGround(id: string, patch: GroundPatchEdit): void;
   removeGround(id: string): void;
+  /** The materials take-off's rates (#1105); null hands every rate back to its default. */
+  setTakeoffRates(rates: TakeoffRatesEdit | null): void;
 }
 
 export interface UseLayoutStateResult {
