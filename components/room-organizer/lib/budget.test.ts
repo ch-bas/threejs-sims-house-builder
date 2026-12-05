@@ -15,6 +15,8 @@ import {
   purchaseRefusal,
   repairHardBudget,
   sellBackLoss,
+  bookedWhileOff,
+  MAX_HELD_ITEMS,
   sellBackNoteFor,
   sellBackRefund,
   switchHardBudget,
@@ -95,25 +97,27 @@ describe('budget arithmetic (#463e)', () => {
 });
 
 describe('reducer: hard budget and sell-back (#463e)', () => {
-  it('setHardBudget switches on with nothing written off, and off keeps the field switched off (#609)', () => {
+  it('setHardBudget switches on with nothing written off; off keeps the field and holds what stands (#609)', () => {
     const off = stateWith([sofa]);
     const on = layoutReducer(off, { type: 'setHardBudget', on: true });
     expect(on.layout.budget).toEqual({ writeOff: 0 });
     expect(layoutReducer(on, { type: 'setHardBudget', on: true })).toBe(on);
     const again = layoutReducer(on, { type: 'setHardBudget', on: false });
-    expect(again.layout.budget).toEqual({ writeOff: 0, enabled: false });
+    expect(again.layout.budget).toEqual({ writeOff: 0, enabled: false, held: ['sofa'] });
     expect(layoutReducer(off, { type: 'setHardBudget', on: false })).toBe(off);
+    // On again: nothing held any more.
+    expect(layoutReducer(again, { type: 'setHardBudget', on: true }).layout.budget).toEqual({ writeOff: 0 });
   });
 
   it('off after a sale keeps the write-off disabled; on again brings it back, so the loss is not free to dodge', () => {
     let state = stateWith([sofa, lamp], { writeOff: 0 });
     state = layoutReducer(state, { type: 'sellItems', ids: ['sofa'] });
     state = layoutReducer(state, { type: 'setHardBudget', on: false });
-    expect(state.layout.budget).toEqual({ writeOff: 130, enabled: false });
+    expect(state.layout.budget).toEqual({ writeOff: 130, enabled: false, held: ['lamp'] });
     expect(budgetRemaining(state.layout)).toBeNull();
     expect(budgetSpent(state.layout)).toBe(45);
     expect(layoutReducer(state, { type: 'setHardBudget', on: false })).toBe(state);
-    // Disabled: nothing refused, and a sale is still booked (#609), not counted until it is back on.
+    // Disabled: nothing refused; the held lamp's sale is booked (#609), not counted until it is back on.
     const sold = layoutReducer(state, { type: 'sellItems', ids: ['lamp'] });
     expect(sold.layout.budget).toEqual({ writeOff: 139, enabled: false });
     expect(budgetSpent(sold.layout)).toBe(0);
@@ -124,37 +128,87 @@ describe('reducer: hard budget and sell-back (#463e)', () => {
     expect(budgetRemaining(state.layout)).toBe(DEFAULT_BUDGET - 45 - 130);
   });
 
-  it('off, sell at full price, on again: the sale is booked, so the switch is no way round the loss (#609)', () => {
+  it('off, sell a held item, on again: its 20 % is booked, so the switch is no way round the loss (#609)', () => {
     let state = stateWith([sofa, lamp], { writeOff: 0 });
     state = layoutReducer(state, { type: 'setHardBudget', on: false });
-    expect(state.layout.budget).toEqual({ writeOff: 0, enabled: false });
+    expect(state.layout.budget).toEqual({ writeOff: 0, enabled: false, held: ['sofa', 'lamp'] });
     state = layoutReducer(state, { type: 'sellItems', ids: ['sofa'] });
+    expect(state.layout.budget).toEqual({ writeOff: 130, enabled: false, held: ['lamp'] });
     expect(budgetRemaining(state.layout)).toBeNull();
     state = layoutReducer(state, { type: 'setHardBudget', on: true });
     expect(state.layout.budget).toEqual({ writeOff: 130 });
     expect(budgetRemaining(state.layout)).toBe(DEFAULT_BUDGET - 45 - 130);
-    // Selling it on: the same loss.
+    // Selling it with the budget on: the same loss.
     const onAll = layoutReducer(stateWith([sofa, lamp], { writeOff: 0 }), { type: 'sellItems', ids: ['sofa'] });
     expect(budgetRemaining(onAll.layout)).toBe(budgetRemaining(state.layout));
   });
 
+  it('off, buy, sell, on: free play books nothing (#609)', () => {
+    let state = stateWith([lamp], { writeOff: 0 });
+    state = layoutReducer(state, { type: 'setHardBudget', on: false });
+    const bought = layoutReducer(state, { type: 'addItems', items: [makeItem({ id: 'new-sofa', price: 900 })] });
+    const sold = layoutReducer(bought, { type: 'sellItems', ids: ['new-sofa'] });
+    expect(sold.layout.budget).toBe(state.layout.budget);
+    expect(sold.layout.budget).toEqual({ writeOff: 0, enabled: false, held: ['lamp'] });
+    const on = layoutReducer(sold, { type: 'setHardBudget', on: true });
+    expect(on.layout.budget).toEqual({ writeOff: 0 });
+    expect(budgetRemaining(on.layout)).toBe(DEFAULT_BUDGET - 45);
+  });
+
+  it('undo and redo restore the held list with the house (#609)', () => {
+    const start = stateWith([sofa, lamp], { writeOff: 0 });
+    const off = layoutReducer(start, { type: 'setHardBudget', on: false });
+    const sold = layoutReducer(off, { type: 'sellItems', ids: ['sofa'] });
+    const undone = layoutReducer(sold, { type: 'applyLayout', layout: off.layout });
+    expect(undone.layout.budget).toEqual({ writeOff: 0, enabled: false, held: ['sofa', 'lamp'] });
+    const redone = layoutReducer(undone, { type: 'applyLayout', layout: sold.layout });
+    expect(redone.layout.budget).toEqual({ writeOff: 130, enabled: false, held: ['lamp'] });
+    // Selling it again after undo books it once, not twice.
+    expect(layoutReducer(undone, { type: 'sellItems', ids: ['sofa'] }).layout.budget).toEqual(sold.layout.budget);
+  });
+
   it('switchHardBudget keeps the funds and write-off through both switches and is a no-op when already set', () => {
-    const house = makeLayout({ budget: { writeOff: 12, amount: 8000 } });
+    const house = makeLayout({ floors: [makeFloor({ items: [sofa] })], budget: { writeOff: 12, amount: 8000 } });
     expect(switchHardBudget(house, true)).toBe(house);
     const off = switchHardBudget(house, false);
-    expect(off.budget).toEqual({ writeOff: 12, enabled: false, amount: 8000 });
+    expect(off.budget).toEqual({ writeOff: 12, enabled: false, amount: 8000, held: ['sofa'] });
     expect(switchHardBudget(off, false)).toBe(off);
     expect(switchHardBudget(off, true).budget).toEqual({ writeOff: 12, amount: 8000 });
     const never = makeLayout({});
     expect(switchHardBudget(never, false)).toBe(never);
+    // An empty house holds nothing: no empty list stored.
+    expect(switchHardBudget(makeLayout({ floors: [makeFloor({ items: [] })], budget: { writeOff: 0 } }), false).budget).toEqual({ writeOff: 0, enabled: false });
   });
 
-  it('sellBackNoteFor: the rate while on, the booked loss while off, nothing for a house that never used it', () => {
-    expect(sellBackNoteFor(makeLayout({ budget: { writeOff: 0 } }))).toBe(' With the hard budget on, the furniture sells back at 80%.');
-    expect(sellBackNoteFor(makeLayout({ budget: { writeOff: 0, enabled: false } }))).toBe(
-      ' With the hard budget off, the 20% lost selling back is still booked for when it comes back on.'
+  it('sellBackNoteFor: the rate while on, the booked loss for held furniture while off, nothing otherwise', () => {
+    expect(sellBackNoteFor(makeLayout({ budget: { writeOff: 0 } }), [sofa])).toBe(' With the hard budget on, the furniture sells back at 80%.');
+    const off = makeLayout({ budget: { writeOff: 0, enabled: false, held: ['sofa'] } });
+    expect(sellBackNoteFor(off, [sofa, lamp])).toBe(
+      ' With the hard budget off, furniture that stood when it went off still sells back at 80%, booked for when it comes back on.'
     );
-    expect(sellBackNoteFor(makeLayout({}))).toBe('');
+    // Nothing held among them: free play, no note.
+    expect(sellBackNoteFor(off, [lamp])).toBe('');
+    expect(sellBackNoteFor(makeLayout({}), [sofa])).toBe('');
+  });
+
+  it('bookedWhileOff: the write-off waiting while off, null while on or never used', () => {
+    expect(bookedWhileOff(makeLayout({ budget: { writeOff: 130, enabled: false } }))).toBe(130);
+    expect(bookedWhileOff(makeLayout({ budget: { writeOff: 130 } }))).toBeNull();
+    expect(bookedWhileOff(makeLayout({}))).toBeNull();
+  });
+
+  it('repairs a bad held list, and drops it while on (#609)', () => {
+    const clean = { writeOff: 0, enabled: false, held: ['a', 'b'] };
+    expect(repairHardBudget(clean)).toBe(clean);
+    expect(repairHardBudget({ writeOff: 0, enabled: false, held: ['a', 7, '', 'a', 'x'.repeat(500), 'b'] })).toEqual({ writeOff: 0, enabled: false, held: ['a', 'b'] });
+    expect(repairHardBudget({ writeOff: 0, enabled: false, held: 'a' })).toEqual({ writeOff: 0, enabled: false });
+    expect(repairHardBudget({ writeOff: 0, enabled: false, held: [] })).toEqual({ writeOff: 0, enabled: false });
+    expect(repairHardBudget({ writeOff: 5, held: ['a'] })).toEqual({ writeOff: 5 });
+    const many = Array.from({ length: MAX_HELD_ITEMS + 10 }, (_, i) => `i${i}`);
+    expect(repairHardBudget({ writeOff: 0, enabled: false, held: many })?.held).toHaveLength(MAX_HELD_ITEMS);
+    // Through the schema: a house loads with its held list repaired.
+    const house = parseStoredLayout({ ...makeLayout({ floors: [makeFloor({ items: [sofa] })] }), budget: { writeOff: 0, enabled: false, held: ['sofa', 3] } });
+    expect(house?.budget).toEqual({ writeOff: 0, enabled: false, held: ['sofa'] });
   });
 
   it('with the budget off, sellItems is plain removal and leaves no field behind', () => {
@@ -325,14 +379,16 @@ describe('every removal route sells back under the hard budget (#534)', () => {
     expect('budget' in layoutReducer(state, { type: 'removeFloor', index: 1 }).layout).toBe(false);
     const items = surpriseFloorItems(state.layout, 0, DEFAULT_BUDGET, 3);
     expect('budget' in layoutReducer(state, { type: 'replaceItems', items }).layout).toBe(false);
-    // Switched off after use: still booked, counted once it is back on (#609).
-    const off: LayoutState = { ...state, layout: { ...state.layout, budget: { writeOff: 50, enabled: false } } };
+    // Switched off after use: what it held is still booked, counted once it is back on (#609).
+    const off: LayoutState = { ...state, layout: { ...state.layout, budget: { writeOff: 50, enabled: false, held: ['sofa', 'bed'] } } };
     const cleared = layoutReducer(off, { type: 'clearItems' }).layout;
-    const lost = sellBackLoss(off.layout.floors[off.activeFloorIndex]!.items);
-    expect(cleared.budget).toEqual({ writeOff: 50 + lost, enabled: false });
+    expect(cleared.budget).toEqual({ writeOff: 50 + sellBackLoss([sofa]), enabled: false, held: ['bed'] });
     expect(budgetRemaining(cleared)).toBeNull();
     const removed = layoutReducer(off, { type: 'removeFloor', index: 1 }).layout;
-    expect(removed.budget).toEqual({ writeOff: 50 + sellBackLoss(off.layout.floors[1]!.items), enabled: false });
+    expect(removed.budget).toEqual({ writeOff: 50 + sellBackLoss([upstairsBed]), enabled: false, held: ['sofa'] });
+    // Nothing held: plain removal, the field as it was.
+    const free: LayoutState = { ...state, layout: { ...state.layout, budget: { writeOff: 50, enabled: false } } };
+    expect(layoutReducer(free, { type: 'clearItems' }).layout.budget).toBe(free.layout.budget);
   });
 
   it('a no-op clear keeps state identity and books nothing', () => {
@@ -393,12 +449,17 @@ describe('loadTemplateUnderBudget (#691)', () => {
     expect(load.writtenOff).toBe(200);
   });
 
-  it('keeps a switched-off budget off, and books the outgoing sale for when it is back on (#609)', () => {
+  it('keeps a switched-off budget off, and books only what it held for when it is back on (#609)', () => {
     const sofa1000 = makeItem({ id: 'sofa', price: 1000 });
-    const load = loadTemplateUnderBudget(houseWith([sofa1000], { writeOff: 50, enabled: false }), studio, 'Studio template');
+    const newer = makeItem({ id: 'newer', price: 500 });
+    const load = loadTemplateUnderBudget(houseWith([sofa1000, newer], { writeOff: 50, enabled: false, held: ['sofa'] }), studio, 'Studio template');
+    // The outgoing house is gone: nothing held after the load.
     expect(load.layout!.budget).toEqual({ writeOff: 250, enabled: false });
     expect(load.writtenOff).toBe(200);
     expect(load.refusal).toBeNull();
+    const free = loadTemplateUnderBudget(houseWith([newer], { writeOff: 50, enabled: false }), studio, 'Studio template');
+    expect(free.layout!.budget).toEqual({ writeOff: 50, enabled: false });
+    expect(free.writtenOff).toBe(0);
   });
 
   it('gives a house that never used the hard budget none, whatever the template carries', () => {

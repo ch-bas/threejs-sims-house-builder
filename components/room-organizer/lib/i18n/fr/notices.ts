@@ -28,7 +28,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Remplacer votre maison actuelle par {incoming} ?',
   templateLabel: 'le modèle « {name} »',
   sellBackNote: ' Avec le budget strict activé, les meubles sont revendus à {rate} %.',
-  sellBackNoteOff: ' Avec le budget strict désactivé, les {loss} % perdus à la revente restent comptés pour sa réactivation.',
+  sellBackNoteOff: ' Avec le budget strict désactivé, les meubles déjà là lors de sa désactivation sont toujours revendus à {rate} %, comptés pour sa réactivation.',
   replaceTitleNamed: 'Remplacer votre maison actuelle par « {name} » ?',
   replaceTitleNamedFrom: 'Remplacer votre maison actuelle par « {name} » de {time} ?',
   replaceTitleRestorePoint: 'Remplacer votre maison actuelle par le point de restauration de {time} ?',
@@ -42,6 +42,7 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Les meubles remplacés ont été revendus à {rate} % : {amount} passés en perte.',
+  templateBookedLater: 'Les meubles remplacés ont été revendus à {rate} % : {amount} comptés pour la réactivation du budget strict.',
   challengeFundsNote:
     ' Le défi apporte son propre budget, {funds}, avec le budget strict activé ; le budget de cette maison revient avec lui.',
 

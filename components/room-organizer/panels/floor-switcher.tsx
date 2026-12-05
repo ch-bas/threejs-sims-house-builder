@@ -30,8 +30,6 @@ export function FloorSwitcher(): JSX.Element {
   // Layout slices come from the store via atomic selectors; view/toggle stay on
   // the context (mixed consumption — the incremental migration path).
   const floors = useLayoutStore((s) => s.layout.floors);
-  // The note a removal confirm adds (#609): on, off-but-booked, or none.
-  const sellBackNote = useLayoutStore((s) => sellBackNoteFor(s.layout));
   const activeFloorIndex = useActiveFloorIndex();
   const actions = useLayoutActions();
   const view = useViewSettings('showAllFloors', 'view2D');
@@ -283,7 +281,7 @@ export function FloorSwitcher(): JSX.Element {
                   }
                   void askConfirm({
                     title: t('aHeader.removeFloorQuestion', { name: floorLabel(floor), count: floor.items.length }),
-                    body: t('aHeader.undoBringsFloorBack', { note: sellBackNote }),
+                    body: t('aHeader.undoBringsFloorBack', { note: sellBackNoteFor(layoutStore.getState().layout, floor.items) }),
                     confirmLabel: t('aHeader.removeFloor'),
                     danger: true,
                   }).then((ok) => {

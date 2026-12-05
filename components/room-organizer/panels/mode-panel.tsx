@@ -4,11 +4,11 @@ import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, use
 import { useEditorView, useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
 import { useEdgeVar } from '../hooks/use-edge-var';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
-import { useBudgetRemaining, useFunds, useLayoutActions } from '../hooks/use-layout-store';
+import { useBudgetRemaining, useFunds, useLayoutActions, useLayoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { MAX_FUNDS, MIN_FUNDS, readFunds } from '../lib/budget';
+import { bookedWhileOff, MAX_FUNDS, MIN_FUNDS, readFunds } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { formatAmount, formatMoney } from '../lib/format';
 import { canVibrate, saveHapticsChoice } from '../lib/haptics';
@@ -155,7 +155,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
           </span>
           {t('panelsBEdit.hardBudget')}
         </button>
-        {remaining !== null && <FundsField disabled={exploring} />}
+        {remaining !== null ? <FundsField disabled={exploring} /> : <BookedWhileOff />}
       </div>
 
       <div
@@ -341,6 +341,22 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
       {viewMenuOpen && (
         <ViewOptionsMenu id={viewMenuId} anchorRef={viewButtonRef} onClose={closeViewMenu} onShowCard={showCard} />
       )}
+    </div>
+  );
+}
+
+/**
+ * Under the switch while the hard budget is off (#609): what is booked for
+ * when it comes back on, when anything is. Nothing for a house that never
+ * used it, or one that has lost nothing.
+ */
+function BookedWhileOff(): JSX.Element | null {
+  const t = useT();
+  const booked = useLayoutStore((s) => bookedWhileOff(s.layout));
+  if (booked === null || booked <= 0) return null;
+  return (
+    <div className="pc-hud-header" data-booked-off="" style={{ fontSize: 9, opacity: 0.8, marginTop: 4 }}>
+      {t('panelsBEdit.bookedWhileOff', { amount: formatMoney(booked) })}
     </div>
   );
 }

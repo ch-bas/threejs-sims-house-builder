@@ -42,6 +42,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: 'übrig',
   hardBudget: 'Festes Budget',
   hardBudgetHint: 'Festes Budget: Du kannst nicht über das Budget hinaus kaufen, Abreißen erstattet 80 %',
+  bookedWhileOff: '{amount} verbucht, sobald es wieder an ist',
   gameMode: 'Spielmodus',
   historyAndView: 'Verlauf und Ansichtsoptionen',
   undo: 'Rückgängig',

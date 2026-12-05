@@ -526,6 +526,12 @@ export interface HardBudget {
   enabled?: false;
   /** The house's funds (#609); absent means DEFAULT_BUDGET. Kept while the hard budget is off. */
   amount?: number;
+  /**
+   * Only while switched off (#609): ids of the furniture standing when it
+   * went off. Selling one of those still books the loss; what was bought and
+   * sold while off doesn't. Absent: nothing held.
+   */
+  held?: string[];
 }
 
 /** A house's challenge brief (#909): which one (`CHALLENGES` id) and when it started (ms since the epoch). */

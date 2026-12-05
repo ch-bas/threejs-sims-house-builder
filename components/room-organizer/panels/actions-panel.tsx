@@ -194,7 +194,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 // asking (#105, #223).
                 void askConfirm({
                   title: t('aTools.clearFloorQuestion'),
-                  body: t('aTools.undoBringsThemBack', { note: sellBackNoteFor(layout) }),
+                  body: t('aTools.undoBringsThemBack', { note: sellBackNoteFor(layoutStore.getState().layout, activeFloor.items) }),
                   confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {

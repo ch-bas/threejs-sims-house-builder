@@ -41,6 +41,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: '残高',
   hardBudget: '予算制限',
   hardBudgetHint: '予算制限：予算を超えて購入できず、解体すると 80% が返金されます',
+  bookedWhileOff: '{amount} はオンに戻すと計上',
   gameMode: 'ゲームモード',
   historyAndView: '履歴と表示オプション',
   undo: '元に戻す',

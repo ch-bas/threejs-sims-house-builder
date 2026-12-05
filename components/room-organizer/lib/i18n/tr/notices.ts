@@ -26,7 +26,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Mevcut evinizi {incoming} ile değiştirmek istiyor musunuz?',
   templateLabel: '“{name}” şablonu',
   sellBackNote: ' Katı bütçe açıkken mobilyalar %{rate} değerle geri satılır.',
-  sellBackNoteOff: ' Katı bütçe kapalıyken de geri satıştaki %{loss} kayıp, yeniden açıldığında sayılmak üzere kaydedilir.',
+  sellBackNoteOff: ' Katı bütçe kapalıyken, kapatıldığında evde olan mobilyalar yine %{rate} değerle geri satılır; fark, yeniden açıldığında sayılmak üzere kaydedilir.',
   replaceTitleNamed: 'Mevcut evinizi “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleNamedFrom: 'Mevcut evinizi {time} tarihli “{name}” ile değiştirmek istiyor musunuz?',
   replaceTitleRestorePoint: 'Mevcut evinizi {time} tarihli geri yükleme noktasıyla değiştirmek istiyor musunuz?',
@@ -40,6 +40,7 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Yerine geçtiği mobilyalar %{rate} değerle geri satıldı: {amount} zarar yazıldı.',
+  templateBookedLater: 'Yerine geçtiği mobilyalar %{rate} değerle geri satıldı: {amount}, katı bütçe yeniden açıldığında sayılmak üzere kaydedildi.',
   challengeFundsNote: ' Görev, katı bütçe açık olarak kendi bütçesini ({funds}) getirir; bu evin bütçesi de evle birlikte geri gelir.',
 
   // hooks/use-house-loading.ts

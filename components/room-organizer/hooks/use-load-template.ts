@@ -1,5 +1,5 @@
 import { useRoomEditor, useSelection } from '../contexts';
-import { loadTemplateUnderBudget, SELL_BACK_RATE, sellBackNoteFor } from '../lib/budget';
+import { isHardBudgetOn, loadTemplateUnderBudget, SELL_BACK_RATE, sellBackNoteFor } from '../lib/budget';
 import { CURRENCY_SYMBOL } from '../lib/constants';
 import { notify, notifyRefused } from '../lib/editor-notices';
 import { formatNumber } from '../lib/format';
@@ -32,7 +32,7 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
       notifyRefused(asked.refusal, playCue);
       return false;
     }
-    const note = sellBackNoteFor(house);
+    const note = sellBackNoteFor(house, house.floors.flatMap((floor) => floor.items));
     if (!(await confirmReplace(house, { title: t('notices.replaceTitleTemplate', { template: template.name }) }, { note }))) return false;
     // Read again after the answer: another tab's version may have
     // been adopted while it asked, and its budget is what counts.
@@ -51,7 +51,9 @@ export function useLoadTemplate(): (template: RoomTemplate) => Promise<boolean> 
     markLayoutLoaded();
     countEvent('template');
     if (load.writtenOff > 0) {
-      notify(t('notices.templateSoldBack', { rate: Math.round(SELL_BACK_RATE * 100), amount: `${CURRENCY_SYMBOL}${formatNumber(load.writtenOff)}` }), 'info');
+      // Off (#609): what it held is booked for when the hard budget is back on.
+      const key = isHardBudgetOn(current) ? 'notices.templateSoldBack' : 'notices.templateBookedLater';
+      notify(t(key, { rate: Math.round(SELL_BACK_RATE * 100), amount: `${CURRENCY_SYMBOL}${formatNumber(load.writtenOff)}` }), 'info');
     }
     selectOnly(null);
     return true;

@@ -43,6 +43,7 @@ export const panelsBEdit: Translation<typeof en> = {
   fundsLeftShort: 'Restante',
   hardBudget: 'Orçamento rígido',
   hardBudgetHint: 'Orçamento rígido: não é possível comprar além do orçamento, Demolir reembolsa 80%',
+  bookedWhileOff: '{amount} registrados para quando for reativado',
   gameMode: 'Modo de jogo',
   historyAndView: 'Histórico e opções de visualização',
   undo: 'Desfazer',

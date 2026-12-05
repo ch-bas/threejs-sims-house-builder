@@ -199,3 +199,16 @@ describe('mode names with break points (#1044)', () => {
     expect(design.textContent).toContain('CONCE­VOIR');
   });
 });
+
+describe('what is booked while the hard budget is off (#609)', () => {
+  it('says what counts again once it is back on, only while off and only when there is any', () => {
+    setup('build', { writeOff: 130, enabled: false });
+    expect(screen.getByText('$130 booked for when it’s back on')).toBeTruthy();
+    cleanup();
+    setup('build', { writeOff: 0, enabled: false });
+    expect(screen.queryByText(/booked for when/)).toBeNull();
+    cleanup();
+    setup('build', { writeOff: 130 });
+    expect(screen.queryByText(/booked for when/)).toBeNull();
+  });
+});
