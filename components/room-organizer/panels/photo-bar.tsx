@@ -7,6 +7,7 @@ import { t as translate } from '../lib/i18n';
 import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
 import { SHOT_PRESETS, presetConditions, sceneLabel, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
+import { CaptureTools } from './capture-tools';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { FileOutcome } from '../lib/share-delivery';
 import type { CameraPreset } from '../lib/types';
@@ -302,6 +303,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             </button>
           </>
         )}
+        <CaptureTools houseName={houseName} walking={walking} />
         <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={onDone}>
           {t('panelsBView.done')}
         </button>

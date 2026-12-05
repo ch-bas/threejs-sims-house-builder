@@ -7,6 +7,7 @@ import { aGame } from './a-game';
 import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
+import { capture } from './capture';
 import { careerClients } from './career-clients';
 import { careerDaily } from './career-daily';
 import { careerMode } from './career-mode';
@@ -44,6 +45,7 @@ export const EN = {
   aHeader,
   aItem,
   aTools,
+  capture,
   careerClients,
   careerDaily,
   careerMode,
