@@ -12,9 +12,10 @@ import { getGroundDrawKind, setGroundDrawKind, useGroundDrawKind } from './hooks
 import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
-import { useCameraPad, useCameraPresets, useCameraTargetOnStorey } from './hooks/use-camera-presets';
+import { useCameraPad, useCameraTargetOnStorey } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useEdgeVar } from './hooks/use-edge-var';
+import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEvent } from './hooks/use-event';
 import { notWhileExploring } from './hooks/use-exploring';
 import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
@@ -67,7 +68,6 @@ import { FURNITURE_CATALOG } from './lib/constants';
 import { swingClearanceNote } from './lib/door-clearance';
 import { notifyRefused } from './lib/editor-notices';
 import { storeyIsTraced } from './lib/floor-plan-fit';
-import { isInsideBuilding } from './lib/footprint';
 import { hasCollisions } from './lib/geometry';
 import { createSnapTicker, cueHaptic, haptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
@@ -79,17 +79,14 @@ import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSid
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
-import { ROOF_EAVE_OVERHANG, roofAsBuilt, roofPeakHeight } from './lib/roof-shape';
 import { activeStoreyRoomScores } from './lib/room-score';
-import { focusCoverFor } from './lib/scene-insets';
 import { toggleShortcutsOverlay } from './lib/shortcut-overlay';
 import { gardenGroundY, groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
-import { buildingHeight, floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
+import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
 import { entrancePlanOutline } from './lib/street';
 import { isTourSession } from './lib/tour-session';
 import { createWalkerCards } from './lib/walker-card';
-import { sceneWallDisplay } from './lib/walkthrough-view';
 import { wallSideAt } from './lib/wall-sides';
 import { roomsToName } from './lib/zones';
 import { AchievementToast } from './panels/achievement-toast';
@@ -893,35 +890,20 @@ export function RoomOrganizer(): JSX.Element {
     walkLampStorey: walk.lampStorey,
   };
 
-  // The roof as camera framing sees it: on screen only with the walls up,
-  // on the top storey or with every storey shown (as the roof effect shows it;
-  // the walkthrough shows every storey, #446).
-  const roofStyle = layout.roof?.style ?? 'none';
-  const roofShows =
-    roofStyle !== 'none' &&
-    sceneWallDisplay(view.wallDisplay, walkthroughActive) === 'up' &&
-    (view.showAllFloors || walkthroughActive || activeFloorIndex === layout.floors.length - 1);
-  // Open to the sky, walls fully up can still hide a focused item (#783).
-  const sceneWalls = sceneWallDisplay(view.wallDisplay, walkthroughActive);
-  // A traced storey builds no shell walls; an underlay keeps them (#920, per storey #936).
-  const tracedGround = storeyIsTraced(layout, activeFloorIndex);
-  const roofPeak = roofShows && layout.roof ? roofPeakHeight(roofAsBuilt(layout.roof, layout), layout.width, layout.height, layout.cutout) : 0;
-  const framedRoof = useMemo(
-    () => (roofShows ? { peak: roofPeak, overhang: ROOF_EAVE_OVERHANG } : null),
-    [roofShows, roofPeak]
-  );
-  const { applyPreset, focusOn, fitToRoom } = useCameraPresets({
+  const { applyPreset, fitToRoom, focusOnItem } = useEditorCamera({
+    layout,
+    activeFloor,
+    activeFloorIndex,
+    activeFloorY,
+    activeStoreyHeight,
+    view,
+    walkthroughActive,
+    isReady,
+    invalidate,
+    groundAt: orbitGroundAt,
     cameraRef,
     controlsRef,
-    invalidate,
-    roomSize: Math.max(layout.width, layout.height),
-    roomWidth: layout.width,
-    roomDepth: layout.height,
-    buildingHeight: buildingHeight(layout.floors),
-    roof: framedRoof,
     canvasRef,
-    active: isReady && !view.view2D,
-    walkthroughActive,
     addFrameJob,
   });
 
@@ -1118,26 +1100,7 @@ export function RoomOrganizer(): JSX.Element {
         clearItemSelection();
         setSelectedWall(null);
       },
-      focusOnSelection: () => {
-        if (!selectedItem?.position) return;
-        const { x, z } = selectedItem.position;
-        const building = { width: layout.width, height: layout.height, cutout: layout.cutout };
-        // A flat roof counts: only 'none' leaves the storey open to the sky.
-        const covered = roofShows || (view.showAllFloors && activeFloorIndex < layout.floors.length - 1);
-        focusOn(selectedItem.position, {
-          floorY: isInsideBuilding(building, x, z) || activeFloorIndex > 0 ? activeFloorY : orbitGroundAt(z),
-          size: Math.max(selectedItem.width, selectedItem.depth, selectedItem.height),
-          cover: focusCoverFor({
-            covered,
-            wallDisplay: sceneWalls,
-            storeyHeight: activeStoreyHeight,
-            building,
-            walls: activeFloor.interiorWalls ?? [],
-            hiddenSides: activeFloor.hiddenWalls ?? [],
-            noShell: tracedGround,
-          }),
-        });
-      },
+      focusOnSelection: () => focusOnItem(selectedItem),
       advanceTime,
       changeFloor,
       toggleSidebar: () => setSidebarCollapsed((c) => !c),
@@ -1166,25 +1129,11 @@ export function RoomOrganizer(): JSX.Element {
       refuseLockedItem,
       removeInteriorWall,
       toggleExteriorWall,
-      activeFloor.interiorWalls,
-      activeFloor.hiddenWalls,
-      activeFloorIndex,
-      activeFloorY,
-      layout.floors.length,
-      layout.width,
-      layout.height,
-      layout.cutout,
       toggle,
       history.undo,
       history.redo,
       selectedItem,
-      focusOn,
-      roofShows,
-      sceneWalls,
-      tracedGround,
-      view.showAllFloors,
-      activeStoreyHeight,
-      orbitGroundAt,
+      focusOnItem,
       advanceTime,
       changeFloor,
       escapeDraft,
