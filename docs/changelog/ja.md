@@ -2,6 +2,18 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- 上げ下げ窓、引き違い窓、ランニングマシン、エアロバイク、ホットタブ、車を追加。複数の色があるものもあります ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- ウッドデッキは芝生より一段高く、または家に接して床と同じ高さに置けます。上には庭のアイテムを置けます ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- 縮尺を調整した間取り図で外側の角を 2 つ指定すると、家がその大きさになります ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- フォトアルバムで各家の最初と最新の写真を並べて表示。「ストレージとバックアップ」にアルバムのサイズが出ます ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- 住人は見るテレビを自分でつけます。住人のカードから、全員の気分を頭の上に表示できます ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- 新しいチャレンジ「大家族の家」「ディナーパーティー」と、新しい実績「五つ星の寝室」「シェフのキッチン」 ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- 「新機能」に「場所を見る」リンクが付き、各機能のあるパネルを開きます ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- 壁の足元にやわらかな陰影。外のドアには上枠の飾りとパネル付きの扉が付きます ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -11,7 +23,7 @@ CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「�
 - 引き渡した家ごとに報酬と評判を得ます。レベルが上がると敷地、アイテム、階、手ごわい依頼主が開きます ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - デイリー依頼：毎日、全員に同じ依頼主。連続記録と共有できる結果つきです ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - 「管理」の建築家キャリア画面に、収入、レベル、完成した家が表示されます ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- インドネシア語、スペイン語、ブラジル・ポルトガル語に対応し、全 9 言語になりました
+- インドネシア語、スペイン語、ブラジル・ポルトガル語に対応し、全 9 言語になりました <!-- show-me: language -->
 - バックアップから「置き換える」と、保存した家と設定がバックアップと同じになります。「置き換えを取り消す」で元に戻せます ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - L 字形の家にも切妻屋根と寄棟屋根。画面にもすべての書き出しにも反映されます ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - 各階をそれぞれの間取り図の画像からトレースできます ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))

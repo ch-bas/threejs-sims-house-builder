@@ -2,6 +2,18 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- Hubfenster, Schiebefenster, Laufband, Heimtrainer, Whirlpool und Auto, einige davon in mehreren Farben ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- Holzterrassen liegen eine Stufe über dem Rasen oder am Haus auf Bodenhöhe, und Gartenstücke stehen darauf ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- Markiere zwei Außenecken auf einem kalibrierten Grundrissbild, und das Haus nimmt diese Größe an ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- Das Fotoalbum zeigt erstes und letztes Foto jedes Hauses nebeneinander; Speicher & Sicherung zeigt die Größe ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- Bewohner schalten den Fernseher ein, den sie schauen; ihre Karte zeigt die Laune aller über ihren Köpfen ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- Neu: Herausforderungen „Volles Haus“ und „Dinnerparty“, Erfolge „Fünf-Sterne-Schlafzimmer“ und „Profiküche“ ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- „Was ist neu“ hat einen Link „Zeig es mir“, der das Panel öffnet, in dem die Neuerung zu finden ist ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- Weicher Schatten am Fuß der Wände und Außentüren mit Sturzleiste und Kassettenflügeln ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -11,7 +23,7 @@ Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte 
 - Übergebene Häuser bringen Honorar und Ansehen; Stufen öffnen Grundstücke, Objekte, Etagen, schwierigere Kunden ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - Ein Tagesauftrag: jeden Tag derselbe Kunde für alle, mit Serie und einem Ergebnis zum Teilen ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - Die Architekten-Karriere unter Verwalten zeigt Einnahmen, Stufe und fertige Häuser ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- Die App auf Indonesisch, Spanisch und brasilianischem Portugiesisch: insgesamt neun Sprachen
+- Die App auf Indonesisch, Spanisch und brasilianischem Portugiesisch: insgesamt neun Sprachen <!-- show-me: language -->
 - Eine Sicherung gleicht mit „Ersetzen“ alles Gespeicherte an; „Ersetzen rückgängig“ holt das Vorige zurück ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - Sattel- und Walmdächer auf L-förmigen Häusern, im Bild und in jedem Export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - Jede Etage lässt sich nach ihrem eigenen Grundrissbild nachzeichnen ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))

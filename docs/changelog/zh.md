@@ -2,6 +2,18 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- 上下推拉窗、左右推拉窗、跑步机、健身单车、户外按摩池和汽车，其中几件有多种颜色 ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- 木平台可比草坪高一级台阶，或贴着房子与地板齐平，花园物品可以放在上面 ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- 在已校准的平面图上标出两个外角，房子就会变成那个尺寸 ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- 相册把每栋房子的第一张和最新一张照片并排显示；“存储与备份”显示相册的大小 ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- 住户会打开自己要看的电视；在住户卡片上可以看到每位住户头顶上的心情 ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- 两个新挑战“满堂”和“晚宴”，以及两个新成就：“五星卧室”和“大厨厨房” ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- “新功能”里有“带我看看”链接，可打开每项新功能所在的面板 ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- 墙脚有柔和的阴影，室外门有门头线条和带镶板的门扇 ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -11,7 +23,7 @@ CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新�
 - 每交付一栋房子都能获得酬金和声望；等级提升会解锁地块、物品、楼层和要求更高的客户 ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - 每日委托：每天所有人面对同一位客户，有连续天数和可分享的结果 ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - “管理”中的建筑师职业界面显示收入、等级和已完成的房子 ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- 应用新增印度尼西亚语、西班牙语和巴西葡萄牙语：共九种语言
+- 应用新增印度尼西亚语、西班牙语和巴西葡萄牙语：共九种语言 <!-- show-me: language -->
 - 从备份“替换”，让此浏览器保存的房子和设置与备份一致；“撤销替换”可恢复原样 ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - L 形房屋也可用双坡屋顶和四坡屋顶，屏幕上和所有导出中都一样 ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - 每个楼层都可以按自己的平面图图片描摹 ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
