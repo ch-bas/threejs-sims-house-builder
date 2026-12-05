@@ -15,6 +15,7 @@ import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
 import { useCameraPad, useCameraTargetOnStorey } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
+import { useDeviceViewChoices } from './hooks/use-device-view-choices';
 import { useEdgeVar } from './hooks/use-edge-var';
 import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEditorGhost } from './hooks/use-editor-ghost';
@@ -34,6 +35,7 @@ import { useLayoutState } from './hooks/use-layout-state';
 import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementFlow } from './hooks/use-placement-flow';
+import { usePlanZones } from './hooks/use-plan-zones';
 import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
 import { useSceneClock } from './hooks/use-scene-clock';
@@ -43,6 +45,7 @@ import { useSelectionActions } from './hooks/use-selection-actions';
 import { useServiceWorker } from './hooks/use-service-worker';
 import { useShortcutHandlers } from './hooks/use-shortcut-handlers';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
+import { useStoreyCollisions } from './hooks/use-storey-collisions';
 import { useLanguage } from './hooks/use-t';
 import { useThreeScene } from './hooks/use-three-scene';
 import { useTourSession } from './hooks/use-tour-session';
@@ -57,15 +60,12 @@ import { collisionMessage } from './lib/collision-reason';
 import { FURNITURE_CATALOG } from './lib/constants';
 import { swingClearanceNote } from './lib/door-clearance';
 import { notifyRefused } from './lib/editor-notices';
-import { hasCollisions } from './lib/geometry';
-import { cueHaptic, loadHapticsChoice } from './lib/haptics';
+import { cueHaptic } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { runsRoundLot } from './lib/item-run';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
-import { loadQualityChoice } from './lib/render-quality';
-import { activeStoreyRoomScores } from './lib/room-score';
 import { groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
 import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
@@ -73,7 +73,6 @@ import { entrancePlanOutline } from './lib/street';
 import { isTourSession } from './lib/tour-session';
 import { createWalkerCards } from './lib/walker-card';
 import { wallSideAt } from './lib/wall-sides';
-import { roomsToName } from './lib/zones';
 import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
@@ -103,16 +102,12 @@ import { WhatsNewCard } from './panels/whats-new-card';
 import { ZoneNameChip } from './panels/zone-name-chip';
 import { clearWallGhosts, renderWallGhosts } from './three/interior-walls';
 import type { HoverInfo } from './hooks/use-three-scene';
-import type { DetectedRoom } from './lib/room-detect';
 import type { RoomLayout, ViewSettings } from './lib/types';
 
 // G4 album (#912): the shutter and its album load as photo mode opens.
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
 // #906: loaded on the first tap on a walker.
 const WalkerCard = lazy(() => import('./panels/walker-card').then((module) => ({ default: module.WalkerCard })));
-
-/** A stable "none" for the plan's memoised rooms to name. */
-const NO_ROOMS: readonly DetectedRoom[] = [];
 
 const INITIAL_VIEW_SETTINGS: ViewSettings = {
   view2D: false,
@@ -241,17 +236,7 @@ export function RoomOrganizer(): JSX.Element {
   });
 
   const keepOut = useFloorKeepOut(layout, activeFloorIndex);
-  const collidingIds = useMemo(() => {
-    const matches = new Set<string>();
-    for (const item of activeFloor.items) {
-      if (hasCollisions(item, activeFloor.items, layout.width, layout.height, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight })) {
-        matches.add(item.id);
-      }
-    }
-    return matches;
-  }, [activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, layout.width, layout.height, keepOut]);
-  // The room goals score the active storey with these collisions (#903).
-  const knownCollisions = useMemo(() => ({ floorIndex: activeFloorIndex, ids: collidingIds }), [activeFloorIndex, collidingIds]);
+  const { collidingIds, knownCollisions } = useStoreyCollisions(layout, activeFloor, activeFloorIndex, activeStoreyHeight, keepOut);
   const {
     unlocked: unlockedAchievements,
     pending: pendingAchievements,
@@ -285,19 +270,18 @@ export function RoomOrganizer(): JSX.Element {
     [view.measurementMode, handleWallClick, placeFloorPoint]
   );
 
-  // A quality picked on this device (#760). In an effect: the prerender has no storage.
-  useEffect(() => {
-    const renderQuality = loadQualityChoice();
-    if (renderQuality !== 'auto') setView((v) => ({ ...v, renderQuality }));
-    // The haptics switch, likewise per device (#687).
-    if (!loadHapticsChoice()) setView((v) => ({ ...v, hapticsEnabled: false }));
-  }, [setView]);
+  // The render quality (#760) and the haptics switch (#687), per device.
+  useDeviceViewChoices(setView);
 
-  // The zone with handles on the plan (#628). The handles are zone mode's.
-  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!view.drawZoneMode) setSelectedZoneId(null);
-  }, [view.drawZoneMode]);
+  // The zone picked on the plan (#628), the rooms to name (#719) and their scores (#905).
+  const { setSelectedZoneId, planZoneId, planRoomsToName, planRoomScores } = usePlanZones({
+    layout,
+    activeFloorIndex,
+    drawZoneMode: view.drawZoneMode,
+    view2D: view.view2D,
+    exploring,
+    collidingIds,
+  });
 
   // A whole-layout replacement (import, share/local hydration, adopting
   // another tab's save) invalidates every piece of transient selection state,
@@ -459,21 +443,6 @@ export function RoomOrganizer(): JSX.Element {
     handleDragStart,
     handleDrag,
   });
-
-  // EXPLORE edits nothing, so it shows no handles either.
-  const planZoneId = exploring ? null : selectedZoneId;
-  // The rooms the zone tool offers to name (#719); none outside it.
-  const planRoomsToName = useMemo(
-    () => (view.drawZoneMode && !exploring ? roomsToName(layout, activeFloorIndex) : NO_ROOMS),
-    [view.drawZoneMode, exploring, layout, activeFloorIndex]
-  );
-
-  // The active storey's room types and stars, written on the plan under each
-  // zone's name (#905). Only while the plan shows; the collisions are the editor's.
-  const planRoomScores = useMemo(
-    () => (view.view2D ? activeStoreyRoomScores(layout, { floorIndex: activeFloorIndex, ids: collidingIds }) : undefined),
-    [view.view2D, layout, activeFloorIndex, collidingIds]
-  );
 
   // Moving a selected wall, in both views (#718). The 3D ghosts are wired below,
   // once the scene exists.
