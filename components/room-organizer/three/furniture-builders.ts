@@ -14,7 +14,9 @@ import {
   buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
   buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
 } from './builders/builders-decor-ii';
-import { buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera } from './builders/builders-electronics';
+import {
+  buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera, buildTreadmill, buildExerciseBike,
+} from './builders/builders-electronics';
 import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
@@ -30,7 +32,7 @@ import {
 import { buildLamp, buildPendantLight, buildLamppost, buildCeilingFan } from './builders/builders-lighting';
 import {
   buildFence, buildPool, buildBbq, buildMailbox, buildBirdbath,
-  buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond,
+  buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond, buildHotTub, buildCar,
 } from './builders/builders-outdoor';
 import { buildPerson, buildPet } from './builders/builders-people';
 import {
@@ -196,6 +198,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'wood-stove': buildWoodStove,
   column: buildColumn,
   'room-divider': buildRoomDivider,
+  // #621
+  treadmill: buildTreadmill,
+  'exercise-bike': buildExerciseBike,
+  'hot-tub': buildHotTub,
+  car: buildCar,
 };
 
 /**

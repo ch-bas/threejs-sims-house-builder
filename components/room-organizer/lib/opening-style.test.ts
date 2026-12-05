@@ -60,6 +60,8 @@ describe('opening styles (#922)', () => {
       // Catalogue II (#1034)
       'French Doors', 'Glazed Door', 'Barn Door', 'Pocket Door', 'Bi-fold Door', 'Garage Door', 'Front Door with Side Lights',
       'Round Window', 'Casement Window', 'Arched Window', 'High Strip Window', 'Shuttered Window',
+      // #621
+      'Sash Window', 'Sliding Window',
     ]);
     for (const entry of styled) expect(openingStyleFits(entry.type, (entry as { openingStyle?: unknown }).openingStyle)).toBe(true);
   });

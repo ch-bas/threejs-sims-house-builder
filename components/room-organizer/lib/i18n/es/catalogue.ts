@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Ventana en arco',
   'window:strip': 'Ventana corrida alta',
   'window:shuttered': 'Ventana con contraventanas',
+  'window:sash': 'Ventana de guillotina',
+  'window:slider': 'Ventana corredera',
   'fireplace': 'Chimenea',
   'wood-stove': 'Estufa de leña',
   'column': 'Columna',
   'room-divider': 'Biombo separador',
+  // #621
+  'treadmill': 'Cinta de correr',
+  'exercise-bike': 'Bicicleta estática',
+  'hot-tub': 'Bañera de hidromasaje',
+  'car': 'Coche',
 
   'lamp:desk': 'Lámpara de escritorio',
   'security-camera:dome': 'Cámara domo',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'En arco',
   'style:window:strip': 'Corrida',
   'style:window:shuttered': 'Contraventanas',
+  'style:window:sash': 'Guillotina',
+  'style:window:slider': 'Corredera',
 
   'theme:modern': 'Moderno',
   'theme:modern:description': 'Grises fríos, superficies elegantes y toques de azul.',

@@ -32,6 +32,9 @@ export const WINDOW_STYLES: readonly WindowStyle[] = [
   'arched',
   'strip',
   'shuttered',
+  // #621
+  'sash',
+  'slider',
 ];
 
 const DOOR_STYLE_SET: ReadonlySet<string> = new Set(DOOR_STYLES);
@@ -96,6 +99,14 @@ export function hasDoubleLeaves(item: Pick<FurnitureItem, 'type' | 'openingStyle
 export const DOOR_FRAME = 0.06;
 /** How much of a sliding door's opening, inside its frame, each of its two panes covers: they overlap in the middle. */
 export const SLIDING_PANE_SHARE = 0.55;
+/** A window frame's width, metres: the sides, head and sill of every rectangular window (`three/builders`). */
+export const WINDOW_FRAME = 0.06;
+/**
+ * How much of a sliding window's opening, inside its frame, each of its two
+ * panes covers (#621): they overlap a little in the middle, one in front of
+ * the other, the −X one on the window's −Z side.
+ */
+export const SLIDING_WINDOW_PANE_SHARE = 0.52;
 /** A front door's leaf, as a share of the whole width: the side lights either side share the rest (#1034). */
 export const SIDELIGHT_LEAF_SHARE = 0.58;
 /** How much of a bi-fold's opening its folded pair takes up beside the hinge jamb, metres (#1034). */

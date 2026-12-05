@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Kemerli Pencere',
   'window:strip': 'Şerit Pencere',
   'window:shuttered': 'Panjurlu Pencere',
+  'window:sash': 'Giyotin Pencere',
+  'window:slider': 'Sürgülü Pencere',
   fireplace: 'Şömine',
   'wood-stove': 'Odun Sobası',
   column: 'Sütun',
   'room-divider': 'Paravan',
+  // #621
+  'treadmill': 'Koşu Bandı',
+  'exercise-bike': 'Kondisyon Bisikleti',
+  'hot-tub': 'Jakuzi',
+  'car': 'Araba',
 
   'lamp:desk': 'Masa Lambası',
   'security-camera:dome': 'Dome Kamera',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Kemerli',
   'style:window:strip': 'Şerit',
   'style:window:shuttered': 'Panjurlu',
+  'style:window:sash': 'Giyotin',
+  'style:window:slider': 'Sürgülü',
 
   'theme:modern': 'Modern',
   'theme:modern:description': 'Serin griler, şık yüzeyler, mavi vurgular.',

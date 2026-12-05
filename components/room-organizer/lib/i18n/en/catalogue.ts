@@ -163,10 +163,17 @@ export const catalogue = {
   'window:arched': 'Arched Window',
   'window:strip': 'High Strip Window',
   'window:shuttered': 'Shuttered Window',
+  'window:sash': 'Sash Window',
+  'window:slider': 'Sliding Window',
   'fireplace': 'Fireplace',
   'wood-stove': 'Wood-burning Stove',
   'column': 'Column',
   'room-divider': 'Room Divider',
+  // #621
+  'treadmill': 'Treadmill',
+  'exercise-bike': 'Exercise Bike',
+  'hot-tub': 'Hot Tub',
+  'car': 'Car',
 
   // Names placed items carry that no catalogue entry has (templates, the camera menu).
   'lamp:desk': 'Desk Lamp',
@@ -251,6 +258,8 @@ export const catalogue = {
   'style:window:arched': 'Arched',
   'style:window:strip': 'Strip',
   'style:window:shuttered': 'Shutters',
+  'style:window:sash': 'Sash',
+  'style:window:slider': 'Sliding',
 
   // Themes.
   'theme:modern': 'Modern',

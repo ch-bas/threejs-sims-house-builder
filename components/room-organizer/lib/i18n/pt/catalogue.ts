@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Janela em arco',
   'window:strip': 'Janela alta em fita',
   'window:shuttered': 'Janela com venezianas',
+  'window:sash': 'Janela guilhotina',
+  'window:slider': 'Janela de correr',
   'fireplace': 'Lareira',
   'wood-stove': 'Fogão a lenha',
   'column': 'Coluna',
   'room-divider': 'Divisória de ambientes',
+  // #621
+  'treadmill': 'Esteira',
+  'exercise-bike': 'Bicicleta ergométrica',
+  'hot-tub': 'Banheira de hidromassagem',
+  'car': 'Carro',
 
   'lamp:desk': 'Luminária de mesa',
   'security-camera:dome': 'Câmera dome',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Em arco',
   'style:window:strip': 'Em fita',
   'style:window:shuttered': 'Venezianas',
+  'style:window:sash': 'Guilhotina',
+  'style:window:slider': 'De correr',
 
   'theme:modern': 'Moderno',
   'theme:modern:description': 'Cinzas frios, superfícies elegantes, toques de azul.',

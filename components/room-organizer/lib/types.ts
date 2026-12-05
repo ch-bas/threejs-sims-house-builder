@@ -150,6 +150,11 @@ export type FurnitureType =
   | 'wood-stove'
   | 'column'
   | 'room-divider'
+  // #621
+  | 'treadmill'
+  | 'exercise-bike'
+  | 'hot-tub'
+  | 'car'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -225,7 +230,10 @@ export type WindowStyle =
   | 'casement'
   | 'arched'
   | 'strip'
-  | 'shuttered';
+  | 'shuttered'
+  // #621: a sash window's two sashes slide up and down, a sliding window's two panes side to side.
+  | 'sash'
+  | 'slider';
 export type OpeningStyle = DoorStyle | WindowStyle;
 
 export interface FurnitureItem {

@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'アーチ窓',
   'window:strip': '高窓',
   'window:shuttered': 'よろい戸付き窓',
+  'window:sash': '上げ下げ窓',
+  'window:slider': '引き違い窓',
   'fireplace': '暖炉',
   'wood-stove': '薪ストーブ',
   'column': '柱',
   'room-divider': 'パーティション',
+  // #621
+  'treadmill': 'ランニングマシン',
+  'exercise-bike': 'エアロバイク',
+  'hot-tub': 'ホットタブ',
+  'car': '車',
 
   'lamp:desk': 'デスクランプ',
   'security-camera:dome': 'ドームカメラ',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'アーチ',
   'style:window:strip': '横長',
   'style:window:shuttered': 'よろい戸',
+  'style:window:sash': '上げ下げ',
+  'style:window:slider': '引き違い',
 
   'theme:modern': 'モダン',
   'theme:modern:description': 'クールなグレー、なめらかな表面、アクセントのブルー。',

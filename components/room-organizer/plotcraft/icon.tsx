@@ -37,6 +37,13 @@ export type PlotcraftIconName =
   | 'arched-window'
   | 'strip-window'
   | 'shutter-window'
+  // #621: window styles, exercise gear, the hot tub and the car
+  | 'sash-window'
+  | 'slider-window'
+  | 'treadmill'
+  | 'exercise-bike'
+  | 'hot-tub'
+  | 'car'
   | 'wood-stove'
   | 'column'
   | 'screen'
@@ -265,6 +272,51 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <path d="M12 5v14M8 12h8" />
       <path d="M3 5h4v14H3zM17 5h4v14h-4z" />
       <path d="M3 9h4M3 13h4M17 9h4M17 13h4" />
+    </>
+  ),
+  'sash-window': (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="1" />
+      <path d="M6 11.5h12M6 13h12" />
+      <path d="M12 2v9.5M12 13v9" />
+    </>
+  ),
+  'slider-window': (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="1" />
+      <path d="M13 6v12M11 6v12" />
+      <path d="M8.5 11v2M15.5 11v2" />
+    </>
+  ),
+  treadmill: (
+    <>
+      <path d="M3 18h14l4 -3" />
+      <path d="M17 18l2 3M3 18v3" />
+      <path d="M18 15V5h-4" />
+      <circle cx="11" cy="5" r="1.6" />
+      <path d="M11 7v5l-2 4M11 12l3 4M9 9h4" />
+    </>
+  ),
+  'exercise-bike': (
+    <>
+      <circle cx="16.5" cy="15.5" r="3.5" />
+      <path d="M5 21h15M7 21l2 -9h4M9 8h4M11 8v4M13 12l3.5 3.5" />
+      <path d="M7 6h4l1 2" />
+    </>
+  ),
+  'hot-tub': (
+    <>
+      <path d="M2 12h20v6a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2z" />
+      <path d="M2 15h20" />
+      <path d="M8 9c-1 -1.5 1 -2.5 0 -4M12 9c-1 -1.5 1 -2.5 0 -4M16 9c-1 -1.5 1 -2.5 0 -4" />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M3 16v-3l2 -5h14l2 5v3z" />
+      <path d="M5 13h14M8 8l-1 5M16 8l1 5" />
+      <circle cx="7" cy="17" r="2" />
+      <circle cx="17" cy="17" r="2" />
     </>
   ),
   'wood-stove': (
@@ -865,6 +917,8 @@ const STYLE_TO_ICON: Record<string, PlotcraftIconName> = {
   french: 'french-door', glazed: 'glazed-door', barn: 'barn-door', pocket: 'pocket-door', bifold: 'bifold-door',
   garage: 'garage-door', sidelights: 'sidelight-door',
   round: 'round-window', casement: 'casement-window', arched: 'arched-window', strip: 'strip-window', shuttered: 'shutter-window',
+  // #621
+  sash: 'sash-window', slider: 'slider-window',
 };
 
 const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
@@ -927,6 +981,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   trampoline: 'target', 'garden-shed': 'home', 'vegetable-patch': 'plant', 'fire-pit': 'fireplace',
   // Catalogue II (#1034)
   fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
+  // #621
+  treadmill: 'treadmill', 'exercise-bike': 'exercise-bike', 'hot-tub': 'hot-tub', car: 'car',
 };
 
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {

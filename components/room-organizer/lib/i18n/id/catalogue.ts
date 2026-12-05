@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Jendela lengkung',
   'window:strip': 'Jendela strip atas',
   'window:shuttered': 'Jendela krepyak',
+  'window:sash': 'Jendela geser vertikal',
+  'window:slider': 'Jendela geser',
   'fireplace': 'Perapian',
   'wood-stove': 'Tungku kayu',
   'column': 'Pilar',
   'room-divider': 'Partisi ruangan',
+  // #621
+  'treadmill': 'Treadmill',
+  'exercise-bike': 'Sepeda statis',
+  'hot-tub': 'Bak air panas',
+  'car': 'Mobil',
 
   'lamp:desk': 'Lampu meja',
   'security-camera:dome': 'Kamera dome',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Lengkung',
   'style:window:strip': 'Strip',
   'style:window:shuttered': 'Krepyak',
+  'style:window:sash': 'Geser vertikal',
+  'style:window:slider': 'Geser',
 
   'theme:modern': 'Modern',
   'theme:modern:description': 'Abu-abu sejuk, permukaan ramping, aksen biru.',

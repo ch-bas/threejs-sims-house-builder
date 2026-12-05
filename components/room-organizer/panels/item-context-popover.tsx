@@ -776,6 +776,9 @@ const WINDOW_STYLE_OPTIONS: ReadonlyArray<SegmentOption<WindowStyle>> = [
   { key: 'arched', label: () => openingStyleLabel('window', 'arched') },
   { key: 'strip', label: () => openingStyleLabel('window', 'strip') },
   { key: 'shuttered', label: () => openingStyleLabel('window', 'shuttered') },
+  // #621
+  { key: 'sash', label: () => openingStyleLabel('window', 'sash') },
+  { key: 'slider', label: () => openingStyleLabel('window', 'slider') },
 ];
 
 /** Which side of its wall a door opens to (#917): into the room it faces, or out of it. */

@@ -1,8 +1,9 @@
 import { type CctvModel, getCctvModel } from '../../lib/cctv-models';
 import { CAMERA_BRACKET_ARM } from '../../lib/constants';
-import { type BuilderContext, material, mesh } from '../builder-utils';
+import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { cameraMountHeight } from '../camera-vision';
 import { markTvScreen } from '../tv-screens';
+import { rodGeometry } from './builders-decor-ii';
 import type * as ThreeNS from 'three';
 
 export function buildTV({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
@@ -522,4 +523,133 @@ function buildSpotlightHead({ THREE, mountY, wallZ, bodyMat, trimMat, glassMat, 
   head.add(led);
 
   return head;
+}
+
+// ---------------------------------------------------------------------------
+// Exercise gear (#621)
+// ---------------------------------------------------------------------------
+
+/** The dark rubber of a treadmill's belt and an exercise bike's saddle, grips and pedals. */
+const RUBBER = 0x1c1c1c;
+/** Brushed steel uprights and handrails. */
+const STEEL = 0xb0b5b8;
+/** The console's screen, unlit. */
+const CONSOLE_SCREEN = 0x14202a;
+
+/**
+ * A treadmill (#621): a deck with its belt running along the item's depth,
+ * a motor hood at the back (−z), two uprights to a console with a screen,
+ * and handrails reaching forward over the belt. The frame takes the item's
+ * colour; you step on at the front (+z) and run facing the console.
+ */
+export function buildTreadmill(ctx: BuilderContext): ThreeNS.Group {
+  const { THREE, item, hasCollision, baseColor, opacity } = ctx;
+  const { width: w, depth: d, height: h } = item;
+  const group = new THREE.Group();
+  const frameMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.45, metalness: 0 });
+  const rubberMat = material(THREE, hasCollision ? 0xff0000 : RUBBER, hasCollision, opacity, { roughness: 0.95 });
+  const steelMat = material(THREE, hasCollision ? 0xff0000 : STEEL, hasCollision, opacity, { roughness: 0.35, metalness: 1 });
+  const screenMat = material(THREE, hasCollision ? 0xff0000 : CONSOLE_SCREEN, hasCollision, opacity, { roughness: 0.15 });
+
+  const deckH = 0.2;
+  const hoodD = Math.min(0.4, d * 0.22);
+  const back = -d / 2;
+  const deckFrom = back + hoodD - 0.02;
+  const deckLen = d / 2 - deckFrom;
+  const deckZ = deckFrom + deckLen / 2;
+  const railW = 0.07;
+  const deckW = w * 0.84;
+  const consoleZ = back + 0.2;
+  const frame = [
+    // The deck's side rails, the motor hood, and the front roller cap.
+    ...[-1, 1].map((s) => softBox(THREE, railW, deckH, deckLen, EDGE.wood).translate(s * (deckW / 2 - railW / 2), deckH / 2, deckZ)),
+    softBox(THREE, deckW, deckH + 0.1, hoodD, 0.03).translate(0, (deckH + 0.1) / 2, back + hoodD / 2),
+    softBox(THREE, deckW - 2 * railW, deckH * 0.8, 0.08, 0.02).translate(0, deckH * 0.4, d / 2 - 0.04),
+    // The console at the top of the uprights, tilted to the runner.
+    softBox(THREE, w * 0.8, 0.09, 0.26, 0.02).rotateX(0.5).translate(0, h - 0.09, consoleZ),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, frame), frameMat));
+
+  const belt = softBox(THREE, deckW - 2 * railW, 0.03, deckLen - 0.1, 0.006).translate(0, deckH - 0.01, deckZ);
+  const feet = [-1, 1].map((s) => softBox(THREE, 0.06, 0.03, 0.12, 0.008).translate(s * (deckW / 2 - railW / 2), 0.015, d / 2 - 0.14));
+  group.add(mesh(THREE, mergeParts(THREE, [belt, ...feet]), rubberMat));
+
+  // Uprights from the hood's sides to the console, handrails forward over the belt.
+  const postX = w / 2 - 0.035;
+  const postFoot = back + hoodD * 0.5;
+  const railY = Math.min(h - 0.25, 1.05);
+  const steel = [
+    ...[-1, 1].map((s) => rodGeometry(THREE, [s * postX, deckH + 0.05, postFoot], [s * postX, h - 0.14, consoleZ - 0.04], 0.025, 10)),
+    ...[-1, 1].map((s) => rodGeometry(THREE, [s * postX, railY, consoleZ], [s * postX, railY, consoleZ + Math.min(0.5, d * 0.26)], 0.018, 8)),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, steel), steelMat));
+
+  // The screen, just proud of the console's sloping top.
+  const screen = softBox(THREE, w * 0.4, 0.01, 0.15, 0.003).translate(0, 0.05, 0).rotateX(0.5).translate(0, h - 0.09, consoleZ);
+  group.add(mesh(THREE, screen, screenMat));
+  return group;
+}
+
+/**
+ * An exercise bike (#621): a stabiliser bar at each end, a frame from a
+ * saddle at the back (−z) to handlebars and a console at the front (+z),
+ * a weighted flywheel under the handlebars and a crank with two pedals.
+ * The frame takes the item's colour; the rider faces +z.
+ */
+export function buildExerciseBike(ctx: BuilderContext): ThreeNS.Group {
+  const { THREE, item, hasCollision, baseColor, opacity } = ctx;
+  const { width: w, depth: d, height: h } = item;
+  const group = new THREE.Group();
+  const frameMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.4, metalness: 0 });
+  const rubberMat = material(THREE, hasCollision ? 0xff0000 : RUBBER, hasCollision, opacity, { roughness: 0.9 });
+  const steelMat = material(THREE, hasCollision ? 0xff0000 : STEEL, hasCollision, opacity, { roughness: 0.3, metalness: 1 });
+  const screenMat = material(THREE, hasCollision ? 0xff0000 : CONSOLE_SCREEN, hasCollision, opacity, { roughness: 0.15 });
+
+  const back = -d / 2 + 0.04;
+  const front = d / 2 - 0.04;
+  const saddleY = Math.min(0.92, h * 0.7);
+  const barY = h - 0.1;
+  const crank: [number, number, number] = [0, 0.36, -0.02];
+  const seatPost: [number, number, number] = [0, saddleY - 0.06, back + d * 0.2];
+  const headTube: [number, number, number] = [0, barY - 0.08, front - d * 0.2];
+  const consoleZ = headTube[2] + 0.04;
+  const frame = [
+    // Stabilisers across each end, and the spine between them.
+    softBox(THREE, w - 0.04, 0.05, 0.07, 0.01).translate(0, 0.045, back),
+    softBox(THREE, w - 0.04, 0.05, 0.07, 0.01).translate(0, 0.045, front),
+    rodGeometry(THREE, [0, 0.07, back], crank, 0.03, 10),
+    rodGeometry(THREE, crank, [0, 0.07, front], 0.03, 10),
+    // The seat tube to the saddle, the down tube to the handlebars.
+    rodGeometry(THREE, crank, seatPost, 0.028, 10),
+    rodGeometry(THREE, crank, headTube, 0.03, 10),
+    // The console on the head tube, tilted to the rider.
+    softBox(THREE, 0.2, 0.03, 0.14, 0.01).rotateX(0.6).translate(0, barY + 0.03, consoleZ),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, frame), frameMat));
+
+  // The flywheel: a disc on the front of the frame, its axle across x.
+  const wheelR = Math.min(0.22, (front - crank[2]) * 0.45);
+  const flywheel = new THREE.CylinderGeometry(wheelR, wheelR, 0.05, 28).rotateZ(Math.PI / 2).translate(0, wheelR + 0.12, front - wheelR - 0.05);
+  const steel = mergeParts(THREE, [
+    flywheel,
+    // The handlebar across, its stem, and the saddle post's top.
+    rodGeometry(THREE, [-(w / 2 - 0.08), barY, headTube[2]], [w / 2 - 0.08, barY, headTube[2]], 0.016, 8),
+    rodGeometry(THREE, headTube, [0, barY, headTube[2]], 0.02, 8),
+    rodGeometry(THREE, seatPost, [0, saddleY - 0.03, seatPost[2]], 0.018, 8),
+    // The crank arms either side of the bottom bracket.
+    ...[-1, 1].map((s) => rodGeometry(THREE, [s * 0.07, crank[1], crank[2]], [s * 0.07, crank[1] - s * 0.15, crank[2] + s * 0.04], 0.012, 6)),
+  ]);
+  group.add(mesh(THREE, steel, steelMat));
+
+  const rubber = mergeParts(THREE, [
+    // The saddle, the grips and the pedals.
+    softBox(THREE, 0.17, 0.06, 0.26, 0.025).translate(0, saddleY, seatPost[2] - 0.03),
+    ...[-1, 1].map((s) => rodGeometry(THREE, [s * (w / 2 - 0.08), barY, headTube[2]], [s * (w / 2 - 0.2), barY, headTube[2]], 0.021, 8)),
+    ...[-1, 1].map((s) => softBox(THREE, 0.1, 0.025, 0.06, 0.008).translate(s * 0.13, crank[1] - s * 0.15, crank[2] + s * 0.04)),
+  ]);
+  group.add(mesh(THREE, rubber, rubberMat));
+
+  const screen = softBox(THREE, 0.14, 0.008, 0.09, 0.002).translate(0, 0.019, 0).rotateX(0.6).translate(0, barY + 0.03, consoleZ);
+  group.add(mesh(THREE, screen, screenMat));
+  return group;
 }
