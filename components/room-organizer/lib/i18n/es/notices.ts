@@ -89,6 +89,7 @@ export const notices: Translation<typeof en> = {
       other: 'Si guardas esta, se eliminan las {count} fotos más antiguas.',
     }),
   albumFullConfirm: 'Guardar y eliminar',
+  albumFullKeepsFirst: 'La primera foto de la casa siempre se queda, para «Antes / después».',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'No se pudo guardar el conjunto: el almacenamiento del navegador está lleno.',

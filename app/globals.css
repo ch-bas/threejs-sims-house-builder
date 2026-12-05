@@ -2856,3 +2856,55 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
+/* v22-photo */
+/* Album "Before / after" (#912): the first and the latest photo side by side. */
+.pc-photo-pair {
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.pc-photo-pair-title {
+  margin: 2px 6px 6px;
+  font-family: var(--pc-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-paper);
+}
+.pc-photo-pair-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pc-photo-pair-side {
+  margin: 0;
+  min-width: 0;
+}
+.pc-photo-pair-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+.pc-photo-pair-caption {
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--pc-font-display);
+  font-size: 11px;
+  color: var(--pc-paper-soft);
+}
+/* A phone: a flatter pair, so the list keeps its room. */
+@media (max-width: 768px) {
+  .pc-photo-pair-thumb {
+    aspect-ratio: 2 / 1;
+  }
+}
+/* A phone on its side: no room for the pair above the list. */
+@media (max-height: 500px) {
+  .pc-photo-pair {
+    display: none;
+  }
+}

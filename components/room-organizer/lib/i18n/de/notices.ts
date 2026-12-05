@@ -89,6 +89,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p: MessageParams): string =>
     p.count === 1 ? 'Wenn du dieses behältst, wird das älteste Foto entfernt.' : `Wenn du dieses behältst, werden die ${p.count} ältesten Fotos entfernt.`,
   albumFullConfirm: 'Behalten und entfernen',
+  albumFullKeepsFirst: 'Das erste Foto des Hauses bleibt immer, für „Vorher / nachher“.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Das Set konnte nicht gespeichert werden – der Browserspeicher ist voll.',

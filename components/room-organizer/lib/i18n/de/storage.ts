@@ -158,6 +158,9 @@ export const storage: Translation<typeof en> = {
   tenantCustomSets: 'Eigene Sets',
   tenantSettings: 'Einstellungen',
   tenantOther: 'Andere Websites unter dieser Adresse',
+  tenantAlbum: 'Fotoalbum',
+  albumPhotos: (p) => plural(n(p), { one: '{count} Foto', other: '{count} Fotos' }, 'de'),
+  albumApart: 'In der Datenbank dieses Browsers gespeichert, außerhalb des Speichers oben. Sicherungen enthalten keine Fotos.',
 
   // lib/plan-image-ref.ts
   planImageGone:

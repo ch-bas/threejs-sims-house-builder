@@ -96,6 +96,7 @@ export const notices: Translation<typeof en> = {
       'pt',
     ),
   albumFullConfirm: 'Guardar e remover',
+  albumFullKeepsFirst: 'A primeira foto da casa sempre fica, para “Antes / depois”.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Não foi possível salvar o conjunto — o armazenamento do navegador está cheio.',

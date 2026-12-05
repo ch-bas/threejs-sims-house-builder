@@ -84,6 +84,7 @@ export const notices = {
   albumFullBody: (p: MessageParams): string =>
     p.count === 1 ? 'Keeping this one removes the oldest photo.' : `Keeping this one removes the ${p.count} oldest photos.`,
   albumFullConfirm: 'Keep and remove',
+  albumFullKeepsFirst: 'The house’s first photo always stays, for Before / after.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Could not save the set — browser storage is full.',

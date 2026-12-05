@@ -152,6 +152,9 @@ export const storage: Translation<typeof en> = {
   tenantCustomSets: 'Set kustom',
   tenantSettings: 'Pengaturan',
   tenantOther: 'Situs lain di alamat ini',
+  tenantAlbum: 'Album foto',
+  albumPhotos: (p) => plural(n(p), { other: '{count} foto' }, 'id'),
+  albumApart: 'Disimpan di basis data browser ini, di luar ruang di atas. Cadangan tidak menyertakan foto.',
 
   planImageGone:
     'Gambar denah sudah tidak ada di penyimpanan browser ini (browser mungkin telah menghapusnya). Pulihkan cadangan yang memuatnya, atau unggah lagi.',

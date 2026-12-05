@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type MutableRefOb
 import { answerConfirm, askConfirm, confirmOpen, newestConfirmId } from '../lib/confirm-dialog';
 import { notify } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
+import { sentences } from '../lib/message-lists';
 import {
   PHOTO_MAX_EDGE,
   PHOTO_MAX_EDGE_PHONE,
@@ -309,7 +310,8 @@ export function usePhotoMode({
     const ask = (count: number): Promise<boolean> => {
       const answer = askConfirm({
         title: t('notices.albumFullTitle', { cap: album.ALBUM_CAP }),
-        body: t('notices.albumFullBody', { count }),
+        // The first photo is the album's "Before", never one that goes (#912).
+        body: sentences([t('notices.albumFullBody', { count }), t('notices.albumFullKeepsFirst')]),
         confirmLabel: t('notices.albumFullConfirm'),
         danger: true,
       });

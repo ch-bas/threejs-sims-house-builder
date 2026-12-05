@@ -76,6 +76,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p): string =>
     Number(p.count) === 1 ? 'この写真を残すと、いちばん古い写真が削除されます。' : `この写真を残すと、古い順に ${p.count} 枚の写真が削除されます。`,
   albumFullConfirm: '残して削除',
+  albumFullKeepsFirst: '家の最初の写真は「ビフォー / アフター」のために必ず残ります。',
 
   setStorageFull: 'セットを保存できませんでした — ブラウザーのストレージがいっぱいです。',
   setSaved: '「{name}」を家具セットに保存しました。',

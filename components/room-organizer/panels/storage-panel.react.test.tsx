@@ -10,7 +10,9 @@ import { createBackup } from '../lib/backup';
 import { readStorageCare } from '../lib/backup-reminder';
 import { subscribeNotices } from '../lib/editor-notices';
 import { deleteNamedLayout, listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
+import { deleteFromAlbum, openAlbum, resetAlbumForTests } from '../lib/photo-album';
 import { downloadTextFile } from '../lib/plan-export/download';
+import { measureStorage } from '../lib/storage-meter';
 import { listSnapshots, recordSnapshot } from '../lib/version-history';
 import { USAGE_COUNT_STORAGE_KEY, loadUsageCountChoice } from '../lib/visit-count';
 import { StoragePanel } from './storage-panel';
@@ -220,5 +222,77 @@ describe('storage card (#615, #620)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('storage card: the Album line (#912)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    cleanup();
+    resetAlbumForTests();
+  });
+
+  function photo(id: string, takenAt: number) {
+    return { id, houseId: 'house-a', takenAt, hour: 12, weather: 'clear' as const, image: new ArrayBuffer(2048), imageType: 'image/jpeg', thumb: null };
+  }
+
+  it('shows the album’s photos and size apart from the bar, and follows a delete', async () => {
+    const album = await openAlbum(null);
+    await album.put(photo('a', 1000));
+    await album.put(photo('b', 2000));
+    setup();
+    const line = await screen.findByTestId('storage-album');
+    expect(line.textContent).toContain('Photo album');
+    expect(line.textContent).toContain('2 photos');
+    expect(line.textContent).toContain('4.0 KB');
+    // jsdom has no IndexedDB: the album is this tab's, and the line says so.
+    expect(line.textContent).toContain('these photos go when the tab closes');
+    // The album isn't localStorage: the meter's figure leaves it out.
+    expect(screen.getByRole('meter', { name: 'Browser storage used' }).getAttribute('aria-valuenow')).toBe(String(measureStorage(localStorage).total));
+    await act(async () => {
+      await deleteFromAlbum(['a']);
+    });
+    await waitFor(() => expect(screen.getByTestId('storage-album').textContent).toContain('1 photo'));
+    await act(async () => {
+      await deleteFromAlbum(['b']);
+    });
+    await waitFor(() => expect(screen.queryByTestId('storage-album')).toBeNull());
+  });
+
+  it('measures nothing while the card is hidden (the closed drawer), and measures once it shows', async () => {
+    const album = await openAlbum(null);
+    await album.put(photo('a', 1000));
+    type Box = { contentRect: { width: number; height: number } };
+    let report: ((entries: Box[]) => void) | null = null;
+    class HiddenUntilToldObserver {
+      constructor(callback: (entries: Box[]) => void) {
+        report = callback;
+      }
+      observe(): void {
+        // The closed drawer: display none, a 0 × 0 box.
+        report?.([{ contentRect: { width: 0, height: 0 } }]);
+      }
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', HiddenUntilToldObserver);
+    try {
+      setup();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(screen.queryByTestId('storage-album')).toBeNull();
+      act(() => report?.([{ contentRect: { width: 280, height: 400 } }]));
+      expect((await screen.findByTestId('storage-album')).textContent).toContain('1 photo');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('has no Album line with no photos', async () => {
+    setup();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('storage-album')).toBeNull();
   });
 });
