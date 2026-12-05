@@ -2,11 +2,9 @@
 
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
-import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
-import { createEditorViewStore, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { useAchievements } from './hooks/use-achievements';
 import { useAnnouncedKeys } from './hooks/use-announced-keys';
@@ -22,8 +20,9 @@ import { useEditorHistory } from './hooks/use-editor-history';
 import { useEditorMeasure } from './hooks/use-editor-measure';
 import { useEditorPhoto } from './hooks/use-editor-photo';
 import { useEditorScene } from './hooks/use-editor-scene';
+import { useEditorViewSession } from './hooks/use-editor-view-session';
 import { useEvent } from './hooks/use-event';
-import { useFloorKeepOut } from './hooks/use-floor-keep-out';
+import { useFloorKeepOut, useFrontGap } from './hooks/use-floor-keep-out';
 import { useHouseFileOpening } from './hooks/use-house-file-opening';
 import { useHouseLoading } from './hooks/use-house-loading';
 import { useImportExport } from './hooks/use-import-export';
@@ -50,13 +49,9 @@ import { useUpdatePrompt } from './hooks/use-update-prompt';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { paintWallGhosts, useWallMove } from './hooks/use-wall-move';
 import { notifyRefused } from './lib/editor-notices';
-import { cueHaptic } from './lib/haptics';
 import { runsRoundLot } from './lib/item-run';
 import { groundHeightAt } from './lib/site';
-import { playSound, type SoundCue } from './lib/sounds';
 import { floorElevation, storeyHeight } from './lib/storeys';
-import { entrancePlanOutline } from './lib/street';
-import { isTourSession } from './lib/tour-session';
 import { createWalkerCards } from './lib/walker-card';
 import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
@@ -85,40 +80,11 @@ import { isReturningVisit } from './panels/welcome-banner';
 import { ZoneNameChip } from './panels/zone-name-chip';
 import { SceneEffects, type SceneEffectsProps } from './scene-effects';
 import type { HoverInfo } from './hooks/use-three-scene';
-import type { ViewSettings } from './lib/types';
 
 // G4 album (#912): the shutter and its album load as photo mode opens.
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
 // #906: loaded on the first tap on a walker.
 const WalkerCard = lazy(() => import('./panels/walker-card').then((module) => ({ default: module.WalkerCard })));
-
-const INITIAL_VIEW_SETTINGS: ViewSettings = {
-  view2D: false,
-  showMeasurements: true,
-  showWiFiSignals: true,
-  snapToGrid: false,
-  snapToWall: false,
-  snapToItems: false,
-  showMinimap: false,
-  floorPlan3DEffect: false,
-  timeOfDay: 12,
-  weather: 'clear',
-  walkthroughMode: false,
-  showOutdoor: true,
-  showAllFloors: false,
-  wallDisplay: 'cutaway',
-  measurementMode: false,
-  soundsEnabled: false,
-  ambienceEnabled: false,
-  hapticsEnabled: true,
-  drawWallMode: false,
-  drawZoneMode: false,
-  showHeatmap: false,
-  showFloorBelow: false,
-  showItemLabels: false,
-  showNpcs: false,
-  showCameraVision: true,
-};
 
 export function RoomOrganizer(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -128,38 +94,11 @@ export function RoomOrganizer(): JSX.Element {
   const activeFloorY = floorElevation(layout.floors, activeFloorIndex);
   const activeStoreyHeight = storeyHeight(activeFloor);
   const { recent: recentColors, pushColor } = useRecentColors();
-  // View and game state live in a per-editor store (#3). The orchestrator
-  // reads every view field but the time of day, so an auto-cycle tick
-  // re-renders only what shows the hour, not this whole tree (#148).
-  const [viewStore] = useState(() => {
-    const store = createEditorViewStore(INITIAL_VIEW_SETTINGS, { lengthUnit: loadLengthUnit() });
-    // A shared link opens as a tour (#722), in EXPLORE from the first render:
-    // nothing edits the house, and leaving the walk stays in EXPLORE.
-    if (isTourSession()) store.getState().actions.setGameMode('live');
-    return store;
-  });
-  const { setView, toggle } = viewStore.getState().actions;
-  const view = useStore(viewStore, useShallow(viewExceptTime));
+  // View and game state live in a per-editor store (#3), read but for the time of day (#148).
+  const { viewStore, setView, toggle, view, walkthroughActive, exploring, designing, playCue } = useEditorViewSession();
   // The garden-surface tool (#924) owns the plan's presses while it is on.
   const groundDrawing = useGroundDrawKind() !== null;
 
-  // First-person walkthrough only runs in the 3D view; the 2D top-down renderer
-  // has no PointerLockControls. This single signal gates walkthrough-aware
-  // behaviour: canvas select/drag/hover, single-key shortcuts and the hook.
-  const walkthroughActive = view.walkthroughMode && !view.view2D;
-  // EXPLORE (the game mode) never edits the house, the 2D plan included: the
-  // plan's clicks select only and the edit shortcuts are off (#699).
-  const exploring = useStore(viewStore, (state) => state.gameMode === 'live');
-  const designing = useStore(viewStore, (state) => state.gameMode === 'build');
-
-  // The one call site per event: the sound, and on a touch device the buzz (#687).
-  const playCue = useCallback(
-    (cue: SoundCue) => {
-      if (view.soundsEnabled) playSound(cue);
-      if (view.hapticsEnabled) cueHaptic(cue);
-    },
-    [view.soundsEnabled, view.hapticsEnabled]
-  );
   // A barn or pocket door dropped where its track has no room (#1034): one reason, one cue.
   const refuseOpeningPlace = useCallback((message: string) => void notifyRefused(message, playCue), [playCue]);
   const {
@@ -271,13 +210,8 @@ export function RoomOrganizer(): JSX.Element {
     clearMeasurement();
   }, [selectOnly, setSelectedWall, clearMeasurement]);
 
-  // The recess's span of the front wall on this storey; openings settle on
-  // its piers (#394). Memoised on what the recess is fitted to.
-  const { width: lotWidth, height: lotDepth, terrain, entrance, floors, cutout } = layout;
-  const frontGap = useMemo(
-    () => entrancePlanOutline({ width: lotWidth, height: lotDepth, terrain, entrance, floors, cutout }, activeFloorIndex),
-    [lotWidth, lotDepth, terrain, entrance, floors, cutout, activeFloorIndex]
-  );
+  // The recess's span of the front wall on this storey; openings settle on its piers (#394).
+  const frontGap = useFrontGap(layout, activeFloorIndex);
 
   const {
     sceneBoxRef,

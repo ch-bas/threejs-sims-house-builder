@@ -357,6 +357,7 @@ components/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors
     │   ├── editor-view-store.ts         Per-editor Zustand store: view settings, catalog search, game mode, time auto-cycle, the length unit (per browser, never in the house, #725), lamps and TVs switched in EXPLORE (session only, #910)
+    │   ├── use-editor-view-session.ts   The editor's view session: its view store (a tour opens in EXPLORE, #722), the view but for the time of day (#148), walk/EXPLORE/DESIGN flags, and playCue, the one sound-and-buzz site (#687)
     │   ├── use-layout-state.ts          Adapter over the store (activeFloor, actions)
     │   ├── use-three-scene.ts           Renderer / controls / RAF lifecycle
     │   ├── use-editor-scene.ts          The 3D scene with the editor's handlers: twist as one undo entry (#689), walker tap (#906), a wall press picking its face, nothing edited in EXPLORE; the offline worker and visit count after the first frame
