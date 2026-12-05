@@ -1,13 +1,12 @@
 'use client';
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { useAchievements } from './hooks/use-achievements';
-import { useAnnouncedKeys } from './hooks/use-announced-keys';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
 import { useCameraPad } from './hooks/use-camera-presets';
@@ -17,6 +16,7 @@ import { useEditorCamera } from './hooks/use-editor-camera';
 import { dropCatalogItem, hoveredItem, useRoomEditorValue, walkHudFor } from './hooks/use-editor-chrome';
 import { useEditorGhost } from './hooks/use-editor-ghost';
 import { useEditorHistory } from './hooks/use-editor-history';
+import { useEditorKeys } from './hooks/use-editor-keys';
 import { useEditorMeasure } from './hooks/use-editor-measure';
 import { useEditorPhoto } from './hooks/use-editor-photo';
 import { useEditorScene } from './hooks/use-editor-scene';
@@ -28,7 +28,6 @@ import { useHouseLoading } from './hooks/use-house-loading';
 import { useImportExport } from './hooks/use-import-export';
 import { useItemCommands } from './hooks/use-item-commands';
 import { useItemDrag } from './hooks/use-item-drag';
-import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts';
 import { useLayoutState } from './hooks/use-layout-state';
 import { usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementFlow } from './hooks/use-placement-flow';
@@ -39,13 +38,12 @@ import { useSceneClock } from './hooks/use-scene-clock';
 import { measurementDistance } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
-import { useShortcutHandlers } from './hooks/use-shortcut-handlers';
 import { useSidebarState } from './hooks/use-sidebar-state';
+import { useStableHandlers } from './hooks/use-stable-handlers';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
 import { useStoreyCollisions } from './hooks/use-storey-collisions';
 import { useLanguage } from './hooks/use-t';
 import { useTourSession } from './hooks/use-tour-session';
-import { useUpdatePrompt } from './hooks/use-update-prompt';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { paintWallGhosts, useWallMove } from './hooks/use-wall-move';
 import { notifyRefused } from './lib/editor-notices';
@@ -127,21 +125,7 @@ export function RoomOrganizer(): JSX.Element {
   const { sidebarCollapsed, setSidebarCollapsed, collapseSidebar } = useSidebarState();
   // Set once the history exists, below.
   const commitWallStepRef = useRef<() => void>(() => {});
-  const {
-    wallDraft,
-    wallSnapResult,
-    wallDrawStatus,
-    handleWallClick,
-    handleWallLength,
-    setWallLengthOpen,
-    handleFloorPointerMove,
-    handleFloorPointerLeave,
-    roomStamp,
-    cancelStamp,
-    armStamp,
-    stampGhost,
-    escapeDraft,
-  } = useWallDraft({
+  const draft = useWallDraft({
     layout,
     activeFloor,
     activeFloorIndex,
@@ -183,7 +167,7 @@ export function RoomOrganizer(): JSX.Element {
     exploring,
     lengthUnit,
     undoRef,
-    handleWallClick,
+    handleWallClick: draft.handleWallClick,
   });
   const measurementPoints = measure.points;
   const { clear: clearMeasurement, selectedPinId: measuredPinId, selectPin: selectMeasuredPin } = measure;
@@ -243,26 +227,7 @@ export function RoomOrganizer(): JSX.Element {
   commitWallStepRef.current = commitHistoryNow;
   undoRef.current = history.undo;
 
-  const {
-    rotateItemHandler,
-    rotateItemByHandler,
-    canTwistItem,
-    toggleCameraBracket,
-    refuseOverBudget,
-    removeItem,
-    removeItemOrSelection,
-    duplicateSelected,
-    chimePlacement,
-    handleLockedDrag,
-    refuseZone,
-    copySelectionToClipboard,
-    pasteFromClipboard,
-    nudgeItem,
-    toggleLock,
-    refuseLockedItem,
-    removeInteriorWall,
-    toggleExteriorWall,
-  } = useItemCommands({
+  const commands = useItemCommands({
     layout,
     activeFloor,
     activeFloorIndex,
@@ -295,31 +260,11 @@ export function RoomOrganizer(): JSX.Element {
   // Text this component builds (the file-drop refusal) follows the language.
   useLanguage();
 
-  const hasSignalItems = useMemo(
-    () => activeFloor.items.some((item) => item.isWiFiAccessPoint || item.isCCTV),
-    [activeFloor.items]
-  );
-
   // The walker card (#906): a tap on a walker opens it, the walkers fill it in.
   const [walkerCards] = useState(createWalkerCards);
   const walkerCardOpen = useSyncExternalStore(walkerCards.subscribe, () => walkerCards.selected() !== null, () => false);
 
-  const {
-    snapPosition,
-    getDragPlaneY,
-    snapCatalogPlacement,
-    startItemDrag,
-    guardedDrag,
-    placeDiscrete,
-    placeRunDiscrete,
-    selectRun,
-    placingId,
-    placeFromCatalog,
-    confirmPlacement,
-    cancelPlacement,
-    ghost,
-    endGhost,
-  } = usePlacementFlow({
+  const placement = usePlacementFlow({
     layout,
     activeFloor,
     activeFloorY,
@@ -329,8 +274,8 @@ export function RoomOrganizer(): JSX.Element {
     frontGap,
     history,
     commitHistoryNow,
-    chimePlacement,
-    refuseOverBudget,
+    chimePlacement: commands.chimePlacement,
+    refuseOverBudget: commands.refuseOverBudget,
     refuseOpening: refuseOpeningPlace,
     exploring,
     selectedItemId,
@@ -345,7 +290,7 @@ export function RoomOrganizer(): JSX.Element {
   // Moving a selected wall, in both views (#718). The 3D ghosts are wired below,
   // once the scene exists.
   const { interiorSelectedWallId, ghostsRef: wallGhostsRef, grabWall, wallMovePreview, isHoldingWall, cancelWallHold } = useWallMove({
-    enabled: !exploring && !walkthroughActive && !ghost && !groundDrawing && !view.drawWallMode && !view.drawZoneMode && !view.measurementMode,
+    enabled: !exploring && !walkthroughActive && !placement.ghost && !groundDrawing && !view.drawWallMode && !view.drawZoneMode && !view.measurementMode,
     pressDrags: designing,
     layout,
     activeFloor,
@@ -354,7 +299,7 @@ export function RoomOrganizer(): JSX.Element {
     actions,
     commitStepRef: commitWallStepRef,
     playCue,
-    onRefused: refuseZone,
+    onRefused: commands.refuseZone,
   });
 
   // 2D plan select/drag (#219). Reuses use-item-drag's session, so the commit
@@ -372,19 +317,19 @@ export function RoomOrganizer(): JSX.Element {
     allSelectedIds,
     onItemSelect: handleSelect,
     onDeselect: deselectAll,
-    snapPosition,
-    onItemDragStart: startItemDrag,
-    onItemDrag: guardedDrag,
+    snapPosition: placement.snapPosition,
+    onItemDragStart: placement.startItemDrag,
+    onItemDrag: placement.guardedDrag,
     onItemDragEnd: handleDragEnd,
     onItemDragCancel: handleDragCancel,
-    onLockedDrag: handleLockedDrag,
-    onZoneRefused: refuseZone,
-    onGroundAdded: chimePlacement,
+    onLockedDrag: commands.handleLockedDrag,
+    onZoneRefused: commands.refuseZone,
+    onGroundAdded: commands.chimePlacement,
     onWallPoint: handleEmptyClick,
-    onWallPointerMove: handleFloorPointerMove,
-    onWallPointerLeave: handleFloorPointerLeave,
-    onWallPress: roomStamp.press,
-    onWallPressCancel: roomStamp.cancelPress,
+    onWallPointerMove: draft.handleFloorPointerMove,
+    onWallPointerLeave: draft.handleFloorPointerLeave,
+    onWallPress: draft.roomStamp.press,
+    onWallPressCancel: draft.roomStamp.cancelPress,
     onInteriorWallSelect: handleInteriorWallSelect,
     selectedWallId: interiorSelectedWallId,
     onWallGrab: grabWall,
@@ -420,25 +365,25 @@ export function RoomOrganizer(): JSX.Element {
       floorPickOnly: view.drawWallMode || view.measurementMode,
       onItemSelect: handleSelect,
       selectedIds: allSelectedIds,
-      onItemDragStart: startItemDrag,
-      onItemDrag: guardedDrag,
+      onItemDragStart: placement.startItemDrag,
+      onItemDrag: placement.guardedDrag,
       onItemDragEnd: handleDragEnd,
       onItemDragCancel: handleDragCancel,
-      canTwistItem,
+      canTwistItem: commands.canTwistItem,
       history,
-      rotateItemBy: rotateItemByHandler,
+      rotateItemBy: commands.rotateItemByHandler,
       onItemHover: setHover,
       onEmptyClick: handleEmptyClick,
       walkerCards,
       activeFloor,
       setSelectedWall,
       onWallGrab: grabWall,
-      onFloorGrab: roomStamp.grabFloor,
+      onFloorGrab: draft.roomStamp.grabFloor,
       drawWallMode: view.drawWallMode,
-      onFloorPointerMove: handleFloorPointerMove,
-      onFloorPointerLeave: handleFloorPointerLeave,
-      snapPosition,
-      getDragPlaneY,
+      onFloorPointerMove: draft.handleFloorPointerMove,
+      onFloorPointerLeave: draft.handleFloorPointerLeave,
+      snapPosition: placement.snapPosition,
+      getDragPlaneY: placement.getDragPlaneY,
     });
 
   wallGhostsRef.current = (preview) => paintWallGhosts(preview, { threeModuleRef, sceneRef, invalidate, floorY: activeFloorY, floor: activeFloor });
@@ -453,8 +398,8 @@ export function RoomOrganizer(): JSX.Element {
   // A mode switch (Design, Furnish, Explore) puts the ghost down too.
   const gameMode = useStore(viewStore, (state) => state.gameMode);
   const placementGhost = useEditorGhost({
-    ghost,
-    endGhost,
+    ghost: placement.ghost,
+    endGhost: placement.endGhost,
     enabled: !walkthroughActive && !groundDrawing && !view.drawWallMode && !view.measurementMode && !view.drawZoneMode,
     sceneReady: isReady,
     view2D: view.view2D,
@@ -462,7 +407,7 @@ export function RoomOrganizer(): JSX.Element {
     canvas2DRef,
     worldPositionFromClient,
     clientToWorld2D,
-    snapCatalogPlacement,
+    snapCatalogPlacement: placement.snapCatalogPlacement,
     threeModuleRef,
     sceneRef,
     invalidate,
@@ -472,10 +417,10 @@ export function RoomOrganizer(): JSX.Element {
     activeFloorY,
     activeStoreyHeight,
     keepOut,
-    placeDiscrete,
-    placeRunDiscrete,
+    placeDiscrete: placement.placeDiscrete,
+    placeRunDiscrete: placement.placeRunDiscrete,
     selectOnly,
-    selectRun,
+    selectRun: placement.selectRun,
     playCue,
     gameMode,
   });
@@ -500,7 +445,7 @@ export function RoomOrganizer(): JSX.Element {
     deselectAll();
     setSelectedWall(null);
     setHover(null);
-    endGhost();
+    placement.endGhost();
   });
   // Runtime checks only: a build made for them has hooks for fixture data (#1029, #1030).
   useEffect(() => {
@@ -530,10 +475,10 @@ export function RoomOrganizer(): JSX.Element {
     selectedZoneId: planZoneId,
     roomsToName: planRoomsToName,
     roomScores: planRoomScores,
-    wallDraft,
-    stampGhost,
-    stampArmed: roomStamp.armed,
-    wallSnapResult,
+    wallDraft: draft.wallDraft,
+    stampGhost: draft.stampGhost,
+    stampArmed: draft.roomStamp.armed,
+    wallSnapResult: draft.wallSnapResult,
     measurementPoints,
     measureTip: view.view2D ? measure.tip : null,
     selectedDimensionId: measure.selectedPinId,
@@ -599,43 +544,46 @@ export function RoomOrganizer(): JSX.Element {
     if (pendingAchievements.length > 0) playCue('success');
   }, [pendingAchievements, playCue]);
 
-  // PgUp / PgDn, and the touch walk HUD's floor buttons (#688).
-  const changeFloor = useEvent((delta: number) => {
-    const next = activeFloorIndex + delta;
-    if (next < 0 || next >= layout.floors.length) return;
-    actions.setActiveFloorIndex(next);
-  });
-  // Keyboard edits say what they did in the status line (#929).
-  const announcedKeys = useAnnouncedKeys({
+  // The keys (#929 lines, PgUp / PgDn) and the update prompt (#933), which
+  // never comes over a drag, EXPLORE, photo mode, the walk, a held ghost, a
+  // wall draft under way, or zone or ground drawing.
+  const { shortcutHandlers, changeFloor } = useEditorKeys({
+    items: activeFloor.items,
+    selectedWall,
+    walkthroughActive,
+    exploring,
+    floorCount: layout.floors.length,
+    activeFloorIndex,
+    setActiveFloorIndex: actions.setActiveFloorIndex,
+    isDragActive,
+    isHoldingWall,
+    calm: !exploring && !photoActive && !walkthroughActive && !placement.ghost && draft.wallDraft === null && !view.drawZoneMode && !groundDrawing,
+    flushSave,
+    playCue,
     keepOut,
-    selectedItemId: selectedItem?.id ?? null,
     allSelectedIds,
-    nudgeItem,
-    rotateItem: rotateItemHandler,
-    rotateItemBy: rotateItemByHandler,
-    toggleLock,
-  });
-  const shortcutHandlers = useShortcutHandlers({
-    removeItemOrSelection,
-    removeItem,
-    duplicateSelected,
-    copySelectionToClipboard,
-    pasteFromClipboard,
-    announcedKeys,
-    refuseLockedItem,
-    removeInteriorWall,
-    toggleExteriorWall,
+    nudgeItem: commands.nudgeItem,
+    rotateItem: commands.rotateItemHandler,
+    rotateItemBy: commands.rotateItemByHandler,
+    toggleLock: commands.toggleLock,
+    removeItemOrSelection: commands.removeItemOrSelection,
+    removeItem: commands.removeItem,
+    duplicateSelected: commands.duplicateSelected,
+    copySelectionToClipboard: commands.copySelectionToClipboard,
+    pasteFromClipboard: commands.pasteFromClipboard,
+    refuseLockedItem: commands.refuseLockedItem,
+    removeInteriorWall: commands.removeInteriorWall,
+    toggleExteriorWall: commands.toggleExteriorWall,
     toggle,
     undo: history.undo,
     redo: history.redo,
     selectedItem,
     focusOnItem,
     advanceTime,
-    changeFloor,
     setSidebarCollapsed,
     cancelWallHold,
     repaintPlan,
-    escapeDraft,
+    escapeDraft: draft.escapeDraft,
     drawWallMode: view.drawWallMode,
     measurementMode: view.measurementMode,
     drawZoneMode: view.drawZoneMode,
@@ -643,49 +591,30 @@ export function RoomOrganizer(): JSX.Element {
     selectMeasuredPin,
     clearItemSelection,
     setSelectedWall,
-    placingId,
-    confirmPlacement,
-    cancelPlacement,
-    ghost,
+    placingId: placement.placingId,
+    confirmPlacement: placement.confirmPlacement,
+    cancelPlacement: placement.cancelPlacement,
+    ghost: placement.ghost,
     placementGhost,
-  });
-
-  // The wall gesture commits on release, like an item drag: what would change
-  // the house under it waits.
-  const isAnyHoldActive = useCallback(() => isDragActive() || isHoldingWall(), [isDragActive, isHoldingWall]);
-  // The update prompt (#933): never over a drag, EXPLORE, photo mode, the
-  // walk, a held ghost, a wall draft under way, or zone or ground drawing.
-  useUpdatePrompt({
-    calm: !exploring && !photoActive && !walkthroughActive && !ghost && wallDraft === null && !view.drawZoneMode && !groundDrawing,
-    isHoldActive: isAnyHoldActive,
-    flushSave,
-    playCue,
-  });
-  useKeyboardShortcuts({
-    selectedItem,
-    selectedWall,
-    hasSignalItems,
-    walkthroughActive,
-    exploring,
-    isDragActive: isAnyHoldActive,
-    handlers: shortcutHandlers,
   });
 
   // Stable identities for the memoised drawer and HUD (#3): these handlers
   // close over the layout, so they change on every edit.
-  // What Escape does to the popover on the scene, for Escape in the drawer (#632).
-  const dismissItemPopover = useEvent(() => (shortcutHandlers.cancelPlacement ?? shortcutHandlers.deselect)());
-  const stableApplyPreset = useEvent(applyPreset);
-  const stableFitToRoom = useEvent(fitToRoom);
-  const stableScreenshot = useEvent(handleScreenshot);
-  const stableImport = useEvent(handleImport);
+  const stable = useStableHandlers({
+    // What Escape does to the popover on the scene, for Escape in the drawer (#632).
+    dismissItemPopover: () => (shortcutHandlers.cancelPlacement ?? shortcutHandlers.deselect)(),
+    applyPreset,
+    fitToRoom,
+    screenshot: handleScreenshot,
+    importFile: handleImport,
+    exportGlb: handleExportGlb,
+    shareLink: handleShareLink,
+    placeFromCatalog: placement.placeFromCatalog,
+    removeItem: commands.removeItem,
+    duplicateItem: commands.duplicateSelected,
+  });
   // A house file dropped on the page, or one the installed app opens, opens like Import (#934).
-  const { dragging: fileDragging, blockedReason: fileDropBlocked } = useHouseFileOpening({ touring, exploring, photoActive, openHouse: stableImport, playCue });
-  const stableExportGlb = useEvent(handleExportGlb);
-  const stableShareLink = useEvent(handleShareLink);
-  const stablePlaceFromCatalog = useEvent(placeFromCatalog);
-  const stableRemoveItem = useEvent(removeItem);
-  const stableDuplicateItem = useEvent(duplicateSelected);
+  const { dragging: fileDragging, blockedReason: fileDropBlocked } = useHouseFileOpening({ touring, exploring, photoActive, openHouse: stable.importFile, playCue });
   const { orbitByPad, zoomByPad } = useCameraPad({ threeModuleRef, cameraRef, controlsRef, invalidate });
 
   const roomEditorValue = useRoomEditorValue({
@@ -725,7 +654,7 @@ export function RoomOrganizer(): JSX.Element {
         activeFloor={activeFloor}
         selectedItem={selectedItem}
         selectionCount={allSelectedIds.size}
-        onCopySelection={copySelectionToClipboard}
+        onCopySelection={commands.copySelectionToClipboard}
         selectionGrouped={selectionIsGroup}
         // Grouping edits the house: not while exploring (#699).
         onGroupSelection={exploring || selectionIsGroup ? undefined : groupSelection}
@@ -747,18 +676,18 @@ export function RoomOrganizer(): JSX.Element {
         // Pinning edits the house: not while exploring; and only on the plan, where pins show (#921).
         {...(view.measurementMode && !exploring && view.view2D && pinShown ? { onPinMeasurement: measure.pin } : {})}
         measurePin={measurePick}
-        wallDrawStatus={wallDrawStatus}
-        onWallLength={handleWallLength}
-        onWallLengthField={setWallLengthOpen}
+        wallDrawStatus={draft.wallDrawStatus}
+        onWallLength={draft.handleWallLength}
+        onWallLengthField={draft.setWallLengthOpen}
         canvasRef={canvasRef}
         canvas2DRef={canvas2DRef}
         hover={hoveredItem(hover, activeFloor)}
         onCatalogDrop={(clientX, clientY, key) =>
-          dropCatalogItem(clientX, clientY, key, { exploring, view2D: view.view2D, clientToWorld2D, worldPositionFromClient, placeDiscrete, selectOnly })
+          dropCatalogItem(clientX, clientY, key, { exploring, view2D: view.view2D, clientToWorld2D, worldPositionFromClient, placeDiscrete: placement.placeDiscrete, selectOnly })
         }
         // Keyboard selection on the scene (#650): as a click on the item would.
         onKeyboardSelect={selectFromKeyboard}
-        placing={placingId !== null || ghost !== null}
+        placing={placement.placingId !== null || placement.ghost !== null}
       />
 
       <DevDiagnostics isReady={isReady} rendererRef={rendererRef} sceneRef={sceneRef} />
@@ -790,7 +719,7 @@ export function RoomOrganizer(): JSX.Element {
           remoteChange={remoteLayout !== null}
           onAdoptRemote={adoptRemoteLayout}
           onDismissRemote={clearRemoteLayout}
-          onShare={stableShareLink}
+          onShare={stable.shareLink}
         />
       )}
 
@@ -800,18 +729,18 @@ export function RoomOrganizer(): JSX.Element {
       {/* Selection popover lives on the right edge */}
       <SelectionPopover
         keepOut={keepOut}
-        onRotate={rotateItemHandler}
-        onToggleCameraBracket={toggleCameraBracket}
-        onDuplicate={duplicateSelected}
-        onRemove={removeItem}
+        onRotate={commands.rotateItemHandler}
+        onToggleCameraBracket={commands.toggleCameraBracket}
+        onDuplicate={commands.duplicateSelected}
+        onRemove={commands.removeItem}
         onClose={clearItemSelection}
-        onBack={dismissItemPopover}
+        onBack={stable.dismissItemPopover}
       />
 
       {touring ? (
         isReady && !error && !view.view2D && !walkthroughActive && (
           <div className="pointer-events-none" style={{ position: 'absolute', left: 16, bottom: 16, zIndex: 25 }}>
-            <CameraPad onOrbit={orbitByPad} onZoom={zoomByPad} onFit={stableFitToRoom} controlsRef={controlsRef} />
+            <CameraPad onOrbit={orbitByPad} onZoom={zoomByPad} onFit={stable.fitToRoom} controlsRef={controlsRef} />
           </div>
         )
       ) : (
@@ -820,12 +749,12 @@ export function RoomOrganizer(): JSX.Element {
         onSelectedWallChange={setSelectedWall}
         onOrbit={orbitByPad}
         onZoom={zoomByPad}
-        onFit={stableFitToRoom}
+        onFit={stable.fitToRoom}
         controlsRef={controlsRef}
-        placeCatalogItem={stablePlaceFromCatalog}
-        stampArmed={roomStamp.armed}
-        onArmStamp={armStamp}
-        onCancelStamp={cancelStamp}
+        placeCatalogItem={stable.placeFromCatalog}
+        stampArmed={draft.roomStamp.armed}
+        onArmStamp={draft.armStamp}
+        onCancelStamp={draft.cancelStamp}
       />
       )}
 
@@ -860,18 +789,18 @@ export function RoomOrganizer(): JSX.Element {
         ready={isReady && !error}
         exploring={exploring}
         photo={photoActive}
-        placeCatalogItem={stablePlaceFromCatalog}
-        onShareLink={stableShareLink}
+        placeCatalogItem={stable.placeFromCatalog}
+        onShareLink={stable.shareLink}
         onSelectedWallChange={setSelectedWall}
       />
 
       {/* Keyboard-placement key hint (#168) */}
       <PlacementHint
-        active={placingId !== null}
-        ghost={ghost}
+        active={placement.placingId !== null}
+        ghost={placement.ghost}
         onCancel={placementGhost.cancel}
         // #915: runs are laid on the ground floor only (use-item-placement).
-        {...(ghost && runsRoundLot(ghost.type) && activeFloorY === 0 ? { onRunRoundLot: placementGhost.runRoundLot } : {})}
+        {...(placement.ghost && runsRoundLot(placement.ghost.type) && activeFloorY === 0 ? { onRunRoundLot: placementGhost.runRoundLot } : {})}
       />
 
       {/* Inline zone naming and export/share status (#374) */}
@@ -929,17 +858,17 @@ export function RoomOrganizer(): JSX.Element {
       <SidebarDrawer
         collapsed={sidebarCollapsed}
         onCollapse={collapseSidebar}
-        dismissItemPopover={selectedItem ? dismissItemPopover : null}
+        dismissItemPopover={selectedItem ? stable.dismissItemPopover : null}
         unlockedAchievements={unlockedAchievements}
-        onApplyPreset={stableApplyPreset}
-        onFitToRoom={stableFitToRoom}
-        onScreenshot={stableScreenshot}
-        onImport={stableImport}
-        onExportGlb={stableExportGlb}
-        onShareLink={stableShareLink}
-        placeCatalogItem={stablePlaceFromCatalog}
-        removeItem={stableRemoveItem}
-        duplicateItem={stableDuplicateItem}
+        onApplyPreset={stable.applyPreset}
+        onFitToRoom={stable.fitToRoom}
+        onScreenshot={stable.screenshot}
+        onImport={stable.importFile}
+        onExportGlb={stable.exportGlb}
+        onShareLink={stable.shareLink}
+        placeCatalogItem={stable.placeFromCatalog}
+        removeItem={stable.removeItem}
+        duplicateItem={stable.duplicateItem}
       />
       )}
     </div>
