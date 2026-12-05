@@ -12,6 +12,7 @@
 import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
 import { challengeNameKey } from '../challenge-keys';
 import { FURNITURE_CATALOG } from '../constants';
+import { cozyHouseName } from '../cozy-prompts';
 import { catalogue } from './en/catalogue';
 import { ENGLISH, getLanguage, t, type MessageId } from './index';
 import type { CommissionRef } from '../career/types';
@@ -207,7 +208,9 @@ function generatedHouseName(name: string): string | null {
   if (name === 'My Home') return t('aHeader.houseDefault');
   if (name === 'Untitled') return t('aHeader.houseUntitled');
   const career = parseHouseName(name);
-  return career ? houseNameShown(career.residents, career.quick) : null;
+  if (career) return houseNameShown(career.residents, career.quick);
+  // A cosy prompt's house (#1124), under the English name its prompt gave it.
+  return cozyHouseName(name);
 }
 
 /**

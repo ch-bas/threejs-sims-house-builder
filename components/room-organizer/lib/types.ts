@@ -548,6 +548,11 @@ export interface LayoutChallenge {
   startedAt: number;
 }
 
+/** A house's cosy prompt (#1124): which one (`COZY_PROMPTS` id). Relaxed: no funds, no stars. */
+export interface LayoutCozy {
+  id: string;
+}
+
 /**
  * A multi-floor building. `floors[0]` is the ground floor; subsequent
  * entries stack upward. Footprint and floor-plan upload live on the
@@ -622,6 +627,8 @@ export interface RoomLayout {
   commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
+  /** The cosy prompt this house is decorated under (#1124); see lib/cozy-prompts.ts. Never with `challenge` or `commission`. */
+  cozy?: LayoutCozy;
 }
 
 /** Default floor-to-floor height of a storey in metres; see `FloorLayout.height`. */

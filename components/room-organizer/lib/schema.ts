@@ -2,6 +2,7 @@ import { repairHardBudget } from './budget';
 import { repairCommission } from './career/commissions';
 import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
+import { repairCozy } from './cozy-prompts';
 import { fitFloorsToCutout } from './cutout';
 import { MAX_DORMERS, isDormerSpec } from './dormers';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
@@ -413,6 +414,7 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   challenge: true,
   commission: true,
   grounds: true,
+  cozy: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
   id: true,
@@ -925,6 +927,18 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.grounds = grounds;
+    }
+  }
+  // A cosy prompt (#1124) likewise: one this version doesn't know is
+  // dropped. A brief or a commission is a game with terms: a house under
+  // either is no relaxed prompt, so the prompt goes.
+  if (layout.cozy !== undefined) {
+    const cozy = source.challenge === undefined && source.commission === undefined ? repairCozy(layout.cozy) : undefined;
+    if (cozy === undefined) {
+      const { cozy: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.cozy = cozy;
     }
   }
   return rebuild(source, LAYOUT_KEYS, patch);
