@@ -176,6 +176,7 @@ components/
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
+    │   ├── show-me.ts                   What's new "Show me" places (#931): place ids, issue number → place, a line's hints (marker first, then issues) to a place, and when one can open
     │   ├── shortcut-overlay.ts          Whether the `?` shortcut overlay is open: toggled by `?` and the Help menu; the ghost and wall-length keys give way to it (#932)
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
@@ -377,6 +378,7 @@ components/
     │   ├── use-camera-presets.ts        Iso/top/front/corner + fit + focus; frames the house on compact screens; the camera pad's orbit and zoom; the floor switch's eased slide to the new storey (#930)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
+    │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
     │   ├── use-scene-life.ts            What moves on its own: the walk and its exit back to the mode before EXPLORE, walkers and the people model, weather, camera cones; the clock ref the walkers read (#907); the door swinger, for the player and the walkers (#908)

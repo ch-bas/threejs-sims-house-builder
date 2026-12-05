@@ -2856,3 +2856,42 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
+
+/* v22-help */
+/* What's new "Show me" (#931): a link-like button after its line, in the
+   cyan the HUD uses for actions (well past 4.5:1 on the dark glass), a
+   bigger target on touch. The place it opens is outlined for a moment. */
+.pc-whats-new__show {
+  display: inline;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--pc-cyan-glow);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pc-whats-new__show:hover {
+  color: var(--pc-paper);
+}
+.pc-whats-new__show:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (pointer: coarse) {
+  .pc-whats-new__show {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 6px;
+  }
+}
+[data-show-me-flash] {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: 2px;
+  border-radius: 8px;
+}

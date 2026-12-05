@@ -6,4 +6,5 @@ export const whatsNew: Translation<typeof en> = {
   version: 'Version {version}',
   dismiss: '„Was ist neu“ schließen',
   bringBack: 'Ansichtsoptionen → Hilfe holt das wieder.',
+  showMe: 'Zeig es mir',
 };

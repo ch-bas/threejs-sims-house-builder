@@ -4,4 +4,6 @@ export const whatsNew = {
   version: 'Version {version}',
   dismiss: 'Dismiss what’s new',
   bringBack: 'View options → Help brings this back.',
+  /** A line's link to where its feature lives (#931). */
+  showMe: 'Show me',
 } as const;
