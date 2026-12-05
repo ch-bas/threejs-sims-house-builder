@@ -56,6 +56,7 @@ components/
 ├── ui/                                  shadcn-style primitives
 └── room-organizer/
     ├── room-organizer.tsx               Orchestrator: wires the hooks into the contexts and composes the panels
+    ├── scene-effects.tsx                Renders nothing: the scene effects and the storey camera target, subscribed to the whole view and the catalogue highlight so a clock tick re-renders it alone (#148)
     ├── index.ts                         Barrel export
     ├── contexts/                        React Context (eliminates prop drilling)
     │   ├── room-editor-context.tsx      Layout, actions, history, collisions, engine state
@@ -359,25 +360,32 @@ components/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors
     │   ├── editor-view-store.ts         Per-editor Zustand store: view settings, catalog search, game mode, time auto-cycle, the length unit (per browser, never in the house, #725), lamps and TVs switched in EXPLORE (session only, #910)
+    │   ├── use-editor-view-session.ts   The editor's view session: its view store (a tour opens in EXPLORE, #722), the view but for the time of day (#148), walk/EXPLORE/DESIGN flags, and playCue, the one sound-and-buzz site (#687)
     │   ├── use-layout-state.ts          Adapter over the store (activeFloor, actions)
     │   ├── use-three-scene.ts           Renderer / controls / RAF lifecycle
+    │   ├── use-editor-scene.ts          The 3D scene with the editor's handlers: twist as one undo entry (#689), walker tap (#906), a wall press picking its face, nothing edited in EXPLORE; the offline worker and visit count after the first frame
     │   ├── use-scene-effects.ts         Keyed scene-rebuild effects
     │   ├── use-item-drag.ts             Drag fast-path + camera wall-seat on drop
     │   ├── use-item-commands.ts         Rotate, twist, remove, duplicate, copy/paste, nudge and lock on the selection, with their refusals and cues
     │   ├── use-floor-keep-out.ts        Porch + stairwell keep-out for collisions, memoised (#285, #372)
+    │   ├── use-storey-collisions.ts     The editor's one collision pass over the active storey, and the same ids tagged with the storey for room goals and scores (#903)
     │   ├── use-canvas-2d-interaction.ts 2D plan select/drag + zone-draw via the renderer's inverse transform
     │   ├── use-item-placement.ts        Snapping + wall-aware catalog placement
     │   ├── use-import-export.ts         Screenshot / GLB / share link / JSON import
     │   ├── use-usdz-export.ts           The USDZ button (#937): build, then a real `rel="ar"` link the player taps (blob URL revoked on rebuild, edit, unmount); one-tap download elsewhere
     │   ├── use-file-drop.ts             The page-wide drop target for house and backup files, and the installed app's launch queue (#934)
+    │   ├── use-house-file-opening.ts    The editor's house-file opening (#934): the page drop and the launch queue with one lock reason (tour, then EXPLORE, then photo mode) and one refusal cue
     │   ├── use-photo-mode.ts            Photo mode: html[data-photo], the key guard, and the 2x capture through renderer.render + toBlob, downloaded or kept in the album (#626, #912); shot presets, with the scene's hour, weather and clock put back as it ends
+    │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
     │   ├── use-people-model.ts          Loads people.glb the first time a person or a walker needs it
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities
     │   ├── use-weather.ts               Rain / snow clock on the frame budget
+    │   ├── use-scene-clock.ts           The time of day: the auto cycle (a quarter hour per 250 ms) and the stable step for `[` / `]` and the walk HUD's clock (#688)
     │   ├── use-ambience.ts              Rain on the roof, footsteps, birds, crickets and doors in EXPLORE, the sound tile's third setting (#911): steps and calls on the frame budget, muted while hidden
     │   ├── use-camera-presets.ts        Iso/top/front/corner + fit + focus; frames the house on compact screens; the camera pad's orbit and zoom; the floor switch's eased slide to the new storey (#930)
+    │   ├── use-editor-camera.ts         The orbit camera as the editor frames it: the presets, Fit and Focus with the roof in view while it shows, and F looking past what covers the item (#783)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
@@ -385,6 +393,8 @@ components/
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
     │   ├── use-scene-life.ts            What moves on its own: the walk and its exit back to the mode before EXPLORE, walkers and the people model, weather, camera cones; the clock ref the walkers read (#907); the door swinger, for the player and the walkers (#908)
     │   ├── use-history.ts               Snapshot undo/redo
+    │   ├── use-editor-history.ts        The editor's undo and redo: restore on the change's storey (#578), earn nothing (#450), read the step out (#929)
+    │   ├── use-editor-keys.ts           The editor's keyboard: what each key does, the status line for keyboard edits (#929), PgUp/PgDn, and the update prompt (#933), all waiting out a drag or a wall gesture
     │   ├── use-achievements.ts          Unlock detection; `markLayoutLoaded()` after a whole-house load (#450)
     │   ├── use-storage-persist.ts       Asks `navigator.storage.persist()` after the first real edit of a session (not a load); a no is asked again, Firefox only after a week (#928)
     │   ├── use-backup-reminder.ts       The backup reminder (#928): counts edit days, looks once a day per tab after the player pauses, waits out EXPLORE, photo mode, the drawer and modals, never in a tour; `downloadBackup` (async, records only a complete file), the one-file backup it and Storage & backup share
@@ -401,21 +411,33 @@ components/
     │   ├── use-whats-new.ts             What's new session (#931): closed, offered once after an update, or asked for from Help; `whatsNewMounts` keeps it out of tours, EXPLORE and photo mode
     │   ├── use-set-game-mode.ts         DESIGN / FURNISH / EXPLORE switch with what it brings along (mode panel, First steps card)
     │   ├── use-recent-colors.ts         Persisted LRU colour palette
+    │   ├── use-device-view-choices.ts   Per-device view choices read in once mounted: render quality (#760), haptics switch (#687)
     │   ├── use-keyboard-shortcuts.ts    Centralised key handling
+    │   ├── use-announced-keys.ts        Nudge, turn and lock keys that say what they did once the keys settle (#929); a waiting line goes with the selection
+    │   ├── use-shortcut-handlers.ts     What each editor key does; Escape steps back one thing at a time (held wall, draft, wall tool, picked pin, distance tool, garden surface, zones, selection)
     │   ├── use-keyboard-placement.ts    Enter-on-tile placement session, tile click → ghost pick-up, roving tile focus
     │   ├── use-placement-ghost.ts       The ghost in hand: follows the pointer in 3D and 2D, click/tap places (#463 d), a drag lays a run (#915)
+    │   ├── use-editor-ghost.ts          The ghost with the editor's rules: collision tint (door tracks, #1034), reveal setback (#758), outside side and shutters, runs and their refusals (#915), garden ground; a mode switch puts it down
+    │   ├── use-placement-flow.ts        Catalogue placement as the editor runs it: snapping with the wall buzz, drags dropped in EXPLORE, one cue and undo step per add or run, the keyboard session, a soft-budget yes landing late (#649)
     │   ├── use-dialog-focus.ts          Overlay focus: move in, trap (with companions), Escape, restore
     │   ├── use-back-dismiss.ts          Android back closes the top surface (Escape dialogs, then drawer, then item sheet) via one CloseWatcher, in Escape order (#926)
     │   ├── use-shift-held.ts            Whether Shift is down, for tools that read it between pointer events (#723)
     │   ├── use-wall-edit.ts             The gesture of moving a selected wall, in both views: preview per move, one dispatch on release (#718)
+    │   ├── use-wall-move.ts             Moving a selected partition (#718): one undo step and cue per move; paintWallGhosts draws the 3D ghosts once the scene exists
+    │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores while the plan shows (#905)
     │   ├── use-room-stamp.ts            The room stamp in hand: ghost under the pointer, click to drop, drag to size (#724)
     │   ├── use-room-transfer.ts         The room transfer commands (#925): plan, hard budget, history step and the one cue per move, mirror, copy or paste
     │   ├── use-selection-actions.ts     The selection: primary, extras, selected wall; the ghost-selection guards, group expansion, custom sets (#117, #154, #224)
     │   ├── use-wall-draft.ts            The wall tool: draft anchor and snapped tip, typed length, room stamp in hand, resets on a tool or floor change (#723, #724)
     │   ├── use-measure-tool.ts          The distance tool's points and snapped tip, in both views; reset on a tool or floor change (#341, #921)
+    │   ├── use-editor-measure.ts        The distance tool as the editor wires it: the picked pin's chip (Unpin outside EXPLORE), an empty-floor click to the wall tool first, then a point (#341, #921)
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
+    │   ├── use-stable-handlers.ts       useEvent for a set of handlers: one object of stable functions running the latest handler, for the memoised drawer and HUD (#3)
+    │   ├── use-sidebar-state.ts         The side drawer: closed at first, a stable collapse, folded away on a phone when a commission or challenge starts (#1022)
+    │   ├── use-editor-chrome.ts         What the orchestrator hands the scene chrome: a dropped catalogue tile placed and selected (never in EXPLORE), the walk HUD's props, the hovered item, the memoised editor context value
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
+    │   ├── use-tour-session.ts          The shared-link tour in the editor (#722): EXPLORE held while it lasts, DESIGN after; the banner's Plan, Walk through and Keep a copy; What's new offered only outside a tour (#931)
     │   ├── use-career.ts                The career save as React state, and what it locks in game mode: catalogue tiles, the storey limit (#1025, #1026)
     │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
@@ -479,6 +501,9 @@ components/
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx
+        ├── first-run-cards.tsx          The welcome, Getting started (#721) and What's new (#931) cards, each kept out of tours as before
+        ├── selection-popover.tsx        The selected item's popover with its collision line and door swing note, from the editor and selection contexts
+        ├── header-stats-bar.tsx         The header stats' box at the top centre, between the title badge and the pills (#299, #381); the save status's only subscriber (#3)
         ├── time-of-day-panel.tsx
         ├── camera-presets-panel.tsx
         ├── camera-pad.tsx
@@ -491,6 +516,7 @@ components/
         ├── move-in-card.tsx             The move-in day's rating card (#1023): stars, score, client feedback (top three each way, #1024), wishes met, the pay by the career store's payFor (nothing for a dealbreaker); the reveal's rating screen, its stars landing as `starsLanded` says; Continue → onDone
         ├── walker-card.tsx              The walker card a tap on a walker opens beside the tap: name, what it is doing, a bar per need, what it can't find (#906); lazy, Escape in the capture phase, back above the item sheet
         ├── wall-display-pill.tsx
+        ├── top-right-pills.tsx          The floor pill and wall display at the top right; publishes its bottom edge as --pc-top-pills-bottom (#308)
         ├── wall-paint-panel.tsx
         ├── actions-panel.tsx
         ├── print-options.tsx            Print / PDF button and its folding options (paper, orientation, scale, outdoor, every floor)
