@@ -65,6 +65,7 @@ import { setOutdoorVisible } from '../three/outdoor';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
 import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
+import { setHeadStripsShown } from '../three/room-corners';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
 import { setLowShellDetail } from '../three/texture-settings';
@@ -280,7 +281,7 @@ export function useSceneEffects({
   const allFloors = view.showAllFloors || walkthroughActive;
   const roofStyle = layout.roof?.style;
   // An explicit Low tier leaves the shell's close-range detail out (reveals,
-  // door head trims; #758). Set in a layout effect, so
+  // door head trims, room corners; #754, #758). Set in a layout effect, so
   // every build effect of the same commit reads it; Auto never sets it.
   const lowShellDetail = view.renderQuality === 'low';
   useLayoutEffect(() => {
@@ -560,6 +561,8 @@ export function useSceneEffects({
         wallHeight: storeyHeight(floor),
         groundY: lowestGround(layout.terrain),
         ...(ghostOpacity !== undefined ? { ghostOpacity } : {}),
+        // Room corners (#754): head strips where a storey or a roof closes the room.
+        roomCorners: { head: index < layout.floors.length - 1 || (roofStyle ?? 'none') !== 'none' },
         onTextureLoaded: invalidate,
       });
       // The reveals and soffit are part of the north wall, so they are built
@@ -608,9 +611,22 @@ export function useSceneEffects({
     tracedPlansKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
-    // Linings (#758).
-    lowShellDetail,
+    // Linings and room corners (#754, #758).
+    lowShellDetail, roofStyle, layout.floors.length,
   ]);
+
+  // The rooms' head strips (#754) show only while walking, under a drawn ceiling.
+  useEffect(() => {
+    if (!setHeadStripsShown(walkthroughActive) || !isReady) return;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!scene || !camera) return;
+    applyWallDisplay(scene, camera.position.x, camera.position.z, wallDisplay, layout.width, layout.height);
+    invalidate();
+    // wallDisplay and the size are read for the re-apply only; the cutaway effect follows them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, walkthroughActive, invalidate, sceneRef, cameraRef]);
+  useEffect(() => () => void setHeadStripsShown(false), []);
 
   // Cutaway on orbit
   useEffect(() => {

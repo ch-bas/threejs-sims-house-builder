@@ -88,8 +88,8 @@ export function patternReliefEnabled(): boolean {
 let lowDetail = false;
 
 /**
- * The explicit Low quality tier (#758): the shell's close-range detail
- * (reveals, door head trims) is left out, as on phones. Auto
+ * The explicit Low quality tier (#758, #754): the shell's close-range detail
+ * (reveals, door head trims, room corners) is left out, as on phones. Auto
  * never sets it: a phone's Auto is Low already and drops them by device, and
  * every other device's Auto keeps them. True when it changed.
  */
@@ -104,3 +104,7 @@ export function revealsEnabled(): boolean {
   return !lowDetail && getPatternSize() > PHONE_PATTERN_SIZE;
 }
 
+/** The room-corner strips along the walls' foot and head (#754): where reveals are. */
+export function roomCornersEnabled(): boolean {
+  return revealsEnabled();
+}
