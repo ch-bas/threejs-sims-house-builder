@@ -6,7 +6,7 @@ const counted = (p: MessageParams, one: string, other: string): string =>
   fill(new Intl.PluralRules('fr').select(Number(p.count)) === 'one' ? one : other, p);
 
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 Murs et sol',
+  wallsTitle: 'Murs et sol',
   floorPatternLabel: 'Motif du sol',
   floorPatternAria: 'Motif du sol',
   wallPatternLabel: 'Motif des murs',
@@ -44,9 +44,9 @@ export const tail: Translation<typeof en> = {
   zoneName: 'Nom de la zone',
   save: 'Enregistrer',
 
-  zonesTitle: '🏷️ Zones',
-  drawingZones: '✏️ Dessin de zones — cliquez pour arrêter',
-  drawZone: '✏️ Dessiner une zone',
+  zonesTitle: 'Zones',
+  drawingZones: 'Dessin de zones — cliquez pour arrêter',
+  drawZone: 'Dessiner une zone',
   drawingHint: 'Tracez un rectangle sur le plan 2D, puis nommez-le.',
   nameRoomsHint: 'Nommez les pièces de cet étage pour voir le coût et la surface de chacune.',
   tooManyWalls: 'Les pièces ne sont pas détectées sur un étage de plus de {count} murs.',

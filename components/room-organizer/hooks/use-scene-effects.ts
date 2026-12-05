@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
 import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
@@ -17,7 +17,7 @@ import {
   planFurniture,
 } from '../lib/furniture-scene';
 import { hasCollisions } from '../lib/geometry';
-import { groundsFromSceneKey, groundsSceneKey } from '../lib/grounds';
+import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey } from '../lib/grounds';
 import { subscribeLanguage } from '../lib/i18n';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
@@ -26,7 +26,7 @@ import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
-import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
+import { hasNeighbours, lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -65,11 +65,13 @@ import { setOutdoorVisible } from '../three/outdoor';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
 import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
+import { setHeadStripsShown } from '../three/room-corners';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
+import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
-import { usePlanCalibration } from './plan-calibration';
+import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
 import { useLanguage } from './use-t';
@@ -278,6 +280,16 @@ export function useSceneEffects({
   // so nothing is ghosted. Leaving restores the user's own choice.
   const allFloors = view.showAllFloors || walkthroughActive;
   const roofStyle = layout.roof?.style;
+  // An explicit Low tier leaves the shell's close-range detail out (reveals,
+  // door head trims, room corners; #754, #758). Set in a layout effect, so
+  // every build effect of the same commit reads it; Auto never sets it.
+  const lowShellDetail = view.renderQuality === 'low';
+  useLayoutEffect(() => {
+    setLowShellDetail(lowShellDetail);
+  }, [lowShellDetail]);
+  useEffect(() => () => void setLowShellDetail(false), []);
+  // A roof closes the top storey's rooms, whatever its style (#754).
+  const roofClosesTop = (roofStyle ?? 'none') !== 'none';
   const ghostOtherFloors = otherFloorGhostOpacity(allFloors, wallDisplay, false) !== undefined;
   // Every storey is built while walking, but indoors only the walker's is
   // drawn, with its neighbours while it is on or near the stairs: a tall
@@ -379,8 +391,8 @@ export function useSceneEffects({
   }, [heldPlansKey]);
   useEffect(() => clearFloorPlanDecodes, []);
   const revealWallsKey = useMemo(
-    () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? [])]),
-    [tracedPlansKey, layout.floors]
+    () => JSON.stringify([tracedPlansKey, layout.floors.map((floor) => floor.hiddenWalls ?? []), lowShellDetail]),
+    [tracedPlansKey, layout.floors, lowShellDetail]
   );
 
   const interiorWallsKey = useMemo(
@@ -423,19 +435,24 @@ export function useSceneEffects({
   // placed on a lit storey the pool stays lit (`keepLit`), even with every
   // one switched off, so the last switch recompiles nothing.
   const isLampOff = useCallback((id: string) => lampsOff.has(id), [lampsOff]);
+  // Garden surfaces (#924): what the lot draws of them, as a value; and of
+  // those the decks garden items stand on, all their heights read.
+  const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
+  const raisedKey = useMemo(() => raisedGroundsKey(groundsKey), [groundsKey]);
   const lampsKeys = useMemo(() => {
     const rendered = { activeFloorIndex: litStorey, showAllFloors: litAllFloors };
     const building = {
       width: layout.width,
       height: layout.height,
       ...(layout.cutout ? { cutout: layout.cutout } : {}),
-      // A garden lamp's bulb rides the slope with its post (#665).
+      // A garden lamp's bulb rides the slope with its post (#665), and a deck (#924).
       ...(layout.terrain ? { terrain: layout.terrain } : {}),
+      ...(raisedKey ? { grounds: groundsFromSceneKey(raisedKey) } : {}),
     };
     const lamps = collectLampLights(layout.floors, rendered, building, isLampOff);
     const keepLit = lamps.length === 0 && lampsOff.size > 0 && collectLampLights(layout.floors, rendered, building).length > 0;
     return { lampsKey: JSON.stringify(lamps), keepLampPoolLit: keepLit };
-  }, [layout.floors, litStorey, litAllFloors, layout.width, layout.height, layout.cutout, layout.terrain, isLampOff, lampsOff.size]);
+  }, [layout.floors, litStorey, litAllFloors, layout.width, layout.height, layout.cutout, layout.terrain, raisedKey, isLampOff, lampsOff.size]);
   const { lampsKey, keepLampPoolLit } = lampsKeys;
 
   // Wall preview during draw mode. On the plan it is the plan's to draw: the
@@ -552,6 +569,8 @@ export function useSceneEffects({
         wallHeight: storeyHeight(floor),
         groundY: lowestGround(layout.terrain),
         ...(ghostOpacity !== undefined ? { ghostOpacity } : {}),
+        // Room corners (#754): head strips where a storey or a roof closes the room.
+        roomCorners: { head: index < layout.floors.length - 1 || roofClosesTop, ceilingHoles: computeFloorOpenings(floor) },
         onTextureLoaded: invalidate,
       });
       // The reveals and soffit are part of the north wall, so they are built
@@ -600,7 +619,22 @@ export function useSceneEffects({
     tracedPlansKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
+    // Linings and room corners (#754, #758).
+    lowShellDetail, roofClosesTop, layout.floors.length,
   ]);
+
+  // The rooms' head strips (#754) show only while walking, under a drawn ceiling.
+  useEffect(() => {
+    if (!setHeadStripsShown(walkthroughActive) || !isReady) return;
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    if (!scene || !camera) return;
+    applyWallDisplay(scene, camera.position.x, camera.position.z, wallDisplay, layout.width, layout.height);
+    invalidate();
+    // wallDisplay and the size are read for the re-apply only; the cutaway effect follows them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, walkthroughActive, invalidate, sceneRef, cameraRef]);
+  useEffect(() => () => void setHeadStripsShown(false), []);
 
   // Cutaway on orbit
   useEffect(() => {
@@ -713,12 +747,13 @@ export function useSceneEffects({
 
     const planned = new Map<string, PlannedFurniture>();
     const nextBuildKeys = new Map<string, string>();
-    // A garden item stands on the ground under it on a sloped site (#665).
+    // A garden item stands on the ground under it on a sloped site (#665), and on a deck (#924).
     const site = {
       width: layout.width,
       height: layout.height,
       cutout: layout.cutout,
       terrain: terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined,
+      grounds: groundsFromSceneKey(raisedKey),
     };
     for (const { index, items, collisions } of furniturePlan) {
       const floor = layout.floors[index];
@@ -754,7 +789,7 @@ export function useSceneEffects({
         const shutters = droppedShutters(item, revealBuilding);
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
-        const standY = (item.position ? gardenGroundY(item, index, item.position, site) : null) ?? floorY;
+        const standY = (item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY;
         planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
         nextBuildKeys.set(
           key,
@@ -849,8 +884,8 @@ export function useSceneEffects({
     revealWallsKey,
     // A stair's rise reads whether it is under a roof (#654).
     roofStyle,
-    // Garden items stand on the ground (#665).
-    terrainFrontY, terrainBackY,
+    // Garden items stand on the ground (#665) and on a deck (#924).
+    terrainFrontY, terrainBackY, raisedKey,
     // Not read in the body: createFurnitureModel picks the rigged person up
     // from the model cache, and this re-runs the build once it's filled.
     peopleModelReady,
@@ -1094,8 +1129,6 @@ export function useSceneEffects({
   // Read once per choice: it asks matchMedia.
   const quality = useMemo(() => currentQuality(view.renderQuality), [view.renderQuality]);
   const { groundTile, richScenery } = quality;
-  // Garden surfaces (#924): what the lot draws of them, as a value.
-  const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1467,14 +1500,14 @@ export function useSceneEffects({
       return;
     }
     const terrain = terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined;
-    const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain };
+    const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain, grounds: groundsFromSceneKey(raisedKey) };
     renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) =>
-      item.position ? gardenGroundY(item, activeFloorIndex, item.position, site) : null
+      item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null
     );
     // activeFloor.items is read through labelsKey only (#409); the storey
     // height, which places a hung item's label (#657), through its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, language, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, layout.width, layout.height, layout.cutout]);
+  }, [isReady, invalidate, threeModuleRef, sceneRef, view.showItemLabels, labelsKey, language, activeFloorY, activeFloor.height, roofStyle, layout.floors.length, activeFloorIndex, terrainFrontY, terrainBackY, raisedKey, layout.width, layout.height, layout.cutout]);
 
   // Roof (#283). Which storey is active only shows or hides it: the roof is
   // built while it is on screen and kept, hidden, below the top storey, so a
@@ -1578,9 +1611,15 @@ export function useSceneEffects({
   const calibration = usePlanCalibration();
   const calibrationPoints = calibration?.points;
   const calibrating = calibration !== null;
+  const calibrationRect = marksCorners(calibration?.phase);
+  // The plan fit's key while corners are marked (#726): the storey and the image size, never the points.
+  const cornersFit = cornersFitOf(calibration);
+  const cornersFloor = cornersFit?.floorIndex;
+  const cornersImageWidth = cornersFit?.imageWidth;
+  const cornersImageHeight = cornersFit?.imageHeight;
   // The plan's lengths and areas follow the unit picked in View options (#725).
   const lengthUnit = useLengthUnit();
-  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
+  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'calibrationRect' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
   planEditRef.current = {
     // The measure tool's points and the pointer's snapped tip (#921).
     measurePreview: view.measurementMode
@@ -1588,6 +1627,7 @@ export function useSceneEffects({
       : null,
     selectedDimensionId,
     calibrationPoints,
+    calibrationRect,
     floorPlanUnclipped: calibrating,
     selectedWallId,
     selectedWallSide,
@@ -1602,7 +1642,7 @@ export function useSceneEffects({
     // Once a frame, however many moves arrive in it.
     const frame = requestAnimationFrame(() => paint2DRef.current?.());
     return () => cancelAnimationFrame(frame);
-  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
+  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrationRect, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
   useEffect(() => {
     invalidate();
     if (!view.view2D) return undefined;
@@ -1610,7 +1650,13 @@ export function useSceneEffects({
     if (!canvas) return undefined;
 
     const keepOut = floorKeepOut(entranceBuilding, activeFloorIndex);
-    const { bounds: fitBounds, offPlan } = planViewFit(layout, activeFloor);
+    const viewFit = planViewFit(layout, activeFloor);
+    const { offPlan } = viewFit;
+    // Marking the house's corners (#726), the whole calibrated image fits.
+    const corners = cornersFloor !== undefined && cornersImageWidth !== undefined && cornersImageHeight !== undefined
+      ? { floorIndex: cornersFloor, imageWidth: cornersImageWidth, imageHeight: cornersImageHeight }
+      : null;
+    const fitBounds = calibrationFitBounds(viewFit.bounds, corners, activeFloorIndex, storeyPlan(layout, activeFloorIndex).floorPlanTransform);
     const paint = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -1692,7 +1738,7 @@ export function useSceneEffects({
       removeRepaintHandler();
       if (paint2DRef.current === paint) paint2DRef.current = null;
     };
-  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores]);
+  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
 
   // The dock folding, the tray opening or a panel mounting moves the plan's
   // free area: repaint. Keyed on the view alone, so a layout edit doesn't

@@ -3,7 +3,7 @@ import type { tail as en } from '../en/tail';
 
 // Turkish keeps the noun singular after a number, so one form does.
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 Duvarlar ve Zemin',
+  wallsTitle: 'Duvarlar ve Zemin',
   floorPatternLabel: 'Zemin Deseni',
   floorPatternAria: 'Zemin deseni',
   wallPatternLabel: 'Duvar Deseni',
@@ -41,9 +41,9 @@ export const tail: Translation<typeof en> = {
   zoneName: 'Bölge adı',
   save: 'Kaydet',
 
-  zonesTitle: '🏷️ Bölgeler',
-  drawingZones: '✏️ Bölge çiziliyor — durdurmak için tıklayın',
-  drawZone: '✏️ Bölge çiz',
+  zonesTitle: 'Bölgeler',
+  drawingZones: 'Bölge çiziliyor — durdurmak için tıklayın',
+  drawZone: 'Bölge çiz',
   drawingHint: '2D planda bir dikdörtgen sürükleyin, sonra ad verin.',
   nameRoomsHint: 'Her birinin maliyetini ve ölçüsünü görmek için bu kattaki odalara ad verin.',
   tooManyWalls: '{count} duvardan fazlası olan bir katta odalar bulunmaz.',

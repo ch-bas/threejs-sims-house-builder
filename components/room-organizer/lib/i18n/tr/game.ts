@@ -45,6 +45,10 @@ export const game: Translation<typeof en> = {
   achKitchenDesc: 'Bir bölgeyi mutfak olarak döşediniz: buzdolabı, ocak ve tezgâh ya da evye.',
   achFiveStarsName: 'Beş Yıldız',
   achFiveStarsDesc: 'Tüm kontrolleri karşılayan bir oda yaptınız: {count} yıldız.',
+  achBedroomFiveName: 'Beş Yıldızlı Yatak Odası',
+  achBedroomFiveDesc: 'Tüm kontrolleri karşılayan bir yatak odası yaptınız: {count} yıldız.',
+  achChefName: 'Şef Mutfağı',
+  achChefDesc: 'Tüm kontrolleri karşılayan bir mutfak yaptınız: {count} yıldız.',
   achHomeName: 'Evim Evim Güzel Evim',
   achHomeDesc: 'Yatak odası, mutfak, banyo ve oturma odası; her biri {stars} yıldız veya üzeri.',
   achNightOwlName: 'Gece Kuşu',
@@ -64,6 +68,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: 'Karanlıktan sonra da işleyen bir ev.',
   chLivedInName: 'Yaşanmış',
   chLivedInBrief: 'Alt katta da üst katta da kimsenin bir eksiği olmayan iki katlı bir ev.',
+  chFullHouseName: 'Kalabalık ev',
+  chFullHouseBrief: 'Üç yatak odası, iki banyo ve kimsenin bir eksiği olmayan iki katlı bir ev.',
+  chDinnerPartyName: 'Akşam yemeği daveti',
+  chDinnerPartyBrief: 'Misafirlere layık bir mutfak, yemek odası ve oturma odası.',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)] ?? String(p.room);
     return `${p.stars}★ veya üzeri ${Number(p.count) === 1 ? 'bir' : String(p.count)} ${room}`;

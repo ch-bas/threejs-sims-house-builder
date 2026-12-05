@@ -4,7 +4,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
 import { themeDescription, themeLabel } from '../lib/i18n/names';
 import { THEME_LIST, type ThemeMeta } from '../lib/themes';
+import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import type { ThemeKey } from '../lib/types';
+
+/** Each theme's glyph (#438), in the HUD's line set. */
+const THEME_ICONS: Readonly<Record<ThemeKey, PlotcraftIconName>> = {
+  modern: 'grid',
+  rustic: 'brick',
+  minimalist: 'box',
+  cozy: 'sofa',
+  tropical: 'tree',
+};
 
 export interface ThemesPanelProps {
   onApply(theme: ThemeKey): void;
@@ -15,7 +25,7 @@ export function ThemesPanel({ onApply }: ThemesPanelProps): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBHouse.themes')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="sparkle" />{t('panelsBHouse.themes')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2">
@@ -43,7 +53,7 @@ function ThemeButton({ theme, onApply }: ThemeButtonProps): JSX.Element {
       className="text-left p-2 rounded border hover:bg-accent transition-colors text-xs"
     >
       <div className="flex items-center gap-2 font-medium">
-        <span>{theme.icon}</span>
+        <InlineIcon name={THEME_ICONS[theme.key]} gap={false} />
         {themeLabel(theme.key)}
       </div>
       <div className="text-muted-foreground mt-1">{themeDescription(theme.key)}</div>

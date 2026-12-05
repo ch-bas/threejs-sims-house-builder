@@ -1,8 +1,10 @@
 import { disposeObject, type ThreeModule } from './builder-utils';
+import { addDoorHeadTrim } from './builders/builders-structure';
 import { fadeGroup } from './collision-tint';
 import { createFurnitureModel } from './furniture-builders';
 import { markOcclusionOverlay } from './occlusion-overlays';
 import { placeWallFaceParts, setBackOpening } from './reveals';
+import { revealsEnabled } from './texture-settings';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -57,6 +59,9 @@ function sharedPadMaterial(THREE: ThreeModule): ThreeNS.MeshBasicMaterial {
  */
 export function buildPlacementGhost(THREE: ThreeModule, item: FurnitureItem, storeyHeight: number): PlacementGhostMesh {
   const model = createFurnitureModel(THREE, item, false, storeyHeight);
+  // The ghost is set back as it moves over an outer wall: a door carries
+  // its head trim hidden, for `setSetback` to show (#758).
+  if (revealsEnabled()) addDoorHeadTrim({ THREE, item, hasCollision: false, baseColor: item.color, opacity: 1, storeyHeight }, model);
   fadeGroup(model, GHOST_OPACITY);
   const glowing: ThreeNS.MeshStandardMaterial[] = [];
   model.traverse((node) => {

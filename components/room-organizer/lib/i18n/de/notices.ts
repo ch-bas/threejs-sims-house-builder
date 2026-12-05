@@ -27,6 +27,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Dein aktuelles Haus ersetzen durch {incoming}?',
   templateLabel: 'Vorlage „{name}“',
   sellBackNote: ' Mit festem Budget wird die Einrichtung zu {rate} % zurückverkauft.',
+  sellBackNoteOff: ' Bei ausgeschaltetem festem Budget wird Einrichtung, die beim Ausschalten schon stand, weiter zu {rate} % zurückverkauft; verbucht für die Zeit, wenn es wieder an ist.',
   replaceTitleNamed: 'Dein aktuelles Haus durch „{name}“ ersetzen?',
   replaceTitleNamedFrom: 'Dein aktuelles Haus durch „{name}“ von {time} ersetzen?',
   replaceTitleRestorePoint: 'Dein aktuelles Haus durch den Wiederherstellungspunkt von {time} ersetzen?',
@@ -40,6 +41,7 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Die ersetzten Möbel wurden zu {rate} % zurückverkauft: {amount} abgeschrieben.',
+  templateBookedLater: 'Die ersetzten Möbel wurden zu {rate} % zurückverkauft: {amount} verbucht für die Zeit, wenn das feste Budget wieder an ist.',
   challengeFundsNote:
     ' Die Herausforderung bringt eigene Mittel mit, {funds}, und schaltet das feste Budget ein; die Mittel dieses Hauses kehren mit dem Haus zurück.',
 
@@ -89,6 +91,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p: MessageParams): string =>
     p.count === 1 ? 'Wenn du dieses behältst, wird das älteste Foto entfernt.' : `Wenn du dieses behältst, werden die ${p.count} ältesten Fotos entfernt.`,
   albumFullConfirm: 'Behalten und entfernen',
+  albumFullKeepsFirst: 'Das erste Foto des Hauses bleibt immer, für „Vorher / nachher“.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Das Set konnte nicht gespeichert werden – der Browserspeicher ist voll.',

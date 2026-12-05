@@ -1,4 +1,4 @@
-import { type BuilderContext, material, mesh } from '../builder-utils';
+import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import type * as ThreeNS from 'three';
 
 export function buildFence({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
@@ -305,5 +305,173 @@ export function buildPond({ THREE, item, hasCollision, baseColor, opacity }: Bui
     bulb.position.set(item.width * px, item.height + 0.7, item.depth * pz);
     group.add(bulb);
   }
+  return group;
+}
+
+// ---------------------------------------------------------------------------
+// Hot tub and car (#621)
+// ---------------------------------------------------------------------------
+
+/** The hot tub's acrylic shell and lip, whatever its cladding. */
+const SPA_SHELL = 0xe8eef0;
+/** Its water, fixed like the pool's tiles: the item's colour is the cladding. */
+const SPA_WATER = 0x4fc3d9;
+/** Its cladding walls' thickness, and the lip on top of them, metres. */
+const SPA_WALL = 0.2;
+const SPA_LIP = 0.06;
+/** How far the shell lining stands in from the cladding's inner faces: no shared face to z-fight (#276). */
+const SPA_LINING_GAP = 0.005;
+
+/**
+ * A hot tub (#621): timber-clad walls in the item's colour round a well
+ * lined with a pale shell, a lip on top, water a little under it, and four
+ * dark headrests in the corners.
+ */
+export function buildHotTub({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
+  const { width: w, depth: d, height: h } = item;
+  const group = new THREE.Group();
+  const cladMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.8 });
+  const shellMat = material(THREE, hasCollision ? 0xff0000 : SPA_SHELL, hasCollision, opacity, { roughness: 0.3 });
+  const padMat = material(THREE, hasCollision ? 0xff0000 : 0x37474f, hasCollision, opacity, { roughness: 0.7 });
+  const waterMat = new THREE.MeshStandardMaterial({ color: SPA_WATER, roughness: 0.1, metalness: 0, transparent: true, opacity: 0.75 });
+
+  const t = Math.min(SPA_WALL, w / 4, d / 4);
+  const wallH = h - SPA_LIP;
+  const innerW = w - 2 * t;
+  const innerD = d - 2 * t;
+  const floorY = Math.max(0.05, h - 0.7);
+  // The cladding: four walls with a batten groove every 15 cm along each face.
+  const clad: ThreeNS.BufferGeometry[] = [
+    softBox(THREE, w, wallH, t, EDGE.wood).translate(0, wallH / 2, -d / 2 + t / 2),
+    softBox(THREE, w, wallH, t, EDGE.wood).translate(0, wallH / 2, d / 2 - t / 2),
+    softBox(THREE, t, wallH, innerD, EDGE.wood).translate(-w / 2 + t / 2, wallH / 2, 0),
+    softBox(THREE, t, wallH, innerD, EDGE.wood).translate(w / 2 - t / 2, wallH / 2, 0),
+    // A plinth under the well, so it has a bottom.
+    softBox(THREE, innerW, floorY, innerD, EDGE.wood).translate(0, floorY / 2, 0),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, clad), cladMat));
+
+  // The lip round the top, the well's lining and its floor, all in the shell.
+  const lineW = innerW - 2 * SPA_LINING_GAP;
+  const lineD = innerD - 2 * SPA_LINING_GAP;
+  const liningH = wallH - floorY;
+  const shell: ThreeNS.BufferGeometry[] = [
+    softBox(THREE, w, SPA_LIP, t, 0.015).translate(0, h - SPA_LIP / 2, -d / 2 + t / 2),
+    softBox(THREE, w, SPA_LIP, t, 0.015).translate(0, h - SPA_LIP / 2, d / 2 - t / 2),
+    softBox(THREE, t, SPA_LIP, innerD, 0.015).translate(-w / 2 + t / 2, h - SPA_LIP / 2, 0),
+    softBox(THREE, t, SPA_LIP, innerD, 0.015).translate(w / 2 - t / 2, h - SPA_LIP / 2, 0),
+    softBox(THREE, lineW, 0.02, lineD, 0.005).translate(0, floorY + 0.01 + SPA_LINING_GAP, 0),
+    ...[-1, 1].map((s) => softBox(THREE, lineW, liningH, 0.01, 0.003).translate(0, floorY + liningH / 2, s * (lineD / 2 - 0.005))),
+    ...[-1, 1].map((s) => softBox(THREE, 0.01, liningH, lineD - 0.02, 0.003).translate(s * (lineW / 2 - 0.005), floorY + liningH / 2, 0)),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, shell), shellMat));
+
+  // The water, filling the well to 10 cm under the lip.
+  const waterTop = h - SPA_LIP - 0.1;
+  const water = mesh(THREE, new THREE.BoxGeometry(lineW - 0.02, waterTop - floorY - 0.03, lineD - 0.02), waterMat);
+  water.position.y = (waterTop + floorY + 0.03) / 2;
+  water.castShadow = false;
+  group.add(water);
+
+  // A headrest in each corner, on the lip's inner edge.
+  const pads = [-1, 1].flatMap((sx) =>
+    [-1, 1].map((sz) => softBox(THREE, 0.24, 0.1, 0.1, 0.03).translate(sx * (innerW / 2 - 0.2), h - SPA_LIP - 0.02, sz * (innerD / 2 - 0.05)))
+  );
+  group.add(mesh(THREE, mergeParts(THREE, pads), padMat));
+  return group;
+}
+
+/** A car's tyres, its glass, its bumpers and grille, and the hubcaps. */
+const TYRE = 0x1b1b1b;
+const CAR_GLASS = 0x22303a;
+const CAR_TRIM = 0x2e2e2e;
+const HUBCAP = 0xc0c6ca;
+/** A car's wheel radius, metres, and its tyre's width. */
+const WHEEL_RADIUS = 0.32;
+const TYRE_WIDTH = 0.22;
+/**
+ * A parked car's lamps are off: just enough glow to read as glass by day.
+ * They are not lamps (`lib/night-lights`), so the night doesn't light them.
+ */
+const CAR_LAMP_GLOW = 0.04;
+
+/**
+ * A small family car (#621), its length along the item's depth and its
+ * bonnet at the front (+z): a body in the item's colour on four wheels, a
+ * glasshouse with a roof panel and a pillar each side, bumpers, a grille,
+ * headlights and tail lights. Built inside its catalogue box.
+ */
+export function buildCar({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
+  const { width: w, depth: d, height: h } = item;
+  const group = new THREE.Group();
+  const paintMat = material(THREE, baseColor, hasCollision, opacity, { roughness: 0.25, metalness: 0 });
+  const glassMat = material(THREE, hasCollision ? 0xff0000 : CAR_GLASS, hasCollision, opacity, { roughness: 0.08, metalness: 0 });
+  const trimMat = material(THREE, hasCollision ? 0xff0000 : CAR_TRIM, hasCollision, opacity, { roughness: 0.7 });
+  const tyreMat = material(THREE, hasCollision ? 0xff0000 : TYRE, hasCollision, opacity, { roughness: 0.95 });
+  const hubMat = material(THREE, hasCollision ? 0xff0000 : HUBCAP, hasCollision, opacity, { roughness: 0.3, metalness: 1 });
+  const headMat = material(THREE, hasCollision ? 0xff0000 : 0xf5f5f0, hasCollision, opacity, { roughness: 0.1, emissive: 0xfff4d6, emissiveIntensity: CAR_LAMP_GLOW });
+  const tailMat = material(THREE, hasCollision ? 0xff0000 : 0xb71c1c, hasCollision, opacity, { roughness: 0.2, emissive: 0x7f0000, emissiveIntensity: CAR_LAMP_GLOW });
+
+  const r = Math.min(WHEEL_RADIUS, h * 0.24);
+  const bodyBottom = r * 0.9;
+  const beltY = Math.max(bodyBottom + 0.3, h * 0.47);
+  const roofY = h - 0.05;
+  const front = d / 2;
+  const back = -d / 2;
+  // The glasshouse, from the back screen's foot to the windscreen's foot.
+  const rearFoot = back + d * 0.11;
+  const rearTop = back + d * 0.24;
+  const frontTop = front - d * 0.4;
+  const frontFoot = front - d * 0.24;
+  const cabinW = w - 0.2;
+
+  const paint = [
+    softBox(THREE, w - 0.04, beltY - bodyBottom, d - 0.06, 0.08).translate(0, (beltY + bodyBottom) / 2, 0),
+    // The roof panel over the glasshouse, and the B pillar each side.
+    softBox(THREE, cabinW - 0.04, h - roofY, frontTop - rearTop + 0.06, 0.02).translate(0, (roofY + h) / 2, (rearTop + frontTop) / 2),
+    softBox(THREE, cabinW + 0.02, roofY - beltY, 0.08, 0.01).translate(0, (roofY + beltY) / 2, (rearTop + frontTop) / 2 - 0.15),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, paint), paintMat));
+
+  // The glasshouse: a side profile in (z, y), extruded across the car.
+  const profile = new THREE.Shape();
+  profile.moveTo(rearFoot, beltY);
+  profile.lineTo(frontFoot, beltY);
+  profile.lineTo(frontTop, roofY);
+  profile.lineTo(rearTop, roofY);
+  profile.lineTo(rearFoot, beltY);
+  const glasshouse = new THREE.ExtrudeGeometry(profile, { depth: cabinW, bevelEnabled: false });
+  // Shape x is the car's z: turn it so, and centre it across the car.
+  glasshouse.rotateY(-Math.PI / 2);
+  glasshouse.translate(cabinW / 2, 0, 0);
+  group.add(mesh(THREE, glasshouse, glassMat));
+
+  // Four wheels, a hubcap on each.
+  const wheelX = w / 2 - TYRE_WIDTH / 2 - 0.006;
+  const axleZ = d / 2 - d * 0.17;
+  const tyres: ThreeNS.BufferGeometry[] = [];
+  const hubs: ThreeNS.BufferGeometry[] = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      tyres.push(new THREE.CylinderGeometry(r, r, TYRE_WIDTH, 24).rotateZ(Math.PI / 2).translate(sx * wheelX, r, sz * axleZ));
+      hubs.push(new THREE.CylinderGeometry(r * 0.6, r * 0.6, TYRE_WIDTH + 0.01, 16).rotateZ(Math.PI / 2).translate(sx * wheelX, r, sz * axleZ));
+    }
+  }
+  group.add(mesh(THREE, mergeParts(THREE, tyres), tyreMat));
+  group.add(mesh(THREE, mergeParts(THREE, hubs), hubMat));
+
+  // Bumpers at both ends and the grille between the headlights.
+  const bumperY = bodyBottom + 0.08;
+  const trim = [
+    softBox(THREE, w - 0.06, 0.14, 0.06, 0.02).translate(0, bumperY, front - 0.03),
+    softBox(THREE, w - 0.06, 0.14, 0.06, 0.02).translate(0, bumperY, back + 0.03),
+    softBox(THREE, w * 0.36, 0.12, 0.02, 0.005).translate(0, beltY - 0.14, front - 0.035),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, trim), trimMat));
+  const lampY = beltY - 0.12;
+  const heads = [-1, 1].map((s) => softBox(THREE, 0.32, 0.1, 0.02, 0.008).translate(s * (w / 2 - 0.3), lampY, front - 0.035));
+  group.add(mesh(THREE, mergeParts(THREE, heads), headMat));
+  const tails = [-1, 1].map((s) => softBox(THREE, 0.3, 0.1, 0.02, 0.008).translate(s * (w / 2 - 0.28), lampY, back + 0.035));
+  group.add(mesh(THREE, mergeParts(THREE, tails), tailMat));
   return group;
 }

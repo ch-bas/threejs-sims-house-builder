@@ -17,6 +17,7 @@ import {
   type PrintOptions,
   type PrintOrientation,
 } from '../lib/plan-export/print-scale';
+import { InlineIcon } from '../plotcraft/icon';
 
 /**
  * The print-to-scale button and its options (#435, #405, #424): paper,
@@ -52,7 +53,7 @@ export function PrintPlanControl(): JSX.Element {
         aria-expanded={open}
         aria-controls={formId}
       >
-        {t('panelsBHouse.printButton')}
+        <InlineIcon name="printer" />{t('panelsBHouse.printButton')}
       </Button>
       {open && (
         <div id={formId} role="group" aria-label={t('panelsBHouse.printOptions')} className="col-span-2 space-y-2 rounded-md border p-2">

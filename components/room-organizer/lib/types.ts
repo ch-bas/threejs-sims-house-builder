@@ -150,6 +150,11 @@ export type FurnitureType =
   | 'wood-stove'
   | 'column'
   | 'room-divider'
+  // #621
+  | 'treadmill'
+  | 'exercise-bike'
+  | 'hot-tub'
+  | 'car'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -225,7 +230,10 @@ export type WindowStyle =
   | 'casement'
   | 'arched'
   | 'strip'
-  | 'shuttered';
+  | 'shuttered'
+  // #621: a sash window's two sashes slide up and down, a sliding window's two panes side to side.
+  | 'sash'
+  | 'slider';
 export type OpeningStyle = DoorStyle | WindowStyle;
 
 export interface FurnitureItem {
@@ -526,6 +534,12 @@ export interface HardBudget {
   enabled?: false;
   /** The house's funds (#609); absent means DEFAULT_BUDGET. Kept while the hard budget is off. */
   amount?: number;
+  /**
+   * Only while switched off (#609): ids of the furniture standing when it
+   * went off. Selling one of those still books the loss; what was bought and
+   * sold while off doesn't. Absent: nothing held.
+   */
+  held?: string[];
 }
 
 /** A house's challenge brief (#909): which one (`CHALLENGES` id) and when it started (ms since the epoch). */

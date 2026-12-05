@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': '拱形窗',
   'window:strip': '高位条窗',
   'window:shuttered': '百叶窗',
+  'window:sash': '上下推拉窗',
+  'window:slider': '左右推拉窗',
   fireplace: '壁炉',
   'wood-stove': '柴火炉',
   column: '柱子',
   'room-divider': '屏风隔断',
+  // #621
+  'treadmill': '跑步机',
+  'exercise-bike': '健身单车',
+  'hot-tub': '户外按摩池',
+  'car': '汽车',
 
   'lamp:desk': '台灯',
   'security-camera:dome': '半球摄像头',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': '拱窗',
   'style:window:strip': '条窗',
   'style:window:shuttered': '百叶',
+  'style:window:sash': '上下推拉',
+  'style:window:slider': '左右推拉',
 
   'theme:modern': '现代',
   'theme:modern:description': '冷灰色调、光洁表面、蓝色点缀。',

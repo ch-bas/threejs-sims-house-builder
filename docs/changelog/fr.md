@@ -2,6 +2,19 @@
 
 Les lignes « Added » des versions de CHANGELOG.md en français, pour la carte Nouveautés (#1047). Chaque version a exactement autant de points que le changelog anglais, dans le même ordre ; les liens et les parenthèses disparaissent sur la carte, et une ligne de plus de 110 caractères est coupée à un mot. Les versions non traduites s’affichent en anglais.
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- Fenêtres à guillotine et coulissante, tapis de course, vélo d’appartement, spa extérieur et voiture ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- Terrasses en bois une marche sur la pelouse ou à niveau contre la maison, avec objets de jardin dessus ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- Marquez deux coins extérieurs sur un plan étalonné et la maison prend cette taille ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- L’album met côte à côte première et dernière photo de chaque maison ; Stockage et sauvegarde donne sa taille ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- Les habitants allument la télé qu’ils regardent ; leur fiche montre l’humeur de tous au-dessus de leur tête ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- Défis « Maison pleine » et « Dîner entre amis », succès « Chambre cinq étoiles » et « Cuisine de chef » ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- Nouveautés propose un lien « Me montrer » qui ouvre le panneau où se trouve chaque nouveauté ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- Une ombre douce au pied des murs, et des portes extérieures avec un linteau mouluré et des vantaux à panneaux ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- L’application en hindi : dix langues en tout <!-- show-me: language -->
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -11,7 +24,7 @@ Les lignes « Added » des versions de CHANGELOG.md en français, pour la ca
 - Maisons remises : honoraires et réputation ; les niveaux ouvrent terrains, objets, étages et clients exigeants ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - Une commande du jour : le même client pour tous chaque jour, avec une série et un résultat à partager ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - L’écran Carrière d’architecte, dans Gérer, montre vos gains, votre niveau et vos maisons terminées ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- L’application en indonésien, en espagnol et en portugais du Brésil : neuf langues en tout
+- L’application en indonésien, en espagnol et en portugais du Brésil : neuf langues en tout <!-- show-me: language -->
 - « Remplacer » aligne maisons et réglages sur une sauvegarde ; « Annuler le remplacement » les rétablit ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - Toits à deux pans et à quatre pans sur les maisons en L, à l’écran et dans chaque export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - Chaque étage peut être tracé d’après sa propre image de plan ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))

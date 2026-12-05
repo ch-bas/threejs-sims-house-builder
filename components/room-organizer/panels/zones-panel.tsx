@@ -16,6 +16,7 @@ import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { planFloorIndex } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
 import { MAX_ZONES, defaultZoneName, hasFloorFinish, nextZoneColor, roomsToName, zoneFromRoom, zoneStats } from '../lib/zones';
+import { Icon, InlineIcon } from '../plotcraft/icon';
 import { FLOOR_PATTERN_NAMES } from './walls-panel';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { FloorPattern, RoomZone } from '../lib/types';
@@ -130,7 +131,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('tail.zonesTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="tag" />{t('tail.zonesTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         <Button
@@ -141,6 +142,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
           disabled={!drawing && zones.length >= MAX_ZONES}
           onClick={toggleDrawing}
         >
+          <InlineIcon name="build" />
           {drawing ? t('tail.drawingZones') : t('tail.drawZone')}
         </Button>
         <p className="text-xs text-muted-foreground">
@@ -233,7 +235,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                     aria-label={t('tail.deleteZone', { zone: zone.name })}
                     onClick={() => actions.removeZone(zone.id)}
                   >
-                    ✕
+                    <Icon name="close" size={12} />
                   </Button>
                   <ZoneFinish zone={zone} />
                 </li>

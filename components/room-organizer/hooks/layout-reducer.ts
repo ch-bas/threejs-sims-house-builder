@@ -1,4 +1,4 @@
-import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, withFunds } from '../lib/budget';
+import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, switchHardBudget, withFunds } from '../lib/budget';
 import { catalogFields } from '../lib/catalog-variants';
 import {
   DEFAULT_ROOF,
@@ -11,7 +11,7 @@ import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } fro
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { repairFloorPlanTransform } from '../lib/floor-plan-fit';
+import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
 import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
@@ -37,7 +37,7 @@ import {
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
-import { floorWithoutPlan, plansFollowFloors, withStoreyPlan } from '../lib/storey-plans';
+import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
 import {
   ENTRANCE_DOOR_ID,
@@ -60,6 +60,7 @@ import type {
   EntranceSpec,
   FloorLayout,
   FloorPattern,
+  FloorPlanFields,
   FloorPlanFitMode,
   FloorPlanMode,
   FloorPlanTransform,
@@ -77,6 +78,7 @@ import type {
   SofaShape,
   StairsShape,
   TerrainSpec,
+  Vec2,
   WallId,
   WallPattern,
   FootprintCutout,
@@ -90,6 +92,8 @@ export type LayoutAction =
   | { type: 'setName'; name: string }
   | { type: 'setWidth'; width: number }
   | { type: 'setHeight'; height: number }
+  /** The house resized to a calibrated plan's walls, every storey's calibrated image moved by `shift`, in one step (#726). */
+  | { type: 'fitHouseToPlan'; width: number; depth: number; shift: Vec2 }
   | { type: 'setCutout'; cutout: FootprintCutout | null }
   // floor-scoped finishes — target the active floor
   | { type: 'setFloorColor'; color: string }
@@ -204,6 +208,7 @@ export { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT };
 const ENTRANCE_RESYNC_ACTIONS: ReadonlySet<LayoutAction['type']> = new Set([
   'setWidth',
   'setHeight',
+  'fitHouseToPlan',
   'setCutout',
   'setTerrain',
   'setStoreyHeight',
@@ -294,6 +299,32 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         const height = clampRoomDimension(action.height);
         return height === layout.height ? layout : pinsFollowFootprint(layout, refitFootprint(layout, layout.width, height));
       });
+    // Both sides at once, as a resize from Room settings would refit them,
+    // and refused whole (the images stay put) when the cut can't take the
+    // size. Every storey's calibrated image moves by the same shift, so
+    // stacked scans stay lined up; what is drawn over them stays put.
+    case 'fitHouseToPlan': {
+      const width = clampRoomDimension(action.width);
+      const depth = clampRoomDimension(action.depth);
+      const before = state.layout;
+      const plan = storeyPlan(before, state.activeFloorIndex);
+      if (!hasPlanImage(plan) || !plan.floorPlanTransform) return state;
+      const sized = width === before.width && depth === before.height
+        ? state
+        : resizeRefusal(before, width, depth) === null
+          ? withLayout(state, (layout) => pinsFollowFootprint(layout, refitFootprint(layout, width, depth)))
+          : null;
+      if (!sized) return state;
+      const { x: dx, z: dz } = action.shift;
+      return withLayout(sized, (layout) =>
+        mapPlanHolders(layout, (fields) => {
+          const current = fields.floorPlanTransform;
+          if (!current || !hasPlanImage(fields)) return fields;
+          const moved = movedFloorPlan(current, dx, dz);
+          return moved === current ? fields : withPlanTransform(fields, moved);
+        })
+      );
+    }
 
     // -- site (#202) -------------------------------------------------------
     // Clamped here too, so an out-of-range slope can't reach the save and
@@ -450,20 +481,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     }
     case 'setFloorPlanTransform':
-      return withPlan(state, state.activeFloorIndex, (plan) => {
-        if (action.transform === null) {
-          if (plan.floorPlanTransform === undefined) return plan;
-          const next = { ...plan };
-          delete next.floorPlanTransform;
-          return next;
-        }
-        // Through the schema's repair, so the store never holds what a load would drop.
-        const transform = repairFloorPlanTransform(action.transform);
-        if (!transform || !hasPlanImage(plan)) return plan;
-        const current = plan.floorPlanTransform;
-        if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return plan;
-        return { ...plan, floorPlanTransform: transform };
-      });
+      return withPlan(state, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
     // Clamped like every other channel the schema bounds (#418).
     case 'setFloorPlanOpacity':
       return withPlan(state, state.activeFloorIndex, (plan) => {
@@ -601,19 +619,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     }
 
     case 'setHardBudget':
-      // Off keeps a write-off, so off-and-on can't wipe sale losses; a
-      // budget that never sold anything leaves no field behind.
-      return withLayout(state, (layout) => {
-        if (isHardBudgetOn(layout) === action.on) return layout;
-        const writeOff = layout.budget?.writeOff ?? 0;
-        // The funds (#609) stay through both switches.
-        const amount = layout.budget?.amount;
-        const funds = amount !== undefined ? { amount } : {};
-        if (action.on) return { ...layout, budget: { writeOff, ...funds } };
-        if (writeOff > 0 || amount !== undefined) return { ...layout, budget: { writeOff, enabled: false, ...funds } };
-        const { budget: _off, ...rest } = layout;
-        return rest;
-      });
+      // Off keeps the field, write-off and funds, so off-and-on can't wipe
+      // sale losses and a sale while off is still booked (#609).
+      return withLayout(state, (layout) => switchHardBudget(layout, action.on));
 
     case 'setFunds':
       // Lowering the funds under what is already spent is allowed, like
@@ -1314,6 +1322,25 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Plan fields with a calibration set (#726), or cleared by null. Through the
+ * schema's repair, so the store never holds what a load would drop; only an
+ * image takes one. The same fields when nothing changes.
+ */
+function withPlanTransform<F extends FloorPlanFields>(plan: F, requested: FloorPlanTransform | null): F {
+  if (requested === null) {
+    if (plan.floorPlanTransform === undefined) return plan;
+    const next = { ...plan };
+    delete next.floorPlanTransform;
+    return next;
+  }
+  const transform = repairFloorPlanTransform(requested);
+  if (!transform || !hasPlanImage(plan)) return plan;
+  const current = plan.floorPlanTransform;
+  if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return plan;
+  return { ...plan, floorPlanTransform: transform };
+}
 
 /** `state` with storey `index`'s plan fields run through `update` (lib/storey-plans.ts, #936). */
 function withPlan(state: LayoutState, index: number, update: PlanFieldsMapper): LayoutState {

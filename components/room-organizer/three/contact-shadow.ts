@@ -71,8 +71,8 @@ export function paintContactPlan(ctx: PaintContext, plan: ContactPlan, { width, 
     ctx.shadowBlur = layer.blur * scale;
     ctx.shadowColor = `rgba(0,0,0,${layer.alpha})`;
   };
-  const trace = (corners: ReadonlyArray<[number, number]>, shift = 0): void => {
-    ctx.beginPath();
+  const trace = (corners: ReadonlyArray<[number, number]>, shift = 0, fresh = true): void => {
+    if (fresh) ctx.beginPath();
     corners.forEach(([x, z], i) => {
       if (i === 0) ctx.moveTo(px(x) + shift, pz(z));
       else ctx.lineTo(px(x) + shift, pz(z));
@@ -107,11 +107,19 @@ export function paintContactPlan(ctx: PaintContext, plan: ContactPlan, { width, 
   }
   wipe(plan.doors);
 
+  // One fill a layer, every patch of its kind in one path: a canvas shadow
+  // blurs once per fill, and a blur a patch cost about 70 ms on a 150-item
+  // floor at every repaint. Black over black composes the same in any order;
+  // only patches that overlap now share one patch's darkness instead of
+  // stacking.
   ctx.shadowOffsetX = OFFSCREEN;
-  for (const blob of plan.blobs) {
-    for (const layer of blob.figure ? FIGURE_LAYERS : blob.raised ? RAISED_LAYERS : SOLID_LAYERS) {
+  for (const [layers, kind] of [[SOLID_LAYERS, 'solid'], [RAISED_LAYERS, 'raised'], [FIGURE_LAYERS, 'figure']] as const) {
+    const blobs = plan.blobs.filter((blob) => (blob.figure ? 'figure' : blob.raised ? 'raised' : 'solid') === kind);
+    if (blobs.length === 0) continue;
+    for (const layer of layers) {
       shade(layer);
-      trace(rectCorners(blob), -OFFSCREEN);
+      ctx.beginPath();
+      for (const blob of blobs) trace(rectCorners(blob), -OFFSCREEN, false);
       ctx.fill();
     }
   }

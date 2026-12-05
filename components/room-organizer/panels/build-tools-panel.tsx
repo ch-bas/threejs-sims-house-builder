@@ -6,7 +6,7 @@ import { useCatalogShown } from '../hooks/use-app-mode';
 import { useScrollCue } from '../hooks/use-scroll-cue';
 import { useT } from '../hooks/use-t';
 import { buildToolLabel, buildToolsTitle, categoriesForMode, type BuildToolKey } from '../lib/modes';
-import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { Icon, iconForCategory, type PlotcraftIconName } from '../plotcraft/icon';
 import type { MessageId } from '../lib/i18n';
 
 export type BuildToolCategory = BuildToolKey;
@@ -18,19 +18,19 @@ interface ToolSpec {
 }
 
 const TOOL_SPECS: Readonly<Record<BuildToolCategory, ToolSpec>> = {
-  structure:   { icon: 'window',    hint: 'aTools.toolStructure' },
+  structure:   { icon: iconForCategory('structure'),   hint: 'aTools.toolStructure' },
   walls:       { icon: 'wall',      hint: 'aTools.toolWalls' },
-  seating:     { icon: 'chair',     hint: 'aTools.toolSeating' },
-  tables:      { icon: 'table',     hint: 'aTools.toolTables' },
-  bedroom:     { icon: 'bed',       hint: 'aTools.toolBedroom' },
-  storage:     { icon: 'bookshelf', hint: 'aTools.toolStorage' },
-  kitchen:     { icon: 'fireplace', hint: 'aTools.toolKitchen' },
-  bathroom:    { icon: 'bath',      hint: 'aTools.toolBathroom' },
-  decor:       { icon: 'plant',     hint: 'aTools.toolDecor' },
-  electronics: { icon: 'light',     hint: 'aTools.toolElectronics' },
-  security:    { icon: 'vision',    hint: 'aTools.toolSecurity' },
-  outdoor:     { icon: 'tree',      hint: 'aTools.toolOutdoor' },
-  people:      { icon: 'person',    hint: 'aTools.toolPeople' },
+  seating:     { icon: iconForCategory('seating'),     hint: 'aTools.toolSeating' },
+  tables:      { icon: iconForCategory('tables'),      hint: 'aTools.toolTables' },
+  bedroom:     { icon: iconForCategory('bedroom'),     hint: 'aTools.toolBedroom' },
+  storage:     { icon: iconForCategory('storage'),     hint: 'aTools.toolStorage' },
+  kitchen:     { icon: iconForCategory('kitchen'),     hint: 'aTools.toolKitchen' },
+  bathroom:    { icon: iconForCategory('bathroom'),    hint: 'aTools.toolBathroom' },
+  decor:       { icon: iconForCategory('decor'),       hint: 'aTools.toolDecor' },
+  electronics: { icon: iconForCategory('electronics'), hint: 'aTools.toolElectronics' },
+  security:    { icon: iconForCategory('security'),    hint: 'aTools.toolSecurity' },
+  outdoor:     { icon: iconForCategory('outdoor'),     hint: 'aTools.toolOutdoor' },
+  people:      { icon: iconForCategory('people'),      hint: 'aTools.toolPeople' },
 };
 
 export interface BuildToolsPanelProps {

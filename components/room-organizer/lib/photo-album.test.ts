@@ -3,6 +3,8 @@ import {
   ALBUM_CAP,
   albumFileExtension,
   albumPhotoFile,
+  albumUsageOf,
+  beforeAfterPair,
   browserImageChannels,
   createMemoryAlbumStore,
   deleteFromAlbum,
@@ -12,9 +14,13 @@ import {
   isAlbumPhoto,
   isQuotaError,
   keepInAlbum,
+  measureAlbum,
+  measureObjectStore,
   newPhotoId,
   oldestFirst,
   openAlbum,
+  openDatabase,
+  photoBytes,
   photoShareData,
   resetAlbumForTests,
   saveToAlbum,
@@ -22,6 +28,7 @@ import {
   sheetTakesFile,
   subscribeAlbum,
   transactionDone,
+  withBytes,
   type AlbumPhoto,
   type AlbumStore,
 } from './photo-album';
@@ -52,10 +59,13 @@ describe('photo album (#912)', () => {
     expect(oldestFirst([photo('b', 5), photo('a', 5), photo('c', 1)]).map((p) => p.id)).toEqual(['c', 'a', 'b']);
   });
 
-  it('evicts nothing under the cap, and the oldest at it', () => {
+  it('evicts nothing under the cap, and the oldest but the first at it', () => {
     const photos = Array.from({ length: ALBUM_CAP }, (_, i) => photo(`p${i}`, 100 - i));
     expect(evictionFor(photos.slice(1))).toEqual([]);
-    expect(evictionFor(photos).map((p) => p.id)).toEqual([`p${ALBUM_CAP - 1}`]);
+    // p29 is the house's first photo, the album's "Before": the next oldest goes.
+    expect(evictionFor(photos).map((p) => p.id)).toEqual([`p${ALBUM_CAP - 2}`]);
+    // A cap of one has no room to keep it.
+    expect(evictionFor([photo('only', 1)], 1).map((p) => p.id)).toEqual(['only']);
     expect(evictionFor(photos, 28).map((p) => p.id)).toHaveLength(3);
   });
 
@@ -81,8 +91,10 @@ describe('photo album (#912)', () => {
     expect(await saveToAlbum(store, photo('new', 9000), () => Promise.resolve(true))).toEqual({ kind: 'saved', evicted: 1, state: 'session' });
     const kept = await store.listHouse('house-a');
     expect(kept).toHaveLength(ALBUM_CAP);
-    expect(kept[0]?.id).toBe('house-a-1');
+    // The first photo stays (the "Before"); the next oldest went.
+    expect(kept.slice(0, 2).map((p) => p.id)).toEqual(['house-a-0', 'house-a-2']);
     expect(kept.at(-1)?.id).toBe('new');
+    expect(beforeAfterPair(kept)?.before.id).toBe('house-a-0');
     // Another house's photos never count against this one.
     expect(await store.listHouse('house-b')).toHaveLength(3);
   });
@@ -95,6 +107,7 @@ describe('photo album (#912)', () => {
     const kept = await store.listHouse('house-a');
     expect(kept).toHaveLength(ALBUM_CAP);
     expect(kept.slice(-2).map((p) => p.id)).toEqual(['other-tab', 'new']);
+    expect(kept[0]?.id).toBe('house-a-0');
   });
 
   it('reports a full disk and loses nothing', async () => {
@@ -290,5 +303,169 @@ describe('photo album (#912)', () => {
 
   it('mints distinct ids', () => {
     expect(newPhotoId(1)).not.toBe(newPhotoId(1));
+  });
+});
+
+describe('photo album: before / after and the meter (#912)', () => {
+  it('pairs the first photo with the latest, in any order', () => {
+    const pair = beforeAfterPair([photo('mid', 2000), photo('last', 3000), photo('first', 1000)]);
+    expect(pair?.before.id).toBe('first');
+    expect(pair?.after.id).toBe('last');
+  });
+
+  it('has no pair under two photos, or when every photo shares one moment', () => {
+    expect(beforeAfterPair([])).toBeNull();
+    expect(beforeAfterPair([photo('only', 1000)])).toBeNull();
+    expect(beforeAfterPair([photo('a', 1000), photo('b', 1000)])).toBeNull();
+  });
+
+  it('counts a photo’s bytes as its copy plus its thumbnail', () => {
+    expect(photoBytes({ image: new ArrayBuffer(100), thumb: null })).toBe(100);
+    expect(photoBytes({ image: new ArrayBuffer(100), thumb: 'data:image/jpeg;base64,AAAA' })).toBe(100 + 27);
+    expect(albumUsageOf([])).toEqual({ photos: 0, bytes: 0 });
+  });
+
+  it('measures every house’s photos together', async () => {
+    const store = createMemoryAlbumStore();
+    await fill(store, 3);
+    await fill(store, 2, 'house-b');
+    expect(await store.measure()).toEqual({ photos: 5, bytes: 5 * 8 });
+  });
+
+  it('stores each photo’s size with it', async () => {
+    const store = createMemoryAlbumStore();
+    await store.put({ ...photo('a', 1000), thumb: 'data:x' });
+    expect((await store.listHouse('house-a'))[0]?.bytes).toBe(8 + 6);
+    expect(withBytes({ image: new ArrayBuffer(4), thumb: null, bytes: 99 }).bytes).toBe(99);
+  });
+
+  it('measures the page’s album once it is open, with where it lives', async () => {
+    const store = await openAlbum(null);
+    await fill(store, 2);
+    expect(await measureAlbum(null)).toEqual({ photos: 2, bytes: 16, state: 'session' });
+    resetAlbumForTests();
+    expect(await measureAlbum(null)).toEqual({ photos: 0, bytes: 0, state: 'session' });
+  });
+});
+
+// ── a minimal IndexedDB, just enough for the meter's paths ──────────────
+
+interface FakeRequest {
+  result: unknown;
+  error: unknown;
+  transaction?: unknown;
+  onsuccess: ((event: unknown) => void) | null;
+  onerror: ((event: unknown) => void) | null;
+  onupgradeneeded?: ((event: unknown) => void) | null;
+  onblocked?: (() => void) | null;
+}
+
+function request(produce: () => unknown): FakeRequest {
+  const req: FakeRequest = { result: undefined, error: null, onsuccess: null, onerror: null };
+  queueMicrotask(() => {
+    req.result = produce();
+    req.onsuccess?.({});
+  });
+  return req;
+}
+
+function keyCursor(entries: { key: unknown; primaryKey: string }[]): FakeRequest {
+  let index = 0;
+  const req: FakeRequest = { result: null, error: null, onsuccess: null, onerror: null };
+  const step = () =>
+    queueMicrotask(() => {
+      const entry = entries[index];
+      req.result = entry
+        ? {
+            key: entry.key,
+            primaryKey: entry.primaryKey,
+            continue: () => {
+              index += 1;
+              step();
+            },
+          }
+        : null;
+      req.onsuccess?.({});
+    });
+  step();
+  return req;
+}
+
+function fakePhotoStore(records: (AlbumPhoto & { bytes?: number })[]) {
+  const get = vi.fn((id: string) => request(() => records.find((record) => record.id === id)));
+  const index = vi.fn((name: string) => ({
+    openKeyCursor: () =>
+      keyCursor(
+        records
+          .filter((record) => name === 'bytes' && typeof record.bytes === 'number')
+          .sort((a, b) => (a.bytes ?? 0) - (b.bytes ?? 0))
+          .map((record) => ({ key: record.bytes, primaryKey: record.id })),
+      ),
+  }));
+  const store = {
+    index,
+    get,
+    openKeyCursor: () => keyCursor(records.map((record) => ({ key: record.id, primaryKey: record.id }))),
+  } as unknown as IDBObjectStore;
+  return { store, get, index };
+}
+
+describe('photo album: the meter on IndexedDB (#912)', () => {
+  it('sums sizes from the bytes index without reading a single image', async () => {
+    const { store, get, index } = fakePhotoStore([{ ...photo('a', 1), bytes: 100 }, { ...photo('b', 2), bytes: 250 }]);
+    expect(await measureObjectStore(store, new Map())).toEqual({ photos: 2, bytes: 350 });
+    expect(index).toHaveBeenCalledWith('bytes');
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('reads a photo kept before the index once, then remembers its size', async () => {
+    const { store, get } = fakePhotoStore([{ ...photo('new', 2), bytes: 100 }, { ...photo('old', 1), thumb: 'data:x' }]);
+    const legacy = new Map<string, number>();
+    expect(await measureObjectStore(store, legacy)).toEqual({ photos: 2, bytes: 100 + 8 + 6 });
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith('old');
+    expect(await measureObjectStore(store, legacy)).toEqual({ photos: 2, bytes: 114 });
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens without creating: an album never used aborts its upgrade and reads as none', async () => {
+    const abort = vi.fn();
+    const createObjectStore = vi.fn();
+    const preventDefault = vi.fn();
+    const open = vi.fn(() => {
+      const req: FakeRequest = { result: { createObjectStore, objectStoreNames: { contains: () => false } }, error: null, onsuccess: null, onerror: null };
+      req.transaction = { abort };
+      queueMicrotask(() => {
+        req.onupgradeneeded?.({ oldVersion: 0 });
+        req.error = new DOMException('Aborted', 'AbortError');
+        req.onerror?.({ preventDefault });
+      });
+      return req;
+    });
+    const factory = { open } as unknown as IDBFactory;
+    expect(await openDatabase(factory, { create: false })).toBeNull();
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(createObjectStore).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalled();
+    // The meter says "nothing", and settles nothing for the page.
+    expect(await measureAlbum(factory)).toEqual({ photos: 0, bytes: 0, state: 'persistent' });
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(createObjectStore).not.toHaveBeenCalled();
+  });
+
+  it('tells a newer page’s album, and never keeps a memory album for the session on a failed measure', async () => {
+    const open = vi.fn(() => {
+      throw new DOMException('newer', 'VersionError');
+    });
+    const factory = { open } as unknown as IDBFactory;
+    expect(await measureAlbum(factory)).toEqual({ photos: 0, bytes: 0, state: 'blocked' });
+    const flaky = vi.fn(() => {
+      throw new DOMException('busy', 'UnknownError');
+    });
+    const flakyFactory = { open: flaky } as unknown as IDBFactory;
+    expect((await measureAlbum(flakyFactory)).state).toBe('session');
+    // The next measure tries the database again: nothing was settled.
+    await measureAlbum(flakyFactory);
+    expect(flaky).toHaveBeenCalledTimes(2);
   });
 });

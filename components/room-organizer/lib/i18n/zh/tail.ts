@@ -3,7 +3,7 @@ import type { tail as en } from '../en/tail';
 
 // Chinese has one form for every count.
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 墙面与地面',
+  wallsTitle: '墙面与地面',
   floorPatternLabel: '地面图案',
   floorPatternAria: '地面图案',
   wallPatternLabel: '墙面图案',
@@ -40,9 +40,9 @@ export const tail: Translation<typeof en> = {
   zoneName: '区域名称',
   save: '保存',
 
-  zonesTitle: '🏷️ 区域',
-  drawingZones: '✏️ 正在绘制区域——点击停止',
-  drawZone: '✏️ 绘制区域',
+  zonesTitle: '区域',
+  drawingZones: '正在绘制区域——点击停止',
+  drawZone: '绘制区域',
   drawingHint: '在 2D 平面图上拖出一个矩形，然后为它命名。',
   nameRoomsHint: '为此楼层的房间命名，即可查看每个房间的花费和面积。',
   tooManyWalls: '墙超过 {count} 面的楼层不会识别房间。',

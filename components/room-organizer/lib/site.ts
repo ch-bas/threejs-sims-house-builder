@@ -47,6 +47,8 @@ export function groundHeightAt(terrain: TerrainSpec | undefined, z: number, half
  * ground floor, outside the house, follows the slope as the lawn under it
  * does. Null for anything else, which stands on its storey's floor, and on a
  * site without terrain, where the ground is the ground floor's datum.
+ * The slope only: `gardenStandY` (lib/grounds.ts) adds a deck under the
+ * item (#924), and is what a garden item's height is read through.
  */
 export function gardenGroundY(
   item: Pick<FurnitureItem, 'category'>,

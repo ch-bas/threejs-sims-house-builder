@@ -85,7 +85,41 @@ export function patternReliefEnabled(): boolean {
   return getPatternSize() > PHONE_PATTERN_SIZE;
 }
 
-/** Doors and windows set into reveals in the outer walls (#758): not on phones. */
+let lowDetail = false;
+
+/**
+ * The explicit Low quality tier (#758, #754): the shell's close-range detail
+ * (reveals, door head trims, room corners) is left out, as on phones. Auto
+ * never sets it: a phone's Auto is Low already and drops them by device, and
+ * every other device's Auto keeps them. True when it changed.
+ */
+export function setLowShellDetail(low: boolean): boolean {
+  if (low === lowDetail) return false;
+  lowDetail = low;
+  return true;
+}
+
+/**
+ * Run `build` as if no Low tier were picked: an export is the house, not the
+ * view, so it never depends on the on-screen tier. A phone's exports still
+ * follow the device, as its pattern sizes do.
+ */
+export function withoutLowShellDetail<T>(build: () => T): T {
+  const was = lowDetail;
+  lowDetail = false;
+  try {
+    return build();
+  } finally {
+    lowDetail = was;
+  }
+}
+
+/** Doors and windows set into reveals in the outer walls (#758): not on phones, nor on the Low tier. */
 export function revealsEnabled(): boolean {
-  return getPatternSize() > PHONE_PATTERN_SIZE;
+  return !lowDetail && getPatternSize() > PHONE_PATTERN_SIZE;
+}
+
+/** The room-corner strips along the walls' foot and head (#754): where reveals are. */
+export function roomCornersEnabled(): boolean {
+  return revealsEnabled();
 }

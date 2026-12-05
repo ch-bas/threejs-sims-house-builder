@@ -1,10 +1,12 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
+import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, type LaidGround } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
-import { gardenGroundY } from '../lib/site';
 import { storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
+import { isTvScreen } from '../three/tv-screens';
+import { layoutStore } from './use-layout-store';
 import type { LayoutActions } from './use-layout-state';
 import type { FloorLayout, FootprintCutout, TerrainSpec } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -131,16 +133,21 @@ export function useItemDrag({
     [activeFloorIndex]
   );
 
-  // A garden item on a sloped site stands on the ground under it, as the
-  // furniture effect will stand it (#665): on the fast path it follows the
-  // slope and doesn't pop at the drop. Only the ground floor's items ever do,
-  // so their floor is the datum, y = 0.
+  // A garden item on a sloped site stands on the ground under it, and on a
+  // deck on the deck, as the furniture effect will stand it (#665, #924): on
+  // the fast path it follows the slope, steps up onto a deck and doesn't pop
+  // at the drop. Only the ground floor's items ever do, so their floor is the
+  // datum, y = 0. The decks are read from the store once, at the drag's
+  // start (`raisedRef`): the drag never re-renders this hook.
+  const raisedRef = useRef<readonly LaidGround[]>([]);
   const standGroup = useCallback(
     (group: ThreeNS.Object3D, itemId: string, at: { x: number; z: number }) => {
-      if (!terrain || activeFloorIndex !== 0) return;
+      if (activeFloorIndex !== 0) return;
+      const raised = raisedRef.current;
+      if (!terrain && raised.length === 0) return;
       const item = activeFloor.items.find((entry) => entry.id === itemId);
       if (!item) return;
-      group.position.y = gardenGroundY(item, 0, at, { width: roomWidth, height: roomDepth, cutout, terrain }) ?? 0;
+      group.position.y = gardenStandY(item, 0, at, { width: roomWidth, height: roomDepth, cutout, terrain, grounds: raised }) ?? 0;
     },
     [terrain, activeFloorIndex, activeFloor.items, roomWidth, roomDepth, cutout]
   );
@@ -154,27 +161,7 @@ export function useItemDrag({
     [standGroup]
   );
 
-  // Live collision feedback during the fast-path: tint the dragged group's
-  // emissive channel instead of rebuilding its meshes. Original emissive
-  // values (lamp glow, TV screens) are stashed on material.userData and
-  // restored on release.
-  const setDragCollisionTint = useCallback((group: ThreeNS.Object3D, colliding: boolean) => {
-    group.traverse((node) => {
-      const material = (node as ThreeNS.Mesh).material;
-      const materials = Array.isArray(material) ? material : material ? [material] : [];
-      for (const mat of materials) {
-        const std = mat as ThreeNS.MeshStandardMaterial;
-        if (!std.emissive) continue;
-        if (colliding) {
-          if (std.userData.dragTint === undefined) std.userData.dragTint = std.emissive.getHex();
-          std.emissive.setHex(0x7f1d1d);
-        } else if (std.userData.dragTint !== undefined) {
-          std.emissive.setHex(std.userData.dragTint as number);
-          delete std.userData.dragTint;
-        }
-      }
-    });
-  }, []);
+  const setDragCollisionTint = dragCollisionTint;
 
   // The held items' floor patches go at the start of the gesture and stay gone
   // until the drop: once each way, never per move (#754). `moves` paints them
@@ -230,9 +217,11 @@ export function useItemDrag({
         origins.set(id, { x: item.position.x, z: item.position.z });
       }
       dragSessionRef.current = { primaryId, origins, latest: new Map(origins), viewportWidth: viewportWidth(), void: false };
+      // The drawn decks, once for the gesture (#924): the house doesn't change under a drag.
+      raisedRef.current = activeFloorIndex === 0 ? groundsFromSceneKey(raisedGroundsKey(groundsSceneKey(layoutStore.getState().layout))) : [];
       setPatchesLifted(new Set(origins.keys()));
     },
-    [allSelectedIds, activeFloor.items, setPatchesLifted]
+    [allSelectedIds, activeFloor.items, activeFloorIndex, setPatchesLifted]
   );
 
   /** Why the doors and windows in a drag can't land where it leaves them, settled on their walls: a barn or pocket door's track (#1034); null when they can. */
@@ -405,4 +394,30 @@ export function useItemDrag({
     handleDragCancel,
     isDragActive,
   };
+}
+
+/**
+ * Live collision feedback during the fast-path: tint the dragged group's
+ * emissive channel instead of rebuilding its meshes. Original emissive
+ * values (lamp glow) are stashed on material.userData and restored on
+ * release. A TV's screen is left alone (#910): its glow is three/tv-screens'
+ * to write, and a walker may switch it off mid-drag, which a restore on
+ * release would undo.
+ */
+export function dragCollisionTint(group: ThreeNS.Object3D, colliding: boolean): void {
+  group.traverse((node) => {
+    const material = (node as ThreeNS.Mesh).material;
+    const materials = Array.isArray(material) ? material : material ? [material] : [];
+    for (const mat of materials) {
+      const std = mat as ThreeNS.MeshStandardMaterial;
+      if (!std.emissive || isTvScreen(std)) continue;
+      if (colliding) {
+        if (std.userData.dragTint === undefined) std.userData.dragTint = std.emissive.getHex();
+        std.emissive.setHex(0x7f1d1d);
+      } else if (std.userData.dragTint !== undefined) {
+        std.emissive.setHex(std.userData.dragTint as number);
+        delete std.userData.dragTint;
+      }
+    }
+  });
 }

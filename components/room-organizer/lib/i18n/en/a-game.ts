@@ -5,7 +5,7 @@ export const aGame = {
   /** After the heading of a toast with more waiting behind it. */
   queuedMore: ' · {count} more',
   dismiss: 'Dismiss',
-  achievementsTitle: '🏆 Achievements',
+  achievementsTitle: 'Achievements',
   achievementsUnlocked: 'Achievements unlocked',
   challenges: 'Challenges',
   challengesCompleted: 'Challenges completed',

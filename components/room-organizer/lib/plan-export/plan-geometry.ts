@@ -17,7 +17,18 @@ import { shownGrounds } from '../grounds';
 import { t } from '../i18n';
 import { itemLabel } from '../i18n/names';
 import { isOpening, isWallMounted } from '../opening-snap';
-import { BIFOLD_PLAN_ANGLE, DOOR_FRAME, SLIDING_PANE_SHARE, doorLeafSpans, doorStyle, sidelightLeafWidth, windowStyle } from '../opening-style';
+import {
+  BIFOLD_PLAN_ANGLE,
+  DOOR_FRAME,
+  SLIDING_PANE_SHARE,
+  SLIDING_WINDOW_PANE_SHARE,
+  WINDOW_FRAME,
+  WINDOW_SASH_OFFSET_SHARE,
+  doorLeafSpans,
+  doorStyle,
+  sidelightLeafWidth,
+  windowStyle,
+} from '../opening-style';
 import { SHUTTER_GAP, openingOutsideSide, shutterSides, type OpeningWallContext } from '../opening-walls';
 import { computeFloorOpenings, floorOpeningOutline, floorStairHeadroom, stairPlanSymbol, stairTreadLines } from '../stairs';
 import { entrancePlanOutline, planFloorIndex } from '../street';
@@ -263,7 +274,11 @@ const BARN_PLAN_STANDOFF = 0.03;
 /** The angle casement sashes are drawn swung out at on the plan (#1034). */
 const CASEMENT_PLAN_ANGLE = Math.PI / 4;
 
-/** A window's own marks (#1034): casement sashes swung out, shutters folded back; none for the rest. */
+/**
+ * A window's own marks (#1034): casement sashes swung out, shutters folded
+ * back, and a sliding window's two panes either side of the glass line, as
+ * the mesh builds them (#621); none for the rest.
+ */
 function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: OpeningWallContext): { solid: PlanSegment[]; overhead: PlanSegment[] } {
   const style = windowStyle(item);
   const { along, into } = openingAxes(item);
@@ -303,12 +318,29 @@ function windowPlanMarks(item: PlacedItem, wallThickness: number, building?: Ope
           overhead: [],
         };
       }
+    case 'slider': {
+      // Inside the frame, the −X pane (+X on a mirrored window, whose group
+      // is flipped) on the −Z side, the other on +Z, overlapping in the middle.
+      const flip = item.mirrored ? -1 : 1;
+      const inner = Math.max(0, half - WINDOW_FRAME);
+      const pane = inner * 2 * SLIDING_WINDOW_PANE_SHARE;
+      // Where the mesh puts them: a share of the frame's depth either side of the glass.
+      const offset = wallThickness * WINDOW_SASH_OFFSET_SHARE;
+      return {
+        solid: [
+          { from: at(flip * -inner, -offset), to: at(flip * (-inner + pane), -offset) },
+          { from: at(flip * (inner - pane), offset), to: at(flip * inner, offset) },
+        ],
+        overhead: [],
+      };
+    }
     case 'standard':
     case 'tall':
     case 'fixed':
     case 'round':
     case 'arched':
     case 'strip':
+    case 'sash':
       return { solid: [], overhead: [] };
   }
 }

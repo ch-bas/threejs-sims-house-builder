@@ -1,0 +1,44 @@
+# नया क्या है (हिन्दी)
+
+CHANGELOG.md के हर संस्करण की “Added” पंक्तियाँ हिन्दी में, “नया क्या है” कार्ड के लिए (#1047)। हर संस्करण में ठीक उतने ही बिंदु हैं जितने अंग्रेज़ी changelog में, उसी क्रम में; कार्ड पर लिंक और कोष्ठक हट जाते हैं, और 110 अक्षरों से लंबी पंक्ति किसी शब्द पर काट दी जाती है। जिन संस्करणों का अनुवाद नहीं है, वे अंग्रेज़ी में दिखते हैं।
+
+## [2.2.0] - 2026-12-05
+
+### Added
+- सैश और स्लाइडिंग खिड़कियाँ, ट्रेडमिल, एक्सरसाइज़ बाइक, हॉट टब और कार, कई एक से ज़्यादा रंगों में ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- लकड़ी के डेक घास से एक सीढ़ी ऊपर, या घर से सटे फ़र्श के बराबर, और उन पर बगीचे का सामान ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- कैलिब्रेट किए गए नक्शे पर बाहर के दो कोने चुनें, और घर उसी आकार का हो जाता है ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- फ़ोटो एल्बम हर घर की पहली और सबसे नई फ़ोटो साथ-साथ दिखाता है; स्टोरेज में एल्बम का आकार दिखता है ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- निवासी जो टीवी देखते हैं उसे चालू करते हैं, और किसी निवासी का कार्ड सबके सिर के ऊपर उनका मूड दिखाता है ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- दो नई चुनौतियाँ, भरा-पूरा घर और डिनर पार्टी, और दो नए लक्ष्य: पाँच सितारा बेडरूम और शेफ़ की रसोई ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- “नया क्या है” में एक “दिखाएँ” लिंक है जो वह पैनल खोलता है जहाँ हर नई सुविधा है ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- दीवारों के निचले हिस्से में हल्की छाँव, और बाहरी दरवाज़ों पर ऊपरी पट्टी और पैनल वाले पल्ले ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- ऐप अब हिन्दी में भी: कुल दस भाषाएँ <!-- show-me: language -->
+
+## [2.1.0] - 2026-11-30
+
+### Added
+- गेम खेलें या सिर्फ़ घर बनाएँ: शुरुआत में चुनें, घर के मेनू में बदलें; हर मोड अपना घर रखता है ([#1036](https://github.com/ch-bas/threejs-sims-house-builder/issues/1036))
+- ग्राहक बजट, प्लॉट और अपनी इच्छाओं के साथ प्रोजेक्ट लाते हैं; पहला छोटा प्रोजेक्ट मिनटों में रेटिंग पाता है ([#1022](https://github.com/ch-bas/threejs-sims-house-builder/issues/1022), [#1029](https://github.com/ch-bas/threejs-sims-house-builder/issues/1029))
+- गृहप्रवेश: ग्राहक आपके घर में एक दिन रहते हैं, अपनी राय बताते हैं और उसे एक से तीन सितारे देते हैं ([#1023](https://github.com/ch-bas/threejs-sims-house-builder/issues/1023), [#1024](https://github.com/ch-bas/threejs-sims-house-builder/issues/1024), [#1030](https://github.com/ch-bas/threejs-sims-house-builder/issues/1030))
+- हर सौंपे गए घर से फ़ीस और प्रतिष्ठा मिलती है; स्तर नए प्लॉट, सामान, मंज़िलें और कठिन ग्राहक खोलते हैं ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
+- आज का प्रोजेक्ट: हर दिन सबके लिए एक ही ग्राहक, लगातार जीत की गिनती और शेयर करने लायक नतीजा ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
+- प्रबंधन में आर्किटेक्ट करियर स्क्रीन आपकी कमाई, स्तर और पूरे हुए घर दिखाती है ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
+- ऐप इंडोनेशियाई, स्पेनिश और ब्राज़ीली पुर्तगाली में: कुल नौ भाषाएँ <!-- show-me: language -->
+- बैकअप से बदलने पर इस ब्राउज़र के सहेजे घर और सेटिंग बैकअप जैसे हो जाते हैं; पूर्ववत करने से वे लौट आते हैं ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
+- L-आकार के घरों पर ढलवाँ और चारों ओर ढलान वाली छतें, स्क्रीन पर और हर एक्सपोर्ट में ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
+- हर मंज़िल को उसकी अपनी नक्शे की तस्वीर से ट्रेस किया जा सकता है ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))
+
+## [2.0.0] - 2026-11-29
+
+### Added
+- कैटलॉग में 80 नए सामान, कुल 158: सीटें और मेज़ें, बिस्तर और अलमारियाँ, रसोई, बाथरूम और कपड़े धोने का सामान ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- दीवार पर लगने वाला सामान: चिमनी हुड, दीवार की अलमारी, तौलिया रेल, शीशे वाली अलमारी, रेडिएटर और बॉयलर ([#1033](https://github.com/ch-bas/threejs-sims-house-builder/issues/1033))
+- नए दरवाज़े: फ़्रेंच, शीशे वाला, बार्न, पॉकेट, फ़ोल्डिंग, गैराज, और साइड शीशों वाला मुख्य दरवाज़ा ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- एक फ़ायरप्लेस, लकड़ी का चूल्हा, एक खंभा, एक पार्टीशन, और नई सजावट, लैंप और बगीचे का सामान ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- निवासी नए सामान पर बैठते, सोते, खाते और खेलते हैं: छोटे सोफ़े, सिंगल बेड, डाइनिंग बेंच, ट्रैम्पोलिन ([#1031](https://github.com/ch-bas/threejs-sims-house-builder/issues/1031), [#1032](https://github.com/ch-bas/threejs-sims-house-builder/issues/1032), [#1035](https://github.com/ch-bas/threejs-sims-house-builder/issues/1035))
+- नई खिड़कियाँ: गोल, पल्लेदार, मेहराबदार, पट्टी और शटर वाली; बार्न और पॉकेट दरवाज़ों को ट्रैक की जगह चाहिए ([#1034](https://github.com/ch-bas/threejs-sims-house-builder/issues/1034))
+- ऐप अंग्रेज़ी, जर्मन, तुर्की, फ़्रेंच, सरलीकृत चीनी और जापानी में: व्यू विकल्प → भाषा ([#1038](https://github.com/ch-bas/threejs-sims-house-builder/issues/1038), [#1039](https://github.com/ch-bas/threejs-sims-house-builder/issues/1039), [#1040](https://github.com/ch-bas/threejs-sims-house-builder/issues/1040), [#1041](https://github.com/ch-bas/threejs-sims-house-builder/issues/1041), [#1045](https://github.com/ch-bas/threejs-sims-house-builder/issues/1045), [#1046](https://github.com/ch-bas/threejs-sims-house-builder/issues/1046), [#1048](https://github.com/ch-bas/threejs-sims-house-builder/issues/1048), [#1049](https://github.com/ch-bas/threejs-sims-house-builder/issues/1049), [#1050](https://github.com/ch-bas/threejs-sims-house-builder/issues/1050))
+- पहली बार आने पर ऐप ब्राउज़र की भाषा में खुलता है, उसी भाषा के अंकों, तारीख़ों और पैसे के प्रारूप के साथ ([#1042](https://github.com/ch-bas/threejs-sims-house-builder/issues/1042))
+- शॉर्टकट QWERTZ, तुर्की और AZERTY कीबोर्ड पर चलते हैं, और इनपुट मेथड की कुंजियाँ उसी के पास रहती हैं ([#1043](https://github.com/ch-bas/threejs-sims-house-builder/issues/1043))
+- “नया क्या है” और SVG व छपे नक्शे दिखाई गई भाषा में आते हैं; DXF फ़ाइलें अंग्रेज़ी में रहती हैं ([#1047](https://github.com/ch-bas/threejs-sims-house-builder/issues/1047))

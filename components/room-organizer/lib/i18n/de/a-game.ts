@@ -6,7 +6,7 @@ export const aGame: Translation<typeof en> = {
   challengeComplete: 'Herausforderung geschafft',
   queuedMore: ' · {count} weitere',
   dismiss: 'Schließen',
-  achievementsTitle: '🏆 Erfolge',
+  achievementsTitle: 'Erfolge',
   achievementsUnlocked: 'Freigeschaltete Erfolge',
   challenges: 'Herausforderungen',
   challengesCompleted: 'Geschaffte Herausforderungen',

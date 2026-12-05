@@ -11,7 +11,7 @@ import { removeWallsWithNotice } from '../hooks/use-item-commands';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
-import { budgetOf, hardBudgetSellBackNote, isHardBudgetOn } from '../lib/budget';
+import { budgetOf, sellBackNoteFor } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
 import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
@@ -27,6 +27,7 @@ import { ENTRANCE_WALL_ID } from '../lib/street';
 import { runSurprise } from '../lib/surprise';
 import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
+import { InlineIcon } from '../plotcraft/icon';
 import { PrintPlanControl } from './print-options';
 import type { FurnitureItem } from '../lib/types';
 
@@ -117,13 +118,13 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('aTools.layoutActions')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="gear" />{t('aTools.layoutActions')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <Section title={t('aTools.arrange')}>
           <div className="grid grid-cols-3 gap-1">
             <Button onClick={() => organize('shelf')} disabled={!hasItems || exploring} title={editHint} size="sm" className="text-xs">
-              {t('aTools.pack')}
+              <InlineIcon name="target" />{t('aTools.pack')}
             </Button>
             <Button
               onClick={() => organize('by-category')}
@@ -133,7 +134,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="pc-fit-button text-xs"
             >
-              {t('aTools.byCategory')}
+              <InlineIcon name="tag" />{t('aTools.byCategory')}
             </Button>
             <Button
               onClick={() => organize('by-size')}
@@ -143,7 +144,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="pc-fit-button text-xs"
             >
-              {t('aTools.bySize')}
+              <InlineIcon name="ruler" />{t('aTools.bySize')}
             </Button>
           </div>
           <Button
@@ -172,7 +173,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             disabled={exploring}
             title={editHint}
           >
-            {t('aTools.surprise')}
+            <InlineIcon name="dice" />{t('aTools.surprise')}
           </Button>
         </Section>
 
@@ -186,6 +187,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
             >
+              <InlineIcon name={allLocked ? 'unlock' : 'lock'} />
               {allLocked ? t('aTools.unlockAll') : t('aTools.lockAll')}
             </Button>
             <Button
@@ -194,7 +196,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 // asking (#105, #223).
                 void askConfirm({
                   title: t('aTools.clearFloorQuestion'),
-                  body: t('aTools.undoBringsThemBack', { note: isHardBudgetOn(layout) ? hardBudgetSellBackNote() : '' }),
+                  body: t('aTools.undoBringsThemBack', { note: sellBackNoteFor(layoutStore.getState().layout, activeFloor.items) }),
                   confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {
@@ -221,7 +223,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!hasItems || exploring}
               title={editHint}
             >
-              {t('aTools.clearFloor')}
+              <InlineIcon name="demolish" />{t('aTools.clearFloor')}
             </Button>
           </div>
           <Button
@@ -241,14 +243,14 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             disabled={!hasInteriorWalls || exploring}
             title={editHint}
           >
-            {t('aTools.clearInteriorWalls')}
+            <InlineIcon name="wall" />{t('aTools.clearInteriorWalls')}
           </Button>
         </Section>
 
         <Section title={t('aTools.exportShare')}>
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={() => downloadLayoutAsJson(layout)} variant="outline" size="sm" className="text-xs">
-              💾 JSON
+              <InlineIcon name="save" />JSON
             </Button>
             <Button
               onClick={() => fileInputRef.current?.click()}
@@ -258,7 +260,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={exploring}
               title={editHint}
             >
-              {t('aTools.importFile')}
+              <InlineIcon name="folder" />{t('aTools.importFile')}
             </Button>
             {/* The inventory lists every floor's items, so it is gated on
                 the building having any, not just this floor (#430). */}
@@ -271,7 +273,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!buildingHasItems}
               title={t('aTools.csvHint')}
             >
-              📊 CSV
+              <InlineIcon name="chart" />CSV
             </Button>
             )}
             {shows('scheduleCsv') && (
@@ -283,7 +285,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!buildingHasItems}
               title={t('aTools.scheduleHint')}
             >
-              {t('aTools.schedule')}
+              <InlineIcon name="list" />{t('aTools.schedule')}
             </Button>
             )}
             {shows('exportGlb') && (
@@ -295,7 +297,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               disabled={!isReady}
               title={t('aTools.glbHint')}
             >
-              🧊 GLB
+              <InlineIcon name="box" />GLB
             </Button>
             )}
             {/* The plan exports of the active floor (#230). Not gated on
@@ -314,7 +316,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               size="sm"
               className="text-xs"
             >
-              {t('aTools.print')}
+              <InlineIcon name="printer" />{t('aTools.print')}
             </Button>
             )}
             {shows('exportSvg') && (
@@ -334,7 +336,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               className="text-xs"
               title={multiStorey ? t('aTools.svgFloorHint') : t('aTools.svgPlanHint')}
             >
-              🖼 SVG
+              <InlineIcon name="painting" />SVG
             </Button>
             )}
             {shows('exportDxf') && (
@@ -355,7 +357,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   : t(imperial ? 'aTools.dxfPlanHintImperial' : 'aTools.dxfPlanHint')
               }
             >
-              📐 DXF
+              <InlineIcon name="ruler" />DXF
             </Button>
             )}
             {/* The whole building at one scale (#405): floors stacked down
@@ -378,7 +380,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   className="text-xs"
                   title={t('aTools.svgAllHint')}
                 >
-                  {t('aTools.svgAll')}
+                  <InlineIcon name="painting" />{t('aTools.svgAll')}
                 </Button>
                 <Button
                   onClick={() =>
@@ -393,7 +395,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   className="text-xs"
                   title={t(imperial ? 'aTools.dxfAllHintImperial' : 'aTools.dxfAllHint')}
                 >
-                  {t('aTools.dxfAll')}
+                  <InlineIcon name="ruler" />{t('aTools.dxfAll')}
                 </Button>
               </>
             )}
@@ -427,13 +429,14 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 aria-busy={usdz.state.kind === 'building'}
                 title={t('aTools.usdzHint')}
               >
+                {usdz.state.kind !== 'building' && <InlineIcon name={usdz.arView ? 'phone' : 'box'} />}
                 {usdz.state.kind === 'building' ? t('aTools.preparing') : usdz.arView ? t('aTools.viewInAr') : t('aTools.downloadUsdz')}
               </Button>
             )}
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
             {shows('printToScale') && <PrintPlanControl />}
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">
-              {t('aTools.link')}
+              <InlineIcon name="link" />{t('aTools.link')}
             </Button>
           </div>
           {importedFile !== null && (

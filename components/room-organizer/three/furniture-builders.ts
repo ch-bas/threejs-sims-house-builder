@@ -14,7 +14,9 @@ import {
   buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
   buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
 } from './builders/builders-decor-ii';
-import { buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera } from './builders/builders-electronics';
+import {
+  buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera, buildTreadmill, buildExerciseBike,
+} from './builders/builders-electronics';
 import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
@@ -30,7 +32,7 @@ import {
 import { buildLamp, buildPendantLight, buildLamppost, buildCeilingFan } from './builders/builders-lighting';
 import {
   buildFence, buildPool, buildBbq, buildMailbox, buildBirdbath,
-  buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond,
+  buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond, buildHotTub, buildCar,
 } from './builders/builders-outdoor';
 import { buildPerson, buildPet } from './builders/builders-people';
 import {
@@ -45,7 +47,7 @@ import {
   buildConsoleTable, buildFarmhouseTable, buildGlassCoffeeTable, buildBarTable,
 } from './builders/builders-seating-ii';
 import { buildBookshelf, buildCabinet } from './builders/builders-storage';
-import { buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
+import { addDoorHeadTrim, buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
 import { placeWallFaceParts, setBackOpening } from './reveals';
 import type { FurnitureItem } from '../lib/types';
@@ -196,6 +198,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'wood-stove': buildWoodStove,
   column: buildColumn,
   'room-divider': buildRoomDivider,
+  // #621
+  treadmill: buildTreadmill,
+  'exercise-bike': buildExerciseBike,
+  'hot-tub': buildHotTub,
+  car: buildCar,
 };
 
 /**
@@ -230,6 +237,8 @@ export function createFurnitureModel(
   // an Object.prototype member and crash the editor on every load (#568).
   const builder = Object.hasOwn(BUILDERS, item.type) ? BUILDERS[item.type] : undefined;
   const group = (builder ?? buildFallback)(ctx);
+  // A door set into a reveal wears a head trim on the facade (#758).
+  if (revealSetback !== 0) addDoorHeadTrim(ctx, group);
   setBackOpening(group, revealSetback);
   if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
   return group;

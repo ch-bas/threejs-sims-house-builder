@@ -24,6 +24,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: '今の家を{incoming}に置き換えますか？',
   templateLabel: 'テンプレート「{name}」',
   sellBackNote: '予算制限がオンのため、家具は {rate}% で売却されます。',
+  sellBackNoteOff: '予算制限がオフでも、オフにする前からある家具は {rate}% で売却され、オンに戻すと計上されます。',
   replaceTitleNamed: '今の家を「{name}」に置き換えますか？',
   replaceTitleNamedFrom: '今の家を {time} の「{name}」に置き換えますか？',
   replaceTitleRestorePoint: '今の家を {time} の復元ポイントに置き換えますか？',
@@ -36,6 +37,7 @@ export const notices: Translation<typeof en> = {
   replaceConfirm: '置き換える',
 
   templateSoldBack: '置き換えた家具は {rate}% で売却されました：{amount} を損失として計上しました。',
+  templateBookedLater: '置き換えた家具は {rate}% で売却されました：{amount} は予算制限をオンに戻すと計上されます。',
   challengeFundsNote: 'チャレンジには独自の資金 {funds} があり、予算制限がオンになります。この家の資金は、この家を戻すと一緒に戻ります。',
 
   sharedHouseName: '共有された家',
@@ -76,6 +78,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p): string =>
     Number(p.count) === 1 ? 'この写真を残すと、いちばん古い写真が削除されます。' : `この写真を残すと、古い順に ${p.count} 枚の写真が削除されます。`,
   albumFullConfirm: '残して削除',
+  albumFullKeepsFirst: '家の最初の写真は「ビフォー / アフター」のために必ず残ります。',
 
   setStorageFull: 'セットを保存できませんでした — ブラウザーのストレージがいっぱいです。',
   setSaved: '「{name}」を家具セットに保存しました。',

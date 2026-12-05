@@ -15,6 +15,15 @@ import {
 } from '../lib/custom-sets';
 import { FURNITURE_SETS, buildFurnitureSet, type FurnitureSet } from '../lib/furniture-sets';
 import { setDescription, setLabel } from '../lib/i18n/names';
+import { Icon, InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
+
+/** A set's glyph (#438): the built-in sets by key, a player's own set as a box. */
+const SET_ICONS: Record<string, PlotcraftIconName> = {
+  dining: 'table', bedroom: 'bed', 'home-office': 'desk', 'kitchen-line': 'stove', lounge: 'sofa',
+};
+function setIcon(key: string): PlotcraftIconName {
+  return (Object.hasOwn(SET_ICONS, key) ? SET_ICONS[key] : undefined) ?? 'box';
+}
 
 export interface SetsPanelProps {
   onAddSet(set: FurnitureSet): void;
@@ -79,7 +88,7 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
           className="w-full text-left p-2 rounded border hover:bg-accent transition-colors text-xs disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
         >
           <div className="flex items-center gap-2 font-medium">
-            <span>{set.icon}</span>
+            <InlineIcon name={setIcon(set.key)} gap={false} />
             {setLabel(set)}
           </div>
           <div className="text-muted-foreground mt-0.5">
@@ -94,7 +103,7 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
             title={t('panelsBHouse.deleteSetHint')}
             className="absolute top-1 right-1 h-5 w-5 rounded text-xs text-muted-foreground hover:text-destructive hover:bg-accent"
           >
-            ×
+            <Icon name="close" size={12} />
           </button>
         )}
       </div>
@@ -104,7 +113,7 @@ export function SetsPanel({ onAddSet }: SetsPanelProps): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBHouse.setsTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="box" />{t('panelsBHouse.setsTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 gap-2">

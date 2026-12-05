@@ -146,3 +146,41 @@ export function formatStorageSize(chars: number): string {
   if (chars < 1024 * 1024) return `${(chars / 1024).toFixed(chars < 10 * 1024 ? 1 : 0)} KB`;
   return `${(chars / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** What the photo album holds and where it lives (lib/photo-album `AlbumMeasure`). */
+export interface AlbumMeterUsage {
+  photos: number;
+  bytes: number;
+  /** lib/photo-album `AlbumState`. */
+  state: 'persistent' | 'session' | 'blocked';
+}
+
+/** The meter's Album line (#912): its label, photo count, size and where the photos live. */
+export interface AlbumMeterLine {
+  label: string;
+  /** Null when this page can't read the album (a newer page holds it). */
+  count: string | null;
+  size: string | null;
+  note: string;
+}
+
+/**
+ * The Album line under the meter (#912), from the album's own byte count.
+ * The album lives in IndexedDB, not localStorage, so it is a line of its
+ * own and never part of the bar or the quota above. Its note says where
+ * the photos are: the database, this tab only (the album's own sentence),
+ * or a newer page's database, whose size this page can't read. Null with
+ * no photos, except when blocked, where they can't be counted.
+ */
+export function albumMeterLine(usage: AlbumMeterUsage | null): AlbumMeterLine | null {
+  if (!usage) return null;
+  const label = t('storage.tenantAlbum');
+  if (usage.state === 'blocked') return { label, count: null, size: null, note: t('panelsBView.albumStateBlocked') };
+  if (!(usage.photos > 0)) return null;
+  return {
+    label,
+    count: t('storage.albumPhotos', { count: usage.photos }),
+    size: formatStorageSize(Math.max(0, Math.round(usage.bytes))),
+    note: t(usage.state === 'session' ? 'panelsBView.albumStateSession' : 'storage.albumApart'),
+  };
+}

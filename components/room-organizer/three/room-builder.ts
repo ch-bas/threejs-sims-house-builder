@@ -10,8 +10,9 @@ import { buildFloorMaterial } from './floor-patterns';
 import { shutOutIndoorLamps, shutOutIndoorLampsOutside } from './outdoor-lamps';
 import { buildRevealGeometry, skirtingOpenings } from './reveals';
 import { ROOF_OFF_STOREY_KEY } from './roof';
+import { CORNER_FOOT_ALPHA, CORNER_HEAD_ALPHA, buildCornerGeometry, cornerMaterial, cornerStrips, headGaps, headStripsAllowed, isHeadStrip, markHeadStrips } from './room-corners';
 import { STAIRWELL_RAIL_TAG } from './stairwell-rail';
-import { revealsEnabled, withMaxAnisotropy } from './texture-settings';
+import { revealsEnabled, roomCornersEnabled, withMaxAnisotropy } from './texture-settings';
 import { openingsForWall, type FloorOpening, type WallOpening } from './wall-openings';
 import { DEFAULT_WALL_COLOR, buildWallMaterial } from './wall-patterns';
 import type { FacadeFinish, FloorPattern, FloorPlanFitMode, FloorPlanTransform, FootprintCutout, Vec2, WallId, WallPattern } from '../lib/types';
@@ -199,6 +200,11 @@ export function applyWallDisplay(
       const dot = (cameraX - cx) * nx + (cameraZ - cz) * nz;
       visible = dot < 0;
     }
+    // A room's head strips only under a drawn ceiling (#754); they speak for no wall.
+    if (isHeadStrip(obj)) {
+      setVisible(obj, visible && headStripsAllowed());
+      continue;
+    }
     setVisible(obj, visible);
     // A notch wall answers to its shell id, so it never speaks for its side.
     const id = (obj.userData[SHELL_WALL_KEY] ?? wallId) as string;
@@ -271,7 +277,19 @@ export interface RoomBuilderOptions {
   groundY?: number;
   /** Opacity multiplier for stacked floors below the active one. */
   ghostOpacity?: number;
+  /**
+   * The room-corner strips (#754), on the scene's solid storeys only: `head`
+   * when something (a storey or a roof) closes the room above. The GLB never
+   * asks for them.
+   */
+  roomCorners?: RoomCorners | undefined;
   onTextureLoaded?: () => void;
+}
+
+/** What the room-corner strips need (#754): whether a ceiling closes the room, and the holes in it (stairwells above). */
+export interface RoomCorners {
+  head: boolean;
+  ceilingHoles?: readonly FloorOpening[] | undefined;
 }
 
 export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
@@ -351,7 +369,8 @@ export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
       options.hiddenWalls,
       options.wallHeight,
       options.cutout,
-      options.facade
+      options.facade,
+      isGhost ? undefined : options.roomCorners
     );
   }
 }
@@ -762,7 +781,8 @@ function buildWalls(
   hiddenWalls?: readonly WallId[],
   wallHeight = FLOOR_HEIGHT_METERS,
   cutout?: FootprintCutout,
-  facade?: FacadeFinish
+  facade?: FacadeFinish,
+  roomCorners?: RoomCorners
 ): void {
   const centerY = yOffset + wallHeight / 2;
   const building = { width, height: depth, cutout };
@@ -855,6 +875,7 @@ function buildWalls(
     // A facade that differs only by pattern lines the reveals in one colour.
     const revealFacade = outside && outside.color.toLowerCase() !== color.toLowerCase() ? outside.color : undefined;
     addReveals(THREE, scene, spec, color, wallHeight, ghostOpacity, wallCutouts, revealFacade);
+    if (roomCorners && ghostOpacity === undefined && roomCornersEnabled()) addRoomCorners(THREE, scene, spec, wallHeight, wallCutouts, roomCorners);
   }
 
   if (yOffset === 0 && ghostOpacity === undefined) {
@@ -992,6 +1013,46 @@ function addReveals(
   }
   makeStatic(lining);
   scene.add(lining);
+}
+
+/**
+ * The room-corner strips of one wall (#754): its foot strip as one mesh, its
+ * head strip as another (shown only while walking). Tagged like the wall, so
+ * cutaway and walls-down hide them with it; no shadows, no pointer hits.
+ */
+function addRoomCorners(
+  THREE: ThreeModule,
+  scene: ThreeNS.Scene,
+  spec: WallSpec,
+  wallHeight: number,
+  openings: readonly WallOpening[],
+  { head, ceilingHoles = [] }: RoomCorners
+): void {
+  const headCuts = head ? headGaps(ceilingHoles, [spec.position[0], spec.position[2]], spec.rotateY) : [];
+  const strips = cornerStrips(openings, spec.width, wallHeight, { head, lined: revealsEnabled(), headCuts });
+  for (const part of ['bottom', 'top'] as const) {
+    const geometry = buildCornerGeometry(THREE, strips.filter((strip) => strip.dark === part));
+    if (!geometry) continue;
+    const strip = new THREE.Mesh(geometry, cornerMaterial(THREE, part === 'bottom' ? CORNER_FOOT_ALPHA : CORNER_HEAD_ALPHA));
+    strip.rotation.y = spec.rotateY;
+    strip.position.set(spec.position[0], spec.position[1], spec.position[2]);
+    strip.name = `Corner ${spec.id}`;
+    strip.castShadow = false;
+    strip.receiveShadow = false;
+    strip.raycast = () => {};
+    strip.userData.type = ROOM_OBJECT_TAGS.Wall;
+    strip.userData.wallId = spec.side;
+    if (spec.plane !== undefined) {
+      strip.userData[WALL_PLANE_KEY] = spec.plane;
+      strip.userData[SHELL_WALL_KEY] = spec.id;
+    }
+    if (part === 'top') {
+      markHeadStrips(strip);
+      strip.visible = headStripsAllowed();
+    }
+    makeStatic(strip);
+    scene.add(strip);
+  }
 }
 
 function addBaseboard(

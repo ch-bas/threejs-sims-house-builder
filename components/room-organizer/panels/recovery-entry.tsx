@@ -16,6 +16,7 @@ import {
 } from '../lib/persistence';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { confirmReplace } from '../lib/restore-point';
+import { InlineIcon } from '../plotcraft/icon';
 import { PlanThumb } from './plan-thumb';
 import type { RecoveryCopy } from '../lib/persistence';
 import type { RoomLayout } from '../lib/types';
@@ -139,7 +140,7 @@ function RecoveryCopyRow({ copy, onRestore, onDiscard, onDownloaded }: RecoveryC
         <div className="font-medium">{t('panelsBHouse.recoveredCopy')}</div>
         {layout ? (
           <div className="text-muted-foreground truncate">
-            {t('panelsBHouse.recoveredSummary', { name: shownHouseName(layout.name, layout.commission), count: countItems(layout) })}
+            {t('panelsBHouse.recoveredSummary', { name: shownHouseName(layout.name, layout.commission, layout.challenge), count: countItems(layout) })}
           </div>
         ) : (
           <div className="text-muted-foreground">{t('panelsBHouse.cantOpenCopy')}</div>
@@ -152,7 +153,7 @@ function RecoveryCopyRow({ copy, onRestore, onDiscard, onDownloaded }: RecoveryC
         <div className="flex flex-wrap gap-1 mt-1">
           {layout && (
             <Button size="sm" variant="ghost" className="h-6 px-2" onClick={onRestore}>
-              {t('panelsBHouse.restore')}
+              <InlineIcon name="undo" />{t('panelsBHouse.restore')}
             </Button>
           )}
           <Button

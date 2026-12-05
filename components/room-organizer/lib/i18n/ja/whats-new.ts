@@ -6,4 +6,5 @@ export const whatsNew: Translation<typeof en> = {
   version: 'バージョン {version}',
   dismiss: '「新機能」を閉じる',
   bringBack: '「表示オプション → ヘルプ」でもう一度表示できます。',
+  showMe: '場所を見る',
 };

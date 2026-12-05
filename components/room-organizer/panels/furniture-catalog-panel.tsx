@@ -17,6 +17,7 @@ import { CCTV_MODELS } from '../lib/cctv-models';
 import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogueName, categoryLabel, variantLabel } from '../lib/i18n/names';
+import { Icon, iconForCategory, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { CareerLockBadge } from './catalog-strip';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
@@ -85,13 +86,16 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
           <span>{t('aCatalogue.catalogue')}</span>
           <span className="text-[10px] font-normal text-muted-foreground">{t('aCatalogue.itemCount', { count: filtered.length })}</span>
         </CardTitle>
-        <Input
-          aria-label={t('aCatalogue.searchFurniture')}
-          placeholder={t('aCatalogue.searchPlaceholder')}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="text-xs"
-        />
+        <div className="relative">
+          <Icon name="search" size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label={t('aCatalogue.searchFurniture')}
+            placeholder={t('aCatalogue.searchPlaceholder')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="text-xs pl-8"
+          />
+        </div>
         <CategoryRail filter={filter} onSelect={setFilter} />
       </CardHeader>
       <CardContent className="pt-3">
@@ -152,7 +156,7 @@ function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
     <div className="grid grid-cols-6 gap-1">
       <CategoryButton
         active={filter === 'all'}
-        icon="✨"
+        icon="sparkle"
         label={t('aCatalogue.all')}
         count={FURNITURE_CATALOG.filter((item) => shown.item(item)).length}
         onClick={() => onSelect('all')}
@@ -161,7 +165,7 @@ function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
         <CategoryButton
           key={category.key}
           active={filter === category.key}
-          icon={category.icon}
+          icon={iconForCategory(category.key)}
           label={categoryLabel(category.key)}
           count={category.key === 'security' ? CCTV_MODELS.length : (COUNTS_BY_CATEGORY.get(category.key) ?? 0)}
           onClick={() => onSelect(category.key)}
@@ -173,7 +177,7 @@ function CategoryRail({ filter, onSelect }: CategoryRailProps): JSX.Element {
 
 interface CategoryButtonProps {
   active: boolean;
-  icon: string;
+  icon: PlotcraftIconName;
   label: string;
   count: number;
   onClick(): void;
@@ -192,9 +196,7 @@ function CategoryButton({ active, icon, label, count, onClick }: CategoryButtonP
           : 'bg-muted/50 hover:bg-muted text-muted-foreground'
       }`}
     >
-      <span className="text-base leading-none" aria-hidden>
-        {icon}
-      </span>
+      <Icon name={icon} size={16} />
       <span className="pc-fit-clamp pc-fit-clamp--3 text-[9px] mt-0.5 truncate w-full text-center">{label}</span>
     </button>
   );
@@ -260,7 +262,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       }`}
     >
       <div className="flex items-center justify-center aspect-square text-3xl bg-muted/40">
-        <span aria-hidden>{item.icon}</span>
+        <Icon name={iconForItem(item.type, item.category, item.openingStyle)} size={30} />
       </div>
       <div className="px-1.5 py-1 text-center">
         <p className="pc-fit-clamp text-[10px] leading-tight font-medium truncate">{name}</p>

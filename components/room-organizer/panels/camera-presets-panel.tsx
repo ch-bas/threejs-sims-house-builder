@@ -3,14 +3,15 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
+import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import type { MessageId } from '../lib/i18n';
 import type { CameraPreset } from '../lib/types';
 
-const PRESETS: ReadonlyArray<{ key: CameraPreset; label: MessageId }> = [
-  { key: 'iso', label: 'aTools.presetIso' },
-  { key: 'top', label: 'aTools.presetTop' },
-  { key: 'front', label: 'aTools.presetFront' },
-  { key: 'corner', label: 'aTools.presetCorner' },
+const PRESETS: ReadonlyArray<{ key: CameraPreset; label: MessageId; icon: PlotcraftIconName }> = [
+  { key: 'iso', label: 'aTools.presetIso', icon: 'box' },
+  { key: 'top', label: 'aTools.presetTop', icon: 'arrowD' },
+  { key: 'front', label: 'aTools.presetFront', icon: 'arrowL' },
+  { key: 'corner', label: 'aTools.presetCorner', icon: 'arrow-ne' },
 ];
 
 export interface CameraPresetsPanelProps {
@@ -28,7 +29,7 @@ export function CameraPresetsPanel({ disabled, screenshotDisabled, onApply, onFi
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('aTools.cameraTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="camera" />{t('aTools.cameraTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="grid grid-cols-2 gap-2">
@@ -41,15 +42,16 @@ export function CameraPresetsPanel({ disabled, screenshotDisabled, onApply, onFi
               onClick={() => onApply(preset.key)}
               className="text-xs"
             >
+              <InlineIcon name={preset.icon} />
               {t(preset.label)}
             </Button>
           ))}
         </div>
         <Button variant="outline" size="sm" disabled={disabled} onClick={onFit} className="w-full text-xs">
-          {t('aTools.fitToRoom')}
+          <InlineIcon name="search" />{t('aTools.fitToRoom')}
         </Button>
         <Button variant="outline" size="sm" disabled={screenshotDisabled} onClick={onScreenshot} className="w-full text-xs">
-          {t('aTools.screenshot')}
+          <InlineIcon name="camera" />{t('aTools.screenshot')}
         </Button>
       </CardContent>
     </Card>

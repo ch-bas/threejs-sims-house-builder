@@ -1,12 +1,23 @@
 import { DOOR_LEAF_NAME, DOOR_LEAF_PARTS } from '../../lib/door-swing';
 import { INTERIOR_WALL_THICKNESS } from '../../lib/opening-snap';
-import { BIFOLD_STACK, DOOR_FRAME, SLIDING_PANE_SHARE, archHead, doorStyle, sidelightLeafWidth, windowStyle } from '../../lib/opening-style';
+import {
+  BIFOLD_STACK,
+  DOOR_FRAME,
+  SLIDING_PANE_SHARE,
+  SLIDING_WINDOW_PANE_SHARE,
+  WINDOW_FRAME,
+  WINDOW_SASH_OFFSET_SHARE,
+  archHead,
+  doorStyle,
+  sidelightLeafWidth,
+  windowStyle,
+} from '../../lib/opening-style';
 import { BARN_LEAF, BARN_RAIL_RISE, BARN_STANDOFF, SHUTTER_GAP, barnLeafFace, barnLeafTop } from '../../lib/opening-walls';
 import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { markOcclusionOverlayMaterial } from '../occlusion-overlays';
-import { EXTERIOR_SILL_KEY, REVEAL_FILL_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
+import { EXTERIOR_SILL_KEY, HEAD_TRIM_DEPTH, REVEAL_BOARD, REVEAL_FILL_KEY, REVEAL_HEAD_KEY, SHUTTER_SIDE, WALL_FACE_PARTS } from '../reveals';
 import type * as ThreeNS from 'three';
 
 /**
@@ -24,6 +35,57 @@ const ARCH_PROUD = 0.002;
 const TALL_WINDOW_TRANSOM = 0.78;
 /** Between a double door's two leaves where they meet. */
 const DOOR_LEAF_MEETING_GAP = 0.004;
+
+/** How tall a door's head trim is, and how far it runs past the lining each side. */
+const HEAD_TRIM_HEIGHT = 0.07;
+const HEAD_TRIM_OVERHANG = 0.035;
+/** Between the top of the opening and the trim's underside. */
+const HEAD_TRIM_LIFT = 0.002;
+
+/** The storey height a builder assumes when it is given none. */
+const DEFAULT_STOREY = 3;
+
+/**
+ * The moulded board over a door on the facade (#758). Only a door set into
+ * a reveal gets one (`createFurnitureModel`), built hidden: `setBackOpening`
+ * shows it on the outdoor face of the wall plane, over the opening and its
+ * lining. None on a barn door, which is never set back, nor where it would
+ * reach the ceiling of a low storey.
+ */
+export function addDoorHeadTrim({ THREE, item, hasCollision, opacity, storeyHeight }: BuilderContext, group: ThreeNS.Group): void {
+  if (item.type !== 'door' || doorStyle(item) === 'barn') return;
+  if (item.height + HEAD_TRIM_LIFT + HEAD_TRIM_HEIGHT > (storeyHeight ?? DEFAULT_STOREY) - HEAD_TRIM_LIFT) return;
+  const trimMat = material(THREE, 0xf2efe8, hasCollision, opacity, { roughness: 0.6 });
+  const width = item.width + 2 * (REVEAL_BOARD + HEAD_TRIM_OVERHANG);
+  const trim = mesh(THREE, softBox(THREE, width, HEAD_TRIM_HEIGHT, HEAD_TRIM_DEPTH, EDGE.wood), trimMat);
+  trim.position.set(0, item.height + HEAD_TRIM_LIFT + HEAD_TRIM_HEIGHT / 2, 0);
+  trim.userData[REVEAL_HEAD_KEY] = true;
+  trim.visible = false;
+  group.add(trim);
+}
+
+/**
+ * A plain leaf with a panel moulding (#758): four raised panels on each
+ * face, two tall below and two short above, merged with the slab into one
+ * geometry, so the leaf is still one draw. Centred on x and z, standing on
+ * y = 0, `w` × `h` × `t`. The panels sink a millimetre into the slab, so no
+ * face of theirs shares one of its faces (#276).
+ */
+function panelledLeaf(THREE: BuilderContext['THREE'], w: number, h: number, t: number): ThreeNS.BufferGeometry {
+  const slab = new THREE.BoxGeometry(w, h, t);
+  slab.translate(0, h / 2, 0);
+  const parts: ThreeNS.BufferGeometry[] = [slab];
+  // Proud of the slab by less than the leaf's gap at its jamb, so a leaf swung square still clears it.
+  const raise = 0.0035;
+  for (const z of [-1, 1]) {
+    for (const dx of [-1, 1]) {
+      for (const [y, ph] of [[h * 0.29, h * 0.4], [h * 0.75, h * 0.28]] as const) {
+        parts.push(placedBox(THREE, w * 0.3, ph, raise, dx * w * 0.2, y, z * (t / 2 + raise / 2 - 0.001), 0.0012));
+      }
+    }
+  }
+  return mergeParts(THREE, parts);
+}
 
 /** A door, by its type (#922, #1034): one leaf, two, a sliding pane, an open archway, and the doors of Catalogue II. */
 export function buildDoor(ctx: BuilderContext): ThreeNS.Group {
@@ -142,7 +204,7 @@ function buildDoubleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
   // Each leaf from just inside its casing to just short of the middle.
   const leafWidth = -hingeX - DOOR_LEAF_MEETING_GAP;
   const back = hingeX - (-item.width / 2 + DOOR_FRAME + DOOR_LEAF_MEETING_GAP);
-  const leafGeo = new THREE.BoxGeometry(leafWidth + back, item.height * 0.97, leafThickness);
+  const leafGeo = glazed ? null : panelledLeaf(THREE, leafWidth + back, item.height * 0.97, leafThickness);
   const side = item.swingOut ? -1 : undefined;
   const handleGeo = new THREE.SphereGeometry(0.04, 12, 10);
   for (const sign of [1, -1] as const) {
@@ -155,9 +217,9 @@ function buildDoubleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
       const leaf = glazedLeaf(THREE, leafWidth + back, item.height * 0.97, leafThickness, frameMat, glassMat, 3, 0.14);
       leaf.position.set((sign * (leafWidth - back)) / 2, item.height * 0.015, 0);
       pivot.add(leaf);
-    } else {
+    } else if (leafGeo) {
       const slab = mesh(THREE, leafGeo, frameMat);
-      slab.position.set((sign * (leafWidth - back)) / 2, item.height / 2, 0);
+      slab.position.set((sign * (leafWidth - back)) / 2, item.height * 0.015, 0);
       pivot.add(slab);
     }
     const handle = mesh(THREE, handleGeo, handleMat);
@@ -308,12 +370,8 @@ function buildSingleDoor({ THREE, item, hasCollision, baseColor, opacity }: Buil
     leaf.position.set(-hingeX, item.height * 0.015, 0);
     pivot.add(leaf);
   } else {
-    const slab = mesh(
-      THREE,
-      new THREE.BoxGeometry(leafWidth, item.height * 0.97, leafThickness),
-      frameMat
-    );
-    slab.position.set(-hingeX, item.height / 2, 0);
+    const slab = mesh(THREE, panelledLeaf(THREE, leafWidth, item.height * 0.97, leafThickness), frameMat);
+    slab.position.set(-hingeX, item.height * 0.015, 0);
     pivot.add(slab);
   }
 
@@ -640,7 +698,7 @@ export function buildWindow(ctx: BuilderContext): ThreeNS.Group {
   // hole exactly (#212, #204); a sill dropped to fit a low storey arrives
   // here as the item's `sillHeight` (#277).
   const sillHeight = windowSillHeight(item);
-  const frameThickness = 0.06;
+  const frameThickness = WINDOW_FRAME;
   const style = windowStyle(item);
   // A round or an arched window has a shaped frame of its own (#1034).
   if (style === 'round') return buildRoundWindow(ctx, sillHeight, frameMat, glassMat);
@@ -722,18 +780,106 @@ const SHUTTER_STANDOFF = 0.008;
 /** The shutters' paint, whatever the glass is tinted. */
 const SHUTTER_COLOR = 0x56715f;
 
-/** The parts the window styles of #1034 add inside the frame: casement sashes, strip mullions, shutters. */
+/** A sash's frame (its stiles and rails), metres: a sash window's two and a sliding window's two panes (#621). */
+const WINDOW_SASH = 0.04;
+/** How far a sash window's meeting rails stand above the middle of its frame, as a share of its height. */
+const SASH_MEETING_LIFT = 0.04;
+/** How far the horns of a sash window's upper sash run on below its meeting rail, metres. */
+const SASH_HORN = 0.035;
+
+/** A sash's frame round a pane, centred at (cx, cy) in the window's plane at depth z: two stiles and two rails. */
+function sashFrame(THREE: BuilderContext['THREE'], w: number, h: number, depth: number, cx: number, cy: number, z: number): ThreeNS.BufferGeometry[] {
+  return [
+    placedBox(THREE, WINDOW_SASH, h, depth, cx - w / 2 + WINDOW_SASH / 2, cy, z, 0.003),
+    placedBox(THREE, WINDOW_SASH, h, depth, cx + w / 2 - WINDOW_SASH / 2, cy, z, 0.003),
+    placedBox(THREE, w - 2 * WINDOW_SASH, WINDOW_SASH, depth, cx, cy - h / 2 + WINDOW_SASH / 2, z, 0.003),
+    placedBox(THREE, w - 2 * WINDOW_SASH, WINDOW_SASH, depth, cx, cy + h / 2 - WINDOW_SASH / 2, z, 0.003),
+  ];
+}
+
+/**
+ * A sash window (#621): two sashes that slide up and down, the upper one on
+ * the −Z side, the lower one on +Z, their meeting rails overlapping a little
+ * above the middle, each two panes wide with horns under the upper sash's
+ * stiles, and a brass catch on the meeting rail.
+ */
+function addSashes({ THREE, item, hasCollision, opacity }: BuilderContext, group: ThreeNS.Group, sillHeight: number, frameMat: ThreeNS.Material, frameThickness: number): void {
+  const innerW = item.width - 2 * frameThickness;
+  const innerH = item.height - 2 * frameThickness;
+  const bottom = sillHeight + frameThickness;
+  const meet = bottom + innerH * (0.5 + SASH_MEETING_LIFT);
+  const depth = item.depth * 0.22;
+  const zOff = item.depth * WINDOW_SASH_OFFSET_SHARE;
+  const upperH = bottom + innerH - (meet - WINDOW_SASH / 2);
+  const lowerH = meet + WINDOW_SASH / 2 - bottom;
+  const upperY = meet - WINDOW_SASH / 2 + upperH / 2;
+  const lowerY = bottom + lowerH / 2;
+  const parts: ThreeNS.BufferGeometry[] = [
+    ...sashFrame(THREE, innerW, upperH, depth, 0, upperY, -zOff),
+    ...sashFrame(THREE, innerW, lowerH, depth, 0, lowerY, zOff),
+    // A glazing bar down the middle of each sash: two over two.
+    placedBox(THREE, WINDOW_SASH * 0.5, upperH - 2 * WINDOW_SASH, depth * 0.7, 0, upperY, -zOff, 0.002),
+    placedBox(THREE, WINDOW_SASH * 0.5, lowerH - 2 * WINDOW_SASH, depth * 0.7, 0, lowerY, zOff, 0.002),
+  ];
+  // The horns: the upper sash's stiles run on below its meeting rail.
+  for (const dx of [-1, 1]) {
+    parts.push(placedBox(THREE, WINDOW_SASH * 0.8, SASH_HORN, depth, dx * (innerW / 2 - WINDOW_SASH / 2), meet - WINDOW_SASH / 2 - SASH_HORN / 2, -zOff, 0.003));
+  }
+  group.add(mesh(THREE, mergeParts(THREE, parts), frameMat));
+  const brassMat = material(THREE, hasCollision ? 0xff0000 : 0xc9a227, hasCollision, opacity, { metalness: 1, roughness: 0.35 });
+  const catches = mergeParts(THREE, [
+    placedBox(THREE, 0.07, 0.012, 0.03, 0, meet + WINDOW_SASH / 2 + 0.006, zOff + depth / 2 - 0.01, 0.003),
+    placedBox(THREE, 0.04, 0.02, 0.012, 0, bottom + WINDOW_SASH + 0.03, zOff + depth / 2 + 0.006, 0.003),
+  ]);
+  group.add(mesh(THREE, catches, brassMat));
+}
+
+/**
+ * A sliding window (#621): two panes in their own frames that slide side to
+ * side, overlapping in the middle, the −X one on the −Z side (as the plan
+ * draws them, `openingPlanMarks`), with a pull on each meeting stile.
+ */
+function addSlidingPanes({ THREE, item, hasCollision, opacity }: BuilderContext, group: ThreeNS.Group, sillHeight: number, frameMat: ThreeNS.Material, frameThickness: number): void {
+  const inner = item.width / 2 - frameThickness;
+  const innerH = item.height - 2 * frameThickness;
+  const pane = inner * 2 * SLIDING_WINDOW_PANE_SHARE;
+  const midY = sillHeight + item.height / 2;
+  const depth = item.depth * 0.22;
+  const zOff = item.depth * WINDOW_SASH_OFFSET_SHARE;
+  const parts: ThreeNS.BufferGeometry[] = [
+    ...sashFrame(THREE, pane, innerH, depth, -inner + pane / 2, midY, -zOff),
+    ...sashFrame(THREE, pane, innerH, depth, inner - pane / 2, midY, zOff),
+  ];
+  group.add(mesh(THREE, mergeParts(THREE, parts), frameMat));
+  const pullMat = material(THREE, hasCollision ? 0xff0000 : 0x3a3a3a, hasCollision, opacity, { metalness: 1, roughness: 0.3 });
+  const pulls = mergeParts(THREE, [
+    placedBox(THREE, 0.015, 0.12, 0.015, -inner + pane - WINDOW_SASH / 2, midY, -zOff - depth / 2 - 0.0075, 0.004),
+    placedBox(THREE, 0.015, 0.12, 0.015, inner - pane + WINDOW_SASH / 2, midY, zOff + depth / 2 + 0.0075, 0.004),
+  ]);
+  group.add(mesh(THREE, pulls, pullMat));
+}
+
+/** The parts the window styles of #1034 add inside the frame: casement sashes, strip mullions, shutters; and those of #621. */
 function addWindowDetails(
-  { THREE, item, hasCollision, opacity }: BuilderContext,
+  ctx: BuilderContext,
   group: ThreeNS.Group,
   style: ReturnType<typeof windowStyle>,
   sillHeight: number,
   frameMat: ThreeNS.Material,
   frameThickness: number
 ): void {
+  const { THREE, item, hasCollision, opacity } = ctx;
   const innerW = item.width - 2 * frameThickness;
   const innerH = item.height - 2 * frameThickness;
   const midY = sillHeight + item.height / 2;
+  if (style === 'sash') {
+    addSashes(ctx, group, sillHeight, frameMat, frameThickness);
+    return;
+  }
+  if (style === 'slider') {
+    addSlidingPanes(ctx, group, sillHeight, frameMat, frameThickness);
+    return;
+  }
   if (style === 'strip') {
     // Slim mullions dividing the run into panes of about STRIP_PANE.
     const panes = Math.max(2, Math.round(innerW / STRIP_PANE));

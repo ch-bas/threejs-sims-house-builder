@@ -6,7 +6,7 @@ export const aGame: Translation<typeof en> = {
   challengeComplete: 'チャレンジ達成',
   queuedMore: ' · あと {count} 件',
   dismiss: '閉じる',
-  achievementsTitle: '🏆 実績',
+  achievementsTitle: '実績',
   achievementsUnlocked: '解除した実績',
   challenges: 'チャレンジ',
   challengesCompleted: '達成したチャレンジ',

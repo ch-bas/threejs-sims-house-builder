@@ -1,0 +1,31 @@
+import { type MessageParams, type Translation, plural } from '../core';
+import type { careerReveal as en } from '../en/career-reveal';
+
+export const careerReveal: Translation<typeof en> = {
+  region: 'गृहप्रवेश',
+  titleFor: 'गृहप्रवेश: {household}',
+  arriving: 'वे मुख्य दरवाज़े पर हैं…',
+  clock: 'समय: {time}',
+  dayProgress: 'उनका पहला दिन',
+  skip: 'सीधे रेटिंग पर जाएँ',
+  woke: '{resident} जाग गए।',
+  ate: '{resident} ने मेज़ पर खाना खाया।',
+  ateStanding: '{resident} ने खड़े होकर खाना खाया।',
+  washed: '{resident} ने स्नान किया।',
+  queued: '{resident} बाथरूम के लिए कतार में लगे।',
+  worked: '{resident} ने कुछ काम निपटाया।',
+  played: '{resident} ने थोड़ी मौज-मस्ती की।',
+  rested: '{resident} ने आराम किया।',
+  slept: '{resident} सोने चले गए।',
+  wentOutside: '{resident} बाहर गए।',
+  said: '{resident}: “{text}”',
+  residentFallback: 'निवासी {n}',
+  householdFallback: 'आपका ग्राहक',
+  findingGood: 'उन्हें कुछ पसंद आया।',
+  findingBad: 'उन्हें कुछ खटका।',
+  photoBefore: 'पहले',
+  photoAfter: 'बाद में',
+  photoKept: 'पहले और बाद की फ़ोटो एल्बम में है।',
+  photoAlbumFull: 'एल्बम भरा हुआ है, इसलिए इस सौंपने की पहले और बाद की फ़ोटो नहीं है।',
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: '3 में से {count} सितारा मिला।', other: '3 में से {count} सितारे मिले।' }),
+};

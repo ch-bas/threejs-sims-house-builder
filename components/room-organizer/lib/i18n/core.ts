@@ -1,7 +1,7 @@
 /**
  * Translation core (#1038). English ships with the app; German, Turkish and
- * French (#1048), Chinese (#1049), Japanese (#1050), Indonesian, Spanish and
- * Portuguese (Brazil) load on demand. Messages live per namespace in `en/<ns>.ts`, with a
+ * French (#1048), Chinese (#1049), Japanese (#1050), Indonesian, Spanish,
+ * Portuguese (Brazil) and Hindi load on demand. Messages live per namespace in `en/<ns>.ts`, with a
  * `de/<ns>.ts` and `tr/<ns>.ts` beside each that must carry the same keys
  * (the type `Translation` and the missing-key test hold them to it).
  *
@@ -15,8 +15,8 @@
  * components re-render on a change through `hooks/use-t.ts`.
  */
 
-export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh' | 'ja' | 'id' | 'es' | 'pt';
-export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'];
+export type Lang = 'en' | 'de' | 'tr' | 'fr' | 'zh' | 'ja' | 'id' | 'es' | 'pt' | 'hi';
+export const LANGS: readonly Lang[] = ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt', 'hi'];
 /** The language's own name, for the picker. */
 export const LANG_NAMES: Readonly<Record<Lang, string>> = {
   en: 'English',
@@ -28,6 +28,7 @@ export const LANG_NAMES: Readonly<Record<Lang, string>> = {
   id: 'Bahasa Indonesia',
   es: 'Español',
   pt: 'Português',
+  hi: 'हिन्दी',
 };
 
 /**
@@ -36,7 +37,7 @@ export const LANG_NAMES: Readonly<Record<Lang, string>> = {
  * Han characters it shares with Japanese and Traditional Chinese. Portuguese
  * is Brazilian, `pt-BR`. The others are their own code.
  */
-export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans', ja: 'ja', id: 'id', es: 'es', pt: 'pt-BR' };
+export const LANG_TAGS: Readonly<Record<Lang, string>> = { en: 'en', de: 'de', tr: 'tr', fr: 'fr', zh: 'zh-Hans', ja: 'ja', id: 'id', es: 'es', pt: 'pt-BR', hi: 'hi' };
 
 export function htmlLang(lang: Lang): string {
   return LANG_TAGS[lang];
@@ -108,7 +109,7 @@ export const LEGACY_LANG_CODES: Readonly<Record<string, Lang>> = { in: 'id' };
  * de). Every Chinese tag (zh-CN, zh-Hans, zh-TW, zh-HK) opens in Simplified
  * Chinese, the one Chinese the app has; `id-ID` and the legacy `in` open in
  * Indonesian, every Spanish tag in Spanish and every Portuguese tag (pt-PT
- * too) in Brazilian Portuguese.
+ * too) in Brazilian Portuguese; `hi-IN` in Hindi.
  */
 export function pickLanguage(tags: readonly string[] | undefined): Lang {
   for (const tag of tags ?? []) {
@@ -128,6 +129,7 @@ const loaders: Readonly<Record<Exclude<Lang, 'en'>, () => Promise<{ default: Cat
   id: () => import('./id'),
   es: () => import('./es'),
   pt: () => import('./pt'),
+  hi: () => import('./hi'),
 };
 
 /**

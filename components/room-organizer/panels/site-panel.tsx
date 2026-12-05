@@ -16,6 +16,7 @@ import {
   entranceOffsetRange,
   entranceProblem,
 } from '../lib/street';
+import { InlineIcon } from '../plotcraft/icon';
 import { RoomDimensionInput } from './room-settings-panel';
 import type { NeighbourFlag } from '../lib/types';
 
@@ -69,7 +70,7 @@ export function SitePanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBBuild.siteTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="mountain" />{t('panelsBBuild.siteTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {/* None of this is drawn on the plan: say so instead of letting the
@@ -151,7 +152,7 @@ export function SitePanel(): JSX.Element {
               onClick={() => actions.shuffleStreet()}
               title={t('panelsBBuild.shuffleStreetTitle')}
             >
-              {t('panelsBBuild.shuffleStreet')}
+              <InlineIcon name="dice" />{t('panelsBBuild.shuffleStreet')}
             </Button>
           )}
         </div>

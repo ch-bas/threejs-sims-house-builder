@@ -2,6 +2,19 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.2.0] - 2026-12-05
+
+### Added
+- Giyotin ve sürgülü pencere, koşu bandı, kondisyon bisikleti, jakuzi ve araba; bazıları birden fazla renkte ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- Ahşap teraslar çimin bir basamak üstünde ya da evin yanında zemin hizasında durur; üstüne bahçe eşyası konur ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- Kalibre edilmiş bir kat planında iki dış köşeyi işaretleyin, ev o boyutu alır ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- Fotoğraf albümü her evin ilk ve son fotoğrafını yan yana gösterir; Depolama ve yedek albümün boyutunu gösterir ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- Sakinler izledikleri televizyonu açar; bir sakinin kartı tüm sakinlerin ruh halini başlarının üstünde gösterir ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- Yeni görevler "Kalabalık ev", "Akşam yemeği daveti"; başarılar "Beş Yıldızlı Yatak Odası", "Şef Mutfağı" ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- Yenilikler'de her yeni özelliğin bulunduğu paneli açan bir "Bana göster" bağlantısı var ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- Duvar diplerinde yumuşak gölge; dış kapılarda üst pervaz ve tablalı kanatlar ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- Uygulama artık Hintçe de var: toplam on dil <!-- show-me: language -->
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
@@ -11,7 +24,7 @@ CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler ka
 - Teslim edilen her ev ücret ve itibar kazandırır; seviyeler arsa, eşya, kat ve zorlu müşteriler açar ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - Günün işi: her gün herkese aynı müşteri, bir seri ve paylaşılacak bir sonuçla ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - Yönet altındaki mimarlık kariyeri ekranı kazancınızı, seviyenizi ve tamamlanan evleri gösterir ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- Uygulama artık Endonezce, İspanyolca ve Brezilya Portekizcesinde de var: toplam dokuz dil
+- Uygulama artık Endonezce, İspanyolca ve Brezilya Portekizcesinde de var: toplam dokuz dil <!-- show-me: language -->
 - Bir yedekten Değiştir, kayıtlı evleri ve ayarları yedeğe eşitler; Değiştirmeyi geri al eskisini geri getirir ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - L biçimli evlerde beşik ve kırma çatı, ekranda ve her dışa aktarmada ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - Her kat kendi kat planı görselinden çizilebilir ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))

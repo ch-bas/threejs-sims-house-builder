@@ -5,6 +5,7 @@ import { ENGLISH, t } from './i18n';
 import { INITIAL_GROUND_FLOOR } from './initial-layout';
 import { householdLacks } from './npc-needs';
 import { furnishedRooms, ROOM_CHECKS, type KnownCollisions, type RoomType } from './room-score';
+import type { ChallengeKey } from './challenge-keys';
 import type { FloorLayout, LayoutChallenge, RoomLayout } from './types';
 
 /*
@@ -61,7 +62,6 @@ export interface Challenge {
   readonly savedName: string;
 }
 
-type ChallengeKey = 'Starter' | 'Shoestring' | 'Family' | 'ShowHome' | 'NightShift' | 'LivedIn';
 
 /** A brief whose name and line are said in the language shown, read when shown. */
 function brief(key: ChallengeKey, fields: Omit<Challenge, 'name' | 'brief' | 'savedName'>): Challenge {
@@ -153,6 +153,35 @@ export const CHALLENGES: readonly Challenge[] = [
       { kind: 'floors', count: 2 },
       { kind: 'needs-met' },
       { kind: 'room', type: 'bedroom', count: 2, minStars: 3 },
+    ],
+  }),
+  // A household that never goes without (#909): two storeys, every need
+  // met on each, three bedrooms and two bathrooms in all.
+  brief('FullHouse', {
+    id: 'full-house',
+    width: 10,
+    depth: 8,
+    floors: 1,
+    funds: 12_000,
+    badge: '🏘️',
+    goals: [
+      { kind: 'floors', count: 2 },
+      { kind: 'needs-met' },
+      { kind: 'room', type: 'bedroom', count: 3, minStars: 3 },
+      { kind: 'room', type: 'bathroom', count: 2, minStars: 3 },
+    ],
+  }),
+  brief('DinnerParty', {
+    id: 'dinner-party',
+    width: 9,
+    depth: 7,
+    floors: 1,
+    funds: 8_000,
+    badge: '🥂',
+    goals: [
+      { kind: 'room', type: 'kitchen', count: 1, minStars: 4 },
+      { kind: 'room', type: 'dining', count: 1, minStars: 4 },
+      { kind: 'room', type: 'living', count: 1, minStars: 3 },
     ],
   }),
 ];

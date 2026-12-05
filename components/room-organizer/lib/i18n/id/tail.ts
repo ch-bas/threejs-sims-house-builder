@@ -5,7 +5,7 @@ import type { tail as en } from '../en/tail';
 const counted = (p: MessageParams, other: string): string => fill(plural(Number(p.count), { other }, 'id'), p);
 
 export const tail: Translation<typeof en> = {
-  wallsTitle: '🎨 Dinding & lantai',
+  wallsTitle: 'Dinding & lantai',
   floorPatternLabel: 'Pola lantai',
   floorPatternAria: 'Pola lantai',
   wallPatternLabel: 'Pola dinding',
@@ -43,9 +43,9 @@ export const tail: Translation<typeof en> = {
   zoneName: 'Nama zona',
   save: 'Simpan',
 
-  zonesTitle: '🏷️ Zona',
-  drawingZones: '✏️ Menggambar zona — klik untuk berhenti',
-  drawZone: '✏️ Gambar zona',
+  zonesTitle: 'Zona',
+  drawingZones: 'Menggambar zona — klik untuk berhenti',
+  drawZone: 'Gambar zona',
   drawingHint: 'Seret persegi panjang di Denah 2D, lalu beri nama.',
   nameRoomsHint: 'Beri nama ruangan di lantai ini untuk melihat biaya dan ukuran masing-masing.',
   tooManyWalls: 'Ruangan tidak dideteksi di lantai dengan lebih dari {count} dinding.',

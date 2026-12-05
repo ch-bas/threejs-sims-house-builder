@@ -2856,3 +2856,120 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
+/* v22-photo */
+/* Album "Before / after" (#912): the first and the latest photo side by side. */
+.pc-photo-pair {
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.pc-photo-pair-title {
+  margin: 2px 6px 6px;
+  font-family: var(--pc-font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pc-paper);
+}
+.pc-photo-pair-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pc-photo-pair-side {
+  margin: 0;
+  min-width: 0;
+}
+.pc-photo-pair-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+.pc-photo-pair-caption {
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--pc-font-display);
+  font-size: 11px;
+  color: var(--pc-paper-soft);
+}
+/* A phone: a flatter pair, so the list keeps its room. */
+@media (max-width: 768px) {
+  .pc-photo-pair-thumb {
+    aspect-ratio: 2 / 1;
+  }
+}
+/* A phone on its side: no room for the pair above the list. */
+@media (max-height: 500px) {
+  .pc-photo-pair {
+    display: none;
+  }
+}
+
+/* v22-help */
+/* What's new "Show me" (#931): a link-like button after its line, in the
+   cyan the HUD uses for actions (well past 4.5:1 on the dark glass), a
+   44px target on touch like the Help entries. The place it opens is outlined for a moment. */
+.pc-whats-new__show {
+  display: inline;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--pc-cyan-glow);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pc-whats-new__show:hover {
+  color: var(--pc-paper);
+}
+.pc-whats-new__show:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+@media (pointer: coarse) {
+  .pc-whats-new__show {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 6px;
+  }
+}
+[data-show-me-flash] {
+  outline: 2px solid var(--pc-cyan-glow);
+  outline-offset: -2px;
+}
+
+/* v22-goals */
+/* What is booked while the hard budget is off (#609): on the switch's line
+   at the right, like the funds field, clear of the switch on its left. */
+.pc-booked-off {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: calc(100% - 108px);
+  margin: 4px 0 0 auto;
+  font: 700 9px/1.25 var(--pc-font-display);
+  letter-spacing: var(--pc-tr-caps);
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--pc-paper-soft);
+}
+@media (max-width: 768px), (max-width: 1100px) and (max-height: 500px) {
+  .pc-mode-panel > div:first-child .pc-booked-off {
+    display: inline-block;
+    vertical-align: middle;
+    max-width: 150px;
+    margin: 0 0 0 8px;
+  }
+  .pc-mode-panel:not([data-more-open]) > div:first-child .pc-booked-off {
+    display: none;
+  }
+}

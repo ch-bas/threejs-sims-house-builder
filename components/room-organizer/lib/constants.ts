@@ -40,6 +40,9 @@ export const ROOF_STYLE_DEFAULT_COLORS: Readonly<Record<RoofStyle, string>> = {
  * collision math while still accepting any realistic custom layout.
  */
 export const MAX_ROOM_DIMENSION = 100;
+/** The house sides Room settings' Width and Depth fields take, metres (also a plan's house size, #726). */
+export const ROOM_INPUT_MIN = 2;
+export const ROOM_INPUT_MAX = 20;
 // Item dims from external data (share URLs, imports) need a cap too: a
 // width of 1e12 passes a bare positivity check and destroys the scene scale
 // (camera framing, collision math, shadow map) (#121).
@@ -388,10 +391,27 @@ export const FURNITURE_CATALOG = [
   { type: 'window', category: 'structure', name: 'Arched Window', width: 0.9, depth: 0.12, height: 1.6, color: '#90CAF9', icon: '🪟', price: 390, sillHeight: 0.6, openingStyle: 'arched' },
   { type: 'window', category: 'structure', name: 'High Strip Window', width: 2.0, depth: 0.12, height: 0.4, color: '#90CAF9', icon: '🪟', price: 320, sillHeight: 1.7, openingStyle: 'strip' },
   { type: 'window', category: 'structure', name: 'Shuttered Window', width: 1.0, depth: 0.12, height: 1.2, color: '#90CAF9', icon: '🪟', price: 340, openingStyle: 'shuttered' },
+  // #621: a sash window and a sliding window.
+  { type: 'window', category: 'structure', name: 'Sash Window', width: 0.9, depth: 0.12, height: 1.6, color: '#90CAF9', icon: '🪟', price: 380, sillHeight: 0.6, openingStyle: 'sash' },
+  { type: 'window', category: 'structure', name: 'Sliding Window', width: 1.5, depth: 0.12, height: 1.1, color: '#90CAF9', icon: '🪟', price: 330, openingStyle: 'slider' },
   { type: 'fireplace', category: 'decor', name: 'Fireplace', width: 1.5, depth: 0.45, height: 1.2, color: '#BDB3A6', icon: '🔥', price: 2400 },
   { type: 'wood-stove', category: 'decor', name: 'Wood-burning Stove', width: 0.6, depth: 0.55, height: 1.6, color: '#2F2F2F', icon: '🔥', price: 1300 },
   { type: 'column', category: 'structure', name: 'Column', width: 0.35, depth: 0.35, height: 2.8, color: '#EEE8DC', icon: '🏛️', price: 450 },
   { type: 'room-divider', category: 'decor', name: 'Room Divider', width: 1.6, depth: 0.42, height: 1.75, color: '#8D6E4F', icon: '🪟', price: 260 },
+  // #621: exercise gear, a hot tub and a car. The frame, the cladding and the paint take the colour.
+  { type: 'treadmill', category: 'electronics', name: 'Treadmill', width: 0.85, depth: 1.9, height: 1.4, color: '#2B2B2B', icon: '🏃', price: 1200 },
+  {
+    type: 'exercise-bike', category: 'electronics', name: 'Exercise Bike', width: 0.55, depth: 1.1, height: 1.3, color: '#37474F', icon: '🚴', price: 650,
+    variants: [{ name: 'Charcoal', color: '#37474F' }, { name: 'White', color: '#F3EFE6' }, { name: 'Red', color: '#B23A3A' }],
+  },
+  {
+    type: 'hot-tub', category: 'outdoor', name: 'Hot Tub', width: 2.1, depth: 2.1, height: 0.9, color: '#5D4037', icon: '♨️', price: 4800,
+    variants: [{ name: 'Walnut', color: '#5D4037' }, { name: 'Grey', color: '#9AA5AE' }, { name: 'Oak', color: '#B5895A' }],
+  },
+  {
+    type: 'car', category: 'outdoor', name: 'Car', width: 1.8, depth: 4.3, height: 1.45, color: '#B23A3A', icon: '🚗', price: 7500,
+    variants: [{ name: 'Red', color: '#B23A3A' }, { name: 'Silver', color: '#B0BEC5' }, { name: 'Black', color: '#263238' }, { name: 'Sea blue', color: '#2E86AB' }],
+  },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';

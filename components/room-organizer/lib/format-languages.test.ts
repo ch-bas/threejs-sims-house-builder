@@ -199,6 +199,29 @@ describe('dates and numbers in Indonesian, Spanish and Portuguese', () => {
   });
 });
 
+describe('in Hindi', () => {
+  it('writes a decimal point, Western digits and the Indian grouping', async () => {
+    await setLanguage('hi');
+    expect(formatMetres(2, 2)).toBe('2.00 m');
+    expect(formatArea(12.5)).toBe('12.5 m²');
+    expect(formatNumber(1234.5)).toBe('1,234.5');
+    expect(formatNumber(1_234_567.5)).toBe('12,34,567.5');
+    expect(formatAmount(25_000)).toBe('25,000');
+    expect(formatAmount(100_000)).toBe('1,00,000');
+    expect(formatMoney(1_250_000)).toBe('$12,50,000');
+    expect(formatMoney(-1200)).toBe('−$1,200');
+    expect(parseLength('3.8')).toBe(3.8);
+    expect(lengthInputValue(2.5)).toBe('2.5');
+  });
+
+  it('writes the date with Western digits', () => {
+    const at = new Date(2026, 9, 28, 14, 5, 9).getTime();
+    expect(formatDate(at, 'hi')).toBe('28/10/2026');
+    expect(formatClock(at, at, 'hi')).toMatch(/^0?2:05\s?(pm|PM|अपराह्न)$/);
+    expect(formatDateTime(at, 'hi')).not.toMatch(/[\u0966-\u096F]/);
+  });
+});
+
 describe('in Chinese (#1049)', () => {
   it('writes a decimal point, groups with commas and counts millions in 万', async () => {
     await setLanguage('zh');

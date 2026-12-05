@@ -2,10 +2,10 @@ import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
-import { shownGrounds } from '../lib/grounds';
+import { gardenStandY, laidGrounds } from '../lib/grounds';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
-import { gardenGroundY, lowestGround } from '../lib/site';
+import { lowestGround } from '../lib/site';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -23,6 +23,7 @@ import { buildRoof, gableWallsOf } from './roof';
 import { ROOM_OBJECT_TAGS, buildRoom, loadFloorPlanImage } from './room-builder';
 import { buildStairwellRail } from './stairwell-rail';
 import { stripRelief } from './surface-maps';
+import { withoutLowShellDetail } from './texture-settings';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings } from './wall-openings';
 import type { RoomLayout } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -60,6 +61,11 @@ export async function prepareExportBuilding(THREE: ThreeModule, layout: RoomLayo
  * The caller owns the result and frees it with `disposeObject`.
  */
 export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
+  // The file is the house, whatever quality tier the view is on (#758).
+  return withoutLowShellDetail(() => buildBuilding(THREE, layout));
+}
+
+function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
   const root = new THREE.Group();
   root.name = layout.name.trim() || 'House';
   const width = layout.width;
@@ -177,8 +183,8 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
       group.userData.type = ROOM_OBJECT_TAGS.Furniture;
       group.userData.id = item.id;
       group.userData.floorIndex = index;
-      // A garden item on the ground under it, as the scene stands it (#665).
-      group.position.set(position.x, gardenGroundY(item, index, position, layout) ?? floorY, position.z);
+      // A garden item on the ground or the deck under it, as the scene stands it (#665, #924).
+      group.position.set(position.x, gardenStandY(item, index, position, layout) ?? floorY, position.z);
       group.rotation.y = item.rotation ?? 0;
       group.scale.x = item.mirrored ? -1 : 1;
       scratch.add(group);
@@ -215,7 +221,7 @@ export function buildExportBuilding(THREE: ThreeModule, layout: RoomLayout): Thr
 
   // Garden surfaces (#924): the one part of the lot that is drawn as part of
   // the house, in plain colours (the view's tiles follow world position).
-  const grounds = shownGrounds(layout);
+  const grounds = laidGrounds(layout);
   if (grounds.length > 0) root.add(buildGroundPatches(THREE, grounds, { terrain: layout.terrain, halfDepth: depth / 2, textured: false }));
 
   // The patterns' relief maps stay in the view: in the file they would be two

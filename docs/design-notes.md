@@ -55,6 +55,14 @@ to respect.
   faster than 2048²), high's 4096² (about 64 MB of depth, against 16 MB)
   costs only on the passes that redraw it. A new anisotropy cap reaches the
   textures already built, cached ones included (`three/texture-settings.ts`).
+  "Auto keeps the picture" means Auto never loses quality, not that the
+  house never gains detail: the v2.2.0 shell detail (room-corner strips,
+  door head trims, panelled leaves; #754, #758) shows on Auto on desktop
+  and tablet. Phones keep none of the strips, trims or reveals (by device,
+  as their Auto is Low); an explicit Low drops them on any device, through
+  `setLowShellDetail`. Panelled leaves are geometry merged into the slab and
+  show on every tier. Exports ignore the on-screen tier
+  (`withoutLowShellDetail`): the file is the house, not the view.
   The settled frame (`three/settled-frame.ts`) is drawn only on an
   explicit High: Auto keeps every device's resting picture too. After
   150 ms with no frame drawn, no pointer held on the scene, no frame job and
@@ -734,6 +742,22 @@ to respect.
   whole-house load without the image (restore points keep it for the
   re-attach), but stays when the image is replaced. An unknown value is
   dropped on load (#920).
+- **A calibrated plan can size the house.** Once a storey's image has a
+  scale, the calibration chip offers "House size": two opposite outside
+  corners marked on the plan give a width and depth (to the centimetre,
+  within Room settings' 2–20 m) via `houseFromPlanCorners`. One reducer
+  action, `fitHouseToPlan`, resizes the footprint exactly as Width and
+  Depth would (`refitFootprint`, pins follow, entrance re-fit) and moves
+  every storey's calibrated image by the rectangle's centre, since a
+  resize keeps the house's centre, so stacked scans stay lined up; a size
+  the corner cut can't take (`resizeRefusal`) refuses the whole step.
+  What is drawn over the plans (walls, rooms, pins, items) does not move:
+  when the shift is over a centimetre and anything is drawn
+  (`hasTracedContent`), the chip asks first. A second corner that gives a
+  side outside 2–20 m is refused as it lands and taken back. While the
+  corners are marked the plan fits the whole image (grown by at most
+  `MAX_ROOM_DIMENSION` a side); a calibration changed under the marks
+  (undo, redo, a load) clears them (#726).
 - **The hard budget derives "spent".** With `layout.budget` absent the
   budget only advises, as before. Switched on, it holds one number,
   `writeOff`: what selling back at 80 % has lost. Spent is the price of
@@ -754,9 +778,16 @@ to respect.
   state; `applyLayout` is exempt, so undo and loads restore verbatim. The
   copy, paste and set call sites check `purchaseRefusal` first, so a
   refused buy keeps the selection and explains itself. Switching off keeps
-  a non-zero write-off as `{ writeOff, enabled: false }`, so off-and-on
-  can't wipe the loss; a budget that never sold anything leaves no field,
-  and a house that never used it stays byte-identical.
+  the field as `{ writeOff, enabled: false, held }`, so off-and-on can't
+  wipe the loss (#609). `held` lists the ids of the furniture standing when
+  it went off: selling one of those while off still books its 20 % (and
+  drops it from the list), counted once the budget is back on, so off,
+  sell, on is no way round it. What is bought and sold while off is free
+  play and books nothing; a template loaded while off books only what was
+  held. Switching on drops `held`; `repairHardBudget` keeps it only while
+  off, as unique, sane ids within `MAX_HELD_ITEMS`. While off, a line under
+  the switch says what is booked for when it comes back on. A house that
+  never used the hard budget has no field and stays byte-identical.
 - **Drag fast-path.** While dragging, meshes are moved directly and the
   single state dispatch is deferred to drag end — no per-mousemove scene
   rebuild. Collision feedback stays live via an emissive tint on the dragged

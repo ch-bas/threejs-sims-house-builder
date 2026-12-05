@@ -29,6 +29,7 @@ export const notices: Translation<typeof en> = {
   replaceTitle: 'Substituir sua casa atual por {incoming}?',
   templateLabel: 'o modelo {name}',
   sellBackNote: ' Com o orçamento rígido ativado, os móveis são revendidos por {rate}%.',
+  sellBackNoteOff: ' Com o orçamento rígido desativado, os móveis que já estavam lá ao desativá-lo continuam sendo revendidos por {rate}%, registrado para quando ele for reativado.',
   replaceTitleNamed: 'Substituir sua casa atual por “{name}”?',
   replaceTitleNamedFrom: 'Substituir sua casa atual por “{name}” de {time}?',
   replaceTitleRestorePoint: 'Substituir sua casa atual pelo ponto de restauração de {time}?',
@@ -42,6 +43,7 @@ export const notices: Translation<typeof en> = {
 
   // hooks/use-load-template.ts, hooks/use-start-challenge.ts
   templateSoldBack: 'Os móveis substituídos foram revendidos por {rate}%: {amount} de prejuízo.',
+  templateBookedLater: 'Os móveis substituídos foram revendidos por {rate}%: {amount} registrados para quando o orçamento rígido for reativado.',
   challengeFundsNote:
     ' O desafio traz os próprios fundos, {funds}, com o orçamento rígido ativado; os fundos desta casa voltam junto com ela.',
 
@@ -96,6 +98,7 @@ export const notices: Translation<typeof en> = {
       'pt',
     ),
   albumFullConfirm: 'Guardar e remover',
+  albumFullKeepsFirst: 'A primeira foto da casa sempre fica, para “Antes / depois”.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Não foi possível salvar o conjunto — o armazenamento do navegador está cheio.',

@@ -18,6 +18,9 @@ export const panelsBView = {
   albumOpening: 'Opening the album…',
   albumEmpty: 'No photos of this house yet. “Save to album” keeps the next one here.',
   albumCopyNote: 'The album keeps a JPEG copy, up to {edge} px. “Take photo” saves the full-size PNG.',
+  beforeAfter: 'Before / after',
+  beforeAge: 'Before · {age}',
+  afterAge: 'After · {age}',
   // Photo bar (#626)
   photoTakeFailed: 'Couldn’t take the photo',
   keptUntilTabCloses: 'Kept until the tab closes',
@@ -46,7 +49,7 @@ export const panelsBView = {
   shortcutsTitle: 'Keyboard shortcuts',
   closeEsc: 'Close (Esc)',
   nudge: 'Nudge {step} (Shift: {bigStep})',
-  shortcutsCard: '⌨️ Shortcuts',
+  shortcutsCard: 'Shortcuts',
   // Sidebar tabs and drawer
   panelSections: 'Panel sections',
   tabBuild: 'Build',

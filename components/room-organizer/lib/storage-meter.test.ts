@@ -5,6 +5,7 @@ import { LIBRARY_KEY_PREFIX } from './library';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
 import {
+  albumMeterLine,
   formatStorageSize,
   measureStorage,
   tenantOfKey,
@@ -78,5 +79,36 @@ describe('storage meter (#615)', () => {
     expect(formatStorageSize(2048)).toBe('2.0 KB');
     expect(formatStorageSize(300 * 1024)).toBe('300 KB');
     expect(formatStorageSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+});
+
+describe('storage meter: the Album line (#912)', () => {
+  it('shows the album’s photos and bytes on a line of its own', () => {
+    expect(albumMeterLine({ photos: 3, bytes: 3 * 1024 * 1024, state: 'persistent' })).toEqual({
+      label: 'Photo album',
+      count: '3 photos',
+      size: '3.0 MB',
+      note: 'Kept in this browser’s database, outside the space above. Backups don’t include photos.',
+    });
+    expect(albumMeterLine({ photos: 1, bytes: 2048, state: 'persistent' })).toMatchObject({ count: '1 photo', size: '2.0 KB' });
+  });
+
+  it('says a memory album goes with the tab, and a newer page’s album can’t be sized', () => {
+    expect(albumMeterLine({ photos: 2, bytes: 4096, state: 'session' })).toEqual({
+      label: 'Photo album',
+      count: '2 photos',
+      size: '4.0 KB',
+      note: 'This browser won’t store the album: these photos go when the tab closes.',
+    });
+    const blocked = albumMeterLine({ photos: 0, bytes: 0, state: 'blocked' });
+    expect(blocked).toMatchObject({ label: 'Photo album', count: null, size: null });
+    expect(blocked?.note).toMatch(/^A newer version of this page holds the album/);
+  });
+
+  it('has no line for an empty or unread album', () => {
+    expect(albumMeterLine(null)).toBeNull();
+    expect(albumMeterLine({ photos: 0, bytes: 0, state: 'persistent' })).toBeNull();
+    expect(albumMeterLine({ photos: 0, bytes: 0, state: 'session' })).toBeNull();
+    expect(albumMeterLine({ photos: Number.NaN, bytes: 10, state: 'persistent' })).toBeNull();
   });
 });

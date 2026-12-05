@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Fenêtre cintrée',
   'window:strip': 'Fenêtre bandeau',
   'window:shuttered': 'Fenêtre à volets',
+  'window:sash': 'Fenêtre à guillotine',
+  'window:slider': 'Fenêtre coulissante',
   'fireplace': 'Cheminée',
   'wood-stove': 'Poêle à bois',
   'column': 'Colonne',
   'room-divider': 'Paravent',
+  // #621
+  'treadmill': 'Tapis de course',
+  'exercise-bike': 'Vélo d’appartement',
+  'hot-tub': 'Spa extérieur',
+  'car': 'Voiture',
 
   'lamp:desk': 'Lampe de bureau',
   'security-camera:dome': 'Caméra dôme',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Cintrée',
   'style:window:strip': 'Bandeau',
   'style:window:shuttered': 'Volets',
+  'style:window:sash': 'Guillotine',
+  'style:window:slider': 'Coulissante',
 
   'theme:modern': 'Moderne',
   'theme:modern:description': 'Gris froids, surfaces lisses, touches de bleu.',

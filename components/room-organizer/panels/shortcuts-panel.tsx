@@ -7,6 +7,7 @@ import { useT } from '../hooks/use-t';
 import { formatMetres, type LengthUnit } from '../lib/format';
 import { t as translate } from '../lib/i18n';
 import { KEY_CONTEXT_TITLES, KEYMAP, formatBinding, type KeyBinding, type KeyContext } from '../lib/keymap';
+import { InlineIcon } from '../plotcraft/icon';
 
 /** The sheet's sections, in order; the `?` overlay shows the same. */
 export const SHORTCUT_CONTEXTS: readonly KeyContext[] = ['edit', 'plan', 'walk'];
@@ -29,7 +30,7 @@ export function ShortcutsPanel(): JSX.Element {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBView.shortcutsCard')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="keyboard" />{t('panelsBView.shortcutsCard')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {SHORTCUT_CONTEXTS.map((context) => (

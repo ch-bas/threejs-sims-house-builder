@@ -46,6 +46,10 @@ export const game: Translation<typeof en> = {
   achKitchenDesc: 'Eine Zone als Küche eingerichtet: Kühlschrank, Herd und Arbeitsplatte oder Spüle.',
   achFiveStarsName: 'Fünf Sterne',
   achFiveStarsDesc: 'Einen Raum gebaut, der jede Prüfung besteht: {count} Sterne.',
+  achBedroomFiveName: 'Fünf-Sterne-Schlafzimmer',
+  achBedroomFiveDesc: 'Ein Schlafzimmer gebaut, das jede Prüfung besteht: {count} Sterne.',
+  achChefName: 'Profiküche',
+  achChefDesc: 'Eine Küche gebaut, die jede Prüfung besteht: {count} Sterne.',
   achHomeName: 'Trautes Heim',
   achHomeDesc: 'Schlafzimmer, Küche, Bad und Wohnzimmer, jeweils mit {stars} Sternen oder mehr.',
   achNightOwlName: 'Nachteule',
@@ -65,6 +69,10 @@ export const game: Translation<typeof en> = {
   chNightShiftBrief: 'Ein Zuhause, das auch nach Einbruch der Dunkelheit funktioniert.',
   chLivedInName: 'Bewohnt',
   chLivedInBrief: 'Zwei Etagen, auf denen niemandem etwas fehlt, oben wie unten.',
+  chFullHouseName: 'Volles Haus',
+  chFullHouseBrief: 'Drei Schlafzimmer, zwei Bäder und niemandem fehlt etwas, auf zwei Etagen.',
+  chDinnerPartyName: 'Dinnerparty',
+  chDinnerPartyBrief: 'Küche, Esszimmer und Wohnzimmer, bereit für Gäste.',
   goalRoom: (p: MessageParams) => {
     const room = ROOMS[String(p.room)];
     const name = room ? (Number(p.count) === 1 ? room.one : room.many) : String(p.room);

@@ -4,7 +4,6 @@ import { type BodiesCache, type NpcBody, type NpcHandOff, seatTakenByWalker, wit
 import { isBedType } from '../lib/npc-seats';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { WALK_FOV_DEG } from '../lib/scene-insets';
-import { groundHeightAt } from '../lib/site';
 import {
   advanceWalker,
   buildWalkerColliders,
@@ -19,6 +18,7 @@ import {
   buildWalkWorld,
   distanceToStairwell,
   eyeOffsetForStorey,
+  outsideGroundY,
   seesNeighbourStoreys,
   walkLampStorey,
   type WalkWorld,
@@ -457,10 +457,10 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
       const seat = items.find((item) => item.id === session.seatTargetId);
       const walker = session.walker;
       const world = worldRef.current;
-      // A garden bench sits on the lot, not on the storey's floor.
+      // A garden bench sits on the lot, or a deck on it (#924), not on the storey's floor.
       const floorY =
         seat?.category === 'outdoor' && seat.position && world
-          ? groundHeightAt(world.terrain, seat.position.z, world.halfDepth)
+          ? outsideGroundY(world, seat.position.x, seat.position.z)
           : (world?.elevations[walker.floorIndex] ?? 0);
       // A TV behind a wall isn't what the sitter faces (#566).
       const pose = seat

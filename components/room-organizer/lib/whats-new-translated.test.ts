@@ -20,4 +20,9 @@ describe('the translated What’s new lines (#1047)', () => {
     expect(translatedFor(cards, 'constructor', english)).toBeNull();
     expect(translatedFor(cards, 'de', null)).toBeNull();
   });
+
+  it('shows the language’s own "Show me" hints (#931), never the English ones', () => {
+    const cards = readTranslatedWhatsNew(JSON.stringify({ de: { version: '1.39.0', items: ['Eine Karte', 'Zwei'], hints: [['language'], []] } }));
+    expect(translatedFor(cards, 'de', { ...english, hints: [['#931']] })).toEqual({ version: '1.39.0', items: ['Eine Karte', 'Zwei'], hints: [['language'], []] });
+  });
 });

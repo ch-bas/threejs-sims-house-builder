@@ -6,7 +6,7 @@ const counted = (p: MessageParams, one: string, other: string): string => fill(p
 
 export const tail: Translation<typeof en> = {
   // Walls & floor
-  wallsTitle: '🎨 Paredes e piso',
+  wallsTitle: 'Paredes e piso',
   floorPatternLabel: 'Padrão do piso',
   floorPatternAria: 'Padrão do piso',
   wallPatternLabel: 'Padrão da parede',
@@ -47,9 +47,9 @@ export const tail: Translation<typeof en> = {
   save: 'Salvar',
 
   // Zones panel
-  zonesTitle: '🏷️ Zonas',
-  drawingZones: '✏️ Desenhando zonas — clique para parar',
-  drawZone: '✏️ Desenhar zona',
+  zonesTitle: 'Zonas',
+  drawingZones: 'Desenhando zonas — clique para parar',
+  drawZone: 'Desenhar zona',
   drawingHint: 'Arraste um retângulo na planta 2D e depois dê um nome a ele.',
   nameRoomsHint: 'Dê nomes aos cômodos deste andar para ver quanto cada um custa e mede.',
   tooManyWalls: 'Cômodos não são detectados em um andar com mais de {count} paredes.',

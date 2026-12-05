@@ -37,6 +37,13 @@ export type PlotcraftIconName =
   | 'arched-window'
   | 'strip-window'
   | 'shutter-window'
+  // #621: window styles, exercise gear, the hot tub and the car
+  | 'sash-window'
+  | 'slider-window'
+  | 'treadmill'
+  | 'exercise-bike'
+  | 'hot-tub'
+  | 'car'
   | 'wood-stove'
   | 'column'
   | 'screen'
@@ -123,7 +130,53 @@ export type PlotcraftIconName =
   | 'link'
   // Catalogue II (#1032)
   | 'bunk-bed'
-  | 'coat-stand';
+  | 'coat-stand'
+  // Drawer panels (#438): the glyphs that were emoji
+  | 'check'
+  | 'camera'
+  | 'download'
+  | 'upload'
+  | 'folder'
+  | 'printer'
+  | 'chart'
+  | 'dice'
+  | 'gear'
+  | 'trophy'
+  | 'pin'
+  | 'clock'
+  | 'pause'
+  | 'play'
+  | 'mountain'
+  | 'clipboard'
+  | 'phone'
+  | 'keyboard'
+  | 'arrows-h'
+  | 'arrows-v'
+  | 'arrow-ne'
+  | 'search'
+  | 'globe'
+  | 'move'
+  | 'list'
+  | 'sun'
+  | 'moon'
+  | 'sunrise'
+  | 'sunset'
+  | 'cloud-sun'
+  | 'rain'
+  | 'snow'
+  | 'palette'
+  // Align (#438)
+  | 'align-left'
+  | 'align-centre-x'
+  | 'align-right'
+  | 'align-top'
+  | 'align-centre-z'
+  | 'align-bottom'
+  // Shared glyphs given their own (#438)
+  | 'dishwasher'
+  | 'bbq'
+  | 'mailbox'
+  | 'kitchen-island';
 
 const PATHS: Record<PlotcraftIconName, ReactNode> = {
   wall: (
@@ -265,6 +318,51 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <path d="M12 5v14M8 12h8" />
       <path d="M3 5h4v14H3zM17 5h4v14h-4z" />
       <path d="M3 9h4M3 13h4M17 9h4M17 13h4" />
+    </>
+  ),
+  'sash-window': (
+    <>
+      <rect x="6" y="2" width="12" height="20" rx="1" />
+      <path d="M6 11.5h12M6 13h12" />
+      <path d="M12 2v9.5M12 13v9" />
+    </>
+  ),
+  'slider-window': (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="1" />
+      <path d="M13 6v12M11 6v12" />
+      <path d="M8.5 11v2M15.5 11v2" />
+    </>
+  ),
+  treadmill: (
+    <>
+      <path d="M3 18h14l4 -3" />
+      <path d="M17 18l2 3M3 18v3" />
+      <path d="M18 15V5h-4" />
+      <circle cx="11" cy="5" r="1.6" />
+      <path d="M11 7v5l-2 4M11 12l3 4M9 9h4" />
+    </>
+  ),
+  'exercise-bike': (
+    <>
+      <circle cx="16.5" cy="15.5" r="3.5" />
+      <path d="M5 21h15M7 21l2 -9h4M9 8h4M11 8v4M13 12l3.5 3.5" />
+      <path d="M7 6h4l1 2" />
+    </>
+  ),
+  'hot-tub': (
+    <>
+      <path d="M2 12h20v6a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2z" />
+      <path d="M2 15h20" />
+      <path d="M8 9c-1 -1.5 1 -2.5 0 -4M12 9c-1 -1.5 1 -2.5 0 -4M16 9c-1 -1.5 1 -2.5 0 -4" />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M3 16v-3l2 -5h14l2 5v3z" />
+      <path d="M5 13h14M8 8l-1 5M16 8l1 5" />
+      <circle cx="7" cy="17" r="2" />
+      <circle cx="17" cy="17" r="2" />
     </>
   ),
   'wood-stove': (
@@ -827,6 +925,274 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <circle cx="12" cy="3.5" r="1" />
     </>
   ),
+  // ---- drawer panels (#438) ----
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  camera: (
+    <>
+      <rect x="3" y="7" width="18" height="13" rx="1.5" />
+      <path d="M8 7l1.5 -3h5L16 7" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7 10l5 5l5 -5" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V5" />
+      <path d="M7 10l5 -5l5 5" />
+      <path d="M4 20h16" />
+    </>
+  ),
+  folder: (
+    <path d="M3 7a1 1 0 0 1 1 -1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1 -1 1H4a1 1 0 0 1 -1 -1z" />
+  ),
+  printer: (
+    <>
+      <path d="M7 9V4h10v5" />
+      <path d="M7 17H4.5a1.5 1.5 0 0 1 -1.5 -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5h15a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1 -1.5 1.5H17" />
+      <path d="M7 14h10v7H7z" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-6M12 20V6M17 20v-10" />
+    </>
+  ),
+  dice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="8.5" cy="8.5" r=".9" fill="currentColor" />
+      <circle cx="15.5" cy="8.5" r=".9" fill="currentColor" />
+      <circle cx="12" cy="12" r=".9" fill="currentColor" />
+      <circle cx="8.5" cy="15.5" r=".9" fill="currentColor" />
+      <circle cx="15.5" cy="15.5" r=".9" fill="currentColor" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="2.5" />
+      <circle cx="12" cy="12" r="6" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2 -2.2M16.2 7.8l2.2 -2.2" />
+    </>
+  ),
+  trophy: (
+    <>
+      <path d="M8 4h8v5a4 4 0 0 1 -8 0z" />
+      <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1 -3 4" />
+      <path d="M12 13v4M9.5 17h5M8 20h8" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M9 3h6l-1 6l3 3v2H7v-2l3 -3z" />
+      <path d="M12 14v7" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </>
+  ),
+  pause: <path d="M9 6v12M15 6v12" />,
+  play: <path d="M7 5l11 7l-11 7z" />,
+  mountain: (
+    <>
+      <path d="M3 19l6 -10l4 6l2 -3l6 7z" />
+      <path d="M7.3 12l1.7 1l1.6 -1" />
+    </>
+  ),
+  clipboard: (
+    <>
+      <rect x="5" y="5" width="14" height="16" rx="1.5" />
+      <path d="M9 3h6v3H9z" />
+      <path d="M9 11h6M9 15h4" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 18h2" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="1.5" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" />
+    </>
+  ),
+  'arrows-h': (
+    <>
+      <path d="M4 12h16" />
+      <path d="M7 9l-3 3l3 3M17 9l3 3l-3 3" />
+    </>
+  ),
+  'arrows-v': (
+    <>
+      <path d="M12 4v16" />
+      <path d="M9 7l3 -3l3 3M9 17l3 3l3 -3" />
+    </>
+  ),
+  'arrow-ne': (
+    <>
+      <path d="M7 17L17 7" />
+      <path d="M9 7h8v8" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M20 20l-4.3 -4.3" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17" />
+      <path d="M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1 -3.5 8.5c-2.3 -2.4 -3.5 -5.2 -3.5 -8.5s1.2 -6.1 3.5 -8.5z" />
+    </>
+  ),
+  move: (
+    <>
+      <path d="M12 3v18M3 12h18" />
+      <path d="M9 6l3 -3l3 3M9 18l3 3l3 -3M6 9l-3 3l3 3M18 9l3 3l-3 3" />
+    </>
+  ),
+  list: (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="5" cy="6" r=".8" fill="currentColor" />
+      <circle cx="5" cy="12" r=".8" fill="currentColor" />
+      <circle cx="5" cy="18" r=".8" fill="currentColor" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4 -1.4M17.3 6.7l1.4 -1.4" />
+    </>
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
+  sunrise: (
+    <>
+      <path d="M3 18h18M7 18a5 5 0 0 1 10 0" />
+      <path d="M12 3v6M9.5 5.5L12 3l2.5 2.5" />
+      <path d="M4.5 13l1.5 1M19.5 13l-1.5 1" />
+    </>
+  ),
+  sunset: (
+    <>
+      <path d="M3 18h18M7 18a5 5 0 0 1 10 0" />
+      <path d="M12 3v6M9.5 6.5L12 9l2.5 -2.5" />
+      <path d="M4.5 13l1.5 1M19.5 13l-1.5 1" />
+    </>
+  ),
+  'cloud-sun': (
+    <>
+      <circle cx="8" cy="8" r="2.5" />
+      <path d="M8 3v1M3 8h1M4.5 4.5l.7 .7M11.5 4.5l-.7 .7" />
+      <path d="M8 20h9a3.5 3.5 0 0 0 0 -7a5 5 0 0 0 -9.4 1.4A2.8 2.8 0 0 0 8 20z" />
+    </>
+  ),
+  rain: (
+    <>
+      <path d="M7 14h10a3.5 3.5 0 0 0 0 -7a5 5 0 0 0 -9.4 1.4A2.8 2.8 0 0 0 7 14z" />
+      <path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3" />
+    </>
+  ),
+  snow: (
+    <>
+      <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6 -9" />
+      <path d="M10 4.5l2 1.5l2 -1.5M10 19.5l2 -1.5l2 1.5" />
+    </>
+  ),
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8 -.8 1.8 -1.7c0 -1.2 -1 -1.6 -1 -2.6c0 -.9 .7 -1.7 1.7 -1.7H17a4 4 0 0 0 4 -4c0 -4.4 -4 -8 -9 -8z" />
+      <circle cx="7.5" cy="11" r="1" />
+      <circle cx="10" cy="7" r="1" />
+      <circle cx="14.5" cy="7" r="1" />
+    </>
+  ),
+  'align-left': (
+    <>
+      <path d="M4 4v16" />
+      <rect x="7" y="6" width="12" height="4" rx="1" />
+      <rect x="7" y="14" width="8" height="4" rx="1" />
+    </>
+  ),
+  'align-centre-x': (
+    <>
+      <path d="M12 3v18" />
+      <rect x="5" y="6" width="14" height="4" rx="1" />
+      <rect x="7" y="14" width="10" height="4" rx="1" />
+    </>
+  ),
+  'align-right': (
+    <>
+      <path d="M20 4v16" />
+      <rect x="5" y="6" width="12" height="4" rx="1" />
+      <rect x="9" y="14" width="8" height="4" rx="1" />
+    </>
+  ),
+  'align-top': (
+    <>
+      <path d="M4 4h16" />
+      <rect x="6" y="7" width="4" height="12" rx="1" />
+      <rect x="14" y="7" width="4" height="8" rx="1" />
+    </>
+  ),
+  'align-centre-z': (
+    <>
+      <path d="M3 12h18" />
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="7" width="4" height="10" rx="1" />
+    </>
+  ),
+  'align-bottom': (
+    <>
+      <path d="M4 20h16" />
+      <rect x="6" y="5" width="4" height="12" rx="1" />
+      <rect x="14" y="9" width="4" height="8" rx="1" />
+    </>
+  ),
+  dishwasher: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M4 7h16M7 5h2" />
+      <path d="M7 11h10" />
+      <path d="M8.5 13.5v4.5M12 13.5v4.5M15.5 13.5v4.5" />
+    </>
+  ),
+  bbq: (
+    <>
+      <path d="M4 10h16a8 6 0 0 1 -16 0z" />
+      <path d="M9 15.5l-2 5.5M15 15.5l2 5.5M12 16v5" />
+      <path d="M9 3c-.8 1 .8 2 0 3.5M13 3c-.8 1 .8 2 0 3.5" />
+    </>
+  ),
+  mailbox: (
+    <>
+      <path d="M7 6h10a4 4 0 0 1 4 4v5H3v-5a4 4 0 0 1 4 -4z" />
+      <path d="M7 6a4 4 0 0 1 4 4v5" />
+      <path d="M15 11V3h3v2h-3" />
+      <path d="M8 15v6" />
+    </>
+  ),
+  'kitchen-island': (
+    <>
+      <path d="M3 8h18" />
+      <path d="M4 8v7h16V8" />
+      <path d="M4 11.5h16" />
+      <path d="M8 18v3M16 18v3M6.5 18h3M14.5 18h3" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
@@ -855,6 +1221,31 @@ export function Icon({ name, size = 24, ...props }: IconProps): JSX.Element {
 }
 
 /**
+ * An icon set in a line of text, where the drawer panels had an emoji (#438):
+ * one em tall (never under 14px, so small text can't thin it out), on the text's baseline, in the text's colour (so it keeps the
+ * text's contrast in every state), with a gap before the label. Decorative:
+ * the label next to it carries the name.
+ */
+export function InlineIcon({ name, size, style, gap = true, ...props }: Omit<IconProps, 'size'> & { size?: number | undefined; gap?: boolean }): JSX.Element {
+  return (
+    <Icon
+      name={name}
+      size={size ?? 16}
+      style={{
+        display: 'inline-block',
+        flexShrink: 0,
+        verticalAlign: '-0.2em',
+        width: size === undefined ? 'max(14px, 1.15em)' : size,
+        height: size === undefined ? 'max(14px, 1.15em)' : size,
+        ...(gap ? { marginInlineEnd: '0.35em' } : {}),
+        ...style,
+      }}
+      {...props}
+    />
+  );
+}
+
+/**
  * Map a furniture catalog `type` (and an optional category fallback) to a
  * PlotCraft icon. Shared by the catalog tiles, the item-edit popover, and
  * the in-world hover tooltip so the same item always reads as the same glyph.
@@ -865,6 +1256,8 @@ const STYLE_TO_ICON: Record<string, PlotcraftIconName> = {
   french: 'french-door', glazed: 'glazed-door', barn: 'barn-door', pocket: 'pocket-door', bifold: 'bifold-door',
   garage: 'garage-door', sidelights: 'sidelight-door',
   round: 'round-window', casement: 'casement-window', arched: 'arched-window', strip: 'strip-window', shuttered: 'shutter-window',
+  // #621
+  sash: 'sash-window', slider: 'slider-window',
 };
 
 const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
@@ -879,7 +1272,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   // storage
   bookshelf: 'bookshelf', cabinet: 'cabinet',
   // kitchen
-  stove: 'stove', fridge: 'fridge', dishwasher: 'cabinet',
+  stove: 'stove', fridge: 'fridge', dishwasher: 'dishwasher',
   'kitchen-sink': 'sink', counter: 'table', microwave: 'microwave',
   // bathroom
   toilet: 'toilet', bathtub: 'bath', shower: 'shower', 'bathroom-sink': 'sink', washer: 'washer',
@@ -895,7 +1288,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   tree: 'tree', 'pine-tree': 'tree', bush: 'plant', hedge: 'fence',
   flowerbed: 'plant', tulips: 'plant', sunflower: 'sparkle', 'rose-bush': 'plant',
   fence: 'fence', pool: 'pool', pond: 'pool',
-  bbq: 'fireplace', mailbox: 'box', birdbath: 'bath',
+  bbq: 'bbq', mailbox: 'mailbox', birdbath: 'bath',
   lamppost: 'light', 'stepping-stone': 'floor',
   'garden-bench': 'bench', 'picnic-table': 'table',
   // people
@@ -915,7 +1308,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'display-cabinet': 'cabinet', 'filing-cabinet': 'nightstand', 'cube-shelving': 'grid',
   'ladder-shelf': 'bookshelf', 'wine-rack': 'grid', 'toy-box': 'box',
   // Catalogue II (#1033): kitchen, bathroom and utility
-  'kitchen-island': 'table', 'cooker-hood': 'fan', 'wall-cupboard': 'cabinet', 'oven-tower': 'microwave',
+  'kitchen-island': 'kitchen-island', 'cooker-hood': 'fan', 'wall-cupboard': 'cabinet', 'oven-tower': 'microwave',
   'american-fridge': 'fridge', 'corner-counter': 'table', 'double-vanity': 'sink', 'freestanding-bath': 'bath',
   'corner-shower': 'shower', 'towel-rail': 'panels', 'mirror-cabinet': 'mirror', 'tumble-dryer': 'washer',
   'laundry-basket': 'box', radiator: 'panels', boiler: 'fireplace', 'ironing-board': 'table',
@@ -927,13 +1320,24 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   trampoline: 'target', 'garden-shed': 'home', 'vegetable-patch': 'plant', 'fire-pit': 'fireplace',
   // Catalogue II (#1034)
   fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
+  // #621
+  treadmill: 'treadmill', 'exercise-bike': 'exercise-bike', 'hot-tub': 'hot-tub', car: 'car',
 };
 
+/**
+ * One glyph per catalogue category (#438), the only table: the drawer's
+ * category rail, Statistics, the HUD build tools and the fallback for an
+ * item type without a glyph of its own all read it.
+ */
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {
-  seating: 'chair', tables: 'table', bedroom: 'bed', storage: 'box',
-  kitchen: 'fireplace', bathroom: 'bath', electronics: 'light',
-  security: 'vision', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'window',
+  seating: 'chair', tables: 'table', bedroom: 'bed', storage: 'bookshelf', kitchen: 'stove', bathroom: 'bath',
+  electronics: 'tv', security: 'cctv', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'stairs',
 };
+
+/** A catalogue category's glyph; an unknown (or inherited) key gets the box. */
+export function iconForCategory(category: string): PlotcraftIconName {
+  return (Object.hasOwn(CATEGORY_TO_ICON, category) ? CATEGORY_TO_ICON[category] : undefined) ?? 'box';
+}
 
 export function iconForItem(type: string, category?: string, openingStyle?: string): PlotcraftIconName {
   // A door or window type has its own glyph (#922).
@@ -946,9 +1350,6 @@ export function iconForItem(type: string, category?: string, openingStyle?: stri
   // Object.prototype member and render a blank glyph instead of the fallback (#122).
   return (
     (Object.hasOwn(TYPE_TO_ICON, type) ? TYPE_TO_ICON[type] : undefined) ??
-    (category !== undefined && Object.hasOwn(CATEGORY_TO_ICON, category)
-      ? CATEGORY_TO_ICON[category]
-      : undefined) ??
-    'box'
+    (category !== undefined ? iconForCategory(category) : 'box')
   );
 }

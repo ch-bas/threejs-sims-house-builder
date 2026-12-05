@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-05
+
+**Follow-ups** finishes features earlier releases started. Six new pieces join the catalogue, among them sash and sliding windows, a hot tub and a car. Timber decks stand a step above the lawn or level with the floor against the house, and garden pieces stand on them. A calibrated floor plan can now set the house's size from two corners. Walkers switch on the TV they watch, and a walker's card shows everyone's mood. The photo album keeps a before and after of each house, two new challenge briefs and two new goals wait in the game, and What's new can take you straight to each feature. Rooms look more grounded, with soft shade along the walls' foot and trimmed, panelled outside doors, and the drawer's panels now use the same line icons as the rest of the screen. The app also comes in Hindi now, ten languages in all.
+
+### Added
+- Sash and sliding windows, a treadmill, an exercise bike, a hot tub and a car, several in more than one colour ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
+- Timber decks stand a step above the lawn, or level with the floor against the house, with garden pieces on top ([#924](https://github.com/ch-bas/threejs-sims-house-builder/issues/924)) <!-- show-me: grounds -->
+- Mark two outside corners on a calibrated floor plan and the house takes that size ([#726](https://github.com/ch-bas/threejs-sims-house-builder/issues/726)) <!-- show-me: floor-plan -->
+- The photo album shows each house's first and latest photos side by side; Storage shows the album's size ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912)) <!-- show-me: storage -->
+- Walkers switch on the TV they watch, and a walker's card shows every walker's mood above their head ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910), [#617](https://github.com/ch-bas/threejs-sims-house-builder/issues/617))
+- Two new challenge briefs, Full house and Dinner party, and two new goals: Five-Star Bedroom and Chef's Kitchen ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
+- What's new has a Show me link that opens the panel where each new feature lives ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
+- Soft shade along the walls' foot, and outside doors with a head trim and panelled leaves ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- The app in Hindi: ten languages in all <!-- show-me: language -->
+
+### Changed
+- The drawer's panels, the catalogue and the item card use the same line icons as the rest of the screen instead of emoji ([#438](https://github.com/ch-bas/threejs-sims-house-builder/issues/438))
+- The kitchen, tech, security and openings build tools have new icons that match the catalogue's ([#438](https://github.com/ch-bas/threejs-sims-house-builder/issues/438))
+- With the hard budget off, selling something that was in the house when you switched it off still costs 20%, counted once the budget is back on; anything bought and sold while it is off costs nothing ([#609](https://github.com/ch-bas/threejs-sims-house-builder/issues/609))
+- A brief's house is named in your language only while you play that brief ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909))
+- The shading under furniture repaints about ten times faster after an edit ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754))
+- Low quality also leaves out window and door reveals, door trims and the shade along the walls ([#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758))
+- The photo album's first photo stays when the album is full, so Before / after keeps its start ([#912](https://github.com/ch-bas/threejs-sims-house-builder/issues/912))
+- The editor's code is split into smaller pieces; nothing changes on screen ([#734](https://github.com/ch-bas/threejs-sims-house-builder/issues/734))
+
+### Fixed
+- In EXPLORE, switching off a TV a walker is watching turns it off ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910))
+- The Open Plan and Big Spender goals write their amounts the way your language does ([#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613))
+- A dragged TV keeps the right screen when a walker stops watching mid-drag ([#910](https://github.com/ch-bas/threejs-sims-house-builder/issues/910))
+
 ## [2.1.0] - 2026-11-30
 
 The **Architect career** turns the builder into a game, if you want one. Choose Game or Home builder at the start: in the game, clients bring commissions with a budget, a lot and a list of wishes, the household moves in and lives a day in the house you built, and their verdict earns stars, pay and reputation that open new lots, pieces and storeys. A daily brief gives everyone the same client each day. Home builder stays the free builder with every tool, and each mode keeps its own house. The app now speaks Indonesian, Spanish and Brazilian Portuguese too, nine languages in all, and longer text fits on every screen. Gable and hipped roofs reach L-shaped houses, each storey can be traced from its own floor plan, a backup can replace what is in the browser with an Undo, and the picture settles into soft shading when the camera rests.
@@ -17,7 +47,7 @@ The **Architect career** turns the builder into a game, if you want one. Choose 
 - Each house handed over pays a fee and earns reputation; levels open lots, pieces, storeys and harder clients ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025), [#1026](https://github.com/ch-bas/threejs-sims-house-builder/issues/1026))
 - A daily brief: the same client for everyone each day, with a streak and a result to share ([#1027](https://github.com/ch-bas/threejs-sims-house-builder/issues/1027))
 - The career screen under Manage shows your earnings, level and finished houses ([#1025](https://github.com/ch-bas/threejs-sims-house-builder/issues/1025))
-- The app in Indonesian, Spanish and Brazilian Portuguese: nine languages in all
+- The app in Indonesian, Spanish and Brazilian Portuguese: nine languages in all <!-- show-me: language -->
 - Replace from a backup makes this browser's saved houses and settings match it; Undo replace puts them back ([#707](https://github.com/ch-bas/threejs-sims-house-builder/issues/707))
 - Gable and hipped roofs on L-shaped houses, on screen and in every export ([#785](https://github.com/ch-bas/threejs-sims-house-builder/issues/785))
 - Each storey can be traced from its own floor plan image ([#936](https://github.com/ch-bas/threejs-sims-house-builder/issues/936))

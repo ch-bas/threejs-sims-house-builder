@@ -156,10 +156,17 @@ export const catalogue: Translation<typeof en> = {
   'window:arched': 'Bogenfenster',
   'window:strip': 'Fensterband',
   'window:shuttered': 'Fenster mit Läden',
+  'window:sash': 'Hubfenster',
+  'window:slider': 'Schiebefenster',
   fireplace: 'Kamin',
   'wood-stove': 'Kaminofen',
   column: 'Säule',
   'room-divider': 'Raumteiler',
+  // #621
+  'treadmill': 'Laufband',
+  'exercise-bike': 'Heimtrainer',
+  'hot-tub': 'Whirlpool',
+  'car': 'Auto',
 
   'lamp:desk': 'Schreibtischleuchte',
   'security-camera:dome': 'Dome-Kamera',
@@ -240,6 +247,8 @@ export const catalogue: Translation<typeof en> = {
   'style:window:arched': 'Bogen',
   'style:window:strip': 'Band',
   'style:window:shuttered': 'Läden',
+  'style:window:sash': 'Hub',
+  'style:window:slider': 'Schiebe',
 
   'theme:modern': 'Modern',
   'theme:modern:description': 'Kühle Grautöne, glatte Flächen, blaue Akzente.',

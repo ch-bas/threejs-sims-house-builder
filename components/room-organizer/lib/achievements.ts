@@ -1,7 +1,8 @@
 import { CHALLENGES, challengeAchievementId, challengeProgress, type Challenge } from './challenges';
-import { CURRENCY_SYMBOL, DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
+import { DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
+import { formatMoney } from './format';
 import { totalCost } from './geometry';
-import { t } from './i18n';
+import { t, type MessageId } from './i18n';
 import { furnishedRooms, ROOM_CHECKS, type HouseRoomScore, type KnownCollisions, type RoomType } from './room-score';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from './street';
 import type { RoomLayout } from './types';
@@ -86,7 +87,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       return t('game.achBigSpenderName');
     },
     get description() {
-      return t('game.achBigSpenderDesc', { amount: `${CURRENCY_SYMBOL}10,000` });
+      return t('game.achBigSpenderDesc', { amount: formatMoney(10_000) });
     },
     icon: '💸',
     // "over" means strictly greater than — exactly 10,000 doesn't count.
@@ -233,7 +234,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       return t('game.achOpenPlanName');
     },
     get description() {
-      return t('game.achOpenPlanDesc', { amount: `${CURRENCY_SYMBOL}3,000` });
+      return t('game.achOpenPlanDesc', { amount: formatMoney(3_000) });
     },
     icon: '🏷️',
     isMet: (layout) => {
@@ -267,6 +268,10 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     // the best room's stars keep it a count: 3 to 4 stars is progress.
     progress: (layout) => fiveStarRooms(layout) * (ROOM_CHECKS.length + 1) + bestStars(layout),
   },
+  // Five stars in a room of one kind (#613): another such room, or a better
+  // best one of the kind before the first, is progress.
+  fiveStarRoomOf('five-star-bedroom', 'bedroom', '🛌', 'game.achBedroomFiveName', 'game.achBedroomFiveDesc'),
+  fiveStarRoomOf('chefs-kitchen', 'kitchen', '🔪', 'game.achChefName', 'game.achChefDesc'),
   {
     id: 'home-sweet-home',
     get name() {
@@ -300,6 +305,21 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   // earns nothing until it falls short and is completed again.
   ...CHALLENGES.map(challengeAchievement),
 ];
+
+function fiveStarRoomOf(id: string, type: RoomType, icon: string, name: MessageId, description: MessageId): Achievement {
+  return {
+    id,
+    get name() {
+      return t(name);
+    },
+    get description() {
+      return t(description, { count: ROOM_CHECKS.length });
+    },
+    icon,
+    isMet: (layout) => fiveStarRooms(layout, type) >= 1,
+    progress: (layout) => fiveStarRooms(layout, type) * (ROOM_CHECKS.length + 1) + bestStars(layout, type),
+  };
+}
 
 function challengeAchievement(challenge: Challenge): Achievement {
   return {
@@ -378,7 +398,8 @@ function primeRooms(layout: RoomLayout, known: KnownCollisions | undefined): voi
   if (known) furnishedRooms(layout, known);
 }
 
-const ROOM_GOAL_IDS: readonly string[] = ['real-kitchen', 'five-stars', 'home-sweet-home', 'night-owl'];
+/** The goals that read room scores (`furnishedRooms`); achievements.test.ts checks the list is whole. */
+export const ROOM_GOAL_IDS: readonly string[] = ['real-kitchen', 'five-stars', 'five-star-bedroom', 'chefs-kitchen', 'home-sweet-home', 'night-owl'];
 
 /** Whether the house is played under a brief whose badge isn't earned yet: its goals may read room scores (#909). */
 function playsUnearnedBrief(layout: RoomLayout, unlocked: ReadonlySet<string>): boolean {
@@ -389,12 +410,14 @@ function roomsOfType(layout: RoomLayout, type: RoomType): number {
   return furnishedRooms(layout).filter((room) => room.type === type).length;
 }
 
-function bestStars(layout: RoomLayout): number {
-  return furnishedRooms(layout).reduce((best, room) => Math.max(best, room.stars), 0);
+/** The best stars of any room, or of any room of `type`. */
+function bestStars(layout: RoomLayout, type?: RoomType): number {
+  return furnishedRooms(layout).reduce((best, room) => (type === undefined || room.type === type ? Math.max(best, room.stars) : best), 0);
 }
 
-function fiveStarRooms(layout: RoomLayout): number {
-  return furnishedRooms(layout).filter((room) => room.stars >= ROOM_CHECKS.length).length;
+/** Rooms with every star, of any type or of `type`. */
+function fiveStarRooms(layout: RoomLayout, type?: RoomType): number {
+  return furnishedRooms(layout).filter((room) => room.stars >= ROOM_CHECKS.length && (type === undefined || room.type === type)).length;
 }
 
 /** The rooms Home Sweet Home counts: the four kinds, at its stars or more. */

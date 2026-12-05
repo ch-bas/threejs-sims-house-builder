@@ -10,14 +10,15 @@
  * placed items carried before the catalogue had it (`NAME_ALIASES`).
  */
 import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
+import { challengeNameKey } from '../challenge-keys';
 import { FURNITURE_CATALOG } from '../constants';
 import { catalogue } from './en/catalogue';
-import { getLanguage, t, type MessageId } from './index';
+import { ENGLISH, getLanguage, t, type MessageId } from './index';
 import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
 import type { QualityChoice } from '../render-quality';
 import type { RoomShapeId } from '../room-shapes';
-import type { CatalogItem, FurnitureItem, GroundKind, ThemeKey } from '../types';
+import type { CatalogItem, FurnitureItem, GroundKind, LayoutChallenge, ThemeKey } from '../types';
 
 type CatalogueKey = keyof typeof catalogue;
 
@@ -230,8 +231,18 @@ export function houseLabel(name: string): string {
  * English: a house still carrying the English name its brief generated is
  * the one shown translated.
  */
-export function shownHouseName(name: string, commission?: Pick<CommissionRef, 'quick' | 'brief'> | null): string {
+export function shownHouseName(
+  name: string,
+  commission?: Pick<CommissionRef, 'quick' | 'brief'> | null,
+  challenge?: Pick<LayoutChallenge, 'id'> | null
+): string {
   if (getLanguage() === 'en') return name;
+  // A challenge house (#909) still under the English name its brief gave it.
+  const brief = challenge ? challengeNameKey(challenge.id) : null;
+  if (brief) {
+    const { base, suffix } = splitCopySuffix(name);
+    if (base === ENGLISH.game[brief]) return `${t(`game.${brief}`)}${suffix}`;
+  }
   const residents = commission?.brief?.residents;
   if (commission && (commission.quick === true || residents)) {
     const quick = commission.quick === true;

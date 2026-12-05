@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { backUpFromClick } from '../hooks/use-backup-reminder';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
+import { useAlbumUsage, useShown } from '../hooks/use-photo-album';
 import { browserStorageManager } from '../hooks/use-storage-persist';
 import { useT } from '../hooks/use-t';
 import { latestReplaceRecovery, offerBackupReplace, offerBackupRestore, offerPutBack, subscribeBackupRestored } from '../lib/backup-file';
@@ -21,6 +22,7 @@ import {
   STORAGE_QUOTA_CHARS,
   STORAGE_TENANTS,
   TENANT_LABELS,
+  albumMeterLine,
   formatStorageSize,
   measureStorage,
   type StorageTenant,
@@ -28,6 +30,7 @@ import {
 } from '../lib/storage-meter';
 import { clearSnapshots, subscribeSnapshots } from '../lib/version-history';
 import { buildSiteCode, loadUsageCountChoice, saveUsageCountChoice, subscribeUsageCountChoice } from '../lib/visit-count';
+import { InlineIcon } from '../plotcraft/icon';
 import type { RoomLayout } from '../lib/types';
 
 export interface StoragePanelProps {
@@ -72,6 +75,10 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   // The anonymous visit count's switch (#1037), per device; none in a build without a counter.
   const counted = useSyncExternalStore(subscribeUsageCountChoice, readUsageCountChoice, countOnByDefault);
   const [hasCounter] = useState(() => buildSiteCode() !== null);
+  // #912: the album is measured only while this card shows (drawer open on
+  // Manage), never at boot behind the closed drawer.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const albumUsage = useAlbumUsage(useShown(cardRef));
 
   useEffect(() => {
     let live = true;
@@ -220,11 +227,12 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   const used = usage.total;
   const fill = Math.min(1, used / STORAGE_QUOTA_CHARS);
   const restorePointChars = usage.byTenant.restorePoints;
+  const albumLine = albumMeterLine(albumUsage);
 
   return (
-    <Card>
+    <Card ref={cardRef}>
       <CardHeader>
-        <CardTitle className="text-base">{t('panelsBHouse.storageTitle')}</CardTitle>
+        <CardTitle className="text-base"><InlineIcon name="save" />{t('panelsBHouse.storageTitle')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1">
@@ -266,6 +274,19 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
           ))}
         </ul>
 
+        {albumLine && (
+          // #912: the photo album is IndexedDB, apart from the bar's localStorage quota.
+          <div className="space-y-0.5 text-xs" data-testid="storage-album">
+            <p className="flex items-center gap-2">
+              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full border border-slate-400" />
+              <span className="flex-1">{albumLine.label}</span>
+              {albumLine.count !== null && <span className="tabular-nums text-muted-foreground">{albumLine.count}</span>}
+              {albumLine.size !== null && <span className="tabular-nums text-muted-foreground">{albumLine.size}</span>}
+            </p>
+            <p className="text-muted-foreground">{albumLine.note}</p>
+          </div>
+        )}
+
         {usage.libraryHouses.length > 0 && (
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t('panelsBHouse.savedLayoutsHeading')}</p>
@@ -285,7 +306,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                     title={editHint ?? t('panelsBHouse.deleteSavedHint')}
                     onClick={() => void handleDeleteLibraryHouse(slot)}
                   >
-                    🗑
+                    <InlineIcon name="demolish" gap={false} />
                   </Button>
                 </li>
               ))}
@@ -301,6 +322,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
           title={editHint}
           onClick={() => void handleClearRestorePoints()}
         >
+          <InlineIcon name="demolish" />
           {restorePointChars > 0
             ? t('panelsBHouse.deleteAllPointsSize', { size: formatStorageSize(restorePointChars) })
             : t('panelsBHouse.deleteAllPoints')}
@@ -333,7 +355,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
               title={t('panelsBHouse.backupAllHint')}
               onClick={handleBackup}
             >
-              {t('panelsBHouse.backupAll')}
+              <InlineIcon name="download" />{t('panelsBHouse.backupAll')}
             </Button>
             <Button
               variant="outline"
@@ -346,7 +368,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                 fileInputRef.current?.click();
               }}
             >
-              {t('panelsBHouse.restoreFile')}
+              <InlineIcon name="upload" />{t('panelsBHouse.restoreFile')}
             </Button>
             <Button
               variant="outline"
@@ -359,7 +381,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                 fileInputRef.current?.click();
               }}
             >
-              {t('panelsBHouse.replaceFile')}
+              <InlineIcon name="upload" />{t('panelsBHouse.replaceFile')}
             </Button>
             {undoCopy && (
               <Button
@@ -374,6 +396,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
                   });
                 }}
               >
+                <InlineIcon name="undo" />
                 {t(undoCopy.kind === 'replace' ? 'panelsBHouse.undoReplace' : 'panelsBHouse.undoPutBack', {
                   age: formatAge(Math.max(0, Date.now() - undoCopy.takenAt)),
                 })}

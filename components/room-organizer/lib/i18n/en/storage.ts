@@ -159,6 +159,9 @@ export const storage = {
   tenantCustomSets: 'Custom sets',
   tenantSettings: 'Settings',
   tenantOther: 'Other sites on this address',
+  tenantAlbum: 'Photo album',
+  albumPhotos: (p: MessageParams) => plural(n(p), { one: '{count} photo', other: '{count} photos' }, 'en'),
+  albumApart: 'Kept in this browser’s database, outside the space above. Backups don’t include photos.',
 
   // lib/plan-image-ref.ts
   planImageGone:

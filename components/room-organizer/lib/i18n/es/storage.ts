@@ -214,6 +214,9 @@ export const storage: Translation<typeof en> = {
   tenantCustomSets: 'Conjuntos personalizados',
   tenantSettings: 'Ajustes',
   tenantOther: 'Otros sitios en esta dirección',
+  tenantAlbum: 'Álbum de fotos',
+  albumPhotos: (p) => plural(n(p), { one: '{count} foto', other: '{count} fotos' }, 'es'),
+  albumApart: 'Se guarda en la base de datos de este navegador, fuera del espacio de arriba. Las copias de seguridad no incluyen fotos.',
 
   // lib/plan-image-ref.ts
   planImageGone:
