@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { routeLength } from './clip-plan';
-import { MIN_ROUTE_LENGTH, roomRoute } from './clip-route';
+import { MIN_ROUTE_LENGTH, roomRoute, standingPoint } from './clip-route';
 import type { InteriorWall, Vec2 } from './types';
 
 /** An 8 × 8 m house split in two by a wall along z = 0, with a door in it at x = 2. */
@@ -49,5 +49,15 @@ describe('roomRoute', () => {
   it('has nothing to walk on a missing storey or a house too small to stand in', () => {
     expect(roomRoute(makeLayout(), 3)).toBeNull();
     expect(roomRoute(makeLayout({ width: 0.8, height: 0.8 }), 0)).toBeNull();
+  });
+});
+
+describe('standingPoint', () => {
+  it('steps off a partition onto free floor, and stays put on free floor', () => {
+    const layout = twoRooms(true);
+    const off = standingPoint(layout, 0, 0, 0);
+    expect(Math.abs(off.z)).toBeGreaterThan(0.2);
+    expect(standingPoint(layout, 0, 1, 2)).toEqual({ x: 1, z: 2 });
+    expect(standingPoint(layout, 5, 1, 2)).toEqual({ x: 1, z: 2 });
   });
 });

@@ -6,7 +6,7 @@ import type { UseThreeSceneResult } from './use-three-scene';
 import type { RoomLayout } from '../lib/types';
 
 /**
- * What the shutter's clip button (#1118) reaches in the
+ * What the shutter's clip and 360° buttons (#1118, #1120) reach in the
  * editor: the scene's refs, the view store (hour, weather, clock, walls)
  * and the house. The editor hands it over with `useCaptureHost`; the
  * buttons read it as they act, so the shutter needs no new props.

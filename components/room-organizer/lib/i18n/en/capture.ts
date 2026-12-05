@@ -1,4 +1,4 @@
-/** Video clips from photo mode (#1118). */
+/** Video clips (#1118) and 360° panoramas (#1120) from photo mode. */
 export const capture = {
   /** The shutter's button that opens the clip choices. */
   record: 'Record',
@@ -21,4 +21,10 @@ export const capture = {
   noRecording: 'This browser can’t record video.',
   /** The Record button's tooltip while walking. */
   stopWalking: 'Stop walking to record a clip',
+  /** The shutter's button for a panorama from the eye point. */
+  panorama: '360° here',
+  panoramaProgress: 'Drawing the 360°… {percent}%',
+  panoramaSaved: '360° saved and kept in the album.',
+  panoramaDownloaded: '360° saved; the album didn’t keep it.',
+  panoramaFailed: 'The 360° couldn’t be drawn.',
 } as const;

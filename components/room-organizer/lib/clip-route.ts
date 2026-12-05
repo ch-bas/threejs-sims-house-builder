@@ -10,7 +10,7 @@
 
 import { routeLength } from './clip-plan';
 import { floorKeepOut } from './floor-keep-out';
-import { buildNpcNav, cellX, cellZ, findNpcPath, nearestFreeCell, MAX_PATH_POINTS, type NpcNav } from './npc-path';
+import { buildNpcNav, cellX, cellZ, findNpcPath, isFreeAt, nearestFreeCell, MAX_PATH_POINTS, type NpcNav } from './npc-path';
 import { floorRooms } from './room-detect';
 import type { RoomLayout, Vec2 } from './types';
 
@@ -98,4 +98,25 @@ function acrossRoom(nav: NpcNav, start: number): Vec2[] | null {
   const route: Vec2[] = [from];
   for (let p = 0; p < count; p++) route.push({ x: out[p * 2]!, z: out[p * 2 + 1]! });
   return route;
+}
+
+/**
+ * Where someone could stand nearest (`x`, `z`) on storey `floorIndex`: off
+ * walls and furniture, on the residents' grid (#1120: a 360° from the
+ * orbit's centre must not stand inside a partition). The point itself when
+ * it is free already, or when the storey has no free floor.
+ */
+export function standingPoint(layout: RoomLayout, floorIndex: number, x: number, z: number): Vec2 {
+  const floor = layout.floors[floorIndex];
+  if (!floor) return { x, z };
+  const nav = buildNpcNav({
+    items: floor.items,
+    interiorWalls: floor.interiorWalls ?? [],
+    keepOut: floorKeepOut(layout, floorIndex),
+    roomWidth: layout.width,
+    roomDepth: layout.height,
+  });
+  if (!nav || nav.freeCount === 0 || isFreeAt(nav, x, z)) return { x, z };
+  const cell = nearestFreeCell(nav, x, z);
+  return cell < 0 ? { x, z } : centre(nav, cell);
 }

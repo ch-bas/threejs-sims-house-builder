@@ -18,4 +18,9 @@ export const capture: Translation<typeof en> = {
   clipFailed: 'クリップを録画できませんでした。',
   noRecording: 'このブラウザーは動画を録画できません。',
   stopWalking: 'クリップを録画するにはウォークを終了してください',
+  panorama: 'ここで 360°',
+  panoramaProgress: '360° を描画中… {percent}%',
+  panoramaSaved: '360° を保存し、アルバムに入れました。',
+  panoramaDownloaded: '360° を保存しましたが、アルバムには入りませんでした。',
+  panoramaFailed: '360° を描画できませんでした。',
 };

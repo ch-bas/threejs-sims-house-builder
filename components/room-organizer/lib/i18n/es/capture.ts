@@ -18,4 +18,9 @@ export const capture: Translation<typeof en> = {
   clipFailed: 'No se pudo grabar el clip.',
   noRecording: 'Este navegador no puede grabar vídeo.',
   stopWalking: 'Deja de pasear para grabar un clip',
+  panorama: '360° aquí',
+  panoramaProgress: 'Dibujando el 360°… {percent} %',
+  panoramaSaved: '360° guardado y conservado en el álbum.',
+  panoramaDownloaded: '360° guardado; el álbum no lo conservó.',
+  panoramaFailed: 'No se pudo dibujar el 360°.',
 };

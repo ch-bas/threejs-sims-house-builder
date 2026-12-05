@@ -31,27 +31,28 @@ const noRepeat = (event: ReactKeyboardEvent) => {
 };
 
 export interface CaptureToolsProps {
+  houseId: string | undefined;
   houseName: string;
-  /** The walk is on: it owns the camera, so no clip. */
+  /** The walk is on: it owns the camera, so no clip; a 360° is from the walker's eyes. */
   walking: boolean;
 }
 
 /**
- * The shutter's Record button (#1118), and the panel
+ * The shutter's Record and 360° here buttons (#1118, #1120), and the panel
  * above it for the clip: its three kinds, the progress with Cancel, then
  * Save video and Share. Nothing shows until the editor hands its scene
  * over (`useCaptureHost`).
  */
-export function CaptureTools({ houseName, walking }: CaptureToolsProps): JSX.Element | null {
+export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps): JSX.Element | null {
   const t = useT();
   const ready = useCaptureHostReady();
-  const capture = useCapture(houseName);
+  const capture = useCapture(houseId, houseName);
   const [open, setOpen] = useState(false);
   const [pathOk, setPathOk] = useState(true);
   const panelId = useId();
   const recordRef = useRef<HTMLButtonElement>(null);
   const { state, message, clearMessage, cancel, discard } = capture;
-  const busy = state.kind === 'recording';
+  const busy = state.kind === 'recording' || state.kind === 'panorama';
   const shown = open || state.kind !== 'idle' || message !== null;
 
   useEffect(() => {
@@ -96,6 +97,12 @@ export function CaptureTools({ houseName, walking }: CaptureToolsProps): JSX.Ele
         <button type="button" className="pc-tile pc-photo-bar-button" onClick={capture.cancel}>
           {t('common.cancel')}
         </button>
+      </div>
+    );
+  } else if (state.kind === 'panorama') {
+    panel = (
+      <div className="pc-photo-album-note" role="status">
+        <span>{t('capture.panoramaProgress', { percent: percent(state.progress) })}</span>
       </div>
     );
   } else if (state.kind === 'clip') {
@@ -190,6 +197,19 @@ export function CaptureTools({ houseName, walking }: CaptureToolsProps): JSX.Ele
         onKeyDown={noRepeat}
       >
         {t('capture.record')}
+      </button>
+      <button
+        type="button"
+        className="pc-tile pc-photo-bar-button pc-photo-bar-360"
+        disabled={busy}
+        onClick={() => {
+          setOpen(false);
+          capture.discard();
+          capture.panorama();
+        }}
+        onKeyDown={noRepeat}
+      >
+        {t('capture.panorama')}
       </button>
     </>
   );

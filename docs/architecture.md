@@ -203,6 +203,7 @@ components/
     │   ├── photo-presets.ts             Photo mode's shot presets (#912): a camera preset with an hour and a weather, and the scene's "17:00 · Clear" label
     │   ├── clip-plan.ts                 Video clips from photo mode (#1118): orbit, dawn-to-night and walk poses per fixed step (orbit through camera-tween), 6–15 s lengths, phone rate, even capped recording size, WebM-then-MP4 type pick, file name
     │   ├── clip-route.ts                The walk clip's route through a storey's rooms, door to door on the walkers' grid (floorRooms + npc-path); an open plan walks across (#1118)
+    │   ├── panorama-xmp.ts              360° panorama size (Low on phones) and the GPano XMP packet written by hand into an APP1 segment of the JPEG (#1120)
     │   ├── confirm-dialog.ts            askConfirm(): the in-app question queue that replaces window.confirm (#649)
     │   ├── overlay-queue.ts             Small-screen overlay policy: compact queries, toast queue, stack placement
     │   ├── plan-order.ts                2D layer order: rugs → floor → tabletop → hung → wall (#286)
@@ -268,7 +269,7 @@ components/
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
-    │   │   ├── capture.ts               Video clip text for photo mode (#1118; one per language folder)
+    │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -314,6 +315,7 @@ components/
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
     │   ├── usdz-export.ts               The export building as a 1:50 USDZ for AR Quick Look (#937): rigged people baked into their pose, mirrors folded into geometry, two-sided parts given an inside copy, three's USDZExporter
     │   ├── clip-recorder.ts             The video clip's recorder (#1118, lazy): canvas.captureStream(0) into MediaRecorder, fixed steps each posed, drawn with renderer.render and handed over with requestFrame; wall-clock cap, cancel
+    │   ├── panorama.ts                  The 360° panorama (#1120, lazy): six CubeCamera faces one task apart into a half-float cube, a ShaderMaterial pass to the equirect picture on the canvas (tone mapped like a frame), read back as JPEG with GPano XMP
     │   ├── wall-openings.ts             Door / window → exterior wall cutouts
     │   ├── reveals.ts                   Window and door reveals in the outer walls: linings, the set-back of the frame, a door's head trim (#758)
     │   ├── room-corners.ts              Room corners: soft strips along each outer wall's foot and head on one shared gradient; head strips only while walking (#754)
@@ -381,8 +383,8 @@ components/
     │   ├── use-file-drop.ts             The page-wide drop target for house and backup files, and the installed app's launch queue (#934)
     │   ├── use-house-file-opening.ts    The editor's house-file opening (#934): the page drop and the launch queue with one lock reason (tour, then EXPLORE, then photo mode) and one refusal cue
     │   ├── use-photo-mode.ts            Photo mode: html[data-photo], the key guard, and the 2x capture through renderer.render + toBlob, downloaded or kept in the album (#626, #912); shot presets, with the scene's hour, weather and clock put back as it ends
-    │   ├── capture-host.ts              The editor's scene refs, view store and house handed to the shutter's clip button (`useCaptureHost`), read as it acts (#1118)
-    │   ├── use-capture.ts               Clips from photo mode (#1118): poses each step, stops the clock, walls up for the walk, puts camera, controls, canvas size and view back at the end or at once on unmount
+    │   ├── capture-host.ts              The editor's scene refs, view store and house handed to the shutter's clip and 360° buttons (`useCaptureHost`), read as they act (#1118, #1120)
+    │   ├── use-capture.ts               Clips and 360° from photo mode (#1118, #1120): poses each step, stops the clock, walls up for the walk, puts camera, controls, canvas size and view back at the end or at once on unmount; panorama to download and album
     │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
@@ -542,7 +544,7 @@ components/
         ├── overlay-stack.tsx            Shared small-screen column under the pills: save notices, then toasts
         ├── placement-hint.tsx           Key hint chip while a keyboard placement or a ghost is pending (Cancel for touch)
         ├── photo-bar.tsx                Photo mode's shutter: Presets, Take photo, Save to album, Album and Done, the one HUD left on screen (#626, #912)
-        ├── capture-tools.tsx            The shutter's Record (orbit, dawn to night, through the rooms; progress, Cancel, Save video, Share) button (#1118)
+        ├── capture-tools.tsx            The shutter's Record (orbit, dawn to night, through the rooms; progress, Cancel, Save video, Share) and 360° here buttons (#1118, #1120)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
         ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
         ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief (Play again once played: a practice run, never paid; folded to its title on phones)

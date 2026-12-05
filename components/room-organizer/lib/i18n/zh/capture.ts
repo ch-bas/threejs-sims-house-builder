@@ -18,4 +18,9 @@ export const capture: Translation<typeof en> = {
   clipFailed: '无法录制片段。',
   noRecording: '此浏览器无法录制视频。',
   stopWalking: '停止漫步后才能录制片段',
+  panorama: '在此拍 360°',
+  panoramaProgress: '正在绘制 360°… {percent}%',
+  panoramaSaved: '360° 已保存并存入相册。',
+  panoramaDownloaded: '360° 已保存，但相册未能保存它。',
+  panoramaFailed: '无法绘制 360°。',
 };

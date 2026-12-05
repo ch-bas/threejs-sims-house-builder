@@ -18,4 +18,9 @@ export const capture: Translation<typeof en> = {
   clipFailed: 'Klip kaydedilemedi.',
   noRecording: 'Bu tarayıcı video kaydedemiyor.',
   stopWalking: 'Klip kaydetmek için yürüyüşü bitirin',
+  panorama: 'Buradan 360°',
+  panoramaProgress: '360° çiziliyor… %{percent}',
+  panoramaSaved: '360° kaydedildi ve albümde tutuldu.',
+  panoramaDownloaded: '360° kaydedildi; albüm onu tutmadı.',
+  panoramaFailed: '360° çizilemedi.',
 };

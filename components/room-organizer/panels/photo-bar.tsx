@@ -303,7 +303,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             </button>
           </>
         )}
-        <CaptureTools houseName={houseName} walking={walking} />
+        <CaptureTools houseId={houseId} houseName={houseName} walking={walking} />
         <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={onDone}>
           {t('panelsBView.done')}
         </button>

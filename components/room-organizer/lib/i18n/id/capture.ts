@@ -18,4 +18,9 @@ export const capture: Translation<typeof en> = {
   clipFailed: 'Klip tidak dapat direkam.',
   noRecording: 'Browser ini tidak dapat merekam video.',
   stopWalking: 'Berhenti berjalan untuk merekam klip',
+  panorama: '360° di sini',
+  panoramaProgress: 'Menggambar 360°… {percent}%',
+  panoramaSaved: '360° tersimpan dan disimpan di album.',
+  panoramaDownloaded: '360° tersimpan; album tidak menyimpannya.',
+  panoramaFailed: '360° tidak dapat digambar.',
 };
