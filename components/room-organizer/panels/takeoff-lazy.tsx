@@ -3,10 +3,10 @@
 import { lazy, Suspense } from 'react';
 
 /*
- * The materials estimate (#1105), loaded on demand: its code is a chunk of
- * its own that loads the first time the drawer shows it, never with the
- * editor. A failed load (offline before it was cached) shows nothing in its
- * place; it never breaks the drawer.
+ * The materials estimate (#1105) and the shopping list (#1127), loaded on
+ * demand: their code is a chunk of its own that loads the first time the
+ * drawer shows them, never with the editor. A failed load (offline before it
+ * was cached) shows nothing in their place; it never breaks the drawer.
  */
 
 function Nothing(): JSX.Element | null {
@@ -20,11 +20,19 @@ const LazyTakeoffPanel = lazy((): Promise<{ default: () => JSX.Element | null }>
   )
 );
 
-/** The estimate, under Statistics in the drawer. */
+const LazyShoppingListPanel = lazy((): Promise<{ default: () => JSX.Element | null }> =>
+  import('./shopping-list-panel').then(
+    (module) => ({ default: module.ShoppingListPanel }),
+    () => ({ default: Nothing })
+  )
+);
+
+/** Both panels, under Statistics in the drawer. */
 export function PlanAndBuyPanels(): JSX.Element {
   return (
     <Suspense fallback={null}>
       <LazyTakeoffPanel />
+      <LazyShoppingListPanel />
     </Suspense>
   );
 }

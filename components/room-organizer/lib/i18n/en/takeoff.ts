@@ -1,4 +1,4 @@
-/** The materials estimate (#1105). */
+/** The materials estimate (#1105) and the shopping list (#1127). */
 export const takeoff = {
   // panels/takeoff-panel.tsx, lib/takeoff-sheet.ts
   title: 'Materials estimate',
@@ -47,6 +47,32 @@ export const takeoff = {
   stepRates: 'change the estimate rates',
   // lib/plan-export/print-popup.ts: the three new sheets
   popupBlockedEstimate: 'Pop-ups are blocked — allow pop-ups for this site to print the estimate.',
+  popupBlockedShopping: 'Pop-ups are blocked — allow pop-ups for this site to print the shopping list.',
   printFailedEstimate: 'Couldn’t print the estimate. Close some tabs and try again.',
+  printFailedShopping: 'Couldn’t print the shopping list. Close some tabs and try again.',
   loadFailedEstimate: 'Couldn’t load what printing the estimate needs. Check your connection and try again.',
+  loadFailedShopping: 'Couldn’t load what printing the shopping list needs. Check your connection and try again.',
+  // panels/shopping-list-panel.tsx, lib/shopping-list.ts
+  shoppingTitle: 'Shopping list',
+  shoppingIntro: 'Room by room, with prices. Ticks and notes stay on this device, apart from the house.',
+  shoppingTourNote: 'Ticks and notes aren’t kept while you look round a shared house.',
+  notPlaced: 'Not placed yet',
+  /** bought, count: whole numbers of items in one room. */
+  groupProgress: '{bought} of {count} bought',
+  garden: 'Garden',
+  /** name: an item's name. */
+  boughtItem: 'Bought: {name}',
+  noteFor: 'Note for {name}',
+  notePlaceholder: 'Note',
+  /** total, bought, left: amounts of money. */
+  shoppingTotals: 'Total {total}. Bought {bought}, still to buy {left}.',
+  copyText: 'Copy as text',
+  copied: 'Shopping list copied.',
+  copyFailed: 'Couldn’t copy the shopping list. Try Print instead.',
+  nothingToBuy: 'Nothing in the house yet.',
+  listTitle: 'Shopping list: {house}',
+  colItem: 'Item',
+  colPrice: 'Price',
+  colBought: 'Bought',
+  colNote: 'Note',
 } as const;
