@@ -9,7 +9,7 @@ import { SelectionProvider } from './contexts/selection-context';
 import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { createEditorViewStore, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { useGroundDrawKind } from './hooks/ground-draw';
-import { markLayoutLoaded, useAchievements } from './hooks/use-achievements';
+import { useAchievements } from './hooks/use-achievements';
 import { useAnnouncedKeys } from './hooks/use-announced-keys';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
@@ -18,11 +18,12 @@ import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useDeviceViewChoices } from './hooks/use-device-view-choices';
 import { useEditorCamera } from './hooks/use-editor-camera';
 import { useEditorGhost } from './hooks/use-editor-ghost';
+import { useEditorHistory } from './hooks/use-editor-history';
+import { useEditorMeasure } from './hooks/use-editor-measure';
 import { useEditorPhoto } from './hooks/use-editor-photo';
 import { useEvent } from './hooks/use-event';
 import { useFirstStepsAsked } from './hooks/use-first-steps';
 import { useFloorKeepOut } from './hooks/use-floor-keep-out';
-import { useHistory } from './hooks/use-history';
 import { useHouseFileOpening } from './hooks/use-house-file-opening';
 import { useHouseLoading } from './hooks/use-house-loading';
 import { useImportExport } from './hooks/use-import-export';
@@ -30,7 +31,6 @@ import { useItemCommands } from './hooks/use-item-commands';
 import { useItemDrag } from './hooks/use-item-drag';
 import { useKeyboardShortcuts } from './hooks/use-keyboard-shortcuts';
 import { useLayoutState } from './hooks/use-layout-state';
-import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementFlow } from './hooks/use-placement-flow';
 import { usePlanZones } from './hooks/use-plan-zones';
@@ -52,18 +52,14 @@ import { useVisitCount } from './hooks/use-visit-count';
 import { useWallDraft } from './hooks/use-wall-draft';
 import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
 import { useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
-import { announce, describeHistoryStep } from './lib/announce';
 import { catalogItemFromDrag } from './lib/catalog-variants';
 import { collisionMessage } from './lib/collision-reason';
 import { FURNITURE_CATALOG } from './lib/constants';
 import { swingClearanceNote } from './lib/door-clearance';
 import { notifyRefused } from './lib/editor-notices';
 import { cueHaptic } from './lib/haptics';
-import { describeLayoutChange } from './lib/history-label';
 import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { runsRoundLot } from './lib/item-run';
-import { dimensionLength } from './lib/plan-dimensions';
-import { formatDimension } from './lib/plan-export/plan-geometry';
 import { groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
 import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
@@ -100,7 +96,7 @@ import { ZoneNameChip } from './panels/zone-name-chip';
 import { SceneEffects, type SceneEffectsProps } from './scene-effects';
 import { clearWallGhosts, renderWallGhosts } from './three/interior-walls';
 import type { HoverInfo } from './hooks/use-three-scene';
-import type { RoomLayout, ViewSettings } from './lib/types';
+import type { ViewSettings } from './lib/types';
 
 // G4 album (#912): the shutter and its album load as photo mode opens.
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
@@ -240,30 +236,29 @@ export function RoomOrganizer(): JSX.Element {
   // Ask the browser to keep the houses after the first real edit (#928).
   useAskToKeepStorage(layout);
 
-  // The distance tool, on the 3D floor and on the plan (#921).
-  // Undo for an unpin's notice; set once the history exists, below.
-  const undoRef = useRef<() => void>(() => {});
-  const undoLatest = useCallback(() => undoRef.current(), []);
   // Pinned dimensions are a planning tool: game mode leaves them out (#1028).
   const pinShown = useToolShown('pinnedDimensions');
   // Each mode keeps its own house (#1036): a parked copy goes once the save holds it.
   useSettleParkedHouses();
-  const measure = useMeasureTool({ layout, activeFloor, activeFloorIndex, measurementMode: view.measurementMode, actions, undo: undoLatest, planShown: view.view2D, playCue });
-  const measurementPoints = measure.points;
-  const { placeFloorPoint, clear: clearMeasurement, selectedPinId: measuredPinId, selectPin: selectMeasuredPin } = measure;
-  // The pin picked on the plan, as the chip shows it (#921).
-  const pickedPin = measure.selectedPinId === null ? null : activeFloor.dimensions?.find((entry) => entry.id === measure.selectedPinId);
+  // The distance tool, on the 3D floor and on the plan (#921). Undo for an
+  // unpin's notice; set once the history exists, below.
+  const undoRef = useRef<() => void>(() => {});
   const lengthUnit = useStore(viewStore, (state) => state.lengthUnit);
-  const measurePick = pickedPin
-    ? { label: formatDimension(dimensionLength(pickedPin), lengthUnit), ...(exploring ? {} : { onUnpin: measure.unpin }) }
-    : null;
-  const handleEmptyClick = useCallback(
-    (x: number, z: number) => {
-      if (handleWallClick(x, z)) return;
-      if (view.measurementMode) placeFloorPoint(x, z);
-    },
-    [view.measurementMode, handleWallClick, placeFloorPoint]
-  );
+  const { measure, measurePick, handleEmptyClick } = useEditorMeasure({
+    layout,
+    activeFloor,
+    activeFloorIndex,
+    measurementMode: view.measurementMode,
+    actions,
+    playCue,
+    view2D: view.view2D,
+    exploring,
+    lengthUnit,
+    undoRef,
+    handleWallClick,
+  });
+  const measurementPoints = measure.points;
+  const { clear: clearMeasurement, selectedPinId: measuredPinId, selectPin: selectMeasuredPin } = measure;
 
   // The render quality (#760) and the haptics switch (#687), per device.
   useDeviceViewChoices(setView);
@@ -317,20 +312,7 @@ export function RoomOrganizer(): JSX.Element {
     onRefused: refuseOpeningPlace,
   });
 
-  const history = useHistory(layout, useCallback(
-    (snapshot: RoomLayout) => {
-      // On the storey the undone change was on (#578).
-      actions.restoreLayout(snapshot);
-      // An undo or redo restores a house; it earns nothing (#450).
-      markLayoutLoaded();
-    },
-    [actions]
-  ), {
-    describe: describeLayoutChange,
-    // Screen readers hear what the step took back or brought back (#929).
-    // Always: two undos in a row took back two steps, even with one label.
-    onStep: (kind, label) => announce(describeHistoryStep(kind, label), { tag: 'history', always: true }),
-  });
+  const history = useEditorHistory(layout, actions);
   // The stable callbacks, so the wrappers below don't change identity every
   // time canUndo/canRedo flips.
   const { commitNow: commitHistoryNow, clear: clearHistory } = history;
