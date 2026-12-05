@@ -13,6 +13,7 @@ Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untu
 - Tantangan baru Rumah penuh dan Pesta makan malam, serta pencapaian Kamar Tidur Bintang Lima dan Dapur Koki ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - Yang baru punya tautan Tunjukkan yang membuka panel tempat setiap fitur baru berada ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - Bayangan lembut di kaki dinding, dan pintu luar dengan lis atas dan daun pintu berpanel ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- Aplikasi dalam bahasa Hindi: total sepuluh bahasa <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

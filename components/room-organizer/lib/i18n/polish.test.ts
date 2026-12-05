@@ -18,7 +18,7 @@ describe('the walk tip names the walk keys (#1040)', () => {
   it('names the keys the French way, and no language keeps a literal WASD in the message', async () => {
     await setLanguage('fr');
     expect(walkTip()).toBe('Passez en EXPLORER pour parcourir votre maison avec ZQSD/WASD + Maj pour courir.');
-    for (const lang of ['de', 'tr', 'zh', 'ja', 'id', 'es', 'pt'] as const) {
+    for (const lang of ['de', 'tr', 'zh', 'ja', 'id', 'es', 'pt', 'hi'] as const) {
       await setLanguage(lang);
       expect(walkTip(), lang).toContain('WASD');
       expect(walkTip(), lang).not.toContain('{keys}');

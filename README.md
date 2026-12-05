@@ -9,7 +9,7 @@ A lightweight, open-source Sims-like house builder that runs entirely in the
 browser. Lay out a lot, raise walls, add floors, stairs and a roof, furnish
 every room, then walk through it in first person or export the plan for print
 and CAD. Play it as a game, building homes for clients who move in and rate
-them, or just build your own. The app speaks nine languages.
+them, or just build your own. The app speaks ten languages.
 
 Built with Next.js 15, React 18, raw Three.js and Tailwind CSS. No backend and
 no account: your house is saved in your browser, and you share it by sending a
@@ -32,9 +32,9 @@ link.
   wishes; on move-in day the household lives a day in the house and rates it
   from one to three stars. Fees and reputation open new lots, catalogue pieces
   and storeys, and a daily brief gives everyone the same client each day.
-- **Nine languages**: English, German, Turkish, French, Simplified Chinese,
-  Japanese, Indonesian, Spanish and Brazilian Portuguese, with each language's
-  number, date and money formats.
+- **Ten languages**: English, German, Turkish, French, Simplified Chinese,
+  Japanese, Indonesian, Spanish, Brazilian Portuguese and Hindi, with each
+  language's number, date and money formats.
 - **A real building**: up to four floors, each with its own height, straight
   or winder stairs that cut their own stairwells, a rectangular or L-shaped
   plan, and a flat, gable or hipped roof with dormers.

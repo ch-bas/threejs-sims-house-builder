@@ -13,6 +13,7 @@ Las líneas «Added» de las versiones de CHANGELOG.md en español, para la tarj
 - Desafíos nuevos Casa llena y Cena con invitados, y logros Dormitorio de cinco estrellas y Cocina de chef ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - Novedades tiene un enlace Muéstrame que abre el panel donde está cada novedad ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - Sombra suave al pie de las paredes, y puertas exteriores con moldura superior y hojas con cuarterones ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- La app en hindi: diez idiomas en total <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

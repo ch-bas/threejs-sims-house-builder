@@ -13,6 +13,7 @@ Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte 
 - Neu: Herausforderungen „Volles Haus“ und „Dinnerparty“, Erfolge „Fünf-Sterne-Schlafzimmer“ und „Profiküche“ ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - „Was ist neu“ hat einen Link „Zeig es mir“, der das Panel öffnet, in dem die Neuerung zu finden ist ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - Weicher Schatten am Fuß der Wände und Außentüren mit Sturzleiste und Kassettenflügeln ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- Die App auf Hindi: insgesamt zehn Sprachen <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

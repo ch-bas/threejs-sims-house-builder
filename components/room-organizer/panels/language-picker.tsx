@@ -8,8 +8,8 @@ import { LANG_NAMES, LANGS, htmlLang, type Lang } from '../lib/i18n';
 import { chooseLanguage } from '../lib/language';
 import { InlineIcon } from '../plotcraft/icon';
 
-/** "EN", "DE", "TR", "FR", "中文", "JA", "ID", "ES", "PT": the radios' short names; each says its full name in its own language. */
-const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA', id: 'ID', es: 'ES', pt: 'PT' };
+/** "EN", "DE", "TR", "FR", "中文", "JA", "ID", "ES", "PT", "HI": the radios' short names; each says its full name in its own language. */
+const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA', id: 'ID', es: 'ES', pt: 'PT', hi: 'HI' };
 
 /** Radios per row: all in one up to six, else two even rows (the menu is 248 px wide). */
 const RADIO_COLUMNS = LANGS.length <= 6 ? LANGS.length : Math.ceil(LANGS.length / 2);

@@ -108,7 +108,7 @@ describe('the #621 catalogue entries', () => {
       const english = new Map(names());
       expect(english.get('car')).toBe('Car');
       expect(english.get('style:window:slider')).toBe('Sliding');
-      for (const lang of ['de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] as const) {
+      for (const lang of ['de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt', 'hi'] as const) {
         await setLanguage(lang);
         for (const [key, name] of names()) {
           expect(name.trim().length, `${lang} ${key}`).toBeGreaterThan(0);

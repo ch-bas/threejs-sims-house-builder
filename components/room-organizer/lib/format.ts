@@ -11,7 +11,8 @@ import { getLanguage, t, type Lang } from './i18n';
  * Languages (#1042): numbers follow the shown language (`getLanguage()`, the
  * translation core's own mirror), German and Turkish as `1.234,5`, French
  * as `1 234,5` (a narrow no-break space groups, #1048), Chinese and Japanese
- * as English writes them (`1,234.5`, #1049, #1050); English is written
+ * as English writes them (`1,234.5`, #1049, #1050), Hindi with the Indian
+ * grouping (`12,34,567.5`, Western digits); English is written
  * exactly as before. Saved data, DXF, CSV and backups never come
  * through here.
  */
@@ -25,11 +26,14 @@ import { getLanguage, t, type Lang } from './i18n';
  * - `locales`: the locale dates (and the decimal-point languages' numbers)
  *   are written in; none in English, which keeps the browser's own.
  * - `wideInput`: its input method types full-width digits and marks.
+ * - `amounts`: the locale whole amounts (money, counts) group in, where a
+ *   decimal-point language groups other than by threes; absent, `en-GB`.
  */
 interface LanguageFormat {
   readonly group?: string;
   readonly locales: string[];
   readonly wideInput?: true;
+  readonly amounts?: string;
 }
 
 const LANGUAGE_FORMATS: Readonly<Record<Lang, LanguageFormat>> = {
@@ -44,6 +48,9 @@ const LANGUAGE_FORMATS: Readonly<Record<Lang, LanguageFormat>> = {
   id: { group: '.', locales: ['id-ID'] },
   es: { group: '.', locales: ['es-ES'] },
   pt: { group: '.', locales: ['pt-BR'] },
+  // Western digits (`nu-latn`, never Devanagari ones) and a decimal point,
+  // grouped the Indian way: "12,34,567.5", "$1,00,000"; dates "28/10/2026".
+  hi: { locales: ['hi-IN-u-nu-latn'], amounts: 'en-IN' },
 };
 
 /** Whether the language writes a decimal comma (and groups with a point, or a space in French). */
@@ -383,10 +390,11 @@ export function formatAge(ms: number, options: { seconds?: boolean } = {}): stri
 
 /**
  * "25,000": a whole amount, grouped the same way whatever the browser's
- * locale (#609); "25.000" in German and Turkish (#1042), "25 000" in French.
+ * locale (#609); "25.000" in German and Turkish (#1042), "25 000" in French,
+ * "1,00,000" in Hindi.
  */
 export function formatAmount(value: number, lang: Lang = getLanguage()): string {
-  if (!usesDecimalComma(lang)) return Math.round(value).toLocaleString('en-GB');
+  if (!usesDecimalComma(lang)) return Math.round(value).toLocaleString(LANGUAGE_FORMATS[lang].amounts ?? 'en-GB');
   const whole = Math.round(value);
   const sign = whole < 0 ? '-' : '';
   return `${sign}${groupDigits(String(Math.abs(whole)), groupMark(lang))}`;

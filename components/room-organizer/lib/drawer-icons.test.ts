@@ -7,7 +7,7 @@ import { CATEGORIES } from './constants';
 // #438: the drawer panels draw the HUD's line icons, not emoji.
 const PANELS = join(__dirname, '..', 'panels');
 const I18N = join(__dirname, 'i18n');
-const LANGS = ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] as const;
+const LANGS = ['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt', 'hi'] as const;
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
 /** The lines of TEMPLATE_LABELS: template names keep their emoji in data (`templateName` strips it). */

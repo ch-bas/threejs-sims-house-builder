@@ -7,6 +7,8 @@ import { careerClients as esClients } from './es/career-clients';
 import { careerOffers as esOffers } from './es/career-offers';
 import { careerClients as frClients } from './fr/career-clients';
 import { careerOffers as frOffers } from './fr/career-offers';
+import { careerClients as hiClients } from './hi/career-clients';
+import { careerOffers as hiOffers } from './hi/career-offers';
 import { careerClients as idClients } from './id/career-clients';
 import { careerOffers as idOffers } from './id/career-offers';
 import { careerClients as jaClients } from './ja/career-clients';
@@ -29,6 +31,7 @@ const LANGS: Readonly<Record<string, readonly [Namespace, Namespace]>> = {
   id: [idClients, idOffers],
   es: [esClients, esOffers],
   pt: [ptClients, ptOffers],
+  hi: [hiClients, hiOffers],
 };
 const ENGLISH: readonly [Namespace, Namespace] = [enClients, enOffers];
 
@@ -41,7 +44,7 @@ const SAMPLES = [
   { count: 3, lot: 'L', size: '9 m × 7 m', floors: 2 },
 ];
 
-describe('career clients and offers in nine languages (#1022)', () => {
+describe('career clients and offers in ten languages (#1022)', () => {
   it('carry the English keys, message forms and {slots}', () => {
     for (const [lang, namespaces] of Object.entries(LANGS)) {
       namespaces.forEach((ns, i) => {

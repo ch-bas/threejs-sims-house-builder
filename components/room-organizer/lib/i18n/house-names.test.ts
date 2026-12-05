@@ -90,6 +90,7 @@ describe('career house names (#1022)', () => {
     ['id', 'Pekerjaan singkat', 'Rumah untuk Hana & Umar'],
     ['es', 'Encargo rápido', 'Casa para Ana & Omar'],
     ['pt', 'Trabalho rápido', 'Casa para Helena & Omar'],
+    ['hi', 'छोटा प्रोजेक्ट', 'हर्षा और उमर का घर'],
   ])('shows the quick job and a commission house in %s', async (lang, quickName, commissionName) => {
     await setLanguage(lang);
     const quick = quickJobLayout(quickJobCommission(), 0);

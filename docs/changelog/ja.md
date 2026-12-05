@@ -13,6 +13,7 @@ CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「�
 - 新しいチャレンジ「大家族の家」「ディナーパーティー」と、新しい実績「五つ星の寝室」「シェフのキッチン」 ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - 「新機能」に「場所を見る」リンクが付き、各機能のあるパネルを開きます ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - 壁の足元にやわらかな陰影。外のドアには上枠の飾りとパネル付きの扉が付きます ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- ヒンディー語に対応し、全 10 言語になりました <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

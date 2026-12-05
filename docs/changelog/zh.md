@@ -13,6 +13,7 @@ CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新�
 - 两个新挑战“满堂”和“晚宴”，以及两个新成就：“五星卧室”和“大厨厨房” ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - “新功能”里有“带我看看”链接，可打开每项新功能所在的面板 ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - 墙脚有柔和的阴影，室外门有门头线条和带镶板的门扇 ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- 应用新增印地语：共十种语言 <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

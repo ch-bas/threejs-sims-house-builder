@@ -13,6 +13,7 @@ CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler ka
 - Yeni görevler "Kalabalık ev", "Akşam yemeği daveti"; başarılar "Beş Yıldızlı Yatak Odası", "Şef Mutfağı" ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - Yenilikler'de her yeni özelliğin bulunduğu paneli açan bir "Bana göster" bağlantısı var ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - Duvar diplerinde yumuşak gölge; dış kapılarda üst pervaz ve tablalı kanatlar ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- Uygulama artık Hintçe de var: toplam on dil <!-- show-me: language -->
 
 ## [2.1.0] - 2026-11-30
 

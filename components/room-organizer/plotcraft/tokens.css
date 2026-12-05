@@ -103,6 +103,12 @@
   --pc-font-body:    var(--pc-font-nunito, "Nunito"), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", system-ui, sans-serif;
 }
 
+/* Hindi: the system's Devanagari faces after the Latin ones. */
+:root:lang(hi) {
+  --pc-font-display: var(--pc-font-sora, "Sora"), "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+  --pc-font-body:    var(--pc-font-nunito, "Nunito"), "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
 /* ===========================================================
    GLASS HUD recipe
    =========================================================== */

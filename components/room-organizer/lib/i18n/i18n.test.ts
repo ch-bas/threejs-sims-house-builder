@@ -4,6 +4,7 @@ import DE from './de';
 import { EN } from './en';
 import ES from './es';
 import FR from './fr';
+import HI from './hi';
 import ID from './id';
 import JA from './ja';
 import PT from './pt';
@@ -11,7 +12,7 @@ import TR from './tr';
 import ZH from './zh';
 import { LANGS, type Lang, asLang, htmlLang, pickLanguage, plural, setLanguage, t } from './index';
 
-const CATALOGUES = { de: DE, tr: TR, fr: FR, zh: ZH, ja: JA, id: ID, es: ES, pt: PT } as const;
+const CATALOGUES = { de: DE, tr: TR, fr: FR, zh: ZH, ja: JA, id: ID, es: ES, pt: PT, hi: HI } as const;
 
 /** The `{name}` slots a string message uses. */
 function slots(message: unknown): string[] {
@@ -71,6 +72,7 @@ describe('translations (#1038)', () => {
     expect(htmlLang('id')).toBe('id');
     expect(htmlLang('es')).toBe('es');
     expect(htmlLang('pt')).toBe('pt-BR');
+    expect(htmlLang('hi')).toBe('hi');
   });
 
   it('writes Chinese without plurals and with full-width punctuation (#1049)', async () => {
@@ -105,11 +107,15 @@ describe('translations (#1038)', () => {
     expect(pickLanguage(['es-419'])).toBe('es');
     expect(pickLanguage(['pt-BR'])).toBe('pt');
     expect(pickLanguage(['pt-PT'])).toBe('pt');
+    expect(pickLanguage(['hi-IN', 'en-IN'])).toBe('hi');
+    expect(pickLanguage(['hi'])).toBe('hi');
+    // English first in India stays English.
+    expect(pickLanguage(['en-IN', 'hi-IN'])).toBe('en');
     expect(pickLanguage(['nl-NL', 'en'])).toBe('en');
     expect(pickLanguage(['constructor'])).toBe('en');
     expect(pickLanguage(undefined)).toBe('en');
     expect(asLang('xx')).toBeNull();
-    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt'] satisfies Lang[]);
+    expect(LANGS).toEqual(['en', 'de', 'tr', 'fr', 'zh', 'ja', 'id', 'es', 'pt', 'hi'] satisfies Lang[]);
   });
 
   it('fills parameters and plurals', () => {

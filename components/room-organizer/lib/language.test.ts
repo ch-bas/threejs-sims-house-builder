@@ -143,4 +143,19 @@ describe('the boot script', () => {
     run({ getItem: () => 'pt' }, { languages: ['de'], language: 'de' }, doc);
     expect(doc.documentElement.lang).toBe('pt-BR');
   });
+
+  it('opens Hindi for a Hindi browser, and English for an English one in India', () => {
+    const doc = { documentElement: { lang: 'en' } };
+    const run = new Function('localStorage', 'navigator', 'document', LANGUAGE_BOOT_SCRIPT) as (
+      s: Pick<Storage, 'getItem'>,
+      n: { languages: string[]; language: string },
+      d: typeof doc
+    ) => void;
+    run({ getItem: () => null }, { languages: ['hi-IN', 'en-IN'], language: 'hi-IN' }, doc);
+    expect(doc.documentElement.lang).toBe('hi');
+    run({ getItem: () => null }, { languages: ['en-IN', 'hi'], language: 'en-IN' }, doc);
+    expect(doc.documentElement.lang).toBe('en');
+    run({ getItem: () => 'hi' }, { languages: ['de'], language: 'de' }, doc);
+    expect(doc.documentElement.lang).toBe('hi');
+  });
 });

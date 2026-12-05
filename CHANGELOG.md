@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2.2.0] - 2026-12-05
 
-**Follow-ups** finishes features earlier releases started. Six new pieces join the catalogue, among them sash and sliding windows, a hot tub and a car. Timber decks stand a step above the lawn or level with the floor against the house, and garden pieces stand on them. A calibrated floor plan can now set the house's size from two corners. Walkers switch on the TV they watch, and a walker's card shows everyone's mood. The photo album keeps a before and after of each house, two new challenge briefs and two new goals wait in the game, and What's new can take you straight to each feature. Rooms look more grounded, with soft shade along the walls' foot and trimmed, panelled outside doors, and the drawer's panels now use the same line icons as the rest of the screen.
+**Follow-ups** finishes features earlier releases started. Six new pieces join the catalogue, among them sash and sliding windows, a hot tub and a car. Timber decks stand a step above the lawn or level with the floor against the house, and garden pieces stand on them. A calibrated floor plan can now set the house's size from two corners. Walkers switch on the TV they watch, and a walker's card shows everyone's mood. The photo album keeps a before and after of each house, two new challenge briefs and two new goals wait in the game, and What's new can take you straight to each feature. Rooms look more grounded, with soft shade along the walls' foot and trimmed, panelled outside doors, and the drawer's panels now use the same line icons as the rest of the screen. The app also comes in Hindi now, ten languages in all.
 
 ### Added
 - Sash and sliding windows, a treadmill, an exercise bike, a hot tub and a car, several in more than one colour ([#621](https://github.com/ch-bas/threejs-sims-house-builder/issues/621)) <!-- show-me: catalogue -->
@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Two new challenge briefs, Full house and Dinner party, and two new goals: Five-Star Bedroom and Chef's Kitchen ([#909](https://github.com/ch-bas/threejs-sims-house-builder/issues/909), [#613](https://github.com/ch-bas/threejs-sims-house-builder/issues/613)) <!-- show-me: templates -->
 - What's new has a Show me link that opens the panel where each new feature lives ([#931](https://github.com/ch-bas/threejs-sims-house-builder/issues/931)) <!-- show-me: help -->
 - Soft shade along the walls' foot, and outside doors with a head trim and panelled leaves ([#754](https://github.com/ch-bas/threejs-sims-house-builder/issues/754), [#758](https://github.com/ch-bas/threejs-sims-house-builder/issues/758)) <!-- show-me: quality -->
+- The app in Hindi: ten languages in all <!-- show-me: language -->
 
 ### Changed
 - The drawer's panels, the catalogue and the item card use the same line icons as the rest of the screen instead of emoji ([#438](https://github.com/ch-bas/threejs-sims-house-builder/issues/438))

@@ -1,0 +1,32 @@
+import type { Translation } from '../core';
+import type { careerOffers as en } from '../en/career-offers';
+
+export const careerOffers: Translation<typeof en> = {
+  offersTitle: 'आर्किटेक्ट की तलाश में ग्राहक',
+  offersIntro: 'एक ग्राहक चुनें। निर्माण का ख़र्च उनकी धनराशि से चलेगा, सख़्त बजट चालू रहेगा; गृहप्रवेश पर वे जितने ख़ुश होंगे, आपकी फ़ीस उतनी बढ़ेगी।',
+  level: 'स्तर {level}',
+  funds: 'धनराशि {amount}',
+  fee: 'फ़ीस {amount} तक',
+  wishes: 'इच्छाएँ',
+  residents: 'निवासी',
+  take: 'यह प्रोजेक्ट लें',
+  takeFor: '{names} का प्रोजेक्ट लें',
+  close: 'बंद करें',
+  otherClients: 'दूसरे ग्राहक',
+  replaceTitle: '{names} का प्रोजेक्ट शुरू करें?',
+  fundsNote: ' ग्राहक की धनराशि {funds} घर का बजट बन जाएगी, और सख़्त बजट चालू रहेगा।',
+  started: 'प्रोजेक्ट शुरू हुआ: {names}। पूर्ववत करने पर आपका पिछला घर वापस आ जाएगा।',
+  entry: 'ग्राहकों के प्रोजेक्ट…',
+  entryHelp: 'धनराशि और इच्छाओं वाला एक परिवार चाहता है कि आप उनका घर बनाएँ।',
+  cardLabel: '{names} का प्रोजेक्ट',
+  fold: 'प्रोजेक्ट समेटें',
+  show: 'प्रोजेक्ट दिखाएँ',
+  wishesMet: '{total} में से {met} इच्छाएँ पूरी',
+  wishMet: ' (पूरी)',
+  wishNotYet: ' (अभी नहीं)',
+  fundsLeft: '{funds} में से {amount} शेष',
+  handOver: 'घर सौंपें',
+  handOverLater: 'घर गृहप्रवेश के दिन सौंपा जाएगा',
+  outsideTerms: 'ग्राहक की शर्तों से बाहर: {terms}।',
+  termsFewerStoreys: 'प्रोजेक्ट में {count} मंज़िलें माँगी गई हैं और घर में कम हैं',
+};
