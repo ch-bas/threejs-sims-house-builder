@@ -92,7 +92,7 @@ export function HeaderStats({
   // words growing ("Saved 12 min ago") step on through the ResizeObserver.
   const rowRef = useRef<HTMLDivElement>(null);
   const [resizes, setResizes] = useState(0);
-  const fitKey = [allItems.length, layout.floors.length, room, costText, layout.name, saveError, remoteChange, resizes, language].join('|');
+  const fitKey = [allItems.length, layout.floors.length, room, layout.cozy ? '' : costText, layout.name, saveError, remoteChange, resizes, language].join('|');
   // The level holds for the key it was found under; a new key starts at 0.
   // State changes only when a step is taken, so a row that fits renders once.
   const [fit, setFit] = useState({ key: fitKey, level: 0 });
@@ -133,13 +133,16 @@ export function HeaderStats({
       <Chip icon="box" label={t('aHeader.items')} value={allItems.length.toString()} caption={captions} />
       <Chip icon="stairs" label={t('aHeader.floors')} value={layout.floors.length.toString()} caption={captions} />
       <Chip icon="ruler" label={t('aHeader.room')} value={room} caption={captions} />
-      <Chip
-        icon="coin"
-        label={t('aHeader.cost')}
-        value={costText}
-        intent={overBudget ? 'danger' : ratio > 0.85 ? 'warning' : 'normal'}
-        caption={captions}
-      />
+      {/* A cosy prompt (#1124) is relaxed: no money shown. */}
+      {!layout.cozy && (
+        <Chip
+          icon="coin"
+          label={t('aHeader.cost')}
+          value={costText}
+          intent={overBudget ? 'danger' : ratio > 0.85 ? 'warning' : 'normal'}
+          caption={captions}
+        />
+      )}
       <SaveIndicator
         lastSavedAt={lastSavedAt}
         saving={saving}

@@ -3,6 +3,7 @@
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
+import { takeCozyPhotoMoment } from '../lib/cozy-finished';
 import { t as translate } from '../lib/i18n';
 import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
@@ -131,13 +132,17 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const [panel, setPanel] = useState<Panel>(null);
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
+  // A cosy prompt just finished (#1124): the hint offers the album, and Save to album has focus.
+  const [cozyMoment, setCozyMoment] = useState(takeCozyPhotoMoment);
   const albumId = useId();
   const presetsId = useId();
   const album = usePhotoAlbum(onKeep ? houseId : undefined);
   const albumOpen = panel === 'album' && onKeep !== undefined;
   const presetsOpen = panel === 'presets' && onShoot !== undefined;
   useEffect(() => {
-    takeRef.current?.focus({ preventScroll: true });
+    (cozyMoment && keepRef.current ? keepRef : takeRef).current?.focus({ preventScroll: true });
+    // Focus lands once, as the shutter opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (message === null) return undefined;
@@ -193,12 +198,14 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
     if (saving) return;
     setSaving(true);
     setMessage(null);
+    setCozyMoment(false);
     void onTake().finally(() => setSaving(false));
   };
   const keep = () => {
     if (saving || !onKeep) return;
     setSaving(true);
     setMessage(null);
+    setCozyMoment(false);
     void onKeep()
       .then((result) => setMessage(albumSaveMessage(result) ? () => () => albumSaveMessage(result) : null))
       .finally(() => {
@@ -251,7 +258,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
         }}
       >
         <span className="pc-photo-bar-hint" role="status">
-          {saving ? t('panelsBView.saving') : message?.() ?? t('panelsBView.frameTheShot')}
+          {saving ? t('panelsBView.saving') : message?.() ?? (cozyMoment && onKeep ? t('cozy.photoHint') : t('panelsBView.frameTheShot'))}
         </span>
         {onShoot && (
           <button

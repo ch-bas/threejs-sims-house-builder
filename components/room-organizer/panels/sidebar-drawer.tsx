@@ -37,6 +37,7 @@ import { ActionsPanel } from './actions-panel';
 import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
 import { LazyCareerPanel } from './career-lazy';
+import { CozyPromptsPanel } from './cozy-prompts-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -516,6 +517,8 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.templates">
             <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
           </ShowMeSection>
+          {/* Cosy prompts (#1124): relaxed, beside the challenges, in both modes */}
+          <CozyPromptsPanel />
 
           <ShowMeSection name="drawer.library">
             <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
