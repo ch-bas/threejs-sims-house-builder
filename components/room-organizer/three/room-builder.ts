@@ -10,7 +10,7 @@ import { buildFloorMaterial } from './floor-patterns';
 import { shutOutIndoorLamps, shutOutIndoorLampsOutside } from './outdoor-lamps';
 import { buildRevealGeometry, skirtingOpenings } from './reveals';
 import { ROOF_OFF_STOREY_KEY } from './roof';
-import { CORNER_FOOT_ALPHA, CORNER_HEAD_ALPHA, buildCornerGeometry, cornerMaterial, cornerStrips, headStripsAllowed, isHeadStrip, markHeadStrips } from './room-corners';
+import { CORNER_FOOT_ALPHA, CORNER_HEAD_ALPHA, buildCornerGeometry, cornerMaterial, cornerStrips, headGaps, headStripsAllowed, isHeadStrip, markHeadStrips } from './room-corners';
 import { STAIRWELL_RAIL_TAG } from './stairwell-rail';
 import { revealsEnabled, roomCornersEnabled, withMaxAnisotropy } from './texture-settings';
 import { openingsForWall, type FloorOpening, type WallOpening } from './wall-openings';
@@ -282,8 +282,14 @@ export interface RoomBuilderOptions {
    * when something (a storey or a roof) closes the room above. The GLB never
    * asks for them.
    */
-  roomCorners?: { head: boolean } | undefined;
+  roomCorners?: RoomCorners | undefined;
   onTextureLoaded?: () => void;
+}
+
+/** What the room-corner strips need (#754): whether a ceiling closes the room, and the holes in it (stairwells above). */
+export interface RoomCorners {
+  head: boolean;
+  ceilingHoles?: readonly FloorOpening[] | undefined;
 }
 
 export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
@@ -776,7 +782,7 @@ function buildWalls(
   wallHeight = FLOOR_HEIGHT_METERS,
   cutout?: FootprintCutout,
   facade?: FacadeFinish,
-  roomCorners?: { head: boolean }
+  roomCorners?: RoomCorners
 ): void {
   const centerY = yOffset + wallHeight / 2;
   const building = { width, height: depth, cutout };
@@ -869,7 +875,7 @@ function buildWalls(
     // A facade that differs only by pattern lines the reveals in one colour.
     const revealFacade = outside && outside.color.toLowerCase() !== color.toLowerCase() ? outside.color : undefined;
     addReveals(THREE, scene, spec, color, wallHeight, ghostOpacity, wallCutouts, revealFacade);
-    if (roomCorners && ghostOpacity === undefined && roomCornersEnabled()) addRoomCorners(THREE, scene, spec, wallHeight, wallCutouts, roomCorners.head);
+    if (roomCorners && ghostOpacity === undefined && roomCornersEnabled()) addRoomCorners(THREE, scene, spec, wallHeight, wallCutouts, roomCorners);
   }
 
   if (yOffset === 0 && ghostOpacity === undefined) {
@@ -1020,9 +1026,10 @@ function addRoomCorners(
   spec: WallSpec,
   wallHeight: number,
   openings: readonly WallOpening[],
-  head: boolean
+  { head, ceilingHoles = [] }: RoomCorners
 ): void {
-  const strips = cornerStrips(openings, spec.width, wallHeight, { head, lined: revealsEnabled() });
+  const headCuts = head ? headGaps(ceilingHoles, [spec.position[0], spec.position[2]], spec.rotateY) : [];
+  const strips = cornerStrips(openings, spec.width, wallHeight, { head, lined: revealsEnabled(), headCuts });
   for (const part of ['bottom', 'top'] as const) {
     const geometry = buildCornerGeometry(THREE, strips.filter((strip) => strip.dark === part));
     if (!geometry) continue;
@@ -1033,8 +1040,6 @@ function addRoomCorners(
     strip.castShadow = false;
     strip.receiveShadow = false;
     strip.raycast = () => {};
-    // Over the wall it lies on, whatever the sort.
-    strip.renderOrder = 1;
     strip.userData.type = ROOM_OBJECT_TAGS.Wall;
     strip.userData.wallId = spec.side;
     if (spec.plane !== undefined) {

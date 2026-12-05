@@ -287,6 +287,9 @@ export function useSceneEffects({
   useLayoutEffect(() => {
     setLowShellDetail(lowShellDetail);
   }, [lowShellDetail]);
+  useEffect(() => () => void setLowShellDetail(false), []);
+  // A roof closes the top storey's rooms, whatever its style (#754).
+  const roofClosesTop = (roofStyle ?? 'none') !== 'none';
   const ghostOtherFloors = otherFloorGhostOpacity(allFloors, wallDisplay, false) !== undefined;
   // Every storey is built while walking, but indoors only the walker's is
   // drawn, with its neighbours while it is on or near the stairs: a tall
@@ -562,7 +565,7 @@ export function useSceneEffects({
         groundY: lowestGround(layout.terrain),
         ...(ghostOpacity !== undefined ? { ghostOpacity } : {}),
         // Room corners (#754): head strips where a storey or a roof closes the room.
-        roomCorners: { head: index < layout.floors.length - 1 || (roofStyle ?? 'none') !== 'none' },
+        roomCorners: { head: index < layout.floors.length - 1 || roofClosesTop, ceilingHoles: computeFloorOpenings(floor) },
         onTextureLoaded: invalidate,
       });
       // The reveals and soffit are part of the north wall, so they are built
@@ -612,7 +615,7 @@ export function useSceneEffects({
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
     // Linings and room corners (#754, #758).
-    lowShellDetail, roofStyle, layout.floors.length,
+    lowShellDetail, roofClosesTop, layout.floors.length,
   ]);
 
   // The rooms' head strips (#754) show only while walking, under a drawn ceiling.

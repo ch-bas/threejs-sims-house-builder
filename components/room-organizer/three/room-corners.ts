@@ -2,7 +2,7 @@ import { BASEBOARD_HEIGHT } from './baseboard';
 import { markSharedTexture } from './builder-utils';
 import { REVEAL_BOARD } from './reveals';
 import { DisposableLruCache } from './texture-lru';
-import type { WallOpening } from './wall-openings';
+import type { FloorOpening, WallOpening } from './wall-openings';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
@@ -62,7 +62,7 @@ export function cornerStrips(
   openings: readonly WallOpening[],
   wallWidth: number,
   wallHeight: number,
-  { head, lined }: { head: boolean; lined: boolean }
+  { head, lined, headCuts = [] }: { head: boolean; lined: boolean; headCuts?: ReadonlyArray<readonly [number, number]> }
 ): CornerStrip[] {
   const halfW = wallWidth / 2;
   const halfH = wallHeight / 2;
@@ -81,11 +81,49 @@ export function cornerStrips(
   if (head) {
     // Never down into the foot strip on a low storey.
     const headBottom = Math.max(footTop, wallHeight - CORNER_HEAD_HEIGHT);
-    for (const [x0, x1] of runsBetween(-halfW, halfW, cutsIn(headBottom, wallHeight))) {
+    for (const [x0, x1] of runsBetween(-halfW, halfW, [...cutsIn(headBottom, wallHeight), ...headCuts])) {
       if (wallHeight - headBottom > 1e-3) strips.push({ x0, x1, y0: -halfH + headBottom, y1: halfH, dark: 'top' });
     }
   }
   return strips;
+}
+
+/** How close to a wall a hole in the ceiling must come to leave no ceiling along it. */
+export const CEILING_GAP_REACH = 0.3;
+
+/**
+ * Where no ceiling meets a wall (#754): the spans, in the wall's own x, of
+ * every hole in the floor above (a stairwell) that comes within
+ * `CEILING_GAP_REACH` of the wall's room face. The wall's frame is its
+ * centre `origin` (world x, z) and its turn `rotateY`, local +z into the
+ * room. Each hole counts by its turned rectangle's corners. Pure.
+ */
+export function headGaps(
+  holes: readonly Pick<FloorOpening, 'centerX' | 'centerZ' | 'width' | 'depth' | 'rotation'>[],
+  origin: readonly [number, number],
+  rotateY: number
+): Array<[number, number]> {
+  const ax = Math.cos(rotateY);
+  const az = -Math.sin(rotateY);
+  const nx = Math.sin(rotateY);
+  const nz = Math.cos(rotateY);
+  const gaps: Array<[number, number]> = [];
+  for (const hole of holes) {
+    const cos = Math.cos(hole.rotation);
+    const sin = Math.sin(hole.rotation);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => {
+      const dx = (sx! * hole.width) / 2;
+      const dz = (sz! * hole.depth) / 2;
+      const x = hole.centerX + dx * cos + dz * sin - origin[0];
+      const z = hole.centerZ - dx * sin + dz * cos - origin[1];
+      return { along: x * ax + z * az, off: x * nx + z * nz };
+    });
+    const nearest = Math.min(...corners.map((c) => c.off));
+    const farthest = Math.max(...corners.map((c) => c.off));
+    if (nearest > CEILING_GAP_REACH || farthest < -1e-6) continue;
+    gaps.push([Math.min(...corners.map((c) => c.along)), Math.max(...corners.map((c) => c.along))]);
+  }
+  return gaps;
 }
 
 /** The strips as one indexed geometry, facing +z at `CORNER_WALL_GAP`; v is 0 at each strip's dark edge. */

@@ -14,6 +14,7 @@ import {
   cornerFade,
   cornerGradient,
   cornerStrips,
+  headGaps,
   isHeadStrip,
   runsBetween,
   setHeadStripsShown,
@@ -84,6 +85,38 @@ describe('cornerStrips (#754)', () => {
     const strips = cornerStrips([], W, 0.6, { head: true, lined: true });
     const foot = strips.find((s) => s.dark === 'bottom')!;
     for (const s of strips.filter((h) => h.dark === 'top')) expect(s.y0).toBeGreaterThanOrEqual(foot.y1 - 1e-9);
+  });
+});
+
+describe('headGaps (#754)', () => {
+  // The north wall of an 8 x 6 house: centre (0, -3), facing +z into the room.
+  const north = [0, -3] as const;
+  const hole = (centerX: number, centerZ: number, width = 1, depth = 2, rotation = 0) => ({ centerX, centerZ, width, depth, rotation });
+
+  it('opens the head strip along a stairwell that meets the wall', () => {
+    expect(headGaps([hole(2, -2)], north, 0)).toEqual([[1.5, 2.5]]);
+  });
+
+  it('keeps it where the stairwell stands off the wall, and on the other walls', () => {
+    expect(headGaps([hole(2, 0)], north, 0)).toEqual([]);
+    // The south wall (turned half round), far from a hole by the north wall.
+    expect(headGaps([hole(2, -2)], [0, 3], Math.PI)).toEqual([]);
+  });
+
+  it('counts a turned hole by its corners, along the wall', () => {
+    const [[a, b]] = headGaps([hole(0, -2.2, 1, 2, Math.PI / 2)], north, 0) as [[number, number]];
+    expect(a).toBeCloseTo(-1);
+    expect(b).toBeCloseTo(1);
+    // The east wall, centre (4, 0): a hole by it, 2 m along it.
+    const east = headGaps([hole(3.5, 1, 1, 2)], [4, 0], -Math.PI / 2);
+    expect(east).toHaveLength(1);
+    expect(east[0]![1] - east[0]![0]).toBeCloseTo(2);
+  });
+
+  it('cuts the head strips there, never the foot strips', () => {
+    const strips = cornerStrips([], 8, 3, { head: true, lined: true, headCuts: [[1.5, 2.5]] });
+    expect(strips.filter((s) => s.dark === 'bottom')).toHaveLength(1);
+    expect(strips.filter((s) => s.dark === 'top').map((s) => [s.x0, s.x1])).toEqual([[-4, 1.5], [2.5, 4]]);
   });
 });
 
