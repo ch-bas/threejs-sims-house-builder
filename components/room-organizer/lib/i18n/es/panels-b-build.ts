@@ -78,6 +78,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Arrastra el plano a su sitio en la vista 2D',
   move: 'Mover',
   fitToHouse: 'Ajustar a la casa',
+  houseFromPlan: 'Tamaño de la casa según el plano',
+  houseFromPlanTitle: 'Haz clic en dos esquinas exteriores opuestas del plano para definir el ancho y el fondo de la casa',
   roomSettings: 'Ajustes de la habitación',
   layoutName: 'Nombre de la distribución',
   namePlaceholder: 'Mi habitación',

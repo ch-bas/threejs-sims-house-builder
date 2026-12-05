@@ -201,7 +201,7 @@ components/
     │   ├── confirm-dialog.ts            askConfirm(): the in-app question queue that replaces window.confirm (#649)
     │   ├── overlay-queue.ts             Small-screen overlay policy: compact queries, toast queue, stack placement
     │   ├── plan-order.ts                2D layer order: rugs → floor → tabletop → hung → wall (#286)
-    │   ├── floor-plan-fit.ts            Floor-plan image placement per fit mode or calibration, the one rectangle the 2D plan, blueprint and 3D floor paint (#191, #726); two-point calibration maths; `planIsDrawing` (drawing vs underlay, #920)
+    │   ├── floor-plan-fit.ts            Floor-plan image placement per fit mode or calibration, the one rectangle the 2D plan, blueprint and 3D floor paint (#191, #726); two-point calibration maths; the house size from two marked corners (`houseFromPlanCorners`); `planIsDrawing` (drawing vs underlay, #920)
     │   ├── file-io.ts                   JSON / image / PNG / CSV + schedule / GLB I/O
     │   ├── file-drop.ts                 A file dropped on the page: files in the drag, JSON or not, backup or house, why a drop is refused (#934)
     │   ├── format.ts                    The one length and age format: formatMetres ("2.00 m", or 8' 2" in feet and inches, #725), formatSize, formatArea (m² / sq ft), parseLength (12'6", 12.5 ft, 3.5 m), the display-unit mirror the view store sets; formatAge ("3 min ago", #438); money with one fixed grouping, formatMoney ("$1,200", compact "$100M", #609); numbers, ages and dates follow the shown language ("1.234,5", "vor 3 Min.", a decimal comma in parseLength; formatDateTime, formatDate and formatNumber for panels that used toLocaleString, #1042; Japanese "1,234.5", "3 分前", full-width input in parseLength, #1050)
@@ -375,7 +375,7 @@ components/
     │   ├── use-weather.ts               Rain / snow clock on the frame budget
     │   ├── use-ambience.ts              Rain on the roof, footsteps, birds, crickets and doors in EXPLORE, the sound tile's third setting (#911): steps and calls on the frame budget, muted while hidden
     │   ├── use-camera-presets.ts        Iso/top/front/corner + fit + focus; frames the house on compact screens; the camera pad's orbit and zoom; the floor switch's eased slide to the new storey (#930)
-    │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step
+    │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
@@ -515,7 +515,7 @@ components/
         ├── confirm-dialog.tsx           The askConfirm() modal: focus trap, Enter confirms, Escape cancels (#649)
         ├── room-transfer-row.tsx        The zone chip's room row: Select room, then move by arrows, mirror, copy and paste it with its walls (#925)
         ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905), then the inline name field
-        ├── plan-calibration-chip.tsx    Floor plan calibration chip (#726): pick two points, type the length, drag into place
+        ├── plan-calibration-chip.tsx    Floor plan calibration chip (#726): pick two points, type the length, drag into place, then offer the house size from two outside corners
         ├── ground-draw-chip.tsx         The garden-surface tool's chip (#924): what a drag lays, Done; ends the tool off the ground floor's plan
         ├── dev-diagnostics.tsx          `?debug` overlay: draw calls, triangles, geometries, textures, programs, frames
         ├── chip-controls.tsx            Chip buttons + inline name field (no native prompts)

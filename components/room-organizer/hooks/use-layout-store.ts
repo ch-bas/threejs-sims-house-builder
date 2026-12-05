@@ -84,6 +84,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setFloorPlanFitMode: (mode: FloorPlanFitMode) => dispatch({ type: 'setFloorPlanFitMode', mode }),
     setFloorPlanMode: (mode: FloorPlanMode) => dispatch({ type: 'setFloorPlanMode', mode }),
     setFloorPlanTransform: (transform) => dispatch({ type: 'setFloorPlanTransform', transform }),
+    fitHouseToPlan: (width, depth, transform) => dispatch({ type: 'fitHouseToPlan', width, depth, transform }),
     setRoofStyle: (style: RoofStyle) => dispatch({ type: 'setRoofStyle', style }),
     setCutout: (cutout) => dispatch({ type: 'setCutout', cutout }),
     setRoofColor: (color) => dispatch({ type: 'setRoofColor', color }),

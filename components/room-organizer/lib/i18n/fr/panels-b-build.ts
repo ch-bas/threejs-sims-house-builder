@@ -81,6 +81,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Faites glisser le plan en place dans la vue 2D',
   move: 'Déplacer',
   fitToHouse: 'Ajuster plutôt à la maison',
+  houseFromPlan: 'Taille de la maison d’après le plan',
+  houseFromPlanTitle: 'Cliquez sur deux angles extérieurs opposés du plan pour définir la largeur et la profondeur de la maison',
   roomSettings: 'Réglages de la pièce',
   layoutName: 'Nom de l’agencement',
   namePlaceholder: 'Ma pièce',

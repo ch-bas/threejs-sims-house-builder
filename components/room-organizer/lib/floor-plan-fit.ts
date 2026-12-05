@@ -212,6 +212,54 @@ export function movedFloorPlan(transform: FloorPlanTransform, dx: number, dz: nu
 }
 
 /**
+ * The house sizes a traced plan may set (#726): Room settings' Width and
+ * Depth range, so the fit never makes a house those fields can't show.
+ */
+export const HOUSE_FROM_PLAN_MIN = 2;
+export const HOUSE_FROM_PLAN_MAX = 20;
+
+/** Why two corners can't size the house: a side under or over what Room settings takes. */
+export type PlanCornersProblem = 'small' | 'large';
+
+/** The house two opposite outside corners marked on a calibrated plan describe (#726). */
+export interface HouseFromPlan {
+  /** Along x, metres, to the centimetre. */
+  width: number;
+  /** Along z, metres, to the centimetre. */
+  depth: number;
+  /** The calibration moved so the corners' rectangle sits on the resized house. */
+  transform: FloorPlanTransform;
+}
+
+const toCentimetre = (metres: number): number => Math.round(metres * 100) / 100;
+
+/** The rectangle two corners span, its sides to the centimetre. */
+export function planCornerSides(a: Vec2, b: Vec2): { width: number; depth: number } {
+  return { width: toCentimetre(Math.abs(b.x - a.x)), depth: toCentimetre(Math.abs(b.z - a.z)) };
+}
+
+/** What stops `houseFromPlanCorners`, or null when the corners can size the house. */
+export function planCornersProblem(a: Vec2, b: Vec2): PlanCornersProblem | null {
+  const { width, depth } = planCornerSides(a, b);
+  if (!Number.isFinite(width) || !Number.isFinite(depth) || width < HOUSE_FROM_PLAN_MIN || depth < HOUSE_FROM_PLAN_MIN) return 'small';
+  if (width > HOUSE_FROM_PLAN_MAX || depth > HOUSE_FROM_PLAN_MAX) return 'large';
+  return null;
+}
+
+/**
+ * The house's width and depth from two opposite outside corners marked on
+ * the calibrated plan (world metres, where the plan shows them now), with
+ * the calibration shifted so the rectangle they span lands on the resized
+ * house (#726). A resize keeps the house's centre, so the image moves by the
+ * rectangle's centre instead. Null when `planCornersProblem` names one.
+ */
+export function houseFromPlanCorners(a: Vec2, b: Vec2, transform: FloorPlanTransform): HouseFromPlan | null {
+  if (planCornersProblem(a, b)) return null;
+  const { width, depth } = planCornerSides(a, b);
+  return { width, depth, transform: movedFloorPlan(transform, -(a.x + b.x) / 2, -(a.z + b.z) / 2) };
+}
+
+/**
  * A stored calibration, or undefined when it isn't one (#726): repaired, never
  * refused, so a bad value costs the image its scale, not the house.
  */

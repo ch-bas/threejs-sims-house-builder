@@ -37,7 +37,7 @@ import {
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
-import { floorWithoutPlan, plansFollowFloors, withStoreyPlan } from '../lib/storey-plans';
+import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
 import {
   ENTRANCE_DOOR_ID,
@@ -60,6 +60,7 @@ import type {
   EntranceSpec,
   FloorLayout,
   FloorPattern,
+  FloorPlanFields,
   FloorPlanFitMode,
   FloorPlanMode,
   FloorPlanTransform,
@@ -90,6 +91,8 @@ export type LayoutAction =
   | { type: 'setName'; name: string }
   | { type: 'setWidth'; width: number }
   | { type: 'setHeight'; height: number }
+  /** The house resized to a calibrated plan's walls, and the active storey's image moved onto it, in one step (#726). */
+  | { type: 'fitHouseToPlan'; width: number; depth: number; transform: FloorPlanTransform }
   | { type: 'setCutout'; cutout: FootprintCutout | null }
   // floor-scoped finishes — target the active floor
   | { type: 'setFloorColor'; color: string }
@@ -204,6 +207,7 @@ export { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT };
 const ENTRANCE_RESYNC_ACTIONS: ReadonlySet<LayoutAction['type']> = new Set([
   'setWidth',
   'setHeight',
+  'fitHouseToPlan',
   'setCutout',
   'setTerrain',
   'setStoreyHeight',
@@ -294,6 +298,21 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         const height = clampRoomDimension(action.height);
         return height === layout.height ? layout : pinsFollowFootprint(layout, refitFootprint(layout, layout.width, height));
       });
+    // Both sides at once, as a resize from Room settings would refit them,
+    // and refused whole (the image stays put) when the cut can't take the size.
+    case 'fitHouseToPlan': {
+      const width = clampRoomDimension(action.width);
+      const depth = clampRoomDimension(action.depth);
+      const before = state.layout;
+      if (!hasPlanImage(storeyPlan(before, state.activeFloorIndex))) return state;
+      const sized = width === before.width && depth === before.height
+        ? state
+        : resizeRefusal(before, width, depth) === null
+          ? withLayout(state, (layout) => pinsFollowFootprint(layout, refitFootprint(layout, width, depth)))
+          : null;
+      if (!sized) return state;
+      return withPlan(sized, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
+    }
 
     // -- site (#202) -------------------------------------------------------
     // Clamped here too, so an out-of-range slope can't reach the save and
@@ -450,20 +469,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     }
     case 'setFloorPlanTransform':
-      return withPlan(state, state.activeFloorIndex, (plan) => {
-        if (action.transform === null) {
-          if (plan.floorPlanTransform === undefined) return plan;
-          const next = { ...plan };
-          delete next.floorPlanTransform;
-          return next;
-        }
-        // Through the schema's repair, so the store never holds what a load would drop.
-        const transform = repairFloorPlanTransform(action.transform);
-        if (!transform || !hasPlanImage(plan)) return plan;
-        const current = plan.floorPlanTransform;
-        if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return plan;
-        return { ...plan, floorPlanTransform: transform };
-      });
+      return withPlan(state, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
     // Clamped like every other channel the schema bounds (#418).
     case 'setFloorPlanOpacity':
       return withPlan(state, state.activeFloorIndex, (plan) => {
@@ -1314,6 +1320,25 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Plan fields with a calibration set (#726), or cleared by null. Through the
+ * schema's repair, so the store never holds what a load would drop; only an
+ * image takes one. The same fields when nothing changes.
+ */
+function withPlanTransform<F extends FloorPlanFields>(plan: F, requested: FloorPlanTransform | null): F {
+  if (requested === null) {
+    if (plan.floorPlanTransform === undefined) return plan;
+    const next = { ...plan };
+    delete next.floorPlanTransform;
+    return next;
+  }
+  const transform = repairFloorPlanTransform(requested);
+  if (!transform || !hasPlanImage(plan)) return plan;
+  const current = plan.floorPlanTransform;
+  if (current && current.scale === transform.scale && current.offsetX === transform.offsetX && current.offsetZ === transform.offsetZ) return plan;
+  return { ...plan, floorPlanTransform: transform };
+}
 
 /** `state` with storey `index`'s plan fields run through `update` (lib/storey-plans.ts, #936). */
 function withPlan(state: LayoutState, index: number, update: PlanFieldsMapper): LayoutState {

@@ -85,6 +85,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Zieh den Plan in der 2D-Ansicht an seinen Platz',
   move: 'Verschieben',
   fitToHouse: 'Stattdessen ans Haus anpassen',
+  houseFromPlan: 'Hausgröße aus dem Grundriss',
+  houseFromPlanTitle: 'Klicke im Grundriss auf zwei gegenüberliegende Außenecken, um Breite und Tiefe des Hauses festzulegen',
   roomSettings: 'Raumeinstellungen',
   layoutName: 'Name des Entwurfs',
   namePlaceholder: 'Mein Raum',

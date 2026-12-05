@@ -1395,4 +1395,29 @@ describe('layoutReducer — traced plan calibration (#726)', () => {
     // The same image again keeps it.
     expect(layoutReducer(calibrated, { type: 'setFloorPlan', image: 'data:image/png;base64,AAAA' })).toBe(calibrated);
   });
+
+  it('fits the house to the plan in one step: resized as Room settings would, the image moved', () => {
+    const calibrated = layoutReducer(traced(), { type: 'setFloorPlanTransform', transform });
+    const moved = { ...transform, offsetX: -0.25 };
+    const fitted = layoutReducer(calibrated, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, transform: moved });
+    expect(fitted.layout).toMatchObject({ width: 9.5, height: 7.25, floorPlanTransform: moved });
+    const bySides = layoutReducer(layoutReducer(calibrated, { type: 'setWidth', width: 9.5 }), { type: 'setHeight', height: 7.25 });
+    expect(fitted.layout.floors).toEqual(bySides.layout.floors);
+    // Already that size and placed: no step.
+    expect(layoutReducer(fitted, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, transform: moved })).toBe(fitted);
+    // The same size, the image moved: only the image moves.
+    const shifted = layoutReducer(fitted, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, transform });
+    expect(shifted.layout.floorPlanTransform).toEqual(transform);
+    expect(shifted.layout.floors).toBe(fitted.layout.floors);
+  });
+
+  it('refuses a fit with no image, or a size the corner cut cannot take, whole', () => {
+    const bare = stateWith([]);
+    expect(layoutReducer(bare, { type: 'fitHouseToPlan', width: 9, depth: 7, transform })).toBe(bare);
+    const calibrated = layoutReducer(traced(), { type: 'setFloorPlanTransform', transform });
+    const cut = layoutReducer(calibrated, { type: 'setCutout', cutout: { corner: 'ne', width: 4, depth: 3 } });
+    expect(cut.layout.cutout).toBeDefined();
+    // A 5 m wide house leaves no 2 m wing beside a 4 m cut.
+    expect(layoutReducer(cut, { type: 'fitHouseToPlan', width: 5, depth: 7, transform: { ...transform, offsetX: 2 } })).toBe(cut);
+  });
 });

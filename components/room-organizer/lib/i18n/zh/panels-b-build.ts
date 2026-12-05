@@ -74,6 +74,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: '在 2D 视图中把平面图拖到合适位置',
   move: '移动',
   fitToHouse: '改为适应房屋',
+  houseFromPlan: '按平面图设置房屋尺寸',
+  houseFromPlanTitle: '在平面图上点击两个相对的外角，以设置房屋的宽度和深度',
   roomSettings: '房间设置',
   layoutName: '布局名称',
   namePlaceholder: '我的房间',

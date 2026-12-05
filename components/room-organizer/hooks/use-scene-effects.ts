@@ -69,7 +69,7 @@ import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
-import { usePlanCalibration } from './plan-calibration';
+import { marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
 import { useLanguage } from './use-t';
@@ -1578,9 +1578,10 @@ export function useSceneEffects({
   const calibration = usePlanCalibration();
   const calibrationPoints = calibration?.points;
   const calibrating = calibration !== null;
+  const calibrationRect = marksCorners(calibration?.phase);
   // The plan's lengths and areas follow the unit picked in View options (#725).
   const lengthUnit = useLengthUnit();
-  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
+  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'calibrationRect' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
   planEditRef.current = {
     // The measure tool's points and the pointer's snapped tip (#921).
     measurePreview: view.measurementMode
@@ -1588,6 +1589,7 @@ export function useSceneEffects({
       : null,
     selectedDimensionId,
     calibrationPoints,
+    calibrationRect,
     floorPlanUnclipped: calibrating,
     selectedWallId,
     selectedWallSide,
@@ -1602,7 +1604,7 @@ export function useSceneEffects({
     // Once a frame, however many moves arrive in it.
     const frame = requestAnimationFrame(() => paint2DRef.current?.());
     return () => cancelAnimationFrame(frame);
-  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
+  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrationRect, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
   useEffect(() => {
     invalidate();
     if (!view.view2D) return undefined;

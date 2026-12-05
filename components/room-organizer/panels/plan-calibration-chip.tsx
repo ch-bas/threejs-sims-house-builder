@@ -2,14 +2,25 @@
 
 import { useEffect, useRef } from 'react';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
-import { endPlanCalibration, setCalibrationPhase, usePlanCalibration } from '../hooks/plan-calibration';
+import { resizeRefusal } from '../hooks/layout-reducer';
+import { endPlanCalibration, marksCorners, setCalibrationPhase, usePlanCalibration } from '../hooks/plan-calibration';
 import { useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
-import { calibrateFloorPlan, calibrationProblem, storeyPlanFit, type CalibrationProblem } from '../lib/floor-plan-fit';
-import { lengthUnitName, parseLength } from '../lib/format';
+import {
+  HOUSE_FROM_PLAN_MAX,
+  HOUSE_FROM_PLAN_MIN,
+  calibrateFloorPlan,
+  calibrationProblem,
+  houseFromPlanCorners,
+  planCornerSides,
+  planCornersProblem,
+  storeyPlanFit,
+  type CalibrationProblem,
+} from '../lib/floor-plan-fit';
+import { formatMetres, formatSize, lengthUnitName, parseLength } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { storeyPlan } from '../lib/storey-plans';
 import { Icon } from '../plotcraft/icon';
@@ -51,9 +62,9 @@ export function PlanCalibrationChip(): JSX.Element | null {
     if (live && (!view.view2D || exploring || !hasImage || activeFloorIndex !== calibratedFloor)) endPlanCalibration();
   }, [live, view.view2D, exploring, hasImage, activeFloorIndex, calibratedFloor]);
   useEffect(() => endPlanCalibration, []);
-  // Placing needs a calibration: undone, or fitted from Room settings, back to the points.
+  // Placing and sizing the house need a calibration: undone, or fitted from Room settings, back to the points.
   useEffect(() => {
-    if (phase === 'move' && !calibrated) setCalibrationPhase('points');
+    if ((phase === 'move' || marksCorners(phase)) && !calibrated) setCalibrationPhase('points');
   }, [phase, calibrated]);
   // The second point asks for the length: the field takes the keys (and a phone's keyboard).
   useEffect(() => {
@@ -84,9 +95,44 @@ export function PlanCalibrationChip(): JSX.Element | null {
     setCalibrationPhase('move');
   };
 
+  // The house's size from two opposite outside corners (#726), offered once
+  // the plan has a scale: the normal resize, refused as Room settings would.
+  const [cornerA, cornerB] = calibration.phase === 'size' ? calibration.points : [];
+  const sides = cornerA && cornerB ? planCornerSides(cornerA, cornerB) : null;
+  const fitHouse = () => {
+    if (!cornerA || !cornerB) return;
+    const current = layoutStore.getState().layout;
+    const transform = storeyPlan(current, calibration.floorIndex).floorPlanTransform;
+    if (!transform) return;
+    const problem = planCornersProblem(cornerA, cornerB);
+    if (problem) {
+      refuse(
+        problem === 'small'
+          ? t('panelsBEdit.calCornersSmall', { length: formatMetres(HOUSE_FROM_PLAN_MIN, undefined, unit) })
+          : t('panelsBEdit.calCornersLarge', { length: formatMetres(HOUSE_FROM_PLAN_MAX, undefined, unit) })
+      );
+      return;
+    }
+    const house = houseFromPlanCorners(cornerA, cornerB, transform);
+    if (!house) return;
+    const refusal = resizeRefusal(current, house.width, house.depth);
+    if (refusal) {
+      refuse(refusal);
+      return;
+    }
+    history.commitNow();
+    actions.fitHouseToPlan(house.width, house.depth, house.transform);
+    setCalibrationPhase('move');
+  };
+  const back = (
+    <ChipButton title={t('panelsBEdit.calBack')} onClick={() => setCalibrationPhase('move')}>
+      {t('panelsBEdit.calBack')}
+    </ChipButton>
+  );
+
   const done = (
     <ChipButton title={t('panelsBEdit.calFinish')} onClick={endPlanCalibration}>
-      {calibration.phase === 'move' ? t('panelsBEdit.calDone') : t('panelsBEdit.cancel')}
+      {calibration.phase === 'move' || marksCorners(calibration.phase) ? t('panelsBEdit.calDone') : t('panelsBEdit.cancel')}
     </ChipButton>
   );
 
@@ -119,7 +165,26 @@ export function PlanCalibrationChip(): JSX.Element | null {
             <ChipButton title={t('panelsBEdit.calMeasureAgainHint')} onClick={() => setCalibrationPhase('points')}>
               {t('panelsBEdit.calMeasureAgain')}
             </ChipButton>
+            <ChipButton title={t('panelsBEdit.calHouseSizeHint')} onClick={() => setCalibrationPhase('corners')}>
+              {t('panelsBEdit.calHouseSize')}
+            </ChipButton>
             {done}
+          </>
+        )}
+        {calibration.phase === 'corners' && (
+          <>
+            {t(touch ? 'panelsBEdit.calTapCorners' : 'panelsBEdit.calClickCorners', { n: calibration.points.length + 1 })}
+            {back}
+            {done}
+          </>
+        )}
+        {calibration.phase === 'size' && sides && (
+          <>
+            {t('panelsBEdit.calResizeTo', { size: formatSize(sides.width, sides.depth, undefined, unit) })}
+            <ChipButton title={t('panelsBEdit.calResizeHint')} onClick={fitHouse}>
+              {t('panelsBEdit.calResize')}
+            </ChipButton>
+            {back}
           </>
         )}
       </div>

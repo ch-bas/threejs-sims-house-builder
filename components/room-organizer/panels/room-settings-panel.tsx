@@ -218,6 +218,18 @@ function TracingScale({ onStart }: { onStart?(): void }): JSX.Element {
       </div>
       {transform && (
         <Button
+          onClick={() => void start('corners')}
+          disabled={exploring || calibrating}
+          title={exploring ? notWhileExploring() : t('panelsBBuild.houseFromPlanTitle')}
+          variant="outline"
+          size="sm"
+          className="w-full text-xs"
+        >
+          📐 {t('panelsBBuild.houseFromPlan')}
+        </Button>
+      )}
+      {transform && (
+        <Button
           onClick={() => {
             history.commitNow();
             actions.setFloorPlanTransform(null);

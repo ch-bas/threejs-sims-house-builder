@@ -77,6 +77,8 @@ export interface LayoutActions {
   setFloorPlanMode(mode: FloorPlanMode): void;
   /** Calibrate the traced plan (#726); `null` hands it back to the fit mode. */
   setFloorPlanTransform(transform: FloorPlanTransform | null): void;
+  /** The house resized to a calibrated plan's walls and the image moved onto it, one step (#726). */
+  fitHouseToPlan(width: number, depth: number, transform: FloorPlanTransform): void;
   setRoofStyle(style: RoofStyle): void;
   /** Cut a corner out of the building, or fill it back in (#727). */
   setCutout(cutout: FootprintCutout | null): void;

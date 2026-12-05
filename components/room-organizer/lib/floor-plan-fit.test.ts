@@ -7,7 +7,12 @@ import {
   floorPlanCanvasLayoutFor,
   floorPlanFitOf,
   floorPlanPlacement,
+  HOUSE_FROM_PLAN_MAX,
+  HOUSE_FROM_PLAN_MIN,
+  houseFromPlanCorners,
   imagePixelAt,
+  planCornerSides,
+  planCornersProblem,
   MAX_FLOOR_PLAN_OFFSET,
   movedFloorPlan,
   repairFloorPlanTransform,
@@ -159,5 +164,48 @@ describe('calibrated tracing image (#726)', () => {
     for (const bad of [null, 3, [], {}, { ...good, scale: 0 }, { ...good, scale: -1 }, { ...good, scale: 2 }, { ...good, offsetZ: Number.NaN }, { ...good, scale: '0.1' }]) {
       expect(repairFloorPlanTransform(bad), JSON.stringify(bad)).toBeUndefined();
     }
+  });
+});
+
+describe('house size from a calibrated plan (#726)', () => {
+  const transform = { scale: 0.01, offsetX: 0.7, offsetZ: -0.4 };
+
+  it('sizes the house from two opposite corners, in either order, to the centimetre', () => {
+    const a = { x: -3.204, z: -2.5 };
+    const b = { x: 5.1, z: 4.0 };
+    expect(planCornerSides(a, b)).toEqual({ width: 8.3, depth: 6.5 });
+    expect(planCornerSides(b, a)).toEqual({ width: 8.3, depth: 6.5 });
+    const house = houseFromPlanCorners(b, a, transform);
+    expect(house).toMatchObject({ width: 8.3, depth: 6.5 });
+    expect(house?.transform.scale).toBe(transform.scale);
+  });
+
+  it('moves the image so the marked corners land on the resized house', () => {
+    const before: FloorPlanFit = { width: 8, depth: 6, mode: 'stretch', transform };
+    const a = { x: -2, z: -1.5 };
+    const b = { x: 4.5, z: 3.5 };
+    const house = houseFromPlanCorners(a, b, transform);
+    expect(house).not.toBeNull();
+    if (!house) return;
+    const after: FloorPlanFit = { width: house.width, depth: house.depth, mode: 'stretch', transform: house.transform };
+    // The image pixel under each marked corner is now under the house's corner.
+    const pixelA = imagePixelAt(a, 1000, 800, before);
+    const pixelB = imagePixelAt(b, 1000, 800, before);
+    const cornerA = imagePixelAt({ x: -house.width / 2, z: -house.depth / 2 }, 1000, 800, after);
+    const cornerB = imagePixelAt({ x: house.width / 2, z: house.depth / 2 }, 1000, 800, after);
+    expect(cornerA.x).toBeCloseTo(pixelA.x, 6);
+    expect(cornerA.y).toBeCloseTo(pixelA.y, 6);
+    expect(cornerB.x).toBeCloseTo(pixelB.x, 6);
+    expect(cornerB.y).toBeCloseTo(pixelB.y, 6);
+  });
+
+  it('refuses a side outside the range Room settings takes', () => {
+    const origin = { x: 0, z: 0 };
+    expect(planCornersProblem(origin, { x: HOUSE_FROM_PLAN_MIN, z: HOUSE_FROM_PLAN_MAX })).toBeNull();
+    expect(planCornersProblem(origin, { x: HOUSE_FROM_PLAN_MIN - 0.1, z: 5 })).toBe('small');
+    expect(planCornersProblem(origin, { x: 5, z: 0 })).toBe('small');
+    expect(planCornersProblem(origin, { x: 5, z: HOUSE_FROM_PLAN_MAX + 0.1 })).toBe('large');
+    expect(planCornersProblem(origin, { x: Number.NaN, z: 5 })).toBe('small');
+    expect(houseFromPlanCorners(origin, { x: 1, z: 1 }, transform)).toBeNull();
   });
 });

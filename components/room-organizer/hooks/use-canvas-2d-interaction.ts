@@ -22,7 +22,7 @@ import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
 import { getGroundDrawKind } from './ground-draw';
-import { addCalibrationPoint, getPlanCalibration } from './plan-calibration';
+import { addCalibrationPoint, getPlanCalibration, marksCorners } from './plan-calibration';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
@@ -559,6 +559,7 @@ export function useCanvas2DInteraction(
         selectedWallId,
         selectedWallRefused: (wallMove?.refusal ?? null) !== null,
         calibrationPoints: getPlanCalibration()?.points,
+        calibrationRect: marksCorners(getPlanCalibration()?.phase),
         floorPlanUnclipped: getPlanCalibration() !== null,
         fitBounds: fit.bounds,
         offPlan: fit.offPlan,

@@ -74,6 +74,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Seret denah ke tempatnya di tampilan 2D',
   move: 'Pindahkan',
   fitToHouse: 'Pas ke rumah saja',
+  houseFromPlan: 'Ukuran rumah dari denah',
+  houseFromPlanTitle: 'Klik dua sudut luar yang berseberangan pada denah untuk mengatur lebar dan kedalaman rumah',
   roomSettings: 'Pengaturan ruangan',
   layoutName: 'Nama tata letak',
   namePlaceholder: 'Ruangan saya',

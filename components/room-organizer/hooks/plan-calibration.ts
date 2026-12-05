@@ -4,10 +4,25 @@ import type { Vec2 } from '../lib/types';
 /**
  * The traced plan's calibration session (#726), in the 2D plan: pick two
  * points on the image, type the length between them, then drag the image
- * into place. The house only changes when a step commits (the reducer's
- * `setFloorPlanTransform`); this store holds what the steps share.
+ * into place. Calibrated, two opposite outside corners ('corners') give the
+ * house's size to accept ('size'). The house only changes when a step
+ * commits (the reducer's `setFloorPlanTransform`, `fitHouseToPlan`); this
+ * store holds what the steps share.
  */
-export type CalibrationPhase = 'points' | 'distance' | 'move';
+export type CalibrationPhase = 'points' | 'distance' | 'move' | 'corners' | 'size';
+
+/** The step two picked points move on to: the length, or the size they span. */
+const AFTER_TWO: Partial<Record<CalibrationPhase, CalibrationPhase>> = { points: 'distance', corners: 'size' };
+
+/** Whether the phase picks points (a tap on the plan places one). */
+export function picksPoints(phase: CalibrationPhase): boolean {
+  return phase === 'points' || phase === 'corners';
+}
+
+/** Whether the picked points span the house's rectangle rather than a length. */
+export function marksCorners(phase: CalibrationPhase | undefined): boolean {
+  return phase === 'corners' || phase === 'size';
+}
 
 export interface PlanCalibration {
   phase: CalibrationPhase;
@@ -41,17 +56,18 @@ export function endPlanCalibration(): void {
   emit(null);
 }
 
-/** A press on the plan while picking: the second point moves on to the length. */
+/** A press on the plan while picking: the second point moves on to the length, or to the size. */
 export function addCalibrationPoint(point: Vec2): void {
-  if (!current || current.phase !== 'points') return;
+  if (!current || !picksPoints(current.phase)) return;
   const points = [...current.points, point].slice(-2);
-  emit({ ...current, points, phase: points.length === 2 ? 'distance' : 'points' });
+  emit({ ...current, points, phase: points.length === 2 ? (AFTER_TWO[current.phase] ?? current.phase) : current.phase });
 }
 
 export function setCalibrationPhase(phase: CalibrationPhase): void {
   if (!current || current.phase === phase) return;
-  // The points mark the length while it's typed; the other steps clear them.
-  emit({ ...current, phase, points: phase === 'distance' ? current.points : [] });
+  // The points mark the length while it's typed, and the house while its
+  // size is offered; the other steps clear them.
+  emit({ ...current, phase, points: phase === 'distance' || phase === 'size' ? current.points : [] });
 }
 
 function subscribe(listener: () => void): () => void {
