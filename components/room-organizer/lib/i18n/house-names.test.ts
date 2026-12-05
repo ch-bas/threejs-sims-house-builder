@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commissionLayout, commissionRef, generateCommission } from '../career/commissions';
 import { residentLine, residentNames } from '../career/names';
 import { quickJobCommission, quickJobLayout } from '../career/quick-job';
-import { CHALLENGES, challengeLayout } from '../challenges';
+import { CHALLENGE_KEYS, challengeNameKey } from '../challenge-keys';
+import { CHALLENGES, challengeById, challengeLayout } from '../challenges';
 import { houseLabel, shownHouseName } from './names';
-import { setLanguage, type Lang } from './index';
+import { ENGLISH, setLanguage, type Lang } from './index';
 import type { Commission, Resident } from '../career/types';
 
 afterEach(async () => {
@@ -106,13 +107,36 @@ describe('challenge house names (#909)', () => {
   it('shows a brief’s house under the brief’s name in the language shown, saved in English', async () => {
     const starter = challengeLayout(CHALLENGES[0]!, 0);
     expect(starter.name).toBe('Starter home');
-    expect(shownHouseName(starter.name)).toBe('Starter home');
+    expect(shownHouseName(starter.name, starter.commission, starter.challenge)).toBe('Starter home');
     await setLanguage('de');
     for (const challenge of CHALLENGES) {
-      expect(shownHouseName(challengeLayout(challenge, 0).name)).toBe(challenge.name);
+      const house = challengeLayout(challenge, 0);
+      expect(shownHouseName(house.name, house.commission, house.challenge)).toBe(challenge.name);
+      expect(shownHouseName(`${house.name} (2)`, null, house.challenge)).toBe(`${challenge.name} (2)`);
     }
-    expect(houseLabel('Full house (2)')).toBe('Volles Haus (2)');
-    // Only a brief's name: other house names stay as typed.
-    expect(houseLabel('Starter')).toBe('Starter');
+  });
+
+  it('translates the name only for a house played under that brief; a name alone stays as typed', async () => {
+    await setLanguage('de');
+    const full = challengeLayout(challengeById('full-house')!, 0);
+    // Renamed by the player: as typed.
+    expect(shownHouseName('Unser Haus', null, full.challenge)).toBe('Unser Haus');
+    // Another brief's name, or no brief at all: as typed.
+    expect(shownHouseName('Starter home', null, full.challenge)).toBe('Starter home');
+    expect(shownHouseName('Full house')).toBe('Full house');
+    // A brief this version doesn't know.
+    expect(shownHouseName('Full house', null, { id: 'from-the-future' })).toBe('Full house');
+    // Name-only contexts (a library entry, a restore point) keep the old rule.
+    expect(houseLabel('Full house')).toBe('Full house');
+  });
+
+  it('every brief has its message key, and the key names it', () => {
+    for (const challenge of CHALLENGES) {
+      const key = challengeNameKey(challenge.id);
+      expect(key, challenge.id).not.toBeNull();
+      expect(ENGLISH.game[key!]).toBe(challenge.savedName);
+    }
+    expect(Object.keys(CHALLENGE_KEYS).sort()).toEqual(CHALLENGES.map((challenge) => challenge.id).sort());
+    expect(challengeNameKey('constructor')).toBeNull();
   });
 });
