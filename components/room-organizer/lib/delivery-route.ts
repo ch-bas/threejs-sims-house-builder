@@ -23,10 +23,10 @@
  * Movable furniture is left out: it can be moved out of the way on the day.
  */
 
+import { deliveryCandidate } from './delivery-candidate';
 import { stairwellKeepOut } from './floor-keep-out';
 import { isInsideBuilding } from './footprint';
-import { isWallHung } from './mount-band';
-import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted } from './opening-snap';
+import { INTERIOR_WALL_THICKNESS, isOpening } from './opening-snap';
 import { DOOR_FRAME, doorLeafSpans, doorWalkNarrowed, doorWalkSpan } from './opening-style';
 import { floorStairHeadroom, stairSteps, stairToWorld, winderLayout } from './stairs';
 import { stairRise, storeyHeight } from './storeys';
@@ -34,8 +34,6 @@ import { ENTRANCE_DOOR_ID, entrancePlanOutline } from './street';
 import { type WalkCollider, boxCollider, buildShellColliders, buildWalkColliders } from './walk-collision';
 import type { FurnitureItem, RoomLayout } from './types';
 
-/** Items this small, every way, go through any door: no check is offered. */
-export const DELIVERY_MIN_SIZE = 0.75;
 /** Room kept clear each side when the item passes an opening (m): a hand either side. */
 const PASS_MARGIN = 0.02;
 /** Less spare than this (m) and the spot is "tight": check it with a tape. */
@@ -112,14 +110,6 @@ export type DeliveryResult =
 
 /** What the check reads of a house. */
 export type DeliveryBuilding = Pick<RoomLayout, 'width' | 'height' | 'floors' | 'terrain' | 'entrance' | 'cutout' | 'roof'>;
-
-/** Whether "Check delivery" is offered for an item: placed, indoors, large, and carried in whole. */
-export function deliveryCandidate(item: FurnitureItem): boolean {
-  if (!item.position || item.category === 'outdoor') return false;
-  if (item.type === 'stairs' || item.type === 'person' || item.type === 'pet' || item.type === 'column') return false;
-  if (isOpening(item.type) || isWallMounted(item.type) || isWallHung(item.type)) return false;
-  return Math.max(item.width, item.depth, item.height) >= DELIVERY_MIN_SIZE;
-}
 
 // ── the item's shape ─────────────────────────────────────────────────────
 

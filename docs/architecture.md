@@ -185,6 +185,7 @@ components/
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
+    │   ├── delivery-candidate.ts        Which items "Check delivery" is offered for (#1109): placed, indoors, large; apart so the route check loads on the first press
     │   ├── delivery-route.ts            "Will it fit?" (#1109): a large item's carry route from the front door on a grid inflated by its thinnest side, each door checked every way (diagonal depth, turn space), stairs (width, headroom, winder turn); first pinch point
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)

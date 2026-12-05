@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { carryOrientations, checkDelivery, cornerLength, deliveryCandidate, diagonalDepth, doorClearance } from './delivery-route';
+import { deliveryCandidate } from './delivery-candidate';
+import { carryOrientations, checkDelivery, cornerLength, diagonalDepth, doorClearance } from './delivery-route';
 import type { DeliveryResult } from './delivery-route';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout } from './types';
 

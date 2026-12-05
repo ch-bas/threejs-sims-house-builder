@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { setDeliveryCheck, getDeliveryCheck, useDeliveryCheck } from '../hooks/delivery-store';
 import { useT } from '../hooks/use-t';
-import { checkDelivery, deliveryCandidate, type DeliveryReason, type DeliveryResult } from '../lib/delivery-route';
+import { deliveryCandidate } from '../lib/delivery-candidate';
 import { formatMetres, type LengthUnit } from '../lib/format';
 import { floorLabel, itemLabel } from '../lib/i18n/names';
+import type { DeliveryReason, DeliveryResult } from '../lib/delivery-route';
 import type { MessageId } from '../lib/i18n';
 import type { FurnitureItem, RoomLayout } from '../lib/types';
 
@@ -28,7 +29,8 @@ const REASON_MESSAGES: Readonly<Record<DeliveryReason, MessageId>> = {
  * the front door (`lib/delivery-route`), shows it on the plan, and says
  * "likely fits" or names the first pinch point. Reads the house, never
  * edits it, so it works in EXPLORE too. Any edit makes the answer stale:
- * it is dropped, as it is when the card closes.
+ * it is dropped, as it is when the card closes. The check itself loads on
+ * the first press, so the card adds nothing to the first load.
  */
 export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | null {
   const { layout, activeFloorIndex } = useRoomEditor();
@@ -38,6 +40,9 @@ export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | 
   const t = useT();
   const check = useDeliveryCheck();
   const shown = check && check.itemId === item.id && check.layout === layout ? check : null;
+  // What a press reads once the check has loaded: the house and the view as they are then.
+  const latest = useRef({ layout, view2D, alive: true });
+  latest.current = { layout, view2D, alive: true };
 
   // Stale: another item, or the house changed under it.
   useEffect(() => {
@@ -46,6 +51,7 @@ export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | 
   // The card closed: the route goes with it.
   useEffect(
     () => () => {
+      latest.current.alive = false;
       if (getDeliveryCheck()?.itemId === item.id) setDeliveryCheck(null);
     },
     [item.id]
@@ -54,9 +60,13 @@ export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | 
   if (!deliveryCandidate(item)) return null;
 
   const run = (): void => {
-    setDeliveryCheck({ itemId: item.id, layout, result: checkDelivery(layout, item.id) });
-    // The route is drawn on the plan.
-    if (!view2D) toggle('view2D');
+    void import('../lib/delivery-route').then(({ checkDelivery }) => {
+      const now = latest.current;
+      if (!now.alive) return;
+      setDeliveryCheck({ itemId: item.id, layout: now.layout, result: checkDelivery(now.layout, item.id) });
+      // The route is drawn on the plan.
+      if (!now.view2D) toggle('view2D');
+    });
   };
 
   return (

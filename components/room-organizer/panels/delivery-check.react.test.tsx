@@ -31,26 +31,28 @@ afterEach(() => {
 });
 
 describe('Check delivery (#1109)', () => {
-  it('says "likely fits", opens the plan and keeps the route for it', () => {
+  it('says "likely fits", opens the plan and keeps the route for it', async () => {
     const layout = makeLayout({ floors: [makeFloor({ items: [door(0.9), wardrobe] })] });
     const { store } = renderCheck(layout, wardrobe);
     fireEvent.click(screen.getByRole('button', { name: 'Check delivery' }));
-    expect(screen.getByRole('status').textContent).toContain('Likely fits');
+    expect((await screen.findByRole('status')).textContent).toContain('Likely fits');
     expect(store.getState().view.view2D).toBe(true);
     expect(getDeliveryCheck()?.itemId).toBe('w');
   });
 
-  it('names the pinch point: a door narrower than the item every way', () => {
+  it('names the pinch point: a door narrower than the item every way', async () => {
     const layout = makeLayout({ floors: [makeFloor({ items: [door(0.6), wardrobe] })] });
     renderCheck(layout, wardrobe);
     fireEvent.click(screen.getByRole('button', { name: 'Check delivery' }));
-    expect(screen.getByRole('status').textContent).toContain('Check this door: about 0.48 m clear, and the Wardrobe needs at least 0.60 m.');
+    expect((await screen.findByRole('status')).textContent).toContain('Check this door: about 0.48 m clear, and the Wardrobe needs at least 0.60 m.');
   });
 
-  it('drops the route when the card closes, and offers nothing for a small item', () => {
+  it('drops the route when the card closes, and offers nothing for a small item', async () => {
     const layout = makeLayout({ floors: [makeFloor({ items: [door(0.9), wardrobe] })] });
     const { view } = renderCheck(layout, wardrobe);
     fireEvent.click(screen.getByRole('button', { name: 'Check delivery' }));
+    await screen.findByRole('status');
+    expect(getDeliveryCheck()).not.toBeNull();
     view.unmount();
     expect(getDeliveryCheck()).toBeNull();
     const stool = makeItem({ id: 's', type: 'bar-stool', width: 0.4, depth: 0.4, height: 0.7 });
