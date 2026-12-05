@@ -94,6 +94,7 @@ export const notices: Translation<typeof en> = {
       other: 'Garder celle-ci retire les {count} photos les plus anciennes.',
     }),
   albumFullConfirm: 'Garder et retirer',
+  albumFullKeepsFirst: 'La première photo de la maison reste toujours, pour « Avant / après ».',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Impossible d’enregistrer l’ensemble — le stockage du navigateur est plein.',

@@ -78,6 +78,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p): string =>
     p.count === 1 ? 'Menyimpan foto ini akan menghapus foto terlama.' : `Menyimpan foto ini akan menghapus ${p.count} foto terlama.`,
   albumFullConfirm: 'Simpan dan hapus',
+  albumFullKeepsFirst: 'Foto pertama rumah ini selalu disimpan, untuk “Sebelum / sesudah”.',
 
   setStorageFull: 'Set tidak dapat disimpan — penyimpanan browser penuh.',
   setSaved: '“{name}” disimpan ke Set perabot.',

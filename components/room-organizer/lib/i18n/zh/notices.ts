@@ -74,6 +74,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p: MessageParams): string =>
     Number(p.count) === 1 ? '保留这张照片会删除最早的一张。' : `保留这张照片会删除最早的 ${p.count} 张。`,
   albumFullConfirm: '保留并删除',
+  albumFullKeepsFirst: '这栋房屋的第一张照片始终保留，用于“之前 / 之后”。',
 
   setStorageFull: '无法保存套装——浏览器存储空间已满。',
   setSaved: '已将“{name}”保存到“家具套装”。',

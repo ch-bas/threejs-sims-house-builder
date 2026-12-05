@@ -2896,3 +2896,15 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
   font-size: 11px;
   color: var(--pc-paper-soft);
 }
+/* A phone: a flatter pair, so the list keeps its room. */
+@media (max-width: 768px) {
+  .pc-photo-pair-thumb {
+    aspect-ratio: 2 / 1;
+  }
+}
+/* A phone on its side: no room for the pair above the list. */
+@media (max-height: 500px) {
+  .pc-photo-pair {
+    display: none;
+  }
+}

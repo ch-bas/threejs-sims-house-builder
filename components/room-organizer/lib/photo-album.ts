@@ -38,6 +38,12 @@ export interface AlbumPhoto {
   imageType: string;
   /** A small JPEG as a data URL (the page allows `data:` images, not `blob:`), or null. */
   thumb: string | null;
+  /**
+   * `photoBytes` of this record, stored with it so the meter sums sizes
+   * from an index without reading a single image. Absent on photos kept
+   * before the meter (#912); every store fills it in on save.
+   */
+  bytes?: number;
 }
 
 /**
@@ -61,6 +67,16 @@ export interface AlbumStore {
 export interface AlbumUsage {
   photos: number;
   bytes: number;
+}
+
+/** What the meter shows: the usage, and where the album lives. */
+export interface AlbumMeasure extends AlbumUsage {
+  state: AlbumState;
+}
+
+/** `photo` with its `bytes` filled in, as every store keeps it. */
+export function withBytes<T extends Pick<AlbumPhoto, 'image' | 'thumb'> & { bytes?: number }>(photo: T): T & { bytes: number } {
+  return typeof photo.bytes === 'number' && Number.isFinite(photo.bytes) ? (photo as T & { bytes: number }) : { ...photo, bytes: photoBytes(photo) };
 }
 
 /**
@@ -109,10 +125,20 @@ export function oldestFirst(photos: readonly AlbumPhoto[]): AlbumPhoto[] {
   return [...photos].sort((a, b) => a.takenAt - b.takenAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** The photos that must go so one more fits under `cap`: the oldest. */
+/**
+ * The photos that may go to make room, oldest first: all but the house's
+ * very first photo, which is the "Before" of the album's pair. Only a cap
+ * of one leaves no room to keep it.
+ */
+export function evictable(photos: readonly AlbumPhoto[], cap: number = ALBUM_CAP): AlbumPhoto[] {
+  const sorted = oldestFirst(photos);
+  return Math.max(1, cap) >= 2 ? sorted.slice(1) : sorted;
+}
+
+/** The photos that must go so one more fits under `cap`: the oldest but the first. */
 export function evictionFor(photos: readonly AlbumPhoto[], cap: number = ALBUM_CAP): AlbumPhoto[] {
   const over = photos.length + 1 - Math.max(1, cap);
-  return over > 0 ? oldestFirst(photos).slice(0, over) : [];
+  return over > 0 ? evictable(photos, cap).slice(0, over) : [];
 }
 
 /** A size with its longest edge `maxEdge` at most, never upscaled, at least 1 px. */
@@ -190,9 +216,10 @@ export async function saveToAlbum(
   try {
     if (evict.length > 0) {
       // Re-read: another tab may have saved meanwhile. The player agreed to
-      // the oldest going, so the album comes back down to the cap.
-      const now = oldestFirst(await store.listHouse(photo.houseId)).filter((old) => old.id !== photo.id);
-      const gone = now.slice(0, Math.max(evict.length, now.length + 1 - Math.max(1, cap)));
+      // the oldest going (the first photo stays), so the album comes back
+      // down to the cap.
+      const now = (await store.listHouse(photo.houseId)).filter((old) => old.id !== photo.id);
+      const gone = evictable(now, cap).slice(0, Math.max(evict.length, now.length + 1 - Math.max(1, cap)));
       await store.remove(gone.map((old) => old.id));
       evicted = gone.length;
     }
@@ -281,7 +308,7 @@ export function createMemoryAlbumStore(state: AlbumState = 'session'): AlbumStor
   return {
     state,
     put(photo) {
-      photos.set(photo.id, photo);
+      photos.set(photo.id, withBytes(photo));
       return Promise.resolve();
     },
     remove(ids) {
@@ -298,9 +325,11 @@ export function createMemoryAlbumStore(state: AlbumState = 'session'): AlbumStor
 }
 
 export const ALBUM_DB_NAME = 'standalone-room-organizer-album';
-const ALBUM_DB_VERSION = 1;
+/** 2 (#912): the `bytes` index the meter sums, without reading images. */
+const ALBUM_DB_VERSION = 2;
 const PHOTOS = 'photos';
 const BY_HOUSE = 'houseId';
+const BY_BYTES = 'bytes';
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -326,18 +355,111 @@ export function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+/**
+ * Open the album's database. With `create: false` a database that isn't
+ * there yet is not made: its upgrade is aborted (which leaves no database
+ * behind) and the answer is null.
+ */
+export function openDatabase(factory: IDBFactory, { create = true }: { create?: boolean } = {}): Promise<IDBDatabase | null> {
   return new Promise((resolve, reject) => {
+    let missing = false;
     const request = factory.open(ALBUM_DB_NAME, ALBUM_DB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(PHOTOS)) {
-        db.createObjectStore(PHOTOS, { keyPath: 'id' }).createIndex(BY_HOUSE, BY_HOUSE, { unique: false });
+    request.onupgradeneeded = (event) => {
+      const transaction = request.transaction;
+      if (!create && event.oldVersion === 0) {
+        missing = true;
+        transaction?.abort();
+        return;
       }
+      const db = request.result;
+      const photos = db.objectStoreNames.contains(PHOTOS)
+        ? transaction?.objectStore(PHOTOS)
+        : db.createObjectStore(PHOTOS, { keyPath: 'id' });
+      if (!photos) return;
+      if (!photos.indexNames.contains(BY_HOUSE)) photos.createIndex(BY_HOUSE, BY_HOUSE, { unique: false });
+      // Records missing `bytes` (kept before v2) are left out of this index;
+      // the meter sizes those once and remembers them.
+      if (!photos.indexNames.contains(BY_BYTES)) photos.createIndex(BY_BYTES, BY_BYTES, { unique: false });
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    request.onerror = (event) => {
+      if (missing) {
+        // The abort is the answer, not a failure.
+        event.preventDefault();
+        resolve(null);
+        return;
+      }
+      reject(request.error);
+    };
     request.onblocked = () => reject(new DOMException('Blocked', 'VersionError'));
+  });
+}
+
+/**
+ * The album's usage from its object store, never reading an image of a
+ * photo saved with `bytes`: a key cursor over the `bytes` index gives each
+ * size and id. Photos saved before the index are read once and their size
+ * kept in `legacy` (by id). Every request is made inside the previous
+ * one's success, so the transaction stays open throughout.
+ */
+export function measureObjectStore(photos: IDBObjectStore, legacy: Map<string, number>): Promise<AlbumUsage> {
+  return new Promise((resolve, reject) => {
+    const usage: AlbumUsage = { photos: 0, bytes: 0 };
+    const sized = new Set<string>();
+    const fail = (request: IDBRequest) => () => reject(request.error);
+    const byBytes = photos.index(BY_BYTES).openKeyCursor();
+    byBytes.onerror = fail(byBytes);
+    byBytes.onsuccess = () => {
+      const cursor = byBytes.result;
+      if (cursor) {
+        const bytes = Number(cursor.key);
+        sized.add(String(cursor.primaryKey));
+        usage.photos += 1;
+        usage.bytes += Number.isFinite(bytes) ? bytes : 0;
+        cursor.continue();
+        return;
+      }
+      // Every key of the store, ids only: what the index left out.
+      const unsized: string[] = [];
+      const ids = photos.openKeyCursor();
+      ids.onerror = fail(ids);
+      ids.onsuccess = () => {
+        const idCursor = ids.result;
+        if (idCursor) {
+          const id = String(idCursor.primaryKey);
+          if (!sized.has(id)) unsized.push(id);
+          idCursor.continue();
+          return;
+        }
+        let waiting = 0;
+        const done = () => {
+          if (waiting === 0) resolve(usage);
+        };
+        for (const id of unsized) {
+          const known = legacy.get(id);
+          if (known !== undefined) {
+            usage.photos += 1;
+            usage.bytes += known;
+            continue;
+          }
+          waiting += 1;
+          const read = photos.get(id);
+          read.onerror = fail(read);
+          read.onsuccess = () => {
+            const value: unknown = read.result;
+            if (isAlbumPhoto(value)) {
+              const bytes = photoBytes(value);
+              legacy.set(id, bytes);
+              usage.photos += 1;
+              usage.bytes += bytes;
+            }
+            waiting -= 1;
+            done();
+          };
+        }
+        done();
+      };
+    };
   });
 }
 
@@ -346,20 +468,25 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
  * The connection closes when another tab upgrades the database (or the
  * browser closes it) and is opened again on the next use.
  */
-export async function createIndexedDbAlbumStore(factory: IDBFactory): Promise<AlbumStore> {
+export async function createIndexedDbAlbumStore(factory: IDBFactory, existing: IDBDatabase | null = null): Promise<AlbumStore> {
   let connection: Promise<IDBDatabase> | null = null;
+  const watch = (db: IDBDatabase): IDBDatabase => {
+    const forget = () => {
+      connection = null;
+    };
+    db.onversionchange = () => {
+      db.close();
+      forget();
+    };
+    db.onclose = forget;
+    return db;
+  };
+  if (existing) connection = Promise.resolve(watch(existing));
   const database = (): Promise<IDBDatabase> => {
     connection ??= openDatabase(factory).then(
       (db) => {
-        const forget = () => {
-          connection = null;
-        };
-        db.onversionchange = () => {
-          db.close();
-          forget();
-        };
-        db.onclose = forget;
-        return db;
+        if (!db) throw new DOMException('No album', 'NotFoundError');
+        return watch(db);
       },
       (error: unknown) => {
         connection = null;
@@ -380,18 +507,23 @@ export async function createIndexedDbAlbumStore(factory: IDBFactory): Promise<Al
     }
   };
   await database();
+  // Sizes of photos kept before the `bytes` index, read once (#912).
+  const legacy = new Map<string, number>();
   return {
     state: 'persistent',
     async put(photo) {
       const transaction = await begin('readwrite');
-      transaction.objectStore(PHOTOS).put(photo);
+      transaction.objectStore(PHOTOS).put(withBytes(photo));
       await transactionDone(transaction);
     },
     async remove(ids) {
       if (ids.length === 0) return;
       const transaction = await begin('readwrite');
       const photos = transaction.objectStore(PHOTOS);
-      for (const id of ids) photos.delete(id);
+      for (const id of ids) {
+        photos.delete(id);
+        legacy.delete(id);
+      }
       await transactionDone(transaction);
     },
     async listHouse(houseId) {
@@ -400,27 +532,8 @@ export async function createIndexedDbAlbumStore(factory: IDBFactory): Promise<Al
       return oldestFirst(found.filter(isAlbumPhoto));
     },
     async measure() {
-      // A cursor holds one record at a time: 30 photos of every house never
-      // sit in memory together just to be counted.
       const transaction = await begin('readonly');
-      const request = transaction.objectStore(PHOTOS).openCursor();
-      return new Promise<AlbumUsage>((resolve, reject) => {
-        const usage: AlbumUsage = { photos: 0, bytes: 0 };
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (!cursor) {
-            resolve(usage);
-            return;
-          }
-          const value: unknown = cursor.value;
-          if (isAlbumPhoto(value)) {
-            usage.photos += 1;
-            usage.bytes += photoBytes(value);
-          }
-          cursor.continue();
-        };
-        request.onerror = () => reject(request.error);
-      });
+      return measureObjectStore(transaction.objectStore(PHOTOS), legacy);
     },
   };
 }
@@ -451,22 +564,41 @@ export function openAlbum(factory: IDBFactory | null = defaultFactory()): Promis
 }
 
 /**
- * What the album holds (#912), for the Storage & backup meter. The meter
- * never creates the database: where the browser can list its databases
- * and the album's isn't there, it is empty without being opened.
+ * What the album holds (#912), for the Storage & backup meter, and where it
+ * lives. The meter never creates the database (an album never used stays
+ * unmade) and never settles the page's album: when the database won't open
+ * just now, it says so and the next save tries the database again.
  */
-export async function measureAlbum(factory: IDBFactory | null = defaultFactory()): Promise<AlbumUsage> {
-  if (!current && !opening && factory && !(await albumDatabaseMayExist(factory))) return { photos: 0, bytes: 0 };
-  return (await openAlbum(factory)).measure();
-}
-
-async function albumDatabaseMayExist(factory: IDBFactory): Promise<boolean> {
-  if (typeof factory.databases !== 'function') return true;
-  try {
-    return (await factory.databases()).some((database) => database.name === ALBUM_DB_NAME);
-  } catch {
-    return true;
+export async function measureAlbum(factory: IDBFactory | null = defaultFactory()): Promise<AlbumMeasure> {
+  if (opening) {
+    const store = await opening;
+    return { ...(await store.measure()), state: store.state };
   }
+  if (!factory) return { photos: 0, bytes: 0, state: 'session' };
+  let db: IDBDatabase | null;
+  try {
+    db = await openDatabase(factory, { create: false });
+  } catch (error) {
+    return { photos: 0, bytes: 0, state: fallbackStateFor(error) };
+  }
+  if (!db) return { photos: 0, bytes: 0, state: 'persistent' };
+  // The await above lets the page's album open meanwhile: measure that one.
+  const raced = opening as Promise<AlbumStore> | null;
+  if (raced) db.close();
+  // Otherwise the database is there, and it becomes the page's album.
+  opening = raced ?? createIndexedDbAlbumStore(factory, db).then(
+    (store) => {
+      current = store;
+      return store;
+    },
+    (error: unknown) => {
+      // Never a settled failure: the next save opens the album afresh.
+      opening = null;
+      throw error;
+    },
+  );
+  const store = await opening;
+  return { ...(await store.measure()), state: store.state };
 }
 
 /** Move the album to memory for the rest of the session, and tell its viewers. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../hooks/use-t';
 import { askConfirm } from '../lib/confirm-dialog';
 import { formatAge } from '../lib/format';
@@ -117,9 +117,10 @@ function PairSide({ photo, caption }: { photo: AlbumPhoto; caption: string }): J
  */
 function BeforeAfter({ before, after, now }: BeforeAfterProps): JSX.Element {
   const t = useT();
+  const titleId = useId();
   return (
-    <section className="pc-photo-pair" aria-label={t('panelsBView.beforeAfter')}>
-      <p className="pc-photo-pair-title">{t('panelsBView.beforeAfter')}</p>
+    <section className="pc-photo-pair" aria-labelledby={titleId}>
+      <p id={titleId} className="pc-photo-pair-title">{t('panelsBView.beforeAfter')}</p>
       <div className="pc-photo-pair-row">
         <PairSide photo={before} caption={t('panelsBView.beforeAge', { age: formatAge(Math.max(0, now - before.takenAt)) })} />
         <PairSide photo={after} caption={t('panelsBView.afterAge', { age: formatAge(Math.max(0, now - after.takenAt)) })} />

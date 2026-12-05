@@ -245,7 +245,8 @@ describe('storage card: the Album line (#912)', () => {
     expect(line.textContent).toContain('Photo album');
     expect(line.textContent).toContain('2 photos');
     expect(line.textContent).toContain('4.0 KB');
-    expect(line.textContent).toContain('Backups don’t include photos.');
+    // jsdom has no IndexedDB: the album is this tab's, and the line says so.
+    expect(line.textContent).toContain('these photos go when the tab closes');
     // The album isn't localStorage: the meter's figure leaves it out.
     expect(screen.getByRole('meter', { name: 'Browser storage used' }).getAttribute('aria-valuenow')).toBe(String(measureStorage(localStorage).total));
     await act(async () => {
@@ -256,6 +257,35 @@ describe('storage card: the Album line (#912)', () => {
       await deleteFromAlbum(['b']);
     });
     await waitFor(() => expect(screen.queryByTestId('storage-album')).toBeNull());
+  });
+
+  it('measures nothing while the card is hidden (the closed drawer), and measures once it shows', async () => {
+    const album = await openAlbum(null);
+    await album.put(photo('a', 1000));
+    type Box = { contentRect: { width: number; height: number } };
+    let report: ((entries: Box[]) => void) | null = null;
+    class HiddenUntilToldObserver {
+      constructor(callback: (entries: Box[]) => void) {
+        report = callback;
+      }
+      observe(): void {
+        // The closed drawer: display none, a 0 × 0 box.
+        report?.([{ contentRect: { width: 0, height: 0 } }]);
+      }
+      disconnect(): void {}
+    }
+    vi.stubGlobal('ResizeObserver', HiddenUntilToldObserver);
+    try {
+      setup();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(screen.queryByTestId('storage-album')).toBeNull();
+      act(() => report?.([{ contentRect: { width: 280, height: 400 } }]));
+      expect((await screen.findByTestId('storage-album')).textContent).toContain('1 photo');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('has no Album line with no photos', async () => {

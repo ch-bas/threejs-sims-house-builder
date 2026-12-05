@@ -84,13 +84,31 @@ describe('storage meter (#615)', () => {
 
 describe('storage meter: the Album line (#912)', () => {
   it('shows the album’s photos and bytes on a line of its own', () => {
-    expect(albumMeterLine({ photos: 3, bytes: 3 * 1024 * 1024 })).toEqual({ label: 'Photo album', count: '3 photos', size: '3.0 MB' });
-    expect(albumMeterLine({ photos: 1, bytes: 2048 })).toEqual({ label: 'Photo album', count: '1 photo', size: '2.0 KB' });
+    expect(albumMeterLine({ photos: 3, bytes: 3 * 1024 * 1024, state: 'persistent' })).toEqual({
+      label: 'Photo album',
+      count: '3 photos',
+      size: '3.0 MB',
+      note: 'Kept in this browser’s database, outside the space above. Backups don’t include photos.',
+    });
+    expect(albumMeterLine({ photos: 1, bytes: 2048, state: 'persistent' })).toMatchObject({ count: '1 photo', size: '2.0 KB' });
+  });
+
+  it('says a memory album goes with the tab, and a newer page’s album can’t be sized', () => {
+    expect(albumMeterLine({ photos: 2, bytes: 4096, state: 'session' })).toEqual({
+      label: 'Photo album',
+      count: '2 photos',
+      size: '4.0 KB',
+      note: 'This browser won’t store the album: these photos go when the tab closes.',
+    });
+    const blocked = albumMeterLine({ photos: 0, bytes: 0, state: 'blocked' });
+    expect(blocked).toMatchObject({ label: 'Photo album', count: null, size: null });
+    expect(blocked?.note).toMatch(/^A newer version of this page holds the album/);
   });
 
   it('has no line for an empty or unread album', () => {
     expect(albumMeterLine(null)).toBeNull();
-    expect(albumMeterLine({ photos: 0, bytes: 0 })).toBeNull();
-    expect(albumMeterLine({ photos: Number.NaN, bytes: 10 })).toBeNull();
+    expect(albumMeterLine({ photos: 0, bytes: 0, state: 'persistent' })).toBeNull();
+    expect(albumMeterLine({ photos: 0, bytes: 0, state: 'session' })).toBeNull();
+    expect(albumMeterLine({ photos: Number.NaN, bytes: 10, state: 'persistent' })).toBeNull();
   });
 });

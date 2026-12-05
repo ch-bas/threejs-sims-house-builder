@@ -84,6 +84,7 @@ export const notices: Translation<typeof en> = {
   albumFullBody: (p: MessageParams): string =>
     p.count === 1 ? 'Bunu tutarsanız en eski fotoğraf silinir.' : `Bunu tutarsanız en eski ${p.count} fotoğraf silinir.`,
   albumFullConfirm: 'Tut ve sil',
+  albumFullKeepsFirst: 'Evin ilk fotoğrafı “Önce / sonra” için her zaman kalır.',
 
   // hooks/use-selection-actions.ts
   setStorageFull: 'Set kaydedilemedi — tarayıcı depolaması dolu.',
