@@ -22,7 +22,7 @@ import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
 import { getGroundDrawKind } from './ground-draw';
-import { addCalibrationPoint, getPlanCalibration } from './plan-calibration';
+import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
@@ -316,8 +316,12 @@ export function useCanvas2DInteraction(
 
   /** The fit the plan is painted with now, from committed state (use-scene-effects). */
   const measureFit = useCallback((canvas: HTMLCanvasElement): PlanFit => {
-    const { bounds, offPlan } = planViewFit(paramsRef.current.layout, paramsRef.current.activeFloor);
-    return { bounds, offPlan, ...planFit(canvas, boundsSize(bounds)) };
+    const { layout, activeFloor } = paramsRef.current;
+    const viewFit = planViewFit(layout, activeFloor);
+    // Marking the house's corners (#726), the whole calibrated image fits, as painted.
+    const index = planFloorIndex(layout.floors, activeFloor);
+    const bounds = calibrationFitBounds(viewFit.bounds, cornersFitOf(getPlanCalibration()), index, storeyPlan(layout, index).floorPlanTransform);
+    return { bounds, offPlan: viewFit.offPlan, ...planFit(canvas, boundsSize(bounds)) };
   }, []);
 
   const clientToWorld2D = useCallback(
@@ -559,6 +563,7 @@ export function useCanvas2DInteraction(
         selectedWallId,
         selectedWallRefused: (wallMove?.refusal ?? null) !== null,
         calibrationPoints: getPlanCalibration()?.points,
+        calibrationRect: marksCorners(getPlanCalibration()?.phase),
         floorPlanUnclipped: getPlanCalibration() !== null,
         fitBounds: fit.bounds,
         offPlan: fit.offPlan,

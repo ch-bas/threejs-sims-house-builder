@@ -78,6 +78,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Arraste a planta para o lugar na planta 2D',
   move: 'Mover',
   fitToHouse: 'Ajustar à casa',
+  houseFromPlan: 'Tamanho da casa pela planta',
+  houseFromPlanTitle: 'Clique em dois cantos externos opostos da planta para definir a largura e a profundidade da casa',
   roomSettings: 'Configurações do cômodo',
   layoutName: 'Nome do layout',
   namePlaceholder: 'Meu cômodo',

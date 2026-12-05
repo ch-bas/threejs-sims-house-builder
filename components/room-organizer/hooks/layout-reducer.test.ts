@@ -1395,4 +1395,55 @@ describe('layoutReducer — traced plan calibration (#726)', () => {
     // The same image again keeps it.
     expect(layoutReducer(calibrated, { type: 'setFloorPlan', image: 'data:image/png;base64,AAAA' })).toBe(calibrated);
   });
+
+  it('fits the house to the plan in one step: resized as Room settings would, the image moved', () => {
+    const calibrated = layoutReducer(traced(), { type: 'setFloorPlanTransform', transform });
+    const shift = { x: -0.75, z: 0 };
+    const fitted = layoutReducer(calibrated, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, shift });
+    expect(fitted.layout).toMatchObject({ width: 9.5, height: 7.25, floorPlanTransform: { ...transform, offsetX: -0.25 } });
+    const bySides = layoutReducer(layoutReducer(calibrated, { type: 'setWidth', width: 9.5 }), { type: 'setHeight', height: 7.25 });
+    expect(fitted.layout.floors).toEqual(bySides.layout.floors);
+    // Already that size, no shift: no step.
+    expect(layoutReducer(fitted, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, shift: { x: 0, z: 0 } })).toBe(fitted);
+    // The same size, a shift: only the image moves.
+    const shifted = layoutReducer(fitted, { type: 'fitHouseToPlan', width: 9.5, depth: 7.25, shift: { x: 0.75, z: 0 } });
+    expect(shifted.layout.floorPlanTransform).toEqual(transform);
+    expect(shifted.layout.floors).toBe(fitted.layout.floors);
+  });
+
+  it('moves every storey\'s calibrated image by the same shift, and leaves what is drawn over them alone', () => {
+    const upperTransform = { scale: 0.02, offsetX: -1, offsetZ: 2 };
+    const wall = { id: 'w1', x1: -1, z1: 0, x2: 1, z2: 0, thickness: 0.1 };
+    const house = makeLayout({
+      floorPlanImage: 'data:image/png;base64,AAAA',
+      floorPlanTransform: transform,
+      floors: [
+        makeFloor({ id: 'ground', interiorWalls: [wall as never], items: [makeItem({ id: 'sofa', position: { x: 1, z: 1 } })] }),
+        makeFloor({ id: 'first', floorPlanImage: 'data:image/png;base64,BBBB', floorPlanTransform: upperTransform }),
+        makeFloor({ id: 'second', floorPlanImage: 'data:image/png;base64,CCCC' }),
+      ],
+    });
+    const state: LayoutState = { layout: house, activeFloorIndex: 1 };
+    const fitted = layoutReducer(state, { type: 'fitHouseToPlan', width: 10, depth: 8, shift: { x: -0.5, z: 0.25 } }).layout;
+    expect(fitted.floorPlanTransform).toEqual({ scale: 0.01, offsetX: 0, offsetZ: -0.75 });
+    expect(fitted.floors[1]?.floorPlanTransform).toEqual({ scale: 0.02, offsetX: -1.5, offsetZ: 2.25 });
+    // An image with no scale gains none.
+    expect(fitted.floors[2]?.floorPlanTransform).toBeUndefined();
+    // The wall and the sofa keep their place (the sofa only clamps to the new walls, if at all).
+    expect(fitted.floors[0]?.interiorWalls).toEqual([wall]);
+    expect(fitted.floors[0]?.items.find((item) => item.id === 'sofa')).toMatchObject({ position: { x: 1, z: 1 } });
+  });
+
+  it('refuses a fit with no calibrated image, or a size the corner cut cannot take, whole', () => {
+    const shift = { x: 1, z: 0 };
+    const bare = stateWith([]);
+    expect(layoutReducer(bare, { type: 'fitHouseToPlan', width: 9, depth: 7, shift })).toBe(bare);
+    const uncalibrated = traced();
+    expect(layoutReducer(uncalibrated, { type: 'fitHouseToPlan', width: 9, depth: 7, shift })).toBe(uncalibrated);
+    const calibrated = layoutReducer(traced(), { type: 'setFloorPlanTransform', transform });
+    const cut = layoutReducer(calibrated, { type: 'setCutout', cutout: { corner: 'ne', width: 4, depth: 3 } });
+    expect(cut.layout.cutout).toBeDefined();
+    // A 5 m wide house leaves no 2 m wing beside a 4 m cut.
+    expect(layoutReducer(cut, { type: 'fitHouseToPlan', width: 5, depth: 7, shift })).toBe(cut);
+  });
 });

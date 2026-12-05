@@ -69,7 +69,7 @@ import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
-import { usePlanCalibration } from './plan-calibration';
+import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
 import { useLanguage } from './use-t';
@@ -1582,9 +1582,15 @@ export function useSceneEffects({
   const calibration = usePlanCalibration();
   const calibrationPoints = calibration?.points;
   const calibrating = calibration !== null;
+  const calibrationRect = marksCorners(calibration?.phase);
+  // The plan fit's key while corners are marked (#726): the storey and the image size, never the points.
+  const cornersFit = cornersFitOf(calibration);
+  const cornersFloor = cornersFit?.floorIndex;
+  const cornersImageWidth = cornersFit?.imageWidth;
+  const cornersImageHeight = cornersFit?.imageHeight;
   // The plan's lengths and areas follow the unit picked in View options (#725).
   const lengthUnit = useLengthUnit();
-  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
+  const planEditRef = useRef<Pick<Render2DOptions, 'selectedWallId' | 'selectedWallSide' | 'selectedZoneId' | 'roomsToName' | 'wallPreview' | 'stampGhost' | 'calibrationPoints' | 'calibrationRect' | 'floorPlanUnclipped' | 'measurePreview' | 'selectedDimensionId'>>({});
   planEditRef.current = {
     // The measure tool's points and the pointer's snapped tip (#921).
     measurePreview: view.measurementMode
@@ -1592,6 +1598,7 @@ export function useSceneEffects({
       : null,
     selectedDimensionId,
     calibrationPoints,
+    calibrationRect,
     floorPlanUnclipped: calibrating,
     selectedWallId,
     selectedWallSide,
@@ -1606,7 +1613,7 @@ export function useSceneEffects({
     // Once a frame, however many moves arrive in it.
     const frame = requestAnimationFrame(() => paint2DRef.current?.());
     return () => cancelAnimationFrame(frame);
-  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
+  }, [view.drawWallMode, wallAnchor, wallTip, selectedWallId, selectedWallSide, selectedZoneId, roomsToName, stampGhost, stampArmed, calibrationPoints, calibrationRect, calibrating, view.measurementMode, measurementPoints, measureTip, selectedDimensionId]);
   useEffect(() => {
     invalidate();
     if (!view.view2D) return undefined;
@@ -1614,7 +1621,13 @@ export function useSceneEffects({
     if (!canvas) return undefined;
 
     const keepOut = floorKeepOut(entranceBuilding, activeFloorIndex);
-    const { bounds: fitBounds, offPlan } = planViewFit(layout, activeFloor);
+    const viewFit = planViewFit(layout, activeFloor);
+    const { offPlan } = viewFit;
+    // Marking the house's corners (#726), the whole calibrated image fits.
+    const corners = cornersFloor !== undefined && cornersImageWidth !== undefined && cornersImageHeight !== undefined
+      ? { floorIndex: cornersFloor, imageWidth: cornersImageWidth, imageHeight: cornersImageHeight }
+      : null;
+    const fitBounds = calibrationFitBounds(viewFit.bounds, corners, activeFloorIndex, storeyPlan(layout, activeFloorIndex).floorPlanTransform);
     const paint = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
@@ -1696,7 +1709,7 @@ export function useSceneEffects({
       removeRepaintHandler();
       if (paint2DRef.current === paint) paint2DRef.current = null;
     };
-  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores]);
+  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
 
   // The dock folding, the tray opening or a panel mounting moves the plan's
   // free area: repaint. Keyed on the view alone, so a layout edit doesn't

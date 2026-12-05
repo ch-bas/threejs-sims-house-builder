@@ -81,6 +81,8 @@ export const panelsBBuild = {
   moveTitle: 'Drag the plan into place in the 2D view',
   move: 'Move',
   fitToHouse: 'Fit to the house instead',
+  houseFromPlan: 'House size from the plan',
+  houseFromPlanTitle: 'Click two opposite outside corners on the plan to set the house\'s width and depth',
   roomSettings: 'Room Settings',
   layoutName: 'Layout Name',
   namePlaceholder: 'My Room',

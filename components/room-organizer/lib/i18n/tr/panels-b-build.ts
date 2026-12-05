@@ -72,6 +72,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: 'Planı 2D görünümde yerine sürükleyin',
   move: 'Taşı',
   fitToHouse: 'Bunun yerine eve sığdır',
+  houseFromPlan: 'Ev boyutunu plandan al',
+  houseFromPlanTitle: 'Evin genişliğini ve derinliğini ayarlamak için planda karşılıklı iki dış köşeye tıklayın',
   roomSettings: 'Oda Ayarları',
   layoutName: 'Düzen Adı',
   namePlaceholder: 'Odam',

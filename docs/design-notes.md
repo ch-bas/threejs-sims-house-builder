@@ -734,6 +734,22 @@ to respect.
   whole-house load without the image (restore points keep it for the
   re-attach), but stays when the image is replaced. An unknown value is
   dropped on load (#920).
+- **A calibrated plan can size the house.** Once a storey's image has a
+  scale, the calibration chip offers "House size": two opposite outside
+  corners marked on the plan give a width and depth (to the centimetre,
+  within Room settings' 2–20 m) via `houseFromPlanCorners`. One reducer
+  action, `fitHouseToPlan`, resizes the footprint exactly as Width and
+  Depth would (`refitFootprint`, pins follow, entrance re-fit) and moves
+  every storey's calibrated image by the rectangle's centre, since a
+  resize keeps the house's centre, so stacked scans stay lined up; a size
+  the corner cut can't take (`resizeRefusal`) refuses the whole step.
+  What is drawn over the plans (walls, rooms, pins, items) does not move:
+  when the shift is over a centimetre and anything is drawn
+  (`hasTracedContent`), the chip asks first. A second corner that gives a
+  side outside 2–20 m is refused as it lands and taken back. While the
+  corners are marked the plan fits the whole image (grown by at most
+  `MAX_ROOM_DIMENSION` a side); a calibration changed under the marks
+  (undo, redo, a load) clears them (#726).
 - **The hard budget derives "spent".** With `layout.budget` absent the
   budget only advises, as before. Switched on, it holds one number,
   `writeOff`: what selling back at 80 % has lost. Spent is the price of

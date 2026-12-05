@@ -72,6 +72,8 @@ export const panelsBBuild: Translation<typeof en> = {
   moveTitle: '2D 表示で間取り図をドラッグして位置を合わせます',
   move: '移動',
   fitToHouse: '代わりに家に合わせる',
+  houseFromPlan: '間取り図から家のサイズを設定',
+  houseFromPlanTitle: '間取り図の向かい合う 2 つの外角をクリックして、家の幅と奥行きを設定します',
   roomSettings: '部屋の設定',
   layoutName: 'レイアウト名',
   namePlaceholder: 'マイルーム',

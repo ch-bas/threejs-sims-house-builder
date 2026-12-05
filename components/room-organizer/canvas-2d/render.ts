@@ -74,6 +74,8 @@ export interface Render2DOptions {
   selectedDimensionId?: string | null | undefined;
   /** The points picked to calibrate the traced plan (#726), world metres. */
   calibrationPoints?: readonly Vec2[] | undefined;
+  /** The two points are opposite corners of the house (#726): drawn as the rectangle they span. */
+  calibrationRect?: boolean | undefined;
   /**
    * Calibrating (#726): the traced image shows past the walls too, dimmed, so
    * its margins (dimension lines, walls outside the room) can be measured and lined up.
@@ -387,14 +389,15 @@ export function render2DTopDown(options: Render2DOptions): void {
   if (selectedZone) drawZoneHandles(ctx, layout, selectedZone, offsetX, offsetY, scale);
   if (options.wallPreview) drawWallPreview(ctx, layout, options.wallPreview, offsetX, offsetY, scale, unit);
   if (options.stampGhost) drawStampGhost(ctx, layout, options.stampGhost, offsetX, offsetY, scale, unit);
-  if (options.calibrationPoints?.length) drawCalibrationPoints(ctx, layout, options.calibrationPoints, offsetX, offsetY, scale);
+  if (options.calibrationPoints?.length) drawCalibrationPoints(ctx, layout, options.calibrationPoints, offsetX, offsetY, scale, options.calibrationRect === true);
   // The measure tool (#921).
   if (options.measurePreview) drawMeasurePreview(ctx, layout, options.measurePreview, offsetX, offsetY, scale, unit);
 }
 
 /**
  * The calibration's two points (#726): a ringed cross on each, joined by a
- * dashed line. Cyan on a dark halo, so they read over any scan.
+ * dashed line, or by the dashed rectangle they span when they mark the
+ * house's corners. Cyan on a dark halo, so they read over any scan.
  */
 function drawCalibrationPoints(
   ctx: CanvasRenderingContext2D,
@@ -402,7 +405,8 @@ function drawCalibrationPoints(
   points: readonly Vec2[],
   offsetX: number,
   offsetY: number,
-  scale: number
+  scale: number,
+  rect: boolean
 ): void {
   const at = (point: Vec2) => ({ x: offsetX + (point.x + layout.width / 2) * scale, y: offsetY + (point.z + layout.height / 2) * scale });
   const canvasPoints = points.map(at);
@@ -421,6 +425,10 @@ function drawCalibrationPoints(
   if (first && second) {
     ctx.setLineDash([6, 4]);
     stroke(() => {
+      if (rect) {
+        ctx.rect(Math.min(first.x, second.x), Math.min(first.y, second.y), Math.abs(second.x - first.x), Math.abs(second.y - first.y));
+        return;
+      }
       ctx.moveTo(first.x, first.y);
       ctx.lineTo(second.x, second.y);
     });
