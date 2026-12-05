@@ -157,7 +157,19 @@ export type PlotcraftIconName =
   | 'cloud-sun'
   | 'rain'
   | 'snow'
-  | 'palette';
+  | 'palette'
+  // Align (#438)
+  | 'align-left'
+  | 'align-centre-x'
+  | 'align-right'
+  | 'align-top'
+  | 'align-centre-z'
+  | 'align-bottom'
+  // Shared glyphs given their own (#438)
+  | 'dishwasher'
+  | 'bbq'
+  | 'mailbox'
+  | 'kitchen-island';
 
 const PATHS: Record<PlotcraftIconName, ReactNode> = {
   wall: (
@@ -1056,6 +1068,79 @@ const PATHS: Record<PlotcraftIconName, ReactNode> = {
       <circle cx="14.5" cy="7" r="1" />
     </>
   ),
+  'align-left': (
+    <>
+      <path d="M4 4v16" />
+      <rect x="7" y="6" width="12" height="4" rx="1" />
+      <rect x="7" y="14" width="8" height="4" rx="1" />
+    </>
+  ),
+  'align-centre-x': (
+    <>
+      <path d="M12 3v18" />
+      <rect x="5" y="6" width="14" height="4" rx="1" />
+      <rect x="7" y="14" width="10" height="4" rx="1" />
+    </>
+  ),
+  'align-right': (
+    <>
+      <path d="M20 4v16" />
+      <rect x="5" y="6" width="12" height="4" rx="1" />
+      <rect x="9" y="14" width="8" height="4" rx="1" />
+    </>
+  ),
+  'align-top': (
+    <>
+      <path d="M4 4h16" />
+      <rect x="6" y="7" width="4" height="12" rx="1" />
+      <rect x="14" y="7" width="4" height="8" rx="1" />
+    </>
+  ),
+  'align-centre-z': (
+    <>
+      <path d="M3 12h18" />
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="7" width="4" height="10" rx="1" />
+    </>
+  ),
+  'align-bottom': (
+    <>
+      <path d="M4 20h16" />
+      <rect x="6" y="5" width="4" height="12" rx="1" />
+      <rect x="14" y="9" width="4" height="8" rx="1" />
+    </>
+  ),
+  dishwasher: (
+    <>
+      <rect x="4" y="3" width="16" height="18" rx="1.5" />
+      <path d="M4 7h16M7 5h2" />
+      <path d="M7 11h10" />
+      <path d="M8.5 13.5v4.5M12 13.5v4.5M15.5 13.5v4.5" />
+    </>
+  ),
+  bbq: (
+    <>
+      <path d="M4 10h16a8 6 0 0 1 -16 0z" />
+      <path d="M9 15.5l-2 5.5M15 15.5l2 5.5M12 16v5" />
+      <path d="M9 3c-.8 1 .8 2 0 3.5M13 3c-.8 1 .8 2 0 3.5" />
+    </>
+  ),
+  mailbox: (
+    <>
+      <path d="M7 6h10a4 4 0 0 1 4 4v5H3v-5a4 4 0 0 1 4 -4z" />
+      <path d="M7 6a4 4 0 0 1 4 4v5" />
+      <path d="M15 11V3h3v2h-3" />
+      <path d="M8 15v6" />
+    </>
+  ),
+  'kitchen-island': (
+    <>
+      <path d="M3 8h18" />
+      <path d="M4 8v7h16V8" />
+      <path d="M4 11.5h16" />
+      <path d="M8 18v3M16 18v3M6.5 18h3M14.5 18h3" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
@@ -1085,7 +1170,7 @@ export function Icon({ name, size = 24, ...props }: IconProps): JSX.Element {
 
 /**
  * An icon set in a line of text, where the drawer panels had an emoji (#438):
- * one em tall, on the text's baseline, in the text's colour (so it keeps the
+ * one em tall (never under 14px, so small text can't thin it out), on the text's baseline, in the text's colour (so it keeps the
  * text's contrast in every state), with a gap before the label. Decorative:
  * the label next to it carries the name.
  */
@@ -1098,8 +1183,8 @@ export function InlineIcon({ name, size, style, gap = true, ...props }: Omit<Ico
         display: 'inline-block',
         flexShrink: 0,
         verticalAlign: '-0.2em',
-        width: size === undefined ? '1.15em' : size,
-        height: size === undefined ? '1.15em' : size,
+        width: size === undefined ? 'max(14px, 1.15em)' : size,
+        height: size === undefined ? 'max(14px, 1.15em)' : size,
         ...(gap ? { marginInlineEnd: '0.35em' } : {}),
         ...style,
       }}
@@ -1133,7 +1218,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   // storage
   bookshelf: 'bookshelf', cabinet: 'cabinet',
   // kitchen
-  stove: 'stove', fridge: 'fridge', dishwasher: 'cabinet',
+  stove: 'stove', fridge: 'fridge', dishwasher: 'dishwasher',
   'kitchen-sink': 'sink', counter: 'table', microwave: 'microwave',
   // bathroom
   toilet: 'toilet', bathtub: 'bath', shower: 'shower', 'bathroom-sink': 'sink', washer: 'washer',
@@ -1149,7 +1234,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   tree: 'tree', 'pine-tree': 'tree', bush: 'plant', hedge: 'fence',
   flowerbed: 'plant', tulips: 'plant', sunflower: 'sparkle', 'rose-bush': 'plant',
   fence: 'fence', pool: 'pool', pond: 'pool',
-  bbq: 'fireplace', mailbox: 'box', birdbath: 'bath',
+  bbq: 'bbq', mailbox: 'mailbox', birdbath: 'bath',
   lamppost: 'light', 'stepping-stone': 'floor',
   'garden-bench': 'bench', 'picnic-table': 'table',
   // people
@@ -1169,7 +1254,7 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'display-cabinet': 'cabinet', 'filing-cabinet': 'nightstand', 'cube-shelving': 'grid',
   'ladder-shelf': 'bookshelf', 'wine-rack': 'grid', 'toy-box': 'box',
   // Catalogue II (#1033): kitchen, bathroom and utility
-  'kitchen-island': 'table', 'cooker-hood': 'fan', 'wall-cupboard': 'cabinet', 'oven-tower': 'microwave',
+  'kitchen-island': 'kitchen-island', 'cooker-hood': 'fan', 'wall-cupboard': 'cabinet', 'oven-tower': 'microwave',
   'american-fridge': 'fridge', 'corner-counter': 'table', 'double-vanity': 'sink', 'freestanding-bath': 'bath',
   'corner-shower': 'shower', 'towel-rail': 'panels', 'mirror-cabinet': 'mirror', 'tumble-dryer': 'washer',
   'laundry-basket': 'box', radiator: 'panels', boiler: 'fireplace', 'ironing-board': 'table',
@@ -1183,21 +1268,19 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
 };
 
+/**
+ * One glyph per catalogue category (#438), the only table: the drawer's
+ * category rail, Statistics, the HUD build tools and the fallback for an
+ * item type without a glyph of its own all read it.
+ */
 const CATEGORY_TO_ICON: Record<string, PlotcraftIconName> = {
-  seating: 'chair', tables: 'table', bedroom: 'bed', storage: 'box',
-  kitchen: 'fireplace', bathroom: 'bath', electronics: 'light',
-  security: 'vision', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'window',
-};
-
-/** The drawer's category rail (#438): what each category's emoji showed. */
-const CATEGORY_RAIL_ICON: Record<string, PlotcraftIconName> = {
   seating: 'chair', tables: 'table', bedroom: 'bed', storage: 'bookshelf', kitchen: 'stove', bathroom: 'bath',
   electronics: 'tv', security: 'cctv', decor: 'plant', outdoor: 'tree', people: 'person', structure: 'stairs',
 };
 
-/** A catalogue category's glyph in the drawer's category rail. */
+/** A catalogue category's glyph; an unknown (or inherited) key gets the box. */
 export function iconForCategory(category: string): PlotcraftIconName {
-  return (Object.hasOwn(CATEGORY_RAIL_ICON, category) ? CATEGORY_RAIL_ICON[category] : undefined) ?? 'box';
+  return (Object.hasOwn(CATEGORY_TO_ICON, category) ? CATEGORY_TO_ICON[category] : undefined) ?? 'box';
 }
 
 export function iconForItem(type: string, category?: string, openingStyle?: string): PlotcraftIconName {
@@ -1211,9 +1294,6 @@ export function iconForItem(type: string, category?: string, openingStyle?: stri
   // Object.prototype member and render a blank glyph instead of the fallback (#122).
   return (
     (Object.hasOwn(TYPE_TO_ICON, type) ? TYPE_TO_ICON[type] : undefined) ??
-    (category !== undefined && Object.hasOwn(CATEGORY_TO_ICON, category)
-      ? CATEGORY_TO_ICON[category]
-      : undefined) ??
-    'box'
+    (category !== undefined ? iconForCategory(category) : 'box')
   );
 }

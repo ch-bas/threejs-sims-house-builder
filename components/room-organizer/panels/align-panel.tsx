@@ -3,17 +3,17 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useT } from '../hooks/use-t';
-import { InlineIcon } from '../plotcraft/icon';
+import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import type { AlignEdge, DistributeAxis } from '../lib/alignment';
 import type { MessageId } from '../lib/i18n';
 
-const ALIGN_BUTTONS: ReadonlyArray<{ edge: AlignEdge; label: MessageId }> = [
-  { edge: 'min-x', label: 'aTools.alignLeft' },
-  { edge: 'center-x', label: 'aTools.alignCentreX' },
-  { edge: 'max-x', label: 'aTools.alignRight' },
-  { edge: 'min-z', label: 'aTools.alignTop' },
-  { edge: 'center-z', label: 'aTools.alignCentreZ' },
-  { edge: 'max-z', label: 'aTools.alignBottom' },
+const ALIGN_BUTTONS: ReadonlyArray<{ edge: AlignEdge; label: MessageId; icon: PlotcraftIconName }> = [
+  { edge: 'min-x', label: 'aTools.alignLeft', icon: 'align-left' },
+  { edge: 'center-x', label: 'aTools.alignCentreX', icon: 'align-centre-x' },
+  { edge: 'max-x', label: 'aTools.alignRight', icon: 'align-right' },
+  { edge: 'min-z', label: 'aTools.alignTop', icon: 'align-top' },
+  { edge: 'center-z', label: 'aTools.alignCentreZ', icon: 'align-centre-z' },
+  { edge: 'max-z', label: 'aTools.alignBottom', icon: 'align-bottom' },
 ];
 
 export interface AlignPanelProps {
@@ -40,7 +40,7 @@ export function AlignPanel({ selectionCount, onAlign, onDistribute }: AlignPanel
               className="text-[10px] h-8"
               onClick={() => onAlign(button.edge)}
             >
-              {t(button.label)}
+              <InlineIcon name={button.icon} />{t(button.label)}
             </Button>
           ))}
         </div>

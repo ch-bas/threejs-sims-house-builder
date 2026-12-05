@@ -369,7 +369,7 @@ export function RoomSettingsPanel({ onFloorPlanUpload, onCalibrateStart }: RoomS
           <div className="mt-2 space-y-2">
             {plan.floorPlanImage ? (
               <>
-                <div className="text-xs text-muted-foreground bg-green-50 p-2 rounded"><InlineIcon name="check" />{t('panelsBBuild.planUploaded')}</div>
+                <div className="text-xs text-emerald-200 bg-emerald-500/15 p-2 rounded"><InlineIcon name="check" />{t('panelsBBuild.planUploaded')}</div>
                 <div>
                   <Label htmlFor={opacityId} className="text-xs">
                     {t('panelsBBuild.opacity', { percent: ((plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) * 100).toFixed(0) })}
