@@ -17,6 +17,7 @@ import { useCameraPad, useCameraTargetOnStorey } from './hooks/use-camera-preset
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useEdgeVar } from './hooks/use-edge-var';
 import { useEditorCamera } from './hooks/use-editor-camera';
+import { useEditorGhost } from './hooks/use-editor-ghost';
 import { useEvent } from './hooks/use-event';
 import { notWhileExploring } from './hooks/use-exploring';
 import { useFileDrop, useLaunchedFiles } from './hooks/use-file-drop';
@@ -33,7 +34,6 @@ import { useLayoutState } from './hooks/use-layout-state';
 import { useMeasureTool } from './hooks/use-measure-tool';
 import { usePhotoMode, usePhotoModeActive } from './hooks/use-photo-mode';
 import { usePlacementFlow } from './hooks/use-placement-flow';
-import { usePlacementGhost } from './hooks/use-placement-ghost';
 import { QuickJobStarter } from './hooks/use-quick-job';
 import { useRecentColors } from './hooks/use-recent-colors';
 import { useSceneEffects, measurementDistance, type UseSceneEffectsParams } from './hooks/use-scene-effects';
@@ -57,20 +57,17 @@ import { collisionMessage } from './lib/collision-reason';
 import { FURNITURE_CATALOG } from './lib/constants';
 import { swingClearanceNote } from './lib/door-clearance';
 import { notifyRefused } from './lib/editor-notices';
-import { storeyIsTraced } from './lib/floor-plan-fit';
 import { hasCollisions } from './lib/geometry';
 import { cueHaptic, loadHapticsChoice } from './lib/haptics';
 import { describeLayoutChange } from './lib/history-label';
 import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { t } from './lib/i18n';
-import { itemLabel } from './lib/i18n/names';
-import { fitRun, frontPathGate, runLot, runsRoundLot } from './lib/item-run';
-import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from './lib/opening-walls';
+import { runsRoundLot } from './lib/item-run';
 import { dimensionLength } from './lib/plan-dimensions';
 import { formatDimension } from './lib/plan-export/plan-geometry';
 import { loadQualityChoice } from './lib/render-quality';
 import { activeStoreyRoomScores } from './lib/room-score';
-import { gardenGroundY, groundHeightAt } from './lib/site';
+import { groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
 import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
 import { entrancePlanOutline } from './lib/street';
@@ -106,11 +103,9 @@ import { WelcomeBanner, isReturningVisit } from './panels/welcome-banner';
 import { WhatsNewCard } from './panels/whats-new-card';
 import { ZoneNameChip } from './panels/zone-name-chip';
 import { clearWallGhosts, renderWallGhosts } from './three/interior-walls';
-import { revealSetbacks } from './three/reveals';
-import { classifyOpeningOwners } from './three/wall-openings';
 import type { HoverInfo } from './hooks/use-three-scene';
 import type { DetectedRoom } from './lib/room-detect';
-import type { FurnitureItem, RoomLayout, ViewSettings } from './lib/types';
+import type { RoomLayout, ViewSettings } from './lib/types';
 
 // G4 album (#912): the shutter and its album load as photo mode opens.
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
@@ -637,7 +632,9 @@ export function RoomOrganizer(): JSX.Element {
   // until a click or tap places it.
   // Another tool (walls, distance, zones, the walkthrough) owns the clicks:
   // the ghost is put down rather than taking them.
-  const placementGhost = usePlacementGhost({
+  // A mode switch (Design, Furnish, Explore) puts the ghost down too.
+  const gameMode = useStore(viewStore, (state) => state.gameMode);
+  const placementGhost = useEditorGhost({
     ghost,
     endGhost,
     enabled: !walkthroughActive && !groundDrawing && !view.drawWallMode && !view.measurementMode && !view.drawZoneMode,
@@ -648,71 +645,22 @@ export function RoomOrganizer(): JSX.Element {
     worldPositionFromClient,
     clientToWorld2D,
     snapCatalogPlacement,
-    floorItems: activeFloor.items,
-    collides: (item: FurnitureItem) =>
-      hasCollisions(item, activeFloor.items, layout.width, layout.height, {
-        keepOut,
-        interiorWalls: activeFloor.interiorWalls,
-        storeyHeight: activeStoreyHeight,
-      }) ||
-      // Red where a barn or pocket door would have no room for its track (#1034).
-      doorTrackRefusalIn(item, layout, activeFloor) !== null,
-    // Where it will stand: a door or window back in its reveal, curtains out in front of one (#758).
-    revealSetback: (item: FurnitureItem) => {
-      const items = [...activeFloor.items, item];
-      const owners = classifyOpeningOwners(items, layout.width, layout.height, activeFloor.interiorWalls ?? [], layout.cutout);
-      const context = {
-        width: layout.width,
-        depth: layout.height,
-        cutout: layout.cutout,
-        hiddenWalls: activeFloor.hiddenWalls,
-        noWalls: storeyIsTraced(layout, activeFloorIndex),
-      };
-      return revealSetbacks(items, owners, context, activeStoreyHeight).get(item.id) ?? 0;
-    },
-    // A barn door's leaf and a window's shutters by the wall they will be in (#1034).
-    outsideSide: (item: FurnitureItem) => (hangsOnWallFace(item) ? openingOutsideSide(item, layout) : undefined),
-    shutters: (item: FurnitureItem) => droppedShutters(item, openingWallContext(layout, activeFloorIndex)),
-    // placeDiscrete plays the place cue, or `refused` (hard budget, full floor).
-    place: (catalogItem, position, rotation, keep) => {
-      const id = placeDiscrete(catalogItem, position, rotation);
-      // '' = refused, or declined at the soft budget's confirm.
-      if (!id) return false;
-      selectOnly(keep ? null : id);
-      return true;
-    },
-    run: {
-      lot: runLot(layout),
-      gate: frontPathGate(layout),
-      fit: (sections) =>
-        fitRun(sections, { items: activeFloor.items, roomWidth: layout.width, roomDepth: layout.height, keepOut }),
-      place: (_catalogItem, items, keep) => {
-        const id = placeRunDiscrete(items);
-        if (!id) return false;
-        if (keep) selectOnly(null);
-        else selectRun(items.map((item) => item.id));
-        return true;
-      },
-      refuse: (blocker, roundLot) =>
-        notifyRefused(
-          roundLot && blocker.type === ghost?.type
-            ? t('panelsB.runRoundLotTaken', { item: itemLabel(blocker) })
-            : roundLot
-            ? t('panelsB.runRoundLotBlocked', { item: itemLabel(blocker) })
-            : t('panelsB.runBlocked', { item: itemLabel(blocker) }),
-          playCue
-        ),
-    },
     threeModuleRef,
     sceneRef,
     invalidate,
-    floorY: activeFloorY,
-    groundY: (item) => (item.position ? gardenGroundY(item, activeFloorIndex, item.position, layout) : null),
-    storeyHeight: activeStoreyHeight,
+    layout,
+    activeFloor,
+    activeFloorIndex,
+    activeFloorY,
+    activeStoreyHeight,
+    keepOut,
+    placeDiscrete,
+    placeRunDiscrete,
+    selectOnly,
+    selectRun,
+    playCue,
+    gameMode,
   });
-  // A mode switch (Design, Furnish, Explore) puts the ghost down too.
-  const gameMode = useStore(viewStore, (state) => state.gameMode);
-  useEffect(() => endGhost(), [gameMode, endGhost]);
 
 
   const { walk, exitWalkthrough, peopleModelReady } = useSceneLife({
