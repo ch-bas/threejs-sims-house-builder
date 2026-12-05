@@ -359,6 +359,7 @@ components/
     │   ├── editor-view-store.ts         Per-editor Zustand store: view settings, catalog search, game mode, time auto-cycle, the length unit (per browser, never in the house, #725), lamps and TVs switched in EXPLORE (session only, #910)
     │   ├── use-layout-state.ts          Adapter over the store (activeFloor, actions)
     │   ├── use-three-scene.ts           Renderer / controls / RAF lifecycle
+    │   ├── use-editor-scene.ts          The 3D scene with the editor's handlers: twist as one undo entry (#689), walker tap (#906), a wall press picking its face, nothing edited in EXPLORE; the offline worker and visit count after the first frame
     │   ├── use-scene-effects.ts         Keyed scene-rebuild effects
     │   ├── use-item-drag.ts             Drag fast-path + camera wall-seat on drop
     │   ├── use-item-commands.ts         Rotate, twist, remove, duplicate, copy/paste, nudge and lock on the selection, with their refusals and cues
@@ -416,6 +417,7 @@ components/
     │   ├── use-back-dismiss.ts          Android back closes the top surface (Escape dialogs, then drawer, then item sheet) via one CloseWatcher, in Escape order (#926)
     │   ├── use-shift-held.ts            Whether Shift is down, for tools that read it between pointer events (#723)
     │   ├── use-wall-edit.ts             The gesture of moving a selected wall, in both views: preview per move, one dispatch on release (#718)
+    │   ├── use-wall-move.ts             Moving a selected partition (#718): one undo step and cue per move; paintWallGhosts draws the 3D ghosts once the scene exists
     │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores while the plan shows (#905)
     │   ├── use-room-stamp.ts            The room stamp in hand: ghost under the pointer, click to drop, drag to size (#724)
     │   ├── use-room-transfer.ts         The room transfer commands (#925): plan, hard budget, history step and the one cue per move, mirror, copy or paste
@@ -424,6 +426,8 @@ components/
     │   ├── use-measure-tool.ts          The distance tool's points and snapped tip, in both views; reset on a tool or floor change (#341, #921)
     │   ├── use-editor-measure.ts        The distance tool as the editor wires it: the picked pin's chip (Unpin outside EXPLORE), an empty-floor click to the wall tool first, then a point (#341, #921)
     │   ├── use-event.ts                 Stable-identity callback that runs the latest handler (memoised children)
+    │   ├── use-sidebar-state.ts         The side drawer: closed at first, a stable collapse, folded away on a phone when a commission or challenge starts (#1022)
+    │   ├── use-editor-chrome.ts         What the orchestrator hands the scene chrome: a dropped catalogue tile placed and selected (never in EXPLORE), the walk HUD's props, the hovered item, the memoised editor context value
     │   ├── use-exploring.ts             Whether the editor is in EXPLORE, and the hint on the house-editing controls it turns off (#643)
     │   ├── use-tour-phase.ts            The shared-link tour's phase as React state (#722)
     │   ├── use-tour-session.ts          The shared-link tour in the editor (#722): EXPLORE held while it lasts, DESIGN after; the banner's Plan, Walk through and Keep a copy; What's new offered only outside a tour (#931)
@@ -490,6 +494,8 @@ components/
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx
+        ├── first-run-cards.tsx          The welcome, Getting started (#721) and What's new (#931) cards, each kept out of tours as before
+        ├── selection-popover.tsx        The selected item's popover with its collision line and door swing note, from the editor and selection contexts
         ├── header-stats-bar.tsx         The header stats' box at the top centre, between the title badge and the pills (#299, #381); the save status's only subscriber (#3)
         ├── time-of-day-panel.tsx
         ├── camera-presets-panel.tsx

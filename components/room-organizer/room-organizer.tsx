@@ -4,9 +4,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useS
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import { EditorViewProvider } from './contexts/editor-view-context';
-import { RoomEditorProvider, type RoomEditorContextValue } from './contexts/room-editor-context';
+import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
-import { subscribeBriefStarted } from './hooks/commission-offers-store';
 import { createEditorViewStore, loadLengthUnit, viewExceptTime } from './hooks/editor-view-store';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { useAchievements } from './hooks/use-achievements';
@@ -17,12 +16,13 @@ import { useCameraPad } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useDeviceViewChoices } from './hooks/use-device-view-choices';
 import { useEditorCamera } from './hooks/use-editor-camera';
+import { dropCatalogItem, hoveredItem, useRoomEditorValue, walkHudFor } from './hooks/use-editor-chrome';
 import { useEditorGhost } from './hooks/use-editor-ghost';
 import { useEditorHistory } from './hooks/use-editor-history';
 import { useEditorMeasure } from './hooks/use-editor-measure';
 import { useEditorPhoto } from './hooks/use-editor-photo';
+import { useEditorScene } from './hooks/use-editor-scene';
 import { useEvent } from './hooks/use-event';
-import { useFirstStepsAsked } from './hooks/use-first-steps';
 import { useFloorKeepOut } from './hooks/use-floor-keep-out';
 import { useHouseFileOpening } from './hooks/use-house-file-opening';
 import { useHouseLoading } from './hooks/use-house-loading';
@@ -40,33 +40,24 @@ import { useSceneClock } from './hooks/use-scene-clock';
 import { measurementDistance } from './hooks/use-scene-effects';
 import { useSceneLife } from './hooks/use-scene-life';
 import { useSelectionActions } from './hooks/use-selection-actions';
-import { useServiceWorker } from './hooks/use-service-worker';
 import { useShortcutHandlers } from './hooks/use-shortcut-handlers';
+import { useSidebarState } from './hooks/use-sidebar-state';
 import { useAskToKeepStorage } from './hooks/use-storage-persist';
 import { useStoreyCollisions } from './hooks/use-storey-collisions';
 import { useLanguage } from './hooks/use-t';
-import { useThreeScene } from './hooks/use-three-scene';
 import { useTourSession } from './hooks/use-tour-session';
 import { useUpdatePrompt } from './hooks/use-update-prompt';
-import { useVisitCount } from './hooks/use-visit-count';
 import { useWallDraft } from './hooks/use-wall-draft';
-import { useWallEdit, type WallMovePreview } from './hooks/use-wall-edit';
-import { useWhatsNewState, whatsNewMounts } from './hooks/use-whats-new';
-import { catalogItemFromDrag } from './lib/catalog-variants';
-import { collisionMessage } from './lib/collision-reason';
-import { FURNITURE_CATALOG } from './lib/constants';
-import { swingClearanceNote } from './lib/door-clearance';
+import { paintWallGhosts, useWallMove } from './hooks/use-wall-move';
 import { notifyRefused } from './lib/editor-notices';
 import { cueHaptic } from './lib/haptics';
-import { COMPACT_DOCK_QUERY } from './lib/hud-layout';
 import { runsRoundLot } from './lib/item-run';
 import { groundHeightAt } from './lib/site';
 import { playSound, type SoundCue } from './lib/sounds';
-import { floorElevation, interiorWallHeight, storeyHeight } from './lib/storeys';
+import { floorElevation, storeyHeight } from './lib/storeys';
 import { entrancePlanOutline } from './lib/street';
 import { isTourSession } from './lib/tour-session';
 import { createWalkerCards } from './lib/walker-card';
-import { wallSideAt } from './lib/wall-sides';
 import { AchievementToast } from './panels/achievement-toast';
 import { Announcer } from './panels/announcer';
 import { BottomHud } from './panels/bottom-hud';
@@ -76,13 +67,13 @@ import { ChallengeChip } from './panels/challenge-chip';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
-import { FirstStepsCard } from './panels/first-steps-card';
+import { FirstRunCards } from './panels/first-run-cards';
 import { GroundDrawChip } from './panels/ground-draw-chip';
 import { HeaderStatsBar } from './panels/header-stats-bar';
-import { ItemContextPopover } from './panels/item-context-popover';
 import { LotBadge } from './panels/lot-badge';
 import { PlacementHint } from './panels/placement-hint';
 import { PlanCalibrationChip } from './panels/plan-calibration-chip';
+import { SelectionPopover } from './panels/selection-popover';
 import { ShortcutsOverlayHost } from './panels/shortcuts-overlay';
 import { SidebarDrawer } from './panels/sidebar-drawer';
 import { StatusToastHost } from './panels/status-toast';
@@ -90,11 +81,9 @@ import { TopRightPills } from './panels/top-right-pills';
 import { TouchModeToggle } from './panels/touch-mode-toggle';
 import { TourBanner } from './panels/tour-banner';
 import { Viewport } from './panels/viewport';
-import { WelcomeBanner, isReturningVisit } from './panels/welcome-banner';
-import { WhatsNewCard } from './panels/whats-new-card';
+import { isReturningVisit } from './panels/welcome-banner';
 import { ZoneNameChip } from './panels/zone-name-chip';
 import { SceneEffects, type SceneEffectsProps } from './scene-effects';
-import { clearWallGhosts, renderWallGhosts } from './three/interior-walls';
 import type { HoverInfo } from './hooks/use-three-scene';
 import type { ViewSettings } from './lib/types';
 
@@ -196,7 +185,7 @@ export function RoomOrganizer(): JSX.Element {
     selectionValue,
   } = useSelectionActions({ activeFloor, activeFloorIndex, actions, playCue });
   const [hover, setHover] = useState<HoverInfo | null>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const { sidebarCollapsed, setSidebarCollapsed, collapseSidebar } = useSidebarState();
   // Set once the history exists, below.
   const commitWallStepRef = useRef<() => void>(() => {});
   const {
@@ -371,8 +360,6 @@ export function RoomOrganizer(): JSX.Element {
   });
   // Text this component builds (the file-drop refusal) follows the language.
   useLanguage();
-  const whatsNew = useWhatsNewState();
-  const firstStepsAsked = useFirstStepsAsked();
 
   const hasSignalItems = useMemo(
     () => activeFloor.items.some((item) => item.isWiFiAccessPoint || item.isCCTV),
@@ -423,22 +410,16 @@ export function RoomOrganizer(): JSX.Element {
 
   // Moving a selected wall, in both views (#718). The 3D ghosts are wired below,
   // once the scene exists.
-  const interiorSelectedWallId = selectedWall?.kind === 'interior' ? selectedWall.id : null;
-  const wallGhostsRef = useRef<((preview: WallMovePreview | null) => void) | null>(null);
-  const { grabWall, wallMovePreview, isHoldingWall, cancelWallHold } = useWallEdit({
+  const { interiorSelectedWallId, ghostsRef: wallGhostsRef, grabWall, wallMovePreview, isHoldingWall, cancelWallHold } = useWallMove({
     enabled: !exploring && !walkthroughActive && !ghost && !groundDrawing && !view.drawWallMode && !view.drawZoneMode && !view.measurementMode,
     pressDrags: designing,
     layout,
     activeFloor,
     activeFloorIndex,
-    selectedWallId: interiorSelectedWallId,
-    ghostsRef: wallGhostsRef,
-    onMove: (patches) => {
-      // One undo step, however quickly the next move follows.
-      commitWallStepRef.current();
-      actions.updateInteriorWalls(patches);
-      playCue('place');
-    },
+    selectedWall,
+    actions,
+    commitStepRef: commitWallStepRef,
+    playCue,
     onRefused: refuseZone,
   });
 
@@ -494,12 +475,11 @@ export function RoomOrganizer(): JSX.Element {
   // #928: suggest a backup now and then; not in EXPLORE, photo mode or over the drawer.
   useBackupReminder(layout, exploring || photoActive || !sidebarCollapsed);
   const { isReady, shadersWarming, error, invalidate, requestShadowUpdate, addDecorativeStep, addFrameJob, threeModuleRef, sceneRef, rendererRef, cameraRef, controlsRef, worldPositionFromClient } =
-    useThreeScene({
+    useEditorScene({
       canvasRef,
       walkthroughActive,
       orbitOnly: photoActive,
-      // EXPLORE never edits the house: an item press selects only (#722).
-      selectOnly: exploring,
+      exploring,
       groundAt: orbitGroundAt,
       renderQuality: view.renderQuality,
       // The distance tool measures across furniture, so its clicks go to the floor (#341).
@@ -511,43 +491,23 @@ export function RoomOrganizer(): JSX.Element {
       onItemDragEnd: handleDragEnd,
       onItemDragCancel: handleDragCancel,
       canTwistItem,
-      // One gesture, one undo entry and one cue, however it pauses (#689).
-      onItemTwistStart: history.holdGesture,
-      onItemTwist: (id: string, radians: number, first: boolean) => rotateItemByHandler(id, radians, first),
-      onItemTwistEnd: (_id: string, turned: boolean) => history.releaseGesture(turned),
+      history,
+      rotateItemBy: rotateItemByHandler,
       onItemHover: setHover,
       onEmptyClick: handleEmptyClick,
-      // A tap on a walker opens its card; on empty floor (null) closes it (#906).
-      onWalkerTap: (walkerId: number | null, at: { x: number; y: number }) => (walkerId === null ? walkerCards.close() : walkerCards.select(walkerId, at)),
-      onWallSelect: ({ wallId, kind, from }) => {
-        // EXPLORE edits nothing, and this opens the paint target.
-        if (exploring) return;
-        const wall = kind === 'interior' ? activeFloor.interiorWalls?.find((entry) => entry.id === wallId) : undefined;
-        setSelectedWall({ id: wallId, kind, ...(wall ? { side: wallSideAt(wall, from) } : {}) });
-      },
+      walkerCards,
+      activeFloor,
+      setSelectedWall,
       onWallGrab: grabWall,
       onFloorGrab: roomStamp.grabFloor,
-      // Only track the floor pointer while wall-draw mode consumes it — the
-      // handler writes React state per mousemove, re-rendering the whole tree,
-      // and the hook skips the floor raycast when the handler is absent.
-      ...(view.drawWallMode ? { onFloorPointerMove: handleFloorPointerMove } : {}),
+      drawWallMode: view.drawWallMode,
+      onFloorPointerMove: handleFloorPointerMove,
       onFloorPointerLeave: handleFloorPointerLeave,
       snapPosition,
       getDragPlaneY,
     });
-  // Offline (#933): the service worker registers after the first frame.
-  useServiceWorker(isReady && !shadersWarming);
-  // The anonymous visit count (#1037), also after the first frame.
-  useVisitCount(isReady && !shadersWarming);
 
-  wallGhostsRef.current = (preview) => {
-    const THREE = threeModuleRef.current;
-    const scene = sceneRef.current;
-    if (!THREE || !scene) return;
-    if (preview) renderWallGhosts(THREE, scene, preview.moved, activeFloorY, interiorWallHeight(activeFloor), preview.refusal !== null);
-    else clearWallGhosts(scene);
-    invalidate();
-  };
+  wallGhostsRef.current = (preview) => paintWallGhosts(preview, { threeModuleRef, sceneRef, invalidate, floorY: activeFloorY, floor: activeFloor });
 
   sceneBoxRef.current = sceneRef;
   invalidateBoxRef.current = invalidate;
@@ -756,7 +716,6 @@ export function RoomOrganizer(): JSX.Element {
     placementGhost,
   });
 
-
   // The wall gesture commits on release, like an item drag: what would change
   // the house under it waits.
   const isAnyHoldActive = useCallback(() => isDragActive() || isHoldingWall(), [isDragActive, isHoldingWall]);
@@ -778,15 +737,8 @@ export function RoomOrganizer(): JSX.Element {
     handlers: shortcutHandlers,
   });
 
-
-
   // Stable identities for the memoised drawer and HUD (#3): these handlers
   // close over the layout, so they change on every edit.
-  const collapseSidebar = useCallback(() => setSidebarCollapsed(true), []);
-  // #1022: a commission or a challenge just started: the phone drawer steps aside to show its card.
-  useEffect(() => subscribeBriefStarted(() => {
-    if (window.matchMedia(COMPACT_DOCK_QUERY).matches) setSidebarCollapsed(true);
-  }), []);
   // What Escape does to the popover on the scene, for Escape in the drawer (#632).
   const dismissItemPopover = useEvent(() => (shortcutHandlers.cancelPlacement ?? shortcutHandlers.deselect)());
   const stableApplyPreset = useEvent(applyPreset);
@@ -802,27 +754,19 @@ export function RoomOrganizer(): JSX.Element {
   const stableDuplicateItem = useEvent(duplicateSelected);
   const { orbitByPad, zoomByPad } = useCameraPad({ threeModuleRef, cameraRef, controlsRef, invalidate });
 
-  const roomEditorValue = useMemo<RoomEditorContextValue>(
-    () => ({
-      layout,
-      activeFloor,
-      activeFloorIndex,
-      actions,
-      collidingIds,
-      recentColors,
-      pushColor,
-      playCue,
-      history,
-      isReady,
-      error,
-    }),
-    [
-      layout, activeFloor, activeFloorIndex, actions,
-      collidingIds,
-      recentColors, pushColor, playCue,
-      history, isReady, error,
-    ]
-  );
+  const roomEditorValue = useRoomEditorValue({
+    layout,
+    activeFloor,
+    activeFloorIndex,
+    actions,
+    collidingIds,
+    recentColors,
+    pushColor,
+    playCue,
+    history,
+    isReady,
+    error,
+  });
 
   return (
     <EditorViewProvider store={viewStore}>
@@ -855,26 +799,15 @@ export function RoomOrganizer(): JSX.Element {
         onSaveSelectionAsSet={saveSelectionAsSet}
         showMeasurements={view.showMeasurements}
         showMinimap={view.showMinimap}
-        walkHud={
-          walkthroughActive
-            ? {
-                locked: walk.locked,
-                lockRefused: walk.lockRefused,
-                seatName: walk.seatName,
-                lamp: walk.lamp,
-                seated: walk.seated,
-                floorName: activeFloor.name,
-                multiFloor: layout.floors.length > 1,
-                canFloorUp: activeFloorIndex < layout.floors.length - 1,
-                canFloorDown: activeFloorIndex > 0,
-                onStick: walk.setStick,
-                onToggleSit: walk.toggleSit,
-                onExit: exitWalkthrough,
-                onChangeFloor: changeFloor,
-                onAdvanceTime: advanceTime,
-              }
-            : null
-        }
+        walkHud={walkHudFor(walkthroughActive, {
+          walk,
+          floorName: activeFloor.name,
+          floorCount: layout.floors.length,
+          activeFloorIndex,
+          onExit: exitWalkthrough,
+          onChangeFloor: changeFloor,
+          onAdvanceTime: advanceTime,
+        })}
         measurementDistance={measurementDistance(measurementPoints)}
         {...(view.measurementMode ? { measurementPointsPlaced: measurementPoints.length } : {})}
         // Pinning edits the house: not while exploring; and only on the plan, where pins show (#921).
@@ -885,25 +818,10 @@ export function RoomOrganizer(): JSX.Element {
         onWallLengthField={setWallLengthOpen}
         canvasRef={canvasRef}
         canvas2DRef={canvas2DRef}
-        hover={
-          hover &&
-          (() => {
-            const item = activeFloor.items.find((entry) => entry.id === hover.id);
-            return item ? { item, clientX: hover.clientX, clientY: hover.clientY } : null;
-          })()
+        hover={hoveredItem(hover, activeFloor)}
+        onCatalogDrop={(clientX, clientY, key) =>
+          dropCatalogItem(clientX, clientY, key, { exploring, view2D: view.view2D, clientToWorld2D, worldPositionFromClient, placeDiscrete, selectOnly })
         }
-        onCatalogDrop={(clientX, clientY, key) => {
-          if (exploring) return;
-          const item = catalogItemFromDrag(FURNITURE_CATALOG, key);
-          if (!item) return;
-          // The 2D plan inverts the renderer's view transform; 3D raycasts (#166).
-          const world = view.view2D
-            ? clientToWorld2D(clientX, clientY)
-            : worldPositionFromClient(clientX, clientY);
-          const newId = placeDiscrete(item, world ?? undefined);
-          if (!newId) return;
-          selectOnly(newId);
-        }}
         // Keyboard selection on the scene (#650): as a click on the item would.
         onKeyboardSelect={selectFromKeyboard}
         placing={placingId !== null || ghost !== null}
@@ -946,24 +864,15 @@ export function RoomOrganizer(): JSX.Element {
       <TopRightPills />
 
       {/* Selection popover lives on the right edge */}
-      {selectedItem && (
-        <ItemContextPopover
-          collision={collisionMessage(
-            selectedItem,
-            activeFloor.items,
-            layout.width,
-            layout.height,
-            { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }
-          )}
-          swingNote={swingClearanceNote(selectedItem, activeFloor.items, layout)}
-          onRotate={rotateItemHandler}
-          onToggleCameraBracket={toggleCameraBracket}
-          onDuplicate={duplicateSelected}
-          onRemove={removeItem}
-          onClose={clearItemSelection}
-          onBack={dismissItemPopover}
-        />
-      )}
+      <SelectionPopover
+        keepOut={keepOut}
+        onRotate={rotateItemHandler}
+        onToggleCameraBracket={toggleCameraBracket}
+        onDuplicate={duplicateSelected}
+        onRemove={removeItem}
+        onClose={clearItemSelection}
+        onBack={dismissItemPopover}
+      />
 
       {touring ? (
         isReady && !error && !view.view2D && !walkthroughActive && (
@@ -1011,25 +920,16 @@ export function RoomOrganizer(): JSX.Element {
       {/* Touch mode toggle — visible on mobile only */}
       <TouchModeToggle controlsRef={controlsRef} isReady={isReady} onFit={fitToRoom} />
 
-      {/* Welcome modal — auto-shows once, dismissible. Not over a shared
-          house, nor over one just kept from it (#722). */}
-      {tourPhase === 'none' && <WelcomeBanner />}
-      {/* Getting started (#721): offered once the start chooser is answered;
-          never over a shared house or one just kept from it (#722), unless
-          Help asked for it (#931). */}
-      {(tourPhase === 'none' || (tourPhase === 'kept' && firstStepsAsked)) && (
-        <FirstStepsCard
-          placeCatalogItem={stablePlaceFromCatalog}
-          onShareLink={stableShareLink}
-          onSelectedWallChange={setSelectedWall}
-        />
-      )}
-
-      {/* What's new (#931): after an update or from Help; never in a tour,
-          EXPLORE or photo mode (it waits them out). Its lines load on demand. */}
-      {whatsNewMounts({ state: whatsNew, tourPhase, ready: isReady && !error, exploring, photo: photoActive }) && (
-        <WhatsNewCard />
-      )}
+      {/* The welcome, Getting started (#721) and What's new (#931) */}
+      <FirstRunCards
+        tourPhase={tourPhase}
+        ready={isReady && !error}
+        exploring={exploring}
+        photo={photoActive}
+        placeCatalogItem={stablePlaceFromCatalog}
+        onShareLink={stableShareLink}
+        onSelectedWallChange={setSelectedWall}
+      />
 
       {/* Keyboard-placement key hint (#168) */}
       <PlacementHint
