@@ -37,6 +37,7 @@ import { ActionsPanel } from './actions-panel';
 import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
 import { LazyCareerPanel } from './career-lazy';
+import { DesignOptionsPanel } from './design-options-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -522,6 +523,8 @@ const DrawerBody = memo(function DrawerBody({
           </ShowMeSection>
 
           </EditLock>
+
+          <DesignOptionsPanel />
 
           <ShowMeSection name="drawer.storage">
             <StoragePanel

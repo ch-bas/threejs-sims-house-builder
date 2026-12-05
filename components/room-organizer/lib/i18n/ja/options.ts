@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'デザイン案',
+  help: '今の家を失わずに変更を試せます。案を作って変更し、間取り図を比べましょう。',
+  make: '案を作る',
+  makeHelp: 'この家をそのまま残し、変更用のコピーを開きます',
+  optionName: '案 {letter}',
+  openNow: '表示中',
+  savedAge: '{age}に保存',
+  open: '開く',
+  openNamed: '案 {letter} を開く',
+  delete: '削除',
+  deleteNamed: '案 {letter} を削除',
+  deleteTitle: '案 {letter} を削除しますか？',
+  deleteBody: 'その間取りと家具がこのブラウザから削除されます。表示中の案はそのままです。',
+  compare: '比べる',
+  made: '案 {letter} を開きました。自由に変更できます。案 {previous} は元のままです。',
+  opened: '案 {letter} を開きました。前の案は離れたときのまま保存されています。',
+  full: 'この家にはすでに3つの案があります。新しく作るには1つ削除してください。',
+  noRoom: 'これ以上案を保存する空き容量がありません。「ストレージとバックアップ」で空きを作ってください。',
+  blocked: 'このブラウザではエディターが案を保存できません。',
+  missing: 'その案はもうありません。',
+  cantNow: '今は案を変更できません。',
+  countOptions: (p: MessageParams) => plural(n(p), { other: 'デザイン案 {count} 件' }),
+  compareTitle: '案を比べる',
+  leftPlan: '左の間取り図',
+  rightPlan: '右の間取り図',
+  storey: '階',
+  divider: '間取り図の区切り線',
+  swipeHelp: '区切り線をドラッグすると、間取り図を切り替えられます。',
+  planOf: '案 {letter} の間取り図',
+  tableCaption: '案 {right} と案 {left} の違い',
+  measure: '項目',
+  difference: '差',
+  rowFloorArea: '床面積',
+  rowCost: '家具の費用',
+  rowItems: 'アイテム',
+  rowRooms: '部屋',
+  rowStars: '部屋の評価',
+  stars: '{stars} ★',
+  none: 'なし',
+  same: '同じ',
+};

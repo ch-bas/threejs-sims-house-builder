@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'डिज़ाइन विकल्प',
+  help: 'जो है उसे खोए बिना कोई बदलाव आज़माएँ: एक विकल्प बनाएँ, उसे बदलें, फिर नक्शों की तुलना करें।',
+  make: 'विकल्प बनाएँ',
+  makeHelp: 'इस घर को जैसा है वैसा रखता है और बदलने के लिए उसकी एक कॉपी खोलता है',
+  optionName: 'विकल्प {letter}',
+  openNow: 'स्क्रीन पर',
+  savedAge: '{age} सहेजा गया',
+  open: 'खोलें',
+  openNamed: 'विकल्प {letter} खोलें',
+  delete: 'हटाएँ',
+  deleteNamed: 'विकल्प {letter} हटाएँ',
+  deleteTitle: 'विकल्प {letter} हटाएँ?',
+  deleteBody: 'इसका नक्शा और फ़र्नीचर इस ब्राउज़र से हटा दिए जाएँगे। स्क्रीन पर दिख रहा विकल्प जैसा है वैसा ही रहेगा।',
+  compare: 'तुलना करें',
+  made: 'विकल्प {letter} खुला है: इसे जैसे चाहें बदलें, विकल्प {previous} जैसा था वैसा ही रहेगा।',
+  opened: 'विकल्प {letter} खुला है। जो विकल्प आपने छोड़ा, वह वैसा ही रखा गया है।',
+  full: 'इस घर के पहले से तीन विकल्प हैं। नया बनाने के लिए एक हटाएँ।',
+  noRoom: 'एक और विकल्प रखने की जगह नहीं बची। स्टोरेज और बैकअप में जगह खाली करें।',
+  blocked: 'यह ब्राउज़र एडिटर को विकल्प सहेजने नहीं देता।',
+  missing: 'वह विकल्प अब मौजूद नहीं है।',
+  cantNow: 'अभी विकल्प बदले नहीं जा सकते।',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} डिज़ाइन विकल्प', other: '{count} डिज़ाइन विकल्प' }),
+  compareTitle: 'विकल्पों की तुलना',
+  leftPlan: 'बायाँ नक्शा',
+  rightPlan: 'दायाँ नक्शा',
+  storey: 'मंज़िल',
+  divider: 'नक्शों के बीच की विभाजक रेखा',
+  swipeHelp: 'एक नक्शे से दूसरे पर जाने के लिए विभाजक रेखा खींचें।',
+  planOf: 'विकल्प {letter} का नक्शा',
+  tableCaption: 'विकल्प {right} विकल्प {left} से कैसे अलग है',
+  measure: 'माप',
+  difference: 'अंतर',
+  rowFloorArea: 'फ़र्श क्षेत्रफल',
+  rowCost: 'फ़र्नीचर की लागत',
+  rowItems: 'सामान',
+  rowRooms: 'कमरे',
+  rowStars: 'कमरों का स्कोर',
+  stars: '{stars} ★',
+  none: 'कोई नहीं',
+  same: 'समान',
+};

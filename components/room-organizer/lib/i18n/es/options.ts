@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Opciones de diseño',
+  help: 'Prueba un cambio sin perder lo que tienes: crea una opción, cámbiala y luego compara los planos.',
+  make: 'Crear una opción',
+  makeHelp: 'Conserva esta casa tal como está y abre una copia para cambiarla',
+  optionName: 'Opción {letter}',
+  openNow: 'En pantalla',
+  savedAge: 'Guardada {age}',
+  open: 'Abrir',
+  openNamed: 'Abrir la opción {letter}',
+  delete: 'Eliminar',
+  deleteNamed: 'Eliminar la opción {letter}',
+  deleteTitle: '¿Eliminar la opción {letter}?',
+  deleteBody: 'Su plano y sus muebles se eliminan de este navegador. La opción en pantalla se queda como está.',
+  compare: 'Comparar',
+  made: 'La opción {letter} está abierta: cámbiala como quieras, la opción {previous} se queda como estaba.',
+  opened: 'La opción {letter} está abierta. La opción que dejaste se guarda tal como la dejaste.',
+  full: 'Esta casa ya tiene tres opciones. Elimina una para crear otra.',
+  noRoom: 'No queda espacio para guardar otra opción. Libera espacio en Almacenamiento y copia de seguridad.',
+  blocked: 'Este navegador no permite que el editor guarde opciones.',
+  missing: 'Esa opción ya no está.',
+  cantNow: 'Ahora no se pueden cambiar las opciones.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} opción de diseño', other: '{count} opciones de diseño' }),
+  compareTitle: 'Comparar opciones',
+  leftPlan: 'Plano izquierdo',
+  rightPlan: 'Plano derecho',
+  storey: 'Planta',
+  divider: 'Divisor entre los planos',
+  swipeHelp: 'Arrastra el divisor para pasar de un plano al otro.',
+  planOf: 'Plano de la opción {letter}',
+  tableCaption: 'En qué se diferencia la opción {right} de la opción {left}',
+  measure: 'Medida',
+  difference: 'Diferencia',
+  rowFloorArea: 'Superficie',
+  rowCost: 'Coste de los muebles',
+  rowItems: 'Objetos',
+  rowRooms: 'Habitaciones',
+  rowStars: 'Puntuación de habitaciones',
+  stars: '{stars} ★',
+  none: 'ninguna',
+  same: 'igual',
+};

@@ -4,6 +4,7 @@ import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard'
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
+import { importOptionSets, parseBackupOptionSets, readOptionSetsForBackup, type OptionSet } from './design-options';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
 import {
@@ -138,6 +139,12 @@ export interface BackupBundle {
    * Files written before it lack the part; an older editor ignores it.
    */
   career?: unknown;
+  /**
+   * Design options (#1113), every house's set as stored, the open option's
+   * slot holding the house on screen. Files before it lack the part; an
+   * older editor ignores it.
+   */
+  designOptions?: unknown[];
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses';
@@ -164,6 +171,8 @@ export interface ParsedBackup {
   mainMode: AppMode | null;
   /** The career the file holds, validated (#1025); absent when it holds none. */
   career?: CareerState;
+  /** Design option sets (#1113), validated; absent or empty when the file holds none. */
+  designOptions?: OptionSet[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -229,7 +238,14 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     modeHouses: storage ? storedModeHouses(storage) : [],
     mainMode: getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home',
     ...(career !== null ? { career } : {}),
+    ...designOptionsPart(current, storage),
   };
+}
+
+/** The design options part (#1113): left out when there are none, so older files read the same. */
+function designOptionsPart(current: RoomLayout | null, storage: Storage | null): { designOptions?: unknown[] } {
+  const sets = storage ? readOptionSetsForBackup(current, storage) : [];
+  return sets.length > 0 ? { designOptions: sets } : {};
 }
 
 // --- #936 plan image store ---
@@ -438,6 +454,10 @@ export function parseBackup(text: string): BackupParseResult {
   const career = json.career === undefined || json.career === null ? null : parseCareer(json.career);
   if (json.career !== undefined && json.career !== null && !career) invalid += 1;
 
+  // Design options (#1113): each set validated whole, options that don't load left out.
+  const options = parseBackupOptionSets(Array.isArray(json.designOptions) ? json.designOptions : []);
+  invalid += options.invalid + (json.designOptions !== undefined && json.designOptions !== null && !Array.isArray(json.designOptions) ? 1 : 0);
+
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
@@ -483,6 +503,7 @@ export function parseBackup(text: string): BackupParseResult {
       modeHouses,
       mainMode,
       ...(career ? { career } : {}),
+      ...(options.sets.length > 0 ? { designOptions: options.sets } : {}),
       invalid,
     },
   };
@@ -529,6 +550,8 @@ export interface RestoreReport {
   modeHouses?: number;
   /** Finished houses the career gained (#1025); absent when the file held no career. */
   career?: number;
+  /** Design options added (#1113); absent when the file held none. */
+  designOptions?: number;
   /**
    * A mode's house from the file saved as a library house instead of that
    * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
@@ -648,6 +671,13 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   });
   report.keptVersions = kept.added;
   report.skipped.keptVersions = kept.skipped;
+
+  // Design options (#1113): add-only, under the library's autosave rule.
+  if (backup.designOptions && backup.designOptions.length > 0) {
+    const options = importOptionSets(backup.designOptions, current);
+    report.designOptions = options.added;
+    if (options.skipped > 0) report.failed.push(t('options.countOptions', { count: options.skipped }));
+  }
 
   const points = importSnapshots(backup.restorePoints);
   report.restorePoints = points.added;
@@ -872,6 +902,7 @@ export function describeRestore(report: RestoreReport): string {
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
   if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
   if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
+  if ((report.designOptions ?? 0) > 0) added.push(t('options.countOptions', { count: report.designOptions ?? 0 }));
 
   const { skipped } = report;
   const left: string[] = [];

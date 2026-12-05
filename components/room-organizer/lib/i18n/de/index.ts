@@ -20,6 +20,7 @@ import { format } from './format';
 import { game } from './game';
 import { keys } from './keys';
 import { notices } from './notices';
+import { options } from './options';
 import { panelsB } from './panels-b';
 import { panelsBBuild } from './panels-b-build';
 import { panelsBEdit } from './panels-b-edit';
@@ -58,6 +59,7 @@ const DE: LanguageCatalogue = {
   game,
   keys,
   notices,
+  options,
   panelsBBuild,
   panelsBEdit,
   panelsBHouse,

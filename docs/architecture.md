@@ -102,6 +102,8 @@ components/
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
     │   ├── saved-house.ts               The saved house's key, raw read and download, crash flag and reload marker: what the error screens load before hydration, without the schema (#584)
     │   ├── library.ts                   Named-layout library I/O: an index of entries (name, saved-at, item and floor counts) + one blob per house; unreadable entries kept verbatim (#348); ASCII names keep their historical slot, other names get a `u_` Unicode slot (#550); a copy that would leave autosave no room is refused (#565)
+    │   ├── design-options.ts            Design options (#1113): a house forked into Option A, B and C of one house id family, one key, the open option's slot refreshed on fork, switch and backup; written like the library (restore points give way, autosave room kept), never in a tour; backup part and add-only import
+    │   ├── option-compare.ts            What two design options compare (#1113): floor area, furniture cost, items, rooms, room stars, their deltas, and one plan fit for both
     │   ├── version-history.ts           Automatic restore-point ring (coarse autosave snapshots), stable entry ids, per-house cadence by house id; kept versions (`-versions-kept`, at most 5 and 512 KB; the ring never evicts them, the open house's save does as a last resort; keep, keep the house on screen, rename, unkeep back to the ring, backup import) (#935)
     │   ├── restore-point.ts             Forced restore point before a whole-layout replacement; "untouched" = equal to INITIAL_LAYOUT
     │   ├── initial-layout.ts            INITIAL_LAYOUT / INITIAL_GROUND_FLOOR, the house every session starts from
@@ -255,6 +257,7 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -495,6 +498,8 @@ components/
         ├── quick-job-hints.tsx          The quick job's two-step hint chain under the top pills; connects startQuickJob to the editor (#1029)
         ├── themes-panel.tsx
         ├── library-panel.tsx
+        ├── design-options-panel.tsx     Design options (#1113) in the Manage tab: Make an option, open (a whole-house load, history cleared) or delete one, Compare; hidden in a tour
+        ├── option-compare-dialog.tsx    The compare view (#1113, loaded on demand): two plans by the pure renderer at one scale, no zoom; a swipe divider on phones; the delta table
         ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load); in the Manage tab in game mode, with the clients' offers under the totals
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx

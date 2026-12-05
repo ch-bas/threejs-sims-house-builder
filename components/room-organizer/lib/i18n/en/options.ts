@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, plural } from '../core';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options = {
+  title: 'Design options',
+  help: 'Try a change without losing what you have: make an option, change it, then compare the plans.',
+  make: 'Make an option',
+  makeHelp: 'Keeps this house as it is and opens a copy of it to change',
+  optionName: 'Option {letter}',
+  openNow: 'On screen',
+  savedAge: 'Kept {age}',
+  open: 'Open',
+  openNamed: 'Open option {letter}',
+  delete: 'Delete',
+  deleteNamed: 'Delete option {letter}',
+  deleteTitle: 'Delete option {letter}?',
+  deleteBody: 'Its plan and furniture are removed from this browser. The option on screen stays as it is.',
+  compare: 'Compare',
+  made: 'Option {letter} is open: change it as you like, option {previous} stays as it was.',
+  opened: 'Option {letter} is open. The option you left is kept as you left it.',
+  full: 'This house has three options already. Delete one to make another.',
+  noRoom: 'There is no room left to keep another option. Free some space in Storage & backup.',
+  blocked: 'This browser doesn’t let the editor store options.',
+  missing: 'That option is no longer here.',
+  cantNow: 'Options can’t be changed right now.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} design option', other: '{count} design options' }),
+  // The compare view
+  compareTitle: 'Compare options',
+  leftPlan: 'Left plan',
+  rightPlan: 'Right plan',
+  storey: 'Storey',
+  divider: 'Divider between the plans',
+  swipeHelp: 'Drag the divider to swipe from one plan to the other.',
+  planOf: 'Plan of option {letter}',
+  tableCaption: 'How option {right} differs from option {left}',
+  measure: 'Measure',
+  difference: 'Difference',
+  rowFloorArea: 'Floor area',
+  rowCost: 'Furniture cost',
+  rowItems: 'Items',
+  rowRooms: 'Rooms',
+  rowStars: 'Room score',
+  stars: '{stars} ★',
+  none: 'none',
+  same: 'same',
+} as const;

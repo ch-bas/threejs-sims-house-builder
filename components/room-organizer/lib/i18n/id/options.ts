@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Opsi desain',
+  help: 'Coba perubahan tanpa kehilangan yang sudah ada: buat opsi, ubah, lalu bandingkan denahnya.',
+  make: 'Buat opsi',
+  makeHelp: 'Menyimpan rumah ini apa adanya dan membuka salinannya untuk diubah',
+  optionName: 'Opsi {letter}',
+  openNow: 'Di layar',
+  savedAge: 'Disimpan {age}',
+  open: 'Buka',
+  openNamed: 'Buka opsi {letter}',
+  delete: 'Hapus',
+  deleteNamed: 'Hapus opsi {letter}',
+  deleteTitle: 'Hapus opsi {letter}?',
+  deleteBody: 'Denah dan perabotnya dihapus dari browser ini. Opsi di layar tetap seperti apa adanya.',
+  compare: 'Bandingkan',
+  made: 'Opsi {letter} terbuka: ubah sesuka Anda, opsi {previous} tetap seperti semula.',
+  opened: 'Opsi {letter} terbuka. Opsi yang Anda tinggalkan disimpan seperti saat ditinggalkan.',
+  full: 'Rumah ini sudah punya tiga opsi. Hapus satu untuk membuat yang lain.',
+  noRoom: 'Tidak ada ruang lagi untuk menyimpan opsi lain. Kosongkan ruang di Penyimpanan & cadangan.',
+  blocked: 'Browser ini tidak mengizinkan editor menyimpan opsi.',
+  missing: 'Opsi itu sudah tidak ada.',
+  cantNow: 'Opsi tidak dapat diubah saat ini.',
+  countOptions: (p: MessageParams) => plural(n(p), { other: '{count} opsi desain' }),
+  compareTitle: 'Bandingkan opsi',
+  leftPlan: 'Denah kiri',
+  rightPlan: 'Denah kanan',
+  storey: 'Lantai',
+  divider: 'Pemisah antardenah',
+  swipeHelp: 'Seret pemisah untuk bergeser dari satu denah ke denah lain.',
+  planOf: 'Denah opsi {letter}',
+  tableCaption: 'Perbedaan opsi {right} dari opsi {left}',
+  measure: 'Ukuran',
+  difference: 'Selisih',
+  rowFloorArea: 'Luas lantai',
+  rowCost: 'Biaya perabot',
+  rowItems: 'Barang',
+  rowRooms: 'Ruangan',
+  rowStars: 'Skor ruangan',
+  stars: '{stars} ★',
+  none: 'tidak ada',
+  same: 'sama',
+};

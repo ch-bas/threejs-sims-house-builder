@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Variantes de conception',
+  help: 'Essayez un changement sans perdre ce que vous avez : créez une variante, modifiez-la, puis comparez les plans.',
+  make: 'Créer une variante',
+  makeHelp: 'Garde cette maison telle quelle et ouvre une copie à modifier',
+  optionName: 'Variante {letter}',
+  openNow: 'À l’écran',
+  savedAge: 'Gardée {age}',
+  open: 'Ouvrir',
+  openNamed: 'Ouvrir la variante {letter}',
+  delete: 'Supprimer',
+  deleteNamed: 'Supprimer la variante {letter}',
+  deleteTitle: 'Supprimer la variante {letter} ?',
+  deleteBody: 'Son plan et ses meubles sont retirés de ce navigateur. La variante à l’écran reste telle quelle.',
+  compare: 'Comparer',
+  made: 'La variante {letter} est ouverte : modifiez-la à votre guise, la variante {previous} reste telle qu’elle était.',
+  opened: 'La variante {letter} est ouverte. Celle que vous avez quittée est gardée telle quelle.',
+  full: 'Cette maison a déjà trois variantes. Supprimez-en une pour en créer une autre.',
+  noRoom: 'Il n’y a plus de place pour garder une autre variante. Libérez de l’espace dans Stockage et sauvegarde.',
+  blocked: 'Ce navigateur ne laisse pas l’éditeur enregistrer de variantes.',
+  missing: 'Cette variante n’existe plus.',
+  cantNow: 'Les variantes ne peuvent pas être modifiées pour l’instant.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} variante de conception', other: '{count} variantes de conception' }),
+  compareTitle: 'Comparer les variantes',
+  leftPlan: 'Plan de gauche',
+  rightPlan: 'Plan de droite',
+  storey: 'Étage',
+  divider: 'Séparateur entre les plans',
+  swipeHelp: 'Faites glisser le séparateur pour passer d’un plan à l’autre.',
+  planOf: 'Plan de la variante {letter}',
+  tableCaption: 'Ce qui distingue la variante {right} de la variante {left}',
+  measure: 'Mesure',
+  difference: 'Écart',
+  rowFloorArea: 'Surface habitable',
+  rowCost: 'Coût du mobilier',
+  rowItems: 'Objets',
+  rowRooms: 'Pièces',
+  rowStars: 'Note des pièces',
+  stars: '{stars} ★',
+  none: 'aucune',
+  same: 'identique',
+};

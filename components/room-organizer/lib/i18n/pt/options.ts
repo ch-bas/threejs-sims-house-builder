@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Opções de projeto',
+  help: 'Experimente uma mudança sem perder o que você tem: crie uma opção, mude-a e depois compare as plantas.',
+  make: 'Criar uma opção',
+  makeHelp: 'Mantém esta casa como está e abre uma cópia para mudar',
+  optionName: 'Opção {letter}',
+  openNow: 'Na tela',
+  savedAge: 'Salva {age}',
+  open: 'Abrir',
+  openNamed: 'Abrir a opção {letter}',
+  delete: 'Excluir',
+  deleteNamed: 'Excluir a opção {letter}',
+  deleteTitle: 'Excluir a opção {letter}?',
+  deleteBody: 'A planta e os móveis dela são removidos deste navegador. A opção na tela fica como está.',
+  compare: 'Comparar',
+  made: 'A opção {letter} está aberta: mude-a como quiser, a opção {previous} fica como estava.',
+  opened: 'A opção {letter} está aberta. A opção que você deixou fica guardada como estava.',
+  full: 'Esta casa já tem três opções. Exclua uma para criar outra.',
+  noRoom: 'Não há mais espaço para guardar outra opção. Libere espaço em Armazenamento e backup.',
+  blocked: 'Este navegador não deixa o editor guardar opções.',
+  missing: 'Essa opção não existe mais.',
+  cantNow: 'Não é possível mudar as opções agora.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} opção de projeto', other: '{count} opções de projeto' }),
+  compareTitle: 'Comparar opções',
+  leftPlan: 'Planta da esquerda',
+  rightPlan: 'Planta da direita',
+  storey: 'Andar',
+  divider: 'Divisor entre as plantas',
+  swipeHelp: 'Arraste o divisor para passar de uma planta para a outra.',
+  planOf: 'Planta da opção {letter}',
+  tableCaption: 'Como a opção {right} difere da opção {left}',
+  measure: 'Medida',
+  difference: 'Diferença',
+  rowFloorArea: 'Área construída',
+  rowCost: 'Custo dos móveis',
+  rowItems: 'Itens',
+  rowRooms: 'Cômodos',
+  rowStars: 'Nota dos cômodos',
+  stars: '{stars} ★',
+  none: 'nenhuma',
+  same: 'igual',
+};

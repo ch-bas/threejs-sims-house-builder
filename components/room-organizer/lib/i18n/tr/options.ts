@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Tasarım seçenekleri',
+  help: 'Elinizdekini kaybetmeden bir değişikliği deneyin: bir seçenek oluşturun, değiştirin, sonra planları karşılaştırın.',
+  make: 'Seçenek oluştur',
+  makeHelp: 'Bu evi olduğu gibi tutar ve değiştirmeniz için bir kopyasını açar',
+  optionName: 'Seçenek {letter}',
+  openNow: 'Ekranda',
+  savedAge: 'Kaydedildi: {age}',
+  open: 'Aç',
+  openNamed: 'Aç: Seçenek {letter}',
+  delete: 'Sil',
+  deleteNamed: 'Sil: Seçenek {letter}',
+  deleteTitle: 'Seçenek {letter} silinsin mi?',
+  deleteBody: 'Planı ve mobilyaları bu tarayıcıdan kaldırılır. Ekrandaki seçenek olduğu gibi kalır.',
+  compare: 'Karşılaştır',
+  made: 'Seçenek {letter} açık: dilediğiniz gibi değiştirin, seçenek {previous} olduğu gibi kalır.',
+  opened: 'Seçenek {letter} açık. Ayrıldığınız seçenek bıraktığınız gibi saklanır.',
+  full: 'Bu evin zaten üç seçeneği var. Yenisini oluşturmak için birini silin.',
+  noRoom: 'Başka bir seçeneği saklayacak yer kalmadı. “Depolama ve yedek” bölümünden yer açın.',
+  blocked: 'Bu tarayıcı, düzenleyicinin seçenekleri saklamasına izin vermiyor.',
+  missing: 'Bu seçenek artık yok.',
+  cantNow: 'Seçenekler şu anda değiştirilemez.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} tasarım seçeneği', other: '{count} tasarım seçeneği' }),
+  compareTitle: 'Seçenekleri karşılaştır',
+  leftPlan: 'Sol plan',
+  rightPlan: 'Sağ plan',
+  storey: 'Kat',
+  divider: 'Planlar arasındaki ayırıcı',
+  swipeHelp: 'Bir plandan diğerine geçmek için ayırıcıyı sürükleyin.',
+  planOf: 'Seçenek {letter} planı',
+  tableCaption: 'Seçenek {right} ile seçenek {left} arasındaki farklar',
+  measure: 'Ölçü',
+  difference: 'Fark',
+  rowFloorArea: 'Taban alanı',
+  rowCost: 'Mobilya maliyeti',
+  rowItems: 'Eşyalar',
+  rowRooms: 'Odalar',
+  rowStars: 'Oda puanı',
+  stars: '{stars} ★',
+  none: 'yok',
+  same: 'aynı',
+};

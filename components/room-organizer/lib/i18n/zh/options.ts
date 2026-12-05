@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: '设计方案',
+  help: '尝试改动而不丢失现有设计：新建一个方案，修改它，然后比较平面图。',
+  make: '新建方案',
+  makeHelp: '保留这座房子原样，并打开一份副本供修改',
+  optionName: '方案 {letter}',
+  openNow: '当前显示',
+  savedAge: '保存于{age}',
+  open: '打开',
+  openNamed: '打开方案 {letter}',
+  delete: '删除',
+  deleteNamed: '删除方案 {letter}',
+  deleteTitle: '删除方案 {letter}？',
+  deleteBody: '它的平面图和家具将从此浏览器中移除。当前显示的方案保持不变。',
+  compare: '比较',
+  made: '方案 {letter} 已打开：可随意修改，方案 {previous} 保持原样。',
+  opened: '方案 {letter} 已打开。你离开的方案已按原样保留。',
+  full: '这座房子已有三个方案。删除一个后才能新建。',
+  noRoom: '没有空间再保存一个方案。请在“存储与备份”中释放空间。',
+  blocked: '此浏览器不允许编辑器保存方案。',
+  missing: '该方案已不存在。',
+  cantNow: '目前无法更改方案。',
+  countOptions: (p: MessageParams) => plural(n(p), { other: '{count} 个设计方案' }),
+  compareTitle: '比较方案',
+  leftPlan: '左侧平面图',
+  rightPlan: '右侧平面图',
+  storey: '楼层',
+  divider: '平面图之间的分隔线',
+  swipeHelp: '拖动分隔线可在两张平面图之间切换。',
+  planOf: '方案 {letter} 的平面图',
+  tableCaption: '方案 {right} 与方案 {left} 的差别',
+  measure: '指标',
+  difference: '差值',
+  rowFloorArea: '建筑面积',
+  rowCost: '家具费用',
+  rowItems: '物品',
+  rowRooms: '房间',
+  rowStars: '房间评分',
+  stars: '{stars} ★',
+  none: '无',
+  same: '相同',
+};

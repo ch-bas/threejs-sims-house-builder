@@ -1,0 +1,48 @@
+/** Design options and their compare view (#1113). */
+import { type MessageParams, type Translation, plural } from '../core';
+import type { options as en } from '../en/options';
+
+const n = (p: MessageParams, key = 'count'): number => Number(p[key] ?? 0);
+
+export const options: Translation<typeof en> = {
+  title: 'Entwurfsvarianten',
+  help: 'Probier eine Änderung aus, ohne zu verlieren, was du hast: Lege eine Variante an, ändere sie und vergleiche dann die Grundrisse.',
+  make: 'Variante anlegen',
+  makeHelp: 'Behält dieses Haus, wie es ist, und öffnet eine Kopie zum Ändern',
+  optionName: 'Variante {letter}',
+  openNow: 'Auf dem Bildschirm',
+  savedAge: 'Gespeichert {age}',
+  open: 'Öffnen',
+  openNamed: 'Variante {letter} öffnen',
+  delete: 'Löschen',
+  deleteNamed: 'Variante {letter} löschen',
+  deleteTitle: 'Variante {letter} löschen?',
+  deleteBody: 'Ihr Grundriss und ihre Möbel werden aus diesem Browser entfernt. Die Variante auf dem Bildschirm bleibt, wie sie ist.',
+  compare: 'Vergleichen',
+  made: 'Variante {letter} ist offen: Ändere sie nach Belieben, Variante {previous} bleibt, wie sie war.',
+  opened: 'Variante {letter} ist offen. Die Variante, die du verlassen hast, bleibt so erhalten.',
+  full: 'Dieses Haus hat schon drei Varianten. Lösche eine, um eine neue anzulegen.',
+  noRoom: 'Es ist kein Platz mehr für eine weitere Variante. Gib unter „Speicher & Sicherung“ Platz frei.',
+  blocked: 'Dieser Browser lässt den Editor keine Varianten speichern.',
+  missing: 'Diese Variante gibt es nicht mehr.',
+  cantNow: 'Varianten können gerade nicht geändert werden.',
+  countOptions: (p: MessageParams) => plural(n(p), { one: '{count} Entwurfsvariante', other: '{count} Entwurfsvarianten' }),
+  compareTitle: 'Varianten vergleichen',
+  leftPlan: 'Linker Grundriss',
+  rightPlan: 'Rechter Grundriss',
+  storey: 'Etage',
+  divider: 'Trennlinie zwischen den Grundrissen',
+  swipeHelp: 'Zieh die Trennlinie, um von einem Grundriss zum anderen zu wischen.',
+  planOf: 'Grundriss von Variante {letter}',
+  tableCaption: 'Wie sich Variante {right} von Variante {left} unterscheidet',
+  measure: 'Kennzahl',
+  difference: 'Unterschied',
+  rowFloorArea: 'Wohnfläche',
+  rowCost: 'Möbelkosten',
+  rowItems: 'Objekte',
+  rowRooms: 'Räume',
+  rowStars: 'Raumwertung',
+  stars: '{stars} ★',
+  none: 'keine',
+  same: 'gleich',
+};
