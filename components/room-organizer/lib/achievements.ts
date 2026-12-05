@@ -1,5 +1,6 @@
 import { CHALLENGES, challengeAchievementId, challengeProgress, type Challenge } from './challenges';
-import { CURRENCY_SYMBOL, DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
+import { DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
+import { formatMoney } from './format';
 import { totalCost } from './geometry';
 import { t, type MessageId } from './i18n';
 import { furnishedRooms, ROOM_CHECKS, type HouseRoomScore, type KnownCollisions, type RoomType } from './room-score';
@@ -86,7 +87,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       return t('game.achBigSpenderName');
     },
     get description() {
-      return t('game.achBigSpenderDesc', { amount: `${CURRENCY_SYMBOL}10,000` });
+      return t('game.achBigSpenderDesc', { amount: formatMoney(10_000) });
     },
     icon: '💸',
     // "over" means strictly greater than — exactly 10,000 doesn't count.
@@ -233,7 +234,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       return t('game.achOpenPlanName');
     },
     get description() {
-      return t('game.achOpenPlanDesc', { amount: `${CURRENCY_SYMBOL}3,000` });
+      return t('game.achOpenPlanDesc', { amount: formatMoney(3_000) });
     },
     icon: '🏷️',
     isMet: (layout) => {
@@ -397,7 +398,8 @@ function primeRooms(layout: RoomLayout, known: KnownCollisions | undefined): voi
   if (known) furnishedRooms(layout, known);
 }
 
-const ROOM_GOAL_IDS: readonly string[] = ['real-kitchen', 'five-stars', 'five-star-bedroom', 'chefs-kitchen', 'home-sweet-home', 'night-owl'];
+/** The goals that read room scores (`furnishedRooms`); achievements.test.ts checks the list is whole. */
+export const ROOM_GOAL_IDS: readonly string[] = ['real-kitchen', 'five-stars', 'five-star-bedroom', 'chefs-kitchen', 'home-sweet-home', 'night-owl'];
 
 /** Whether the house is played under a brief whose badge isn't earned yet: its goals may read room scores (#909). */
 function playsUnearnedBrief(layout: RoomLayout, unlocked: ReadonlySet<string>): boolean {

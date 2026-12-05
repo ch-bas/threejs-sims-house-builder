@@ -2,16 +2,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_LAYOUT, layoutReducer } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { ACHIEVEMENTS, achievementsEarned } from './achievements';
+import { ACHIEVEMENTS, achievementsEarned, ROOM_GOAL_IDS } from './achievements';
 import { DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
 import { hasCollisions } from './geometry';
-import { houseRoomScores, ROOM_CHECKS } from './room-score';
+import { setLanguage } from './i18n';
+import { furnishedRooms, houseRoomScores, ROOM_CHECKS } from './room-score';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone } from './types';
 
 // The room goals' collision passes are counted (#903): the real check, watched.
 vi.mock('./geometry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./geometry')>();
   return { ...actual, hasCollisions: vi.fn(actual.hasCollisions) };
+});
+
+// Which goals read the room scores (ROOM_GOAL_IDS): the real scorer, watched.
+vi.mock('./room-score', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./room-score')>();
+  return { ...actual, furnishedRooms: vi.fn(actual.furnishedRooms) };
 });
 
 function achievement(id: string) {
@@ -441,5 +448,39 @@ describe('room goals (#903)', () => {
     achievementsEarned('edit', before, after, others);
     const checked = new Set(watched.mock.calls.map((call) => call[1]));
     expect(checked).toEqual(new Set([after.floors[2]!.items]));
+  });
+});
+
+describe('ROOM_GOAL_IDS (#613)', () => {
+  it('lists exactly the achievements that read the room scores, so none is earned without its rooms primed', () => {
+    const zone: RoomZone = { id: 'k', name: 'Kitchen', color: '#ffffff', x: -4, z: -4, w: 4, d: 3 };
+    const items = ['fridge', 'stove', 'counter', 'bed', 'lamp'].map((type, i) =>
+      makeItem({ id: type, type, name: type, width: 0.5, depth: 0.5, position: { x: -3.5 + i * 0.7, z: -3 } })
+    );
+    const watched = vi.mocked(furnishedRooms);
+    const readers = ACHIEVEMENTS.filter((achievement) => achievement.challengeId === undefined).filter((achievement) => {
+      // A fresh layout each time: the scores are kept per layout.
+      const layout = makeLayout({ floors: [makeFloor({ items: [...items], zones: [zone] })] });
+      watched.mockClear();
+      achievement.isMet(layout);
+      achievement.progress?.(layout);
+      return watched.mock.calls.length > 0;
+    });
+    expect(readers.map((achievement) => achievement.id).sort()).toEqual([...ROOM_GOAL_IDS].sort());
+  });
+});
+
+describe('money in achievement descriptions', () => {
+  it('is written the way the language writes money', async () => {
+    const goal = (id: string) => ACHIEVEMENTS.find((a) => a.id === id)!;
+    expect(goal('open-plan').description).toBe('Built a layout under $3,000 with at least 5 items.');
+    expect(goal('big-spender').description).toBe('Own over $10,000 of furniture.');
+    await setLanguage('de');
+    try {
+      expect(goal('open-plan').description).toContain('$3.000');
+      expect(goal('big-spender').description).toContain('$10.000');
+    } finally {
+      await setLanguage('en');
+    }
   });
 });
