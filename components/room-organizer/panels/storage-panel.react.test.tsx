@@ -10,7 +10,9 @@ import { createBackup } from '../lib/backup';
 import { readStorageCare } from '../lib/backup-reminder';
 import { subscribeNotices } from '../lib/editor-notices';
 import { deleteNamedLayout, listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
+import { deleteFromAlbum, openAlbum, resetAlbumForTests } from '../lib/photo-album';
 import { downloadTextFile } from '../lib/plan-export/download';
+import { measureStorage } from '../lib/storage-meter';
 import { listSnapshots, recordSnapshot } from '../lib/version-history';
 import { USAGE_COUNT_STORAGE_KEY, loadUsageCountChoice } from '../lib/visit-count';
 import { StoragePanel } from './storage-panel';
@@ -220,5 +222,47 @@ describe('storage card (#615, #620)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('storage card: the Album line (#912)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    cleanup();
+    resetAlbumForTests();
+  });
+
+  function photo(id: string, takenAt: number) {
+    return { id, houseId: 'house-a', takenAt, hour: 12, weather: 'clear' as const, image: new ArrayBuffer(2048), imageType: 'image/jpeg', thumb: null };
+  }
+
+  it('shows the album’s photos and size apart from the bar, and follows a delete', async () => {
+    const album = await openAlbum(null);
+    await album.put(photo('a', 1000));
+    await album.put(photo('b', 2000));
+    setup();
+    const line = await screen.findByTestId('storage-album');
+    expect(line.textContent).toContain('Photo album');
+    expect(line.textContent).toContain('2 photos');
+    expect(line.textContent).toContain('4.0 KB');
+    expect(line.textContent).toContain('Backups don’t include photos.');
+    // The album isn't localStorage: the meter's figure leaves it out.
+    expect(screen.getByRole('meter', { name: 'Browser storage used' }).getAttribute('aria-valuenow')).toBe(String(measureStorage(localStorage).total));
+    await act(async () => {
+      await deleteFromAlbum(['a']);
+    });
+    await waitFor(() => expect(screen.getByTestId('storage-album').textContent).toContain('1 photo'));
+    await act(async () => {
+      await deleteFromAlbum(['b']);
+    });
+    await waitFor(() => expect(screen.queryByTestId('storage-album')).toBeNull());
+  });
+
+  it('has no Album line with no photos', async () => {
+    setup();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('storage-album')).toBeNull();
   });
 });

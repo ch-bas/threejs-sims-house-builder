@@ -145,6 +145,9 @@ export const storage: Translation<typeof en> = {
   tenantCustomSets: '自定义套装',
   tenantSettings: '设置',
   tenantOther: '此地址上的其他网站',
+  tenantAlbum: '相册',
+  albumPhotos: (p) => plural(n(p), { other: '{count} 张照片' }, 'zh'),
+  albumApart: '保存在此浏览器的数据库中，不占用上方的空间。备份不包含照片。',
 
   planImageGone: '平面图图片已不在此浏览器的存储中（浏览器可能已将其清除）。请恢复包含它的备份，或重新上传。',
   planImageUnreadable: '暂时无法从此浏览器的存储中读取平面图图片。它仍随房屋一起保存：请重新加载后再试。',

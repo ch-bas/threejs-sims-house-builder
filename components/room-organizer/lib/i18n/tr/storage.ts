@@ -148,6 +148,9 @@ export const storage: Translation<typeof en> = {
   tenantCustomSets: 'Özel setler',
   tenantSettings: 'Ayarlar',
   tenantOther: 'Bu adresteki diğer siteler',
+  tenantAlbum: 'Fotoğraf albümü',
+  albumPhotos: (p) => `${n(p)} fotoğraf`,
+  albumApart: 'Bu tarayıcının veritabanında, yukarıdaki alanın dışında saklanır. Yedekler fotoğrafları içermez.',
 
   // lib/plan-image-ref.ts
   planImageGone:

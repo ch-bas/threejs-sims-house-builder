@@ -7,6 +7,7 @@ import { formatAge } from '../lib/format';
 import {
   ALBUM_MAX_EDGE,
   albumPhotoFile,
+  beforeAfterPair,
   browserImageChannels,
   deleteFromAlbum,
   sharePhoto,
@@ -87,6 +88,46 @@ function AlbumRow({ photo, houseName, now, onDeleting, onShare }: AlbumRowProps)
   );
 }
 
+interface BeforeAfterProps {
+  before: AlbumPhoto;
+  after: AlbumPhoto;
+  now: number;
+}
+
+/** One side of the pair: the thumbnail, then which side and how long ago. */
+function PairSide({ photo, caption }: { photo: AlbumPhoto; caption: string }): JSX.Element {
+  return (
+    <figure className="pc-photo-pair-side">
+      {photo.thumb ? (
+        // A data URL from the album, which next/image has nothing to optimise.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photo.thumb} alt="" className="pc-photo-pair-thumb" />
+      ) : (
+        <span className="pc-photo-pair-thumb" />
+      )}
+      <figcaption className="pc-photo-pair-caption">{caption}</figcaption>
+    </figure>
+  );
+}
+
+/**
+ * "Before / after" (#912): the house's first photo beside its latest, a
+ * cheap sense of how far it has come. Both are rows of the list below too,
+ * where they are downloaded, shared or deleted.
+ */
+function BeforeAfter({ before, after, now }: BeforeAfterProps): JSX.Element {
+  const t = useT();
+  return (
+    <section className="pc-photo-pair" aria-label={t('panelsBView.beforeAfter')}>
+      <p className="pc-photo-pair-title">{t('panelsBView.beforeAfter')}</p>
+      <div className="pc-photo-pair-row">
+        <PairSide photo={before} caption={t('panelsBView.beforeAge', { age: formatAge(Math.max(0, now - before.takenAt)) })} />
+        <PairSide photo={after} caption={t('panelsBView.afterAge', { age: formatAge(Math.max(0, now - after.takenAt)) })} />
+      </div>
+    </section>
+  );
+}
+
 export interface PhotoAlbumProps {
   id: string;
   photos: AlbumPhoto[] | null;
@@ -108,6 +149,7 @@ export interface PhotoAlbumProps {
 export function PhotoAlbum({ id, photos, state, houseName, onShared, channels: given }: PhotoAlbumProps): JSX.Element {
   const t = useT();
   const now = Date.now();
+  const pair = photos ? beforeAfterPair(photos) : null;
   // Asked once: whether the sheet takes an image doesn't change in a session.
   const [channels] = useState<FileChannels>(() => given ?? browserImageChannels());
   // One sheet at a time: a second tap while it is open would fail and download.
@@ -140,21 +182,24 @@ export function PhotoAlbum({ id, photos, state, houseName, onShared, channels: g
       ) : photos.length === 0 ? (
         <p className="pc-photo-album-note">{t('panelsBView.albumEmpty')}</p>
       ) : (
-        <ul className="pc-photo-album-list">
-          {photos.map((photo, index) => (
-            <AlbumRow
-              key={photo.id}
-              photo={photo}
-              houseName={houseName}
-              now={now}
-              onShare={channels.shareFile ? () => share(photo) : undefined}
-              onDeleting={(done) => {
-                if (done === null) focusRowRef.current = index;
-                else if (!done) focusRowRef.current = null;
-              }}
-            />
-          ))}
-        </ul>
+        <>
+          {pair && <BeforeAfter before={pair.before} after={pair.after} now={now} />}
+          <ul className="pc-photo-album-list">
+            {photos.map((photo, index) => (
+              <AlbumRow
+                key={photo.id}
+                photo={photo}
+                houseName={houseName}
+                now={now}
+                onShare={channels.shareFile ? () => share(photo) : undefined}
+                onDeleting={(done) => {
+                  if (done === null) focusRowRef.current = index;
+                  else if (!done) focusRowRef.current = null;
+                }}
+              />
+            ))}
+          </ul>
+        </>
       )}
       {photos !== null && photos.length > 0 && (
         <p className="pc-photo-album-note">{t('panelsBView.albumCopyNote', { edge: ALBUM_MAX_EDGE })}</p>

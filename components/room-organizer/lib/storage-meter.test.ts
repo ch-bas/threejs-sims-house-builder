@@ -5,6 +5,7 @@ import { LIBRARY_KEY_PREFIX } from './library';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
 import {
+  albumMeterLine,
   formatStorageSize,
   measureStorage,
   tenantOfKey,
@@ -78,5 +79,18 @@ describe('storage meter (#615)', () => {
     expect(formatStorageSize(2048)).toBe('2.0 KB');
     expect(formatStorageSize(300 * 1024)).toBe('300 KB');
     expect(formatStorageSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+});
+
+describe('storage meter: the Album line (#912)', () => {
+  it('shows the album’s photos and bytes on a line of its own', () => {
+    expect(albumMeterLine({ photos: 3, bytes: 3 * 1024 * 1024 })).toEqual({ label: 'Photo album', count: '3 photos', size: '3.0 MB' });
+    expect(albumMeterLine({ photos: 1, bytes: 2048 })).toEqual({ label: 'Photo album', count: '1 photo', size: '2.0 KB' });
+  });
+
+  it('has no line for an empty or unread album', () => {
+    expect(albumMeterLine(null)).toBeNull();
+    expect(albumMeterLine({ photos: 0, bytes: 0 })).toBeNull();
+    expect(albumMeterLine({ photos: Number.NaN, bytes: 10 })).toBeNull();
   });
 });

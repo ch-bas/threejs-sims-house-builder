@@ -3,6 +3,8 @@ import {
   ALBUM_CAP,
   albumFileExtension,
   albumPhotoFile,
+  albumUsageOf,
+  beforeAfterPair,
   browserImageChannels,
   createMemoryAlbumStore,
   deleteFromAlbum,
@@ -12,9 +14,11 @@ import {
   isAlbumPhoto,
   isQuotaError,
   keepInAlbum,
+  measureAlbum,
   newPhotoId,
   oldestFirst,
   openAlbum,
+  photoBytes,
   photoShareData,
   resetAlbumForTests,
   saveToAlbum,
@@ -290,5 +294,49 @@ describe('photo album (#912)', () => {
 
   it('mints distinct ids', () => {
     expect(newPhotoId(1)).not.toBe(newPhotoId(1));
+  });
+});
+
+describe('photo album: before / after and the meter (#912)', () => {
+  it('pairs the first photo with the latest, in any order', () => {
+    const pair = beforeAfterPair([photo('mid', 2000), photo('last', 3000), photo('first', 1000)]);
+    expect(pair?.before.id).toBe('first');
+    expect(pair?.after.id).toBe('last');
+  });
+
+  it('has no pair under two photos, or when every photo shares one moment', () => {
+    expect(beforeAfterPair([])).toBeNull();
+    expect(beforeAfterPair([photo('only', 1000)])).toBeNull();
+    expect(beforeAfterPair([photo('a', 1000), photo('b', 1000)])).toBeNull();
+  });
+
+  it('counts a photo’s bytes as its copy plus its thumbnail', () => {
+    expect(photoBytes({ image: new ArrayBuffer(100), thumb: null })).toBe(100);
+    expect(photoBytes({ image: new ArrayBuffer(100), thumb: 'data:image/jpeg;base64,AAAA' })).toBe(100 + 27);
+    expect(albumUsageOf([])).toEqual({ photos: 0, bytes: 0 });
+  });
+
+  it('measures every house’s photos together', async () => {
+    const store = createMemoryAlbumStore();
+    await fill(store, 3);
+    await fill(store, 2, 'house-b');
+    expect(await store.measure()).toEqual({ photos: 5, bytes: 5 * 8 });
+  });
+
+  it('never creates the database just to measure it', async () => {
+    const open = vi.fn(() => {
+      throw new DOMException('should not open', 'SecurityError');
+    });
+    const factory = { open, databases: () => Promise.resolve([{ name: 'something-else', version: 1 }]) } as unknown as IDBFactory;
+    expect(await measureAlbum(factory)).toEqual({ photos: 0, bytes: 0 });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('measures the page’s album once it is open, and a memory album where there is no database', async () => {
+    const store = await openAlbum(null);
+    await fill(store, 2);
+    expect(await measureAlbum(null)).toEqual({ photos: 2, bytes: 16 });
+    resetAlbumForTests();
+    expect(await measureAlbum(null)).toEqual({ photos: 0, bytes: 0 });
   });
 });

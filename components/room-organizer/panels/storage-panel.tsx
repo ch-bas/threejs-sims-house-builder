@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { backUpFromClick } from '../hooks/use-backup-reminder';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
+import { useAlbumUsage } from '../hooks/use-photo-album';
 import { browserStorageManager } from '../hooks/use-storage-persist';
 import { useT } from '../hooks/use-t';
 import { latestReplaceRecovery, offerBackupReplace, offerBackupRestore, offerPutBack, subscribeBackupRestored } from '../lib/backup-file';
@@ -21,6 +22,7 @@ import {
   STORAGE_QUOTA_CHARS,
   STORAGE_TENANTS,
   TENANT_LABELS,
+  albumMeterLine,
   formatStorageSize,
   measureStorage,
   type StorageTenant,
@@ -72,6 +74,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   // The anonymous visit count's switch (#1037), per device; none in a build without a counter.
   const counted = useSyncExternalStore(subscribeUsageCountChoice, readUsageCountChoice, countOnByDefault);
   const [hasCounter] = useState(() => buildSiteCode() !== null);
+  const albumUsage = useAlbumUsage();
 
   useEffect(() => {
     let live = true;
@@ -220,6 +223,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   const used = usage.total;
   const fill = Math.min(1, used / STORAGE_QUOTA_CHARS);
   const restorePointChars = usage.byTenant.restorePoints;
+  const albumLine = albumMeterLine(albumUsage);
 
   return (
     <Card>
@@ -265,6 +269,19 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             </li>
           ))}
         </ul>
+
+        {albumLine && (
+          // #912: the photo album is IndexedDB, apart from the bar's localStorage quota.
+          <div className="space-y-0.5 text-xs" data-testid="storage-album">
+            <p className="flex items-center gap-2">
+              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full border border-slate-400" />
+              <span className="flex-1">{albumLine.label}</span>
+              <span className="tabular-nums text-muted-foreground">{albumLine.count}</span>
+              <span className="tabular-nums text-muted-foreground">{albumLine.size}</span>
+            </p>
+            <p className="text-muted-foreground">{t('storage.albumApart')}</p>
+          </div>
+        )}
 
         {usage.libraryHouses.length > 0 && (
           <div className="space-y-1">

@@ -53,6 +53,48 @@ export interface AlbumStore {
   remove(ids: readonly string[]): Promise<void>;
   /** One house's photos, oldest first. */
   listHouse(houseId: string): Promise<AlbumPhoto[]>;
+  /** Every house's photos together: how many, and their bytes (`photoBytes`). */
+  measure(): Promise<AlbumUsage>;
+}
+
+/** What the album holds, for the Storage & backup meter (#912). */
+export interface AlbumUsage {
+  photos: number;
+  bytes: number;
+}
+
+/**
+ * A photo's share of the album, in bytes: the JPEG copy plus its thumbnail
+ * (a data URL, one byte a character). Records' keys and fields add a few
+ * bytes more, which the meter leaves out.
+ */
+export function photoBytes(photo: Pick<AlbumPhoto, 'image' | 'thumb'>): number {
+  return photo.image.byteLength + (photo.thumb?.length ?? 0);
+}
+
+/** Add up `photos` for the meter. */
+export function albumUsageOf(photos: Iterable<Pick<AlbumPhoto, 'image' | 'thumb'>>): AlbumUsage {
+  let count = 0;
+  let bytes = 0;
+  for (const photo of photos) {
+    count += 1;
+    bytes += photoBytes(photo);
+  }
+  return { photos: count, bytes };
+}
+
+/**
+ * The album's "Before / after" pair (#912): the house's first photo and its
+ * latest, whatever order `photos` come in; null under two photos, or when
+ * all of them were taken at the same moment (there is no "before" then).
+ */
+export function beforeAfterPair<T extends Pick<AlbumPhoto, 'id' | 'takenAt'>>(photos: readonly T[]): { before: T; after: T } | null {
+  if (photos.length < 2) return null;
+  const sorted = [...photos].sort((a, b) => a.takenAt - b.takenAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const before = sorted[0];
+  const after = sorted[sorted.length - 1];
+  if (!before || !after || before.takenAt === after.takenAt) return null;
+  return { before, after };
 }
 
 export type AlbumSaveResult =
@@ -249,6 +291,9 @@ export function createMemoryAlbumStore(state: AlbumState = 'session'): AlbumStor
     listHouse(houseId) {
       return Promise.resolve(oldestFirst([...photos.values()].filter((photo) => photo.houseId === houseId)));
     },
+    measure() {
+      return Promise.resolve(albumUsageOf(photos.values()));
+    },
   };
 }
 
@@ -354,6 +399,29 @@ export async function createIndexedDbAlbumStore(factory: IDBFactory): Promise<Al
       const found = await requestResult(transaction.objectStore(PHOTOS).index(BY_HOUSE).getAll(houseId) as IDBRequest<unknown[]>);
       return oldestFirst(found.filter(isAlbumPhoto));
     },
+    async measure() {
+      // A cursor holds one record at a time: 30 photos of every house never
+      // sit in memory together just to be counted.
+      const transaction = await begin('readonly');
+      const request = transaction.objectStore(PHOTOS).openCursor();
+      return new Promise<AlbumUsage>((resolve, reject) => {
+        const usage: AlbumUsage = { photos: 0, bytes: 0 };
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) {
+            resolve(usage);
+            return;
+          }
+          const value: unknown = cursor.value;
+          if (isAlbumPhoto(value)) {
+            usage.photos += 1;
+            usage.bytes += photoBytes(value);
+          }
+          cursor.continue();
+        };
+        request.onerror = () => reject(request.error);
+      });
+    },
   };
 }
 
@@ -380,6 +448,25 @@ export function openAlbum(factory: IDBFactory | null = defaultFactory()): Promis
     return store;
   })();
   return opening;
+}
+
+/**
+ * What the album holds (#912), for the Storage & backup meter. The meter
+ * never creates the database: where the browser can list its databases
+ * and the album's isn't there, it is empty without being opened.
+ */
+export async function measureAlbum(factory: IDBFactory | null = defaultFactory()): Promise<AlbumUsage> {
+  if (!current && !opening && factory && !(await albumDatabaseMayExist(factory))) return { photos: 0, bytes: 0 };
+  return (await openAlbum(factory)).measure();
+}
+
+async function albumDatabaseMayExist(factory: IDBFactory): Promise<boolean> {
+  if (typeof factory.databases !== 'function') return true;
+  try {
+    return (await factory.databases()).some((database) => database.name === ALBUM_DB_NAME);
+  } catch {
+    return true;
+  }
 }
 
 /** Move the album to memory for the rest of the session, and tell its viewers. */

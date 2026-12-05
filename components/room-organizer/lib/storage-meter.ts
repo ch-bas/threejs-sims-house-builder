@@ -146,3 +146,30 @@ export function formatStorageSize(chars: number): string {
   if (chars < 1024 * 1024) return `${(chars / 1024).toFixed(chars < 10 * 1024 ? 1 : 0)} KB`;
   return `${(chars / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** What the photo album holds (lib/photo-album `AlbumUsage`). */
+export interface AlbumMeterUsage {
+  photos: number;
+  bytes: number;
+}
+
+/** The meter's Album line (#912): its label, photo count and size. */
+export interface AlbumMeterLine {
+  label: string;
+  count: string;
+  size: string;
+}
+
+/**
+ * The Album line under the meter (#912), from the album's own byte count.
+ * The album lives in IndexedDB, not localStorage, so it is a line of its
+ * own and never part of the bar or the quota above. Null with no photos.
+ */
+export function albumMeterLine(usage: AlbumMeterUsage | null): AlbumMeterLine | null {
+  if (!usage || !(usage.photos > 0)) return null;
+  return {
+    label: t('storage.tenantAlbum'),
+    count: t('storage.albumPhotos', { count: usage.photos }),
+    size: formatStorageSize(Math.max(0, Math.round(usage.bytes))),
+  };
+}
