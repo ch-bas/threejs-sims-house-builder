@@ -1,4 +1,5 @@
-import { NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT, bootTextScript } from '@/components/room-organizer/lib/boot-text';
+import { BOOT_TEXT_META, bootTextMetaScript } from '@/components/room-organizer/lib/boot-text';
+import { NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT } from '@/components/room-organizer/lib/not-found-text';
 import type { Metadata } from 'next';
 
 // The static export writes this as out/404.html, which GitHub Pages serves
@@ -11,12 +12,16 @@ const HOME = process.env.GITHUB_PAGES === 'true' ? '/threejs-sims-house-builder/
 
 export const metadata: Metadata = {
   title: 'Page not found · Three.js Sims-like House Builder',
+  // The words in other languages (#1159), here rather than in the script:
+  // only this page's HTML carries its metadata.
+  other: { [BOOT_TEXT_META]: JSON.stringify(NOT_FOUND_TEXT) },
 };
 
 // In the visitor's language (#1159): the script after the box swaps its
-// texts and the tab title before the first paint, from a table keyed by the
-// `<html lang>` the head script set. suppressHydrationWarning keeps them.
-const BOOT_SCRIPT = bootTextScript(NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT);
+// texts and the tab title before the first paint, from the metadata's table
+// keyed by the `<html lang>` the head script set. suppressHydrationWarning
+// keeps them.
+const BOOT_SCRIPT = bootTextMetaScript(NOT_FOUND_TITLE_AT);
 
 export default function NotFound(): JSX.Element {
   return (

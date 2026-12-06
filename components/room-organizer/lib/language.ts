@@ -57,7 +57,8 @@ let shownTitle: string | null = null;
 let titleWatch: MutationObserver | null = null;
 
 /**
- * Shows `title` and keeps it: React writes the page's own <title> text back
+ * Shows `title` and keeps it; every title change goes through here (from
+ * `markDocument`), or the watch puts the old one back. React writes the page's own <title> text back
  * when it commits the head (Next's metadata, at hydration), which can come
  * after the boot set the language's.
  */

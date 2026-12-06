@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BOOT_LINE, bootLine, bootTextScript, NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT } from './boot-text';
+import { BOOT_LINE, BOOT_TEXT_META, bootLine, bootTextMetaScript, bootTextScript } from './boot-text';
 import { LANG_TAGS, LANGS } from './i18n/core';
 import { common as deCommon } from './i18n/de/common';
 import { panelsBWalk as deWalk } from './i18n/de/panels-b-walk';
@@ -22,6 +22,7 @@ import { common as trCommon } from './i18n/tr/common';
 import { panelsBWalk as trWalk } from './i18n/tr/panels-b-walk';
 import { common as zhCommon } from './i18n/zh/common';
 import { panelsBWalk as zhWalk } from './i18n/zh/panels-b-walk';
+import { NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT } from './not-found-text';
 
 const DICTIONARIES = {
   en: { loading: enWalk.loadingTitle, title: enCommon.documentTitle },
@@ -117,6 +118,20 @@ describe('boot texts (#1159)', () => {
     expect(box.querySelector('h1')?.textContent).toBe(NOT_FOUND_TEXT.tr?.[0]);
     expect(box.querySelector('a')?.textContent).toBe(NOT_FOUND_TEXT.tr?.[2]);
     expect(document.title).toBe(NOT_FOUND_TEXT.tr?.[3]);
+  });
+
+  it('reads the table from the page’s meta tag', () => {
+    const meta = document.createElement('meta');
+    meta.name = BOOT_TEXT_META;
+    meta.content = JSON.stringify(NOT_FOUND_TEXT);
+    document.head.append(meta);
+    document.documentElement.lang = 'pt-BR';
+    const script = bootTextMetaScript(NOT_FOUND_TITLE_AT);
+    expect(script).not.toContain('Página');
+    const box = runAfterBox(NOT_FOUND_BOX, script);
+    expect(box.lang).toBe('pt-BR');
+    expect(box.querySelector('p')?.textContent).toBe(NOT_FOUND_TEXT['pt-BR']?.[1]);
+    expect(document.title).toBe('Página não encontrada · Construtor de casas Three.js');
   });
 
   it('keeps the tab title when React writes the page’s own back', async () => {
