@@ -86,18 +86,43 @@ describe('whatsNewFor', () => {
 describe('pickBullets', () => {
   it('spreads five picks across a long section, in order, first and last included', () => {
     const bullets = Array.from({ length: 10 }, (_, i) => `b${i}`);
-    expect(pickBullets(bullets)).toEqual(['b0', 'b2', 'b5', 'b7', 'b9']);
+    expect(pickBullets(bullets)).toEqual(['b0', 'b2', 'b4', 'b6', 'b9']);
     expect(pickBullets(['a', 'b'])).toEqual(['a', 'b']);
   });
 
-  it("keeps a release's last line, its headline language in 2.2.0 (#1153)", () => {
-    const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
-    const found = whatsNewFor(changelog, '2.2.0');
-    expect(found?.items).toHaveLength(MAX_ITEMS);
-    expect(found?.items).toContain('The app in Hindi: ten languages in all');
-    expect(found?.items.some((item) => item.startsWith("What's new has a Show me link"))).toBe(true);
-    expect(found?.items.some((item) => item.startsWith('Mark two outside corners'))).toBe(true);
-    expect(found?.hints?.[MAX_ITEMS - 1]).toEqual(['language']);
+  it('picks the lines with a Show me marker first, then spreads the rest (#1153)', () => {
+    const marked = (i: number) => `b${i} <!-- show-me: language -->`;
+    const one = Array.from({ length: 10 }, (_, i) => (i === 5 ? marked(i) : `b${i}`));
+    expect(pickIndices(one)).toEqual([0, 2, 5, 6, 9]);
+    // More marked than fit: the picks spread across the marked ones alone.
+    const many = Array.from({ length: 9 }, (_, i) => (i === 4 ? `b${i}` : marked(i)));
+    expect(pickIndices(many)).toEqual([0, 1, 3, 6, 8]);
+  });
+
+  const realChangelog = () => readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+
+  it("keeps each release's new language on its card (#1153)", () => {
+    const changelog = realChangelog();
+    const lines = (version: string) => whatsNewFor(changelog, version)?.items ?? [];
+    // 2.2.0: eight of nine lines are marked; the spread over them keeps the last, Hindi.
+    expect(lines('2.2.0')).toContain('The app in Hindi: ten languages in all');
+    expect(lines('2.2.0').some((item) => item.startsWith("What's new has a Show me link"))).toBe(true);
+    expect(whatsNewFor(changelog, '2.2.0')?.hints?.[MAX_ITEMS - 1]).toEqual(['language']);
+    // 2.1.0: its one marked line, the new languages, is picked first.
+    expect(lines('2.1.0').some((item) => item.startsWith('The app in Indonesian, Spanish and Brazilian Portuguese'))).toBe(true);
+    // 2.0.0 has no markers: the plain spread still reaches its seventh line.
+    expect(lines('2.0.0').some((item) => item.startsWith('The app in English, German, Turkish'))).toBe(true);
+    for (const version of ['2.0.0', '2.1.0', '2.2.0', '2.3.0']) expect(lines(version)).toHaveLength(MAX_ITEMS);
+  });
+
+  it('shows 2.3.0 by its Show me lines: nine are marked, so the five spread across them', () => {
+    expect(whatsNewFor(realChangelog(), '2.3.0')?.items.map((item) => item.split(' ').slice(0, 3).join(' '))).toEqual([
+      "Set the site's",
+      'A wall bed,',
+      'Balconies, and pergolas',
+      'Seasons on the',
+      "Each room's mood",
+    ]);
   });
 
   it('counts bullets under one bold lead as one area', () => {
