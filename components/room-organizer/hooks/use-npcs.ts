@@ -1829,13 +1829,15 @@ function arriveAtStop(
   refreshStranded(npc, nav, spots);
   // Arrived where it set out for (not dropped short of a seat it lost).
   npc.using = npc.destination >= 0 ? npc.seeking : null;
+  // A garden chore reached (#1121, #1122) is done now; the walker shows it through the stop.
+  const care = npc.careSpot ?? null;
+  const reached = care !== null && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH;
+  // Picking feeds no one: the harvest is cooked, then eaten, and those fill the walker (#1122).
+  if (reached && care.care === 'harvest') npc.using = null;
   // #910: the TV it came to watch standing, before the next trip is planned.
   const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
-  // A garden chore reached (#1121, #1122) is done now; the walker shows it through the stop.
-  const care = npc.careSpot ?? null;
-  const reached = care !== null && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH;
   if (reached) gardenChoreDone(care);
   else if (npc.chore !== 'cook' || npc.destination < 0) npc.chore = null;
   npc.nextChore = null;

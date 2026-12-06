@@ -50,6 +50,7 @@ const TENANT_COLOURS: Record<StorageTenant, string> = {
   pasteboard: 'bg-pink-500',
   customSets: 'bg-teal-500',
   myFurniture: 'bg-amber-300',
+  garden: 'bg-lime-500',
   settings: 'bg-slate-400',
   other: 'bg-zinc-300',
 };

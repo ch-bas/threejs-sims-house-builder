@@ -1,4 +1,4 @@
-import { type BuilderContext, material, mesh, lightenHex, buildOrganicBlob } from '../builder-utils';
+import { type BuilderContext, markBedPart, material, mesh, lightenHex, buildOrganicBlob } from '../builder-utils';
 import type * as ThreeNS from 'three';
 
 export function buildPlant({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
@@ -250,6 +250,9 @@ export function buildFlowerBed({ THREE, item, hasCollision, baseColor, opacity }
   );
   soil.position.y = item.height * 0.45;
   group.add(soil);
+  // The bed stays its size while its flowers grow (#1122).
+  markBedPart(rim, item.height * 0.725);
+  markBedPart(soil, item.height * 0.725);
 
   const cols = Math.max(3, Math.floor(item.width / 0.35));
   const rows = Math.max(1, Math.floor(item.depth / 0.35));

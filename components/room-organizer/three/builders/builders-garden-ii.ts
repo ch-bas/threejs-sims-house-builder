@@ -1,5 +1,5 @@
 import { PARASOL_BASE_RADIUS, PARASOL_CANOPY_SHARE, PARASOL_FINIAL, PARASOL_VALANCE, parasolRim } from '../../lib/canopy';
-import { type BuilderContext, type ThreeModule, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
+import { type BuilderContext, type ThreeModule, EDGE, markBedPart, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
 import { ringGeometry, rodGeometry } from './builders-decor-ii';
 import type * as ThreeNS from 'three';
@@ -393,9 +393,14 @@ export function buildVegetablePatch(ctx: BuilderContext): ThreeNS.Group {
     ...[-1, 1].map((s) => softBox(THREE, w, rim, plank, EDGE.wood).translate(0, rim / 2, s * (d / 2 - plank / 2))),
     ...[-1, 1].map((s) => softBox(THREE, plank, rim, d - plank * 2, EDGE.wood).translate(s * (w / 2 - plank / 2), rim / 2, 0)),
   ];
-  group.add(mesh(THREE, mergeParts(THREE, sides), woodMat));
+  const frame = mesh(THREE, mergeParts(THREE, sides), woodMat);
+  group.add(frame);
   const soilY = rim - 0.04;
-  group.add(mesh(THREE, new THREE.BoxGeometry(w - plank * 2, soilY, d - plank * 2).translate(0, soilY / 2, 0), soilMat));
+  const soil = mesh(THREE, new THREE.BoxGeometry(w - plank * 2, soilY, d - plank * 2).translate(0, soilY / 2, 0), soilMat);
+  group.add(soil);
+  // The bed stays its size while its planting grows (#1122).
+  markBedPart(frame, soilY);
+  markBedPart(soil, soilY);
 
   const inner = w - plank * 2 - 0.16;
   const rowZ = [-(d / 2) * 0.55, 0, (d / 2) * 0.55];

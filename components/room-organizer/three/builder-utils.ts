@@ -37,6 +37,22 @@ function isSharedGeometry(geometry: ThreeNS.BufferGeometry): boolean {
 }
 
 /**
+ * A bed's own parts, its rim and soil (#1122), each with the height its
+ * planting grows from: a growing bed draws only its planting smaller. A
+ * WeakMap, not userData (the GLB writes userData).
+ */
+const bedParts = new WeakMap<ThreeNS.Object3D, number>();
+
+export function markBedPart(part: ThreeNS.Object3D, soilTop: number): void {
+  bedParts.set(part, soilTop);
+}
+
+/** The soil top a bed part's planting grows from; undefined for anything else. */
+export function bedPartSoilTop(part: ThreeNS.Object3D): number | undefined {
+  return bedParts.get(part);
+}
+
+/**
  * Textures shared by many materials: the furniture's wood and fabric detail
  * (#756), the ground maps and the lit-window texture. `disposeObject` leaves
  * them alone, or every rebuild would upload them again; their module frees

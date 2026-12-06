@@ -1,5 +1,5 @@
 import { type GardenLook, foliageOfType, seasonFoliageHex } from '../lib/seasons';
-import { type BuilderContext, type FurnitureBuilder, type ThreeModule, buildFallback } from './builder-utils';
+import { type BuilderContext, type FurnitureBuilder, type ThreeModule, bedPartSoilTop, buildFallback } from './builder-utils';
 import { buildToilet, buildBathtub, buildShower, buildWasher } from './builders/builders-bathroom';
 import { buildBed, buildNightstand, buildDresser } from './builders/builders-bedroom';
 // Catalogue II (#1032)
@@ -280,15 +280,21 @@ const WILTED = 0x9c8c4e;
 /**
  * A plant still growing (#1122) is drawn smaller, from the ground up, inside
  * its catalogue box (which still collides); a wilted one droops, and its
- * green parts yellow.
+ * green parts yellow. A bed keeps its rim and soil (`markBedPart`): only
+ * its planting grows, from the soil.
  */
 function growPlant(THREE: ThreeModule, group: ReturnType<FurnitureBuilder>, look: GardenLook): void {
   const growth = look.growth ?? 1;
   if (growth >= 1 && !look.wilted) return;
   const scale = 0.3 + 0.7 * Math.max(0, Math.min(1, growth));
   const droop = look.wilted ? 0.85 : 1;
+  let soil = 0;
+  for (const child of group.children) soil = Math.max(soil, bedPartSoilTop(child) ?? 0);
   for (const child of group.children) {
-    child.position.multiplyScalar(scale).setY(child.position.y * droop);
+    if (bedPartSoilTop(child) !== undefined) continue;
+    // Scaled about the point it grows from: the ground, or the bed's soil.
+    const { x, y, z } = child.position;
+    child.position.set(x * scale, soil + (y - soil) * scale * droop, z * scale);
     child.scale.multiplyScalar(scale).setY(child.scale.y * droop);
   }
   if (!look.wilted) return;

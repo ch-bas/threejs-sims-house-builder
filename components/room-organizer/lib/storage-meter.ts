@@ -1,6 +1,7 @@
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
 import { DESIGN_OPTIONS_KEY, DESIGN_OPTIONS_SAVED_KEY } from './design-options';
+import { GARDEN_STORAGE_KEY } from './garden-care';
 import { t } from './i18n';
 import { LIBRARY_KEY_PREFIX, libraryHouseSlot } from './library';
 import { MY_FURNITURE_STORAGE_KEY } from './my-furniture';
@@ -38,6 +39,7 @@ export type StorageTenant =
   | 'pasteboard'
   | 'customSets'
   | 'myFurniture'
+  | 'garden'
   | 'settings'
   | 'other';
 
@@ -51,6 +53,7 @@ export const STORAGE_TENANTS: readonly StorageTenant[] = [
   'pasteboard',
   'customSets',
   'myFurniture',
+  'garden',
   'settings',
   'other',
 ];
@@ -80,6 +83,10 @@ export const TENANT_LABELS: Readonly<Record<StorageTenant, string>> = {
   get myFurniture() {
     return t('furniture.title');
   },
+  // The growing gardens kept beside the houses (#1122).
+  get garden() {
+    return t('seasons.tenantGarden');
+  },
   get settings() {
     return t('storage.tenantSettings');
   },
@@ -105,6 +112,7 @@ export function tenantOfKey(key: string): StorageTenant {
   if (key === PASTEBOARD_STORAGE_KEY) return 'pasteboard';
   if (key === CUSTOM_SETS_STORAGE_KEY) return 'customSets';
   if (key === MY_FURNITURE_STORAGE_KEY) return 'myFurniture';
+  if (key === GARDEN_STORAGE_KEY) return 'garden';
   if (key.startsWith(APP_KEY_PREFIX)) return 'settings';
   return 'other';
 }
@@ -121,7 +129,7 @@ export interface StorageUsage {
 export type MeteredStore = Pick<Storage, 'length' | 'key' | 'getItem'>;
 
 function emptyTenants(): Record<StorageTenant, number> {
-  return { main: 0, library: 0, restorePoints: 0, keptVersions: 0, recovery: 0, pasteboard: 0, customSets: 0, myFurniture: 0, settings: 0, other: 0 };
+  return { main: 0, library: 0, restorePoints: 0, keptVersions: 0, recovery: 0, pasteboard: 0, customSets: 0, myFurniture: 0, garden: 0, settings: 0, other: 0 };
 }
 
 /** Tally what `store` holds. Never throws: unreadable storage measures as empty. */

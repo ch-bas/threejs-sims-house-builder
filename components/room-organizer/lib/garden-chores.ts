@@ -5,7 +5,8 @@
  * offers one only while the garden wants it (hooks/garden-store): a
  * snowman in winter, a thirsty bed, a ripe crop. Watering and the snowman
  * are pastimes (the fun need); picking is for the hungry, who then carry
- * the harvest to the stove to cook it. Pure.
+ * the harvest to the stove to cook it: picking itself fills no one, the
+ * cooking and the meal do. Pure.
  */
 
 import type { NeedSpot } from './npc-needs';
