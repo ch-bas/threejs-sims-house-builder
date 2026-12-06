@@ -220,6 +220,17 @@ export function purchaseRefusal(layout: Pick<RoomLayout, 'floors' | 'budget'>, p
   return budgetBlockedReason(price, budgetRemaining(layout));
 }
 
+/**
+ * What duplicating `items` buys (#1132): each copy at its copy price, under
+ * a fresh id, so a copy of the porch door (free where it stands) is charged
+ * as the door it becomes, just as the reducer stores it.
+ */
+export function copiesPrice(items: readonly Pick<FurnitureItem, 'price' | 'type' | 'name' | 'openingStyle'>[]): number {
+  let sum = 0;
+  for (const item of items) sum += Math.max(0, pricedCopy(item).price ?? 0);
+  return sum;
+}
+
 /** What a storey's clone is priced from. */
 type CloneSource = Pick<FurnitureItem, 'id' | 'price' | 'category' | 'type' | 'name' | 'openingStyle'>;
 

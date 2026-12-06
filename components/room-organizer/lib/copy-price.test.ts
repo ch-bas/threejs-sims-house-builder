@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { layoutReducer, type LayoutState } from '../hooks/layout-reducer';
-import { budgetRemaining, floorClonePrice } from './budget';
+import { budgetRemaining, copiesPrice, floorClonePrice } from './budget';
 import { quickJobCommission, quickJobItems, quickJobLayout, quickJobWalls } from './career/quick-job';
 import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
 import { cataloguePriceOf, pricedCopy } from './copy-price';
 import { customSetToFurnitureSet } from './custom-sets';
 import { buildFurnitureSet } from './furniture-sets';
 import { planRoomTransfer, type RoomTransferResult } from './room-transfer';
+import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem } from './types';
 
 const QUICK = quickJobCommission();
@@ -42,6 +43,19 @@ describe('copies of free pieces are bought at the catalogue price (#1132)', () =
     expect(copies).toHaveLength(3);
     expect(copies.every((item) => item.price === 800)).toBe(true);
     expect(budgetRemaining(state.layout)).toBe(before - 3 * 800);
+  });
+
+  it('a copy of the porch door is checked at what it is stored and spent at (review S1)', () => {
+    const house = quickHouse();
+    const floor = house.floors[0]!;
+    const entrance = { ...quickItem('quick-door'), id: ENTRANCE_DOOR_ID, locked: true, price: 0 };
+    let state: LayoutState = { layout: { ...house, floors: [{ ...floor, items: [...floor.items.filter((item) => item.id !== 'quick-door'), entrance] }] }, activeFloorIndex: 0 };
+    const before = budgetRemaining(state.layout)!;
+    const asked = copiesPrice([entrance]);
+    state = layoutReducer(state, { type: 'duplicateItem', sourceId: ENTRANCE_DOOR_ID, newId: 'dup-1' });
+    const stored = state.layout.floors[0]!.items.find((item) => item.id === 'dup-1')?.price;
+    const spent = before - budgetRemaining(state.layout)!;
+    expect({ asked, stored, spent }).toEqual({ asked: 320, stored: 320, spent: 320 });
   });
 
   it('a paste of the quick job’s pieces is charged', () => {

@@ -1,9 +1,8 @@
 import { useCallback } from 'react';
-import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { copiesPrice, purchasePrice, purchaseRefusal } from '../lib/budget';
 import { careerLockRefusal } from '../lib/career/career-store';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
-import { pricedCopy } from '../lib/copy-price';
 import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage, removedNames, wallsGoneMessage } from '../lib/editor-notices';
 import { duplicatedSwitchLinks } from '../lib/electrical';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
@@ -350,8 +349,8 @@ export function useItemCommands({
         notifyRefusedOnce(locked, playCue);
         return;
       }
-      // Copies of free pieces are bought at their catalogue price, as the reducer prices them (#1132).
-      if (refuseOverBudget(purchasePrice(copying.map(pricedCopy)))) return;
+      // Each copy as the reducer stores it: under a fresh id, free pieces at their catalogue price (#1132).
+      if (refuseOverBudget(copiesPrice(copying))) return;
       // A barn or pocket door's copy lands half a metre along: it needs room
       // for its track there, as the reducer checks (#1034). All or none, with the reason.
       for (const source of copying) {
