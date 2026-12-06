@@ -21,6 +21,7 @@ import { hasCollisions } from './geometry';
 import { mountBand } from './mount-band';
 import { seatWallFitting, settleWallMountedItem } from './opening-snap';
 import { parseStoredLayout } from './schema';
+import { buildShellColliders } from './walk-collision';
 import { findInteractable } from './walk-interact';
 import type { FurnitureItem, RoomLayout } from './types';
 
@@ -156,6 +157,13 @@ describe('switch links (#1112)', () => {
     expect(reach(lightSwitch(['l1']), true)?.kind).toBe('switch');
     expect(reach(lightSwitch(['l1']), false)).toBeNull();
     expect(reach(lightSwitch(), true)).toBeNull();
+  });
+
+  it('is in sight on the shell wall, whose walk collider takes in the plate', () => {
+    const sw = lightSwitch(['l1']);
+    const colliders = buildShellColliders({ width: 6, depth: 6, floors: [makeFloor({ items: [sw] })] }, 0);
+    const sight = { colliders, feetY: 0, footprint: { width: 6, depth: 6 } };
+    expect(findInteractable([sw], 0, -2.3, 0, -1, sight, { lamps: true })?.kind).toBe('switch');
   });
 });
 
