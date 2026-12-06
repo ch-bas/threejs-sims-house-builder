@@ -7,10 +7,10 @@
  * account. Pure: no React, no Three.js.
  */
 
+import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { openingOutsideSide } from './opening-walls';
 import { pointInRing, floorRooms, type DetectedRoom } from './room-detect';
 import { sunPosition } from './solar';
-import type { KeepOutBuilding } from './floor-keep-out';
 import type { FloorLayout, FurnitureItem, OpeningStyle, RoomLayout, SunSite, Vec2 } from './types';
 
 /** Minutes between samples over the day. */
@@ -120,7 +120,9 @@ const cache = new WeakMap<FloorLayout, CacheEntry>();
 export function cachedRoomSunHours(building: KeepOutBuilding, floorIndex: number, site: SunSite): RoomSunHours[] {
   const floor = building.floors[floorIndex];
   if (!floor) return [];
-  const key = JSON.stringify([site, building.width, building.height, building.cutout ?? null, building.entrance ?? null, building.terrain ?? null, floorIndex]);
+  // The storey's keep-out too: stairs moved on the floor below cut its rooms anew.
+  const keepOut = floorKeepOut(building, floorIndex);
+  const key = JSON.stringify([site, building.width, building.height, building.cutout ?? null, building.entrance ?? null, building.terrain ?? null, floorIndex, keepOut]);
   const hit = cache.get(floor);
   if (hit && hit.key === key) return hit.result;
   const result = roomSunHours(building, floorIndex, site);

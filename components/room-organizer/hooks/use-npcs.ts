@@ -427,6 +427,10 @@ export function useNpcs(options: UseNpcsOptions): void {
     const stopClock = inputsRef.current.subscribeClock?.(() => {
       if (followSun()) inputsRef.current.invalidate?.();
     });
+    // A new true-sun site (#1106) turns the streaks too, walkers standing still or not.
+    const stopSite = layoutStore.subscribe((state, previous) => {
+      if (state.layout.sunSite !== previous.layout.sunSite && followSun()) inputsRef.current.invalidate?.();
+    });
     // Spawns, and poses, the walkers of the storeys drawn now, outside the
     // budget: a paused one (a hidden tab adopting another tab's house) would
     // leave them unposed until it runs.
@@ -504,6 +508,7 @@ export function useNpcs(options: UseNpcsOptions): void {
     return () => {
       removeStep();
       stopClock?.();
+      stopSite();
       sunRef.current = () => false;
       stopCards?.();
       inputsRef.current.cards?.close();

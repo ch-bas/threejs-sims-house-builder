@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useViewSettings } from '../contexts';
+import { useLayoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t as translate } from '../lib/i18n';
 import { floorLabel } from '../lib/i18n/names';
 import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
+import { isNightHour } from '../lib/solar';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
 
@@ -304,10 +306,12 @@ function Stick({ onStick }: { onStick(x: number, y: number, sprint: boolean): vo
 function StatusBar({ floorName, hint, onExit, onAdvanceTime }: { floorName: string; hint?: string; onExit?(): void; onAdvanceTime?(deltaHours: number): void }): JSX.Element {
   const t = useT();
   const { timeOfDay } = useViewSettings('timeOfDay');
+  const sunSite = useLayoutStore((state) => state.layout.sunSite ?? null);
   const hours = Math.floor(timeOfDay);
   const minutes = Math.floor((timeOfDay - hours) * 60);
   const clock = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-  const night = timeOfDay < 6 || timeOfDay >= 19;
+  // The true sun's elevation with a site (#1106), the clock without.
+  const night = isNightHour(timeOfDay, sunSite);
   return (
     <div
       className="pc-top-chip pc-walk-status absolute left-1/2"

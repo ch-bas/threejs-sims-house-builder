@@ -23,6 +23,7 @@ import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/name
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
+import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
@@ -405,7 +406,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
     // sheet — so no item can overprint them.
     renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(fmt(layout.width))} m × ${localiseDecimal(fmt(layout.height))} m`, margin, totalW, theme),
-    renderNorthArrow(totalW - margin / 2, margin, theme),
+    renderNorthArrow(totalW - margin / 2, margin, theme, northArrowTurn(layout.sunSite)),
     renderScaleBar(layout, margin, scale, totalH, theme, unit),
     sheet.schedule ? renderSchedule(sheet.schedule, margin, totalH, theme, unit) : '',
   ];
@@ -1021,19 +1022,23 @@ function ellipsize(text: string, maxPx: number, fontPx: number, bold: boolean): 
 }
 
 /**
- * North arrow (#424). North is fixed — the street side, −z, the top of every
- * plan — so it is a plain upward arrow with an N, centred in the right
- * margin band at the top of the content.
+ * North arrow (#424). The plan's north is the street side, −z, the top of
+ * every plan: a plain upward arrow with an N, centred in the right margin
+ * band at the top of the content. A true-sun site (#1106) turns the arrow
+ * `turn` degrees counter-clockwise to true north; the N stays upright.
  */
-function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme): string {
+function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme, turn = 0): string {
   const tipY = top + 14;
   const baseY = top + 40;
   const notchY = baseY - 7;
+  const turned = turn === 0 ? '' : ` transform="rotate(${fmt(-turn)} ${fmt(cx)} ${fmt((tipY + baseY) / 2)})"`;
   return [
     `<g class="north-arrow" stroke="${theme.label}" stroke-width="1" stroke-linejoin="round">`,
     `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">${escapeHtml(t('exports.north'))}</text>`,
+    turned ? `<g${turned}>` : '',
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx + 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.label}"/>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx - 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.background}"/>`,
+    turned ? '</g>' : '',
     `</g>`,
   ].join('');
 }

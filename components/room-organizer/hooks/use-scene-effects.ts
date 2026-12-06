@@ -77,6 +77,7 @@ import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type 
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
+import { usePhotoModeActive } from './use-photo-mode';
 import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
 import type { StampGhost } from '../canvas-2d/plan-edit';
@@ -1057,7 +1058,9 @@ export function useSceneEffects({
   // Sun hours per room (#1106): the active storey's floor tinted by its
   // approximate hours of direct sun, as on the plan. Keyed on the figures,
   // so an edit that changes no room's sun rebuilds nothing.
-  const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive;
+  // Never in a photo: photo mode hides every overlay of the editor.
+  const photoActive = usePhotoModeActive();
+  const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive && !photoActive;
   const sunHoursKey = sunHoursShown && layout.sunSite
     ? JSON.stringify(cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
     : '';

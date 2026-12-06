@@ -41,6 +41,7 @@ import { stripXmlIllegal } from '../html-escape';
 import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
+import { northArrowTurn } from '../solar';
 import { stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
@@ -635,7 +636,7 @@ function emitFloor(
   if (options.dimensions !== false) emitDimensions(doc, layout, floor, content, cad, chainBand);
   for (const chain of chains) emitOpeningChain(doc, chain, content, cad);
   const [northEastX, northEastY] = cad(content.maxX, content.minZ);
-  emitNorthArrow(doc, [northEastX + chainBand, northEastY]);
+  emitNorthArrow(doc, [northEastX + chainBand, northEastY], northArrowTurn(layout.sunSite));
 
   // Floor title above the plan content (the north wall, unless something stands beyond it).
   const [titleX] = cad(-hw, 0);
@@ -875,14 +876,22 @@ function dimension(
 }
 
 /**
- * North arrow (#424): north is −z, the street side — CAD +Y. A closed arrow
- * head with an N above it, just outside the content's NE corner.
+ * North arrow (#424): the plan's north is −z, the street side — CAD +Y. A
+ * closed arrow head with an N above it, just outside the content's NE
+ * corner. A true-sun site (#1106) turns the head `turn` degrees
+ * counter-clockwise about its middle, to true north.
  */
-function emitNorthArrow(doc: DxfDocument, contentNorthEast: CadPoint): void {
+function emitNorthArrow(doc: DxfDocument, contentNorthEast: CadPoint, turn = 0): void {
   const cx = contentNorthEast[0] + 0.8;
   const top = contentNorthEast[1];
-  const tip: CadPoint = [cx, top];
-  doc.polyline('LABELS', [tip, [cx + 0.18, top - 0.6], [cx, top - 0.45], [cx - 0.18, top - 0.6]], true);
+  const pivot: CadPoint = [cx, top - 0.3];
+  const radians = (turn * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const turned = ([x, y]: CadPoint): CadPoint =>
+    turn === 0 ? [x, y] : [pivot[0] + (x - pivot[0]) * cos - (y - pivot[1]) * sin, pivot[1] + (x - pivot[0]) * sin + (y - pivot[1]) * cos];
+  const head: CadPoint[] = [[cx, top], [cx + 0.18, top - 0.6], [cx, top - 0.45], [cx - 0.18, top - 0.6]];
+  doc.polyline('LABELS', head.map(turned), true);
   doc.text('LABELS', [cx, top + 0.25], 0.25, 'N', 'middle');
 }
 

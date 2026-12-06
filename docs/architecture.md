@@ -183,7 +183,7 @@ components/
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
-    │   ├── solar.ts                     True sun (#1106): sun position from latitude, day, solar hour and street bearing; sunrise/sunset with polar clamping; the stylised hour the sky profile reads; the site's day (`siteDayOfYear`, `siteDate`); the city list
+    │   ├── solar.ts                     True sun (#1106): sun position from latitude, day, solar hour and street bearing; sunrise/sunset with polar clamping; the stylised hour the sky profile reads; the site's day (`siteDayOfYear`, `siteDate`); the city list; true compass sides and the north arrow's turn; Dawn/Dusk and the walk's night by the true sun
     │   ├── sun-hours.ts                 Approximate hours of direct sun per room on the site's day: windows and glazed doors in outside walls against the sun, CPU-sampled (#1106)
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
     │   ├── street.ts                    Window sills, recessed entrance, frontage

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useRoomEditor, useViewSettings } from '../contexts';
+import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { type MessageId, useT } from '../hooks/use-t';
 import { formatDayOfYear, formatSolarClock } from '../lib/format';
 import {
@@ -68,6 +69,9 @@ function DegreeField({ id, value, min, max, onCommit }: DegreeFieldProps): JSX.E
       return;
     }
     onCommit(Math.max(min, Math.min(max, parsed)));
+    // The site stores the value cleaned (rounded, the bearing wrapped): when
+    // that leaves it as it was, no new value comes back to reset the text.
+    setDraft(String(value));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.repeat) return;
@@ -215,6 +219,9 @@ export function SunSitePanel(): JSX.Element {
 export function SunDateSlider(): JSX.Element | null {
   const { layout, actions } = useRoomEditor();
   const t = useT();
+  // The date is the house's, and EXPLORE never edits the house (#643).
+  const exploring = useExploring();
+  const lockedHint = useNotWhileExploring();
   const site = layout.sunSite;
   if (!site) return null;
   const date = formatDayOfYear(site.day);
@@ -232,7 +239,11 @@ export function SunDateSlider(): JSX.Element | null {
         value={site.day}
         aria-label={t('sun.dateAria')}
         aria-valuetext={date}
-        onChange={(event) => actions.setSunSite({ ...site, day: Number.parseInt(event.target.value, 10) })}
+        disabled={exploring}
+        {...(exploring ? { title: lockedHint } : {})}
+        onChange={(event) => {
+          if (!exploring) actions.setSunSite({ ...site, day: Number.parseInt(event.target.value, 10) });
+        }}
         className="w-full"
       />
     </div>
