@@ -4,8 +4,10 @@
  * React, no Three.js.
  *
  * The date is the true sun's (`siteDayOfYear`, #1106) when the house has a
- * site, read with the site's hemisphere; without one it is the device's
- * calendar date, read as the northern hemisphere (set a site to change it).
+ * site, read with the site's hemisphere. Without one a house has no season
+ * and looks as it always did (summer, every seasonal piece listed), unless
+ * this device's switch makes seasons follow today's date
+ * (lib/season-today), read in the device's hemisphere.
  */
 
 import { dayOfYearOf, siteDayOfYear } from './solar';
@@ -15,8 +17,8 @@ export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
 export const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
-/** Where the season comes from: the house's own date, or the device's. */
-export type SeasonSource = 'site' | 'today';
+/** Where the season comes from: the house's own date, the device's, or nowhere (no season). */
+export type SeasonSource = 'site' | 'today' | 'none';
 
 /** The meteorological season of a day of the year (1..365): March–May is spring in the north, autumn in the south. */
 export function seasonOfDay(day: number, latitude = 1): Season {
@@ -26,11 +28,20 @@ export function seasonOfDay(day: number, latitude = 1): Season {
   return SEASONS[(SEASONS.indexOf(north) + 2) % 4]!;
 }
 
-/** The house's season and where it came from. */
-export function houseSeason(layout: Pick<RoomLayout, 'sunSite'>, today: Date): { season: Season; source: SeasonSource } {
+/**
+ * The house's season and where it came from: the site's date when it has
+ * one; else today's (in `hemisphere`) when the device follows it; else none.
+ */
+export function houseSeason(
+  layout: Pick<RoomLayout, 'sunSite'>,
+  today: Date,
+  followToday = false,
+  hemisphere: -1 | 1 = 1
+): { season: Season | null; source: SeasonSource } {
   const day = siteDayOfYear(layout);
   if (day !== null && layout.sunSite) return { season: seasonOfDay(day, layout.sunSite.latitude), source: 'site' };
-  return { season: seasonOfDay(dayOfYearOf(today)), source: 'today' };
+  if (followToday) return { season: seasonOfDay(dayOfYearOf(today), hemisphere), source: 'today' };
+  return { season: null, source: 'none' };
 }
 
 // --- foliage ----------------------------------------------------------------
@@ -70,10 +81,12 @@ export function seasonFoliage(base: number, kind: FoliageKind, season: Season, a
   return { color: mix(base, kind === 'evergreen' ? 0xdfe8ee : 0x5d6b4c, kind === 'evergreen' ? 0.3 : 0.45), visible: true };
 }
 
-/** `seasonFoliage` for a '#rrggbb' colour, as the furniture builders take it. */
+/** `seasonFoliage` for a '#rrggbb' (or '#rgb') colour, as the furniture builders take it; anything else unchanged. */
 export function seasonFoliageHex(hex: string, kind: FoliageKind, season: Season): string {
-  const base = Number.parseInt(hex.replace('#', ''), 16);
-  if (!Number.isFinite(base)) return hex;
+  const digits = hex.replace('#', '');
+  const full = /^[0-9a-f]{3}$/i.test(digits) ? [...digits].map((digit) => digit + digit).join('') : digits;
+  if (!/^[0-9a-f]{6}$/i.test(full)) return hex;
+  const base = Number.parseInt(full, 16);
   return `#${seasonFoliage(base, kind, season).color.toString(16).padStart(6, '0')}`;
 }
 
@@ -145,10 +158,10 @@ export function decorSeason(type: string): Season | null {
   return Object.hasOwn(DECOR_SEASON, type) ? DECOR_SEASON[type]! : null;
 }
 
-/** Whether the catalogue lists a type now: all-year pieces always, seasonal ones in their season. */
-export function inSeason(type: string, season: Season): boolean {
+/** Whether the catalogue lists a type now: all-year pieces always, seasonal ones in their season (all of them with no season). */
+export function inSeason(type: string, season: Season | null): boolean {
   const own = decorSeason(type);
-  return own === null || own === season;
+  return own === null || season === null || own === season;
 }
 
 // --- how a garden piece is drawn ---------------------------------------------------

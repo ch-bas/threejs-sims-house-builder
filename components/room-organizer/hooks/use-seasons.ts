@@ -26,12 +26,13 @@ export function useGardenLooks(sunSite: SunSite | undefined): GardenLooks {
   const growing = useSyncExternalStore(subscribeGardenLooks, gardenLooks, gardenLooks);
   return useMemo(
     () => ({
-      key: `${season}|${living ? JSON.stringify([...growing]) : ''}`,
+      key: `${season ?? ''}|${living ? JSON.stringify([...growing]) : ''}`,
       lookOf: (item) => {
         const grown = living ? growing.get(item.id) : undefined;
-        const turns = foliageOfType(item.type) !== null;
+        // No season (no site, the device switch off): the catalogue's own colours.
+        const turns = season !== null && foliageOfType(item.type) !== null;
         if (!grown && !turns) return undefined;
-        return { ...(turns ? { season } : {}), ...grown };
+        return { ...(turns && season ? { season } : {}), ...grown };
       },
     }),
     [season, living, growing]
@@ -54,7 +55,7 @@ export interface UseSeasonSceneOptions {
  * effect), and while the time cycle runs each new day draws its weather
  * from the season's odds. Colours only: no light and no new shader.
  */
-export function useSeasonScene({ viewStore, sunSite, enabled, sceneRef, invalidate, requestShadowUpdate }: UseSeasonSceneOptions): Season {
+export function useSeasonScene({ viewStore, sunSite, enabled, sceneRef, invalidate, requestShadowUpdate }: UseSeasonSceneOptions): Season | null {
   const { season } = useHouseSeason(sunSite);
   // The walkers build a snowman only in winter.
   useEffect(() => setGardenSeason(season), [season]);
@@ -67,18 +68,29 @@ export function useSeasonScene({ viewStore, sunSite, enabled, sceneRef, invalida
   }, [enabled, season, sceneRef, invalidate, requestShadowUpdate]);
 
   // A new day of the cycle brings the season's weather: snow only in
-  // winter, rain most in autumn. Only the running cycle: a slider drag or a
-  // preset past midnight is the player's own choice of hour.
+  // winter, rain most in autumn. Only in EXPLORE with the cycle running (a
+  // slider drag or a preset past midnight is the player's own choice of
+  // hour), only with a season, and never over a weather the player picked
+  // this session: theirs stays.
   const seasonRef = useRef(season);
   seasonRef.current = season;
-  useEffect(
-    () =>
-      viewStore.subscribe((state, previous) => {
-        if (!state.autoCycleLighting || !passedMidnight(previous.view.timeOfDay, state.view.timeOfDay)) return;
-        const weather = pickDayWeather(seasonRef.current, Math.random);
-        if (weather !== state.view.weather) state.actions.setView((view) => ({ ...view, weather }));
-      }),
-    [viewStore]
-  );
+  useEffect(() => {
+    let rolling = false;
+    let picked = false;
+    return viewStore.subscribe((state, previous) => {
+      if (!rolling && state.view.weather !== previous.view.weather) picked = true;
+      const season = seasonRef.current;
+      if (picked || season === null || state.gameMode !== 'live' || !state.autoCycleLighting) return;
+      if (!passedMidnight(previous.view.timeOfDay, state.view.timeOfDay)) return;
+      const weather = pickDayWeather(season, Math.random);
+      if (weather === state.view.weather) return;
+      rolling = true;
+      try {
+        state.actions.setView((view) => ({ ...view, weather }));
+      } finally {
+        rolling = false;
+      }
+    });
+  }, [viewStore]);
   return season;
 }

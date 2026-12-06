@@ -26,10 +26,12 @@ import {
   groundUnderPointer,
   invertClientToWorld,
 } from '../lib/placement-ghost';
+import { foliageOfType } from '../lib/seasons';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
 import { ignoresKey } from '../lib/walk-input';
 import { pointerOnCanvas } from '../three/drag-handlers';
 import { buildPlacementGhost, type PlacementGhostMesh } from '../three/placement-ghost';
+import { gardenSeason } from './garden-store';
 import type { CatalogItem, FurnitureItem, Vec2 } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -232,8 +234,11 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
     let mesh: PlacementGhostMesh | null = null;
     const THREE = p.threeModuleRef.current;
     const scene = p.sceneRef.current;
+    // A tree or hedge in the scene's season (#1121), as it will be built.
+    const season = gardenSeason();
+    const look = season !== null && foliageOfType(ghost.type) !== null ? { season } : undefined;
     if (!view2D && sceneReady && THREE && scene) {
-      mesh = buildPlacementGhost(THREE, ghostItem(ghost, live.position, 0), storeyHeight);
+      mesh = buildPlacementGhost(THREE, ghostItem(ghost, live.position, 0), storeyHeight, look);
       scene.add(mesh.group);
     }
     // A run's other sections: built as the run first needs them, then kept
@@ -243,7 +248,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
       if (index === 0) return mesh;
       if (!THREE || !scene || !mesh) return null;
       while (runMeshes.length < index) {
-        const extra = buildPlacementGhost(THREE, ghostItem(ghost, live.position, 0), storeyHeight);
+        const extra = buildPlacementGhost(THREE, ghostItem(ghost, live.position, 0), storeyHeight, look);
         scene.add(extra.group);
         runMeshes.push(extra);
       }

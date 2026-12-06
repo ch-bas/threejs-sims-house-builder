@@ -25,7 +25,7 @@ export const GARDEN_STORAGE_KEY = 'standalone-room-organizer-garden';
 /** How long after a change the gardens are written (ms). */
 const SAVE_DELAY = 3000;
 
-let season: Season = 'summer';
+let season: Season | null = null;
 let houseId: string | null = null;
 let care: GardenCare | null = null;
 /** Item id → type, for the looks and the chores. */
@@ -36,9 +36,14 @@ let looksKey = '';
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 
-/** The house's season, as the scene shows it. */
-export function setGardenSeason(next: Season): void {
+/** The house's season, as the scene shows it; null with none (no site, the device switch off). */
+export function setGardenSeason(next: Season | null): void {
   season = next;
+}
+
+/** The season the scene shows now, for what is built outside the furniture effect (the placement ghost). */
+export function gardenSeason(): Season | null {
+  return season;
 }
 
 function storedGardens(): Map<string, GardenCare> {
@@ -134,7 +139,7 @@ export function flushGarden(): void {
 export function resetGardenStoreForTests(): void {
   if (saveTimer !== null) clearTimeout(saveTimer);
   saveTimer = null;
-  season = 'summer';
+  season = null;
   houseId = null;
   care = null;
   types = new Map();

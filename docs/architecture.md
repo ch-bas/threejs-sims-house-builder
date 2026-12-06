@@ -193,7 +193,8 @@ components/
     │   ├── room-transfer.ts             A room moved, mirrored, copied or pasted with its walls, items and zones as one plan, refused on any overlap (#925)
     │   ├── room-shapes.ts               Predefined room shape presets
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
-    │   ├── seasons.ts                   Seasons (#1121): the season from the true sun's date (else today's), foliage and lawn colours per season (snow lies only in winter), each new day's weather odds, the seasonal pieces and when they're listed, `GardenLook`
+    │   ├── season-today.ts              Seasons without a site (#1121): the device switch "Seasons follow today's date" (off by default, never in the house), today read once per page, the hemisphere guessed from the time zone
+    │   ├── seasons.ts                   Seasons (#1121): the season from the true sun's date (else today's with the device switch, else none), foliage and lawn colours per season (snow lies only in winter), each new day's weather odds, the seasonal pieces and when they're listed, `GardenLook`
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
@@ -455,8 +456,8 @@ components/
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
     │   ├── use-scene-life.ts            What moves on its own: the walk and its exit back to the mode before EXPLORE, walkers and the people model, weather, camera cones; the clock ref the walkers read (#907); the door swinger, for the player and the walkers (#908)
-    │   ├── use-seasons.ts               The season on the lot (#1121) and each new day's weather while the cycle runs; `useGardenLooks` for the furniture effect (season and growth)
-    │   ├── use-house-season.ts          The house's season and where it comes from (the site's date, else today's), without the engine
+    │   ├── use-seasons.ts               The season on the lot (#1121) and each new day's weather while the cycle runs in EXPLORE (never over a picked one); `useGardenLooks` for the furniture effect (season and growth)
+    │   ├── use-house-season.ts          The house's season and where it comes from (the site's date, else today's with the device switch, else none), without the engine
     │   ├── garden-store.ts              What the garden wants now (#1121, #1122): the season for the snowman, the beds' care; the walk asks it before a chore
     │   ├── use-garden.ts                The garden's life (#1122): plants kept in step with the house, the clock run by the hour moving forward in EXPLORE, written on pagehide
     │   ├── use-history.ts               Snapshot undo/redo
