@@ -1,3 +1,4 @@
+import { pricedCopy } from './copy-price';
 import { remapSwitchLinks } from './electrical';
 import { floorKeepOut } from './floor-keep-out';
 import { footprintOutline, isInsideBuilding } from './footprint';
@@ -401,7 +402,8 @@ function layDown(
     }
     if (!isInsideBuilding(layout, placed.position!.x, placed.position!.z)) strayed ??= t('refusals.itemOutsideHouse', { item: itemLabel(item) });
     if (idTag === null) return placed;
-    const { locked: _locked, ...copy } = placed;
+    // A copy of a free piece is bought at its catalogue price (#1132).
+    const { locked: _locked, ...copy } = pricedCopy(placed);
     let id = `${item.type}-room-${idTag}-${index}`;
     for (let n = 2; takenItems.has(id); n++) id = `${item.type}-room-${idTag}-${index}-${n}`;
     takenItems.add(id);

@@ -1,8 +1,10 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAppMode, useShowAllTools } from '../hooks/use-app-mode';
 import { useT } from '../hooks/use-t';
 import { ACHIEVEMENTS, type Achievement } from '../lib/achievements';
+import { achievementShown } from '../lib/career/mode-tools';
 import { InlineIcon } from '../plotcraft/icon';
 
 export interface AchievementsPanelProps {
@@ -10,13 +12,17 @@ export interface AchievementsPanelProps {
 }
 
 /** The achievements proper, and the challenge briefs' badges (#909) in a section of their own with their own count. */
-const MAIN = ACHIEVEMENTS.filter((achievement) => achievement.challengeId === undefined);
+const ALL_MAIN = ACHIEVEMENTS.filter((achievement) => achievement.challengeId === undefined);
 const CHALLENGE_BADGES = ACHIEVEMENTS.filter((achievement) => achievement.challengeId !== undefined);
 
 export function AchievementsPanel({ unlocked }: AchievementsPanelProps): JSX.Element {
   const t = useT();
+  // A goal whose tool the mode leaves out (Wi-Fi in game mode) isn't listed, unless earned (#1134).
+  const mode = useAppMode();
+  const allTools = useShowAllTools();
+  const main = ALL_MAIN.filter((achievement) => achievementShown(achievement, unlocked.has(achievement.id), mode, allTools));
   const count = (list: readonly Achievement[]) => list.reduce((sum, a) => sum + (unlocked.has(a.id) ? 1 : 0), 0);
-  const unlockedCount = count(MAIN);
+  const unlockedCount = count(main);
   const challengesDone = count(CHALLENGE_BADGES);
 
   return (
@@ -25,13 +31,13 @@ export function AchievementsPanel({ unlocked }: AchievementsPanelProps): JSX.Ele
         <CardTitle className="text-base flex items-center justify-between">
           <span><InlineIcon name="trophy" />{t('aGame.achievementsTitle')}</span>
           <span className="text-xs text-muted-foreground">
-            {unlockedCount}/{MAIN.length}
+            {unlockedCount}/{main.length}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        <Progress label={t('aGame.achievementsUnlocked')} done={unlockedCount} total={MAIN.length} />
-        <AchievementList list={MAIN} unlocked={unlocked} className="max-h-56 overflow-y-auto" />
+        <Progress label={t('aGame.achievementsUnlocked')} done={unlockedCount} total={main.length} />
+        <AchievementList list={main} unlocked={unlocked} className="max-h-56 overflow-y-auto" />
         {CHALLENGE_BADGES.length > 0 && (
           <section aria-labelledby="pc-challenge-badges" className="space-y-2 pt-1">
             <h3 className="text-sm font-semibold flex items-center justify-between">

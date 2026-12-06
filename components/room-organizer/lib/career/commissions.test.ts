@@ -119,6 +119,34 @@ describe('generateCommission (#1022)', () => {
     expect(problems).toEqual([]);
   }, 30_000);
 
+  it('asks for the storeys a level opens: a third from level 4, a fourth from level 5 (#1134)', () => {
+    const most = (level: number) => Math.max(...SEEDS.map((seed) => generateCommission(seed, level).lot.floors));
+    const share = (level: number, floors: number) => SEEDS.filter((seed) => generateCommission(seed, level).lot.floors >= floors).length / SEEDS.length;
+    expect(most(1)).toBe(1);
+    expect(most(2)).toBe(2);
+    expect(most(3)).toBe(2);
+    expect(most(4)).toBe(3);
+    expect(most(5)).toBe(4);
+    // A real share of the briefs, not a rare one.
+    expect(share(4, 3)).toBeGreaterThan(0.15);
+    expect(share(5, 3)).toBeGreaterThan(0.15);
+    expect(share(5, 4)).toBeGreaterThan(0.05);
+  });
+
+  it('rolls the tall house on its own stream: a brief that stays low draws as it did before (#1134 review)', () => {
+    // Pinned from the generator before the tall roll existed (v2.3.0).
+    const pins: readonly (readonly [number, number, string, string])[] = [
+      [11, 4, 'hana,jonas', 'musicCorner,brightRooms,gardenSeat,underBudget'],
+      [33, 4, 'jonas,ben', 'tableSeatsEveryone,gardenSeat,underBudget,bedroomAwayFromLiving'],
+      [22, 5, 'ben,felix', 'musicCorner,kitchenWithWorktop,noStairsNeeded,bedroomAwayFromLiving,bathroomEveryFloor'],
+    ];
+    for (const [seed, level, names, wishes] of pins) {
+      const c = generateCommission(seed, level);
+      expect(c.lot.floors).toBeLessThanOrEqual(2);
+      expect([c.residents.map((r) => r.nameKey).join(','), c.wishes.join(',')]).toEqual([names, wishes]);
+    }
+  });
+
   it('gives the daily brief and the quick job their own ids', () => {
     const daily = generateCommission(20261129, 2, { daily: '2026-11-29' });
     expect(daily.id).toBe('daily-2026-11-29');
