@@ -24,16 +24,16 @@ import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { storeyPlan, storeyPlanOf } from '../lib/storey-plans';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
-import { drawDeliveryRoute, type DeliveryOverlay } from './delivery-overlay';
-import { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
-import { drawPlanChecks, type PlanChecksOverlay } from './plan-checks';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
-import { drawSunHours, drawSunHoursLegend } from './sun-hours-overlay';
+import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
+import type { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
+import type { drawPlanChecks, PlanChecksOverlay } from './plan-checks';
+import type { drawSunHours, drawSunHoursLegend } from './sun-hours-overlay';
 import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
@@ -146,6 +146,24 @@ export interface Render2DOptions {
   sunHours?: { rooms: readonly RoomSunHours[]; day: number } | undefined;
   /** The delivery check's route and pinch point (#1109): the editor's plan, never prints, thumbnails or exports. */
   deliveryRoute?: DeliveryOverlay | null | undefined;
+  /**
+   * The drawers of the sun hours, the electrical layer, the plan checks and
+   * the delivery route: kept out of this module so the editor loads them on
+   * first use (`hooks/plan-overlays.ts`); the blueprint passes the electrical
+   * ones it imports itself. An overlay whose drawers aren't passed isn't drawn.
+   */
+  overlayDrawers?: Partial<PlanOverlayDrawers> | null | undefined;
+}
+
+/** What `overlayDrawers` holds. */
+export interface PlanOverlayDrawers {
+  drawSunHours: typeof drawSunHours;
+  drawSunHoursLegend: typeof drawSunHoursLegend;
+  drawElectricalLayer: typeof drawElectricalLayer;
+  drawElectricalLegend: typeof drawElectricalLegend;
+  electricalLegendSize: typeof electricalLegendSize;
+  drawPlanChecks: typeof drawPlanChecks;
+  drawDeliveryRoute: typeof drawDeliveryRoute;
 }
 
 const PADDING = PLAN_PADDING_PX;
@@ -360,7 +378,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawRoomOutline(ctx, layout, floor, offsetX, offsetY, scale);
   // Garden surfaces (#924): behind what is painted so far, so outside only.
   drawGrounds(ctx, layout, floor, { scale, offsetX, offsetY });
-  if (options.sunHours) drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
+  const drawers = options.overlayDrawers ?? null;
+  if (options.sunHours && drawers?.drawSunHours) drawers.drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);
   const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores);
@@ -377,8 +396,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   // A room's stars go over its furniture: a kitchen's counters run along the
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
-  const electrical = options.showElectrical ? drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
-  if (options.planChecks && !options.thumbnail) drawPlanChecks(ctx, layout, planFloorIndex(layout.floors, floor), options.planChecks, { scale, offsetX, offsetY }, unit);
+  const electrical = options.showElectrical && drawers?.drawElectricalLayer ? drawers.drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
+  if (options.planChecks && drawers?.drawPlanChecks && !options.thumbnail) drawers.drawPlanChecks(ctx, layout, planFloorIndex(layout.floors, floor), options.planChecks, { scale, offsetX, offsetY }, unit);
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);
@@ -400,7 +419,7 @@ export function render2DTopDown(options: Render2DOptions): void {
     legendHud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
   }
   // The sun-hours legend (#1106) keeps clear of the heatmap's too.
-  if (options.sunHours) {
+  if (options.sunHours && drawers?.drawSunHoursLegend) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
     const plan: Rect = {
       left: offsetX + (fit.minX + layout.width / 2) * scale,
@@ -408,9 +427,9 @@ export function render2DTopDown(options: Render2DOptions): void {
       right: offsetX + (fit.maxX + layout.width / 2) * scale,
       bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
     };
-    drawSunHoursLegend(ctx, options.sunHours.day, { width: viewWidth, height: viewHeight }, plan, legendHud);
+    drawers.drawSunHoursLegend(ctx, options.sunHours.day, { width: viewWidth, height: viewHeight }, plan, legendHud);
   }
-  if (electrical && electrical.legend.length > 0) drawElectricalLegendBox(ctx, options, electrical, { width: viewWidth, height: viewHeight }, { scale, offsetX, offsetY }, heatmapPeak > 0);
+  if (drawers?.electricalLegendSize && drawers.drawElectricalLegend && electrical && electrical.legend.length > 0) drawElectricalLegendBox(ctx, { electricalLegendSize: drawers.electricalLegendSize, drawElectricalLegend: drawers.drawElectricalLegend }, options, electrical, { width: viewWidth, height: viewHeight }, { scale, offsetX, offsetY }, heatmapPeak > 0);
 
   if (options.offPlan && options.offPlan.length > 0) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
@@ -436,7 +455,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // The measure tool (#921).
   if (options.measurePreview) drawMeasurePreview(ctx, layout, options.measurePreview, offsetX, offsetY, scale, unit);
   // The delivery check's route (#1109): the editor's plan only.
-  if (options.deliveryRoute) drawDeliveryRoute(ctx, layout, floor, options.deliveryRoute, { scale, offsetX, offsetY });
+  if (options.deliveryRoute && drawers?.drawDeliveryRoute) drawers.drawDeliveryRoute(ctx, layout, floor, options.deliveryRoute, { scale, offsetX, offsetY });
 }
 
 /**
@@ -445,6 +464,7 @@ export function render2DTopDown(options: Render2DOptions): void {
  */
 function drawElectricalLegendBox(
   ctx: CanvasRenderingContext2D,
+  drawers: Pick<PlanOverlayDrawers, 'electricalLegendSize' | 'drawElectricalLegend'>,
   options: Render2DOptions,
   electrical: ReturnType<typeof drawElectricalLayer>,
   view: { width: number; height: number },
@@ -464,8 +484,8 @@ function drawElectricalLegendBox(
     const spot = planLegendSpot(view, plan, hud, HEATMAP_LEGEND_SIZE);
     hud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
   }
-  const size = electricalLegendSize(ctx, electrical);
-  drawElectricalLegend(ctx, electrical, planLegendSpot(view, plan, hud, size), size);
+  const size = drawers.electricalLegendSize(ctx, electrical);
+  drawers.drawElectricalLegend(ctx, electrical, planLegendSpot(view, plan, hud, size), size);
 }
 
 /**

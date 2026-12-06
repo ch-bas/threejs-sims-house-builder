@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as overlayDrawers from '../hooks/plan-overlays-chunk';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { accessReport } from '../lib/access-check';
 import { render2DTopDown, type Render2DOptions } from './render';
@@ -44,7 +45,7 @@ const layout = makeLayout({
 
 function paint(extra: Partial<Render2DOptions>): string[] {
   const { canvas, texts } = recordingCanvas(800, 600);
-  render2DTopDown({ canvas, layout, floor: layout.floors[0]!, selectedItemId: null, showMeasurements: false, showWiFiSignals: false, hasCollision: () => false, unit: 'metric', ...extra });
+  render2DTopDown({ canvas, layout, floor: layout.floors[0]!, selectedItemId: null, showMeasurements: false, showWiFiSignals: false, hasCollision: () => false, unit: 'metric', overlayDrawers, ...extra });
   return texts;
 }
 

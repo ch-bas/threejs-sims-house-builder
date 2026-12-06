@@ -1,6 +1,7 @@
 'use client';
 
 import { lazy, useEffect } from 'react';
+import { loadOptionalChunk } from '../hooks/lazy-part';
 import { useAppMode } from '../hooks/use-app-mode';
 import type { CareerPanelProps } from './career-panel';
 import type { UseMoveInRevealOptions } from '../hooks/use-move-in-reveal';
@@ -22,7 +23,7 @@ let layer: Promise<LayerModule> | null = null;
 let panel: Promise<PanelModule> | null = null;
 
 function loadLayer(): Promise<LayerModule> {
-  layer ??= import('./career-layer').catch((error: unknown) => {
+  layer ??= loadOptionalChunk(() => import('./career-layer')).catch((error: unknown) => {
     layer = null;
     throw error;
   });
@@ -30,7 +31,7 @@ function loadLayer(): Promise<LayerModule> {
 }
 
 function loadPanel(): Promise<PanelModule> {
-  panel ??= import('./career-panel').catch((error: unknown) => {
+  panel ??= loadOptionalChunk(() => import('./career-panel')).catch((error: unknown) => {
     panel = null;
     throw error;
   });

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { setDeliveryCheck, useDeliveryCheck } from '../hooks/delivery-store';
+import { loadOptionalChunk } from '../hooks/lazy-part';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { deliveryCandidate } from '../lib/delivery-candidate';
@@ -61,7 +62,7 @@ export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | 
     const press = {};
     pending.current = press;
     const itemId = item.id;
-    import('../lib/delivery-route')
+    loadOptionalChunk(() => import('../lib/delivery-route'))
       .then(({ checkDelivery }) => {
         const now = latest.current;
         if (pending.current !== press || now.itemId !== itemId) return;

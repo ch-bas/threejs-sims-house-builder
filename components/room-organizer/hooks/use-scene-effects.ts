@@ -33,7 +33,6 @@ import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/street';
 import { generateStreet } from '../lib/street-row';
-import { cachedRoomSunHours, planSunHours } from '../lib/sun-hours';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
 import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
@@ -70,13 +69,14 @@ import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWa
 import { setHeadStripsShown } from '../three/room-corners';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
-import { buildSunHoursOverlay, removeSunHoursOverlay, type SunTint } from '../three/sun-hours-overlay';
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { deliveryOverlay } from './delivery-store';
+import { useLazyPart } from './lazy-part';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { getPlanChecks } from './plan-checks';
+import { planOverlays, planOverlaysPart } from './plan-overlays';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
@@ -87,6 +87,7 @@ import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, SunSite, ViewSettings } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
+import type { SunTint } from '../three/sun-hours-overlay';
 import type * as ThreeNS from 'three';
 
 /**
@@ -1066,8 +1067,11 @@ export function useSceneEffects({
   // Never in a photo: photo mode hides every overlay of the editor.
   const photoActive = usePhotoModeActive();
   const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive && !photoActive;
-  const sunHoursKey = sunHoursShown && layout.sunSite
-    ? JSON.stringify(cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
+  // Its code is in the overlays' chunk (hooks/plan-overlays.ts), asked for as the tint first shows;
+  // after a failed load, again on the next change to the house (the tint never stays off for good).
+  const overlays = useLazyPart(planOverlaysPart, sunHoursShown, layout);
+  const sunHoursKey = sunHoursShown && layout.sunSite && overlays
+    ? JSON.stringify(overlays.cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
     : '';
   const sunHoursFloorY = floorElevation(layout.floors, activeFloorIndex);
   useEffect(() => {
@@ -1075,15 +1079,15 @@ export function useSceneEffects({
     if (!isReady) return;
     const THREE = threeModuleRef.current;
     const scene = sceneRef.current;
-    if (!THREE || !scene) return;
-    removeSunHoursOverlay(scene);
+    if (!THREE || !scene || !overlays) return;
+    overlays.removeSunHoursOverlay(scene);
     if (!sunHoursKey) return;
-    scene.add(buildSunHoursOverlay(THREE, JSON.parse(sunHoursKey) as SunTint[], sunHoursFloorY));
+    scene.add(overlays.buildSunHoursOverlay(THREE, JSON.parse(sunHoursKey) as SunTint[], sunHoursFloorY));
     return () => {
-      removeSunHoursOverlay(scene);
+      overlays.removeSunHoursOverlay(scene);
       invalidate();
     };
-  }, [isReady, invalidate, threeModuleRef, sceneRef, sunHoursKey, sunHoursFloorY]);
+  }, [isReady, invalidate, threeModuleRef, sceneRef, sunHoursKey, sunHoursFloorY, overlays]);
 
   // Lighting. The sun's shadow camera is fitted to everything that casts a
   // shadow (#282); the box is a string so the effect keys on its value.
@@ -1709,10 +1713,12 @@ export function useSceneEffects({
       if (canvas.height !== backingHeight) canvas.height = backingHeight;
 
       const { insets, padding, hudRects } = planFit(canvas, boundsSize(fitBounds));
+      const overlays = planOverlays();
       render2DTopDown({
         canvas,
         layout,
         swingWarnings: true,
+        overlayDrawers: overlays,
         planChecks: getPlanChecks(),
         floor: activeFloor,
         selectedItemId,
@@ -1721,7 +1727,7 @@ export function useSceneEffects({
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
-        sunHours: planSunHours(layout, activeFloorIndex, view.showSunHours),
+        sunHours: overlays?.planSunHours(layout, activeFloorIndex, view.showSunHours),
         showElectrical: view.showElectrical && electricalShown,
         ...planEditRef.current,
         hasCollision: (item) => hasCollisions(item, activeFloor.items, layout.width, layout.height, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
