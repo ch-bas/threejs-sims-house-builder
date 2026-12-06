@@ -255,7 +255,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
         </div>
         {unattached && <p className="text-xs text-muted-foreground">{t('options.unattached')}</p>}
         {note && (
-          <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-destructive' : 'text-muted-foreground'}`}>
+          <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'pc-danger-ink' : 'text-muted-foreground'}`}>
             {note.text()}
           </p>
         )}

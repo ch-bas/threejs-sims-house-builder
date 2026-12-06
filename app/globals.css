@@ -3007,12 +3007,16 @@ html[data-eyedropper] canvas {
 }
 
 /* v24-reach-contrast */
-/* Red text on the dark drawer (#1151): the demolish ink, a dark red wash on hover. */
+/* Red text on the dark drawer (#1151): the demolish ink; a dark red wash under
+   a note, and on a button's hover only. */
 .pc-danger-ink {
   color: var(--pc-demolish-ink);
 }
-.pc-danger-ink:hover:not(:disabled) {
+button.pc-danger-ink:hover:not(:disabled) {
   color: var(--pc-demolish-ink);
+}
+.pc-danger-wash,
+button.pc-danger-ink:hover:not(:disabled) {
   background: rgba(228, 82, 72, 0.15);
 }
 /* Colour swatches show a keyboard ring (#1146), the selected one too (over
