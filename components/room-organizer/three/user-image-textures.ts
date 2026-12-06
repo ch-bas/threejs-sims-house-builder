@@ -138,9 +138,6 @@ export function markPhotoSurface(group: ThreeNS.Object3D, surface: PhotoSurface)
   photoSurfaces.set(group, surface);
 }
 
-/** The photo's lift off the surface it lies on, clear of z-fighting (#276). */
-const PHOTO_GAP = 0.002;
-
 /**
  * Put the photo `ref` names on `group`, a freshly built frame, TV or rug, as
  * soon as its texture is ready (`onShown` then, to redraw). Cropped to fill
@@ -151,10 +148,13 @@ export function dressItemPhoto(THREE: ThreeModule, group: ThreeNS.Object3D, ref:
   const surface = photoSurfaces.get(group);
   if (!surface) return;
   const show = (master: ThreeNS.Texture): void => {
-    if (!group.parent) return;
-    group.add(photoPlane(THREE, master, surface));
-    for (const cover of surface.covers ?? []) cover.visible = false;
-    onShown();
+    // The plane's code comes with the loader, which made `master`: already loaded.
+    void import('./user-image-loader').then(({ photoPlane }) => {
+      if (!group.parent) return;
+      group.add(photoPlane(THREE, master, surface));
+      for (const cover of surface.covers ?? []) cover.visible = false;
+      onShown();
+    });
   };
   const immediate = userImageTexture(THREE, ref);
   if (immediate) {
@@ -165,49 +165,4 @@ export function dressItemPhoto(THREE: ThreeModule, group: ThreeNS.Object3D, ref:
   let callbacks = waiting.get(ref);
   if (!callbacks) waiting.set(ref, (callbacks = new Set()));
   callbacks.add(show);
-}
-
-function imageAspect(texture: ThreeNS.Texture): number {
-  const image = texture.image as { width?: number; height?: number } | null;
-  return image?.width && image.height ? image.width / image.height : 1;
-}
-
-/** A cover crop: the share of the image shown across and up, centred. */
-export function coverCrop(imageAspect: number, surfaceAspect: number): { x: number; y: number } {
-  return imageAspect > surfaceAspect ? { x: surfaceAspect / imageAspect, y: 1 } : { x: 1, y: imageAspect / surfaceAspect };
-}
-
-function photoPlane(THREE: ThreeModule, master: ThreeNS.Texture, surface: PhotoSurface): ThreeNS.Mesh {
-  const map = withMaxAnisotropy(master.clone());
-  const crop = coverCrop(imageAspect(master), surface.width / surface.height);
-  map.repeat.set(crop.x, crop.y);
-  map.offset.set((1 - crop.x) / 2, (1 - crop.y) / 2);
-  const material = new THREE.MeshStandardMaterial({
-    map,
-    roughness: surface.roughness,
-    metalness: 0,
-    ...(surface.opacity < 1 ? { transparent: true, opacity: surface.opacity } : {}),
-  });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(surface.width, surface.height), material);
-  plane.receiveShadow = true;
-  const gap = surface.facing === 'back' ? -PHOTO_GAP : PHOTO_GAP;
-  if (surface.facing === 'up') {
-    plane.rotation.x = -Math.PI / 2;
-    plane.position.set(surface.x, surface.y + PHOTO_GAP, surface.z);
-  } else {
-    if (surface.facing === 'back') plane.rotation.y = Math.PI;
-    plane.position.set(surface.x, surface.y, surface.z + gap);
-  }
-  // A mirrored item (scale.x −1, set after the build) would show the photo
-  // back to front: read it the right way round whatever the group's scale.
-  let flipped = false;
-  plane.onBeforeRender = () => {
-    let mirrored = false;
-    for (let node: ThreeNS.Object3D | null = plane.parent; node; node = node.parent) if (node.scale.x < 0) mirrored = !mirrored;
-    if (mirrored === flipped) return;
-    flipped = mirrored;
-    map.repeat.x = mirrored ? -crop.x : crop.x;
-    map.offset.x = mirrored ? (1 + crop.x) / 2 : (1 - crop.x) / 2;
-  };
-  return plane;
 }

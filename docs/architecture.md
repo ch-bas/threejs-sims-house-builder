@@ -393,7 +393,7 @@ components/
     │   ├── night-glow.ts                Night material values: lit window glass, lamp shades, the street's lit panes (#759)
     │   ├── tv-screens.ts                TV screens switched on in EXPLORE, or by a walker watching (a separate set): emissive values on the marked screen material, no light, no recompile (#910)
     │   ├── user-image-textures.ts       The player's own images in the scene (#1111): an LRU of decoded masters by ref, clones per surface, the photo plane on a frame, TV or rug (WeakMap markers), the floor and wall finish material; never in the GLB/USDZ
-    │   ├── user-image-loader.ts         Decodes a kept image into a CanvasTexture capped at 1024 px, 512 on phones (#1111, loaded with import())
+    │   ├── user-image-loader.ts         Decodes a kept image into a CanvasTexture capped at 1024 px, 512 on phones, and builds the cropped photo plane (#1111, loaded with import())
     │   ├── walker-moods.ts              Mood diamonds over the walkers while a walker card is open: one unlit instanced mesh, one draw call, uploads only on change (#617)
     │   ├── outdoor-lamps.ts             Keeps indoor lamps off outdoor materials: shared per-slot mask, patched light chunk (#664); the roof, and the outside face of shell walls and dormers (#814)
     │   ├── outdoor.ts                   Garden / path / bush scenery; perimeter trees merged per part
