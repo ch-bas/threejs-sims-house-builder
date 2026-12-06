@@ -162,6 +162,31 @@ export function listMyFurniture(opts: MyFurnitureOptions = {}): MyPiece[] {
   return readPieces(storage).pieces.sort((a, b) => b.savedAt - a.savedAt);
 }
 
+/** An entry this version can't read is still kept, by a backup or a restore, when it is a small object with an id. */
+const MAX_KEPT_ENTRY_CHARS = 4096;
+
+/** Whether `value` is an entry a newer version may read: carried verbatim rather than dropped (#340). */
+export function isKeptPieceEntry(value: unknown): boolean {
+  if (!isPlainObject(value) || typeof value.id !== 'string' || value.id === '') return false;
+  try {
+    return JSON.stringify(value).length <= MAX_KEPT_ENTRY_CHARS;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What a backup carries (#620): every readable piece, then the stored
+ * entries this version can't read, verbatim, so a newer version's pieces
+ * survive a backup made here.
+ */
+export function myFurnitureForBackup(opts: MyFurnitureOptions = {}): unknown[] {
+  if (isTourSession()) return [];
+  const storage = opts.storage ?? defaultStorage();
+  if (!storage) return [];
+  const stored = readPieces(storage);
+  return [...stored.pieces.sort((a, b) => b.savedAt - a.savedAt), ...stored.unreadable.filter(isKeptPieceEntry)];
+}
 
 /**
  * Save `spec` as a new piece. Null in a tour, when the list is full, or when
@@ -209,8 +234,10 @@ export function deleteMyPiece(id: string, opts: MyFurnitureOptions = {}): boolea
 /** What `importMyFurniture` did. */
 export interface ImportedPieces {
   added: number;
-  /** Left out: unreadable, or past `MAX_MY_PIECES`. */
+  /** Left out: past `MAX_MY_PIECES`, or neither a piece nor an entry worth keeping. */
   skipped: number;
+  /** Entries this version can't read, stored verbatim beside the pieces for a newer version (#340). */
+  kept: number;
 }
 
 /**
@@ -226,11 +253,20 @@ export function importMyFurniture(candidates: readonly unknown[], opts: MyFurnit
   const stored = readPieces(storage);
   const ids = new Set(stored.pieces.map((piece) => piece.id));
   const incoming: MyPiece[] = [];
+  const keptTexts = new Set(stored.unreadable.map((value) => JSON.stringify(value)));
+  const kept: unknown[] = [];
   let skipped = 0;
   for (const candidate of candidates) {
     const piece = parseMyPiece(candidate);
-    if (!piece) skipped += 1;
-    else if (!ids.has(piece.id)) {
+    if (!piece) {
+      // One a newer version wrote: kept as it is, once, within the cap.
+      const text = isKeptPieceEntry(candidate) ? JSON.stringify(candidate) : null;
+      if (text === null || stored.unreadable.length + kept.length >= MAX_MY_PIECES) skipped += 1;
+      else if (!keptTexts.has(text)) {
+        keptTexts.add(text);
+        kept.push(candidate);
+      }
+    } else if (!ids.has(piece.id)) {
       ids.add(piece.id);
       incoming.push(piece);
     }
@@ -238,12 +274,16 @@ export function importMyFurniture(candidates: readonly unknown[], opts: MyFurnit
   incoming.sort((a, b) => b.savedAt - a.savedAt);
   const added = incoming.slice(0, Math.max(0, MAX_MY_PIECES - stored.pieces.length));
   skipped += incoming.length - added.length;
-  if (added.length === 0) return { added: 0, skipped };
+  if (added.length === 0 && kept.length === 0) return { added: 0, skipped, kept: 0 };
   try {
-    writePieces(storage, { ...stored, pieces: [...stored.pieces, ...added].sort((a, b) => b.savedAt - a.savedAt) });
+    writePieces(storage, {
+      ...stored,
+      pieces: [...stored.pieces, ...added].sort((a, b) => b.savedAt - a.savedAt),
+      unreadable: [...stored.unreadable, ...kept],
+    });
   } catch {
     return null;
   }
   notify();
-  return { added: added.length, skipped };
+  return { added: added.length, skipped, kept: kept.length };
 }

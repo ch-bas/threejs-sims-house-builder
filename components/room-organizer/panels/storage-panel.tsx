@@ -17,6 +17,7 @@ import { notify, notifyWithUndo } from '../lib/editor-notices';
 import { formatAge, formatDateTime } from '../lib/format';
 import { houseLabel } from '../lib/i18n/names';
 import { LIBRARY_KEY_PREFIX, deleteNamedLayout, deleteUnlistedLayout, listSavedLayouts, putBackUnlistedLayout, subscribeLibrary } from '../lib/library';
+import { subscribeMyFurniture } from '../lib/my-furniture';
 import { localStorageOrNull } from '../lib/persistence';
 import {
   STORAGE_QUOTA_CHARS,
@@ -48,6 +49,7 @@ const TENANT_COLOURS: Record<StorageTenant, string> = {
   recovery: 'bg-amber-500',
   pasteboard: 'bg-pink-500',
   customSets: 'bg-teal-500',
+  myFurniture: 'bg-amber-300',
   settings: 'bg-slate-400',
   other: 'bg-zinc-300',
 };
@@ -107,6 +109,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
     window.addEventListener('storage', onStorage);
     const unsubscribeSnapshots = subscribeSnapshots(measure);
     const unsubscribeSets = subscribeCustomSets(measure);
+    const unsubscribePieces = subscribeMyFurniture(measure);
     const unsubscribeLibrary = subscribeLibrary(measure);
     // A backup dropped on the page (#934) restores settings and sets too.
     const unsubscribeRestored = subscribeBackupRestored(measure);
@@ -114,6 +117,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
       window.removeEventListener('storage', onStorage);
       unsubscribeSnapshots();
       unsubscribeSets();
+      unsubscribePieces();
       unsubscribeLibrary();
       unsubscribeRestored();
     };

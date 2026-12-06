@@ -253,11 +253,14 @@ export async function offerBackupReplace(text: string, fileName: string, current
     return false;
   }
   // My furniture (#1110) is outside a Replace's reach: the file's pieces are only added, as a Merge adds them.
-  if (parsed.bundle.myFurniture) importMyFurniture(parsed.bundle.myFurniture);
+  const pieces = [...(parsed.bundle.myFurniture ?? []), ...(parsed.bundle.myFurnitureKept ?? [])];
+  const imported = pieces.length > 0 ? importMyFurniture(pieces) : null;
+  const addedPieces =
+    imported !== null && imported.added > 0 ? t('storage.restoreAdded', { list: t('furniture.countPieces', { count: imported.added }) }) : null;
   const left = leftOutText(plan);
   const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
   notify(
-    sentences([done, left].filter((line): line is string => line !== null)),
+    sentences([done, addedPieces, left].filter((line): line is string => line !== null)),
     left ? 'info' : 'success'
   );
   afterChange();

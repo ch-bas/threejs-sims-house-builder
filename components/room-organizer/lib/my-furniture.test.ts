@@ -120,11 +120,13 @@ describe('My furniture in backups (#1110)', () => {
     expect(listMyFurniture()).toHaveLength(2);
   });
 
-  it('leaves the part out when there are no pieces, and counts a bad piece as unreadable', () => {
+  it('leaves the part out when there are no pieces, and counts junk as unreadable', () => {
     expect('myFurniture' in createBackup(makeLayout())).toBe(false);
-    const bundle = { ...createBackup(makeLayout()), myFurniture: [{ id: 'bad' }, { ...sofa, id: 'ok', savedAt: 1 }] };
+    const bundle = { ...createBackup(makeLayout()), myFurniture: ['bad', { id: 'newer' }, { ...sofa, id: 'ok', savedAt: 1 }] };
     const parsed = parseBackup(JSON.stringify(bundle));
     expect(parsed.ok && parsed.bundle.myFurniture?.length).toBe(1);
     expect(parsed.ok && parsed.bundle.invalid).toBe(1);
+    // An object with an id is a newer version's piece: kept, not counted as unreadable.
+    expect(parsed.ok && parsed.bundle.myFurnitureKept).toEqual([{ id: 'newer' }]);
   });
 });

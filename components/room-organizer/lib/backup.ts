@@ -17,7 +17,7 @@ import {
   saveNamedLayout,
 } from './library';
 import { listPlain, listSemicolon, sentences } from './message-lists';
-import { importMyFurniture, listMyFurniture, parseMyPiece, type MyPiece } from './my-furniture';
+import { importMyFurniture, isKeptPieceEntry, myFurnitureForBackup, parseMyPiece, type MyPiece } from './my-furniture';
 import { importReceivedLayouts, listReceivedLayouts } from './pasteboard';
 import {
   MAX_RECOVERY_COPIES,
@@ -140,8 +140,9 @@ export interface BackupBundle {
    */
   career?: unknown;
   /**
-   * My furniture (#1110), as stored; absent when there is none. Files
-   * written before it lack the part; an older editor ignores it.
+   * My furniture (#1110), as stored: the readable pieces, then entries this
+   * version can't read, verbatim. Absent when there is none. Files written
+   * before it lack the part; an older editor ignores it.
    */
   myFurniture?: unknown[];
 }
@@ -172,6 +173,8 @@ export interface ParsedBackup {
   career?: CareerState;
   /** My furniture (#1110), validated; absent when the file holds none. */
   myFurniture?: MyPiece[];
+  /** Entries of My furniture this version can't read (a newer one's), carried verbatim to storage; absent when none. */
+  myFurnitureKept?: unknown[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -222,7 +225,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     if (value !== null) settings[key] = value;
   }
   const career = careerForBackup();
-  const myFurniture = listMyFurniture();
+  const myFurniture = myFurnitureForBackup();
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -432,9 +435,12 @@ export function parseBackup(text: string): BackupParseResult {
   }
 
   const myFurniture: MyPiece[] = [];
+  const myFurnitureKept: unknown[] = [];
   for (const entry of part('myFurniture')) {
     const piece = parseMyPiece(entry);
     if (piece) myFurniture.push(piece);
+    // A newer version's piece: kept as it is, like the stored ones (#340).
+    else if (isKeptPieceEntry(entry)) myFurnitureKept.push(entry);
     else invalid += 1;
   }
 
@@ -501,6 +507,7 @@ export function parseBackup(text: string): BackupParseResult {
       mainMode,
       ...(career ? { career } : {}),
       ...(myFurniture.length > 0 ? { myFurniture } : {}),
+      ...(myFurnitureKept.length > 0 ? { myFurnitureKept } : {}),
       invalid,
     },
   };
@@ -664,7 +671,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
 
   restoreSettings(backup.settings, report);
   restoreCareer(backup.career, current, report);
-  restoreMyFurniture(backup.myFurniture, report);
+  restoreMyFurniture([...(backup.myFurniture ?? []), ...(backup.myFurnitureKept ?? [])], report);
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the
@@ -688,8 +695,8 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
 }
 
 /** My furniture (#1110): add-only, like the custom sets; pieces past the cap are left out and said. */
-function restoreMyFurniture(pieces: readonly MyPiece[] | undefined, report: RestoreReport): void {
-  if (!pieces || pieces.length === 0) return;
+function restoreMyFurniture(pieces: readonly unknown[], report: RestoreReport): void {
+  if (pieces.length === 0) return;
   const imported = importMyFurniture(pieces);
   if (imported === null) report.failed.push(t('furniture.failedPieces'));
   else {

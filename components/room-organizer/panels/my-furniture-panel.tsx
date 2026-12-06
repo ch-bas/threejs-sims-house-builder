@@ -1,18 +1,19 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useLengthUnit } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
-import { useAppMode, useShowAllTools } from '../hooks/use-app-mode';
+import { useAppMode } from '../hooks/use-app-mode';
 import { armGhostPlacement, armKeyboardPlacement } from '../hooks/use-keyboard-placement';
 import { useActiveFloorIndex, useBudgetRemaining } from '../hooks/use-layout-store';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { useTourPhase } from '../hooks/use-tour-phase';
 import { budgetBlockedReason } from '../lib/budget';
+import { careerGates } from '../lib/career/unlocks';
 import { catalogTileBlockedReason } from '../lib/catalog-drag';
 import { askConfirm } from '../lib/confirm-dialog';
 import {
@@ -30,7 +31,15 @@ import {
 import { notify } from '../lib/editor-notices';
 import { formatMetres, formatMoney, formatSize, parseLength } from '../lib/format';
 import { categoryLabel } from '../lib/i18n/names';
-import { deleteMyPiece, hasRoomForPiece, listMyFurniture, saveMyPiece, subscribeMyFurniture, type MyPiece } from '../lib/my-furniture';
+import {
+  MY_FURNITURE_STORAGE_KEY,
+  deleteMyPiece,
+  hasRoomForPiece,
+  listMyFurniture,
+  saveMyPiece,
+  subscribeMyFurniture,
+  type MyPiece,
+} from '../lib/my-furniture';
 import { Icon, InlineIcon } from '../plotcraft/icon';
 import type { CatalogItem, CustomShape } from '../lib/types';
 
@@ -80,8 +89,7 @@ function blankDraft(unit: ReturnType<typeof useLengthUnit>): PieceDraft {
 export function MyFurniturePanel({ onAdd }: MyFurniturePanelProps): JSX.Element | null {
   const touring = useTourPhase() === 'touring';
   const mode = useAppMode();
-  const allTools = useShowAllTools();
-  if (touring || (mode === 'game' && !allTools)) return null;
+  if (touring || careerGates(mode)) return null;
   return <MyFurnitureCard onAdd={onAdd} />;
 }
 
@@ -92,14 +100,31 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
   const activeFloorIndex = useActiveFloorIndex();
   const remaining = useBudgetRemaining();
   const [pieces, setPieces] = useState<MyPiece[]>(() => listMyFurniture());
-  useEffect(() => subscribeMyFurniture(() => setPieces(listMyFurniture())), []);
+  useEffect(() => {
+    const reread = () => setPieces(listMyFurniture());
+    const unsubscribe = subscribeMyFurniture(reread);
+    // Another tab saved or deleted a piece.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === MY_FURNITURE_STORAGE_KEY) reread();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
   const [draft, setDraft] = useState<PieceDraft | null>(null);
+  // The field the last save refused: marked invalid and focused, cleared by an edit.
+  const [invalid, setInvalid] = useState<PieceField | null>(null);
+  const fieldRefs = useRef<Partial<Record<PieceField, HTMLInputElement | null>>>({});
   const formId = useId();
 
   const save = () => {
     if (!draft) return;
     const read = readPieceDraft(draft, (text) => parseLength(text, unit));
     if (!read.ok) {
+      setInvalid(read.field);
+      fieldRefs.current[read.field]?.focus();
       refuse(fieldRefusal(read.field));
       return;
     }
@@ -113,6 +138,7 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
       return;
     }
     notify(t('furniture.saved', { name: saved.name }), 'success');
+    setInvalid(null);
     setDraft(null);
   };
 
@@ -133,7 +159,16 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
     });
   };
 
-  const edit = (patch: Partial<PieceDraft>) => setDraft((current) => (current ? { ...current, ...patch } : current));
+  const edit = (patch: Partial<PieceDraft>) => {
+    setDraft((current) => (current ? { ...current, ...patch } : current));
+    if (invalid !== null && invalid in patch) setInvalid(null);
+  };
+  const fieldProps = (field: PieceField) => ({
+    ref: (node: HTMLInputElement | null) => {
+      fieldRefs.current[field] = node;
+    },
+    ...(invalid === field ? { 'aria-invalid': true as const } : {}),
+  });
   const editSide = (side: keyof typeof SIDE_LABELS, value: string) => {
     if (side === 'width') edit({ width: value });
     else if (side === 'depth') edit({ depth: value });
@@ -220,6 +255,8 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
           <form
             id={formId}
             className="space-y-2 rounded border p-2 text-xs"
+            // The form's own refusals, with their reasons and the field marked (not the browser's bubbles).
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               save();
@@ -227,7 +264,7 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
           >
             <label className="block">
               <span className="block mb-1 font-medium">{t('furniture.name')}</span>
-              <Input value={draft.name} maxLength={MAX_PIECE_NAME_LENGTH} onChange={(event) => edit({ name: event.target.value })} className="h-8 text-xs" />
+              <Input {...fieldProps('name')} value={draft.name} maxLength={MAX_PIECE_NAME_LENGTH} onChange={(event) => edit({ name: event.target.value })} className="h-8 text-xs aria-[invalid=true]:border-red-500" />
             </label>
             <div>
               <span id={`${formId}-shape`} className="block mb-1 font-medium">
@@ -254,7 +291,7 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
               {(['width', 'depth', 'height'] as const).map((side) => (
                 <label key={side} className="block">
                   <span className="block mb-1 font-medium">{t(SIDE_LABELS[side])}</span>
-                  <Input value={draft[side]} onChange={(event) => editSide(side, event.target.value)} className="h-8 text-xs px-2" inputMode="decimal" />
+                  <Input {...fieldProps(side)} value={draft[side]} onChange={(event) => editSide(side, event.target.value)} className="h-8 text-xs px-2 aria-[invalid=true]:border-red-500" inputMode="decimal" />
                 </label>
               ))}
             </div>
@@ -272,13 +309,14 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
               <label className="block">
                 <span className="block mb-1 font-medium">{t('furniture.price')}</span>
                 <Input
+                  {...fieldProps('price')}
                   type="number"
                   min={0}
                   max={MAX_PIECE_PRICE}
                   step={1}
                   value={draft.price}
                   onChange={(event) => edit({ price: event.target.value })}
-                  className="h-8 text-xs px-2"
+                  className="h-8 text-xs px-2 aria-[invalid=true]:border-red-500"
                 />
               </label>
             </div>
