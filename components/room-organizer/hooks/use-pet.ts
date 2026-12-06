@@ -26,6 +26,8 @@ export interface UsePetOptions {
   addDecorativeStep: FrameBudget['add'];
   invalidate: () => void;
   requestShadowUpdate: () => void;
+  /** The pet whose figure shows now (its placed self hidden), or null. */
+  setWalkingPetId: (id: string | null) => void;
 }
 
 /**
@@ -34,7 +36,7 @@ export interface UsePetOptions {
  * the nav) is loaded on demand and steps on the frame budget.
  */
 export function usePet(options: UsePetOptions): void {
-  const { enabled, building, shownFrom, shownTo, handOff, clock, weather, threeModuleRef, sceneRef, addDecorativeStep, invalidate, requestShadowUpdate } = options;
+  const { enabled, building, shownFrom, shownTo, handOff, clock, weather, threeModuleRef, sceneRef, addDecorativeStep, invalidate, requestShadowUpdate, setWalkingPetId } = options;
   const pet = useMemo(() => (enabled ? livingPetOf(building.floors) : null), [enabled, building.floors]);
   // A pet moved to another storey (a whole-house load) starts over.
   const petKey = pet ? `${pet.item.id}@${pet.floorIndex}` : null;
@@ -58,7 +60,8 @@ export function usePet(options: UsePetOptions): void {
         inputs.sunSite = layoutStore.getState().layout.sunSite ?? null;
         return inputs;
       };
-      const runtime = createPetRuntime(THREE, scene, read, requestShadowUpdate);
+      const id = inputsRef.current.pet.item.id;
+      const runtime = createPetRuntime(THREE, scene, read, requestShadowUpdate, Math.random, (walking) => setWalkingPetId(walking ? id : null));
       runtimeRef.current = runtime;
       if (runtime.sync()) invalidate();
       removeStep = addDecorativeStep((delta) => runtime.step(delta));
@@ -68,9 +71,10 @@ export function usePet(options: UsePetOptions): void {
       removeStep?.();
       runtimeRef.current?.dispose();
       runtimeRef.current = null;
+      setWalkingPetId(null);
       invalidate();
     };
-  }, [petKey, threeModuleRef, sceneRef, addDecorativeStep, invalidate, requestShadowUpdate, clock]);
+  }, [petKey, threeModuleRef, sceneRef, addDecorativeStep, invalidate, requestShadowUpdate, clock, setWalkingPetId]);
 
   useEffect(() => {
     if (runtimeRef.current?.sync()) invalidate();

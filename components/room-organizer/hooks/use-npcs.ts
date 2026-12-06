@@ -473,7 +473,9 @@ export function useNpcs(options: UseNpcsOptions): void {
         // The player is one more person on its own storey (#585).
         const player = seen?.present && seen.floorIndex === storey.index ? seen : null;
         // The pet on this storey (#1123).
-        const shownPet = inputsRef.current.handOff?.pet ?? null;
+        // Up on its bed or perch, or busy at its bowl, it is in nobody's way.
+        const sharedHandOff = inputsRef.current.handOff;
+        const shownPet = sharedHandOff && !sharedHandOff.petSettled ? sharedHandOff.pet : null;
         const pet = shownPet && shownPet.floorIndex === storey.index ? shownPet : null;
         // (Not the parked walkers of a storey not drawn, #913.)
         if (storey.shown && revealHeld(storey.npcs, player)) {

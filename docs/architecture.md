@@ -179,7 +179,7 @@ components/
     │   ├── npc-schedule.ts              The hour the walkers keep: the sleep window (23:00 to 07:00) and how the hour tilts the needs (rest at night, hunger at mealtimes) (#907)
     │   ├── npc-garden.ts                The walkers' garden (#913): the ground storey's lot for the nav (doorways, porch, slope, fences, neighbours), the bench to rest on, barbecue, pool and picnic table for fun, closed in rain and at night
     │   ├── npc-path.ts                  Walker (NPC) free-space grid, regions, A* + string-pulled routes, destinations (#452); a coarser lot grid joined at outside doors (#913)
-    │   ├── pet-life.ts                  The pet that lives in the house (#1123): the one that walks, its bed, bowl and cat-tree spots, patches of sun under sunlit windows, needs and the plan picker (eat, nap, perch, follow, wander), the pet flap as its way out to the garden
+    │   ├── pet-life.ts                  The pet that lives in the house (#1123): the one that walks, its bed, bowl and cat-tree spots, patches of sun under sunlit windows, needs and the plan picker (eat, nap, perch, follow, wander), the pet flap as its way out to the garden and its popover note when it leads nowhere
     │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), facing, approach points (from the side or behind for a chair pushed in, #904)
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
@@ -447,7 +447,7 @@ components/
     │   ├── use-people-model.ts          Loads people.glb the first time a person or a walker needs it
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities
     │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget
-    │   ├── pet-runtime.ts               The pet's runtime (#1123, lazy): hides the placed pet, walks the figure on the walkers' nav (out through a pet flap in garden hours), parks it with its storey, shares its body with the walkers and the player
+    │   ├── pet-runtime.ts               The pet's runtime (#1123, lazy): hides the placed pet, walks the figure on the walkers' nav (out through a pet flap in garden hours), parks it with its storey (the placed pet shows meanwhile), shares its body with the walkers and the player and steps out of the player's way, never stopping in a doorway
     │   ├── use-weather.ts               Rain / snow clock on the frame budget
     │   ├── use-scene-clock.ts           The time of day: the auto cycle (a quarter hour per 250 ms) and the stable step for `[` / `]` and the walk HUD's clock (#688)
     │   ├── use-ambience.ts              Rain on the roof, footsteps, birds, crickets and doors in EXPLORE, the sound tile's third setting (#911): steps and calls on the frame budget, muted while hidden

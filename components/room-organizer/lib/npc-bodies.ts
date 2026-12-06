@@ -58,6 +58,8 @@ export interface NpcHandOff {
    * the player bumps into it, the walkers wait for it, doors open for it.
    */
   pet: NpcBody | null;
+  /** The pet is up on its bed or perch, or busy at a spot: walkers don't wait for it. */
+  petSettled: boolean;
 }
 
 export function createNpcHandOff(): NpcHandOff {
@@ -65,6 +67,7 @@ export function createNpcHandOff(): NpcHandOff {
     player: { present: false, x: 0, z: 0, y: 0, floorIndex: 0, seatX: Number.NaN, seatZ: Number.NaN, bedId: null },
     bodies: [],
     pet: null,
+    petSettled: false,
   };
 }
 

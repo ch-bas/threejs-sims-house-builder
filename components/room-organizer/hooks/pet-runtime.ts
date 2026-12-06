@@ -10,8 +10,13 @@
  * It walks the walkers' nav code (`lib/npc-path`), on its own storey only,
  * and out through a pet flap into the garden in garden hours. Like a
  * walker it is parked (hidden, frozen, no body) while its storey isn't
- * drawn, except out on the lot of the ground storey, and it never edits the
- * house: dispose shows the placed pet again where it was.
+ * drawn, except out on the lot of the ground storey; the placed pet shows
+ * meanwhile, and the figure comes back only once the player is off its spot
+ * (#585). It is solid to the player, so it never stands in their way: it
+ * steps aside when they come at it or stand on it, leaves a spot they stand
+ * at, doesn't trail after someone standing still and never stops in a
+ * doorway. It never edits the house: dispose shows the placed pet again
+ * where it was.
  */
 
 import { floorKeepOut } from '../lib/floor-keep-out';
@@ -56,6 +61,7 @@ import {
 import { floorElevation } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { disposeObject } from '../three/builder-utils';
+import { PET_WALKER_TAG } from '../three/camera-vision';
 import { createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
 import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type PetRig, buildPetFigure, poseEat, poseNap, poseStand, poseTrot } from '../three/pet-figure';
@@ -118,6 +124,25 @@ const WAG_SECONDS = 1.6;
 const WAKE_GAP = 1.0;
 /** A spot is usable when its approach lands within this of free floor the pet can reach (m). */
 const APPROACH_SNAP = 0.45;
+/**
+ * The player coming at it this close, or standing this close (`TOUCH_GAP`),
+ * makes it step aside: the pet never stands in the player's way.
+ */
+const YIELD_GAP = 0.7;
+const TOUCH_GAP = 0.6;
+/** The player counts as coming at it above this speed (m/s). */
+const YIELD_SPEED = 0.15;
+/** Between two step-asides (s). */
+const YIELD_COOLDOWN = 0.5;
+/** How far it steps aside (m), tried in turn, and the turns off straight away from the player (rad). */
+const YIELD_REACH = [1.3, 0.9] as const;
+const YIELD_TURNS = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8] as const;
+/** A person who stood within this of where they stood when it last followed them hasn't moved: it doesn't follow them again (m). */
+const STILL_GAP = 0.5;
+/** Within this of a door's middle, past half its width, is the doorway: no stops there (m). */
+const DOORWAY_GAP = 0.6;
+/** How far it walks out of a doorway before it stops (m), in eight directions. */
+const DOORWAY_STEP = [0.9, 1.3] as const;
 const NOON = computeSkyProfile(12).sun.intensity;
 const EMPTY_WALLS: readonly InteriorWall[] = [];
 
@@ -129,13 +154,15 @@ export function createPetRuntime(
   scene: ThreeNS.Scene,
   read: () => PetInputs,
   requestShadowUpdate: () => void,
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  /** Told when the figure shows (true) and the placed pet hides, and back. */
+  onWalking: (walking: boolean) => void = () => {}
 ): PetRuntime {
   const first = read();
   const figure = buildPetFigure(THREE, first.pet.item.color);
   const group = figure.group;
   const rig: PetRig = figure.rig;
-  group.userData.type = 'pet-walker';
+  group.userData.type = PET_WALKER_TAG;
   const contacts = createFigureContacts(THREE);
   contacts.attach(group);
   group.visible = false;
@@ -175,6 +202,18 @@ export function createPetRuntime(
   let sunKey = '';
   /** A heading to turn to at a stop; NaN keeps the current one. */
   let targetHeading = Number.NaN;
+  /** Its storey is drawn again but the player stands where it would show (#585): it waits. */
+  let held = false;
+  /** On the way out of the player's way. */
+  let yielding = false;
+  let yieldCooldown = 0;
+  let playerX = Number.NaN;
+  let playerZ = Number.NaN;
+  /** Where the person it last followed stood when it gave up following. */
+  let followedX = Number.NaN;
+  let followedZ = Number.NaN;
+  /** The storey's doorways, flat: x, z, reach. */
+  let doorways: number[] = [];
 
   // The placed pet, hidden from the camera, the shadow map and the pointer.
   let hidden: ThreeNS.Object3D | null = null;
@@ -212,17 +251,41 @@ export function createPetRuntime(
 
   const between = (range: readonly [number, number]): number => range[0] + random() * (range[1] - range[0]);
 
-  /** The people on the pet's storey: the walkers drawn and the player. */
+  /** The people on the pet's storey: the walkers drawn and the player. Pooled: no allocation per step. */
+  const peoplePool: PetPerson[] = [];
   const peopleScratch: PetPerson[] = [];
+  const addPerson = (x: number, z: number): void => {
+    let person = peoplePool[peopleScratch.length];
+    if (!person) {
+      person = { x: 0, z: 0 };
+      peoplePool.push(person);
+    }
+    person.x = x;
+    person.z = z;
+    peopleScratch.push(person);
+  };
   const people = (): PetPerson[] => {
     const { handOff } = read();
     peopleScratch.length = 0;
     for (const other of handOff.bodies) {
-      if (other.floorIndex === floorIndex) peopleScratch.push({ x: other.collider.cx, z: other.collider.cz });
+      if (other.floorIndex === floorIndex) addPerson(other.collider.cx, other.collider.cz);
     }
     const player = handOff.player;
-    if (player.present && player.floorIndex === floorIndex) peopleScratch.push({ x: player.x, z: player.z });
+    if (player.present && player.floorIndex === floorIndex) addPerson(player.x, player.z);
     return peopleScratch;
+  };
+
+  const inDoorway = (x: number, z: number): boolean => {
+    for (let i = 0; i < doorways.length; i += 3) {
+      if (Math.hypot(doorways[i]! - x, doorways[i + 1]! - z) < doorways[i + 2]!) return true;
+    }
+    return false;
+  };
+
+  /** The player on the pet's storey, or null. */
+  const playerHere = (): NpcHandOff['player'] | null => {
+    const player = read().handOff.player;
+    return player.present && player.floorIndex === floorIndex ? player : null;
   };
 
   const groundY = (): number => (nav ? npcGroundY(nav, position.x, position.z) : 0);
@@ -231,6 +294,9 @@ export function createPetRuntime(
     const y = floorY + groundY();
     group.position.set(position.x, y + lift, position.z);
     moveNpcBody(body, position.x, position.z, y + lift, floorIndex);
+    // Up on a bed or a perch, or busy at a spot, it is in nobody's way: walkers pass (#1123).
+    const { handOff } = read();
+    if (handOff.pet === body) handOff.petSettled = mode === 'use' || lift > 0.05;
     if (nav) groundFigureContact(group, y, 1, streakReach(nav, position.x, position.z, figureSunOf(group)));
   };
 
@@ -258,6 +324,9 @@ export function createPetRuntime(
 
   const usable = (spot: PetSpot): boolean => {
     if (reachableNear(spot.approachX, spot.approachZ) < 0) return false;
+    // Not where the player stands: it would only have to step aside again.
+    const player = playerHere();
+    if (player && Math.hypot(player.x - spot.approachX, player.z - spot.approachZ) < YIELD_GAP) return false;
     // A patch of sun is lain on: it has to be open floor.
     return spot.kind !== 'sun' || (nav !== null && isFreeAt(nav, spot.x, spot.z));
   };
@@ -279,12 +348,80 @@ export function createPetRuntime(
     });
   };
 
+  /** Free floor out of any doorway and clear of the player, tried around (x, z) at `reaches`; -1 for none. */
+  const clearCellAround = (x: number, z: number, reaches: readonly number[], awayX: number, awayZ: number, turns: readonly number[]): number => {
+    if (!nav) return -1;
+    const player = playerHere();
+    for (const reach of reaches) {
+      for (const turn of turns) {
+        const cos = Math.cos(turn);
+        const sin = Math.sin(turn);
+        const cell = reachableNear(x + (awayX * cos - awayZ * sin) * reach, z + (awayX * sin + awayZ * cos) * reach);
+        if (cell < 0) continue;
+        const cx = cellX(nav, cell);
+        const cz = cellZ(nav, cell);
+        if (inDoorway(cx, cz)) continue;
+        if (player && Math.hypot(cx - player.x, cz - player.z) < YIELD_GAP + 0.2) continue;
+        return cell;
+      }
+    }
+    return -1;
+  };
+
+  const ALL_WAYS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI] as const;
+
   const startPause = (seconds: number): void => {
+    pathLength = 0;
+    pathIndex = 0;
+    // Never a stop in a doorway: on out of it first.
+    if (inDoorway(position.x, position.z)) {
+      const heading = group.rotation.y;
+      const cell = clearCellAround(position.x, position.z, DOORWAY_STEP, Math.sin(heading), Math.cos(heading), ALL_WAYS);
+      if (cell >= 0 && routeTo(cell)) {
+        if (plan.kind !== 'follow') plan = { kind: 'wander', spot: null, person: -1 };
+        mode = 'walk';
+        return;
+      }
+    }
     mode = 'pause';
     timer = seconds;
     wag = WAG_SECONDS;
-    pathLength = 0;
-    pathIndex = 0;
+  };
+
+  /** Out of the player's way: a few steps away from them, to the side if need be; false when there is nowhere to go. */
+  const stepAside = (player: NpcHandOff['player']): boolean => {
+    const ox = position.x - player.x;
+    const oz = position.z - player.z;
+    const gap = Math.max(1e-3, Math.hypot(ox, oz));
+    const cell = clearCellAround(position.x, position.z, YIELD_REACH, ox / gap, oz / gap, YIELD_TURNS);
+    if (cell < 0 || !routeTo(cell)) return false;
+    if (mode === 'use' && plan.spot) refillPetNeed(needs, plan.kind);
+    plan = { kind: 'wander', spot: null, person: -1 };
+    mode = 'walk';
+    asleep = false;
+    lift = 0;
+    yielding = true;
+    poseStand(rig);
+    return true;
+  };
+
+  /** Whether it should get out of the player's way now: they stand on it or come at it, and it isn't up on something. */
+  const playerComing = (delta: number): NpcHandOff['player'] | null => {
+    const player = playerHere();
+    const lastX = playerX;
+    const lastZ = playerZ;
+    playerX = player ? player.x : Number.NaN;
+    playerZ = player ? player.z : Number.NaN;
+    if (!player || yielding || lift > 0.05) return null;
+    const ox = position.x - player.x;
+    const oz = position.z - player.z;
+    const gap = Math.hypot(ox, oz);
+    if (gap >= YIELD_GAP) return null;
+    if (gap < TOUCH_GAP) return player;
+    const mx = player.x - lastX;
+    const mz = player.z - lastZ;
+    // NaN (no last position) fails both tests.
+    return Math.hypot(mx, mz) > YIELD_SPEED * delta && mx * ox + mz * oz > 0 ? player : null;
   };
 
   /** Think again: what to do next, and set off. */
@@ -301,7 +438,11 @@ export function createPetRuntime(
       }
     }
     const all = [...spots, ...sunnyNow()];
-    plan = choosePetPlan(needs, all, people(), position.x, position.z, inputs.hour, random, usable);
+    const around = people();
+    plan = choosePetPlan(needs, all, around, position.x, position.z, inputs.hour, random, usable);
+    // Not after the same person again while they haven't moved: once was enough.
+    const person = plan.kind === 'follow' ? around[plan.person] : undefined;
+    if (person && Math.hypot(person.x - followedX, person.z - followedZ) < STILL_GAP) plan = { kind: 'wander', spot: null, person: -1 };
     if (plan.spot) {
       if (routeTo(reachableNear(plan.spot.approachX, plan.spot.approachZ))) {
         mode = 'walk';
@@ -431,6 +572,7 @@ export function createPetRuntime(
     if (pathIndex >= pathLength) {
       // A long route stopped short: on from here.
       if (destination >= 0 && Math.hypot(cellX(nav, destination) - position.x, cellZ(nav, destination) - position.z) >= WAYPOINT_REACHED && routeTo(destination)) return true;
+      yielding = false;
       if (plan.spot && plan.kind !== 'follow') settleInto(plan.spot);
       else if (plan.kind === 'follow' && followFor > 0) {
         if (!aimAtPerson()) startPause(between(PAUSE_SECONDS));
@@ -470,6 +612,15 @@ export function createPetRuntime(
     return true;
   };
 
+  /** Company had: and where the person stood, so it doesn't go straight back to them. */
+  const endFollow = (): void => {
+    refillPetNeed(needs, 'follow');
+    const around = people();
+    const person = around[nearestPerson(around, position.x, position.z)];
+    followedX = person ? person.x : Number.NaN;
+    followedZ = person ? person.z : Number.NaN;
+  };
+
   const step = (delta: number): boolean => {
     if (parked || !nav) return false;
     const inputs = read();
@@ -481,6 +632,13 @@ export function createPetRuntime(
       followFor -= delta;
       reaim -= delta;
     }
+    // Out of the player's way first: the pet never blocks them (#1123).
+    if (yieldCooldown > 0) yieldCooldown -= delta;
+    const coming = playerComing(delta);
+    if (coming && yieldCooldown <= 0) {
+      yieldCooldown = YIELD_COOLDOWN;
+      if (stepAside(coming)) changed = true;
+    }
     switch (mode) {
       case 'walk': {
         // Following: aim again now and then, the person moves on.
@@ -488,7 +646,7 @@ export function createPetRuntime(
           reaim = FOLLOW_REAIM;
           aimAtPerson();
         } else if (plan.kind === 'follow' && followFor <= 0) {
-          refillPetNeed(needs, 'follow');
+          endFollow();
           replan();
         }
         changed = mode === 'walk' ? walkStep(delta) : true;
@@ -509,7 +667,7 @@ export function createPetRuntime(
           changed = true;
           break;
         }
-        if (plan.kind === 'follow') refillPetNeed(needs, 'follow');
+        if (plan.kind === 'follow') endFollow();
         replan();
         changed = true;
         break;
@@ -569,12 +727,36 @@ export function createPetRuntime(
     return changed;
   };
 
+  /**
+   * Parked, the figure hides and the placed pet shows where it was placed
+   * (and its contact patch comes back); out again, the other way round.
+   */
   function park(on: boolean): void {
     parked = on;
+    held = false;
     group.visible = !on;
     const { handOff } = read();
     handOff.pet = on ? null : body;
+    handOff.petSettled = false;
+    if (on) restoreStatic();
+    else hideStatic();
+    onWalking(!on);
   }
+
+  /** The player stands where the figure would show (#585). */
+  const onThePlayer = (): boolean => {
+    const player = playerHere();
+    return player !== null && Math.hypot(player.x - position.x, player.z - position.z) < TOUCH_GAP;
+  };
+
+  /** Show the figure, unless the player stands on its spot: then it waits for them to move off. */
+  const unpark = (): void => {
+    if (onThePlayer()) {
+      held = true;
+      return;
+    }
+    park(false);
+  };
 
   /** The sun streak follows the hour, the weather and the site; true when it turned. */
   const followSun = (): boolean => {
@@ -589,7 +771,7 @@ export function createPetRuntime(
     const inputs = read();
     const { building } = inputs;
     const floor = building.floors[floorIndex];
-    let changed = hideStatic();
+    let changed = !parked && hideStatic();
     if (!floor) {
       if (!parked) {
         park(true);
@@ -606,6 +788,11 @@ export function createPetRuntime(
     const key = `${building.width}:${building.height}|${npcNavSignature({ items, interiorWalls, keepOut })}|${flap ? gardenSignature(building) : ''}`;
     if (key !== signature) {
       signature = key;
+      // The doorways, its flaps' included: it never stops in one.
+      doorways = [];
+      for (const item of items) {
+        if (item.type === 'door' && item.position) doorways.push(item.position.x, item.position.z, Math.max(DOORWAY_GAP, item.width / 2 + 0.15));
+      }
       const floors = building.floors.map((entry, index) => (index === floorIndex ? { ...entry, items } : entry));
       const outdoor = flap ? gardenNavInput({ ...building, floors }, floorIndex) : null;
       nav = buildNpcNav({ items, interiorWalls, keepOut, roomWidth: building.width, roomDepth: building.height, outdoor });
@@ -671,9 +858,15 @@ export function createPetRuntime(
     // Out on the lot of the ground storey the pet stays in sight, whichever storey is drawn.
     const out = !shown && floorIndex === 0 && nav.outdoor !== null && onTheLot(nav, position.x, position.z) && (!parked || !wasShown);
     const wantParked = !(shown || out);
-    if (wantParked !== parked) {
-      park(wantParked);
-      changed = true;
+    if (wantParked) {
+      held = false;
+      if (!parked) {
+        park(true);
+        changed = true;
+      }
+    } else if (parked) {
+      unpark();
+      if (!parked) changed = true;
     }
     if (followSun()) changed = true;
     if (changed) place();
@@ -684,7 +877,13 @@ export function createPetRuntime(
     sync,
     step(delta) {
       // Its placed self may have been rebuilt under it.
-      let changed = hidden !== null && hidden.parent !== scene && hideStatic();
+      let changed = !parked && (hidden === null || hidden.parent !== scene) && hideStatic();
+      // Held back while the player stood on its spot: out once they move off (#585).
+      if (parked && held && !onThePlayer()) {
+        park(false);
+        place();
+        changed = true;
+      }
       if (!parked && followSun()) {
         place();
         changed = true;
@@ -693,8 +892,12 @@ export function createPetRuntime(
     },
     dispose() {
       const { handOff } = read();
-      if (handOff.pet === body) handOff.pet = null;
+      if (handOff.pet === body) {
+        handOff.pet = null;
+        handOff.petSettled = false;
+      }
       restoreStatic();
+      onWalking(false);
       detachFigureContact(group);
       scene.remove(group);
       disposeObject(group);

@@ -71,15 +71,16 @@ export function useSceneLife({
   const photoActive = usePhotoModeActive();
   const reducedMotion = useReducedMotion();
 
-  // The pet walks in EXPLORE (#1123), in 3D, with motion on: the placed pet
-  // that walks is left out of what the walkers and the player bump into.
+  // The pet walks in EXPLORE (#1123), in 3D, with motion on and the walkers
+  // shown (the same opt-in): the placed pet that walks is left out of what
+  // the walkers and the player bump into. Whether its figure shows now (its
+  // storey drawn) is the runtime's to say: it sets the store's
+  // `walkingPetId`, which the contact shadow reads.
   const exploring = useStore(viewStore, (state) => state.gameMode === 'live');
-  const petWalks = isReady && exploring && !view.view2D && !reducedMotion;
+  const petWalks = isReady && exploring && !view.view2D && !reducedMotion && view.showNpcs;
   const walkingPetId = useMemo(() => (petWalks ? (livingPetOf(layout.floors)?.item.id ?? null) : null), [petWalks, layout.floors]);
   const livedInFloors = useMemo(() => floorsWithout(layout.floors, walkingPetId), [layout.floors, walkingPetId]);
-  useEffect(() => {
-    viewStore.getState().actions.setWalkingPetId(walkingPetId);
-  }, [viewStore, walkingPetId]);
+  const setWalkingPetId = useCallback((id: string | null) => viewStore.getState().actions.setWalkingPetId(id), [viewStore]);
 
   // The mode EXPLORE was entered from, so leaving it goes back there (#454).
   // Read from the store, not rendered: a mode switch needn't re-render this.
@@ -321,6 +322,7 @@ export function useSceneLife({
     addDecorativeStep,
     invalidate,
     requestShadowUpdate,
+    setWalkingPetId,
   });
 
   // Rebuilt with the street, not on every edit: it re-seeds the whole field.
