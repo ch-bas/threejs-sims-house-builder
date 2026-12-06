@@ -1,3 +1,4 @@
+import { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from '../canvas-2d/electrical-plan';
 import { ensureFloorPlanImageDecoded, render2DTopDown } from '../canvas-2d/render';
 import { furnitureSpend } from './budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from './constants';
@@ -238,6 +239,8 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
       showWiFiSignals: true,
       // The electrical layer (#1112) whenever the storey has a fitting: the exports carry it too.
       showElectrical: hasElectricalPlan(plan.floor),
+      // Its drawers aren't in the renderer (they load on first use in the editor): the blueprint brings its own.
+      overlayDrawers: { drawElectricalLayer, drawElectricalLegend, electricalLegendSize },
       fitBounds: bounds,
       padding: BLUEPRINT_PADDING,
       pixelRatio,

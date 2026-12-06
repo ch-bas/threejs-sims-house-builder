@@ -18,6 +18,7 @@ import { houseRoomScores, ROOM_CHECKS, ROOM_TYPE_LABELS, roomCheckLabel, type Ro
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from '../lib/street';
 import { zoneContains, zoneStats } from '../lib/zones';
 import { iconForCategory, InlineIcon } from '../plotcraft/icon';
+import { RoomMoodSection } from './room-mood-section';
 
 /** A row's name with its storey's once the house has several (the storey in the current language). */
 function withStorey(name: string, storey: string | null): string {
@@ -249,6 +250,8 @@ export function StatisticsPanel(): JSX.Element {
             )}
           </div>
         )}
+
+        <RoomMoodSection />
 
         <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.household')}>
           <p className="text-muted-foreground">{t('panelsBBuild.household')}</p>

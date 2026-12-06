@@ -29,6 +29,7 @@ import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { InlineIcon } from '../plotcraft/icon';
 import { PrintPlanControl } from './print-options';
+import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
 
 export interface ActionsPanelProps {
@@ -433,6 +434,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 {usdz.state.kind === 'building' ? t('aTools.preparing') : usdz.arView ? t('aTools.viewInAr') : t('aTools.downloadUsdz')}
               </Button>
             )}
+            {/* AR on Android (#1119): WebXR, where Quick Look isn't. */}
+            {!usdz.arView && <WebXrArEntry />}
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
             {shows('printToScale') && <PrintPlanControl />}
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">

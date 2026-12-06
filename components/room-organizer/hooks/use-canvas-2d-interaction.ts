@@ -18,7 +18,6 @@ import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planView
 import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
-import { planSunHours } from '../lib/sun-hours';
 import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
@@ -26,6 +25,7 @@ import { deliveryOverlay } from './delivery-store';
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
 import { getPlanChecks } from './plan-checks';
+import { planOverlays } from './plan-overlays';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { useLayoutActions } from './use-layout-store';
@@ -555,10 +555,12 @@ export function useCanvas2DInteraction(
       const zones = edit
         ? { zones: (activeFloor.zones ?? []).map((zone) => (zone.id === edit.zoneId ? { ...zone, ...edit.latest } : zone)) }
         : {};
+      const overlays = planOverlays();
       render2DTopDown({
         canvas,
         layout,
         swingWarnings: true,
+        overlayDrawers: overlays,
         // The checks measure the committed house: mid-gesture they would mark
         // where things were, so they step aside until the release (#1107).
         planChecks: session || edit || wallMove ? undefined : getPlanChecks(),
@@ -570,7 +572,7 @@ export function useCanvas2DInteraction(
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
         // The committed storey's rooms (#1106): a drag moves no window until it lands.
-        sunHours: planSunHours(committed, committed.floors.findIndex((floor) => floor.id === activeFloor.id), view.showSunHours),
+        sunHours: overlays?.planSunHours(committed, committed.floors.findIndex((floor) => floor.id === activeFloor.id), view.showSunHours),
         showElectrical: view.showElectrical === true && electricalShownRef.current,
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
