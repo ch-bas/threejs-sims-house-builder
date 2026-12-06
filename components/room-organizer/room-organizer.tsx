@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { useCaptureHost } from './hooks/capture-host';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { useAchievements } from './hooks/use-achievements';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
@@ -353,7 +354,7 @@ export function RoomOrganizer(): JSX.Element {
   const photoActive = usePhotoModeActive();
   // #928: suggest a backup now and then; not in EXPLORE, photo mode or over the drawer.
   useBackupReminder(layout, exploring || photoActive || !sidebarCollapsed);
-  const { isReady, shadersWarming, error, invalidate, requestShadowUpdate, addDecorativeStep, addFrameJob, threeModuleRef, sceneRef, rendererRef, cameraRef, controlsRef, worldPositionFromClient } =
+  const { isReady, shadersWarming, error, invalidate, requestShadowUpdate, addDecorativeStep, addFrameJob, holdFrames, refitCanvas, threeModuleRef, sceneRef, rendererRef, cameraRef, controlsRef, worldPositionFromClient } =
     useEditorScene({
       canvasRef,
       walkthroughActive,
@@ -535,6 +536,8 @@ export function RoomOrganizer(): JSX.Element {
     },
     applyPreset,
   });
+
+  useCaptureHost({ rendererRef, sceneRef, cameraRef, controlsRef, threeModuleRef, invalidate, requestShadowUpdate, holdFrames, refitCanvas, viewStore, layout, activeFloorIndex, walking: walkthroughActive });
 
   // The auto cycle, and `[` / `]` and the touch walk HUD's clock (#688).
   const advanceTime = useSceneClock(viewStore);
