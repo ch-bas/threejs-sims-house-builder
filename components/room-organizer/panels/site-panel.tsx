@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { entranceRefusal } from '../hooks/layout-reducer';
+import { useRefusal } from '../hooks/use-refusal';
 import { type MessageId, useT } from '../hooks/use-t';
 import { lengthUnitSymbol } from '../lib/format';
 import { MAX_TERRAIN_Y, MIN_TERRAIN_Y, NEIGHBOUR_FLAGS } from '../lib/site';
@@ -18,7 +20,7 @@ import {
 } from '../lib/street';
 import { InlineIcon } from '../plotcraft/icon';
 import { RoomDimensionInput } from './room-settings-panel';
-import type { NeighbourFlag } from '../lib/types';
+import type { EntranceSpec, NeighbourFlag } from '../lib/types';
 
 const NEIGHBOUR_LABELS: Record<NeighbourFlag, MessageId> = {
   west: 'panelsBBuild.neighbourWest',
@@ -45,6 +47,13 @@ export function SitePanel(): JSX.Element {
   const entranceDepthId = useId();
   const entranceOffsetId = useId();
   const entrance = layout.entrance;
+  const refuse = useRefusal();
+  // A change that would run the porch's back wall into the cut corner's wall is refused with why (#1144).
+  const setEntrance = (spec: EntranceSpec | null) => {
+    const refusal = entranceRefusal(layout, spec);
+    if (refusal) refuse(refusal);
+    else actions.setEntrance(spec);
+  };
   // The reachable offset and the reason nothing renders come from the same
   // helpers the geometry uses, so the field can't be stepped into a dead
   // zone and an unbuildable recess says why instead of showing "On" (#281).
@@ -185,7 +194,7 @@ export function SitePanel(): JSX.Element {
             role="switch"
             aria-checked={entrance !== undefined}
             aria-labelledby={entranceLabelId}
-            onClick={() => actions.setEntrance(entrance ? null : DEFAULT_ENTRANCE)}
+            onClick={() => setEntrance(entrance ? null : DEFAULT_ENTRANCE)}
           >
             {entrance ? t('panelsBBuild.on') : t('panelsBBuild.off')}
           </Button>
@@ -199,7 +208,7 @@ export function SitePanel(): JSX.Element {
               <RoomDimensionInput
                 id={entranceWidthId}
                 value={entrance.width}
-                onCommit={(width) => actions.setEntrance({ ...entrance, width })}
+                onCommit={(width) => setEntrance({ ...entrance, width })}
                 min={ENTRANCE_LIMITS.width[0]}
                 max={ENTRANCE_LIMITS.width[1]}
                 step={0.1}
@@ -212,7 +221,7 @@ export function SitePanel(): JSX.Element {
               <RoomDimensionInput
                 id={entranceDepthId}
                 value={entrance.depth}
-                onCommit={(depth) => actions.setEntrance({ ...entrance, depth })}
+                onCommit={(depth) => setEntrance({ ...entrance, depth })}
                 min={ENTRANCE_LIMITS.depth[0]}
                 max={ENTRANCE_LIMITS.depth[1]}
                 step={0.1}
@@ -225,7 +234,7 @@ export function SitePanel(): JSX.Element {
               <RoomDimensionInput
                 id={entranceOffsetId}
                 value={entrance.offset ?? 0}
-                onCommit={(offset) => actions.setEntrance({ ...entrance, offset })}
+                onCommit={(offset) => setEntrance({ ...entrance, offset })}
                 min={offsetMin}
                 max={offsetMax}
                 step={0.1}

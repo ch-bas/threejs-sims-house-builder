@@ -23,6 +23,7 @@ import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
 import { extensions } from './extensions';
+import { fixBuildShape } from './fix-build-shape';
 import { fixCareerA } from './fix-career-a';
 import { format } from './format';
 import { furniture } from './furniture';
@@ -78,6 +79,7 @@ const DE: LanguageCatalogue = {
   electrical,
   exports,
   extensions,
+  fixBuildShape,
   fixCareerA,
   format,
   furniture,

@@ -2,6 +2,7 @@ import { WINDOW_SILL_HEIGHT } from './constants';
 import { toCentimetre } from './dormers';
 import { cutoutRect } from './footprint';
 import { t } from './i18n';
+import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { groundHeightAt } from './site';
 import { floorElevation, storeyHeight } from './storeys';
 import type { KeepOutRect } from './geometry';
@@ -209,6 +210,23 @@ export function entranceOffsetRange(entrance: Pick<EntranceSpec, 'width'>, roomW
   return [-maxCenter, maxCenter];
 }
 
+/**
+ * How far the recess's back stands clear of the cut corner's edge, or
+ * Infinity when the cut is nowhere near it. Below zero, the two clash.
+ */
+function cutGap(width: number, depth: number, center: number, ctx: EntranceContext): number {
+  const notch = cutoutRect({ width: ctx.width, height: ctx.depth, cutout: ctx.cutout });
+  if (
+    !notch ||
+    center - width / 2 - MIN_PIER >= notch.x1 ||
+    center + width / 2 + MIN_PIER <= notch.x0 ||
+    -ctx.depth / 2 >= notch.z1
+  ) {
+    return Infinity;
+  }
+  return notch.z0 - (-ctx.depth / 2 + depth);
+}
+
 function fitEntrance(
   entrance: EntranceSpec,
   ctx: EntranceContext
@@ -219,16 +237,7 @@ function fitEntrance(
   if (depth < ENTRANCE_LIMITS.depth[0] - 1e-9) return { geometry: null, problem: 'house-too-shallow' };
   const maxCenter = maxEntranceCenter(entrance, ctx.width);
   const center = Math.max(-maxCenter, Math.min(maxCenter, entrance.offset ?? 0));
-  const notch = cutoutRect({ width: ctx.width, height: ctx.depth, cutout: ctx.cutout });
-  if (
-    notch &&
-    center - width / 2 - MIN_PIER < notch.x1 &&
-    center + width / 2 + MIN_PIER > notch.x0 &&
-    -ctx.depth / 2 < notch.z1 &&
-    -ctx.depth / 2 + depth > notch.z0
-  ) {
-    return { geometry: null, problem: 'cutout-clash' };
-  }
+  if (cutGap(width, depth, center, ctx) < 0) return { geometry: null, problem: 'cutout-clash' };
 
   const streetY = streetLevel(ctx.terrain, ctx.depth);
   const floorIndex = entranceFloorIndex(ctx.floors, streetY);
@@ -261,6 +270,35 @@ export function entranceGeometry(entrance: EntranceSpec, ctx: EntranceContext): 
 /** Why `entranceGeometry` is null for this spec, or null when it builds. */
 export function entranceProblem(entrance: EntranceSpec, ctx: EntranceContext): EntranceProblem | null {
   return fitEntrance(entrance, ctx).problem;
+}
+
+/** `cutGap` for a spec as `fitEntrance` fits it. */
+function entranceCutGap(entrance: EntranceSpec, ctx: EntranceContext): number {
+  const width = fittedWidth(entrance, ctx.width);
+  const depth = Math.min(entrance.depth, ctx.depth - MIN_HOUSE_BEHIND);
+  const maxCenter = maxEntranceCenter(entrance, ctx.width);
+  return cutGap(width, depth, Math.max(-maxCenter, Math.min(maxCenter, entrance.offset ?? 0)), ctx);
+}
+
+/**
+ * Whether an edit (the porch, the cut or the size) newly runs the porch's
+ * back wall into the cut corner's wall (#1144): it stands clear of the
+ * notch, but by less than its own half thickness, and nearer than before.
+ * The gap is the plan's alone, so a porch another problem keeps unbuilt
+ * (a sloped street, a low storey) counts too: it builds once that is fixed.
+ * A porch that clashed before, or none (`before` null), was clear. A porch
+ * saved that close builds and loads as it was saved, and an edit that
+ * leaves it no nearer is allowed.
+ */
+export function entranceNewlyNearCut(
+  after: { entrance: EntranceSpec; ctx: EntranceContext },
+  before: { entrance: EntranceSpec; ctx: EntranceContext } | null
+): boolean {
+  const gap = entranceCutGap(after.entrance, after.ctx);
+  // Below zero the plain clash rule keeps it unbuilt.
+  if (gap < 0 || gap >= INTERIOR_WALL_THICKNESS / 2) return false;
+  const was = before ? entranceCutGap(before.entrance, before.ctx) : Infinity;
+  return gap < (was < 0 ? Infinity : was) - 1e-9;
 }
 
 /**
