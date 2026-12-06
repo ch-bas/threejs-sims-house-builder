@@ -24,6 +24,7 @@ import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
+import { drawPlanChecks, type PlanChecksOverlay } from './plan-checks';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
@@ -84,6 +85,8 @@ export interface Render2DOptions {
   hasCollision: (item: FurnitureItem) => boolean;
   /** Wash a door's swing amber where something stands in it (#917): the editor's plan, not prints or thumbnails. */
   swingWarnings?: boolean | undefined;
+  /** The plan checks (#1107, #1108): the kitchen triangle and the access marks. The editor's plan only. */
+  planChecks?: PlanChecksOverlay | undefined;
   /**
    * Margin (CSS px) around the room. The default suits the full-screen 2D
    * view; small consumers (the 180×130 minimap) must pass a small value or
@@ -296,6 +299,11 @@ export function addFloorPlanRepaintHandler(handler: () => void): () => void {
 function requestRepaint(): void {
   for (const handler of repaintHandlers) handler();
 }
+
+/** Repaint every plan on screen: view state that draws on it changed (the plan checks, #1107). */
+export function repaintFloorPlans(): void {
+  requestRepaint();
+}
 const WIFI_RING_FILLS = ['rgba(0, 255, 0, 0.15)', 'rgba(255, 255, 0, 0.10)', 'rgba(255, 102, 0, 0.08)'];
 const WIFI_RING_STROKES = ['rgba(0, 255, 0, 0.4)', 'rgba(255, 255, 0, 0.3)', 'rgba(255, 102, 0, 0.2)'];
 const CCTV_RING_FILLS = ['rgba(0, 136, 255, 0.12)', 'rgba(0, 221, 255, 0.08)', 'rgba(136, 0, 255, 0.06)'];
@@ -351,6 +359,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // A room's stars go over its furniture: a kitchen's counters run along the
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
+  if (options.planChecks && !options.thumbnail) drawPlanChecks(ctx, layout, planFloorIndex(layout.floors, floor), options.planChecks, { scale, offsetX, offsetY }, unit);
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);

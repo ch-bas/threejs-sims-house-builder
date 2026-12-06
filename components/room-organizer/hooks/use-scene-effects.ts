@@ -72,6 +72,7 @@ import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
 import { useLanguage } from './use-t';
@@ -1674,6 +1675,7 @@ export function useSceneEffects({
         canvas,
         layout,
         swingWarnings: true,
+        planChecks: getPlanChecks(),
         floor: activeFloor,
         selectedItemId,
         extraSelectedIds,

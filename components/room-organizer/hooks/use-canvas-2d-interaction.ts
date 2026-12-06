@@ -23,6 +23,7 @@ import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, 
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
@@ -549,6 +550,7 @@ export function useCanvas2DInteraction(
         canvas,
         layout,
         swingWarnings: true,
+        planChecks: getPlanChecks(),
         floor: session || edit || wallMove ? { ...activeFloor, items, ...zones, ...(wallMove ? { interiorWalls: wallMove.walls } : {}) } : activeFloor,
         selectedItemId,
         extraSelectedIds,
