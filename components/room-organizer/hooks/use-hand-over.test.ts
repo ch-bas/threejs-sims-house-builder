@@ -7,7 +7,7 @@ import { subscribeNotices } from '../lib/editor-notices';
 import { INITIAL_LAYOUT } from '../lib/initial-layout';
 import { listSavedLayouts } from '../lib/library';
 import { readRevealView, type MoveInSettlement } from './move-in-reveal-store';
-import { announceHandOver, closeDailyOutcome, commissionOpen, handOverRefusalText, practiceHandedOver, resetPracticeForTests, settlementOf, settlePractice, settleHandOver } from './use-hand-over';
+import { announceHandOver, closeDailyOutcome, readDailyOutcome, commissionOpen, handOverRefusalText, practiceHandedOver, resetPracticeForTests, settlementOf, settlePractice, settleHandOver } from './use-hand-over';
 import { layoutStore } from './use-layout-store';
 import { finishMoveIn, handOverCommission, mountMoveInDriverForTests, resetMoveInRevealForTests, type HandedOver } from './use-move-in-reveal';
 import type { MoveInResult } from '../lib/career/types';
@@ -200,15 +200,33 @@ describe('the hand-over is settled before the reveal plays (#1130)', () => {
     expect(handOverRefusalText('refused')).toBeNull();
   });
 
-  it('says the pay and a lost level once the reveal is over', () => {
+  it('says the pay after the card, and the lost level only when the card was not read', () => {
     showHouse();
     const { result, handed } = handOverAndRate();
     const outcome = settleHandOver(result, handed, vi.fn());
     if (!outcome.ok) throw new Error('not settled');
     const notices: string[] = [];
     const stop = subscribeNotices((notice) => notices.push(notice.message));
-    announceHandOver({ ...outcome, levelBefore: 3, levelAfter: 2 }, result, handed);
+    // The card said the level change: no second time.
+    announceHandOver({ ...outcome, levelBefore: 3, levelAfter: 2 }, result, handed, { cardShown: true });
+    expect(notices).toEqual([expect.stringMatching(/^Paid /)]);
+    notices.length = 0;
+    // Another house loaded over the reveal: notices only.
+    announceHandOver({ ...outcome, levelBefore: 3, levelAfter: 2 }, result, handed, { cardShown: false });
     stop();
-    expect(notices).toEqual([expect.stringMatching(/^Paid /), 'Back to architect level 2: corner lots, more of the catalogue locked again.']);
+    expect(notices).toEqual([expect.stringMatching(/^Paid /), 'Back to architect level 2. Reach level 3 again to unlock: corner lots, more of the catalogue.']);
+  });
+
+  it('opens no daily result card over another house loaded over the reveal', () => {
+    const DAY = '2026-11-29';
+    const daily = generateCommission(dailySeed(DAY), 2, { daily: DAY });
+    layoutStore.setState({ layout: commissionLayout(daily, 1_000), activeFloorIndex: 0 });
+    const { result, handed } = handOverAndRate();
+    const outcome = settleHandOver(result, handed, vi.fn());
+    if (!outcome.ok) throw new Error('not settled');
+    announceHandOver(outcome, result, handed, { cardShown: false });
+    expect(readDailyOutcome()).toBeNull();
+    announceHandOver(outcome, result, handed, { cardShown: true });
+    expect(readDailyOutcome()).not.toBeNull();
   });
 });

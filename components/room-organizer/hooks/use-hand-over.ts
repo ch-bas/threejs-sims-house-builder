@@ -65,6 +65,11 @@ export function useDailyOutcome(): DailyOutcome | null {
   );
 }
 
+/** The daily result waiting to show, or null (tests; the HUD reads `useDailyOutcome`). */
+export function readDailyOutcome(): DailyOutcome | null {
+  return dailyOutcome;
+}
+
 export function closeDailyOutcome(): void {
   setDailyOutcome(null);
 }
@@ -126,14 +131,25 @@ export function settlementOf(outcome: Extract<FinishOutcome, { ok: true }>): Mov
 }
 
 /**
- * Say what a settled hand-over paid, and a level change, and show a daily
- * brief's result card: once the reveal has ended (`afterReveal`).
+ * Say what a settled hand-over paid once the reveal has ended
+ * (`afterReveal`). `cardShown`: the move-in card was read and closed, so it
+ * already said the level change, and a daily brief's result card follows.
+ * Otherwise (another house was loaded over the reveal) only notices say
+ * it, the level change included: nothing opens over the other house.
  */
-export function announceHandOver(outcome: Extract<FinishOutcome, { ok: true }>, result: MoveInResult, handed: HandedOver, now: () => Date = () => new Date()): void {
+export function announceHandOver(
+  outcome: Extract<FinishOutcome, { ok: true }>,
+  result: MoveInResult,
+  handed: HandedOver,
+  { cardShown, now = () => new Date() }: { cardShown: boolean; now?: () => Date }
+): void {
   const { layout, commission } = handed;
   notify(t('careerProgress.paid', { amount: formatMoney(outcome.pay.paid) }), 'success');
-  const level = levelChangeText(outcome.levelBefore, outcome.levelAfter);
-  if (level !== null) notify(level, outcome.levelAfter > outcome.levelBefore ? 'success' : 'info');
+  if (!cardShown) {
+    const level = levelChangeText(outcome.levelBefore, outcome.levelAfter);
+    if (level !== null) notify(level, outcome.levelAfter > outcome.levelBefore ? 'success' : 'info');
+    return;
+  }
   const daily = dailyResultOf(commission, result);
   if (daily && commission.daily) {
     const nameOf = residentNamer(commission.residents, (resident) => residentName(resident.nameKey));
@@ -198,7 +214,7 @@ export function resetPracticeForTests(): void {
 export function useHandOver(): () => void {
   const { playCue } = useRoomEditor();
   return useEvent(() => {
-    const settled: { outcome?: Extract<FinishOutcome, { ok: true }>; result?: MoveInResult; handed?: HandedOver } = {};
+    const settled: { outcome?: Extract<FinishOutcome, { ok: true }>; result?: MoveInResult; handed?: HandedOver; cardShown?: boolean } = {};
     const refusal = handOverCommission({
       texts: revealTexts,
       // Recorded before the reveal plays (#1130); a practice run records nothing.
@@ -209,13 +225,15 @@ export function useHandOver(): () => void {
         Object.assign(settled, { outcome, result, handed });
         return settlementOf(outcome);
       },
+      // Continue (or Escape) on the card: it was read.
       onDone: (_result, handed) => {
+        settled.cardShown = true;
         if (handed.ref.practice) settlePractice(handed);
       },
     });
     const { outcome, result, handed } = settled;
     // Said once the reveal ends, however it ends (a house loaded over it too).
-    if (outcome && result && handed) void afterReveal().then(() => announceHandOver(outcome, result, handed));
+    if (outcome && result && handed) void afterReveal().then(() => announceHandOver(outcome, result, handed, { cardShown: settled.cardShown === true }));
     const text = refusal === null ? null : handOverRefusalText(refusal);
     if (text !== null) notifyRefused(text, playCue);
   });
