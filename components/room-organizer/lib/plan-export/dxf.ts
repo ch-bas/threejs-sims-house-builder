@@ -197,6 +197,7 @@ class DxfDocument {
 
   /** Common entity head: type, handle, owner (model space), layer. */
   private head(type: string, layer: string, out: string[]): void {
+    if (layer === 'ELECTRICAL') this.electrical = true;
     pair(out, 0, type);
     pair(out, 5, this.handle());
     pair(out, 330, this.modelSpaceRecord);
@@ -206,6 +207,11 @@ class DxfDocument {
 
   /** A dashed LINE uses the DASHED linetype, which the LTYPE table then carries (#922). */
   private dashed = false;
+  /**
+   * Something drew on ELECTRICAL (#1112): only then does the LAYER table list
+   * it, so a drawing without fittings stays byte for byte what it was.
+   */
+  private electrical = false;
 
   line(layer: DxfLayer, from: CadPoint, to: CadPoint, dashed = false): void {
     const out = this.entities;
@@ -416,8 +422,9 @@ class DxfDocument {
         pair(out, 74, 0);
       }
     });
-    table('LAYER', DXF_LAYERS.length + 1, (owner) => {
-      for (const layer of ['0', ...DXF_LAYERS] as const) {
+    const layers = DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || this.electrical);
+    table('LAYER', layers.length + 1, (owner) => {
+      for (const layer of ['0', ...layers] as const) {
         record('LAYER', owner, 'AcDbLayerTableRecord', layer);
         pair(out, 62, layer === '0' ? 7 : LAYER_COLOURS[layer]);
         pair(out, 6, 'CONTINUOUS');

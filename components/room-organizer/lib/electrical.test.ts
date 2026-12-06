@@ -266,6 +266,10 @@ describe('the electrical layer in the exports (#1112)', () => {
     expect(electricalEntities(dxf)).toBeGreaterThan(10);
     expect(dxf).toContain('Light point');
     const bare = house([lamp('l1')]);
-    expect(electricalEntities(layoutToDxf(bare, bare.floors[0]!))).toBe(0);
+    const plain = layoutToDxf(bare, bare.floors[0]!);
+    expect(electricalEntities(plain)).toBe(0);
+    // The layer is listed only when used: a drawing without fittings keeps its old bytes.
+    expect(dxf).toContain('AcDbLayerTableRecord\n2\nELECTRICAL\n');
+    expect(plain).not.toContain('ELECTRICAL');
   });
 });
