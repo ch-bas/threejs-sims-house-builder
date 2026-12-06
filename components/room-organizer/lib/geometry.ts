@@ -3,7 +3,7 @@ import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
-import { restElevation, restingParent } from './stacking';
+import { isStackable, isStackSurface, restElevation, restingParent } from './stacking';
 import { interiorWallHeight } from './storeys';
 import { buildWalkColliders, type WalkCollider } from './walk-collision';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
@@ -258,13 +258,15 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
  * never collides with that surface, and against anything else it meets only
  * where their heights meet (its band is its surface's level up, the other's
  * `mountBand`), the hung-decor rule generalised. Doors, windows, wall
- * fittings and rugs stay out of a resting item's way. Pairs where nothing
- * rests are `pairCollides` as before.
+ * fittings and rugs stay out of a resting item's way. Where nothing rests,
+ * small decor on the floor may stand under or against a surface it could
+ * stand on, as the tabletop types always could (a vase put down off a
+ * table); other pairs are `pairCollides` as before.
  */
 function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly FurnitureItem[], storeyHeight: number | undefined): boolean {
   const onA = restingParent(a, items);
   const onB = restingParent(b, items);
-  if (!onA && !onB) return pairCollides(a, b, storeyHeight);
+  if (!onA && !onB) return !looseOnSurface(a, b) && !looseOnSurface(b, a) && pairCollides(a, b, storeyHeight);
   if (onA?.id === b.id || onB?.id === a.id) return false;
   if (isWallMounted(a.type) || isWallMounted(b.type) || isWallFitting(a.type) || isWallFitting(b.type)) return false;
   if ((!onA && isLowProfile(a)) || (!onB && isLowProfile(b))) return false;
@@ -276,6 +278,11 @@ function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly
   const bandA = band(a, onA !== null);
   const bandB = band(b, onB !== null);
   return bandA.bottom < bandB.top && bandB.bottom < bandA.top && itemsOverlap(a, b);
+}
+
+/** Small decor on the floor against a surface it could stand on (not a sill: that is in the wall). */
+function looseOnSurface(small: FurnitureItem, surface: FurnitureItem): boolean {
+  return isStackable(small) && isStackSurface(surface) && surface.type !== 'window';
 }
 
 /** How far past the wall face hung decor may stand off and still count as hanging on it. */

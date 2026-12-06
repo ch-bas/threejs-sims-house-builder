@@ -1,22 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { FURNITURE_CATALOG } from './constants';
 import { planContactShadow } from './contact-shadow';
+import { customSetToFurnitureSet } from './custom-sets';
 import { furnitureBuildKey } from './furniture-scene';
 import { hasCollisions } from './geometry';
 import { planDrawOrder } from './plan-order';
 import { parseStoredLayout } from './schema';
 import {
+  FLOOR_HOLD_MS,
   isStackable,
   keepsToFloor,
+  pressHold,
   pruneRests,
   remapRests,
   restElevation,
   restingChildren,
+  restsAt,
   settleRests,
+  snapSpot,
   surfaceAlongRay,
   surfaceLevels,
   surfaceUnder,
+  trackHold,
 } from './stacking';
 import { buildWalkColliders } from './walk-collision';
 import type { FurnitureItem } from './types';
@@ -29,7 +36,8 @@ const books = makeItem({ id: 'books', type: 'books', category: 'decor', name: 'B
 describe('surfaces (#1115)', () => {
   it('reads the table top and every bookshelf board', () => {
     expect(surfaceLevels(table)).toEqual([0.75]);
-    expect(surfaceLevels(shelf)).toEqual([0.1, 0.6, 1.1, 1.6, 2]);
+    // Four boards and no top board: nothing stands on the bare sides at 2 m.
+    expect(surfaceLevels(shelf)).toEqual([0.1, 0.6, 1.1, 1.6]);
     expect(surfaceLevels(makeItem({ type: 'window', sillHeight: 0.9 }))).toEqual([0.9]);
     expect(surfaceLevels(makeItem({ type: 'constructor' }))).toEqual([]);
   });
@@ -42,12 +50,12 @@ describe('surfaces (#1115)', () => {
   it('finds the surface under a point, top-down, and keeps a shelf on the same piece', () => {
     expect(surfaceUnder(vase, { x: 0.3, z: 0 }, [table, vase])).toMatchObject({ on: 'table', height: 0.75 });
     expect(surfaceUnder(vase, { x: 2, z: 2 }, [table, vase])).toBeNull();
-    expect(surfaceUnder(books, { x: 3, z: 0 }, [shelf, books])).toMatchObject({ on: 'shelf', level: 4 });
+    expect(surfaceUnder(books, { x: 3, z: 0 }, [shelf, books])).toMatchObject({ on: 'shelf', level: 3, height: 1.6 });
     expect(surfaceUnder(books, { x: 3, z: 0 }, [shelf, books], { keep: { on: 'shelf', level: 1 } })).toMatchObject({ level: 1, height: 0.6 });
   });
 
   it("won't stand something on a piece too small for it", () => {
-    const nightstand = makeItem({ id: 'n', type: 'nightstand', width: 0.5, depth: 0.4, height: 0.6, position: { x: 0, z: 0 } });
+    const nightstand = makeItem({ id: 'n', type: 'nightstand', width: 0.4, depth: 0.3, height: 0.6, position: { x: 0, z: 0 } });
     const computer = makeItem({ id: 'c', type: 'computer', width: 0.5, depth: 0.5, height: 0.5 });
     expect(surfaceUnder(computer, { x: 0, z: 0 }, [nightstand])).toBeNull();
   });
@@ -62,11 +70,20 @@ describe('surfaces (#1115)', () => {
     expect(surfaceAlongRay(books, { origin: unit.origin, direction: { x: 0, y: 0.2, z: -1 } }, 0, [shelf])).toBeNull();
   });
 
-  it('keeps a held touch or Alt on the floor', () => {
-    expect(keepsToFloor(true, 'mouse', 0)).toBe(true);
-    expect(keepsToFloor(false, 'touch', 600)).toBe(true);
-    expect(keepsToFloor(false, 'touch', 100)).toBe(false);
-    expect(keepsToFloor(false, 'mouse', 900)).toBe(false);
+  it('keeps Alt, or a touch held still for half a second, on the floor', () => {
+    const down = pressHold(100, 100, 0);
+    expect(keepsToFloor(true, 'mouse', down)).toBe(true);
+    // Still (within the slop) for the whole time: held.
+    const still = trackHold(trackHold(down, 102, 101, 200), 103, 99, FLOOR_HOLD_MS + 10);
+    expect(keepsToFloor(false, 'touch', still)).toBe(true);
+    expect(keepsToFloor(false, 'mouse', still)).toBe(false);
+    // A slow drag that only takes long to reach the threshold is not a hold.
+    let slow = down;
+    for (let t = 100; t <= 900; t += 100) slow = trackHold(slow, 100 + t / 50, 100, t);
+    expect(keepsToFloor(false, 'touch', slow)).toBe(false);
+    // Still for 500 ms after a first wobble counts.
+    const settled = trackHold(trackHold(down, 120, 100, 100), 121, 100, 100 + FLOOR_HOLD_MS);
+    expect(settled.held).toBe(true);
   });
 });
 
@@ -116,7 +133,7 @@ describe('settleRests (#1115)', () => {
   });
 
   it('drops a level that would be the top, and a level without a rest', () => {
-    expect(settleRests([shelf], [shelf, { ...books, restsOn: 'shelf', restLevel: 4 }])[1]!.restLevel).toBeUndefined();
+    expect(settleRests([shelf], [shelf, { ...books, restsOn: 'shelf', restLevel: 3 }])[1]!.restLevel).toBeUndefined();
     expect(settleRests([table], [table, { ...vase, position: { x: 9, z: 9 }, restLevel: 1 }])[1]!.restLevel).toBeUndefined();
   });
 
@@ -170,5 +187,108 @@ describe('rests across the editor (#1115)', () => {
     expect(pruneRests(items)).toBe(items);
     expect(remapRests([table, resting], [{ ...table, id: 't2' }, { ...resting, id: 'v2' }])[1]!.restsOn).toBe('t2');
     expect(restingChildren(new Set(['table']), items).map((item) => item.id)).toEqual(['vase']);
+  });
+});
+
+describe('review probes (#1115)', () => {
+  const cat = (type: string) => {
+    const entry = FURNITURE_CATALOG.find((item) => item.type === type)!;
+    const { width, depth, height, color, category, name } = entry;
+    return { type, width, depth, height, color, category, name };
+  };
+
+  it('stacks small decor only: a standard lamp and a floor plant stay on the floor', () => {
+    expect(isStackable(cat('lamp'))).toBe(false);
+    expect(isStackable(cat('plant'))).toBe(false);
+    expect(isStackable({ ...cat('lamp'), height: 0.45 })).toBe(true);
+    expect(isStackable(cat('vase'))).toBe(true);
+    const desk = makeItem({ ...cat('desk'), id: 'desk', position: { x: 0, z: -0.3 } });
+    const lamp = makeItem({ ...cat('lamp'), id: 'lamp', position: { x: 0.6, z: -0.3 } });
+    expect(settleRests([], [desk, lamp])[1]!.restsOn).toBeUndefined();
+  });
+
+  it('wants most of the footprint on the surface, not just the centre', () => {
+    // Centre 2 cm inside the table's edge: most of the vase hangs off.
+    expect(surfaceUnder(vase, { x: 0.73, z: 0 }, [table])).toBeNull();
+    expect(surfaceUnder(vase, { x: 0.65, z: 0 }, [table])).toMatchObject({ on: 'table' });
+  });
+
+  it("refuses a level the item doesn't fit under, or under the ceiling", () => {
+    const tall = { ...vase, id: 'tall', height: 0.5 };
+    // A 0.5 m vase doesn't fit between boards 0.4 m apart; on the top board it does, under a normal ceiling.
+    expect(restsAt(tall, { x: 3, z: 0 }, shelf, 0)).toBe(false);
+    expect(restsAt(tall, { x: 3, z: 0 }, shelf, 3, { storeyHeight: 2.6 })).toBe(true);
+    // Under a 2 m storey the top board's 1.6 m + 0.5 m is too tall.
+    expect(restsAt(tall, { x: 3, z: 0 }, shelf, 3, { storeyHeight: 2 })).toBe(false);
+    expect(surfaceUnder(tall, { x: 3, z: 0 }, [shelf], { room: { storeyHeight: 2 } })).toBeNull();
+  });
+
+  it('holds nothing in a cube with a bin, and the cube shelving has its top board', () => {
+    const cubes = makeItem({ id: 'cubes', type: 'cube-shelving', width: 1.1, depth: 0.39, height: 1.1, position: { x: 0, z: 0 } });
+    const levels = surfaceLevels(cubes);
+    expect(levels).toHaveLength(4);
+    expect(levels[3]).toBe(1.1);
+    // Bottom row, middle cube: books are in it.
+    expect(restsAt(books, { x: 0, z: 0 }, cubes, 0)).toBe(false);
+    // Middle row, left cube: empty.
+    expect(restsAt(books, { x: -0.36, z: 0 }, cubes, 1)).toBe(true);
+    expect(restsAt(books, { x: 0, z: 0 }, cubes, 3)).toBe(true);
+  });
+
+  it('keeps the ladder shelf to each board and the mantel to its shelf', () => {
+    const ladder = makeItem({ id: 'ladder', type: 'ladder-shelf', width: 0.6, depth: 0.4, height: 1.8, position: { x: 0, z: 0 } });
+    const small = { ...books, id: 'small', width: 0.12, depth: 0.12, height: 0.15 };
+    // The top board is shallow: only near the back.
+    expect(restsAt(small, { x: 0, z: -0.12 }, ladder, 3)).toBe(true);
+    expect(restsAt(small, { x: 0, z: 0.1 }, ladder, 3)).toBe(false);
+    expect(restsAt(small, { x: 0, z: 0.1 }, ladder, 0)).toBe(true);
+    const fireplace = makeItem({ id: 'fire', type: 'fireplace', width: 1.5, depth: 0.5, height: 1.1, position: { x: 0, z: 0 } });
+    expect(restsAt(small, { x: 0, z: -0.1 }, fireplace, 0)).toBe(true);
+    // Out over the hearth, past the mantel's 0.42 m.
+    expect(restsAt(small, { x: 0, z: 0.22 }, fireplace, 0)).toBe(false);
+  });
+
+  it('holds on a sill only on the real ledge, inside the building', () => {
+    const win = makeItem({ ...cat('window'), id: 'w', position: { x: 0, z: -2 }, rotation: 0 });
+    const room = { storeyHeight: 2.6, building: { width: 8, height: 4 } };
+    // 38 cm into the room is past the ledge.
+    expect(surfaceUnder(vase, { x: 0, z: -2 + 0.38 }, [win], { room })).toBeNull();
+    expect(surfaceUnder(books, { x: 0, z: -2 + 0.08 }, [win], { room })).toMatchObject({ on: 'w' });
+    // On the outside half of the ledge, out over the garden: not with the building known.
+    expect(surfaceUnder(books, { x: 0, z: -2 - 0.08 }, [win], { room })).toBeNull();
+    // A drag pointing at the outside half is pulled in, whole, onto the inside half.
+    const spot = snapSpot(books, { on: 'w', level: 0, height: 0.9, at: { x: 0, z: -2.05 } }, [win], room)!;
+    expect(spot.at.z).toBeCloseTo(-2 + 0.1);
+  });
+
+  it("snaps a spot on a surface with the drag's own snap, while it still stands there", () => {
+    const spot = { on: 'table', level: 0, height: 0.75, at: { x: 0.23, z: 0.04 } };
+    expect(snapSpot(vase, spot, [table], {}, () => ({ x: 0.25, z: 0 }))!.at).toEqual({ x: 0.25, z: 0 });
+    expect(snapSpot(vase, spot, [table], {}, () => ({ x: 3, z: 3 }))!.at).toEqual(spot.at);
+  });
+
+  it('re-homes a child that no longer has room: a resized child, a shrunk bookshelf', () => {
+    const shelved = { ...books, restsOn: 'shelf', restLevel: 0 };
+    const grown = settleRests([shelf, shelved], [shelf, { ...shelved, height: 0.5 }])[1]!;
+    expect(grown.restsOn).toBe('shelf');
+    expect(grown.restLevel).toBeUndefined();
+    const low = { ...vase, id: 'low', position: { x: 3, z: 0 }, height: 0.3, restsOn: 'shelf', restLevel: 1 };
+    const shrunk = { ...shelf, height: 1 };
+    const after = settleRests([shelf, low], [shrunk, low])[1]!;
+    // Boards 0.2 m apart now: the vase goes up to the top board.
+    expect(after.restsOn).toBe('shelf');
+    expect(restElevation(after, [shrunk, after])).toBeCloseTo(0.8);
+    // Too tall to stand anywhere on it any more: down to the floor.
+    expect(settleRests([shelf, shelved], [shelf, { ...shelved, height: 0.59 }], { storeyHeight: 2 })[1]!.restsOn).toBeUndefined();
+  });
+
+  it('a vase put down off a table may stand under it, as the tabletop types do', () => {
+    expect(hasCollisions({ ...vase, position: { x: 0, z: 0 } }, [table, vase], 10, 10)).toBe(false);
+  });
+
+  it('a placed custom set leaves the saved rests behind', () => {
+    const set = customSetToFurnitureSet({ id: 's', name: 'S', savedAt: 0, items: [table, { ...vase, restsOn: 'table', restLevel: 0 }] });
+    expect('restsOn' in set.items[1]!.snapshot!).toBe(false);
+    expect('restLevel' in set.items[1]!.snapshot!).toBe(false);
   });
 });

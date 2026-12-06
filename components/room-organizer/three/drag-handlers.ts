@@ -1,4 +1,4 @@
-import { keepsToFloor, type StackDragHint } from '../lib/stacking';
+import { keepsToFloor, pressHold, trackHold, type PressHold, type StackDragHint } from '../lib/stacking';
 import type { Vec2 } from '../lib/types';
 import type * as ThreeNS from 'three';
 import type { OrbitControls as OrbitControlsType } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -288,8 +288,8 @@ export function attachDragHandlers({
   let grabOffsetZ = 0;
   // The height of the plane the drag moves on, set at the grab (#665).
   let grabPlaneY = 0;
-  // When the armed press went down, and whether the drag it became stays on the floor (#1115).
-  let downTimeStamp = 0;
+  // The armed press, watched for a still hold, and whether the drag it became stays on the floor (#1115).
+  let hold: PressHold = pressHold(0, 0, 0);
   let floorHold = false;
   // The press kept a multi-selection (#291); a release without a drag
   // narrows it to the pressed item.
@@ -419,7 +419,8 @@ export function attachDragHandlers({
     }
     controls.enabled = false;
     // A touch held still before it moved keeps the item on the floor (#1115).
-    floorHold = keepsToFloor(false, event.pointerType, event.timeStamp - downTimeStamp);
+    hold = trackHold(hold, event.clientX, event.clientY, event.timeStamp);
+    floorHold = keepsToFloor(false, event.pointerType, hold);
     handlersRef.current.onItemDragStart?.(dragTarget.userData.id as string);
   };
 
@@ -538,7 +539,7 @@ export function attachDragHandlers({
     lastClientY = event.clientY;
     dragThreshold = dragThresholdPx(event.pointerType);
     selectOnRelease = keepSelection;
-    downTimeStamp = event.timeStamp;
+    hold = pressHold(event.clientX, event.clientY, event.timeStamp);
     grabOffsetX = 0;
     grabOffsetZ = 0;
     // At the height the item stands: its storey's floor, or the ground under
@@ -630,7 +631,10 @@ export function attachDragHandlers({
       if (event.pointerId !== activePointerId) return;
       const dx = event.clientX - downClientX;
       const dy = event.clientY - downClientY;
-      if (dx * dx + dy * dy < dragThreshold * dragThreshold) return;
+      if (dx * dx + dy * dy < dragThreshold * dragThreshold) {
+        hold = trackHold(hold, event.clientX, event.clientY, event.timeStamp);
+        return;
+      }
       beginDragSession(event);
     }
 
@@ -668,10 +672,13 @@ export function attachDragHandlers({
     // The item is a shadow caster; recompute the static shadow map so its cast
     // shadow tracks the drag instead of freezing at the drag-start position.
     requestShadowUpdate?.();
+    // The ray moved by the grab offset: where it meets a surface is where the
+    // item's centre goes, as on the grab plane (#1115).
     const { origin, direction } = raycaster.ray;
     handlersRef.current.onItemDrag(itemId, snapped.x, snapped.z, {
       floorOnly: floorHold || event.altKey,
-      ray: { origin: { x: origin.x, y: origin.y, z: origin.z }, direction: { x: direction.x, y: direction.y, z: direction.z } },
+      ray: { origin: { x: origin.x + grabOffsetX, y: origin.y, z: origin.z + grabOffsetZ }, direction: { x: direction.x, y: direction.y, z: direction.z } },
+      snap: (x, z) => handlersRef.current.snapPosition(itemId, x, z),
     });
   };
 

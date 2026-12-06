@@ -39,7 +39,7 @@ import {
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
 import { cleanSunSite, sameSunSite } from '../lib/solar';
-import { remapRests, settleRests, standsOn, withRest, type RestSpot } from '../lib/stacking';
+import { remapRests, restsAt, settleRests, withRest, type RestSpot, type StackRoom } from '../lib/stacking';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
@@ -290,7 +290,7 @@ function withRestsSettled(before: LayoutState, state: LayoutState): LayoutState 
   const floors = state.layout.floors.map((floor) => {
     const old = previous.get(floor.id);
     if (old === floor.items) return floor;
-    const items = settleRests(old, floor.items);
+    const items = settleRests(old, floor.items, stackRoom(state.layout, floor));
     if (items === floor.items) return floor;
     changed = true;
     return { ...floor, items };
@@ -963,7 +963,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           const placed = { ...item, ...(settled ?? { position }) };
           // A drag's drop names where the item stands (#1115): a surface, or the floor.
           const rest = action.rests?.get(item.id);
-          const moved = rest === undefined || (rest && !restsOnFloor(floor.items, placed, rest)) ? placed : withRest(placed, rest, floor.items);
+          const moved = rest === undefined || (rest && !restsOnFloor(state.layout, floor, placed, rest)) ? placed : withRest(placed, rest, floor.items);
           if (sameItem(item, moved)) return item;
           changed = true;
           return moved;
@@ -1357,14 +1357,15 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'removeGround':
       return withLayout(state, (layout) => withGroundRemoved(layout, action.id));
 
-    // Free stacking (#1115): which surface an item stands on is geometry, so a
-    // lock refuses it; the surface must be under the item. The reducer's
-    // settle step then keeps it there.
+    // Free stacking (#1115): the surface must be under the item, where it is.
+    // A lock pins where an item stands, so it refuses a new surface; down on
+    // the floor changes only its height, so a locked item may go there. The
+    // reducer's settle step then keeps it there.
     case 'setRest':
       return patchItem(state, action.id, (item) => {
-        if (item.locked || !item.position) return null;
+        if (!item.position || (item.locked && action.rest)) return null;
         const floor = state.layout.floors[state.activeFloorIndex];
-        if (action.rest && (!floor || !restsOnFloor(floor.items, item, action.rest))) return null;
+        if (action.rest && (!floor || !restsOnFloor(state.layout, floor, item, action.rest))) return null;
         const next = withRest(item, action.rest, floor?.items);
         return next === item ? null : { restsOn: next.restsOn, restLevel: next.restLevel };
       });
@@ -1618,10 +1619,15 @@ function changesItem(item: FurnitureItem, fields: ItemPatch): boolean {
   return false;
 }
 
-/** Whether `rest` names a surface on the storey that the item, where it is, stands on. */
-function restsOnFloor(items: readonly FurnitureItem[], item: FurnitureItem, rest: ItemRest): boolean {
-  const parent = items.find((candidate) => candidate.id === rest.on);
-  return !!parent && !!item.position && parent.id !== item.id && standsOn(item, item.position, parent);
+/** What a rest on the storey answers to beyond its surface (#1115): the storey's ceiling, the building's walls. */
+function stackRoom(layout: RoomLayout, floor: FloorLayout): StackRoom {
+  return { storeyHeight: storeyHeight(floor), building: { width: layout.width, height: layout.height, cutout: layout.cutout } };
+}
+
+/** Whether `rest` names a level of a surface on the storey that the item, where it is, stands on. */
+function restsOnFloor(layout: RoomLayout, floor: FloorLayout, item: FurnitureItem, rest: ItemRest): boolean {
+  const parent = floor.items.find((candidate) => candidate.id === rest.on);
+  return !!parent && !!item.position && restsAt(item, item.position, parent, rest.level, stackRoom(layout, floor));
 }
 
 function isFiniteWall(wall: InteriorWall): boolean {

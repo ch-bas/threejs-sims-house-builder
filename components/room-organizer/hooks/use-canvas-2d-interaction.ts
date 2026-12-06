@@ -15,7 +15,7 @@ import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
-import { keepsToFloor, restingChildren } from '../lib/stacking';
+import { keepsToFloor, pressHold, restingChildren, trackHold } from '../lib/stacking';
 import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -34,7 +34,7 @@ import type { DragCancelOptions } from './use-item-drag';
 import type { WallGrabInfo, WallMovePreview } from './use-wall-edit';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
-import type { StackDragHint } from '../lib/stacking';
+import type { PressHold, StackDragHint } from '../lib/stacking';
 import type { EntrancePlanOutline } from '../lib/street';
 import type { FloorLayout, FloorPlanTransform, FurnitureItem, GroundKind, RoomLayout, Vec2, ViewSettings } from '../lib/types';
 import type { HeldGesture } from '../three/drag-handlers';
@@ -372,8 +372,8 @@ export function useCanvas2DInteraction(
       cycleTo: string | null;
       /** True once the pointer crossed the threshold and the session opened. */
       started: boolean;
-      /** When the press went down, and whether the drag it became stays on the floor (#1115). */
-      downTimeStamp: number;
+      /** The press, watched for a still hold, and whether the drag it became stays on the floor (#1115). */
+      hold: PressHold;
       floorHold: boolean;
       /** Overlay members' start positions — mirrors use-item-drag's session. */
       origins: Map<string, { x: number; z: number }>;
@@ -706,7 +706,8 @@ export function useCanvas2DInteraction(
         // Capture can throw if the pointer is already gone; safe to ignore.
       }
       // A touch held still before it moved keeps the item on the floor (#1115).
-      session.floorHold = keepsToFloor(false, event.pointerType, event.timeStamp - session.downTimeStamp);
+      session.hold = trackHold(session.hold, event.clientX, event.clientY, event.timeStamp);
+      session.floorHold = keepsToFloor(false, event.pointerType, session.hold);
       p.onItemDragStart(session.itemId);
       // Membership mirrors use-item-drag's session: the whole multi-select
       // when >1, with locked co-selected members left in place (#115).
@@ -972,7 +973,7 @@ export function useCanvas2DInteraction(
         selectOnRelease: keepSelection,
         cycleTo,
         started: false,
-        downTimeStamp: event.timeStamp,
+        hold: pressHold(event.clientX, event.clientY, event.timeStamp),
         floorHold: false,
         origins: new Map(),
         latest: new Map(),
@@ -1143,7 +1144,10 @@ export function useCanvas2DInteraction(
       if (!session.started) {
         const dx = event.clientX - session.downClientX;
         const dy = event.clientY - session.downClientY;
-        if (dx * dx + dy * dy < session.threshold * session.threshold) return;
+        if (dx * dx + dy * dy < session.threshold * session.threshold) {
+          session.hold = trackHold(session.hold, event.clientX, event.clientY, event.timeStamp);
+          return;
+        }
         beginDrag(event);
       }
       const p = paramsRef.current;

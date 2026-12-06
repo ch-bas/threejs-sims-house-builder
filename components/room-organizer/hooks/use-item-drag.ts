@@ -3,7 +3,7 @@ import { hasCollisions, type KeepOutRect } from '../lib/geometry';
 import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, type LaidGround } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
-import { isStackable, restElevation, restingChildren, restLevelIndex, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint } from '../lib/stacking';
+import { isStackable, restElevation, restingChildren, restLevelIndex, snapSpot, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint, type StackRoom } from '../lib/stacking';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
 import { isTvScreen } from '../three/tv-screens';
@@ -127,9 +127,13 @@ export function useItemDrag({
      * so they are never committed here. `heights` is every moved group's Y
      * at the start, for a put-back. `stack` is set for a lone stackable item:
      * the surface under it now (null: the floor), committed with the drop.
+     * `perched` is every moved group standing on a dragged surface, rider or
+     * co-selected, with its height over that surface's group: kept as the
+     * surface follows a slope or steps onto a deck.
      */
     riders: Map<string, { x: number; z: number }>;
     heights: Map<string, number>;
+    perched: Map<string, { on: string; dy: number }>;
     floorY: number;
     stackable: boolean;
     keep: { on: string; level: number } | undefined;
@@ -250,6 +254,13 @@ export function useItemDrag({
         const group = findFurnitureGroup(memberId);
         if (group) heights.set(memberId, group.position.y);
       }
+      const perched = new Map<string, { on: string; dy: number }>();
+      for (const memberId of heights.keys()) {
+        const on = activeFloor.items.find((entry) => entry.id === memberId)?.restsOn;
+        const y = heights.get(memberId);
+        const parentY = on === undefined || !origins.has(on) ? undefined : heights.get(on);
+        if (on !== undefined && y !== undefined && parentY !== undefined) perched.set(memberId, { on, dy: y - parentY });
+      }
       const primary = activeFloor.items.find((entry) => entry.id === primaryId);
       const resting = primary?.restsOn !== undefined ? activeFloor.items.find((entry) => entry.id === primary.restsOn) : undefined;
       dragSessionRef.current = {
@@ -260,6 +271,7 @@ export function useItemDrag({
         void: false,
         riders,
         heights,
+        perched,
         floorY: floorElevation(layoutStore.getState().layout.floors, activeFloorIndex),
         stackable: origins.size === 1 && !!primary && isStackable(primary),
         keep: primary && resting ? { on: resting.id, level: restLevelIndex(primary, surfaceLevels(resting).length) } : undefined,
@@ -308,11 +320,15 @@ export function useItemDrag({
       // is where the ray meets the floor, not the grab's raised plane.
       const item = session.stackable ? activeFloor.items.find((entry) => entry.id === id) : undefined;
       if (item) {
-        const spot = hint?.floorOnly
+        // The ceiling and the walls, as the reducer checks them on the drop.
+        const room: StackRoom = { storeyHeight: activeStoreyHeight, building: { width: roomWidth, height: roomDepth, cutout } };
+        const found = hint?.floorOnly
           ? null
           : hint?.ray
-            ? surfaceAlongRay(item, hint.ray, session.floorY, activeFloor.items)
-            : surfaceUnder(item, { x, z }, activeFloor.items, { keep: session.keep });
+            ? surfaceAlongRay(item, hint.ray, session.floorY, activeFloor.items, room)
+            : surfaceUnder(item, { x, z }, activeFloor.items, { keep: session.keep, room });
+        // The grab offset is in the ray already; the floor's snap applies on a surface too.
+        const spot = found ? snapSpot(item, found, activeFloor.items, room, hint?.snap) : null;
         session.stack = spot;
         const startY = session.heights.get(id) ?? session.floorY;
         if (spot) {
@@ -320,8 +336,10 @@ export function useItemDrag({
           z = spot.at.z;
         } else if (hint?.ray && startY > session.floorY + 1e-6 && hint.ray.direction.y < 0) {
           const distance = (session.floorY - hint.ray.origin.y) / hint.ray.direction.y;
-          x = hint.ray.origin.x + hint.ray.direction.x * distance;
-          z = hint.ray.origin.z + hint.ray.direction.z * distance;
+          const down = { x: hint.ray.origin.x + hint.ray.direction.x * distance, z: hint.ray.origin.z + hint.ray.direction.z * distance };
+          const snapped = hint.snap?.(down.x, down.z) ?? down;
+          x = snapped.x;
+          z = snapped.z;
         }
       }
       session.latest.set(id, { x, z });
@@ -361,6 +379,12 @@ export function useItemDrag({
         group.position.x = origin.x + moveX;
         group.position.z = origin.z + moveZ;
       }
+      // Whatever stands on a moved surface keeps its height over it.
+      for (const [memberId, { on, dy }] of session.perched) {
+        const group = findFurnitureGroup(memberId);
+        const surface = findFurnitureGroup(on);
+        if (group && surface) group.position.y = surface.position.y + dy;
+      }
 
       const candidateItems = activeFloor.items.map((entry) => {
         const moved = session.latest.get(entry.id);
@@ -380,7 +404,7 @@ export function useItemDrag({
       }
       invalidateBoxRef.current();
     },
-    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, keepOut, findFurnitureGroup, placeGroup, standGroup, setDragCollisionTint, voidIfViewportTurned, trackRefusalOnDrop]
+    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, cutout, keepOut, findFurnitureGroup, placeGroup, standGroup, setDragCollisionTint, voidIfViewportTurned, trackRefusalOnDrop]
   );
 
   const handleDragEnd = useCallback(

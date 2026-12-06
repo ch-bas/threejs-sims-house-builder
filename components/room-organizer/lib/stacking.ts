@@ -14,39 +14,104 @@
  * or on the floor, all in the same step as the edit, so undo is one step.
  */
 
+import { clampToFootprint, isInsideBuilding, type FootprintBuilding } from './footprint';
 import { windowSillHeight } from './street';
 import type { FurnitureItem, Vec2 } from './types';
 
-/** Small decor that may stand on a surface. */
+/** Small decor that may stand on a surface, while it is no taller than `STACKABLE_MAX_HEIGHT`. */
 const STACKABLE_TYPES: ReadonlySet<string> = new Set([
   'computer', 'lamp', 'plant', 'books', 'candles', 'flowerpot', 'wifi', 'router', 'vase', 'cactus',
 ]);
+/** Taller than this, it is floor furniture (a standard lamp, a floor plant), whatever its type. */
+export const STACKABLE_MAX_HEIGHT = 0.6;
+/** Nothing stands so tall on a surface that it comes this close to the storey's ceiling. */
+export const CEILING_MARGIN = 0.05;
+/** At least this share of a child's footprint is on its surface, and its centre too. */
+const MOSTLY_ON = 0.6;
 
-type LevelItem = Pick<FurnitureItem, 'type' | 'height'> & Partial<Pick<FurnitureItem, 'sillHeight'>>;
-/** A surface's levels above its floor, bottom to top, and the board over each one but the top. */
-interface Levels {
-  heights: readonly number[];
-  board: number;
+type LevelItem = Pick<FurnitureItem, 'type' | 'width' | 'depth' | 'height'> & Partial<Pick<FurnitureItem, 'sillHeight'>>;
+/** A patch of a level in the parent's own frame (unmirrored), where things stand. */
+interface Area {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
 }
-type LevelsOf = (item: LevelItem) => Levels;
+/** One level things stand on: its height above the floor, the room up to the board over it, and where on it. */
+interface Level {
+  height: number;
+  clear: number;
+  areas: readonly Area[];
+}
+type LevelsOf = (item: LevelItem) => Level[];
 
-const top: LevelsOf = (item) => ({ heights: [item.height], board: 0 });
+const whole = ({ width: w, depth: d }: LevelItem): Area => ({ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 });
+const top: LevelsOf = (item) => [{ height: item.height, clear: Infinity, areas: [whole(item)] }];
 
-/** builders-storage.ts: four boards a quarter of the height apart, each 0.05 h thick; the sides' top. */
-const bookshelf: LevelsOf = ({ height: h }) => ({ heights: [0, 1, 2, 3].map((i) => (h / 4) * i + h * 0.05).concat(h), board: h * 0.05 });
-/** builders-bedroom-ii.ts: four boards on the leaning rails, 2.2 cm thick; no top. */
-const ladderShelf: LevelsOf = ({ height: h }) => ({ heights: [0.28, 0.66, 1.04, 1.42].map((f) => (f / 1.8) * h + 0.011), board: 0.022 });
-/** builders-bedroom-ii.ts: cubes about 37 cm tall between 1.5 cm boards in a 3.5 cm frame. */
-const cubeShelving: LevelsOf = ({ height: h }) => {
-  const levels = Math.max(1, Math.round(h / 0.37));
-  const cell = (h - 0.035 * 2 - 0.015 * (levels - 1)) / levels;
-  const heights = Array.from({ length: levels }, (_, r) => 0.035 + r * (cell + 0.015));
-  return { heights: [...heights, h], board: 0.015 };
+/**
+ * builders-storage.ts: four boards a quarter of the height apart, 0.05 h
+ * thick and 0.9 w by 0.9 d, before a back panel 0.1 d deep. The sides stand
+ * on past the fourth board, but there is no board at the top.
+ */
+const bookshelf: LevelsOf = ({ width: w, depth: d, height: h }) =>
+  [0, 1, 2, 3].map((i) => ({
+    height: (h / 4) * i + h * 0.05,
+    clear: i < 3 ? h / 4 - h * 0.05 : Infinity,
+    areas: [{ x0: -w * 0.45, x1: w * 0.45, z0: -d * 0.4, z1: d * 0.45 }],
+  }));
+/** builders-bedroom-ii.ts: four 2.2 cm boards on the leaning rails, each from the back to the rails, so deeper further down. */
+const ladderShelf: LevelsOf = ({ width: w, depth: d, height: h }) => {
+  const ys = [0.28, 0.66, 1.04, 1.42].map((f) => (f / 1.8) * h);
+  const railZ = (y: number) => d / 2 - 0.03 - ((d - 0.06) * y) / (h - 0.01);
+  return ys.map((y, i) => {
+    const next = ys[i + 1];
+    return {
+      height: y + 0.011,
+      clear: next === undefined ? Infinity : next - y - 0.022,
+      areas: [{ x0: -(w - 0.06) / 2, x1: (w - 0.06) / 2, z0: -d / 2 + 0.01, z1: railZ(y) + 0.015 }],
+    };
+  });
+};
+/** builders-bedroom-ii.ts: the cubes the builder fills (fabric bins, books), as column,row; they hold nothing more. */
+const CUBES_FILLED: ReadonlySet<string> = new Set(['0,0', '2,0', '1,1', '0,2', '2,2', '1,0']);
+/** builders-bedroom-ii.ts: cubes about 37 cm square between 1.5 cm boards, in a 3.5 cm frame with a top board. */
+const cubeShelving: LevelsOf = (item) => {
+  const { width: w, depth: d, height: h } = item;
+  const cols = Math.max(1, Math.round(w / 0.37));
+  const rows = Math.max(1, Math.round(h / 0.37));
+  const cellW = (w - 0.035 * 2 - 0.015 * (cols - 1)) / cols;
+  const cellH = (h - 0.035 * 2 - 0.015 * (rows - 1)) / rows;
+  const levels = Array.from({ length: rows }, (_, r): Level => {
+    const areas: Area[] = [];
+    for (let c = 0; c < cols; c += 1) {
+      if (CUBES_FILLED.has(`${c},${r}`)) continue;
+      const x0 = -w / 2 + 0.035 + c * (cellW + 0.015);
+      areas.push({ x0, x1: x0 + cellW, z0: -d / 2 + 0.007, z1: d / 2 });
+    }
+    return { height: 0.035 + r * (cellH + 0.015), clear: cellH, areas };
+  });
+  return [...levels, ...top(item)];
 };
 /** builders-bedroom-ii.ts: the vanity's top board, under its mirror. */
-const vanity: LevelsOf = ({ height: h }) => ({ heights: [Math.min(0.77, h * 0.53)], board: 0 });
-/** The sill of the window's hole: the opening above it is the room to stand in. */
-const sill: LevelsOf = (item) => ({ heights: [windowSillHeight(item)], board: 0 });
+const vanity: LevelsOf = (item) => [{ height: Math.min(0.77, item.height * 0.53), clear: Infinity, areas: [whole(item)] }];
+/** builders-hearth.ts: the mantel shelf, from the wall out over the surround (0.72 d + 6 cm). */
+const mantel: LevelsOf = ({ width: w, depth: d, height: h }) => [
+  { height: h, clear: Infinity, areas: [{ x0: -w / 2, x1: w / 2, z0: -d / 2, z1: -d / 2 + Math.min(d, d * 0.72 + 0.06) }] },
+];
+/**
+ * builders-structure.ts `addOutsideSill`: the sill board under the window's
+ * hole, 8 cm wider than the window and 2.2 times its depth across the wall.
+ * The opening above it is the room to stand in. A reveal's lining (#758)
+ * doesn't count: it is 3D only and depends on the quality tier, and a rest
+ * must mean the same on every device.
+ */
+const sill: LevelsOf = (item) => [
+  {
+    height: windowSillHeight(item),
+    clear: item.height,
+    areas: [{ x0: -(item.width + 0.08) / 2, x1: (item.width + 0.08) / 2, z0: -item.depth * 1.1, z1: item.depth * 1.1 }],
+  },
+];
 
 const SURFACE_LEVELS: Readonly<Record<string, LevelsOf>> = {
   // Tables and desks: the top board is the item's top.
@@ -57,8 +122,7 @@ const SURFACE_LEVELS: Readonly<Record<string, LevelsOf>> = {
   counter: top, 'kitchen-island': top, 'corner-counter': top, nightstand: top, dresser: top,
   'chest-of-drawers': top, sideboard: top, 'shoe-cabinet': top, cabinet: top, 'filing-cabinet': top,
   'blanket-box': top, 'toy-box': top, 'wine-rack': top,
-  // builders-hearth.ts: the mantel shelf is the item's top.
-  fireplace: top,
+  fireplace: mantel,
   'vanity-table': vanity,
   bookshelf,
   'ladder-shelf': ladderShelf,
@@ -66,17 +130,15 @@ const SURFACE_LEVELS: Readonly<Record<string, LevelsOf>> = {
   window: sill,
 };
 
-/** How far into the room (or out) from a window's centre line its sill holds something. */
-export const SILL_REACH = 0.3;
 const EPS = 1e-6;
 
-function levelsOf(item: LevelItem): Levels | null {
+function levelsOf(item: LevelItem): Level[] | null {
   return Object.hasOwn(SURFACE_LEVELS, item.type) ? SURFACE_LEVELS[item.type]!(item) : null;
 }
 
-/** Whether the item is small decor that may stand on a surface. */
-export function isStackable(item: Pick<FurnitureItem, 'type'>): boolean {
-  return STACKABLE_TYPES.has(item.type);
+/** Whether the item is small decor that may stand on a surface: its type, and no taller than `STACKABLE_MAX_HEIGHT`. */
+export function isStackable(item: Pick<FurnitureItem, 'type' | 'height'>): boolean {
+  return STACKABLE_TYPES.has(item.type) && item.height <= STACKABLE_MAX_HEIGHT + EPS;
 }
 
 /** Whether things may stand on the item (a surface type, not itself resting on something). */
@@ -86,7 +148,7 @@ export function isStackSurface(item: Pick<FurnitureItem, 'type'> & Partial<Pick<
 
 /** The heights things stand at on the item, above its floor, bottom to top; empty for anything else. */
 export function surfaceLevels(item: LevelItem): readonly number[] {
-  return levelsOf(item)?.heights ?? [];
+  return levelsOf(item)?.map((level) => level.height) ?? [];
 }
 
 /** The level a child stands on: its `restLevel` while that is a level below the top, else the top. */
@@ -95,11 +157,18 @@ export function restLevelIndex(child: Pick<FurnitureItem, 'restLevel'>, levelCou
   return level !== undefined && Number.isInteger(level) && level >= 0 && level < levelCount - 1 ? level : levelCount - 1;
 }
 
-/** Whether `child` is short enough for the level: up to the board above it; the top has no ceiling. */
-function fitsLevel(child: Pick<FurnitureItem, 'height'>, levels: Levels, index: number): boolean {
-  const above = levels.heights[index + 1];
-  if (above === undefined) return true;
-  return child.height <= above - levels.board - levels.heights[index]! + EPS;
+/** What a rest answers to beyond its surface: the storey's ceiling and, on a sill, the building's walls. */
+export interface StackRoom {
+  /** The storey's floor-to-floor height: nothing on a surface comes within `CEILING_MARGIN` of it. */
+  storeyHeight?: number | undefined;
+  /** The footprint: a sill holds only what stands inside the building, never out over the garden. */
+  building?: FootprintBuilding | undefined;
+}
+
+/** Whether `child` has room on the level: under the board above it, and under the ceiling. */
+function fitsLevel(child: Pick<FurnitureItem, 'height'>, level: Level, room: StackRoom | undefined): boolean {
+  if (child.height > level.clear + EPS) return false;
+  return room?.storeyHeight === undefined || level.height + child.height <= room.storeyHeight - CEILING_MARGIN + EPS;
 }
 
 /** `at` in the parent's own frame (Three's RY convention, as the meshes turn). */
@@ -111,21 +180,40 @@ function local(parent: FurnitureItem, at: Vec2): Vec2 {
   return { x: dx * Math.cos(rotation) - dz * Math.sin(rotation), z: dx * Math.sin(rotation) + dz * Math.cos(rotation) };
 }
 
-/**
- * Whether a child centred at `at` stands on the parent's top: its centre over
- * the parent (a window: along the frame and within `SILL_REACH` of its wall,
- * either side) and its footprint no bigger than the parent's.
- */
-export function standsOn(child: Pick<FurnitureItem, 'width' | 'depth'>, at: Vec2, parent: FurnitureItem): boolean {
-  if (!parent.position || !isStackSurface(parent)) return false;
+/** Whether a child centred at `at` is on one of the level's areas: its centre, and at least `MOSTLY_ON` of its footprint. */
+function onLevel(child: Pick<FurnitureItem, 'width' | 'depth' | 'rotation'>, at: Vec2, parent: FurnitureItem, level: Level): boolean {
   const p = local(parent, at);
-  if (parent.type === 'window') {
-    return Math.abs(p.x) <= parent.width / 2 + EPS && Math.abs(p.z) <= parent.depth / 2 + SILL_REACH && Math.min(child.width, child.depth) <= parent.width + EPS;
-  }
-  if (Math.abs(p.x) > parent.width / 2 + EPS || Math.abs(p.z) > parent.depth / 2 + EPS) return false;
-  const big = Math.max(child.width, child.depth);
-  const small = Math.min(child.width, child.depth);
-  return big <= Math.max(parent.width, parent.depth) + EPS && small <= Math.min(parent.width, parent.depth) + EPS;
+  // A mirrored parent is its builder's mesh flipped in x.
+  const x = parent.mirrored ? -p.x : p.x;
+  const turn = (child.rotation ?? 0) - (parent.rotation ?? 0);
+  const cos = Math.abs(Math.cos(turn));
+  const sin = Math.abs(Math.sin(turn));
+  const hx = (child.width * cos + child.depth * sin) / 2;
+  const hz = (child.width * sin + child.depth * cos) / 2;
+  return level.areas.some((area) => {
+    if (x < area.x0 - EPS || x > area.x1 + EPS || p.z < area.z0 - EPS || p.z > area.z1 + EPS) return false;
+    const ox = Math.max(0, Math.min(x + hx, area.x1) - Math.max(x - hx, area.x0));
+    const oz = Math.max(0, Math.min(p.z + hz, area.z1) - Math.max(p.z - hz, area.z0));
+    return ox * oz >= MOSTLY_ON * 4 * hx * hz - EPS;
+  });
+}
+
+/**
+ * Whether a child centred at `at` stands on level `index` of the parent: a
+ * stackable item on a surface, with room under the board above and under
+ * the ceiling, mostly on the level's board (a cube with a bin in it holds
+ * nothing), and on a sill only inside the building.
+ */
+export function restsAt(child: FurnitureItem, at: Vec2, parent: FurnitureItem, index: number, room?: StackRoom): boolean {
+  if (parent.id === child.id || !parent.position || !isStackSurface(parent) || !isStackable(child)) return false;
+  const level = levelsOf(parent)?.[index];
+  if (!level || !fitsLevel(child, level, room) || !onLevel(child, at, parent, level)) return false;
+  return parent.type !== 'window' || !room?.building || isInsideBuilding(room.building, at.x, at.z);
+}
+
+/** Whether a child centred at `at` stands on any level of the parent. */
+export function standsOn(child: FurnitureItem, at: Vec2, parent: FurnitureItem, room?: StackRoom): boolean {
+  return surfaceLevels(parent).some((_, index) => restsAt(child, at, parent, index, room));
 }
 
 const indexCache = new WeakMap<readonly FurnitureItem[], Map<string, FurnitureItem>>();
@@ -178,29 +266,31 @@ export interface SurfaceSearch {
   keep?: { on: string; level: number } | undefined;
   /** Otherwise the level nearest this height (a carried child re-homed); else the top. */
   nearHeight?: number | undefined;
+  /** The storey's ceiling and walls (`restsAt`). */
+  room?: StackRoom | undefined;
 }
 
 /**
  * The surface under a child centred at `at`, top-down as the plan sees it:
  * of the surfaces it stands on, the highest. On one with shelves, the kept
- * level, else the level nearest `nearHeight`, else the top; always one the
- * child fits under. Null for the floor.
+ * level, else the level nearest `nearHeight`, else the highest it stands
+ * on; always one it has room on. Null for the floor.
  */
 export function surfaceUnder(child: FurnitureItem, at: Vec2, items: readonly FurnitureItem[], search: SurfaceSearch = {}): RestSpot | null {
   if (!isStackable(child)) return null;
   let best: RestSpot | null = null;
   for (const parent of items) {
-    if (parent.id === child.id || !standsOn(child, at, parent)) continue;
-    const levels = levelsOf(parent)!;
-    const fits = levels.heights.map((_, index) => index).filter((index) => fitsLevel(child, levels, index));
+    if (parent.id === child.id || !parent.position || !isStackSurface(parent)) continue;
+    const heights = surfaceLevels(parent);
+    const fits = heights.map((_, index) => index).filter((index) => restsAt(child, at, parent, index, search.room));
     if (fits.length === 0) continue;
     let level = fits[fits.length - 1]!;
     if (search.keep?.on === parent.id && fits.includes(search.keep.level)) level = search.keep.level;
     else if (search.nearHeight !== undefined) {
       const near = search.nearHeight;
-      level = fits.reduce((a, b) => (Math.abs(levels.heights[b]! - near) < Math.abs(levels.heights[a]! - near) ? b : a));
+      level = fits.reduce((a, b) => (Math.abs(heights[b]! - near) < Math.abs(heights[a]! - near) ? b : a));
     }
-    const height = levels.heights[level]!;
+    const height = heights[level]!;
     if (!best || height > best.height) best = { on: parent.id, level, height, at };
   }
   return best;
@@ -214,26 +304,40 @@ export interface Ray {
 /**
  * The surface the pointer's ray (world space) meets first, as the 3D view
  * sees it: every level of every surface is a plane at its height, and the
- * nearest hit over its parent that the child fits on wins. So pointing at
- * the third shelf of a bookshelf picks that shelf. `floorY` is the storey's
- * floor in world space. Null when the ray meets none: the floor.
+ * nearest hit the child stands on there wins. So pointing at the third
+ * shelf of a bookshelf picks that shelf. `floorY` is the storey's floor in
+ * world space. Null when the ray meets none: the floor.
  */
-export function surfaceAlongRay(child: FurnitureItem, ray: Ray, floorY: number, items: readonly FurnitureItem[]): RestSpot | null {
+export function surfaceAlongRay(child: FurnitureItem, ray: Ray, floorY: number, items: readonly FurnitureItem[], room?: StackRoom): RestSpot | null {
   if (!isStackable(child) || ray.direction.y >= -EPS) return null;
   let best: { spot: RestSpot; distance: number } | null = null;
   for (const parent of items) {
     if (parent.id === child.id || !parent.position || !isStackSurface(parent)) continue;
-    const levels = levelsOf(parent)!;
-    levels.heights.forEach((height, level) => {
-      if (!fitsLevel(child, levels, level)) return;
+    surfaceLevels(parent).forEach((height, level) => {
       const distance = (floorY + height - ray.origin.y) / ray.direction.y;
       if (distance <= 0 || (best && distance >= best.distance)) return;
       const at = { x: ray.origin.x + ray.direction.x * distance, z: ray.origin.z + ray.direction.z * distance };
-      if (!standsOn(child, at, parent)) return;
+      if (!restsAt(child, at, parent, level, room)) return;
       best = { spot: { on: parent.id, level, height, at }, distance };
     });
   }
   return (best as { spot: RestSpot } | null)?.spot ?? null;
+}
+
+/**
+ * A spot as a drag leaves it: on a sill, the child's whole footprint pulled
+ * inside the walls; then the drag's own snap (grid, neighbours, walls) when
+ * the child still stands on that level after it. Null when it no longer
+ * stands there at all: the floor.
+ */
+export function snapSpot(child: FurnitureItem, spot: RestSpot, items: readonly FurnitureItem[], room: StackRoom, snap?: (x: number, z: number) => Vec2): RestSpot | null {
+  const parent = byId(items).get(spot.on);
+  if (!parent) return null;
+  let at = spot.at;
+  if (parent.type === 'window' && room.building) at = clampToFootprint(child, at, room.building.width, room.building.height, room.building.cutout);
+  const snapped = snap?.(at.x, at.z);
+  if (snapped && restsAt(child, snapped, parent, spot.level, room)) return { ...spot, at: { x: snapped.x, z: snapped.z } };
+  return restsAt(child, at, parent, spot.level, room) ? { ...spot, at } : null;
 }
 
 /** The child carried from its parent's old place to its new one: the same spot on it, turned with it. */
@@ -258,21 +362,24 @@ function moved(a: FurnitureItem, b: FurnitureItem): boolean {
 
 /**
  * One storey's items after an edit, with every rest settled (#1115). `before`
- * is the storey's items before it (undefined for a storey the edit made).
+ * is the storey's items before it (undefined for a storey the edit made);
+ * `room` is the storey's ceiling and the building's walls.
  *
  * - A child whose parent moved, turned or mirrored while the child itself
  *   was left alone rides along: the same spot on the parent. A lock pins a
  *   child to its surface, not to the room, so a locked child rides too.
  * - A child whose parent is gone (removed, sold, cleared) drops to the
  *   floor where it is.
- * - A child that is no longer over its parent (moved off, or the parent
- *   shrank under it) lands on the surface under it, or on the floor.
+ * - A child that no longer stands where it rests (moved off, the parent
+ *   shrank under it, either grew so it no longer has room under the board
+ *   above or the ceiling) lands on the level nearest its old height that
+ *   it fits, on the surface under it, or on the floor.
  * - A new stackable item placed over a surface rests on it: a catalogue
  *   add, a paste or a duplicate.
  *
  * Returns `after` itself when nothing changes.
  */
-export function settleRests(before: readonly FurnitureItem[] | undefined, after: FurnitureItem[]): FurnitureItem[] {
+export function settleRests(before: readonly FurnitureItem[] | undefined, after: FurnitureItem[], room?: StackRoom): FurnitureItem[] {
   const old = before ? byId(before) : null;
   const now = byId(after);
   let changed = false;
@@ -283,7 +390,7 @@ export function settleRests(before: readonly FurnitureItem[] | undefined, after:
         return withRest(item, null);
       }
       if (!old || old.has(item.id) || !item.position || !isStackable(item)) return item;
-      const spot = surfaceUnder(item, item.position, after);
+      const spot = surfaceUnder(item, item.position, after, { room });
       if (!spot) return item;
       changed = true;
       return withRest(item, spot, after);
@@ -292,21 +399,22 @@ export function settleRests(before: readonly FurnitureItem[] | undefined, after:
     if (!parent || !parent.position || parent === item || !isStackSurface(parent) || !isStackable(item)) {
       changed = true;
       // A new copy whose surface wasn't copied with it (a set, a room) stands on what is under it.
-      const fresh = old && !old.has(item.id) && item.position ? surfaceUnder(item, item.position, after) : null;
+      const fresh = old && !old.has(item.id) && item.position ? surfaceUnder(item, item.position, after, { room }) : null;
       return withRest(item, fresh, after);
     }
     let child = item;
     const parentBefore = old?.get(parent.id);
-    if (parentBefore && old?.get(item.id) === item && parentBefore !== parent && moved(parentBefore, parent)) child = carried(item, parentBefore, parent);
+    const childBefore = old?.get(item.id);
+    if (parentBefore && childBefore && !moved(childBefore, item) && parentBefore !== parent && moved(parentBefore, parent)) child = carried(item, parentBefore, parent);
     if (!child.position) return child;
-    if (!standsOn(child, child.position, parent)) {
-      const levels = surfaceLevels(parentBefore ?? parent);
-      const spot = surfaceUnder(child, child.position, after, { nearHeight: levels[restLevelIndex(child, levels.length)] });
+    const levels = surfaceLevels(parent);
+    const level = restLevelIndex(child, levels.length);
+    if (!restsAt(child, child.position, parent, level, room)) {
+      const was = surfaceLevels(parentBefore ?? parent);
+      const spot = surfaceUnder(child, child.position, after, { nearHeight: was[restLevelIndex(child, was.length)], room });
       child = withRest(child, spot, after);
-    } else {
-      const levels = surfaceLevels(parent);
-      const level = restLevelIndex(child, levels.length);
-      if (child.restLevel !== undefined && level === levels.length - 1) child = withRest(child, { on: parent.id, level }, after);
+    } else if (child.restLevel !== undefined && level === levels.length - 1) {
+      child = withRest(child, { on: parent.id, level }, after);
     }
     if (child !== item) changed = true;
     return child;
@@ -356,16 +464,46 @@ export function restingChildren(parentIds: ReadonlySet<string>, items: readonly 
   return items.filter((item) => item.restsOn !== undefined && parentIds.has(item.restsOn) && !parentIds.has(item.id) && restingParent(item, items) !== null);
 }
 
-/** A touch press held this long before it moves keeps the dragged item on the floor. */
+/** A touch press held still this long keeps the dragged item on the floor. */
 export const FLOOR_HOLD_MS = 500;
+/** How far (CSS px) a held touch may wander and still be held still: under the touch drag threshold (10 px). */
+export const FLOOR_HOLD_SLOP_PX = 6;
 
-/** Whether a drag stays on the floor: Alt held, or a touch press held still before it moved (#1115). */
-export function keepsToFloor(altKey: boolean, pointerType: string, heldMs: number): boolean {
-  return altKey || (pointerType === 'touch' && heldMs >= FLOOR_HOLD_MS);
+/** A press being watched for a hold: where and when it last came to rest, and whether it has been held still long enough. */
+export interface PressHold {
+  x: number;
+  y: number;
+  since: number;
+  held: boolean;
 }
 
-/** What a drag move knows about stacking (#1115): keep it on the floor, and the pointer's ray in the 3D view. */
+/** A press starting at a point and time (`event.timeStamp`). */
+export function pressHold(x: number, y: number, time: number): PressHold {
+  return { x, y, since: time, held: false };
+}
+
+/**
+ * The press after a pointer event at a point and time: held once it has
+ * stayed within `FLOOR_HOLD_SLOP_PX` for `FLOOR_HOLD_MS`; a move further
+ * before that starts the count again from there. So a slow drag that only
+ * takes long to reach the drag threshold is not a hold.
+ */
+export function trackHold(hold: PressHold, x: number, y: number, time: number): PressHold {
+  if (hold.held) return hold;
+  if (time - hold.since >= FLOOR_HOLD_MS) return { ...hold, held: true };
+  return Math.hypot(x - hold.x, y - hold.y) > FLOOR_HOLD_SLOP_PX ? pressHold(x, y, time) : hold;
+}
+
+/** Whether a drag stays on the floor: Alt held, or a touch press held still before it moved (#1115). */
+export function keepsToFloor(altKey: boolean, pointerType: string, hold: PressHold): boolean {
+  return altKey || (pointerType === 'touch' && hold.held);
+}
+
+/** What a drag move knows about stacking (#1115): keep it on the floor, the pointer's ray in the 3D view, and the drag's own snap. */
 export interface StackDragHint {
   floorOnly: boolean;
+  /** The pointer's ray, moved by the grab offset: where it meets a level is where the item's centre goes. */
   ray?: Ray | undefined;
+  /** The grid, neighbour and wall snap the drag applies on the floor, for a spot on a surface too. */
+  snap?: ((x: number, z: number) => Vec2) | undefined;
 }

@@ -74,7 +74,8 @@ export function useEditorGhost({
 }: UseEditorGhostOptions): UsePlacementGhostResult {
   const { ghost, endGhost } = scene;
   // Small decor held over a surface stands on it (#1115), as the reducer will place it.
-  const surfaceFor = (item: FurnitureItem) => (item.position ? surfaceUnder(item, item.position, activeFloor.items) : null);
+  const stackRoom = { storeyHeight: activeStoreyHeight, building: { width: layout.width, height: layout.height, cutout: layout.cutout } };
+  const surfaceFor = (item: FurnitureItem) => (item.position ? surfaceUnder(item, item.position, activeFloor.items, { room: stackRoom }) : null);
   const placementGhost = usePlacementGhost({
     ...scene,
     floorItems: activeFloor.items,

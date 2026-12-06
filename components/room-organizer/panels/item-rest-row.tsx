@@ -10,8 +10,8 @@ import type { FurnitureItem } from '../lib/types';
 
 /**
  * Free stacking (#1115), in a small item's popover: the surface it stands
- * on with a way down to the floor, or where it can go. Standing somewhere
- * is geometry, so a lock stops the button like Centre; EXPLORE does too.
+ * on with a way down to the floor, or where it can go. Down to the floor
+ * changes only its height, so a locked item may go; EXPLORE never edits.
  */
 export function ItemRestRow({ item }: { item: FurnitureItem }): JSX.Element | null {
   const t = useT();
@@ -30,7 +30,7 @@ export function ItemRestRow({ item }: { item: FurnitureItem }): JSX.Element | nu
   const levels = surfaceLevels(parent).length;
   const level = restLevelIndex(item, levels);
   const surface = itemLabel(parent);
-  const off = exploring || item.locked === true;
+  const off = exploring;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
@@ -42,7 +42,7 @@ export function ItemRestRow({ item }: { item: FurnitureItem }): JSX.Element | nu
           className="pc-tile"
           style={{ flexShrink: 0, height: 26, padding: '0 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, ...(off ? { opacity: 0.45 } : {}) }}
           disabled={off}
-          {...(off ? { title: exploring ? notWhileExploring : t('aItem.lockedMove') } : {})}
+          {...(off ? { title: notWhileExploring } : {})}
           onClick={() => actions.setRest(item.id, null)}
         >
           {t('stacking.putOnFloor')}
