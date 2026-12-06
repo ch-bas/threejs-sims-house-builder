@@ -6,6 +6,7 @@
  */
 
 import { t, type MessageId } from './i18n';
+import type { GardenChore } from './garden-chores';
 import type { NeedKind } from './npc-needs';
 import type { WalkerDoing } from './walker-card';
 
@@ -39,9 +40,15 @@ const SEEKING_LINES: Readonly<Record<NeedKind, MessageId>> = {
   hygiene: 'game.walkerOffToWash',
 };
 
-/** The card's line: asleep, using something, on the way to it, or pottering about. */
+/** The garden chores' lines (#1121). */
+const CHORE_LINES: Readonly<Record<GardenChore, MessageId>> = {
+  snowman: 'seasons.choreSnowman',
+};
+
+/** The card's line: asleep, at a garden chore, using something, on the way to it, or pottering about. */
 export function walkerActivity(doing: Readonly<WalkerDoing>): string {
   if (doing.asleep) return t('game.walkerAsleep');
+  if (doing.chore) return t(CHORE_LINES[doing.chore]);
   if (doing.using) return t(USING_LINES[doing.using]);
   if (doing.seeking) return t(SEEKING_LINES[doing.seeking]);
   return t(doing.seated ? 'game.walkerSitting' : 'game.walkerPottering');

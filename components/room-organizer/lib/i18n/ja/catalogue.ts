@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': '階段昇降機',
   'template:officeGuest': '書斎兼客間',
   'template:inLawSuite': '1 階の親世帯スペース',
+  // #1121: seasonal pieces
+  'spring-flowers': '春の花',
+  'string-lights': 'ストリングライト',
+  pumpkin: 'かぼちゃ',
+  wreath: 'リース',
+  snowman: '雪だるま',
 };

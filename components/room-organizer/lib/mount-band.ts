@@ -32,6 +32,8 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   CEILING_LIGHT_TYPE,
   // #1114
   'grab-rail',
+  // #1121
+  'wreath',
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -128,6 +130,8 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   painting: { mount: PAINTING_MOUNT_Y, below: 0, above: 0 },
   mirror: { mount: MIRROR_MOUNT_Y, below: 0, above: 0 },
   'wall-clock': { mount: WALL_CLOCK_MOUNT_Y, below: 0, above: 0 },
+  // #1121: a wreath hangs where a clock would.
+  wreath: { mount: WALL_CLOCK_MOUNT_Y, below: 0, above: 0 },
   'wall-shelf': { mount: WALL_SHELF_MOUNT_Y, below: WALL_SHELF_BRACKET_DROP, above: WALL_SHELF_ORNAMENT_RISE },
   curtains: { mount: 0, below: 0, above: 0 },
   // Catalogue II (#1033)
@@ -199,7 +203,9 @@ export function mountBand(
     case DOUBLE_SOCKET_TYPE:
     case LIGHT_SWITCH_TYPE:
     // #1114
-    case 'grab-rail': {
+    case 'grab-rail':
+    // #1121
+    case 'wreath': {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }

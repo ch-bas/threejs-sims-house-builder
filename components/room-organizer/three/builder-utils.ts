@@ -12,6 +12,10 @@ export interface BuilderContext {
   opacity: number;
   /** Floor-to-ceiling height of the item's storey; a pendant hangs from it (#470). */
   storeyHeight?: number;
+  /** A deciduous tree in winter (#1121): branches without a crown. */
+  bare?: boolean;
+  /** A vegetable patch whose crop isn't ripe (#1122): leaves, no carrots or tomatoes. */
+  unripe?: boolean;
 }
 
 export type FurnitureBuilder = (ctx: BuilderContext) => ThreeNS.Group;

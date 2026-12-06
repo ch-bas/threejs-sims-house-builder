@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
 import { floorKeepOut } from '../lib/floor-keep-out';
+import { type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot } from '../lib/npc-garden';
@@ -57,6 +58,7 @@ import {
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
+import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
 import type { FurnitureItem, InteriorWall, SunSite, Weather } from '../lib/types';
@@ -148,6 +150,11 @@ export interface NpcState {
   tvFor?: string | null;
   /** #910: the TV it is watching now, lit while it does; null when it isn't. */
   watching?: string | null;
+  /** A garden chore (#1121): the one it is doing or heading to, and the one its next trip is for. */
+  chore?: GardenChore | null;
+  careSpot?: NeedSpot | null;
+  nextChore?: GardenChore | null;
+  nextCareSpot?: NeedSpot | null;
 }
 
 export interface NpcAnimation {
@@ -174,6 +181,8 @@ export type NpcSeats = ReadonlyMap<string, NpcSeat>;
 const EMPTY_SEATS: NpcSeats = new Map();
 
 const FADE_SECONDS = 0.35;
+/** A walker this close to a chore's spot has reached it (#1121). */
+const CHORE_REACH = 0.6;
 /** Close enough to a waypoint to head for the next one. */
 const WAYPOINT_REACHED = 0.15;
 /** How fast a walker turns (radians per second): it rounds corners, never snaps. */
@@ -684,9 +693,10 @@ function refreshBubble(npc: NpcState): boolean {
   doingScratch.seated = inSeat(npc);
   doingScratch.seeking = npc.seeking;
   doingScratch.using = npc.using;
+  doingScratch.chore = npc.chore ?? null;
   return showNeedBubble(npc.bubble, bubbleNeed(npc.needs, npc.stranded ?? 0, doingScratch), doingScratch.seated);
 }
-const doingScratch: WalkerDoing = { asleep: false, seated: false, seeking: null, using: null };
+const doingScratch: WalkerDoing = { asleep: false, seated: false, seeking: null, using: null, chore: null };
 
 /**
  * Which needs nothing the walker can reach meets (#906): a spot it can
@@ -711,7 +721,7 @@ function publishCard(cards: WalkerCards, storeys: ReadonlyMap<string, StoreyWalk
     if (!storey.shown && !storey.outdoorsOnly) continue;
     for (const npc of storey.npcs) {
       if (npc.id !== id || !npc.group.visible) continue;
-      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using };
+      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using, chore: npc.chore ?? null };
       cards.publish({ id, seed: npc.nameSeed ?? 0, doing, needs: { ...npc.needs }, wants: bubbleNeed(npc.needs, npc.stranded ?? 0, doing) });
       return;
     }
@@ -826,6 +836,8 @@ function syncNpcStoreys(
       storey.spots = findNeedSpots(floor.items, seats);
       // Garden walkers (#913): the bench to rest on, and what is left indoors for a closed garden.
       if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats)];
+      // Garden chores (#1121): out on the lot only.
+      if (nav?.outdoor) storey.spots = [...storey.spots, ...gardenChoreSpots(floor.items).filter((spot) => onTheLot(nav, spot.x, spot.z))];
       storey.indoor = nav ? indoorOnly(nav, storey.seats, storey.spots) : { seats: storey.seats, spots: storey.spots };
       // #906: what each walker can reach changed with the floor.
       // Garden walkers (#913): what they can use now, the garden open or closed.
@@ -1091,6 +1103,8 @@ export function planRoute(
   npc.stuck = 0;
   npc.arrivalHeading = Number.NaN;
   npc.seeking = null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
   const from = standingCell(npc, nav);
   if (from < 0) return;
   const destination = pickDestination(
@@ -1309,6 +1323,8 @@ export function planNeed(
   const region = nav.region[from];
   const reachable = (x: number, z: number): boolean => isFreeAt(nav, x, z) && nav.region[cellAt(nav, x, z)] === region;
   const usable = (spot: NeedSpot): boolean => {
+    // A garden chore only while the garden wants it (#1121).
+    if (spot.care && !gardenChoreWanted(spot)) return false;
     if (!reachable(spot.x, spot.z)) return false;
     if (spot.seatKey === null) {
       if (others.some((other) => other !== npc && claims(other, spot.x, spot.z))) return false;
@@ -1333,6 +1349,8 @@ export function planNeed(
   }
   npc.seeking = spot.need;
   npc.tvFor = spot.tv ?? null;
+  npc.nextChore = spot.care ?? null;
+  npc.nextCareSpot = spot.care ? spot : null;
   return true;
 }
 
@@ -1771,6 +1789,12 @@ function arriveAtStop(
   const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
+  // A garden chore reached (#1121) is done now; the walker shows it through the stop.
+  const care = npc.careSpot ?? null;
+  if (care && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH) gardenChoreDone(care);
+  else npc.chore = null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
   // Food from the fridge is eaten at the table when a chair there is free (#904).
   const toMeal = using === 'hunger' && seats !== null && planMeal(npc, nav, seats, spots, random, npcs, player, hour);
   const toNeed = !toMeal && planNeed(npc, nav, seats ?? EMPTY_SEATS, spots, random, npcs, player, using, needBias(hour));
@@ -1833,6 +1857,11 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 }
 
 function startWalking(npc: NpcState): void {
+  // The trip planned at the last stop is under way (#1121).
+  npc.chore = npc.nextChore ?? null;
+  npc.careSpot = npc.nextCareSpot ?? null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
   npc.using = null;
   npc.watching = null;
   npc.mode = 'walk';

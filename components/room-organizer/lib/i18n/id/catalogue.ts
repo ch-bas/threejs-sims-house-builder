@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Kursi lift tangga',
   'template:officeGuest': 'Ruang kerja dan kamar tamu',
   'template:inLawSuite': 'Suite orang tua di lantai dasar',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bunga musim semi',
+  'string-lights': 'Lampu untai',
+  pumpkin: 'Labu',
+  wreath: 'Karangan daun',
+  snowman: 'Manusia salju',
 };

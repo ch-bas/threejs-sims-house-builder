@@ -417,7 +417,8 @@ export function buildVegetablePatch(ctx: BuilderContext): ThreeNS.Group {
       leaves.push(new THREE.ConeGeometry(0.018, 0.14, 4).translate(0, 0.07, 0).rotateZ(lean).rotateY(x * 7).translate(x, soilY + 0.02, rowZ[1]!));
     }
   }
-  group.add(mesh(THREE, mergeParts(THREE, carrots), carrotMat));
+  // An unripe crop (#1122) shows its leaves only.
+  if (!ctx.unripe) group.add(mesh(THREE, mergeParts(THREE, carrots), carrotMat));
 
   const canes: ThreeNS.BufferGeometry[] = [];
   const tomatoes: ThreeNS.BufferGeometry[] = [];
@@ -432,7 +433,7 @@ export function buildVegetablePatch(ctx: BuilderContext): ThreeNS.Group {
   });
   group.add(mesh(THREE, mergeParts(THREE, canes), caneMat));
   group.add(mesh(THREE, mergeParts(THREE, leaves), leafMat));
-  group.add(mesh(THREE, mergeParts(THREE, tomatoes), tomatoMat));
+  if (!ctx.unripe) group.add(mesh(THREE, mergeParts(THREE, tomatoes), tomatoMat));
   return group;
 }
 

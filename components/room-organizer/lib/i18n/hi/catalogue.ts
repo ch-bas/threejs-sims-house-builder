@@ -312,4 +312,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'सीढ़ी लिफ़्ट',
   'template:officeGuest': 'दफ़्तर और मेहमान कमरा',
   'template:inLawSuite': 'भूतल पर बुज़ुर्गों का सुइट',
+  // #1121: seasonal pieces
+  'spring-flowers': 'वसंत के फूल',
+  'string-lights': 'लाइटों की लड़ी',
+  pumpkin: 'कद्दू',
+  wreath: 'पत्तों की माला',
+  snowman: 'स्नोमैन',
 };

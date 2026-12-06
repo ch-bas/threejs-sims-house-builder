@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Merdiven Asansörü',
   'template:officeGuest': 'Çalışma ve Misafir Odası',
   'template:inLawSuite': 'Zemin Kat Ebeveyn Dairesi',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bahar çiçekleri',
+  'string-lights': 'Işık zinciri',
+  pumpkin: 'Bal kabağı',
+  wreath: 'Çelenk',
+  snowman: 'Kardan adam',
 };

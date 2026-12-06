@@ -14,6 +14,7 @@ import { t } from './i18n';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
 import { type NeedBias, isMealHour } from './npc-schedule';
 import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
+import type { GardenChore } from './garden-chores';
 import type { FurnitureItem } from './types';
 
 export type NeedKind = 'hunger' | 'energy' | 'fun' | 'hygiene';
@@ -147,6 +148,8 @@ export interface NeedSpot {
   meal?: true;
   /** The TV watched from here (#910): its item id, lit while a walker watches it. */
   tv?: string;
+  /** A garden chore done here (lib/garden-chores): offered only while the garden wants it. */
+  care?: GardenChore;
 }
 
 /**

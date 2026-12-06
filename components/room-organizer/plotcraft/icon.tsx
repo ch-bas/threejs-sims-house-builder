@@ -1376,6 +1376,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   socket: 'target', 'double-socket': 'target', 'light-switch': 'panels', 'ceiling-light': 'light',
   // #1114
   'wall-bed': 'wall-bed', 'grab-rail': 'grab-rail', 'level-access-shower': 'level-shower', 'stair-lift': 'stair-lift',
+  // #1121: seasonal pieces
+  'spring-flowers': 'plant', 'string-lights': 'sparkle', pumpkin: 'target', wreath: 'plant', snowman: 'snow',
 };
 
 /**

@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Treppenlift',
   'template:officeGuest': 'Arbeits- und Gästezimmer',
   'template:inLawSuite': 'Einliegerwohnung im Erdgeschoss',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Frühlingsblumen',
+  'string-lights': 'Lichterkette',
+  pumpkin: 'Kürbis',
+  wreath: 'Kranz',
+  snowman: 'Schneemann',
 };

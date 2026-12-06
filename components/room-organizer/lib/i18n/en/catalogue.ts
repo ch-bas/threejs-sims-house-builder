@@ -344,4 +344,10 @@ export const catalogue = {
   'stair-lift': 'Stair Lift',
   'template:officeGuest': 'Home Office / Guest Room',
   'template:inLawSuite': 'Ground-Floor In-Law Suite',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Spring Flowers',
+  'string-lights': 'String Lights',
+  pumpkin: 'Pumpkin',
+  wreath: 'Wreath',
+  snowman: 'Snowman',
 } as const;

@@ -166,6 +166,12 @@ export type FurnitureType =
   | 'grab-rail'
   | 'level-access-shower'
   | 'stair-lift'
+  // #1121: seasonal pieces
+  | 'spring-flowers'
+  | 'string-lights'
+  | 'pumpkin'
+  | 'wreath'
+  | 'snowman'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});

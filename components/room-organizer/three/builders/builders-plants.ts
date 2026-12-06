@@ -49,7 +49,7 @@ export function buildFlowerpot({ THREE, item, hasCollision, baseColor, opacity }
   return group;
 }
 
-export function buildTree({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
+export function buildTree({ THREE, item, hasCollision, baseColor, opacity, bare }: BuilderContext): ThreeNS.Group {
   const group = new THREE.Group();
   const trunkMat = material(THREE, 0x5d4037, hasCollision, opacity, { roughness: 0.95 });
 
@@ -87,6 +87,19 @@ export function buildTree({ THREE, item, hasCollision, baseColor, opacity }: Bui
       Math.sin(angle) * item.width * 0.20
     );
     group.add(branch);
+  }
+
+  // Bare in winter (#1121): a few more boughs reaching up where the crown was.
+  if (bare) {
+    for (let b = 0; b < 5; b += 1) {
+      const angle = (b / 5) * Math.PI * 2 + 0.3;
+      const length = item.height * 0.4;
+      const bough = mesh(THREE, new THREE.CylinderGeometry(item.width * 0.012, item.width * 0.035, length, 5), trunkMat);
+      bough.rotation.set(0, angle, -0.45);
+      bough.position.set(Math.cos(angle) * item.width * 0.1, trunkH + length * 0.42, -Math.sin(angle) * item.width * 0.1);
+      group.add(bough);
+    }
+    return group;
   }
 
   // Foliage cluster — lumpy icosahedron blobs in two tones, flat-shaded.

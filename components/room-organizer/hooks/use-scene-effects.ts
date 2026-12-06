@@ -81,10 +81,12 @@ import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
 import { usePhotoModeActive } from './use-photo-mode';
+import { useGardenLooks } from './use-seasons';
 import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
 import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
+import type { GardenLook } from '../lib/seasons';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, SunSite, ViewSettings } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
 import type * as ThreeNS from 'three';
@@ -157,6 +159,8 @@ interface PlannedFurniture {
   shutters?: readonly [boolean, boolean];
   /** In an outer wall the storey hides through Wall visibility (#965). */
   ownerHidden: boolean;
+  /** A garden piece's season and growth (#1121, #1122). */
+  look?: GardenLook;
 }
 
 /** How far the viewer moves before the lamp pool goes to the lamps nearest them (#393). */
@@ -420,6 +424,8 @@ export function useSceneEffects({
     () => planFurniture(entranceBuilding, allFloors, activeFloorIndex),
     [entranceBuilding, allFloors, activeFloorIndex]
   );
+  // The garden pieces' season and growth (#1121, #1122): a change rebuilds only those.
+  const gardenLooks = useGardenLooks(layout.sunSite);
   const itemsKey = useMemo(() => furnitureItemsKey(furniturePlan), [furniturePlan]);
   const collisionKey = useMemo(() => furnitureCollisionKey(furniturePlan), [furniturePlan]);
   // What the overlays read, so a sofa's colour or a chair nudge doesn't
@@ -799,10 +805,12 @@ export function useSceneEffects({
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
         const standY = (item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY;
-        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
+        // The season and the growth of a garden piece (#1121, #1122).
+        const look = gardenLooks.lookOf(item);
+        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) })
         );
       });
     }
@@ -820,7 +828,7 @@ export function useSceneEffects({
       if (!spec || buildKey === undefined) continue;
       const stale = meshes.get(key);
       if (stale) removeAndDispose(scene, stale.group);
-      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters);
+      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters, spec.look);
       // Covers builder parts that bypass the shared material() helper (#167).
       if (spec.collision) applyCollisionTint(group);
       if (ghostOtherFloors && !spec.isActive) ghostifyGroup(group);
@@ -898,6 +906,8 @@ export function useSceneEffects({
     // Not read in the body: createFurnitureModel picks the rigged person up
     // from the model cache, and this re-runs the build once it's filled.
     peopleModelReady,
+    // The garden's season and growth (#1121, #1122).
+    gardenLooks,
   ]);
 
   // Baked contact shadows (#754), one per solid storey on screen. The plans

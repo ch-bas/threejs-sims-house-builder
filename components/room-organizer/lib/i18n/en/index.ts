@@ -39,6 +39,7 @@ import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
 import { plan } from './plan';
 import { refusals } from './refusals';
+import { seasons } from './seasons';
 import { settings } from './settings';
 import { storage } from './storage';
 import { sun } from './sun';
@@ -86,6 +87,7 @@ export const EN = {
   panelsB,
   plan,
   refusals,
+  seasons,
   settings,
   storage,
   sun,
