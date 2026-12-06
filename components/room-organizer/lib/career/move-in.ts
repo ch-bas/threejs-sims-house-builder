@@ -25,6 +25,7 @@ import { isMealHour, needBias } from '../npc-schedule';
 import { isBedType, type NpcSeat } from '../npc-seats';
 import { DEALBREAKERS, critiqueHouse, homePlace } from './critic';
 import { buildHouseWorld, spotPlace, walkableFootprint, type HouseWorld, type Place } from './house-world';
+import { forgiveQuickJobPieces } from './quick-job';
 import type { RoomLayout } from '../types';
 import type { Commission, HouseFinding, MoveInEvent, MoveInResult, Resident, ResidentTrait, WishResult } from './types';
 
@@ -384,7 +385,7 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   // A footprint the walk can't be laid on (not a number, or past any lot): one star, nothing lived.
   if (!walkableFootprint(layout)) return { stars: 1, score: 0, wishes, findings: [], events: [], leftover, dealbreaker: true };
   const world = buildHouseWorld(layout);
-  const critic = critiqueHouse(world, commission.residents.length);
+  const critic = forgiveQuickJobPieces(critiqueHouse(world, commission.residents.length), commission);
   // Several days, the first the one played back: one lucky morning in the bathroom doesn't make the rating (#1023 review).
   const days = Array.from({ length: DAYS }, (_, i) => liveDay(world, critic, commission, daySeed(commission.seed, i)));
   const findings = [...critic, ...morningQueue(world, commission, averageFindings(days.map((day) => day.findings)))].sort(byWeight);

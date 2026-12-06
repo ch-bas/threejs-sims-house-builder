@@ -60,14 +60,15 @@ describe('the quick job rating (#1131)', () => {
   ])('the studio’s own pieces cost the player nothing (kitchen %s)', (_where, follow) => {
     const commission = quickJobCommission();
     const result = runMoveIn(follow(quickJobLayout(commission, 1)), commission, { wishes: checkWishes });
-    const kept = forgiveQuickJobPieces(result.findings, commission);
-    const gone = result.findings.filter((finding) => !kept.includes(finding)).map((finding) => finding.kind).sort();
-    expect(gone).toEqual(['bathroomOffLiving', 'bedInOpenSpace']);
+    // The rating already leaves out the faults that name only the studio's own pieces.
+    const kinds = result.findings.map((finding) => finding.kind);
+    expect(kinds).not.toContain('bathroomOffLiving');
+    expect(kinds).not.toContain('bedInOpenSpace');
     // Good findings about the studio's pieces stay, and so does every finding naming the player's.
-    expect(kept.map((finding) => finding.kind)).toContain('tableSeatsEveryone');
-    const score = scoreOf(kept, result.wishes);
-    expect(score).toBe(result.score + 8);
-    expect(starsFor(score)).toBe(3);
+    expect(kinds).toContain('tableSeatsEveryone');
+    expect(forgiveQuickJobPieces(result.findings, commission)).toEqual(result.findings);
+    expect(scoreOf(result.findings, result.wishes)).toBe(result.score);
+    expect(starsFor(result.score)).toBe(3);
   });
 
   it('forgives nothing outside the quick job, and never a fault that names the player’s own piece', () => {
