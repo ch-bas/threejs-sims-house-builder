@@ -40,4 +40,5 @@ export const furniture: Translation<typeof en> = {
   countPieces: (p) => plural(n(p), { other: "Mobilyalarım’dan {count} eşya" }),
   skippedPieces: (p) => plural(n(p), { other: "Mobilyalarım’dan {count} eşya: liste dolu" }),
   failedPieces: "Mobilyalarım",
+  notInGame: 'Kendi mobilyalarınız Oyun modunda yerleştirilemez.',
 };

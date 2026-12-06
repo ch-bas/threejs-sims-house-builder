@@ -40,4 +40,5 @@ export const furniture: Translation<typeof en> = {
   countPieces: (p) => plural(n(p), { one: "{count} meuble de Mes meubles", other: "{count} meubles de Mes meubles" }),
   skippedPieces: (p) => plural(n(p), { one: "{count} meuble de Mes meubles : la liste est pleine", other: "{count} meubles de Mes meubles : la liste est pleine" }),
   failedPieces: "Mes meubles",
+  notInGame: 'Vos propres meubles ne peuvent pas être placés en mode de jeu.',
 };

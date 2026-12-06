@@ -1,3 +1,4 @@
+import { isCustomPiece } from './custom-furniture';
 import { swingBlockerIds } from './door-clearance';
 import { floorKeepOut } from './floor-keep-out';
 import { formatArea, getDisplayUnit, type LengthUnit } from './format';
@@ -161,7 +162,8 @@ export function scoreZone({ zone, floorItems, area, collides, swingBlockers, bui
   const inside = itemsInZone(zone, floorItems);
   const type = classifyRoom(inside);
   if (type === null) return { type, stars: 0, missing: [] };
-  const decor = inside.filter((item) => item.category === 'decor').length;
+  // The player's own pieces (#1110) are priced to taste: they earn no decor star.
+  const decor = inside.filter((item) => item.category === 'decor' && !isCustomPiece(item)).length;
   // A rug lies under the furniture: it takes no room to move. Nor is there
   // room to move where a door can't open for the furniture in its swing (#917).
   const crowded = !(area > 0 && footprintArea(inside.filter((item) => item.type !== 'rug')) < area * MAX_ROOM_COVERAGE);

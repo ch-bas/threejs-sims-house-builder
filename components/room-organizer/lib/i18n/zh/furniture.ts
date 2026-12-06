@@ -40,4 +40,5 @@ export const furniture: Translation<typeof en> = {
   countPieces: (p) => plural(n(p), { other: "“我的家具”中的 {count} 件家具" }),
   skippedPieces: (p) => plural(n(p), { other: "“我的家具”中的 {count} 件家具：列表已满" }),
   failedPieces: "我的家具",
+  notInGame: '游戏模式下不能摆放你自己的家具。',
 };

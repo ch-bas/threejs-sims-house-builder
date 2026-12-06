@@ -42,4 +42,6 @@ export const furniture = {
   countPieces: (p: MessageParams) => plural(n(p), { one: '{count} piece of My furniture', other: '{count} pieces of My furniture' }),
   skippedPieces: (p: MessageParams) => plural(n(p), { one: '{count} piece of My furniture: the list is full', other: '{count} pieces of My furniture: the list is full' }),
   failedPieces: 'My furniture',
+  // lib/career/unlocks.ts: the career never opens the player's own pieces
+  notInGame: 'Your own furniture can’t be placed in Game mode.',
 };
