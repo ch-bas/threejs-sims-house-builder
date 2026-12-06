@@ -26,4 +26,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'Bu evin dış kapısı yok: “{item}” içeri alınamaz.',
   markedOn: 'Dar nokta, “{floor}” katının planında kırmızıyla işaretlendi.',
   caveat: 'Yalnızca bir rehberdir: Satın almadan önce eşyayı ve yoldaki her kapıyı ölçün.',
+  showOn: '“{floor}” katında göster',
+  loadFailed: 'Teslimat kontrolü yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.',
 };

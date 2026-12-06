@@ -28,4 +28,7 @@ export const delivery = {
   /** Under a pinch on another storey than the one shown. */
   markedOn: 'The pinch point is marked in red on the plan of the {floor}.',
   caveat: 'A guide only: measure the item and each door on the way before you buy.',
+  /** A button under the note: shows the plan of the storey the pinch (or the route) is on. */
+  showOn: 'Show on the {floor}',
+  loadFailed: 'The delivery check could not load. Check your connection and try again.',
 } as const;

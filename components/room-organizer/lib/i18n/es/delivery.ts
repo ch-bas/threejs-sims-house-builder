@@ -26,4 +26,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'Esta casa no tiene ninguna puerta exterior para meter «{item}».',
   markedOn: 'El punto conflictivo está marcado en rojo en el plano de «{floor}».',
   caveat: 'Solo es una guía: mide el objeto y cada puerta del camino antes de comprar.',
+  showOn: 'Mostrar en «{floor}»',
+  loadFailed: 'No se pudo cargar la comprobación de la entrega. Revisa tu conexión y vuelve a intentarlo.',
 };

@@ -2,11 +2,15 @@
  * The delivery check on show (#1109): which item was checked, against which
  * house, and what was found. Session state in a module store, never saved:
  * the item card writes it, the on-screen plan reads its overlay at paint
- * time, and a change asks every plan on screen to repaint.
+ * time, and a change asks every plan on screen to repaint. It belongs to the
+ * house, not to the card: it outlives the card (so each storey shows its own
+ * part of the route) and goes the moment the house changes, an edit, an
+ * undo or a whole-house load alike.
  */
 
 import { useSyncExternalStore } from 'react';
 import { requestFloorPlanRepaint } from '../canvas-2d/render';
+import { layoutStore } from './use-layout-store';
 import type { DeliveryOverlay } from '../canvas-2d/delivery-overlay';
 import type { DeliveryResult } from '../lib/delivery-route';
 import type { RoomLayout } from '../lib/types';
@@ -27,6 +31,11 @@ export function setDeliveryCheck(next: DeliveryCheckState | null): void {
   for (const listener of listeners) listener();
   requestFloorPlanRepaint();
 }
+
+// Any new house object makes the check stale; switching storey keeps the house.
+layoutStore.subscribe((state, previous) => {
+  if (current && state.layout !== previous.layout && state.layout !== current.layout) setDeliveryCheck(null);
+});
 
 export function getDeliveryCheck(): DeliveryCheckState | null {
   return current;

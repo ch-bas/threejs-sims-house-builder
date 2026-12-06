@@ -31,7 +31,7 @@ import { DOOR_FRAME, doorLeafSpans, doorWalkNarrowed, doorWalkSpan } from './ope
 import { floorStairHeadroom, stairSteps, stairToWorld, winderLayout } from './stairs';
 import { stairRise, storeyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, entrancePlanOutline } from './street';
-import { type WalkCollider, boxCollider, buildShellColliders, buildWalkColliders } from './walk-collision';
+import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, buildWalkColliders, streetSiteOf } from './walk-collision';
 import type { FurnitureItem, RoomLayout } from './types';
 
 /** Room kept clear each side when the item passes an opening (m): a hand either side. */
@@ -51,6 +51,10 @@ const MAX_CELLS = 90_000;
 const SOLID_CLEARANCE = 0.1;
 /** What a cell narrower than the item costs: taken only when nothing else leads there. */
 const NARROW_COST = 400;
+/** A cell in the gap of a door the item likely won't pass: dearer than a narrow passage. */
+const BLOCKED_DOOR_COST = 1000;
+/** A cell in the gap of a tight door: another way through a clear one wins when it is about as short. */
+const TIGHT_DOOR_COST = 4;
 /** How far the room in front of a door is measured (m). */
 const MAX_DEPTH = 6;
 const DEPTH_STEP = 0.04;
@@ -109,7 +113,7 @@ export type DeliveryResult =
   | { status: 'not-applicable' };
 
 /** What the check reads of a house. */
-export type DeliveryBuilding = Pick<RoomLayout, 'width' | 'height' | 'floors' | 'terrain' | 'entrance' | 'cutout' | 'roof'>;
+export type DeliveryBuilding = Pick<RoomLayout, 'width' | 'height' | 'floors' | 'terrain' | 'entrance' | 'cutout' | 'roof' | 'frontage' | 'neighbours'>;
 
 // ── the item's shape ─────────────────────────────────────────────────────
 
@@ -208,6 +212,8 @@ interface Grid {
   clear: Float32Array;
   /** Per cell, 1 + the index into `doors` of the doorway strip it lies on, or 0. */
   doorway: Int32Array;
+  /** Per cell, 1 inside a doorway's gap (within the wall's thickness): where the door's own cost is paid. */
+  inGap: Uint8Array;
   doors: Doorway[];
   colliders: WalkCollider[];
   /** Whether outside the walls is open ground (the entry storey) or a drop. */
@@ -223,6 +229,8 @@ interface Doorway {
   nz: number;
   /** Half the wall's thickness (m). */
   wallHalf: number;
+  /** Whether the item passes it, worked out before the search so the route can avoid it. */
+  verdict: Verdict;
 }
 
 function boxDistance(box: WalkCollider, x: number, z: number): number {
@@ -255,10 +263,11 @@ function doorwayOf(item: FurnitureItem, wallHalf: number): Doorway {
     nx: Math.sin(rotation),
     nz: Math.cos(rotation),
     wallHalf,
+    verdict: { level: 'clear' },
   };
 }
 
-function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: boolean, radius: number): Grid {
+function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: boolean, radius: number, carries: readonly Carry[]): Grid {
   const floor = building.floors[floorIndex]!;
   const footprint = { width: building.width, height: building.height, cutout: building.cutout };
   const interiorWalls = floor.interiorWalls ?? [];
@@ -268,6 +277,24 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
     ...buildShellColliders({ width: building.width, depth: building.height, floors: building.floors, terrain: building.terrain, entrance: building.entrance, cutout: building.cutout }, floorIndex),
     ...buildWalkColliders(fixed, interiorWalls, { roomWidth: building.width, roomDepth: building.height, cutout: building.cutout }),
   ];
+  if (outsideOpen) {
+    // Out on the path: the neighbours' houses either side stand in the way too.
+    colliders.push(
+      ...buildStreetColliders(
+        streetSiteOf({
+          width: building.width,
+          depth: building.height,
+          floors: building.floors,
+          terrain: building.terrain,
+          entrance: building.entrance,
+          frontage: building.frontage,
+          cutout: building.cutout,
+          ...(building.roof ? { roof: building.roof } : {}),
+          ...(building.neighbours ? { neighbours: building.neighbours } : {}),
+        })
+      )
+    );
+  }
   for (const rect of stairwellKeepOut(building.floors, floorIndex)) {
     colliders.push(boxCollider((rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2, rect.x1 - rect.x0, rect.z1 - rect.z0, rect.rotation ?? 0, false));
   }
@@ -282,7 +309,7 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
   const z0 = -spanZ / 2;
   const cap = radius + 0.3;
   const clear = new Float32Array(cols * rows).fill(cap);
-  const grid: Grid = { floorIndex, cols, rows, cell, x0, z0, clear, doorway: new Int32Array(cols * rows), doors: [], colliders, outsideOpen };
+  const grid: Grid = { floorIndex, cols, rows, cell, x0, z0, clear, doorway: new Int32Array(cols * rows), inGap: new Uint8Array(cols * rows), doors: [], colliders, outsideOpen };
 
   if (!outsideOpen) {
     // Upstairs, past the walls is a drop.
@@ -328,8 +355,11 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
         const at = row * cols + col;
         const dx = x0 + (col + 0.5) * cell - door.x;
         const dz = z0 + (row + 0.5) * cell - door.z;
-        if (Math.abs(dx * ux + dz * uz) > half || Math.abs(dx * door.nx + dz * door.nz) > reach) continue;
-        if (grid.clear[at]! >= SOLID_CLEARANCE) grid.doorway[at] = index + 1;
+        const across = Math.abs(dx * door.nx + dz * door.nz);
+        if (Math.abs(dx * ux + dz * uz) > half || across > reach) continue;
+        if (grid.clear[at]! < SOLID_CLEARANCE) continue;
+        grid.doorway[at] = index + 1;
+        if (across <= door.wallHalf + cell) grid.inGap[at] = 1;
       }
     }
     for (const sign of [1, -1]) {
@@ -338,8 +368,14 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
         if (at < 0) break;
         if (grid.clear[at]! <= 1e-6) break;
         grid.doorway[at] = index + 1;
+        if (s <= door.wallHalf + cell) grid.inGap[at] = 1;
       }
     }
+  }
+  // Each door's verdict, before any route is searched: the search pays for a bad door.
+  const ceiling = storeyHeight(floor);
+  for (const door of grid.doors) {
+    door.verdict = doorVerdict(carries, door.item, [depthInFront(grid, building, door, 1), depthInFront(grid, building, door, -1)], ceiling);
   }
   return grid;
 }
@@ -357,7 +393,13 @@ function passable(grid: Grid, index: number): boolean {
 }
 
 function cellCost(grid: Grid, index: number, radius: number): number {
-  return grid.doorway[index]! > 0 || grid.clear[index]! >= radius ? 1 : NARROW_COST;
+  const door = grid.doorway[index]!;
+  if (door > 0) {
+    if (grid.inGap[index] !== 1) return 1;
+    const level = grid.doors[door - 1]!.verdict.level;
+    return level === 'blocked' ? BLOCKED_DOOR_COST : level === 'tight' ? TIGHT_DOOR_COST : 1;
+  }
+  return grid.clear[index]! >= radius ? 1 : NARROW_COST;
 }
 
 /** The passable cell nearest a point, breadth-first; -1 when there's none near. */
@@ -474,7 +516,7 @@ function lineClear(grid: Grid, ax: number, az: number, bx: number, bz: number, r
   for (let i = 0; i <= samples; i++) {
     const t = i / samples;
     const at = cellIndex(grid, ax + (bx - ax) * t, az + (bz - az) * t);
-    if (at < 0 || cellCost(grid, at, radius) > 1 || !passable(grid, at)) return false;
+    if (at < 0 || !passable(grid, at) || (grid.doorway[at] === 0 && grid.clear[at]! < radius)) return false;
   }
   return true;
 }
@@ -549,7 +591,9 @@ function doorVerdict(carries: readonly Carry[], door: FurnitureItem, depths: [nu
   let throughAtAll = false;
   let turnRoom = Infinity;
   for (const carry of carries) {
-    if (carry.across + PASS_MARGIN > width || carry.up + PASS_MARGIN > height) continue;
+    // A tilt is measured to the millimetre, so within the margin it is "tight", never blocked.
+    const margin = carry.tilted ? 0 : PASS_MARGIN;
+    if (carry.across + margin > width || carry.up + margin > height) continue;
     throughAtAll = true;
     // An open leaf stands in the opening: it may have to come off its hinges, so that much spare is only tight.
     const spare = Math.min(width - leaf - carry.across, height - carry.up);
@@ -565,11 +609,12 @@ function doorVerdict(carries: readonly Carry[], door: FurnitureItem, depths: [nu
   if (best) return { level: best };
   if (throughAtAll) return { level: 'blocked', reason: 'door-turn', have: turnRoom };
   // Too narrow every way, or wide enough on some side but too low then.
+  // What it needs is the item and a hand either side.
   const fitsAcross = carries.filter((carry) => carry.across + PASS_MARGIN <= width);
   if (fitsAcross.length > 0) {
-    return { level: 'blocked', reason: 'door-height', need: Math.min(...fitsAcross.map((carry) => carry.up)), have: height };
+    return { level: 'blocked', reason: 'door-height', need: Math.min(...fitsAcross.map((carry) => carry.up)) + PASS_MARGIN, have: height };
   }
-  return { level: 'blocked', reason: 'door-width', need: Math.min(...carries.map((carry) => carry.across)), have: width };
+  return { level: 'blocked', reason: 'door-width', need: Math.min(...carries.map((carry) => carry.across)) + PASS_MARGIN, have: width };
 }
 
 interface StairShape {
@@ -614,10 +659,11 @@ function stairVerdict(carries: readonly Carry[], stair: StairShape, building: De
   const vertical = headroom ? headroom.clearance : storeyHeight(building.floors[floorIndex + 1]);
   // Square to the pitch, which is what the carried item's thickness meets.
   const square = vertical / Math.sqrt(1 + stair.pitch * stair.pitch);
-  const across = carries.filter((carry) => carry.across + PASS_MARGIN <= stair.width);
-  if (across.length === 0) return { level: 'blocked', reason: 'stair-width', need: Math.min(...carries.map((c) => c.across)), have: stair.width };
-  const through = across.filter((carry) => carry.up + PASS_MARGIN <= square);
-  if (through.length === 0) return { level: 'blocked', reason: 'stair-headroom', need: Math.min(...across.map((c) => c.up)), have: square };
+  const margin = (carry: Carry): number => (carry.tilted ? 0 : PASS_MARGIN);
+  const across = carries.filter((carry) => carry.across + margin(carry) <= stair.width);
+  if (across.length === 0) return { level: 'blocked', reason: 'stair-width', need: Math.min(...carries.map((c) => c.across)) + PASS_MARGIN, have: stair.width };
+  const through = across.filter((carry) => carry.up + margin(carry) <= square);
+  if (through.length === 0) return { level: 'blocked', reason: 'stair-headroom', need: Math.min(...across.map((c) => c.up)) + PASS_MARGIN, have: square };
   let best: 'clear' | 'tight' | null = null;
   for (const carry of through) {
     let level: 'clear' | 'tight' = carry.tilted || stair.width - carry.across < TIGHT_SPARE || square - carry.up < TIGHT_SPARE ? 'tight' : 'clear';
@@ -679,7 +725,7 @@ type Step = { leg: Leg } | { spot: DeliverySpot; level: 'tight' | 'blocked' };
 export function checkDelivery(building: DeliveryBuilding, itemId: string): DeliveryResult {
   const floorIndex = building.floors.findIndex((floor) => floor.items.some((item) => item.id === itemId));
   const item = building.floors[floorIndex]?.items.find((candidate) => candidate.id === itemId);
-  if (!item || !deliveryCandidate(item)) return { status: 'not-applicable' };
+  if (!item || !deliveryCandidate(item, building)) return { status: 'not-applicable' };
   const entry = entryStorey(building);
   const front = frontDoor(building, entry);
   if (!front) return { status: 'no-door' };
@@ -690,7 +736,7 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
   const gridOf = (index: number): Grid => {
     let grid = grids.get(index);
     if (!grid) {
-      grid = buildGrid(building, index, index === entry, radius);
+      grid = buildGrid(building, index, index === entry, radius, carries);
       grids.set(index, grid);
     }
     return grid;
@@ -699,7 +745,16 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
   const steps: Step[] = [];
   const nowhere = (index: number, x: number, z: number, reason: DeliveryReason): DeliveryResult => {
     steps.push({ spot: { floorIndex: index, floorId: building.floors[index]!.id, x, z, kind: 'nowhere', reason }, level: 'blocked' });
-    return finish(building, steps, radius, carries, doorstep);
+    return finish(building, steps, radius, doorstep);
+  };
+
+  // Shut off by walls: the route goes as near as it can, and the mark stands
+  // on the shut-off side, at its edge nearest where the route ends.
+  const closedOff = (grid: Grid, from: [number, number], to: [number, number]): DeliveryResult => {
+    const footprint = { width: building.width, height: building.height, cutout: building.cutout };
+    const edge = nearestApproach(grid, from, to, radius, (x, z) => isInsideBuilding(footprint, x, z));
+    if (edge.leg) steps.push({ leg: { grid, cells: edge.leg } });
+    return nowhere(grid.floorIndex, edge.mark[0], edge.mark[1], 'no-way');
   };
 
   // The search starts out on the path; the route is drawn from the doorstep.
@@ -713,15 +768,23 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
     const stairsFloor = upward ? current : current - 1;
     const grid = gridOf(current);
     const stairs = (building.floors[stairsFloor]?.items ?? []).filter((candidate) => candidate.type === 'stairs' && candidate.position);
-    let chosen: { leg: Leg; stair: StairShape; cost: number } | null = null;
+    // A flight the item likely won't take comes last; then the cheapest way to it.
+    let chosen: { leg: Leg; stair: StairShape; cost: number; verdict: Verdict } | null = null;
+    const rank = (verdict: Verdict, cost: number): number => (verdict.level === 'blocked' ? 1e9 : 0) + cost;
     for (const stair of stairs) {
       const shape = stairShape(building, stairsFloor, stair);
       const leg = legBetween(grid, at, upward ? shape.foot : shape.arrival, radius);
-      if (leg && (!chosen || leg.cost < chosen.cost)) chosen = { leg: { grid, cells: leg.cells }, stair: shape, cost: leg.cost };
+      if (!leg) continue;
+      const verdict = stairVerdict(carries, shape, building, stairsFloor);
+      if (!chosen || rank(verdict, leg.cost) < rank(chosen.verdict, chosen.cost)) chosen = { leg: { grid, cells: leg.cells }, stair: shape, cost: leg.cost, verdict };
     }
-    if (!chosen) return nowhere(current, at[0], at[1], stairs.length === 0 ? 'no-stairs' : 'no-way');
+    if (!chosen) {
+      if (stairs.length === 0) return nowhere(current, at[0], at[1], 'no-stairs');
+      const first = stairShape(building, stairsFloor, stairs[0]!);
+      return closedOff(grid, at, upward ? first.foot : first.arrival);
+    }
     steps.push({ leg: chosen.leg });
-    const verdict = stairVerdict(carries, chosen.stair, building, stairsFloor);
+    const verdict = chosen.verdict;
     if (verdict.level !== 'clear') {
       const stair = chosen.stair.item;
       steps.push({
@@ -744,9 +807,9 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
   }
   const grid = gridOf(current);
   const last = legBetween(grid, at, [item.position!.x, item.position!.z], radius);
-  if (!last) return nowhere(current, at[0], at[1], 'no-way');
+  if (!last) return closedOff(grid, at, [item.position!.x, item.position!.z]);
   steps.push({ leg: { grid, cells: last.cells } });
-  return finish(building, steps, radius, carries, doorstep);
+  return finish(building, steps, radius, doorstep);
 }
 
 function legBetween(grid: Grid, from: [number, number], to: [number, number], radius: number): { cells: number[]; cost: number } | null {
@@ -754,6 +817,72 @@ function legBetween(grid: Grid, from: [number, number], to: [number, number], ra
   const goal = nearestPassable(grid, to[0], to[1], radius);
   if (start < 0 || goal < 0) return null;
   return route(grid, start, goal, radius);
+}
+
+/** The passable cells joined to `start`, 8-way. */
+function component(grid: Grid, start: number): Uint8Array {
+  const seen = new Uint8Array(grid.cols * grid.rows);
+  if (start < 0) return seen;
+  const queue = [start];
+  seen[start] = 1;
+  while (queue.length > 0) {
+    const cell = queue.pop()!;
+    const col = cell % grid.cols;
+    const row = Math.floor(cell / grid.cols);
+    for (let k = 0; k < 8; k++) {
+      const nc = col + DC[k]!;
+      const nr = row + DR[k]!;
+      if (nc < 0 || nr < 0 || nc >= grid.cols || nr >= grid.rows) continue;
+      const next = nr * grid.cols + nc;
+      if (seen[next] || !passable(grid, next)) continue;
+      seen[next] = 1;
+      queue.push(next);
+    }
+  }
+  return seen;
+}
+
+/**
+ * Where the way to a shut-off spot gives out: the route to the reachable
+ * cell indoors nearest the spot that the item fits in, and the mark on the
+ * spot's side, at the cell of its room nearest that end (the spot itself
+ * when it has no room at all).
+ */
+function nearestApproach(
+  grid: Grid,
+  from: [number, number],
+  to: [number, number],
+  radius: number,
+  indoors: (x: number, z: number) => boolean
+): { leg: number[] | null; mark: [number, number] } {
+  const start = nearestPassable(grid, from[0], from[1], radius);
+  const goal = nearestPassable(grid, to[0], to[1], radius);
+  if (start < 0) return { leg: null, mark: to };
+  const near = component(grid, start);
+  let end = start;
+  let endGap = Infinity;
+  for (let cell = 0; cell < near.length; cell++) {
+    if (!near[cell] || cellCost(grid, cell, radius) !== 1 || !indoors(cellX(grid, cell), cellZ(grid, cell))) continue;
+    const gap = Math.hypot(cellX(grid, cell) - to[0], cellZ(grid, cell) - to[1]);
+    if (gap < endGap) {
+      endGap = gap;
+      end = cell;
+    }
+  }
+  const leg = route(grid, start, end, radius)?.cells ?? null;
+  if (goal < 0) return { leg, mark: to };
+  const far = component(grid, goal);
+  let mark: [number, number] = to;
+  let markGap = Infinity;
+  for (let cell = 0; cell < far.length; cell++) {
+    if (!far[cell]) continue;
+    const gap = Math.hypot(cellX(grid, cell) - cellX(grid, end), cellZ(grid, cell) - cellZ(grid, end));
+    if (gap < markGap) {
+      markGap = gap;
+      mark = [cellX(grid, cell), cellZ(grid, cell)];
+    }
+  }
+  return { leg, mark };
 }
 
 /**
@@ -765,7 +894,6 @@ function finish(
   building: DeliveryBuilding,
   steps: readonly Step[],
   radius: number,
-  carries: readonly Carry[],
   doorstep: [number, number]
 ): DeliveryResult {
   const ordered: Array<{ spot: DeliverySpot; level: 'tight' | 'blocked' }> = [];
@@ -777,7 +905,6 @@ function finish(
     }
     const { grid, cells } = step.leg;
     const floor = building.floors[grid.floorIndex]!;
-    const ceiling = storeyHeight(floor);
     const keep = new Set<number>();
     let narrow = false;
     // The doorway region the route is in, the side it came in on, and where.
@@ -792,8 +919,7 @@ function finish(
       run = 0;
       if (side(doorway, lastCell) === runSide) return;
       keep.add(runAt);
-      const depths: [number, number] = [depthInFront(grid, building, doorway, 1), depthInFront(grid, building, doorway, -1)];
-      const verdict = doorVerdict(carries, doorway.item, depths, ceiling);
+      const verdict = doorway.verdict;
       if (verdict.level === 'clear') return;
       ordered.push({
         spot: {
@@ -825,7 +951,7 @@ function finish(
       if (tooNarrow && !narrow) {
         keep.add(i);
         ordered.push({
-          spot: { floorIndex: grid.floorIndex, floorId: floor.id, x: cellX(grid, cell), z: cellZ(grid, cell), kind: 'passage', reason: 'passage', need: radius * 2, have: grid.clear[cell]! * 2 },
+          spot: { floorIndex: grid.floorIndex, floorId: floor.id, x: cellX(grid, cell), z: cellZ(grid, cell), kind: 'passage', reason: 'passage', need: radius * 2 + PASS_MARGIN, have: grid.clear[cell]! * 2 },
           level: 'blocked',
         });
       }

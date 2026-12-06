@@ -19,4 +19,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'この家には「{item}」を運び込める外のドアがありません。',
   markedOn: '通れない箇所は「{floor}」の間取り図に赤で示しています。',
   caveat: 'あくまで目安です。購入前に家具と経路上のすべてのドアを測ってください。',
+  showOn: '「{floor}」で表示',
+  loadFailed: '搬入経路のチェックを読み込めませんでした。接続を確認して、もう一度お試しください。',
 };

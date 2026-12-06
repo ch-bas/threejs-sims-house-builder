@@ -26,4 +26,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'Cette maison n’a aucune porte extérieure pour faire entrer « {item} ».',
   markedOn: 'Le point de blocage est marqué en rouge sur le plan de l’étage « {floor} ».',
   caveat: 'Simple indication : mesurez l’objet et chaque porte du parcours avant d’acheter.',
+  showOn: 'Afficher sur « {floor} »',
+  loadFailed: 'La vérification de livraison n’a pas pu se charger. Vérifiez votre connexion et réessayez.',
 };

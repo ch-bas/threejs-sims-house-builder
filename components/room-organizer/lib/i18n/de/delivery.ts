@@ -26,4 +26,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'Dieses Haus hat keine Außentür, durch die „{item}“ hereinkommen könnte.',
   markedOn: 'Die Engstelle ist im Grundriss der Etage „{floor}“ rot markiert.',
   caveat: 'Nur ein Anhaltspunkt: Miss das Objekt und jede Tür auf dem Weg, bevor du kaufst.',
+  showOn: 'In „{floor}“ zeigen',
+  loadFailed: 'Die Lieferprüfung konnte nicht geladen werden. Prüf deine Verbindung und versuch es noch einmal.',
 };

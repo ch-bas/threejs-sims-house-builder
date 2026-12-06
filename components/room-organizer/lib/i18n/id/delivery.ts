@@ -19,4 +19,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: 'Rumah ini tidak punya pintu luar untuk memasukkan "{item}".',
   markedOn: 'Titik sempit ditandai merah pada denah {floor}.',
   caveat: 'Hanya panduan: ukur barang dan setiap pintu di jalan sebelum membeli.',
+  showOn: 'Tampilkan di {floor}',
+  loadFailed: 'Pemeriksaan pengiriman tidak dapat dimuat. Periksa koneksi Anda lalu coba lagi.',
 };

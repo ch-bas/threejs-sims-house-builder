@@ -18,4 +18,6 @@ export const delivery: Translation<typeof en> = {
   noDoor: '这栋房子没有外门，无法把“{item}”搬进来。',
   markedOn: '卡住的位置已在“{floor}”的平面图上用红色标出。',
   caveat: '仅供参考：购买前请测量物品和沿途的每一扇门。',
+  showOn: '在“{floor}”上显示',
+  loadFailed: '搬运路线检查无法加载。请检查网络连接后重试。',
 };

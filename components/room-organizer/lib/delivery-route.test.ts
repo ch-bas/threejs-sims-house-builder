@@ -62,12 +62,16 @@ describe('delivery shapes', () => {
     expect(doorClearance(door('arch', 0, 0, 0, { openingStyle: 'arch' })).leaf).toBe(0);
   });
 
-  it('offers the check for large indoor items only', () => {
-    expect(deliveryCandidate(sofa(0, 0))).toBe(true);
-    expect(deliveryCandidate(makeItem({ type: 'chair', width: 0.5, depth: 0.5, height: 0.7 }))).toBe(false);
-    expect(deliveryCandidate(door('d', 0, -4))).toBe(false);
-    expect(deliveryCandidate(makeItem({ type: 'stairs', width: 1, depth: 3, height: 3 }))).toBe(false);
-    expect(deliveryCandidate(makeItem({ type: 'garden-shed', category: 'outdoor', width: 2, depth: 2, height: 2 }))).toBe(false);
+  it('offers the check for large items inside the walls only', () => {
+    const footprint = { width: 8, height: 8 };
+    expect(deliveryCandidate(sofa(0, 0), footprint)).toBe(true);
+    expect(deliveryCandidate(makeItem({ type: 'chair', width: 0.5, depth: 0.5, height: 0.7 }), footprint)).toBe(false);
+    expect(deliveryCandidate(door('d', 0, -4), footprint)).toBe(false);
+    expect(deliveryCandidate(makeItem({ type: 'stairs', width: 1, depth: 3, height: 3 }), footprint)).toBe(false);
+    expect(deliveryCandidate(makeItem({ type: 'garden-shed', category: 'outdoor', width: 2, depth: 2, height: 2 }), footprint)).toBe(false);
+    // A sofa out in the garden is never carried through the house.
+    expect(deliveryCandidate(sofa(0, 6), footprint)).toBe(false);
+    expect(deliveryCandidate(sofa(3.5, 3.5), { ...footprint, cutout: { corner: 'se', width: 2, depth: 2 } })).toBe(false);
   });
 });
 
@@ -92,12 +96,37 @@ describe('checkDelivery', () => {
     expect(result.pinch.itemId).toBe('front');
     expect(result.pinch.reason).toBe('door-width');
     expect(result.pinch.have).toBeCloseTo(0.7 - 0.12, 5);
-    expect(result.pinch.need).toBeGreaterThan(result.pinch.have!);
+    // What it needs counts a hand's room: the thinnest way through plus the margin.
+    expect(result.pinch.need).toBeCloseTo(Math.min(...carryOrientations(sofa(0, 0)).map((carry) => carry.across)) + 0.02, 5);
   });
 
-  it('prefers the street-side door to a back door', () => {
-    const result = checkDelivery(house([door('back', 0, 4), door('front', 0, -4, 0, { width: 0.7 }), sofa(0, 0)]), 'sofa');
-    expect(expectPinch(result).pinch.itemId).toBe('front');
+  it('has nothing to say for a sofa standing outside the walls', () => {
+    expect(checkDelivery(house([door('front', 0, -4), sofa(0, 5.5)]), 'sofa').status).toBe('not-applicable');
+  });
+
+  it('takes the wide door to the back room, not the nearer narrow one', () => {
+    // A partition at z = 1: a 0.6 m door straight ahead of the sofa, a 1.2 m one off to the side.
+    const walls = [wall('w1', -4, 1, 4, 1)];
+    const items = [door('front', 0, -4), door('narrow', 0, 1, 0, { width: 0.6 }), door('wide', 3, 1, 0, { width: 1.2 }), sofa(0, 2.8)];
+    const result = expectFits(checkDelivery(house(items, walls), 'sofa'));
+    expect(result.legs[0]!.points.some(([x, z]) => x > 2.3 && Math.abs(z - 1) < 0.5)).toBe(true);
+    expect(result.tight.map((spot) => spot.itemId)).not.toContain('narrow');
+  });
+
+  it('calls a tilt that clears the frame by less than the margin tight, never blocked', () => {
+    // The sofa tilted is about 0.743 m; a door 0.87 m wide leaves 0.75 m inside its frame.
+    const result = expectFits(checkDelivery(house([door('front', 0, -4, 0, { width: 0.87 }), sofa(0, 2)]), 'sofa'));
+    expect(result.tight.map((spot) => spot.itemId)).toContain('front');
+  });
+
+  it('starts at the street-side door, even with a back door nearer the item', () => {
+    const result = expectFits(checkDelivery(house([door('back', 0, 4), door('front', 0, -4), sofa(0, 3)]), 'sofa'));
+    expect(result.legs[0]!.points[0]![1]).toBeLessThan(-4);
+  });
+
+  it('goes round the house to a back door when the front door is too narrow', () => {
+    const result = expectFits(checkDelivery(house([door('back', 0, 4), door('front', 0, -4, 0, { width: 0.7 }), sofa(0, 0)]), 'sofa'));
+    expect(result.legs[0]!.points.some(([, z]) => z > 4)).toBe(true);
   });
 
   it('finds the first pinch on the way: an inner door after a clear front door', () => {
@@ -138,11 +167,18 @@ describe('checkDelivery', () => {
     expect(result.pinch.have).toBeLessThan(0.8);
   });
 
-  it('finds no way to a room shut off by walls', () => {
+  it('finds no way to a room shut off by walls, and marks the shut-off side nearest where the route stops', () => {
     const walls = [wall('w1', -4, 1, 4, 1)];
-    const result = expectPinch(checkDelivery(house([door('front', 0, -4), sofa(0, 2.8)], walls), 'sofa'));
+    const result = expectPinch(checkDelivery(house([door('front', 0, -4), sofa(3, 2.8)], walls), 'sofa'));
     expect(result.pinch.kind).toBe('nowhere');
     expect(result.pinch.reason).toBe('no-way');
+    // On the room's edge by the wall, under where the route ends, not at the front door.
+    expect(result.pinch.z).toBeGreaterThan(1);
+    expect(result.pinch.z).toBeLessThan(1.6);
+    expect(result.pinch.x).toBeGreaterThan(2);
+    const end = result.legs[0]!.points[result.legs[0]!.points.length - 1]!;
+    expect(end[1]).toBeLessThan(1);
+    expect(end[1]).toBeGreaterThan(0);
   });
 
   it('needs room to turn a long item in line with a door off a narrow hall', () => {
@@ -172,6 +208,25 @@ describe('checkDelivery', () => {
     if (result.status !== 'fits' && result.status !== 'pinch') return;
     expect(result.legs.map((leg) => leg.floorId)).toEqual(['ground', 'upper']);
     expect(result.status).toBe('fits');
+  });
+
+  it('takes the flight the item passes over a nearer one it would not', () => {
+    const narrow = makeItem({ id: 'narrow', type: 'stairs', width: 0.5, depth: 3.5, height: 3, position: { x: -1, z: -1 } });
+    const wide = makeItem({ id: 'wide', type: 'stairs', width: 1.1, depth: 3.5, height: 3, position: { x: 3, z: 1 } });
+    const bed = makeItem({ id: 'bed', type: 'bed', width: 1.6, depth: 2.1, height: 0.5, position: { x: -2, z: 1 } });
+    const layout = makeLayout({
+      width: 8,
+      height: 8,
+      floors: [makeFloor({ items: [door('front', 0, -4), narrow, wide] }), makeFloor({ id: 'upper', name: 'First Floor', items: [bed] })],
+    });
+    const result = checkDelivery(layout, 'bed');
+    if (result.status === 'pinch') expect(result.pinch.itemId).not.toBe('narrow');
+    expect(result.status).toBe('fits');
+  });
+
+  it('walks round the neighbours on the way to the front door', () => {
+    const layout = house([door('front', 0, -4), sofa(0, 2)], [], { neighbours: { west: true, east: true } });
+    expectFits(checkDelivery(layout, 'sofa'));
   });
 
   it('marks too narrow a flight as the pinch, and a storey no stairs reach', () => {
