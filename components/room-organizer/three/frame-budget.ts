@@ -39,6 +39,24 @@ export interface FrameBudgetEnv {
   document?: { readonly hidden: boolean };
 }
 
+// Pauses held across every budget (an AR session draws elsewhere, #1119).
+let pauses = 0;
+
+/**
+ * Hold every decorative step while something else owns the display, such as
+ * a WebXR session (#1119): the editor's walkers and weather would step for a
+ * scene nobody sees. Returns the release; releasing twice is harmless.
+ */
+export function pauseDecorativeSteps(): () => void {
+  pauses += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    pauses -= 1;
+  };
+}
+
 export function createFrameBudget(env: FrameBudgetEnv = {}): FrameBudget {
   const steps = new Set<DecorativeStep>();
   const doc = env.document;
@@ -56,7 +74,7 @@ export function createFrameBudget(env: FrameBudgetEnv = {}): FrameBudget {
     tick(now, busy) {
       // A hidden page gets no animation frames anyway; this keeps the clock
       // from stepping over the time away when it comes back.
-      if (steps.size === 0 || doc?.hidden) {
+      if (steps.size === 0 || doc?.hidden || pauses > 0) {
         last = null;
         return false;
       }

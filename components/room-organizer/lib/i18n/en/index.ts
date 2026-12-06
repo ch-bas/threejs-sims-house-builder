@@ -45,6 +45,7 @@ import { sun } from './sun';
 import { tail } from './tail';
 import { takeoff } from './takeoff';
 import { wallPaint } from './wall-paint';
+import { webxr } from './webxr';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 
@@ -92,6 +93,7 @@ export const EN = {
   tail,
   takeoff,
   wallPaint,
+  webxr,
   whatsNew,
   wiring,
 } as const;

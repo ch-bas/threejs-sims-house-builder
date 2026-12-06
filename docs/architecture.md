@@ -94,6 +94,7 @@ components/
     │   ├── alignment.ts                 Align/distribute pure functions
     │   ├── announce.ts                  The one screen-reader status line: `announce` (de-duped), `announceSettled` (held keys), the nudge/lock/undo wording (#929)
     │   ├── ar-view.ts                   AR view (#937): Quick Look detection (`relList.supports('ar')`), the USDZ blob (exporter loaded on the click), file name, failure wording, the AR link's image
+    │   ├── webxr-ar.ts                  AR on Android (#1119): the `immersive-ar` probe (never throws or hangs), the session's features (hit test required, DOM overlay optional), 1:50 house / 1:1 item scales, hit-pose maths (upward surfaces only, the model's front turned to the viewer) and the one item a 1:1 session shows
     │   ├── achievements.ts              19 predicate-based achievements with count progress, four of them room goals read from `houseRoomScores` (#903); `achievementsEarned` (loaded / edit)
     │   ├── first-steps.ts               The Getting started card's five steps: progress from edits like achievements (loads do none), per-step tips, the stored record (card state, a boolean per step) (#721)
     │   ├── cctv-models.ts               Real-world CCTV model specs for cameras
@@ -305,6 +306,7 @@ components/
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
+    │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -354,6 +356,8 @@ components/
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
     │   ├── usdz-export.ts               The export building as a 1:50 USDZ for AR Quick Look (#937): rigged people baked into their pose, mirrors folded into geometry, two-sided parts given an inside copy, three's USDZExporter
+    │   ├── webxr-model.ts               The AR session's model (#1119): the export building at 1:50 or one item at 1:1, centred on its base, with its own copies of shared geometry and textures (the AR renderer's listeners never hold the editor's); the reticle and the reduced lights (no shadows)
+    │   ├── webxr-session.ts             The WebXR session (#1119, lazy): its own alpha renderer with `renderer.xr`, a viewer-ray hit test, tap to place or move, Turn, a DOM overlay; the session is asked for first (user activation), the model's code loaded and built while it runs, the decorative steps paused (`pauseDecorativeSteps`); everything disposed and the context dropped at the end
     │   ├── clip-recorder.ts             The video clip's recorder (#1118, lazy): canvas.captureStream(0) into MediaRecorder, fixed steps each posed, posed and drawn by the caller in one task and handed over with requestFrame; wall-clock cap (stops early, keeps the frames), stop check per step, never hangs on a failed start or stop
     │   ├── panorama.ts                  The 360° panorama (#1120, lazy): six CubeCamera faces one task apart into a half-float cube, a ShaderMaterial pass into a plain render target (tone mapping and sRGB in the shader), read back as JPEG with GPano XMP; a lost context is reported, never saved
     │   ├── wall-openings.ts             Door / window → exterior wall cutouts
@@ -426,6 +430,7 @@ components/
     │   ├── use-item-placement.ts        Snapping + wall-aware catalog placement
     │   ├── use-import-export.ts         Screenshot / GLB / share link / JSON import
     │   ├── use-usdz-export.ts           The USDZ button (#937): build, then a real `rel="ar"` link the player taps (blob URL revoked on rebuild, edit, unmount); one-tap download elsewhere
+    │   ├── use-webxr-ar.ts              AR on Android (#1119): the session code and engine loaded on the press, the session asked for first, one session at a time, ended with the editor
     │   ├── use-file-drop.ts             The page-wide drop target for house and backup files, and the installed app's launch queue (#934)
     │   ├── use-house-file-opening.ts    The editor's house-file opening (#934): the page drop and the launch queue with one lock reason (tour, then EXPLORE, then photo mode) and one refusal cue
     │   ├── use-photo-mode.ts            Photo mode: html[data-photo], the key guard, and the 2x capture through renderer.render + toBlob, downloaded or kept in the album (#626, #912); shot presets, with the scene's hour, weather and clock put back as it ends
@@ -573,6 +578,8 @@ components/
         ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
         ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
         ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
+        ├── webxr-ar-buttons.tsx         "View in AR" (the house at 1:50) and "This item in AR" (one selected item at 1:1) in the Actions card (#1119, its own chunk)
+        ├── webxr-ar-entry.tsx           The AR buttons' entry in the first load (#1119): the `immersive-ar` probe after mount (nothing loads without `navigator.xr`), the buttons' chunk only where it says yes and Quick Look isn't offered
         ├── plan-checks-panel.tsx        Manage card (#1107, #1108): Check access (rule set, findings, step-free routes, tap to frame, guideline note) and the kitchen work triangle
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
