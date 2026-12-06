@@ -194,6 +194,15 @@ describe('walker mood (#617)', () => {
     expect(walkerMood(needs(0, 0, 0, 0))).toBe(0);
   });
 
+  it('takes a little of the room it stopped in (#1125), and stays between 0 and 1', () => {
+    const plain = walkerMood(needs(0.6, 0.6, 0.6, 0.6));
+    expect(walkerMood(needs(0.6, 0.6, 0.6, 0.6), 0.1)).toBeCloseTo(plain + 0.1);
+    expect(walkerMood(needs(0.6, 0.6, 0.6, 0.6), -0.1)).toBeCloseTo(plain - 0.1);
+    expect(walkerMood(needs(1, 1, 1, 1), 0.1)).toBe(1);
+    expect(walkerMood(needs(0, 0, 0, 0), -0.1)).toBe(0);
+    expect(walkerMood(needs(0.6, 0.6, 0.6, 0.6), Number.NaN)).toBe(plain);
+  });
+
   it('one empty need sours a mood the rest would make good', () => {
     const one = walkerMood(needs(0, 1, 1, 1));
     expect(one).toBeLessThan(0.5);

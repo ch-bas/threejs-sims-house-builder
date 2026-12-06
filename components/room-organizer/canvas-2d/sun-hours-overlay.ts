@@ -32,6 +32,30 @@ function tracePolygon(ctx: CanvasRenderingContext2D, ring: readonly Vec2[], layo
   ctx.closePath();
 }
 
+/** Where each room's hours are written: centred on (x, y), in SUN_LABEL_FONT. */
+function sunHoursLabels(layout: RoomLayout, rooms: readonly RoomSunHours[], at: PlanTransform): { text: string; x: number; y: number }[] {
+  return rooms.map(({ room, hours }) => ({
+    text: t('sun.hoursLabel', { hours: formatNumber(roundedSunHours(hours)) }),
+    x: at.offsetX + (room.anchor.x + layout.width / 2) * at.scale,
+    // Under the room's name, which zone labels write at the anchor.
+    y: at.offsetY + (room.anchor.z + layout.height / 2) * at.scale + 16,
+  }));
+}
+
+const SUN_LABEL_FONT = 'bold 12px Arial';
+
+/** The boxes the hours' labels take on the canvas, for other labels to keep clear of (#1125). */
+export function sunHoursLabelBoxes(ctx: CanvasRenderingContext2D, layout: RoomLayout, rooms: readonly RoomSunHours[], at: PlanTransform): Rect[] {
+  ctx.save();
+  ctx.font = SUN_LABEL_FONT;
+  const boxes = sunHoursLabels(layout, rooms, at).map(({ text, x, y }) => {
+    const width = ctx.measureText(text).width + 4;
+    return { left: x - width / 2, top: y - 9, right: x + width / 2, bottom: y + 9 };
+  });
+  ctx.restore();
+  return boxes;
+}
+
 /** The rooms' tints and hours. */
 export function drawSunHours(ctx: CanvasRenderingContext2D, layout: RoomLayout, rooms: readonly RoomSunHours[], at: PlanTransform): void {
   ctx.save();
@@ -43,15 +67,11 @@ export function drawSunHours(ctx: CanvasRenderingContext2D, layout: RoomLayout, 
     for (const hole of room.holes ?? []) tracePolygon(ctx, hole, layout, at);
     ctx.fill('evenodd');
   }
-  ctx.font = 'bold 12px Arial';
+  ctx.font = SUN_LABEL_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  for (const { room, hours } of rooms) {
-    const x = at.offsetX + (room.anchor.x + layout.width / 2) * at.scale;
-    // Under the room's name, which zone labels write at the anchor.
-    const y = at.offsetY + (room.anchor.z + layout.height / 2) * at.scale + 16;
-    const text = t('sun.hoursLabel', { hours: formatNumber(roundedSunHours(hours)) });
+  for (const { text, x, y } of sunHoursLabels(layout, rooms, at)) {
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
     ctx.strokeText(text, x, y);

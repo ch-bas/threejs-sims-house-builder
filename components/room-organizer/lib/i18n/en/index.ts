@@ -29,6 +29,7 @@ import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
+import { mood } from './mood';
 import { notices } from './notices';
 import { options } from './options';
 import { panelsB } from './panels-b';
@@ -46,6 +47,7 @@ import { sun } from './sun';
 import { tail } from './tail';
 import { takeoff } from './takeoff';
 import { wallPaint } from './wall-paint';
+import { webxr } from './webxr';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 
@@ -77,6 +79,7 @@ export const EN = {
   furniture,
   game,
   keys,
+  mood,
   notices,
   options,
   panelsBBuild,
@@ -94,6 +97,7 @@ export const EN = {
   tail,
   takeoff,
   wallPaint,
+  webxr,
   whatsNew,
   wiring,
 } as const;
