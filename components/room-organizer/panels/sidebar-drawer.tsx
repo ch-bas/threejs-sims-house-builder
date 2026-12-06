@@ -524,7 +524,9 @@ const DrawerBody = memo(function DrawerBody({
 
           </EditLock>
 
-          <DesignOptionsPanel />
+          <ShowMeSection name="drawer.options">
+            <DesignOptionsPanel />
+          </ShowMeSection>
 
           <ShowMeSection name="drawer.storage">
             <StoragePanel

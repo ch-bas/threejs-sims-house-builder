@@ -1,10 +1,12 @@
 import { saveRoomShortfall, type LibrarySaveFailure } from './library';
-import { compactPlanImage } from './plan-image-ref';
+import { saveLayout } from './persistence';
+import { compactPlanImage, comparablePlanImage } from './plan-image-ref';
+import { subscribeHouseReplacedBy } from './restore-point';
 import { safeGetItem } from './safe-storage';
 import { localStorageOrNull } from './saved-house';
 import { parseStoredLayout } from './schema';
 import { classifyStorageError } from './storage-errors';
-import { isTourSession } from './tour-session';
+import { isTourSession, subscribeTourPhase, tourPhase } from './tour-session';
 import { setItemEvictingSnapshots } from './version-history';
 import type { RoomLayout } from './types';
 
@@ -14,15 +16,25 @@ import type { RoomLayout } from './types';
  * whole layout of the same house id family (`layout.id`), so restore points
  * keep their cadence across a switch.
  *
- * The open house is always its set's `active` option: the main autosave is
- * its live copy, and its slot here is refreshed on every fork, switch and
- * backup, so it may lag behind the screen in between. Switching stores the
- * open option first and then loads the other: a whole-house load.
+ * Attached: a set's `active` letter says the house on screen IS that option
+ * (the main autosave is its live copy; its slot here is refreshed on every
+ * fork, switch and backup). Only an option switch or a fork attaches. Any
+ * other whole-house load (a restore point, a library copy, an import, a
+ * kept tour copy, another mode's house) stores the attached option one last
+ * time and lets go of it: every set is then unattached (`active: null`), and
+ * the house on screen is written into no slot until it is kept as an option
+ * of its own. So a same-id copy can never be stored over an option.
+ *
+ * A switch is committed with the main save (`commitOptionSwitch`): the
+ * options are let go first, then the incoming house becomes the main save,
+ * then its letter is attached. A crash at any point leaves no set attached to
+ * the wrong house.
  *
  * Stored like library houses: one key, written through
  * `setItemEvictingSnapshots` (restore points give way), refused when the
  * open house would be left no room to autosave, images as a library copy
- * keeps them (`compactPlanImage`). Never written during a tour.
+ * keeps them (`compactPlanImage`). Unreadable entries are kept verbatim
+ * (#348). Never written from a tour.
  */
 
 /** The one key every house's options live under. */
@@ -35,26 +47,36 @@ export const MAX_OPTIONS = OPTION_LETTERS.length;
 
 export interface DesignOption {
   letter: OptionLetter;
-  savedAt: number;
+  /** When it was stored; null when the entry doesn't say. */
+  savedAt: number | null;
   /** The house as stored: validated by `parseStoredLayout`, written back as it is. */
   layout: unknown;
 }
 
 export interface OptionSet {
   houseId: string;
-  active: OptionLetter;
+  /** The option the house on screen is, or null when it is none of them. */
+  active: OptionLetter | null;
   options: DesignOption[];
+  /** Option entries that don't load, kept verbatim (#348). */
+  unreadable?: unknown[];
+}
+
+interface OptionsStore {
+  sets: OptionSet[];
+  /** Set entries that can't be read, kept verbatim (#348). */
+  unreadable: unknown[];
 }
 
 export interface OptionSummary {
   letter: OptionLetter;
-  savedAt: number;
+  savedAt: number | null;
   /** The open house is this option. */
   active: boolean;
 }
 
 /** Why an option change didn't happen. */
-export type OptionRefusal = 'tour' | 'no-id' | 'full' | 'missing' | LibrarySaveFailure;
+export type OptionRefusal = 'tour' | 'no-id' | 'full' | 'missing' | 'opening' | 'unsaved' | 'newer' | LibrarySaveFailure;
 
 export type OptionOutcome<T> = ({ ok: true } & T) | { ok: false; reason: OptionRefusal };
 
@@ -66,45 +88,74 @@ function isLetter(value: unknown): value is OptionLetter {
   return typeof value === 'string' && (OPTION_LETTERS as readonly string[]).includes(value);
 }
 
-/** One set as stored, or null when it can't be used. Options that don't load are left out. */
+const byLetter = (a: DesignOption, b: DesignOption): number => OPTION_LETTERS.indexOf(a.letter) - OPTION_LETTERS.indexOf(b.letter);
+
+/** One set as stored, or null when it can't be used. Options that don't load are kept aside, verbatim. */
 export function parseOptionSet(value: unknown): OptionSet | null {
-  if (!isRecord(value) || typeof value.houseId !== 'string' || value.houseId === '' || !isLetter(value.active)) return null;
-  if (!Array.isArray(value.options)) return null;
+  if (!isRecord(value) || typeof value.houseId !== 'string' || value.houseId === '' || !Array.isArray(value.options)) return null;
   const options: DesignOption[] = [];
+  const unreadable: unknown[] = [];
   for (const candidate of value.options as unknown[]) {
-    if (!isRecord(candidate) || !isLetter(candidate.letter)) continue;
-    const savedAt = typeof candidate.savedAt === 'number' && Number.isFinite(candidate.savedAt) ? candidate.savedAt : 0;
-    if (options.some((option) => option.letter === candidate.letter)) continue;
-    if (!parseStoredLayout(candidate.layout)) continue;
+    if (
+      !isRecord(candidate) ||
+      !isLetter(candidate.letter) ||
+      options.some((option) => option.letter === candidate.letter) ||
+      !parseStoredLayout(candidate.layout)
+    ) {
+      unreadable.push(candidate);
+      continue;
+    }
+    const savedAt = typeof candidate.savedAt === 'number' && Number.isFinite(candidate.savedAt) ? candidate.savedAt : null;
     options.push({ letter: candidate.letter, savedAt, layout: candidate.layout });
   }
   if (options.length === 0) return null;
-  options.sort((a, b) => OPTION_LETTERS.indexOf(a.letter) - OPTION_LETTERS.indexOf(b.letter));
-  // The open option must be one of them; a set that lost it opens on its first.
-  const active = options.some((option) => option.letter === value.active) ? value.active : options[0]!.letter;
-  return { houseId: value.houseId, active, options };
+  options.sort(byLetter);
+  // Attached only to an option it holds.
+  const active = isLetter(value.active) && options.some((option) => option.letter === value.active) ? value.active : null;
+  return { houseId: value.houseId, active, options, ...(unreadable.length > 0 ? { unreadable } : {}) };
 }
 
-/** Every usable set the stored text holds; anything unreadable reads as none. */
-export function parseOptionSets(raw: string | null): OptionSet[] {
-  if (raw === null) return [];
+function parseStore(raw: string | null): OptionsStore {
+  const empty: OptionsStore = { sets: [], unreadable: [] };
+  if (raw === null) return empty;
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return [];
+    return { sets: [], unreadable: [raw] };
   }
-  if (!isRecord(parsed) || !Array.isArray(parsed.sets)) return [];
-  const sets: OptionSet[] = [];
+  if (!isRecord(parsed) || !Array.isArray(parsed.sets)) return { sets: [], unreadable: [parsed] };
+  const store: OptionsStore = { sets: [], unreadable: Array.isArray(parsed.unreadable) ? [...(parsed.unreadable as unknown[])] : [] };
   for (const candidate of parsed.sets as unknown[]) {
     const set = parseOptionSet(candidate);
-    if (set && !sets.some((held) => held.houseId === set.houseId)) sets.push(set);
+    if (set && !store.sets.some((held) => held.houseId === set.houseId)) store.sets.push(set);
+    else store.unreadable.push(candidate);
   }
-  return sets;
+  return store;
 }
 
-function serialise(sets: readonly OptionSet[]): string {
-  return JSON.stringify({ version: 1, sets });
+/** Every usable set the stored text holds; anything unreadable reads as none. */
+export function parseOptionSets(raw: string | null): OptionSet[] {
+  return parseStore(raw).sets;
+}
+
+function serialise(store: OptionsStore): string {
+  const sets = store.sets
+    .filter((set) => set.options.length > 0 || (set.unreadable?.length ?? 0) > 0)
+    .map(({ unreadable, ...set }) => ({ ...set, options: [...set.options, ...(unreadable ?? [])] }));
+  return JSON.stringify({ version: 1, sets, ...(store.unreadable.length > 0 ? { unreadable: store.unreadable } : {}) });
+}
+
+/** Letters an option set uses, an unreadable entry naming one included: none is reused. */
+function lettersTaken(set: OptionSet): Set<OptionLetter> {
+  const taken = new Set<OptionLetter>(set.options.map((option) => option.letter));
+  for (const entry of set.unreadable ?? []) if (isRecord(entry) && isLetter(entry.letter)) taken.add(entry.letter);
+  return taken;
+}
+
+function freeLetter(set: OptionSet, also: readonly OptionLetter[] = []): OptionLetter | null {
+  const taken = lettersTaken(set);
+  return OPTION_LETTERS.find((letter) => !taken.has(letter) && !also.includes(letter)) ?? null;
 }
 
 const listeners = new Set<() => void>();
@@ -125,9 +176,13 @@ function storageOf(storage?: Storage): Storage | null {
   return storage ?? localStorageOrNull();
 }
 
+function readStore(storage: Storage): OptionsStore {
+  return parseStore(safeGetItem(DESIGN_OPTIONS_KEY, storage));
+}
+
 export function readOptionSets(storage?: Storage): OptionSet[] {
   const target = storageOf(storage);
-  return target ? parseOptionSets(safeGetItem(DESIGN_OPTIONS_KEY, target)) : [];
+  return target ? readStore(target).sets : [];
 }
 
 /** The open house's set, or null when it has no options. */
@@ -136,11 +191,23 @@ export function optionSetOf(houseId: string | undefined, storage?: Storage): Opt
   return readOptionSets(storage).find((set) => set.houseId === houseId) ?? null;
 }
 
-/** The open house's options, A to C; empty when it has none. */
+/** A house's options, A to C; empty when it has none. */
 export function listOptions(houseId: string | undefined, storage?: Storage): OptionSummary[] {
   const set = optionSetOf(houseId, storage);
   if (!set) return [];
   return set.options.map(({ letter, savedAt }) => ({ letter, savedAt, active: letter === set.active }));
+}
+
+/** Whether the house on screen is one of its options (false with none). */
+export function isAttached(houseId: string | undefined, storage?: Storage): boolean {
+  return (optionSetOf(houseId, storage)?.active ?? null) !== null;
+}
+
+/** The letter "Make an option" would give, or null when the house has three. */
+export function nextOptionLetter(houseId: string | undefined, storage?: Storage): OptionLetter | null {
+  const set = optionSetOf(houseId, storage);
+  if (!set) return 'B';
+  return freeLetter(set);
 }
 
 /** The house as an option slot stores it: images as a library copy keeps them. */
@@ -149,14 +216,16 @@ function storedForm(layout: RoomLayout): RoomLayout {
 }
 
 /**
- * Write `sets` in place of what is stored, refused when the growth would
- * leave the open house `current` no room to autosave. Restore points give way.
+ * Write `store` in place of what is stored, refused when the growth would
+ * leave the open house `current` no room to autosave (`null`: a write that
+ * only lets go never grows enough to check). Restore points give way.
  */
-function writeSets(sets: readonly OptionSet[], current: RoomLayout, storage: Storage): LibrarySaveFailure | null {
+function writeStore(store: OptionsStore, current: RoomLayout | null, storage: Storage): LibrarySaveFailure | null {
   const before = safeGetItem(DESIGN_OPTIONS_KEY, storage);
-  const text = serialise(sets.filter((set) => set.options.length > 0));
+  const text = serialise(store);
+  if (text === before) return null;
   const growth = text.length - (before === null ? -DESIGN_OPTIONS_KEY.length : before.length);
-  const refusal = saveRoomShortfall(current, growth, storage);
+  const refusal = current ? saveRoomShortfall(current, growth, storage) : null;
   if (refusal !== null) return refusal;
   try {
     setItemEvictingSnapshots(storage, DESIGN_OPTIONS_KEY, text);
@@ -167,19 +236,26 @@ function writeSets(sets: readonly OptionSet[], current: RoomLayout, storage: Sto
   return null;
 }
 
-/** The sets with `set` in place of the one of its house (or added). */
-function withSet(sets: readonly OptionSet[], set: OptionSet): OptionSet[] {
-  const others = sets.filter((held) => held.houseId !== set.houseId);
-  return set.options.length > 0 ? [...others, set] : others;
+/** The store with `set` in place of the one of its house (or added). */
+function withSet(store: OptionsStore, set: OptionSet): OptionsStore {
+  const others = store.sets.filter((held) => held.houseId !== set.houseId);
+  // A set with only unreadable entries left keeps them (#348).
+  const kept = set.options.length > 0 || (set.unreadable?.length ?? 0) > 0;
+  return { ...store, sets: kept ? [...others, set] : others };
 }
 
-/** `set` with the open option's slot holding `current`. */
-function withLiveActive(set: OptionSet, current: RoomLayout, now: number): OptionSet {
-  const live: DesignOption = { letter: set.active, savedAt: now, layout: storedForm(current) };
-  const options = set.options.some((option) => option.letter === set.active)
-    ? set.options.map((option) => (option.letter === set.active ? live : option))
-    : [...set.options, live];
+/** `set` with `letter`'s slot holding `layout`. */
+function withSlot(set: OptionSet, letter: OptionLetter, layout: RoomLayout, now: number): OptionSet {
+  const entry: DesignOption = { letter, savedAt: now, layout: storedForm(layout) };
+  const options = set.options.some((option) => option.letter === letter)
+    ? set.options.map((option) => (option.letter === letter ? entry : option))
+    : [...set.options, entry].sort(byLetter);
   return { ...set, options };
+}
+
+/** `set` with its attached option's slot holding `current`; unchanged when unattached. */
+function withLiveActive(set: OptionSet, current: RoomLayout, now: number): OptionSet {
+  return set.active === null ? set : withSlot(set, set.active, current, now);
 }
 
 function guard(current: RoomLayout): OptionRefusal | null {
@@ -189,88 +265,165 @@ function guard(current: RoomLayout): OptionRefusal | null {
 }
 
 /**
- * "Make an option": the open house is stored as its option (A for a house
- * with none yet) and forked into the next free letter, which becomes the
- * open one. The house on screen doesn't change: the fork is the same house
- * until it is edited.
+ * "Make an option". Attached: the open option is stored and forked into the
+ * next free letter, which becomes the open one. Unattached (or a house with
+ * no options): the house on screen is kept as the next free letter (A for a
+ * house with none, then forked into B). The house on screen doesn't change.
  */
 export function makeOption(
   current: RoomLayout,
   opts: { storage?: Storage; now?: number } = {}
-): OptionOutcome<{ letter: OptionLetter; created: OptionLetter[] }> {
+): OptionOutcome<{ letter: OptionLetter; previous: OptionLetter | null }> {
   const refusal = guard(current);
   if (refusal !== null) return { ok: false, reason: refusal };
   const storage = storageOf(opts.storage);
   if (!storage) return { ok: false, reason: 'blocked' };
   const now = opts.now ?? Date.now();
-  const sets = readOptionSets(storage);
-  const held = sets.find((set) => set.houseId === current.id) ?? { houseId: current.id!, active: 'A' as const, options: [] };
-  const created: OptionLetter[] = held.options.length === 0 ? [held.active] : [];
-  const stored = withLiveActive(held, current, now);
-  const letter = OPTION_LETTERS.find((candidate) => !stored.options.some((option) => option.letter === candidate));
-  if (!letter) return { ok: false, reason: 'full' };
-  const fork: OptionSet = {
-    ...stored,
-    active: letter,
-    options: [...stored.options, { letter, savedAt: now, layout: storedForm(current) }].sort(
-      (a, b) => OPTION_LETTERS.indexOf(a.letter) - OPTION_LETTERS.indexOf(b.letter)
-    ),
-  };
-  const failure = writeSets(withSet(sets, fork), current, storage);
+  const store = readStore(storage);
+  const held = store.sets.find((set) => set.houseId === current.id);
+  let next: OptionSet;
+  let previous: OptionLetter | null;
+  if (!held) {
+    // A first option: the house as A, the fork as B.
+    previous = 'A';
+    next = { ...withSlot(withSlot({ houseId: current.id!, active: null, options: [] }, 'A', current, now), 'B', current, now), active: 'B' };
+  } else if (held.active === null) {
+    // The house on screen joins as an option of its own.
+    const letter = freeLetter(held);
+    if (!letter) return { ok: false, reason: 'full' };
+    previous = null;
+    next = { ...withSlot(held, letter, current, now), active: letter };
+  } else {
+    const letter = freeLetter(held);
+    if (!letter) return { ok: false, reason: 'full' };
+    previous = held.active;
+    next = { ...withSlot(withLiveActive(held, current, now), letter, current, now), active: letter };
+  }
+  const failure = writeStore(withSet(store, next), current, storage);
   if (failure !== null) return { ok: false, reason: failure };
-  return { ok: true, letter, created: [...created, letter] };
+  return { ok: true, letter: next.active!, previous };
+}
+
+/** Is a switch storing right now? Its own restore point must not let go of the options. */
+let switching = 0;
+
+function saveRefusal(reason: string): OptionRefusal {
+  if (reason === 'quota' || reason === 'blocked') return reason;
+  if (reason === 'newer') return 'newer';
+  return 'unsaved';
 }
 
 /**
- * Switch the open house to option `letter`: the open option is stored
- * first, then `letter` becomes the open one. Returns the house to load,
- * which the caller loads as any whole house (restore point, history commit,
- * `applyLayout`, `markLayoutLoaded`). Nothing changes on a refusal.
+ * Switch the open house to option `letter`, committed with the main save.
+ * `incoming` is the option's house as it opens (its image in hand). In order:
+ * the attached option is stored and every set let go; the incoming house
+ * becomes the main save; then `letter` is attached. A refusal puts the
+ * options back as they were. The caller has flushed the pending save, and
+ * then loads `layout` as any whole house inside `duringSwitch`.
  */
-export function switchOption(
+export function commitOptionSwitch(
   current: RoomLayout,
   letter: OptionLetter,
+  incoming: RoomLayout,
   opts: { storage?: Storage; now?: number } = {}
-): OptionOutcome<{ layout: RoomLayout }> {
+): OptionOutcome<{ layout: RoomLayout; attached: boolean }> {
   const refusal = guard(current);
   if (refusal !== null) return { ok: false, reason: refusal };
   const storage = storageOf(opts.storage);
   if (!storage) return { ok: false, reason: 'blocked' };
-  const sets = readOptionSets(storage);
-  const set = sets.find((held) => held.houseId === current.id);
-  const target = set?.options.find((option) => option.letter === letter);
-  const parsed = target ? parseStoredLayout(target.layout) : null;
-  if (!set || !parsed || letter === set.active) return { ok: false, reason: 'missing' };
-  const next: OptionSet = { ...withLiveActive(set, current, opts.now ?? Date.now()), active: letter };
-  const failure = writeSets(withSet(sets, next), current, storage);
-  if (failure !== null) return { ok: false, reason: failure };
-  // The family's id, whatever the slot holds.
-  return { ok: true, layout: { ...parsed, id: set.houseId } };
+  const now = opts.now ?? Date.now();
+  const before = safeGetItem(DESIGN_OPTIONS_KEY, storage);
+  const store = readStore(storage);
+  const set = store.sets.find((held) => held.houseId === current.id);
+  if (!set || letter === set.active || !set.options.some((option) => option.letter === letter)) return { ok: false, reason: 'missing' };
+  const layout: RoomLayout = { ...incoming, id: set.houseId };
+
+  // 1. The attached option stored, every set let go.
+  const loose: OptionsStore = { ...store, sets: store.sets.map((held) => ({ ...(held === set ? withLiveActive(held, current, now) : held), active: null })) };
+  const stored = writeStore(loose, current, storage);
+  if (stored !== null) return { ok: false, reason: stored };
+  // 2. The incoming house, as the main save.
+  const saved = saveLayout(layout, storage);
+  if (!saved.ok) {
+    try {
+      if (before === null) storage.removeItem(DESIGN_OPTIONS_KEY);
+      else storage.setItem(DESIGN_OPTIONS_KEY, before);
+    } catch {
+      // Left unattached: nothing is ever written over an option from there.
+    }
+    notifyOptions();
+    return { ok: false, reason: saveRefusal(saved.reason) };
+  }
+  // 3. Attached to the option now on screen. Failing that, unattached is safe.
+  const attached =
+    writeStore({ ...loose, sets: loose.sets.map((held) => (held.houseId === set.houseId ? { ...held, active: letter } : held)) }, null, storage) === null;
+  return { ok: true, layout, attached };
+}
+
+/** Run the switch's own whole-house load (its restore point) without letting go of the options. */
+export function duringSwitch<T>(run: () => T): T {
+  switching += 1;
+  try {
+    return run();
+  } finally {
+    switching -= 1;
+  }
 }
 
 /**
- * Remove option `letter` of the open house. The open option can't be
- * removed (it is the house on screen); when only it is left, the house has
- * no options any more.
+ * Any other whole-house load: the attached option (`outgoing`, the house
+ * replaced) is stored one last time, where it fits, and every set lets go.
+ */
+export function letGoOfOptions(outgoing: RoomLayout | null, opts: { storage?: Storage; now?: number } = {}): void {
+  const storage = storageOf(opts.storage);
+  if (!storage) return;
+  const store = readStore(storage);
+  if (!store.sets.some((set) => set.active !== null)) return;
+  const now = opts.now ?? Date.now();
+  const loose = (stored: boolean): OptionsStore => ({
+    ...store,
+    sets: store.sets.map((set) => ({ ...(stored && outgoing && set.houseId === outgoing.id ? withLiveActive(set, outgoing, now) : set), active: null })),
+  });
+  // Stored where it fits; let go in any case.
+  if (outgoing && writeStore(loose(true), outgoing, storage) === null) return;
+  writeStore(loose(false), null, storage);
+}
+
+// Every whole-house load but a switch's own lets go (`snapshotBeforeReplace`).
+// A toured house kept (#722) is such a load too: its restore point runs while
+// the tour still shows, so the tour phase doesn't hold it back.
+subscribeHouseReplacedBy((outgoing) => {
+  if (switching > 0) return;
+  letGoOfOptions(outgoing);
+});
+// Belt and braces: a tour copy kept is never one of the options.
+subscribeTourPhase(() => {
+  if (tourPhase() === 'kept') letGoOfOptions(null);
+});
+
+/**
+ * Remove option `letter` of the open house. The attached option can't be
+ * removed (it is the house on screen).
  */
 export function deleteOption(current: RoomLayout, letter: OptionLetter, opts: { storage?: Storage } = {}): OptionOutcome<object> {
   const refusal = guard(current);
   if (refusal !== null) return { ok: false, reason: refusal };
   const storage = storageOf(opts.storage);
   if (!storage) return { ok: false, reason: 'blocked' };
-  const sets = readOptionSets(storage);
-  const set = sets.find((held) => held.houseId === current.id);
+  const store = readStore(storage);
+  const set = store.sets.find((held) => held.houseId === current.id);
   if (!set || letter === set.active || !set.options.some((option) => option.letter === letter)) return { ok: false, reason: 'missing' };
   const options = set.options.filter((option) => option.letter !== letter);
-  const next: OptionSet = { ...set, options: options.length === 1 && options[0]!.letter === set.active ? [] : options };
-  const failure = writeSets(withSet(sets, next), current, storage);
+  // An attached option alone is no choice any more: the house has none.
+  const next: OptionSet = { ...set, options: options.length === 1 && options[0]!.letter === set.active && !set.unreadable ? [] : options };
+  const failure = writeStore(withSet(store, next), null, storage);
   if (failure !== null) return { ok: false, reason: failure };
   return { ok: true };
 }
 
 /**
  * Option `letter` of the open house as it opens: the live house for the
- * open option, the stored one otherwise. Images by ref are not resolved.
+ * attached option, the stored one otherwise. Images by ref are not resolved.
  */
 export function optionLayout(current: RoomLayout, letter: OptionLetter, storage?: Storage): RoomLayout | null {
   const set = optionSetOf(current.id, storage);
@@ -284,8 +437,8 @@ export function optionLayout(current: RoomLayout, letter: OptionLetter, storage?
 // --- Backups (#620) ---
 
 /**
- * Every set, as a backup carries it: the open house's set holds the house
- * on screen in its open option's slot, since the stored one may lag behind.
+ * Every set, as a backup carries it: the attached option's slot holds the
+ * house on screen, since the stored one may lag behind.
  */
 export function readOptionSetsForBackup(current: RoomLayout | null, storage?: Storage, now: number = Date.now()): OptionSet[] {
   return readOptionSets(storage).map((set) => (current && current.id === set.houseId ? withLiveActive(set, current, now) : set));
@@ -297,57 +450,69 @@ export function parseBackupOptionSets(values: readonly unknown[]): { sets: Optio
   let invalid = 0;
   for (const value of values) {
     const set = parseOptionSet(value);
-    if (!set || sets.some((held) => held.houseId === set.houseId)) invalid += 1;
-    else sets.push(set);
+    if (!set || sets.some((held) => held.houseId === set.houseId)) {
+      invalid += 1;
+      continue;
+    }
+    invalid += set.unreadable?.length ?? 0;
+    const { unreadable: _left, ...readable } = set;
+    sets.push(readable);
   }
   return { sets, invalid };
 }
 
+export interface ImportedOptions {
+  added: number;
+  /** Already here, the same house in the same letter: neither added nor skipped. */
+  alreadyHere: number;
+  /** Their letter holds another house here: left out, never stored over it. */
+  letterTaken: number;
+  /** Left out because storage had no room (or refused). */
+  noRoom: number;
+  /** Left out because a tour is showing: a tour writes nothing. */
+  inTour: number;
+}
+
+function sameStored(a: unknown, b: unknown): boolean {
+  const left = parseStoredLayout(a);
+  const right = parseStoredLayout(b);
+  return left !== null && right !== null && JSON.stringify(comparablePlanImage(left)) === JSON.stringify(comparablePlanImage(right));
+}
+
 /**
  * Add a backup's options (add-only): a house with no options here gains its
- * set whole, a house with some gains only the letters it lacks, and the open
- * option here stays the open one. `current` is the open house, whose
- * autosave room the write must leave. Returns how many options were added,
- * and how many were skipped for lack of room.
+ * set whole, unattached (the house on screen is known to be none of them); a
+ * house with some gains only the letters it lacks, and keeps what it is
+ * attached to. `current` is the open house, whose autosave room the write
+ * must leave.
  */
-export function importOptionSets(
-  incoming: readonly OptionSet[],
-  current: RoomLayout,
-  opts: { storage?: Storage } = {}
-): { added: number; skipped: number } {
+export function importOptionSets(incoming: readonly OptionSet[], current: RoomLayout, opts: { storage?: Storage } = {}): ImportedOptions {
+  const report: ImportedOptions = { added: 0, alreadyHere: 0, letterTaken: 0, noRoom: 0, inTour: 0 };
+  const total = incoming.reduce((sum, set) => sum + set.options.length, 0);
+  if (isTourSession()) return { ...report, inTour: total };
   const storage = storageOf(opts.storage);
-  if (!storage || isTourSession()) return { added: 0, skipped: incoming.reduce((sum, set) => sum + set.options.length, 0) };
-  let sets = readOptionSets(storage);
-  let added = 0;
-  let skipped = 0;
-  const now = Date.now();
+  if (!storage) return { ...report, noRoom: total };
+  let store = readStore(storage);
   for (const file of incoming) {
-    const held = sets.find((candidate) => candidate.houseId === file.houseId);
-    // The open house of this family, with no options here, is none of the
-    // file's: it joins as an option of its own and stays the open one, so a
-    // switch never stores it over one the file brought.
-    let set = file;
-    if (!held && current.id === file.houseId) {
-      const free = OPTION_LETTERS.find((letter) => !file.options.some((option) => option.letter === letter));
-      if (!free) {
-        skipped += file.options.length;
-        continue;
-      }
-      set = withLiveActive({ ...file, active: free }, current, now);
+    const held = store.sets.find((candidate) => candidate.houseId === file.houseId);
+    if (!held) {
+      store = withSet(store, { houseId: file.houseId, active: null, options: [...file.options].sort(byLetter) });
+      report.added += file.options.length;
+      continue;
     }
-    const missing = held ? set.options.filter((option) => !held.options.some((have) => have.letter === option.letter)) : set.options;
+    const taken = lettersTaken(held);
+    const missing: DesignOption[] = [];
+    for (const option of file.options) {
+      if (!taken.has(option.letter)) missing.push(option);
+      else if (sameStored(held.options.find((have) => have.letter === option.letter)?.layout, option.layout)) report.alreadyHere += 1;
+      else report.letterTaken += 1;
+    }
     if (missing.length === 0) continue;
-    const merged: OptionSet = held
-      ? {
-          ...held,
-          options: [...held.options, ...missing].sort((a, b) => OPTION_LETTERS.indexOf(a.letter) - OPTION_LETTERS.indexOf(b.letter)),
-        }
-      : set;
-    sets = withSet(sets, merged);
-    added += missing.length - (set === file ? 0 : 1);
+    store = withSet(store, { ...held, options: [...held.options, ...missing].sort(byLetter) });
+    report.added += missing.length;
   }
-  if (added === 0) return { added: 0, skipped };
-  const failure = writeSets(sets, current, storage);
+  if (report.added === 0) return report;
   // One write for them all: refused whole when there is no room.
-  return failure === null ? { added, skipped } : { added: 0, skipped: skipped + added };
+  if (writeStore(store, current, storage) !== null) return { ...report, noRoom: report.noRoom + report.added, added: 0 };
+  return report;
 }

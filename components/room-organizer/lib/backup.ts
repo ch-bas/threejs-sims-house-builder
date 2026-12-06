@@ -257,12 +257,14 @@ function designOptionsPart(current: RoomLayout | null, storage: Storage | null):
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   if (!backupNamesPlanImages(bundle)) return bundle;
   const { inlinePlanImageRefs, inlineRawPlanImages, loadPlanImage } = await import('./plan-image-store');
-  const [main, library, received, recoveryCopies, modeHouses, planImages] = await Promise.all([
+  const [main, library, received, recoveryCopies, modeHouses, designOptions, planImages] = await Promise.all([
     inlinePlanImageRefs(bundle.main),
     inlinePlanImageRefs(bundle.library) as Promise<BackupLibraryEntry[]>,
     inlinePlanImageRefs(bundle.received) as Promise<BackupReceivedEntry[]>,
     Promise.all(bundle.recoveryCopies.map(async (copy) => ({ ...copy, raw: await inlineRawPlanImages(copy.raw) }))),
     inlinePlanImageRefs(bundle.modeHouses ?? []) as Promise<{ mode: AppMode; layout: unknown }[]>,
+    // Design options (#1113) carry their images inline, like library copies.
+    inlinePlanImageRefs(bundle.designOptions ?? []) as Promise<unknown[]>,
     // Restore points and kept versions keep naming theirs by ref; the file
     // carries each image once beside them.
     (async () => {
@@ -276,7 +278,16 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
       return images;
     })(),
   ]);
-  return { ...bundle, main, library, received, recoveryCopies, modeHouses, ...(Object.keys(planImages).length > 0 ? { planImages } : {}) };
+  return {
+    ...bundle,
+    main,
+    library,
+    received,
+    recoveryCopies,
+    modeHouses,
+    ...(bundle.designOptions !== undefined ? { designOptions } : {}),
+    ...(Object.keys(planImages).length > 0 ? { planImages } : {}),
+  };
 }
 
 /** Every image ref the restore points' and kept versions' headers name (#936): the ground floor's and each storey's. */
@@ -317,7 +328,9 @@ export function backupNamesPlanImages(bundle: BackupBundle): boolean {
  */
 export async function storeBackupPlanImages(backup: ParsedBackup): Promise<void> {
   const images = new Set<string>();
-  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout)]) {
+  // Design options' houses too (#1113).
+  const optionHouses = (backup.designOptions ?? []).flatMap((set) => set.options.map((option) => parseStoredLayout(option.layout)));
+  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout), ...optionHouses]) {
     // Every storey's (#936).
     if (house) for (const image of heldPlanImages(house)) images.add(image);
   }
@@ -519,6 +532,8 @@ export interface BackupSummary {
   customSets: number;
   /** Finished houses in the file's career (#1025); absent when it holds no career. */
   career?: number;
+  /** Design options (#1113); absent when the file holds none. */
+  designOptions?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -533,8 +548,13 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     received: backup.received.length,
     customSets: backup.customSets.length,
     ...(backup.career ? { career: backup.career.history.length } : {}),
+    ...(backup.designOptions ? { designOptions: optionCount(backup.designOptions) } : {}),
     invalid: backup.invalid,
   };
+}
+
+function optionCount(sets: readonly OptionSet[]): number {
+  return sets.reduce((sum, set) => sum + set.options.length, 0);
 }
 
 /** What a restore did, part by part. */
@@ -568,6 +588,8 @@ export interface RestoreReport {
     customSets: number;
     /** Names of the received houses the paste-board had no room for. */
     received: string[];
+    /** Design options left out (#1113): their letter holds another house here, or a tour was showing. */
+    designOptions?: { letterTaken: number; inTour: number };
   };
   /** What the browser refused to store (full or blocked storage), in words: `saved layout “A”`. */
   failed: string[];
@@ -676,7 +698,9 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   if (backup.designOptions && backup.designOptions.length > 0) {
     const options = importOptionSets(backup.designOptions, current);
     report.designOptions = options.added;
-    if (options.skipped > 0) report.failed.push(t('options.countOptions', { count: options.skipped }));
+    if (options.letterTaken > 0 || options.inTour > 0) report.skipped.designOptions = { letterTaken: options.letterTaken, inTour: options.inTour };
+    // Only what storage refused didn't fit.
+    if (options.noRoom > 0) report.failed.push(t('options.countOptions', { count: options.noRoom }));
   }
 
   const points = importSnapshots(backup.restorePoints);
@@ -913,6 +937,8 @@ export function describeRestore(report: RestoreReport): string {
   if (skipped.restorePoints > 0) left.push(t('storage.skippedRestorePoints', { count: skipped.restorePoints }));
   if (skipped.keptVersions > 0) left.push(t('storage.skippedKeptVersions', { count: skipped.keptVersions }));
   if (skipped.recoveryCopies > 0) left.push(t('storage.skippedRecoveryCopies', { count: skipped.recoveryCopies }));
+  if ((skipped.designOptions?.letterTaken ?? 0) > 0) left.push(t('options.skippedLetterTaken', { count: skipped.designOptions?.letterTaken ?? 0 }));
+  if ((skipped.designOptions?.inTour ?? 0) > 0) left.push(t('options.skippedInTour', { count: skipped.designOptions?.inTour ?? 0 }));
   const nothingMissed = left.length === 0 && report.failed.length === 0 && report.invalid === 0;
 
   const lines: string[] = [];

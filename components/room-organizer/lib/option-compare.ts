@@ -1,5 +1,5 @@
+import { floorArea } from './blueprint';
 import { furnitureSpend } from './budget';
-import { buildingArea } from './footprint';
 import { planViewFit, type OffPlanItem, type PlanBounds } from './plan-view-fit';
 import { floorRooms } from './room-detect';
 import { furnishedRooms } from './room-score';
@@ -28,7 +28,8 @@ export function optionStats(layout: RoomLayout): OptionStats {
   const scored = furnishedRooms(layout);
   const stars = scored.reduce((sum, room) => sum + room.stars, 0);
   return {
-    floorArea: buildingArea(layout) * layout.floors.length,
+    // Each storey's own: less a cut corner and the recessed entrance's porch (#285).
+    floorArea: layout.floors.reduce((sum, _floor, index) => sum + floorArea(layout, index), 0),
     cost: furnitureSpend(layout),
     items: layout.floors.reduce((sum, floor) => sum + floor.items.length, 0),
     rooms: layout.floors.reduce((sum, _floor, index) => sum + floorRooms(layout, index).length, 0),
@@ -48,8 +49,11 @@ export interface StatDelta {
   delta: number | null;
 }
 
-/** Below this a difference is the same value (areas and stars are fractions). */
-const SAME_WITHIN = 1e-6;
+/**
+ * Below this a difference is the same value: areas and stars are shown to
+ * one decimal, so a difference that rounds to 0.0 reads "same", not "+0.0".
+ */
+const SAME_WITHIN: Readonly<Record<StatKey, number>> = { floorArea: 0.05, cost: 0.5, items: 0.5, rooms: 0.5, averageStars: 0.05 };
 
 /** One row per stat: left, right and right less left. */
 export function statDeltas(left: OptionStats, right: OptionStats): StatDelta[] {
@@ -57,7 +61,7 @@ export function statDeltas(left: OptionStats, right: OptionStats): StatDelta[] {
     const a = left[key];
     const b = right[key];
     const raw = a === null || b === null ? null : b - a;
-    return { key, left: a, right: b, delta: raw === null ? null : Math.abs(raw) < SAME_WITHIN ? 0 : raw };
+    return { key, left: a, right: b, delta: raw === null ? null : Math.abs(raw) < SAME_WITHIN[key] ? 0 : raw };
   });
 }
 

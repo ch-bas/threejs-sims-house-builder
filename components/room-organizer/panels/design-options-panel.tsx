@@ -9,23 +9,28 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { layoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { useTourPhase } from '../hooks/use-tour-phase';
+import { flushPendingSave, noteSwitchedHouse } from '../lib/career/mode-guard';
 import { askConfirm } from '../lib/confirm-dialog';
 import {
   DESIGN_OPTIONS_KEY,
+  commitOptionSwitch,
   deleteOption,
+  duringSwitch,
+  isAttached,
   listOptions,
   makeOption,
+  nextOptionLetter,
   optionLayout,
   subscribeOptions,
-  switchOption,
   type OptionLetter,
   type OptionRefusal,
   type OptionSummary,
 } from '../lib/design-options';
+import { notify } from '../lib/editor-notices';
 import { formatAge } from '../lib/format';
 import { t as translate } from '../lib/i18n';
-import { resolvePlanImage } from '../lib/plan-image-ref';
-import { snapshotBeforeReplace } from '../lib/restore-point';
+import { pendingPlanImageRef, planImageProblem, planImageProblemText, resolvePlanImage } from '../lib/plan-image-ref';
+import { confirmReplace, openingHouseNow, snapshotBeforeReplace } from '../lib/restore-point';
 import { InlineIcon } from '../plotcraft/icon';
 import { PlanThumb } from './plan-thumb';
 import type { RoomLayout } from '../lib/types';
@@ -47,6 +52,12 @@ function refusalText(reason: OptionRefusal): string {
       return translate('options.blocked');
     case 'missing':
       return translate('options.missing');
+    case 'opening':
+      return translate('options.opening');
+    case 'unsaved':
+      return translate('options.unsaved');
+    case 'newer':
+      return translate('options.newer');
     case 'tour':
     case 'no-id':
     case 'unknown':
@@ -104,42 +115,56 @@ export function DesignOptionsPanel(): JSX.Element | null {
 
   const handleMake = () => {
     const current = layoutStore.getState().layout;
-    const before = listOptions(current.id).find((option) => option.active)?.letter ?? 'A';
     const result = makeOption(current);
     if (!result.ok) {
       setNote({ text: () => refusalText(result.reason), error: true });
       return;
     }
-    setNote({ text: () => translate('options.made', { letter: result.letter, previous: before }), error: false });
+    const { letter, previous } = result;
+    setNote({
+      text: () => (previous === null ? translate('options.keptAs', { letter }) : translate('options.made', { letter, previous })),
+      error: false,
+    });
   };
 
+  const refuse = (reason: OptionRefusal) => setNote({ text: () => refusalText(reason), error: true });
+
+  // A switch is a whole-house load committed with the main save, as a mode
+  // switch is (#1036): nothing is stored while the saved house still opens,
+  // a pending edit is saved first, and the incoming house is the main save
+  // before it shows.
   const handleOpen = async (letter: OptionLetter) => {
+    if (openingHouseNow() !== null) return refuse('opening');
     const asked = layoutStore.getState().layout;
     const target = optionLayout(asked, letter);
-    if (!target) {
-      setNote({ text: () => refusalText('missing'), error: true });
-      return;
-    }
+    if (!target) return refuse('missing');
+    // The house on screen is none of the options: it is stored nowhere but
+    // its restore point, so ask as any load over it asks.
+    if (!isAttached(asked.id) && !(await confirmReplace(asked, { title: translate('options.openTitle', { letter }) }))) return;
     // The option's floor-plan image, when its copy names it by ref (#936),
     // before anything is stored: the switch itself must not wait.
     const resolved = await resolvePlanImage(target);
-    // The house on screen now, after the wait.
+    // The house on screen now, after the waits.
     const current = layoutStore.getState().layout;
     if (current.id !== asked.id) return;
-    const result = switchOption(current, letter);
-    if (!result.ok) {
-      setNote({ text: () => refusalText(result.reason), error: true });
-      return;
-    }
-    const incoming: RoomLayout = { ...resolved, ...(result.layout.id ? { id: result.layout.id } : {}) };
-    // A whole-house load: restore point, history commit, load, no goal for it.
-    snapshotBeforeReplace(current);
+    if (openingHouseNow() !== null) return refuse('opening');
+    const flushed = flushPendingSave();
+    if (flushed !== 'saved') return refuse(flushed === 'newer' ? 'newer' : 'unsaved');
+    const result = commitOptionSwitch(layoutStore.getState().layout, letter, resolved);
+    if (!result.ok) return refuse(result.reason);
+    // The whole-house load: restore point, history commit, load, no goal for it.
+    duringSwitch(() => snapshotBeforeReplace(current));
     history.commitNow();
-    actions.applyLayout(incoming);
+    actions.applyLayout(result.layout);
+    // The house a crash flush may write is the incoming one from here on.
+    noteSwitchedHouse(layoutStore.getState().layout);
     markLayoutLoaded();
     selectOnly(null);
     // Undo must never carry one option's plan into another.
     history.clear(layoutStore.getState().layout);
+    // Opened without its floor-plan image (#936): say why.
+    const missing = pendingPlanImageRef(result.layout);
+    if (missing !== undefined) notify(translate('notices.openedWithoutPlan', { reason: planImageProblemText(planImageProblem(missing)) }), 'error');
     setNote({ text: () => translate('options.opened', { letter }), error: false });
   };
 
@@ -156,6 +181,9 @@ export function DesignOptionsPanel(): JSX.Element | null {
   };
 
   const lockTitle = exploring ? { title: notWhileExploring() } : {};
+  // The house on screen is none of its options: "Make" keeps it as one.
+  const unattached = options.length > 0 && !options.some((option) => option.active);
+  const keepLetter = unattached ? nextOptionLetter(houseId) : null;
 
   return (
     <Card>
@@ -172,10 +200,10 @@ export function DesignOptionsPanel(): JSX.Element | null {
             size="sm"
             className="flex-1"
             disabled={exploring}
-            {...(exploring ? lockTitle : { title: t('options.makeHelp') })}
+            {...(exploring ? lockTitle : { title: unattached ? t('options.keepAsHelp') : t('options.makeHelp') })}
             onClick={handleMake}
           >
-            {t('options.make')}
+            {keepLetter !== null ? t('options.keepAs', { letter: keepLetter }) : t('options.make')}
           </Button>
           {options.length >= 2 && (
             <Button size="sm" variant="secondary" className="flex-1" onClick={() => setComparing(true)}>
@@ -183,6 +211,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
             </Button>
           )}
         </div>
+        {unattached && <p className="text-xs text-muted-foreground">{t('options.unattached')}</p>}
         {note && (
           <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-destructive' : 'text-muted-foreground'}`}>
             {note.text()}
@@ -202,7 +231,11 @@ export function DesignOptionsPanel(): JSX.Element | null {
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="font-medium">{t('options.optionName', { letter: option.letter })}</div>
                   <div className="text-muted-foreground truncate">
-                    {option.active ? t('options.openNow') : t('options.savedAge', { age: formatAge(Date.now() - option.savedAt) })}
+                    {option.active
+                      ? t('options.openNow')
+                      : option.savedAt !== null
+                        ? t('options.savedAge', { age: formatAge(Date.now() - option.savedAt) })
+                        : null}
                   </div>
                   {!option.active && (
                     <div className="flex gap-1">

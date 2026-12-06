@@ -6,6 +6,7 @@ import {
   storeBackupPlanImages,
   summarizeBackup,
   type BackupSummary,
+  type ParsedBackup,
 } from './backup';
 import {
   commitPlan,
@@ -25,6 +26,7 @@ import {
 } from './backup-replace';
 import { askConfirm } from './confirm-dialog';
 import { signalCustomSetsChanged } from './custom-sets';
+import { importOptionSets } from './design-options';
 import { createChannel, notify } from './editor-notices';
 import { formatAge } from './format';
 import { t } from './i18n';
@@ -64,6 +66,7 @@ export function describeContents(summary: BackupSummary): string {
     summary.received > 0 ? t('storage.countReceivedHouses', { count: summary.received }) : null,
     summary.customSets > 0 ? t('storage.countCustomSets', { count: summary.customSets }) : null,
     summary.career !== undefined ? t('careerProgress.backupHoldsCareer', { count: summary.career }) : null,
+    (summary.designOptions ?? 0) > 0 ? t('options.countOptions', { count: summary.designOptions ?? 0 }) : null,
   ].filter((part): part is string => part !== null);
   const held = parts.length > 0 ? listPlain(parts) : t('storage.contentsOnlySettings');
   return summary.invalid > 0 ? t('storage.contentsUnreadable', { held, count: summary.invalid }) : held;
@@ -92,7 +95,8 @@ export async function offerBackupRestore(text: string, fileName: string, current
   const missed =
     report.invalid > 0 ||
     report.skipped.received.length > 0 ||
-    report.skipped.customSets + report.skipped.restorePoints + report.skipped.keptVersions + report.skipped.recoveryCopies > 0;
+    report.skipped.customSets + report.skipped.restorePoints + report.skipped.keptVersions + report.skipped.recoveryCopies > 0 ||
+    report.skipped.designOptions !== undefined;
   notify(describeRestore(report), report.failed.length > 0 ? 'error' : missed ? 'info' : 'success');
   restored.emit(undefined);
   return true;
@@ -112,6 +116,25 @@ export function describeChanges(changes: ReplaceChanges): string {
     changes.settings > 0 ? t('storage.planSettings', { count: changes.settings }) : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? listSemicolon(parts) : t('storage.planOnlyIndex');
+}
+
+/** What a Replace does with the file's design options (#1113), said before it runs; null with none. */
+function optionsNote(sets: ParsedBackup['designOptions']): string | null {
+  const count = (sets ?? []).reduce((sum, set) => sum + set.options.length, 0);
+  return count > 0 ? t('options.replaceAddsOnly', { count }) : null;
+}
+
+/** The file's design options added beside this browser's own (#1113): what happened, as a sentence, or null with none. */
+function addFileOptions(sets: ParsedBackup['designOptions'], current: RoomLayout): string | null {
+  if (!sets || sets.length === 0) return null;
+  const report = importOptionSets(sets, current);
+  const lines = [
+    report.added > 0 ? t('storage.restoreAdded', { list: t('options.countOptions', { count: report.added }) }) : null,
+    report.letterTaken > 0 ? t('storage.restoreNotAdded', { list: t('options.skippedLetterTaken', { count: report.letterTaken }) }) : null,
+    report.inTour > 0 ? t('storage.restoreNotAdded', { list: t('options.skippedInTour', { count: report.inTour }) }) : null,
+    report.noRoom > 0 ? t('storage.restoreDidntFit', { list: t('options.countOptions', { count: report.noRoom }) }) : null,
+  ].filter((line): line is string => line !== null);
+  return lines.length > 0 ? sentences(lines) : null;
 }
 
 /** What the backup holds that a Replace leaves out, as a sentence, or null. */
@@ -222,16 +245,24 @@ export async function offerBackupReplace(text: string, fileName: string, current
   // One clock for both plans: the backup's open house is dated the same.
   const now = Date.now();
   const asked = planReplace(parsed.bundle, current(), storage, { now });
+  // Design options (#1113) are never replaced: a Replace adds the file's
+  // beside this browser's own, as a Merge does, and says so.
+  const options = optionsNote(parsed.bundle.designOptions);
   if (asked.ops.length === 0) {
-    notify(sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked)].filter((line): line is string => line !== null)), 'info');
-    return false;
+    const added = addFileOptions(parsed.bundle.designOptions, current());
+    notify(
+      sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked), added].filter((line): line is string => line !== null)),
+      'info'
+    );
+    if (added !== null) afterChange();
+    return added !== null;
   }
   const ok = await askConfirm({
     title: t('storage.replaceTitle', { file: fileName }),
     // What a Replace keeps of this browser's own (the career, the other
     // mode's house) is said before the answer too, not only after it.
     body: sentences(
-      [t('storage.replaceBody', { changes: describeChanges(asked.changes) }), leftOutText(asked)].filter(
+      [t('storage.replaceBody', { changes: describeChanges(asked.changes) }), leftOutText(asked), options].filter(
         (line): line is string => line !== null
       )
     ),
@@ -252,8 +283,9 @@ export async function offerBackupReplace(text: string, fileName: string, current
   }
   const left = leftOutText(plan);
   const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
+  const addedOptions = addFileOptions(parsed.bundle.designOptions, current());
   notify(
-    sentences([done, left].filter((line): line is string => line !== null)),
+    sentences([done, left, addedOptions].filter((line): line is string => line !== null)),
     left ? 'info' : 'success'
   );
   afterChange();
