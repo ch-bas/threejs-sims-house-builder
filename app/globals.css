@@ -3005,3 +3005,15 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 html[data-eyedropper] canvas {
   cursor: crosshair !important;
 }
+
+/* v24-reach-type */
+/* Scripts without capitals (#1148): caps tracking breaks Devanagari's
+   headline and spaces Han apart, so it goes (star rows keep theirs), and
+   the 8–9 px labels read at 10 px with room for matras. */
+:is(:lang(hi), :lang(zh), :lang(ja)):not([role="img"], [role="img"] *) {
+  letter-spacing: 0 !important;
+}
+:is(:lang(hi), :lang(zh), :lang(ja)):is([style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 9.5px"], .text-\[9px\], .pc-budget-switch, .pc-funds-field) {
+  font-size: 10px !important;
+  line-height: 1.4 !important;
+}
