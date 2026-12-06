@@ -66,6 +66,27 @@ describe('finished cosy prompts (#1124)', () => {
     expect(localStorage.getItem(COZY_FINISHED_KEY)).toBe('["home-office"]');
   });
 
+  it('keeps the stored list after a tour is kept (the empty tour cache never overwrites it)', () => {
+    localStorage.setItem(COZY_FINISHED_KEY, '["home-office","reading-nook"]');
+    setTourPhase('touring');
+    resetCozyFinishedCache();
+    // Read while touring: the page's own empty set is cached.
+    expect(getCozyFinished().size).toBe(0);
+    // Keep a copy: the tour ends without a reload.
+    setTourPhase('kept');
+    expect([...getCozyFinished()]).toEqual(['home-office', 'reading-nook']);
+    markCozyFinished('garden-nook');
+    expect(localStorage.getItem(COZY_FINISHED_KEY)).toBe('["home-office","reading-nook","garden-nook"]');
+  });
+
+  it('merges what another tab stored before writing', () => {
+    expect(getCozyFinished().size).toBe(0);
+    localStorage.setItem(COZY_FINISHED_KEY, '["tiny-bathroom"]');
+    const next = markCozyFinished('guest-room');
+    expect([...next].sort()).toEqual(['guest-room', 'tiny-bathroom']);
+    expect(localStorage.getItem(COZY_FINISHED_KEY)).toBe('["tiny-bathroom","guest-room"]');
+  });
+
   it('rides backups as a setting', () => {
     expect(BACKUP_SETTINGS_KEYS).toContain(COZY_FINISHED_KEY);
   });

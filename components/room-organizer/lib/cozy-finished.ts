@@ -1,7 +1,8 @@
+import { subscribeBackupRestored } from './backup-file';
 import { COZY_PROMPT_LIST, isCozyPromptId } from './cozy-prompts';
 import { isPhotoMode, subscribePhotoMode } from './photo-mode';
 import { safeGetItem, safeSetItem } from './safe-storage';
-import { isTourSession } from './tour-session';
+import { isTourSession, subscribeTourPhase } from './tour-session';
 
 /*
  * Which cosy prompts were finished (#1124): one validated key, a JSON list
@@ -35,18 +36,44 @@ export function serializeCozyFinished(done: ReadonlySet<string>): string {
 
 const listeners = new Set<() => void>();
 let cached: ReadonlySet<string> | null = null;
+let following = false;
+
+/**
+ * The cache is only good while nothing else writes the key or changes what
+ * may be read: a tour ending (Keep a copy) and any backup restore, Add or
+ * Replace, drop it. Subscribed on first use, never at module load.
+ */
+function followChanges(): void {
+  if (following) return;
+  following = true;
+  subscribeTourPhase(resetCozyFinishedCache);
+  subscribeBackupRestored(resetCozyFinishedCache);
+}
+
+function readStored(): ReadonlySet<string> {
+  return isTourSession() ? new Set() : parseCozyFinished(safeGetItem(COZY_FINISHED_KEY));
+}
 
 /** The prompts finished in this browser (or, in a tour, on this page). */
 export function getCozyFinished(): ReadonlySet<string> {
-  cached ??= isTourSession() ? new Set() : parseCozyFinished(safeGetItem(COZY_FINISHED_KEY));
+  followChanges();
+  cached ??= readStored();
   return cached;
 }
 
-/** Note a prompt finished: stored outside a tour; returns the new set (the same one when nothing changed). */
+/**
+ * Note a prompt finished: stored outside a tour; returns the new set (the
+ * same one when nothing changed). The key is read again and merged before
+ * the write, so another tab's finishes, a restore or a set cached in a tour
+ * never overwrite what is stored.
+ */
 export function markCozyFinished(id: string): ReadonlySet<string> {
-  const current = getCozyFinished();
-  if (!isCozyPromptId(id) || current.has(id)) return current;
-  const next = new Set(current).add(id);
+  followChanges();
+  if (!isCozyPromptId(id)) return getCozyFinished();
+  const shown = getCozyFinished();
+  const stored = readStored();
+  if (shown.has(id) && stored.has(id) && [...stored].every((done) => shown.has(done))) return shown;
+  const next = new Set([...shown, ...stored]).add(id);
   cached = next;
   if (!isTourSession()) safeSetItem(COZY_FINISHED_KEY, serializeCozyFinished(next));
   for (const listener of listeners) listener();
@@ -61,7 +88,7 @@ export function subscribeCozyFinished(listener: () => void): () => void {
   };
 }
 
-/** Forget the cached set: a backup restore wrote the key, or a test starts over. */
+/** Forget the cached set: a backup restore wrote the key, the tour phase changed, or a test starts over. */
 export function resetCozyFinishedCache(): void {
   cached = null;
   for (const listener of listeners) listener();
