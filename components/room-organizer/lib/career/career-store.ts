@@ -39,7 +39,7 @@ import { isTourSession } from '../tour-session';
 import { setItemEvictingSnapshots } from '../version-history';
 import { getAppMode } from './app-mode';
 import { levelFor } from './levels';
-import { typeLockedLevel } from './unlocks';
+import { lockedText, typeLockedLevel } from './unlocks';
 import type { RoomLayout } from '../types';
 import type { CareerState, Commission, CommissionRef, FinishedCommission, MoveInResult } from './types';
 
@@ -729,7 +729,7 @@ export function careerLockRefusal(types: readonly string[]): string | null {
     const locked = typeLockedLevel(type, mode, reputation);
     if (locked !== null && (level === null || locked > level)) level = locked;
   }
-  return level === null ? null : t('careerProgress.itemLocked', { level });
+  return level === null ? null : lockedText(level);
 }
 
 // ---------------------------------------------------------------------------

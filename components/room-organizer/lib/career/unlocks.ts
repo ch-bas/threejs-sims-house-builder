@@ -7,6 +7,7 @@
  * locked. A locked item stays in the catalogue, greyed with its level.
  */
 import { MAX_FLOORS } from '../constants';
+import { CUSTOM_FURNITURE_TYPE } from '../custom-furniture';
 import { t, type MessageId } from '../i18n';
 import { listPlain } from '../message-lists';
 import { CAREER_LEVELS, levelFor, nextLevel } from './levels';
@@ -118,6 +119,14 @@ function firstLevel(opens: (level: CareerLevel) => boolean): number {
   return found?.level ?? 1;
 }
 
+/** `typeLockedLevel` for a type no level opens: the player's own furniture (#1110). */
+export const NEVER_UNLOCKED = Number.POSITIVE_INFINITY;
+
+/** Why a locked type can't be placed, in the language shown: the level that opens it, or never. */
+export function lockedText(level: number): string {
+  return level === NEVER_UNLOCKED ? t('furniture.notInGame') : t('careerProgress.itemLocked', { level });
+}
+
 /** Whether the career gates anything: game mode only. */
 export function careerGates(mode: AppMode | null): boolean {
   return mode === 'game';
@@ -129,6 +138,9 @@ export function careerGates(mode: AppMode | null): boolean {
  */
 export function typeLockedLevel(type: string, mode: AppMode | null, reputation: number): number | null {
   if (!careerGates(mode)) return null;
+  // The player's own furniture (#1110) is priced to taste: no level opens it.
+  if (type === CUSTOM_FURNITURE_TYPE) return NEVER_UNLOCKED;
+
   const tier = catalogueTier(type);
   if (tier <= levelFor(reputation).catalogueTier) return null;
   return levelForTier(tier);

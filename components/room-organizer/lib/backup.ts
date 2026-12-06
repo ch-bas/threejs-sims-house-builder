@@ -17,6 +17,7 @@ import {
   saveNamedLayout,
 } from './library';
 import { listPlain, listSemicolon, sentences } from './message-lists';
+import { importMyFurniture, isKeptPieceEntry, myFurnitureForBackup, parseMyPiece, type MyPiece } from './my-furniture';
 import { importReceivedLayouts, listReceivedLayouts } from './pasteboard';
 import {
   MAX_RECOVERY_COPIES,
@@ -138,9 +139,15 @@ export interface BackupBundle {
    * Files written before it lack the part; an older editor ignores it.
    */
   career?: unknown;
+  /**
+   * My furniture (#1110), as stored: the readable pieces, then entries this
+   * version can't read, verbatim. Absent when there is none. Files written
+   * before it lack the part; an older editor ignores it.
+   */
+  myFurniture?: unknown[];
 }
 
-type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses';
+type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses' | 'myFurniture';
 
 /** A file read and validated: what a restore works from. */
 export interface ParsedBackup {
@@ -164,6 +171,10 @@ export interface ParsedBackup {
   mainMode: AppMode | null;
   /** The career the file holds, validated (#1025); absent when it holds none. */
   career?: CareerState;
+  /** My furniture (#1110), validated; absent when the file holds none. */
+  myFurniture?: MyPiece[];
+  /** Entries of My furniture this version can't read (a newer one's), carried verbatim to storage; absent when none. */
+  myFurnitureKept?: unknown[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -214,6 +225,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     if (value !== null) settings[key] = value;
   }
   const career = careerForBackup();
+  const myFurniture = myFurnitureForBackup();
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -229,6 +241,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     modeHouses: storage ? storedModeHouses(storage) : [],
     mainMode: getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home',
     ...(career !== null ? { career } : {}),
+    ...(myFurniture.length > 0 ? { myFurniture } : {}),
   };
 }
 
@@ -421,6 +434,16 @@ export function parseBackup(text: string): BackupParseResult {
     else invalid += 1;
   }
 
+  const myFurniture: MyPiece[] = [];
+  const myFurnitureKept: unknown[] = [];
+  for (const entry of part('myFurniture')) {
+    const piece = parseMyPiece(entry);
+    if (piece) myFurniture.push(piece);
+    // A newer version's piece: kept as it is, like the stored ones (#340).
+    else if (isKeptPieceEntry(entry)) myFurnitureKept.push(entry);
+    else invalid += 1;
+  }
+
   const settings: Record<string, string> = {};
   if (isRecord(json.settings)) {
     for (const [key, value] of Object.entries(json.settings)) {
@@ -483,6 +506,8 @@ export function parseBackup(text: string): BackupParseResult {
       modeHouses,
       mainMode,
       ...(career ? { career } : {}),
+      ...(myFurniture.length > 0 ? { myFurniture } : {}),
+      ...(myFurnitureKept.length > 0 ? { myFurnitureKept } : {}),
       invalid,
     },
   };
@@ -498,6 +523,8 @@ export interface BackupSummary {
   customSets: number;
   /** Finished houses in the file's career (#1025); absent when it holds no career. */
   career?: number;
+  /** Pieces of My furniture (#1110); absent when the file holds none. */
+  myFurniture?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -512,6 +539,7 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     received: backup.received.length,
     customSets: backup.customSets.length,
     ...(backup.career ? { career: backup.career.history.length } : {}),
+    ...(backup.myFurniture ? { myFurniture: backup.myFurniture.length } : {}),
     invalid: backup.invalid,
   };
 }
@@ -529,6 +557,8 @@ export interface RestoreReport {
   modeHouses?: number;
   /** Finished houses the career gained (#1025); absent when the file held no career. */
   career?: number;
+  /** Pieces of My furniture added (#1110); absent when the file held none. */
+  myFurniture?: number;
   /**
    * A mode's house from the file saved as a library house instead of that
    * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
@@ -545,6 +575,8 @@ export interface RestoreReport {
     customSets: number;
     /** Names of the received houses the paste-board had no room for. */
     received: string[];
+    /** Pieces of My furniture past its cap (#1110); absent when none. */
+    myFurniture?: number;
   };
   /** What the browser refused to store (full or blocked storage), in words: `saved layout “A”`. */
   failed: string[];
@@ -639,6 +671,7 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
 
   restoreSettings(backup.settings, report);
   restoreCareer(backup.career, current, report);
+  restoreMyFurniture([...(backup.myFurniture ?? []), ...(backup.myFurnitureKept ?? [])], report);
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the
@@ -659,6 +692,17 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   // A plain backup in a plain browser reads as it always did: no mode talk.
   if (!sayFiled) report.filedModeHouses = [];
   return report;
+}
+
+/** My furniture (#1110): add-only, like the custom sets; pieces past the cap are left out and said. */
+function restoreMyFurniture(pieces: readonly unknown[], report: RestoreReport): void {
+  if (pieces.length === 0) return;
+  const imported = importMyFurniture(pieces);
+  if (imported === null) report.failed.push(t('furniture.failedPieces'));
+  else {
+    report.myFurniture = imported.added;
+    if (imported.skipped > 0) report.skipped.myFurniture = imported.skipped;
+  }
 }
 
 /**
@@ -872,6 +916,7 @@ export function describeRestore(report: RestoreReport): string {
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
   if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
   if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
+  if ((report.myFurniture ?? 0) > 0) added.push(t('furniture.countPieces', { count: report.myFurniture ?? 0 }));
 
   const { skipped } = report;
   const left: string[] = [];
@@ -879,6 +924,7 @@ export function describeRestore(report: RestoreReport): string {
     left.push(t('storage.skippedReceived', { count: skipped.received.length, names: quoted(skipped.received) }));
   }
   if (skipped.customSets > 0) left.push(t('storage.skippedCustomSets', { count: skipped.customSets }));
+  if ((skipped.myFurniture ?? 0) > 0) left.push(t('furniture.skippedPieces', { count: skipped.myFurniture ?? 0 }));
   if (skipped.restorePoints > 0) left.push(t('storage.skippedRestorePoints', { count: skipped.restorePoints }));
   if (skipped.keptVersions > 0) left.push(t('storage.skippedKeptVersions', { count: skipped.keptVersions }));
   if (skipped.recoveryCopies > 0) left.push(t('storage.skippedRecoveryCopies', { count: skipped.recoveryCopies }));

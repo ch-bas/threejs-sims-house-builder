@@ -6,6 +6,7 @@ import {
   buildBlanketBox, buildBunkBed, buildChestOfDrawers, buildCoatStand, buildCot, buildCubeShelving, buildDayBed, buildDisplayCabinet,
   buildFilingCabinet, buildLadderShelf, buildShoeCabinet, buildSideboard, buildSingleBed, buildToyBox, buildVanityTable, buildWineRack,
 } from './builders/builders-bedroom-ii';
+import { buildCustomPiece } from './builders/builders-custom';
 import {
   buildRug, buildPainting, buildVase, buildMirror, buildCurtains,
   buildWallShelf, buildWallClock, buildCandles, buildBooksStack,
@@ -203,6 +204,8 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'exercise-bike': buildExerciseBike,
   'hot-tub': buildHotTub,
   car: buildCar,
+  // The player's own furniture (#1110)
+  'custom-box': buildCustomPiece,
 };
 
 /**

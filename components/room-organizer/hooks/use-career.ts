@@ -1,8 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { getAppMode, subscribeAppMode } from '../lib/career/app-mode';
 import { EMPTY_CAREER, loadCareer, subscribeCareer } from '../lib/career/career-store';
-import { careerFloorLimit, typeLockedLevel, type FloorLimit } from '../lib/career/unlocks';
-import { t } from '../lib/i18n';
+import { careerFloorLimit, lockedText, typeLockedLevel, type FloorLimit } from '../lib/career/unlocks';
 import type { AppMode, CareerState } from '../lib/career/types';
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -42,7 +41,7 @@ export function useCareerLocks(): CareerLocks {
   const lockReason = useCallback(
     (type: string) => {
       const level = typeLockedLevel(type, mode, reputation);
-      return level === null ? null : t('careerProgress.itemLocked', { level });
+      return level === null ? null : lockedText(level);
     },
     [mode, reputation]
   );

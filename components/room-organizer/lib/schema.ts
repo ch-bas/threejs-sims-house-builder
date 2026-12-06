@@ -2,6 +2,7 @@ import { repairHardBudget } from './budget';
 import { repairCommission } from './career/commissions';
 import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
+import { isCustomShape } from './custom-furniture';
 import { fitFloorsToCutout } from './cutout';
 import { MAX_DORMERS, isDormerSpec } from './dormers';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
@@ -204,6 +205,8 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   if (!isOptionalBoolean(v.isCCTV)) return false;
   if (!isOptionalBoolean(v.isWiFiAccessPoint)) return false;
   if (!isOptionalBoolean(v.hasVisionCone)) return false;
+  // The body of the player's own piece (#1110): it reaches the builder's switch.
+  if (v.customShape !== undefined && !isCustomShape(v.customShape)) return false;
   return true;
 }
 
@@ -467,6 +470,7 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   stairsLeadIn: true,
   sillHeight: true,
   groupId: true,
+  customShape: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });

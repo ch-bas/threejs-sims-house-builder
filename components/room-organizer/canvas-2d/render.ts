@@ -6,12 +6,14 @@ import {
   GRID_SIZE_METERS,
   MAX_FLOORS,
 } from '../lib/constants';
+import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../lib/custom-furniture';
 import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { t } from '../lib/i18n';
+import { itemLabel } from '../lib/i18n/names';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
 import { openingWallContext } from '../lib/opening-walls';
@@ -1144,9 +1146,14 @@ function drawFurniture(
 
     // An overhead unit (#1033) is a dashed outline over what stands under it.
     const overhead = isOverheadUnit(item.type);
+    // The player's own L-shaped or round piece is drawn by its shape (#1110).
+    const shaped = hasCustomOutline(item);
     if ((!opening && !overhead) || collision) {
       ctx.fillStyle = collision ? 'rgba(255, 0, 0, 0.7)' : item.color;
-      ctx.fillRect(-w / 2, -d / 2, w, d);
+      if (shaped) {
+        traceCustomOutline(ctx, item, scale);
+        ctx.fill();
+      } else ctx.fillRect(-w / 2, -d / 2, w, d);
     }
 
     if (options.selectedItemId === item.id) {
@@ -1165,7 +1172,10 @@ function drawFurniture(
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
     if (overhead && !marked) ctx.setLineDash([6, 4]);
-    if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
+    if (shaped) {
+      traceCustomOutline(ctx, item, scale);
+      ctx.stroke();
+    } else if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
     ctx.setLineDash([]);
 
     ctx.font = `${Math.min(w, d) * 0.6}px Arial`;
@@ -1174,8 +1184,20 @@ function drawFurniture(
     ctx.textBaseline = 'middle';
     // Stairs draw their treads and climb arrow in place of the icon (#290),
     // in world space once the item's rotated frame is restored.
-    if (item.type !== 'stairs' && !opening && !overhead) ctx.fillText(item.icon, 0, 0);
+    // The player's own piece shows its name as typed, upright, in place of an icon (#1110).
+    const custom = isCustomPiece(item);
+    if (item.type !== 'stairs' && !opening && !overhead && !custom) ctx.fillText(item.icon, 0, 0);
     ctx.restore();
+    if (custom) {
+      const spot = pieceLabelSpot({ ...item, position: item.position });
+      drawPieceName(
+        ctx,
+        itemLabel(item),
+        offsetX + (spot.x + options.layout.width / 2) * scale,
+        offsetY + (spot.z + options.layout.height / 2) * scale,
+        spot.span * scale
+      );
+    }
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 
     if (options.showMeasurements && !(runLabelled.has(item.type) && onLotRun(options.layout, item))) {
@@ -1234,9 +1256,46 @@ function drawSelectionOutlines(
     ctx.rotate(-(item.rotation ?? 0));
     ctx.strokeStyle = collision ? '#ff6666' : primary ? '#00ff00' : '#00cc00';
     ctx.lineWidth = primary ? 3 : 2;
-    ctx.strokeRect(-w / 2, -d / 2, w, d);
+    if (hasCustomOutline(item)) {
+      traceCustomOutline(ctx, item, scale);
+      ctx.stroke();
+    } else ctx.strokeRect(-w / 2, -d / 2, w, d);
     ctx.restore();
   }
+}
+
+/** The player's own piece's outline as the current path, in its rotated frame (#1110). */
+function traceCustomOutline(ctx: CanvasRenderingContext2D, item: FurnitureItem, scale: number): void {
+  ctx.beginPath();
+  customOutline(item).forEach((point, index) => {
+    if (index === 0) ctx.moveTo(point.x * scale, point.z * scale);
+    else ctx.lineTo(point.x * scale, point.z * scale);
+  });
+  ctx.closePath();
+}
+
+/** A piece's name over its footprint, upright, shrunk to its longer side and haloed to read on any colour (#1110). */
+function drawPieceName(ctx: CanvasRenderingContext2D, name: string, cx: number, cy: number, span: number): void {
+  // Held to the piece's width across the sheet, less a margin.
+  const room = span - 4;
+  if (room < 12) return;
+  ctx.save();
+  // 12 px, smaller as far as 8 px to fit; a name that won't fit even then is left off, never squeezed.
+  ctx.font = '12px Arial';
+  const size = Math.min(12, (12 * room) / Math.max(1, ctx.measureText(name).width));
+  if (size < 8) {
+    ctx.restore();
+    return;
+  }
+  ctx.font = `${size}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.strokeText(name, cx, cy, room);
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText(name, cx, cy, room);
+  ctx.restore();
 }
 
 function drawRoomDimensions(

@@ -1,5 +1,6 @@
 import { CHALLENGES, challengeAchievementId, challengeProgress, type Challenge } from './challenges';
 import { DEFAULT_ROOF, ROOF_STYLE_DEFAULT_COLORS } from './constants';
+import { isCustomPiece } from './custom-furniture';
 import { formatMoney } from './format';
 import { totalCost } from './geometry';
 import { t, type MessageId } from './i18n';
@@ -239,7 +240,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     icon: '🏷️',
     isMet: (layout) => {
       const items = allItems(layout);
-      return items.length >= 5 && totalCost(items) < 3_000;
+      // The player's own pieces (#1110), priced to taste, don't make up the five.
+      return items.filter((item) => !isCustomPiece(item)).length >= 5 && totalCost(items) < 3_000;
     },
   },
   {

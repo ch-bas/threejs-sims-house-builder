@@ -10,6 +10,7 @@
  */
 
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from '../constants';
+import { customOutline, hasCustomOutline } from '../custom-furniture';
 import { floorHoleOutlines } from '../floor-holes';
 import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
@@ -89,6 +90,22 @@ export function itemWorldCorners(item: PlacedItem): Array<{ x: number; z: number
   return signs.map(([sx, sz]) => ({
     x: item.position.x + sx * hw * cos + sz * hd * sin,
     z: item.position.z - sx * hw * sin + sz * hd * cos,
+  }));
+}
+
+/**
+ * The item's outline in world metres (#1110): the player's own L-shaped or
+ * round piece by its shape (`customOutline`), anything else its four corners
+ * (`itemWorldCorners`). Same rotation convention as the corners.
+ */
+export function itemWorldOutline(item: PlacedItem): Array<{ x: number; z: number }> {
+  if (!hasCustomOutline(item)) return itemWorldCorners(item);
+  const theta = item.rotation ?? 0;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  return customOutline(item).map((point) => ({
+    x: item.position.x + point.x * cos + point.z * sin,
+    z: item.position.z - point.x * sin + point.z * cos,
   }));
 }
 
