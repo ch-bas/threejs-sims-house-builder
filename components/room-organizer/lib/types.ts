@@ -481,7 +481,8 @@ export interface FloorLayout extends FloorPlanFields {
    * knee wall. Absent means the classic `FLOOR_HEIGHT_METERS` storey; each
    * floor's elevation is the sum of the storeys below it (lib/storeys.ts).
    */
-  height?: number;  /** Balconies on this storey's outer walls (#1117); see lib/extensions.ts. Absent: none. */
+  height?: number;
+  /** Balconies on this storey's outer walls (#1117); see lib/extensions.ts. Absent: none. */
   balconies?: Balcony[];
 }
 

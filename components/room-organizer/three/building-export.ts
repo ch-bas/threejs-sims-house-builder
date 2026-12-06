@@ -1,5 +1,5 @@
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
-import { shownBalconies } from '../lib/extensions';
+import { shownBalconies, standingCovers } from '../lib/extensions';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
@@ -229,7 +229,7 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
   const grounds = laidGrounds(layout);
   if (grounds.length > 0) root.add(buildGroundPatches(THREE, grounds, { terrain: layout.terrain, halfDepth: depth / 2, textured: false }));
   // A pergola or a carport over a surface (#1117), as the lot builds it.
-  const covers = buildCovers(THREE, grounds, layout.terrain, depth / 2);
+  const covers = buildCovers(THREE, standingCovers(layout));
   if (covers) root.add(covers);
 
   // The patterns' relief maps stay in the view: in the file they would be two

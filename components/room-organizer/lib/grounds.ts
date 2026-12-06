@@ -86,8 +86,7 @@ export function isGroundPatch(value: unknown): value is GroundPatch {
     v.w > 0 &&
     v.d > 0 &&
     v.w <= MAX_ROOM_DIMENSION * 2 &&
-    v.d <= MAX_ROOM_DIMENSION * 2 &&
-    (v.cover === undefined || isGroundCover(v.cover))
+    v.d <= MAX_ROOM_DIMENSION * 2
   );
 }
 
@@ -145,9 +144,10 @@ function neighbourRowDepth(site: Pick<GroundSite, 'height' | 'neighbours'>): num
 }
 
 /** What a blocker is, for the reason a drag on it lays nothing. */
-type BlockerReason = 'on-house' | 'on-steps' | 'by-neighbour';
+export type BlockerReason = 'on-house' | 'on-steps' | 'by-neighbour';
 
-function labelledBlockers(site: GroundSite): Array<{ rect: FootprintRect; reason: BlockerReason }> {
+/** Everything a surface keeps clear of, each with why; balconies (#1117) read the neighbours' row from it. */
+export function labelledBlockers(site: GroundSite): Array<{ rect: FootprintRect; reason: BlockerReason }> {
   const hw = site.width / 2;
   const hd = site.height / 2;
   const lot = groundLot(site);
@@ -442,41 +442,25 @@ export function standOnGround(ground: LaidGround, terrain: TerrainSpec | undefin
   return ground.level ?? groundHeightAt(terrain, z, halfDepth) + GROUND_RISE[ground.kind];
 }
 
-type SceneEntry = [GroundKind, number, number, number, number, (number | null)?, GroundCover?];
+type SceneEntry = [GroundKind, number, number, number, number, number?];
 
-/** What the 3D lot and the GLB build the surfaces from: kind, rectangle, level and cover (#1117) of each shown one. */
+/** What the 3D lot and the GLB build the surfaces from: kind, rectangle and level of each shown one. */
 export function groundsSceneKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
   const shown = laidGrounds(layout);
   if (shown.length === 0) return '';
-  return JSON.stringify(
-    shown.map(({ kind, x, z, w, d, level, cover }): SceneEntry => {
-      if (cover !== undefined) return [kind, x, z, w, d, level ?? null, cover];
-      return level === undefined ? [kind, x, z, w, d] : [kind, x, z, w, d, level];
-    })
-  );
+  return JSON.stringify(shown.map(({ kind, x, z, w, d, level }): SceneEntry => (level === undefined ? [kind, x, z, w, d] : [kind, x, z, w, d, level])));
 }
 
 /** The surfaces a `groundsSceneKey` names, for an effect keyed on it (ids are not part of the picture). */
 export function groundsFromSceneKey(key: string): LaidGround[] {
   if (key === '') return [];
-  return (JSON.parse(key) as SceneEntry[]).map(([kind, x, z, w, d, level, cover], index) => ({
-    id: `shown-${index}`,
-    kind,
-    x,
-    z,
-    w,
-    d,
-    ...(level !== undefined && level !== null ? { level } : {}),
-    ...(cover !== undefined ? { cover } : {}),
-  }));
+  return (JSON.parse(key) as SceneEntry[]).map(([kind, x, z, w, d, level], index) => ({ id: `shown-${index}`, kind, x, z, w, d, ...(level !== undefined ? { level } : {}) }));
 }
 
-/** The raised surfaces of a `groundsSceneKey`, as one: all that garden items' heights read of the surfaces. Covers aren't part of it. */
+/** The raised surfaces of a `groundsSceneKey`, as one: all that garden items' heights read of the surfaces. */
 export function raisedGroundsKey(groundsKey: string): string {
   if (groundsKey === '') return '';
-  const raised = (JSON.parse(groundsKey) as SceneEntry[])
-    .filter(([kind]) => GROUND_RISE[kind] > 0)
-    .map(([kind, x, z, w, d, level]): SceneEntry => (level === undefined || level === null ? [kind, x, z, w, d] : [kind, x, z, w, d, level]));
+  const raised = (JSON.parse(groundsKey) as SceneEntry[]).filter(([kind]) => GROUND_RISE[kind] > 0);
   return raised.length === 0 ? '' : JSON.stringify(raised);
 }
 
@@ -577,7 +561,7 @@ export function withGroundAdded(layout: RoomLayout, ground: GroundPatch): RoomLa
   if (grounds.length >= MAX_GROUNDS || !isGroundPatch(ground) || grounds.some((entry) => entry.id === ground.id)) return layout;
   const rect = fitGround(ground, layout);
   if (!rect || overlapsGround(rect, shownGrounds(layout))) return layout;
-  return withGrounds(layout, [...grounds, { id: ground.id, kind: ground.kind, ...rect, ...(ground.cover ? { cover: ground.cover } : {}) }]);
+  return withGrounds(layout, [...grounds, { id: ground.id, kind: ground.kind, ...rect, ...(isGroundCover(ground.cover) ? { cover: ground.cover } : {}) }]);
 }
 
 /**
@@ -601,24 +585,6 @@ export function withGroundUpdated(layout: RoomLayout, id: string, edit: GroundPa
   if (next.kind === current.kind && next.cover === current.cover && sameRect(next, current)) return layout;
   return withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
 }
-
-/**
- * `layout` with surface `id`'s cover set (#1117), or taken away by null. A
- * cover needs `MIN_COVER_SIZE` each way; an unknown id or no change returns
- * `layout` itself.
- */
-export function withGroundCover(layout: RoomLayout, id: string, cover: GroundCover | null): RoomLayout {
-  const grounds = layout.grounds ?? [];
-  const current = grounds.find((ground) => ground.id === id);
-  if (!current || (current.cover ?? null) === cover) return layout;
-  if (cover !== null && (!isGroundCover(cover) || current.w < MIN_COVER_SIZE || current.d < MIN_COVER_SIZE)) return layout;
-  const { cover: _old, ...open } = current;
-  const next: GroundPatch = cover === null ? open : { ...open, cover };
-  return withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
-}
-
-/** The smallest surface a pergola or a carport stands over, either way (m). */
-export const MIN_COVER_SIZE = 1;
 
 export function withGroundRemoved(layout: RoomLayout, id: string): RoomLayout {
   const grounds = layout.grounds ?? [];
@@ -647,11 +613,13 @@ export function repairGrounds(value: unknown): GroundPatch[] | undefined {
       continue;
     }
     seen.add(entry.id);
-    if (Object.keys(entry).every((key) => GROUND_KEYS.includes(key))) {
+    // An unknown cover (#1117) goes; the surface stays.
+    const coverOk = entry.cover === undefined || isGroundCover(entry.cover);
+    if (coverOk && Object.keys(entry).every((key) => GROUND_KEYS.includes(key))) {
       kept.push(entry);
     } else {
       changed = true;
-      kept.push({ id: entry.id, kind: entry.kind, x: entry.x, z: entry.z, w: entry.w, d: entry.d, ...(entry.cover ? { cover: entry.cover } : {}) });
+      kept.push({ id: entry.id, kind: entry.kind, x: entry.x, z: entry.z, w: entry.w, d: entry.d, ...(isGroundCover(entry.cover) ? { cover: entry.cover } : {}) });
     }
   }
   if (kept.length === 0) return undefined;

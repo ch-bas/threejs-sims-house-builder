@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "玄関ポーチの開口部にかかってしまいます。",
   misfitOverlap: "ほかのバルコニーと重なってしまいます。",
   misfitTooMany: "この階にはすでに {max} 個のバルコニーがあり、これ以上は付けられません。",
+  misfitTooLow: "この階はバルコニーへ出るドアを付けるには低すぎます。",
+  misfitTraced: "この階は専用の間取り画像から描かれており、取り付ける壁がありません。",
+  misfitHiddenWall: "この壁はこの階で非表示になっています。",
+  misfitNeighbour: "隣家側の敷地にはみ出します。",
+  misfitStreet: "歩道の上か敷地の外にはみ出します。",
+  coverTooLow: "上のバルコニーや軒の下に十分な高さがありません。",
+  collisionPost: "パーゴラかカーポートの柱の上に置かれています。",
 };

@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "Er würde die Öffnung des Eingangs kreuzen.",
   misfitOverlap: "Er würde einen anderen Balkon überlappen.",
   misfitTooMany: "Diese Etage hat schon {max} Balkone, mehr geht nicht.",
+  misfitTooLow: "Diese Etage ist zu niedrig für eine Tür auf einen Balkon.",
+  misfitTraced: "Diese Etage wird aus ihrem eigenen Grundrissbild gezeichnet und hat keine Wände, an die man bauen kann.",
+  misfitHiddenWall: "Diese Wand ist auf dieser Etage ausgeblendet.",
+  misfitNeighbour: "Er würde über die Grundstücksseite des Nachbarhauses ragen.",
+  misfitStreet: "Er würde über den Gehweg oder über das Grundstück hinaus ragen.",
+  coverTooLow: "Unter dem Balkon oder der Traufe darüber ist nicht genug Kopfhöhe.",
+  collisionPost: "Es steht auf einem Pfosten der Pergola oder des Carports.",
 };

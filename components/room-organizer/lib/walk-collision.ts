@@ -14,9 +14,9 @@
  */
 
 import { canopyOf } from './canopy';
-import { BALCONY_RAIL_HEIGHT, COVER_POST, allShownBalconies, balconyRails, coverFrame, coveredGrounds } from './extensions';
+import { BALCONY_RAIL_HEIGHT, COVER_POST, allShownBalconies, balconyRails, standingCovers } from './extensions';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
-import { gardenStandY, laidGrounds } from './grounds';
+import { gardenStandY } from './grounds';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
@@ -474,7 +474,7 @@ const EXTERIOR_CUT_END_MARGIN = 0.05;
 
 /** The building as the shell colliders read it: per-floor items, hidden walls and partitions. */
 export interface ShellBuilding extends WalkBuilding {
-  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'hiddenWalls' | 'interiorWalls' | 'balconies'>[];
+  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'hiddenWalls' | 'interiorWalls' | 'balconies' | 'floorPlanImage' | 'floorPlanMode'>[];
 }
 
 /**
@@ -620,14 +620,14 @@ function extensionSite(building: WalkBuilding) {
     frontage: building.frontage,
     neighbours: building.neighbours,
     grounds: building.grounds,
+    roof: building.roof,
   };
 }
 
 /** Each cover post (#1117), from its foot to the beams: the garden walkers' nav keeps round them too. */
 export function coverColliders(building: WalkBuilding): WalkCollider[] {
   const colliders: WalkCollider[] = [];
-  for (const ground of coveredGrounds(laidGrounds(extensionSite(building)))) {
-    const { posts, topY } = coverFrame(ground, building.terrain, building.depth / 2);
+  for (const { posts, topY } of standingCovers(extensionSite(building))) {
     for (const post of posts) colliders.push(boxCollider(post.x, post.z, COVER_POST, COVER_POST, 0, true, post.y, topY));
   }
   return colliders;

@@ -11,13 +11,13 @@ import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } fro
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
 import { isWallFitting } from '../lib/electrical-types';
-import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, type BalconyPatch } from '../lib/extensions';
+import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCover, type BalconyPatch } from '../lib/extensions';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
 import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
-import { withGroundAdded, withGroundCover, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
+import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
 import { t } from '../lib/i18n';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
@@ -1182,6 +1182,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         ...(clonedWalls ? { interiorWalls: clonedWalls } : {}),
         ...(clonedZones ? { zones: clonedZones } : {}),
         ...(clonedDimensions.length > 0 ? { dimensions: clonedDimensions } : {}),
+        // Fresh ids, as for every other copied thing (#1117).
+        ...(source.balconies ? { balconies: source.balconies.map((balcony, idx) => ({ ...balcony, id: `balcony-${action.idSuffix}-${idx}` })) } : {}),
       };
       const floors = [...state.layout.floors, floor];
       return { layout: { ...state.layout, floors }, activeFloorIndex: floors.length - 1 };

@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "Ela cruzaria a abertura da entrada.",
   misfitOverlap: "Ela se sobreporia a outra varanda.",
   misfitTooMany: "Este andar já tem {max} varandas, o máximo.",
+  misfitTooLow: "Este andar é baixo demais para uma porta que dê para uma varanda.",
+  misfitTraced: "Este andar é desenhado a partir da sua própria imagem de planta, sem paredes onde construir.",
+  misfitHiddenWall: "Essa parede está oculta neste andar.",
+  misfitNeighbour: "Avançaria sobre o lado do terreno da casa vizinha.",
+  misfitStreet: "Ficaria sobre a calçada ou para fora do terreno.",
+  coverTooLow: "Não há altura livre sob a varanda ou o beiral acima.",
+  collisionPost: "Está sobre um pilar da pérgola ou da garagem coberta.",
 };

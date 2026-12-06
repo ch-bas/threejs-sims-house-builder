@@ -4,6 +4,7 @@ import { hitPinnedDimension } from '../canvas-2d/plan-measure';
 import { NO_PLAN_ZOOM, panPlan, pinchPlan, planZoomOf, setPlanZoom, zoomPlanAbout, type PlanZoom } from '../canvas-2d/plan-zoom';
 import { canvasToWorld, get2DViewTransform, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { requestZoneName } from '../lib/editor-notices';
+import { withCoverPosts } from '../lib/extensions';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan } from '../lib/floor-plan-fit';
 import { hasCollisions } from '../lib/geometry';
@@ -545,7 +546,7 @@ export function useCanvas2DInteraction(
       const session = gesture?.started ? gesture : null;
       const wallMove = wallHold?.started ? paramsRef.current.wallMovePreview?.() : null;
       const items = session ? overlayGhostPlacements(activeFloor.items, session.latest) : (wallMove?.items ?? activeFloor.items);
-      const keepOut = floorKeepOut(layout, planFloorIndex(layout.floors, activeFloor));
+      const keepOut = withCoverPosts(floorKeepOut(layout, planFloorIndex(layout.floors, activeFloor)), layout, planFloorIndex(layout.floors, activeFloor));
       const draft = zoneGesture?.started && !zoneGesture.ground
         ? zoneFromCorners(zoneGesture.start, zoneGesture.latest, layout.width, layout.height, layout.cutout)
         : null;

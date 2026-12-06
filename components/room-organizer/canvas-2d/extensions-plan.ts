@@ -1,5 +1,4 @@
-import { COVER_POST, balconyRails, coverPosts, coveredGrounds, shownBalconies } from '../lib/extensions';
-import { shownGrounds } from '../lib/grounds';
+import { COVER_POST, balconyRails, shownBalconies, standingCovers } from '../lib/extensions';
 import { planFloorIndex } from '../lib/street';
 import type { FloorLayout, RoomLayout } from '../lib/types';
 
@@ -10,7 +9,8 @@ import type { FloorLayout, RoomLayout } from '../lib/types';
  * as a plan marks a roof seen from above) over its surface, and its posts;
  * on an upper storey's, its balconies: the slab out from the wall and the
  * railing round its three open sides. Painted over the surfaces, under the
- * furniture.
+ * furniture; a balcony's slab goes behind what is painted (the wall's
+ * outline stays on top), as the surfaces do.
  */
 
 interface PlanTransform {
@@ -33,13 +33,13 @@ export function drawExtensions(ctx: CanvasRenderingContext2D, layout: RoomLayout
   const py = (z: number) => t.offsetY + (z + layout.height / 2) * t.scale;
   ctx.save();
   if (index === 0) {
-    for (const ground of coveredGrounds(shownGrounds(layout))) {
-      const x0 = px(ground.x);
-      const y0 = py(ground.z);
-      const w = ground.w * t.scale;
-      const h = ground.d * t.scale;
+    for (const cover of standingCovers(layout)) {
+      const x0 = px(cover.x);
+      const y0 = py(cover.z);
+      const w = cover.w * t.scale;
+      const h = cover.d * t.scale;
       ctx.lineWidth = 1;
-      if (ground.cover === 'carport') {
+      if (cover.cover === 'carport') {
         ctx.strokeStyle = CARPORT_COLOR;
         ctx.setLineDash([6, 4]);
         ctx.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
@@ -58,8 +58,8 @@ export function drawExtensions(ctx: CanvasRenderingContext2D, layout: RoomLayout
         ctx.beginPath();
         // Across the shorter way, as the 3D rafters run; only where they're far enough apart to read.
         if (RAFTER_SPACING * t.scale >= 4) {
-          const acrossX = ground.w <= ground.d;
-          const length = acrossX ? ground.d : ground.w;
+          const acrossX = cover.w <= cover.d;
+          const length = acrossX ? cover.d : cover.w;
           const count = Math.max(2, Math.round(length / RAFTER_SPACING) + 1);
           for (let i = 0; i < count; i++) {
             const along = (length * i) / (count - 1);
@@ -78,18 +78,24 @@ export function drawExtensions(ctx: CanvasRenderingContext2D, layout: RoomLayout
       }
       const size = Math.max(2, COVER_POST * t.scale);
       ctx.fillStyle = POST_COLOR;
-      for (const post of coverPosts(ground)) ctx.fillRect(px(post.x) - size / 2, py(post.z) - size / 2, size, size);
+      for (const post of cover.posts) ctx.fillRect(px(post.x) - size / 2, py(post.z) - size / 2, size, size);
     }
   }
-  for (const { rect, frame } of shownBalconies(layout, index)) {
+  const balconies = shownBalconies(layout, index);
+  if (balconies.length > 0) {
+    // The slabs behind the wall's outline, so the house's edge reads unbroken.
+    ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = SLAB_FILL;
-    ctx.fillRect(px(rect.x0), py(rect.z0), (rect.x1 - rect.x0) * t.scale, (rect.z1 - rect.z0) * t.scale);
+    for (const { rect } of balconies) ctx.fillRect(px(rect.x0), py(rect.z0), (rect.x1 - rect.x0) * t.scale, (rect.z1 - rect.z0) * t.scale);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.strokeStyle = RAIL_COLOR;
     ctx.lineWidth = Math.max(1.5, 0.05 * t.scale);
     ctx.beginPath();
-    for (const run of balconyRails(rect, frame)) {
-      ctx.moveTo(px(run.x1), py(run.z1));
-      ctx.lineTo(px(run.x2), py(run.z2));
+    for (const { rect, frame } of balconies) {
+      for (const run of balconyRails(rect, frame)) {
+        ctx.moveTo(px(run.x1), py(run.z1));
+        ctx.lineTo(px(run.x2), py(run.z2));
+      }
     }
     ctx.stroke();
   }

@@ -29,7 +29,7 @@ import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
-import { svgExtensions } from './extensions-export';
+import { svgBalconySlabs, svgExtensions } from './extensions-export';
 import {
   buildingFrameBounds,
   DEFAULT_SVG_MARGIN,
@@ -415,6 +415,8 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderZoneFloors(layout, floor, px, py),
     renderGrid(layout, margin, scale, theme),
     renderZones(floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)), px, py, scale, theme, unit),
+    // Balcony slabs (#1117) under the wall's outline.
+    svgBalconySlabs(layout, floor, px, py, scale),
     renderRoomOutline(layout, floor, margin, scale, theme),
     renderGrounds(layout, floor, px, py, scale, theme, `${idPrefix}grounds`),
     // A pergola or a carport, and the storey's balconies (#1117).

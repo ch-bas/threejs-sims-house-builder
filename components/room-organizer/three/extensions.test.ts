@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { standingCovers } from '../lib/extensions';
 import { disposeObject } from './builder-utils';
 import { buildExportBuilding } from './building-export';
 import { buildCovers } from './extensions';
@@ -18,10 +19,21 @@ const house: RoomLayout = makeLayout({
 
 describe('exterior extensions in 3D (#1117)', () => {
   it('builds a pergola and a carport, nothing without a cover', () => {
-    const covers = buildCovers(THREE, [{ id: 'a', kind: 'paving', x: 5, z: 0, w: 2, d: 2, cover: 'carport' }], undefined, 3);
+    const site = makeLayout({ width: 8, height: 6, grounds: [{ id: 'a', kind: 'paving', x: 5, z: 0, w: 2, d: 2, cover: 'carport' }] });
+    const covers = buildCovers(THREE, standingCovers(site));
     expect(covers?.children.map((child) => child.name)).toEqual(['Carport']);
-    expect(buildCovers(THREE, [{ id: 'a', kind: 'paving', x: 5, z: 0, w: 2, d: 2 }], undefined, 3)).toBeNull();
+    expect(buildCovers(THREE, standingCovers({ ...site, grounds: [{ id: 'a', kind: 'paving', x: 5, z: 0, w: 2, d: 2 }] }))).toBeNull();
     disposeObject(covers!);
+  });
+
+  it('stands a cover against the wall on posts on its open side only, its beams level', () => {
+    const site = makeLayout({ width: 8, height: 6, grounds: [{ id: 'a', kind: 'paving', x: -2, z: 3, w: 4, d: 2.5, cover: 'pergola' }] });
+    const [standing] = standingCovers(site);
+    expect(standing!.posts.every((post) => post.z > 5)).toBe(true);
+    const covers = buildCovers(THREE, [standing!])!;
+    const box = new THREE.Box3().setFromObject(covers);
+    expect(box.min.z).toBeGreaterThanOrEqual(3);
+    disposeObject(covers);
   });
 
   it('puts the covers and the balcony in the GLB, the balcony on its storey above the floor below', () => {

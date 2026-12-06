@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "Girişin açıklığını keser.",
   misfitOverlap: "Başka bir balkonla çakışır.",
   misfitTooMany: "Bu katta zaten {max} balkon var, daha fazlası olmaz.",
+  misfitTooLow: "Bu kat, balkona açılan bir kapı için fazla alçak.",
+  misfitTraced: "Bu kat kendi kat planı görselinden çiziliyor; üzerine yapı kurulacak duvarı yok.",
+  misfitHiddenWall: "Bu duvar bu katta gizli.",
+  misfitNeighbour: "Komşu evin arsa tarafına taşar.",
+  misfitStreet: "Kaldırımın üzerine ya da arsanın dışına taşar.",
+  coverTooLow: "Üstteki balkonun ya da saçağın altında yeterli boşluk yok.",
+  collisionPost: "Bir pergola ya da araba sundurması direğinin üzerinde duruyor.",
 };

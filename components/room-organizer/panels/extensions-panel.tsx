@@ -12,14 +12,17 @@ import {
   BALCONY_DEPTHS,
   BALCONY_WIDTHS,
   MAX_BALCONIES,
-  balconyMisfit,
+  MIN_COVER_SIZE,
   balconyRefusal,
+  balconyStates,
   balconyWallFrame,
   balconyWalls,
+  coverMisfit,
+  withGroundCover,
   type BalconyMisfit,
+  type CoverMisfit,
 } from '../lib/extensions';
 import { formatMetres } from '../lib/format';
-import { MIN_COVER_SIZE } from '../lib/grounds';
 import { groundLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import type { t as translate } from '../lib/i18n';
@@ -43,19 +46,33 @@ function misfitText(t: T, misfit: BalconyMisfit): string {
   switch (misfit) {
     case 'ground-floor':
       return t('extensions.misfitGroundFloor');
+    case 'too-low':
+      return t('extensions.misfitTooLow');
+    case 'traced':
+      return t('extensions.misfitTraced');
     case 'off-wall':
       return t('extensions.misfitOffWall');
+    case 'hidden-wall':
+      return t('extensions.misfitHiddenWall');
     case 'into-house':
       return t('extensions.misfitIntoHouse');
     case 'party-wall':
       return t('extensions.misfitPartyWall');
+    case 'neighbour':
+      return t('extensions.misfitNeighbour');
+    case 'street':
+      return t('extensions.misfitStreet');
     case 'porch':
       return t('extensions.misfitPorch');
     case 'overlap':
       return t('extensions.misfitOverlap');
-    default:
+    case 'too-many':
       return t('extensions.misfitTooMany', { max: MAX_BALCONIES });
   }
+}
+
+function coverMisfitText(t: T, misfit: CoverMisfit, unit: ReturnType<typeof useLengthUnit>): string {
+  return misfit === 'too-small' ? t('extensions.coverTooSmall', { size: formatMetres(MIN_COVER_SIZE, undefined, unit) }) : t('extensions.coverTooLow');
 }
 
 /** The step a balcony slides along its wall by (m). */
@@ -76,6 +93,18 @@ export function ExtensionsPanel(): JSX.Element {
   const [wallChoice, setWallChoice] = useState<Balcony['wall']>('south');
   const wall = walls.some((entry) => entry.id === wallChoice) ? wallChoice : (walls[0]?.id ?? 'south');
   const balconies = layout.floors[activeFloorIndex]?.balconies ?? [];
+  // Why each isn't built, from the loop the scene builds with.
+  const misfits = new Map(balconyStates(layout, activeFloorIndex).map(({ balcony, misfit }) => [balcony.id, misfit]));
+
+  const setCover = (id: string, cover: GroundCover | null) => {
+    if (cover !== null && withGroundCover(layout, id, cover) === layout) {
+      const ground = grounds.find((entry) => entry.id === id);
+      const small = !!ground && (ground.w < MIN_COVER_SIZE || ground.d < MIN_COVER_SIZE);
+      refuse(coverMisfitText(t, small ? 'too-small' : 'too-low', unit));
+      return;
+    }
+    actions.setGroundCover(id, cover);
+  };
   const sideOf = (id: Balcony['wall']) => walls.find((entry) => entry.id === id)?.side ?? balconyWallFrame(layout, id)?.wall.side ?? 'north';
 
   const add = () => {
@@ -113,14 +142,15 @@ export function ExtensionsPanel(): JSX.Element {
                 const nth = grounds.slice(0, index + 1).filter((entry) => entry.kind === ground.kind).length;
                 const label = `${groundLabel(ground.kind)} ${nth}`;
                 const small = ground.w < MIN_COVER_SIZE || ground.d < MIN_COVER_SIZE;
+                const misfit = coverMisfit(layout, ground.id);
                 return (
-                  <li key={ground.id} className="flex items-center gap-2 text-xs">
+                  <li key={ground.id} className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="min-w-0 flex-1">{label}</span>
                     <Select
                       value={ground.cover ?? 'open'}
                       disabled={small && ground.cover === undefined}
                       title={small ? t('extensions.coverTooSmall', { size: formatMetres(MIN_COVER_SIZE, undefined, unit) }) : undefined}
-                      onValueChange={(value) => actions.setGroundCover(ground.id, value === 'open' ? null : (value as GroundCover))}
+                      onValueChange={(value) => setCover(ground.id, value === 'open' ? null : (value as GroundCover))}
                       className="h-8 w-36 shrink-0 text-xs"
                       aria-label={t('extensions.coverAria', { label })}
                     >
@@ -128,6 +158,7 @@ export function ExtensionsPanel(): JSX.Element {
                       <option value="pergola">{t('extensions.pergola')}</option>
                       <option value="carport">{t('extensions.carport')}</option>
                     </Select>
+                    {misfit && <p className="basis-full text-muted-foreground">{t('extensions.notBuilt', { reason: coverMisfitText(t, misfit, unit) })}</p>}
                   </li>
                 );
               })}
@@ -168,9 +199,9 @@ export function ExtensionsPanel(): JSX.Element {
               )}
               {balconies.length > 0 && (
                 <ul className="space-y-2">
-                  {balconies.map((balcony, index) => {
+                  {balconies.map((balcony) => {
                     const name = wallName(t, balcony.wall, sideOf(balcony.wall));
-                    const misfit = balconyMisfit(balcony, layout, activeFloorIndex, balconies.slice(0, index));
+                    const misfit = misfits.get(balcony.id) ?? null;
                     const frame = balconyWallFrame(layout, balcony.wall);
                     const positions: number[] = [];
                     if (frame) {

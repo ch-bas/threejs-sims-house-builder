@@ -37,7 +37,7 @@ export interface WalkBuilding {
   width: number;
   /** Room depth (`RoomLayout.height`). */
   depth: number;
-  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'balconies'>[];
+  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'balconies' | 'hiddenWalls' | 'floorPlanImage' | 'floorPlanMode'>[];
   terrain?: TerrainSpec | undefined;
   entrance?: EntranceSpec | undefined;
   frontage?: Frontage | undefined;
@@ -237,6 +237,8 @@ export function buildWalkWorld(building: WalkBuilding): WalkWorld {
       neighbours: building.neighbours,
       entrance: building.entrance,
       terrain: building.terrain,
+      frontage: building.frontage,
+      ...(building.roof ? { roof: building.roof } : {}),
       floors,
     }).map(({ rect, y, floorIndex }) => ({ ...rect, y, floorIndex })),
   };

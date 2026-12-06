@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "它会挡住门廊的开口。",
   misfitOverlap: "它会与另一个阳台重叠。",
   misfitTooMany: "这一层已有 {max} 个阳台，已达上限。",
+  misfitTooLow: "这一层太矮，无法开门通往阳台。",
+  misfitTraced: "这一层按自己的平面图图片绘制，没有可以搭建的墙。",
+  misfitHiddenWall: "这面墙在这一层被隐藏了。",
+  misfitNeighbour: "它会伸到隔壁房子那一侧的地块上。",
+  misfitStreet: "它会悬在人行道上方或超出地块。",
+  coverTooLow: "上方的阳台或屋檐下净空不够。",
+  collisionPost: "它压在了凉棚或车棚的立柱上。",
 };

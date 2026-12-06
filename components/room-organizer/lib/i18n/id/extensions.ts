@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "Balkon akan memotong bukaan teras.",
   misfitOverlap: "Balkon akan tumpang tindih dengan balkon lain.",
   misfitTooMany: "Lantai ini sudah punya {max} balkon, jumlah maksimum.",
+  misfitTooLow: "Lantai ini terlalu rendah untuk pintu keluar ke balkon.",
+  misfitTraced: "Lantai ini digambar dari gambar denahnya sendiri, tanpa dinding untuk dibangun.",
+  misfitHiddenWall: "Dinding itu disembunyikan di lantai ini.",
+  misfitNeighbour: "Balkon akan menjorok ke sisi lahan rumah sebelah.",
+  misfitStreet: "Balkon akan menggantung di atas trotoar atau melewati batas lahan.",
+  coverTooLow: "Ruang kepala di bawah balkon atau atap di atasnya tidak cukup.",
+  collisionPost: "Benda ini berdiri di atas tiang pergola atau carport.",
 };

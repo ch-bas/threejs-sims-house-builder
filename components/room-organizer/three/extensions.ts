@@ -1,8 +1,21 @@
-import { BALCONY_RAIL_HEIGHT, BALCONY_SLAB, COVER_POST, balconyRails, coverFrame, coveredGrounds, shownBalconies, type BalconySite, type RailRun, type ShownBalcony } from '../lib/extensions';
+import {
+  BALCONY_RAIL_HEIGHT,
+  BALCONY_SLAB,
+  BALCONY_TOP_DROP,
+  CARPORT_ROOF_DEPTH,
+  COVER_BEAM_DEPTH,
+  COVER_POST,
+  PERGOLA_RAFTER_DEPTH,
+  balconyRails,
+  coverPostLine,
+  shownBalconies,
+  type BalconySite,
+  type RailRun,
+  type ShownBalcony,
+  type StandingCover,
+} from '../lib/extensions';
 import { mergeParts } from './builder-utils';
 import { shutOutIndoorLampsUnder } from './outdoor-lamps';
-import type { LaidGround } from '../lib/grounds';
-import type { TerrainSpec } from '../lib/types';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
@@ -14,15 +27,15 @@ type ThreeModule = typeof import('./three-runtime');
  * view. Each structure is a handful of boxes merged per material.
  */
 
-/** A beam's depth and width under the top (m). */
-const BEAM_DEPTH = 0.18;
+/** A beam's depth (lib/extensions.ts, which keeps the top clear of what hangs over it) and width (m). */
+const BEAM_DEPTH = COVER_BEAM_DEPTH;
 const BEAM_WIDTH = 0.08;
 /** A pergola's rafters: their size and spacing (m). */
-const RAFTER_DEPTH = 0.12;
+const RAFTER_DEPTH = PERGOLA_RAFTER_DEPTH;
 const RAFTER_WIDTH = 0.05;
 const RAFTER_SPACING = 0.4;
 /** A carport's roof sheet (m). */
-const ROOF_DEPTH = 0.06;
+const ROOF_DEPTH = CARPORT_ROOF_DEPTH;
 /** A post's foot reaches this far into the surface under it, so no seam shows at its base (m). */
 const POST_SINK = 0.04;
 /** A balcony's slab stands this far off the wall's face (#276): no coplanar faces. */
@@ -65,19 +78,18 @@ function solid(THREE: ThreeModule, parts: ThreeNS.BufferGeometry[], color: numbe
   return mesh;
 }
 
-/** One cover: posts, beams round the top, and rafters (a pergola) or a roof sheet (a carport). */
-function buildCover(THREE: ThreeModule, ground: LaidGround, terrain: TerrainSpec | undefined, halfDepth: number): ThreeNS.Group {
-  const { posts, topY } = coverFrame(ground, terrain, halfDepth);
+/**
+ * One cover: posts, beams round the top on the posts' line (fixed to the
+ * wall where a post would stand against it), and rafters (a pergola) or a
+ * roof sheet (a carport).
+ */
+function buildCover(THREE: ThreeModule, ground: StandingCover): ThreeNS.Group {
+  const { posts, topY } = ground;
   const carport = ground.cover === 'carport';
   const group = new THREE.Group();
   group.name = carport ? 'Carport' : 'Pergola';
   const postParts = posts.map((post) => box(THREE, COVER_POST, topY - post.y + POST_SINK, COVER_POST, post.x, (topY + post.y - POST_SINK) / 2, post.z));
-  const xs = posts.map((post) => post.x);
-  const zs = posts.map((post) => post.z);
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
-  const z0 = Math.min(...zs);
-  const z1 = Math.max(...zs);
+  const { x0, x1, z0, z1 } = coverPostLine(ground);
   const beamTop = topY + BEAM_DEPTH;
   const beams = [
     { x1: x0, z1: z0, x2: x1, z2: z0 },
@@ -111,13 +123,12 @@ function buildCover(THREE: ThreeModule, ground: LaidGround, terrain: TerrainSpec
   return group;
 }
 
-/** Every drawn surface's cover as one group, or null when none has one. */
-export function buildCovers(THREE: ThreeModule, grounds: readonly LaidGround[], terrain: TerrainSpec | undefined, halfDepth: number): ThreeNS.Group | null {
-  const covered = coveredGrounds(grounds);
-  if (covered.length === 0) return null;
+/** The standing covers (`standingCovers`) as one group, or null when there are none. */
+export function buildCovers(THREE: ThreeModule, covers: readonly StandingCover[]): ThreeNS.Group | null {
+  if (covers.length === 0) return null;
   const group = new THREE.Group();
   group.name = 'Covers';
-  for (const ground of covered) group.add(buildCover(THREE, ground, terrain, halfDepth));
+  for (const cover of covers) group.add(buildCover(THREE, cover));
   return group;
 }
 
@@ -133,7 +144,7 @@ export function buildBalcony(THREE: ThreeModule, shown: ShownBalcony, opacity?: 
     else slabRect.z0 += BALCONY_WALL_GAP;
   } else if (frame.out < 0) slabRect.x1 -= BALCONY_WALL_GAP;
   else slabRect.x0 += BALCONY_WALL_GAP;
-  const top = y - 0.002;
+  const top = y - BALCONY_TOP_DROP;
   group.add(
     solid(
       THREE,

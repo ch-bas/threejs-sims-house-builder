@@ -39,4 +39,11 @@ export const extensions = {
   misfitPorch: "It would cross the porch's opening.",
   misfitOverlap: 'It would overlap another balcony.',
   misfitTooMany: 'This storey already has {max} balconies, the most it can take.',
+  misfitTooLow: "This storey is too low for a door out to a balcony.",
+  misfitTraced: "This storey is drawn from its own floor plan image, with no walls to build on.",
+  misfitHiddenWall: "That wall is hidden on this storey.",
+  misfitNeighbour: "It would reach over the house next door's side of the lot.",
+  misfitStreet: "It would hang over the pavement or past the lot.",
+  coverTooLow: "There isn't headroom under the balcony or the eaves above.",
+  collisionPost: "It stands on a pergola or carport post.",
 } as const;

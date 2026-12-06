@@ -40,4 +40,11 @@ export const extensions: Translation<typeof en> = {
   misfitPorch: "Il couperait l’ouverture du porche.",
   misfitOverlap: "Il chevaucherait un autre balcon.",
   misfitTooMany: "Cet étage a déjà {max} balcons, le maximum.",
+  misfitTooLow: "Cet étage est trop bas pour une porte donnant sur un balcon.",
+  misfitTraced: "Cet étage est dessiné à partir de sa propre image de plan, sans murs sur lesquels construire.",
+  misfitHiddenWall: "Ce mur est masqué à cet étage.",
+  misfitNeighbour: "Il déborderait sur le côté du terrain de la maison voisine.",
+  misfitStreet: "Il surplomberait le trottoir ou dépasserait du terrain.",
+  coverTooLow: "Il n'y a pas assez de hauteur sous le balcon ou l'avant-toit au-dessus.",
+  collisionPost: "Il est posé sur un poteau de pergola ou de carport.",
 };
