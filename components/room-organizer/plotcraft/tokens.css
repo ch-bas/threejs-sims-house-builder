@@ -103,6 +103,19 @@
   --pc-font-body:    var(--pc-font-nunito, "Nunito"), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", system-ui, sans-serif;
 }
 
+/* Scripts without capitals (#1148): no caps tracking, which breaks the
+   headline joining Devanagari letters and spaces Han apart, and small
+   labels at 10 px at the least (9 px in the tightest tiles) with room for
+   matras (plotcraft/type-floor). */
+:root:is(:lang(hi), :lang(zh), :lang(ja)) {
+  --pc-tr-caps: 0;
+  --pc-tr-mode: 0;
+  --pc-tr-uncased: 0;
+  --pc-fs-floor: 10px;
+  --pc-fs-cramped: 9px;
+  --pc-lh-floor: 1.4;
+}
+
 /* Hindi: the system's Devanagari faces after the Latin ones. */
 :root:lang(hi) {
   --pc-font-display: var(--pc-font-sora, "Sora"), "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", system-ui, sans-serif;
@@ -160,7 +173,7 @@
   font-family: var(--pc-font-display);
   font-weight: 700;
   color: var(--pc-money);
-  letter-spacing: 0.01em;
+  letter-spacing: var(--pc-tr-uncased, 0.01em);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 0 rgba(0,0,0,0.18);
 }
@@ -282,7 +295,7 @@ span.pc-tile:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
   cursor: pointer;
   font-family: var(--pc-font-display);
   font-weight: 700;
-  font-size: 9px;
+  font-size: max(9px, var(--pc-fs-floor, 0px));
   letter-spacing: var(--pc-tr-caps);
   text-transform: uppercase;
   color: var(--pc-paper-soft);
@@ -321,7 +334,7 @@ span.pc-tile:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
   margin: 4px 0 0 auto;
   font-family: var(--pc-font-display);
   font-weight: 700;
-  font-size: 9px;
+  font-size: max(9px, var(--pc-fs-floor, 0px));
   letter-spacing: var(--pc-tr-caps);
   text-transform: uppercase;
   color: var(--pc-paper-soft);

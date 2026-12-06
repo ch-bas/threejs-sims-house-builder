@@ -6,6 +6,7 @@ import { settleCameraMove } from '../hooks/use-camera-presets';
 import { useTopBarSlot } from '../hooks/use-edge-var';
 import { useT } from '../hooks/use-t';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { capsTracking, tightLine } from '../plotcraft/type-floor';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 type TouchMode = 'orbit' | 'pan';
@@ -227,10 +228,10 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 600,
           fontSize: 10,
-          letterSpacing: '0.02em',
+          letterSpacing: capsTracking(0.02),
           textTransform: 'uppercase',
           color,
-          lineHeight: 1,
+          lineHeight: tightLine(1),
         }}
       >
         {caption}

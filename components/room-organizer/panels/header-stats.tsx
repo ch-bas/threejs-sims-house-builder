@@ -11,6 +11,7 @@ import { HEADER_HIDDEN_QUERY } from '../lib/overlay-queue';
 import { chooseSaveHere } from '../lib/saved-by';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import { OverlayStackPortal } from './overlay-stack';
 import type { MessageId } from '../lib/i18n';
 import type { SaveFailureReason } from '../lib/persistence';
@@ -423,7 +424,7 @@ function Chip({ icon, label, value, intent = 'normal', caption = true }: ChipPro
         fontFamily: 'var(--pc-font-display)',
         fontWeight: 600,
         fontSize: 11,
-        letterSpacing: '0.02em',
+        letterSpacing: capsTracking(0.02),
         fontVariantNumeric: 'tabular-nums',
         ...intentStyles[intent],
       }}

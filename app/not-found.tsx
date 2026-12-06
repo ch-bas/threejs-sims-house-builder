@@ -22,6 +22,8 @@ export default function NotFound(): JSX.Element {
     >
       <div
         className="pc-glass pc-glass--dark"
+        // English text: uppercased by English rules under any page language (#1147).
+        lang="en"
         style={{ padding: '28px 32px', textAlign: 'center', maxWidth: 440 }}
       >
         <h1

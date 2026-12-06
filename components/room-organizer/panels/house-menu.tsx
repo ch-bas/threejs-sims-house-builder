@@ -7,6 +7,7 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { setShowAllTools } from '../lib/career/app-mode';
 import { getShownMode } from '../lib/career/mode-guard';
+import { smallText } from '../plotcraft/type-floor';
 import { LanguageSelect } from './language-picker';
 import type { AppMode } from '../lib/career/types';
 import type { MessageId } from '../lib/i18n';
@@ -51,7 +52,7 @@ function HouseMenuContent({ onSwitched }: { onSwitched?(): void }): JSX.Element 
     <>
       <LanguageSelect />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+        <div className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.8, padding: '0 4px' }}>
           {t('careerMode.modeHeading')}
         </div>
         {stale && (

@@ -7,6 +7,7 @@ import { catalogueName } from '../lib/i18n/names';
 import { isRunItem } from '../lib/item-run';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { Icon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import type { CatalogItem } from '../lib/types';
 
 export interface PlacementHintProps {
@@ -82,7 +83,7 @@ export function PlacementHint({ active, ghost = null, onCancel, onRunRoundLot }:
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 600,
           fontSize: 11,
-          letterSpacing: '0.02em',
+          letterSpacing: capsTracking(0.02),
           whiteSpace: 'nowrap',
           color: 'var(--pc-cyan-glow)',
         }}

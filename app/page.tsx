@@ -55,6 +55,8 @@ const RoomOrganizer = dynamic(
       >
         <div
           className="pc-glass pc-glass--dark"
+          // English text: uppercased by English rules under any page language (#1147).
+          lang="en"
           style={{ padding: '18px 28px', textAlign: 'center' }}
         >
           <p

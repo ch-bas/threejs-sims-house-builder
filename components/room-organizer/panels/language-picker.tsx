@@ -7,6 +7,7 @@ import { useLanguage, useT } from '../hooks/use-t';
 import { LANG_NAMES, LANGS, htmlLang, type Lang } from '../lib/i18n';
 import { chooseLanguage } from '../lib/language';
 import { InlineIcon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 
 /** "EN", "DE", "TR", "FR", "中文", "JA", "ID", "ES", "PT", "HI": the radios' short names; each says its full name in its own language. */
 const LANG_SHORT: Readonly<Record<Lang, string>> = { en: 'EN', de: 'DE', tr: 'TR', fr: 'FR', zh: '中文', ja: 'JA', id: 'ID', es: 'ES', pt: 'PT', hi: 'HI' };
@@ -85,7 +86,7 @@ export function LanguageSelect({ compact = false }: { compact?: boolean }): JSX.
   const { shown, choose } = useChooseLanguage();
   return (
     <div className="pc-language-select" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-      <label htmlFor={id} className="pc-hud-header" style={{ fontSize: compact ? 9 : 10, opacity: 0.85, whiteSpace: 'nowrap' }}>
+      <label htmlFor={id} className="pc-hud-header" style={{ fontSize: compact ? smallText(9) : 10, opacity: 0.85, whiteSpace: 'nowrap' }}>
         <InlineIcon name="globe" />
         {t('settings.language')}
       </label>

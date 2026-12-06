@@ -3,6 +3,7 @@
 import { useT } from '../hooks/use-t';
 import { localDateKey } from '../lib/career/daily-result';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { DailyScoreToBeat } from './daily-score-to-beat';
 import type { KeyboardEvent } from 'react';
 
@@ -59,7 +60,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
             <Icon name="home" size={16} />
           </span>
           <span style={{ minWidth: 0 }}>
-            <span className="pc-hud-header" style={{ display: 'block', fontSize: 9, opacity: 0.85 }}>
+            <span className="pc-hud-header" style={{ display: 'block', fontSize: smallText(9), opacity: 0.85 }}>
               {t('panelsBView.sharedLookAround')}
             </span>
             <span

@@ -19,6 +19,7 @@ import { QUALITY_CHOICES, saveQualityChoice, type QualityChoice } from '../lib/r
 import { openShortcutsOverlay } from '../lib/shortcut-overlay';
 import { toggleViewOption, VIEW_OPTION_KEYS, type ViewOptionKey } from '../lib/view-options';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { LanguageRadios } from './language-picker';
 
 /** Between the menu and its button, and its least distance from the window's top. */
@@ -153,7 +154,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
             // Photo mode (#626) and the length unit (#725) share the first
             // heading's row, so the menu keeps its height.
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+              <div className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.8, padding: '0 4px' }}>
                 {t(group.title)}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -175,7 +176,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
               </div>
             </div>
           ) : (
-            <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+            <div className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.8, padding: '0 4px' }}>
               {t(group.title)}
             </div>
           )}
@@ -194,7 +195,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
       {/* The language (#1038) has a labelled row of its own, so it is easy
           to find; its radios wrap to two even rows past six. */}
       <div data-show-me="view.language" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+        <div className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.8, padding: '0 4px' }}>
           {t('settings.language')}
         </div>
         <LanguageRadios />
@@ -319,7 +320,7 @@ function QualityPicker({ choice, onChoose, aside }: { choice: QualityChoice; onC
   return (
     <div data-show-me="view.quality" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div className="pc-hud-header" style={{ fontSize: 9, opacity: 0.8, padding: '0 4px' }}>
+        <div className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.8, padding: '0 4px' }}>
           {t('settings.quality')}
         </div>
         {aside}

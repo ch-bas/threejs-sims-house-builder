@@ -401,7 +401,7 @@
   .pc-build-tools-label {
     display: block !important;
     font-size: 10px !important;
-    letter-spacing: 0.02em !important;
+    letter-spacing: var(--pc-tr-uncased, 0.02em) !important;
   }
 
   /* Sideways scrollers fade at an edge with more beyond it. */
@@ -520,7 +520,7 @@
   }
   .pc-mode-pill__cell .pc-mode-label {
     font-size: 10px !important;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--pc-tr-uncased, 0.04em);
   }
   @media (max-width: 359px) {
     .pc-mode-pill__cell .pc-mode-label {
@@ -1363,8 +1363,8 @@ html[data-plan-gesture] * {
     display: block;
     min-width: 52px;
     font-size: 10px;
-    line-height: 1.1;
-    letter-spacing: 0.02em;
+    line-height: max(1.1, var(--pc-lh-floor, 0));
+    letter-spacing: var(--pc-tr-uncased, 0.02em);
     white-space: nowrap;
   }
   .pc-wall-caption__why {
@@ -1404,7 +1404,7 @@ html[data-plan-gesture] * {
     .pc-build-tools-label {
       display: block !important;
       font-size: 10px !important;
-      letter-spacing: 0.02em !important;
+      letter-spacing: var(--pc-tr-uncased, 0.02em) !important;
     }
     .pc-build-tools-grid {
       --pc-fade-start: 0px;
@@ -1466,7 +1466,7 @@ html[data-plan-gesture] * {
     height: 44px !important;
   }
   .pc-hud-left .pc-paint-patterns > .pc-tile > span {
-    font-size: 9px !important;
+    font-size: max(9px, var(--pc-fs-cramped, 0px)) !important;
     letter-spacing: 0 !important;
   }
   .pc-hud-left .pc-paint-swatches {
@@ -1871,7 +1871,7 @@ html[data-reveal] .pc-world [data-confirm-dialog] * {
   font-family: var(--pc-font-display);
   font-weight: 600;
   font-size: 11px;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--pc-tr-uncased, 0.02em);
   color: var(--pc-cyan-glow);
 }
 .pc-photo-bar-button {
@@ -2736,6 +2736,7 @@ html[data-long-text] .pc-walk-hint {
 html[data-long-text] .pc-paint-patterns .pc-tile > span,
 html:lang(ja) .pc-paint-patterns .pc-tile > span {
   white-space: normal !important;
+  line-break: normal;
   max-width: 100%;
   text-align: center;
   hyphens: auto;
