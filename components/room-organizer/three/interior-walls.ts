@@ -6,6 +6,7 @@ import { wallSideColor, wallSidePattern, type WallSide } from '../lib/wall-sides
 import { BASEBOARD_HEIGHT, BASEBOARD_WALL_GAP, baseboardRuns } from './baseboard';
 import { removeAndDispose } from './builder-utils';
 import { markOcclusionOverlay } from './occlusion-overlays';
+import { surfaceImageMaterial, type SurfaceTexture } from './user-image-textures';
 import { classifyOpeningOwners, mergeHoleRects, type OpeningOwner } from './wall-openings';
 import { buildWallMaterial } from './wall-patterns';
 import type * as ThreeNS from 'three';
@@ -33,6 +34,8 @@ export function clearInteriorWalls(scene: ThreeNS.Scene): void {
 }
 
 export interface RenderInteriorWallsOptions {
+  /** A face's own image finish (#1111) with its texture in hand, or null; absent, none. Never in the GLB. */
+  faceImage?: (wall: InteriorWall, side: WallSide) => SurfaceTexture | null;
   /** Door / window items considered for opening cutouts; pass [] to disable. */
   openingCandidates?: readonly FurnitureItem[];
   /**
@@ -121,9 +124,10 @@ export function renderInteriorWalls(
     // Local +z is side 'a' (lib/wall-sides.ts). A second material only when
     // the faces differ, so a plain wall stays one draw call.
     let wallMaterial: ThreeNS.Material | ThreeNS.Material[] = material;
-    if (wall.pattern !== undefined || wall.patternB !== undefined) {
+    const images = options.faceImage && (wall.image || wall.imageB) ? ([options.faceImage(wall, 'a'), options.faceImage(wall, 'b')] as const) : null;
+    if (wall.pattern !== undefined || wall.patternB !== undefined || images?.[0] || images?.[1]) {
       material.dispose();
-      wallMaterial = patternedMaterials(THREE, wall, geometry, openings.length > 0 ? 0 : wallHeight / 2, yOffset, ghostOpacity);
+      wallMaterial = patternedMaterials(THREE, wall, geometry, openings.length > 0 ? 0 : wallHeight / 2, yOffset, ghostOpacity, images);
     } else if (wall.colorB !== undefined) {
       const back = material.clone();
       back.color.set(wall.colorB);
@@ -237,11 +241,16 @@ function patternedMaterials(
   geometry: ThreeNS.BufferGeometry,
   floorY: number,
   yOffset: number,
-  ghostOpacity: number | undefined
+  ghostOpacity: number | undefined,
+  images: readonly [SurfaceTexture | null, SurfaceTexture | null] | null = null
 ): ThreeNS.Material | ThreeNS.Material[] {
   metreUvs(geometry, floorY);
   const faceMaterial = (side: WallSide): ThreeNS.MeshStandardMaterial => {
-    const made = buildWallMaterial(THREE, { pattern: wallSidePattern(wall, side), color: wallSideColor(wall, side), width: 1, height: 1, yOffset });
+    // The player's own image (#1111): UVs in metres, so a tile is its real size.
+    const own = images?.[side === 'a' ? 0 : 1];
+    const made = own
+      ? surfaceImageMaterial(THREE, own, 1, 1)
+      : buildWallMaterial(THREE, { pattern: wallSidePattern(wall, side), color: wallSideColor(wall, side), width: 1, height: 1, yOffset });
     // A closed box: each face is seen from its own side only, as the plain wall's.
     made.side = THREE.FrontSide;
     if (ghostOpacity !== undefined) {
@@ -251,7 +260,8 @@ function patternedMaterials(
     return made;
   };
   const front = faceMaterial('a');
-  const same = wallSidePattern(wall, 'a') === wallSidePattern(wall, 'b') && wallSideColor(wall, 'a') === wallSideColor(wall, 'b');
+  const same =
+    wallSidePattern(wall, 'a') === wallSidePattern(wall, 'b') && wallSideColor(wall, 'a') === wallSideColor(wall, 'b') && images?.[0] === images?.[1];
   if (same) return front;
   const back = faceMaterial('b');
   return geometry.type === 'BoxGeometry' ? [front, front, front, front, front, back] : splitExtrudedFaces(geometry, front, back);

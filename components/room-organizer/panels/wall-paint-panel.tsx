@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { useRoomEditor } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { removeWallsWithNotice } from '../hooks/use-item-commands';
@@ -143,6 +143,9 @@ const APPLY_TARGETS: ReadonlyArray<{ id: WallId | 'all'; label: MessageId; title
 ];
 
 type Surface = 'walls' | 'floor';
+
+/** The player's own image as a finish (#1111), loaded with the panel's first use. */
+const SurfaceImageRow = lazy(() => import('./surface-image').then((module) => ({ default: module.SurfaceImageRow })));
 
 export interface WallPaintPanelProps {
   /** Optional pre-selected wall (from 3D click) — pre-targets the Apply-to chip. */
@@ -315,6 +318,14 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               />
             ))}
           </PatternGrid>
+          {/* The player's own image (#1111): the inside faces only, never the facade. */}
+          {!outsideFace && (
+            <Suspense fallback={null}>
+              <SurfaceImageRow
+                target={selectedInteriorId ? { kind: 'partition', id: selectedInteriorId, side: props.selectedWall?.side } : { kind: 'walls' }}
+              />
+            </Suspense>
+          )}
 
           <SectionLabel>
             {t('wallPaint.applyTo')}
@@ -408,6 +419,9 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               />
             ))}
           </PatternGrid>
+          <Suspense fallback={null}>
+            <SurfaceImageRow target={{ kind: 'floor' }} />
+          </Suspense>
 
           <SectionLabel>{t('wallPaint.floorColour', { palette: t(activeFloorPalette.label) })}</SectionLabel>
           <GroupTabs

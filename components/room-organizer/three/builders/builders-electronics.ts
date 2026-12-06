@@ -3,6 +3,7 @@ import { CAMERA_BRACKET_ARM } from '../../lib/constants';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { cameraMountHeight } from '../camera-vision';
 import { markTvScreen } from '../tv-screens';
+import { markPhotoSurface } from '../user-image-textures';
 import { rodGeometry } from './builders-decor-ii';
 import type * as ThreeNS from 'three';
 
@@ -34,6 +35,13 @@ export function buildTV({ THREE, item, hasCollision, baseColor, opacity }: Build
   );
   bezel.position.set(0, item.height * 0.9, -item.depth * 0.36);
   group.add(bezel);
+  // The player's own photo (#1111) on the screen's face, which looks along −z.
+  if (item.photoRef) {
+    markPhotoSurface(group, {
+      width: item.width * 0.7, height: item.height * 0.8, x: 0, y: item.height * 0.9, z: -item.depth * 0.4 + 0.01,
+      facing: 'back', roughness: 0.3, opacity,
+    });
+  }
 
   return group;
 }

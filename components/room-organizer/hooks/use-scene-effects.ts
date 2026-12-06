@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
 import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
@@ -35,6 +35,7 @@ import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/stre
 import { generateStreet } from '../lib/street-row';
 import { cachedRoomSunHours, planSunHours } from '../lib/sun-hours';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
+import { itemPhotoRef } from '../lib/user-images';
 import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
 import { zoneFinishesKey, zoneFloorPatches } from '../lib/zones';
@@ -73,6 +74,7 @@ import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../
 import { buildSunHoursOverlay, removeSunHoursOverlay, type SunTint } from '../three/sun-hours-overlay';
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
+import { dressItemPhoto, subscribeUserImages, surfaceTexture, userImageReady, userImagesVersion } from '../three/user-image-textures';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { deliveryOverlay } from './delivery-store';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
@@ -362,9 +364,24 @@ export function useSceneEffects({
           floor.facade,
           floor.hiddenWalls,
           zoneFinishesKey(floor),
+          // The player's own images (#1111).
+          floor.floorImage,
+          floor.wallImage,
         ])
       ),
     [layout.floors]
+  );
+  // Which of the floors' and walls' own images (#1111) are decoded: one
+  // ready rebuilds the shell and the partitions that wear it, once.
+  const userImagesTick = useSyncExternalStore(subscribeUserImages, userImagesVersion, userImagesVersion);
+  const surfaceImagesReadyKey = useMemo(
+    () =>
+      layout.floors
+        .flatMap((floor) => [floor.floorImage, floor.wallImage, ...(floor.interiorWalls ?? []).flatMap((wall) => [wall.image, wall.imageB])])
+        .map((image) => (image && userImageReady(image.ref) ? '1' : '0'))
+        .join(''),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.floors, userImagesTick]
   );
 
   // Which outer walls each storey builds: a door or window in one stands back
@@ -581,6 +598,8 @@ export function useSceneEffects({
         // Room corners (#754): head strips where a storey or a roof closes the room.
         roomCorners: { head: index < layout.floors.length - 1 || roofClosesTop, ceilingHoles: computeFloorOpenings(floor) },
         onTextureLoaded: invalidate,
+        floorImage: surfaceTexture(THREE, floor.floorImage),
+        wallImage: surfaceTexture(THREE, floor.wallImage),
       });
       // The reveals and soffit are part of the north wall, so they are built
       // exactly when that wall is: not on the traced ground floor (buildRoom
@@ -625,7 +644,7 @@ export function useSceneEffects({
     // when interior walls do — without this dep a door claimed by a new
     // interior wall stays double-cut into the exterior wall (#119).
     layout.width, layout.height, cutoutKey, shellFinishesKey, wallOpeningsKey, interiorWallsKey, storeyHeightsKey, layout.terrain, layout.entrance,
-    tracedPlansKey,
+    tracedPlansKey, surfaceImagesReadyKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
     // Linings and room corners (#754, #758).
@@ -827,6 +846,10 @@ export function useSceneEffects({
       group.userData.type = ROOM_OBJECT_TAGS.Furniture;
       group.userData.id = spec.item.id;
       scene.add(group);
+      // The player's own photo (#1111), once its image is decoded; not under
+      // the collision tint or on a ghosted storey.
+      const photo = spec.collision || (ghostOtherFloors && !spec.isActive) ? null : itemPhotoRef(spec.fitted);
+      if (photo) dressItemPhoto(THREE, group, photo, invalidate);
       meshes.set(key, { group, buildKey });
       changed = true;
     }
@@ -1289,6 +1312,7 @@ export function useSceneEffects({
           wallHeight,
           ...(wallHeights ? { wallHeights } : {}),
           storeyHeight: storeyHeight(floor),
+          faceImage: (wall, side) => surfaceTexture(THREE, side === 'a' ? wall.image : wall.imageB),
         }
       );
       tagStorey(scene, firstChild, index);
@@ -1308,7 +1332,7 @@ export function useSceneEffects({
     // door/window opening candidates only; the two keys cover exactly that,
     // so a furniture edit doesn't re-extrude every interior wall.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, interiorWallsKey, porchFacadeKey, wallOpeningsKey, storeyHeightsKey, shellActiveKey, allFloors, ghostOtherFloors, walkthroughActive, layout.width, layout.height, cutoutKey, layout.entrance, layout.terrain]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, interiorWallsKey, surfaceImagesReadyKey, porchFacadeKey, wallOpeningsKey, storeyHeightsKey, shellActiveKey, allFloors, ghostOtherFloors, walkthroughActive, layout.width, layout.height, cutoutKey, layout.entrance, layout.terrain]);
 
   // The guard rail round each storey's stairwells (#923), shown and hidden
   // with the partitions.

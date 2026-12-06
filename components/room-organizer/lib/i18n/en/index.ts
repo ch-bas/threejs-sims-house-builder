@@ -37,6 +37,7 @@ import { panelsBEdit } from './panels-b-edit';
 import { panelsBHouse } from './panels-b-house';
 import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
+import { photos } from './photos';
 import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
@@ -84,6 +85,7 @@ export const EN = {
   panelsBView,
   panelsBWalk,
   panelsB,
+  photos,
   plan,
   refusals,
   settings,

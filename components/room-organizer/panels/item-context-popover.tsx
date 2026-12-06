@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
@@ -25,6 +25,7 @@ import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
+import { PHOTO_TYPES } from '../lib/user-images';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
@@ -596,6 +597,13 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
           {/* The electrical layer (#1112): the lights a switch controls. */}
           {isLightSwitch(item.type) && <SwitchLinks item={item} />}
 
+          {/* The player's own photo (#1111), loaded on first use. */}
+          {PHOTO_TYPES.has(item.type) && (
+            <Suspense fallback={null}>
+              <ItemPhoto item={item} />
+            </Suspense>
+          )}
+
           {exploring ? (
             // The picker has no disabled state of its own; a disabled
             // fieldset turns off its colour input and swatches.
@@ -639,6 +647,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
     </div>
   );
 }
+
+const ItemPhoto = lazy(() => import('./item-photo').then((module) => ({ default: module.ItemPhoto })));
 
 /** Vertical travel on the handle that counts as a swipe rather than a tap. */
 const SWIPE_PX = 16;
