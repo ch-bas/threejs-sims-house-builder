@@ -23,7 +23,7 @@ import { coversSceneKey } from './extensions';
 import { type KeepOutBuilding, cutoutKeepOut } from './floor-keep-out';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding } from './footprint';
 import { GROUND_RISE, buildingRects, groundAt as groundPatchAt, groundLot, shownGrounds, stackStandY } from './grounds';
-import { needOfType } from './npc-needs';
+import { needOfType } from './npc-need-types';
 import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, buildNpcNav, cellAt, isFreeAt, isOutdoorCell, npcGroundY } from './npc-path';
 import { type NpcSeat, findNpcSeats, isBedType, isNpcSeat } from './npc-seats';
 import { doorWalkSpan } from './opening-style';
@@ -85,15 +85,24 @@ const GARDEN_FUN_SIDES: Readonly<Record<string, readonly (1 | -1)[]>> = {
 };
 
 /**
- * The ground storey's garden things: placed outdoor items standing off the
- * house, and any seat set out there, a dining chair on the deck or a sofa
- * on the lawn (#1156).
+ * What the lot is built for beyond the house's own (#1156): `anySeat` counts
+ * any seat set out in the garden, a dining chair on the deck or a sofa on the
+ * lawn, as a garden thing. The live walkers and the household summary ask
+ * for it; the career's move-in day (lib/career/house-world) and the pets
+ * keep the outdoor pieces alone, as before.
  */
-function gardenItems(building: GardenBuilding, items: readonly FurnitureItem[]): FurnitureItem[] {
-  const footprint = { width: building.width, height: building.height, cutout: building.cutout };
-  return items.filter(
-    (item) => item.position && (item.category === 'outdoor' || isNpcSeat(item)) && !isInsideBuilding(footprint, item.position.x, item.position.z)
-  );
+export interface GardenNavOptions {
+  anySeat?: boolean;
+}
+
+/** Whether an item stands outside the walls: the porch counts as the house's (#1156 review). */
+function outsideWalls(building: GardenBuilding, item: FurnitureItem): boolean {
+  return item.position !== undefined && !isInsideBuilding({ width: building.width, height: building.height, cutout: building.cutout }, item.position.x, item.position.z);
+}
+
+/** The ground storey's garden things: placed outdoor items standing off the house, and with `anySeat` any seat there (#1156). */
+function gardenItems(building: GardenBuilding, items: readonly FurnitureItem[], options: GardenNavOptions = {}): FurnitureItem[] {
+  return items.filter((item) => (item.category === 'outdoor' || (options.anySeat === true && isNpcSeat(item))) && outsideWalls(building, item));
 }
 
 /**
@@ -129,10 +138,10 @@ export function hasGarden(building: GardenBuilding): boolean {
  * storey, and where there is nothing in the garden to go out for (no
  * garden things and no surfaces), so the nav stays indoors and costs no more.
  */
-export function gardenNavInput(building: GardenBuilding, floorIndex: number): NpcOutdoorInput | null {
+export function gardenNavInput(building: GardenBuilding, floorIndex: number, options: GardenNavOptions = {}): NpcOutdoorInput | null {
   const floor = building.floors[floorIndex];
   if (floorIndex !== 0 || !floor) return null;
-  const garden = gardenItems(building, floor.items);
+  const garden = gardenItems(building, floor.items, options);
   const grounds = shownGrounds({ ...building, frontage: building.frontage });
   if (garden.length === 0 && grounds.length === 0) return null;
 
@@ -313,29 +322,38 @@ export function findGardenSeats(items: readonly FurnitureItem[]): NpcSeat[] {
   return seats;
 }
 
-/**
- * Whether a seat out on the nav's lot is a garden seat to rest on (#1156),
- * whatever its category: not a bed, nor the picnic table (fun), nor a chair tucked in at a table (for a
- * meal only), nor a seat that meets a need of its own (a sofa's rest is
- * already `findNeedSpots`').
- */
-function restsOutside(seat: NpcSeat, nav: NpcNav | undefined): boolean {
-  if (!nav?.outdoor || seat.mealOnly || seat.itemType === 'picnic-table' || isBedType(seat.itemType) || needOfType(seat.itemType) !== null) return false;
-  return onTheLot(nav, seat.x, seat.z);
+/** The lot a seat out there rests on (#1156): the nav, and the building whose walls (porch included) are not the garden. */
+export interface GardenSeatLot {
+  nav: NpcNav;
+  building: GardenBuilding;
 }
 
 /**
- * The garden's own spots (#913): a garden bench, or with the `nav` any other
- * seat out on the lot (#1156), is somewhere to rest; the
+ * Whether a seat out in the garden is a place to rest (#1156), whatever its
+ * category: its item stands outside the walls (not on the porch) and on the
+ * nav's lot. Not a bed, nor the picnic table (fun), nor a chair tucked in at
+ * a table (for a meal only), nor a seat that meets a need of its own (a
+ * sofa's rest is already `findNeedSpots`').
+ */
+function restsOutside(seat: NpcSeat, byId: ReadonlyMap<string, FurnitureItem>, lot: GardenSeatLot | undefined): boolean {
+  if (!lot?.nav.outdoor || seat.mealOnly || seat.itemType === 'picnic-table' || isBedType(seat.itemType) || needOfType(seat.itemType) !== null) return false;
+  const item = byId.get(seat.itemId);
+  return item !== undefined && outsideWalls(lot.building, item) && onTheLot(lot.nav, seat.x, seat.z);
+}
+
+/**
+ * The garden's own spots (#913): a garden bench, or with the `lot` any other
+ * seat out in the garden (#1156), is somewhere to rest; the
  * barbecue (standing at its front), the pool (standing at the middle of
  * either long side, looking in), the trampoline and the swing set (at their
  * front) and the picnic table (sitting on either bench) are fun. The seats come from `findNpcSeats` and `findGardenSeats`;
  * the rest of what meets a need is `findNeedSpots`'.
  */
-export function findGardenSpots(items: readonly FurnitureItem[], seats: readonly NpcSeat[], nav?: NpcNav): NeedSpot[] {
+export function findGardenSpots(items: readonly FurnitureItem[], seats: readonly NpcSeat[], lot?: GardenSeatLot): NeedSpot[] {
   const spots: NeedSpot[] = [];
+  const byId = new Map(lot ? items.map((item) => [item.id, item]) : []);
   for (const seat of seats) {
-    const rest = GARDEN_REST_TYPES.has(seat.itemType) || restsOutside(seat, nav);
+    const rest = GARDEN_REST_TYPES.has(seat.itemType) || restsOutside(seat, byId, lot);
     if (!rest && seat.itemType !== 'picnic-table') continue;
     spots.push({
       key: seat.key,
@@ -375,14 +393,14 @@ export function findGardenSpots(items: readonly FurnitureItem[], seats: readonly
  * is from its own base, and out there the base is where it stands
  * (`stackStandY`: the deck's boards, the slope), not the ground under the
  * sitter's feet that the walker's root follows. Corrects `seatHeight` in
- * place by the difference; seats indoors are left as they are.
+ * place by the difference; seats indoors and on the porch are left as they are.
  */
 export function standGardenSeats(seats: readonly NpcSeat[], items: readonly FurnitureItem[], building: GardenBuilding, nav: NpcNav): void {
   if (!nav.outdoor) return;
   const byId = new Map(items.map((item) => [item.id, item]));
   for (const seat of seats) {
     const item = byId.get(seat.itemId);
-    if (!item || !onTheLot(nav, seat.x, seat.z)) continue;
+    if (!item || !outsideWalls(building, item) || !onTheLot(nav, seat.x, seat.z)) continue;
     const base = stackStandY(item, items, 0, { ...building, frontage: building.frontage }) ?? 0;
     seat.seatHeight += base - npcGroundY(nav, seat.x, seat.z);
   }
@@ -416,13 +434,14 @@ export function indoorOnly<S extends NpcSeat>(
  */
 export function reachableGardenSpots(building: GardenBuilding): NeedSpot[] {
   const floor = building.floors[0];
-  const outdoor = gardenNavInput(building, 0);
+  // As the live walkers see it (#1156): any seat set out there counts.
+  const outdoor = gardenNavInput(building, 0, { anySeat: true });
   if (!floor || !outdoor) return [];
   const keepOut = [...entranceKeepOut(building, 0), ...cutoutKeepOut(building)];
   const nav = buildNpcNav({ items: floor.items, interiorWalls: floor.interiorWalls ?? [], keepOut, roomWidth: building.width, roomDepth: building.height, outdoor });
   if (!nav?.outdoor) return [];
   const seats = [...findNpcSeats(floor.items, { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders }), ...findGardenSeats(floor.items)];
-  return findGardenSpots(floor.items, seats, nav).filter(
+  return findGardenSpots(floor.items, seats, { nav, building }).filter(
     (spot) => onTheLot(nav, spot.x, spot.z) && isFreeAt(nav, spot.x, spot.z) && nav.regionIndoors[nav.region[cellAt(nav, spot.x, spot.z)]!] === 1
   );
 }

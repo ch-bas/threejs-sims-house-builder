@@ -263,7 +263,7 @@ export function buildHouseWorld(given: RoomLayout): HouseWorld {
     const seats = findNpcSeats(floor.items, nav ? { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders } : undefined);
     if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
     let spots = findNeedSpots(floor.items, seats);
-    if (nav?.outdoor) spots = [...spots, ...findGardenSpots(floor.items, seats, nav)];
+    if (nav?.outdoor) spots = [...spots, ...findGardenSpots(floor.items, seats)];
     // Something facing a partition is used from the far side of it by nobody: the walk to it must not cross a wall.
     const walls = floor.interiorWalls ?? [];
     const byId = new Map(floor.items.map((item) => [item.id, item]));

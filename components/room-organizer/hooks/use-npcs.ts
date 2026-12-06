@@ -835,7 +835,8 @@ function syncNpcStoreys(
     const navChanged = signature !== storey.signature;
     if (navChanged) {
       storey.signature = signature;
-      const outdoor = gardenNavInput(building, index);
+      // #1156: any seat set out in the garden is somewhere to go.
+      const outdoor = gardenNavInput(building, index, { anySeat: true });
       storey.nav = buildNpcNav({ items: floor.items, interiorWalls, keepOut, roomWidth: building.width, roomDepth: building.height, outdoor });
       // Garden walkers (#913): open or closed before anyone picks where to go.
       if (storey.nav) storey.nav.outdoorOpen = open;
@@ -858,7 +859,7 @@ function syncNpcStoreys(
       storey.seats = new Map(seats.map((seat) => [seat.key, seat]));
       storey.spots = findNeedSpots(floor.items, seats);
       // Garden walkers (#913): the bench to rest on, and what is left indoors for a closed garden.
-      if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats, nav)];
+      if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats, { nav, building })];
       // Garden chores (#1121): out on the lot only.
       if (nav?.outdoor) storey.spots = [...storey.spots, ...gardenChoreSpots(floor.items).filter((spot) => onTheLot(nav, spot.x, spot.z))];
       storey.indoor = nav ? indoorOnly(nav, storey.seats, storey.spots) : { seats: storey.seats, spots: storey.spots };
