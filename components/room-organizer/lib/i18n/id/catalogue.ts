@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'Sepeda statis',
   'hot-tub': 'Bak air panas',
   'car': 'Mobil',
+  // The electrical layer (#1112)
+  'socket': 'Stopkontak',
+  'double-socket': 'Stopkontak ganda',
+  'light-switch': 'Sakelar lampu',
+  'ceiling-light': 'Lampu plafon',
 
   'lamp:desk': 'Lampu meja',
   'security-camera:dome': 'Kamera dome',

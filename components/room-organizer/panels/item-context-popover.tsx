@@ -14,6 +14,7 @@ import { placedItemVariants } from '../lib/catalog-variants';
 import { CCTV_MODELS, getCctvModel } from '../lib/cctv-models';
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, FURNITURE_CATALOG } from '../lib/constants';
 import { lockedNote } from '../lib/editor-notices';
+import { isLightSwitch } from '../lib/electrical-types';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { plainLabel, type MessageId } from '../lib/i18n';
@@ -30,6 +31,7 @@ import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
+import { SwitchLinks } from './switch-links';
 import type { DoorStyle, FurnitureItem, OpeningStyle, SofaShape, StairsShape, WindowStyle } from '../lib/types';
 
 type ResizableDimension = 'width' | 'depth' | 'height';
@@ -587,6 +589,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               title={exploreHint}
             />
           )}
+
+          {/* The electrical layer (#1112): the lights a switch controls. */}
+          {isLightSwitch(item.type) && <SwitchLinks item={item} />}
 
           {exploring ? (
             // The picker has no disabled state of its own; a disabled

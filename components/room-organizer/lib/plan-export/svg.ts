@@ -14,9 +14,10 @@
 
 import { CURRENCY_SYMBOL } from '../constants';
 import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../custom-furniture';
+import { ELECTRICAL_INK, electricalPlan, legendLabel, linkedLampEnds, symbolShape, type ElectricalPlan, type SymbolShape } from '../electrical';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
-import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
+import { formatAmount, formatArea, formatNumber, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
@@ -119,6 +120,12 @@ export interface SvgExportOptions {
    */
   schedule?: boolean;
   /**
+   * The electrical layer (#1112): fitting symbols and switch links over the
+   * furniture, and its legend under the sheet. On by default; a storey with
+   * no fitting draws nothing and adds no legend.
+   */
+  electrical?: boolean;
+  /**
    * The rectangle to frame, in world metres, in place of the floor's own
    * `planFrameBounds` — e.g. the union of every floor's frame
    * (`buildingFrameBounds`) so every floor's sheet has the same size and the
@@ -212,6 +219,10 @@ const SCHEDULE_ROW_PX = 16;
 const SCHEDULE_HEAD_PX = 52;
 /** Longest item name the schedule prints before eliding. */
 const SCHEDULE_NAME_CHARS = 32;
+/** The electrical legend (#1112): its heading's band and its row pitch, px. */
+const ELECTRICAL_LEGEND_HEAD_PX = 36;
+const ELECTRICAL_LEGEND_ROW_PX = 18;
+const ELECTRICAL_LEGEND_WIDTH_PX = 260;
 
 /**
  * Size of the sheet `layoutToSvg` emits for the same layout, floor and
@@ -309,6 +320,10 @@ interface SheetLayout {
   planWidthPx: number;
   planHeightPx: number;
   schedule: ScheduleRow[] | null;
+  /** The schedule's height under the plan, px; 0 without one. */
+  scheduleHeightPx: number;
+  /** The electrical layer (#1112), or null when it is off or the storey has no fitting. */
+  electrical: ElectricalPlan | null;
   widthPx: number;
   heightPx: number;
 }
@@ -327,6 +342,10 @@ function sheetLayout(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
   const schedule = rows.length > 0 ? rows : null;
   // Heading + one row per line + the total row, then half a margin of paper.
   const scheduleHeightPx = schedule ? SCHEDULE_HEAD_PX + SCHEDULE_ROW_PX * (schedule.length + 1) + margin / 2 : 0;
+  const drawn = options.electrical === false ? null : electricalPlan(floor);
+  const electrical = drawn && drawn.legend.length > 0 ? drawn : null;
+  const legendHeightPx = electrical ? ELECTRICAL_LEGEND_HEAD_PX + ELECTRICAL_LEGEND_ROW_PX * electrical.legend.length + margin / 2 : 0;
+  const widthPx = Math.max(planWidthPx, schedule ? SCHEDULE_WIDTH_PX + 2 * margin : 0, electrical ? ELECTRICAL_LEGEND_WIDTH_PX + 2 * margin : 0);
   return {
     scale,
     margin,
@@ -335,8 +354,10 @@ function sheetLayout(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     planWidthPx,
     planHeightPx,
     schedule,
-    widthPx: schedule ? Math.max(planWidthPx, SCHEDULE_WIDTH_PX + 2 * margin) : planWidthPx,
-    heightPx: planHeightPx + scheduleHeightPx,
+    scheduleHeightPx,
+    electrical,
+    widthPx,
+    heightPx: planHeightPx + scheduleHeightPx + legendHeightPx,
   };
 }
 
@@ -400,6 +421,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
     ...openings.map((item) => renderOpening(item, px, py, scale, theme, wallContext)),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
+    sheet.electrical ? renderElectrical(sheet.electrical, px, py, scale) : '',
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
     `</g>`,
@@ -410,8 +432,61 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderNorthArrow(totalW - margin / 2, margin, theme, northArrowTurn(layout.sunSite)),
     renderScaleBar(layout, margin, scale, totalH, theme, unit),
     sheet.schedule ? renderSchedule(sheet.schedule, margin, totalH, theme, unit) : '',
+    sheet.electrical ? renderElectricalLegend(sheet.electrical, margin, totalH + sheet.scheduleHeightPx, theme) : '',
   ];
   return { widthPx: sheet.widthPx, heightPx: sheet.heightPx, body: body.filter((part) => part !== '') };
+}
+
+/** A symbol's lines and circles as SVG, mapped by `x` and `y`, `unit` px a unit. */
+function symbolSvg(shape: SymbolShape, x: (value: number) => string, y: (value: number) => string, unit: number): string {
+  return [
+    ...shape.lines.map((line) => `<polyline points="${line.map((p) => `${x(p.x)},${y(p.z)}`).join(' ')}"/>`),
+    ...shape.circles.map((circle) => `<circle cx="${x(circle.center.x)}" cy="${y(circle.center.z)}" r="${fmt(circle.radius * unit)}"/>`),
+  ].join('');
+}
+
+/**
+ * The electrical layer (#1112): dashed links from each switch to its lights,
+ * a dot on a lamp that isn't a light point, then the symbols, as the plan.
+ */
+function renderElectrical(plan: ElectricalPlan, px: (x: number) => string, py: (z: number) => string, scale: number): string {
+  const links = plan.links.map((link) => `<line x1="${px(link.from.x)}" y1="${py(link.from.z)}" x2="${px(link.to.x)}" y2="${py(link.to.z)}"/>`);
+  const dots = linkedLampEnds(plan).map((end) => `<circle cx="${px(end.x)}" cy="${py(end.z)}" r="3"/>`);
+  return [
+    `<g class="electrical">`,
+    links.length > 0 ? `<g class="electrical-links" stroke="${ELECTRICAL_INK}" stroke-width="1.25" stroke-dasharray="5 4" fill="none">${links.join('')}</g>` : '',
+    dots.length > 0 ? `<g fill="${ELECTRICAL_INK}">${dots.join('')}</g>` : '',
+    `<g class="electrical-symbols" stroke="${ELECTRICAL_INK}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">`,
+    ...plan.symbols.map((symbol) => `<g data-kind="${symbol.kind}">${symbolSvg(symbol.shape, px, py, scale)}</g>`),
+    `</g>`,
+    `</g>`,
+  ].join('');
+}
+
+/** The electrical legend (#1112) under the plan (and the schedule): a sample of each symbol, its name and how many. */
+function renderElectricalLegend(plan: ElectricalPlan, margin: number, top: number, theme: SvgPlanTheme): string {
+  const left = margin;
+  const right = margin + ELECTRICAL_LEGEND_WIDTH_PX;
+  const parts: string[] = [
+    `<g class="electrical-legend" font-size="10" fill="${theme.label}">`,
+    `<text x="${fmt(left)}" y="${fmt(top + 24)}" font-size="12" font-weight="bold">${escapeHtml(t('electrical.legendTitle'))}</text>`,
+  ];
+  plan.legend.forEach((row, index) => {
+    const y = top + ELECTRICAL_LEGEND_HEAD_PX + ELECTRICAL_LEGEND_ROW_PX * index + ELECTRICAL_LEGEND_ROW_PX / 2;
+    const sample =
+      row.kind === 'link'
+        ? `<line x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(left + 22)}" y2="${fmt(y)}" stroke-dasharray="4 3"/>`
+        : symbolSvg(symbolShape(row.kind, { x: left + 11, z: row.kind === 'light' ? y : y - 7 }, 0, row.kind === 'light' ? 6 : row.kind === 'switch' ? 5 : 4), fmt, fmt, 1);
+    parts.push(
+      `<g class="electrical-legend-row" data-kind="${row.kind}">`,
+      `<g stroke="${ELECTRICAL_INK}" stroke-width="1.25" fill="none" stroke-linecap="round">${sample}</g>`,
+      `<text x="${fmt(left + 30)}" y="${fmt(y + 3.5)}">${escapeHtml(legendLabel(row.kind))}</text>`,
+      `<text x="${fmt(right)}" y="${fmt(y + 3.5)}" text-anchor="end">${escapeHtml(formatNumber(row.count))}</text>`,
+      `</g>`
+    );
+  });
+  parts.push(`</g>`);
+  return parts.join('');
 }
 
 function renderGrid(layout: RoomLayout, margin: number, scale: number, theme: SvgPlanTheme): string {

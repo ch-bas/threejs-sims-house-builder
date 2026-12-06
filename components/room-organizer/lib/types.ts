@@ -155,6 +155,11 @@ export type FurnitureType =
   | 'exercise-bike'
   | 'hot-tub'
   | 'car'
+  // The electrical layer (#1112)
+  | 'socket'
+  | 'double-socket'
+  | 'light-switch'
+  | 'ceiling-light'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -293,6 +298,12 @@ export interface FurnitureItem {
   groupId?: string;
   /** A piece of the player's own furniture (#1110, type `custom-box`): its body. See lib/custom-furniture.ts. */
   customShape?: CustomShape;
+  /**
+   * A light switch only (#1112): the ids of the lamps on its storey it
+   * switches in EXPLORE and links to on the plan's electrical layer. Absent
+   * is none; never empty.
+   */
+  controlsLamps?: string[];
 }
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */
@@ -701,6 +712,8 @@ export interface ViewSettings {
   showCameraVision: boolean;
   /** When true and the house has a sun site, rooms are shaded by their hours of direct sun (#1106). */
   showSunHours?: boolean;
+  /** When true, the 2D plan shows the electrical layer: fitting symbols, switch links and a legend (#1112). */
+  showElectrical: boolean;
 }
 
 export type ThemeKey = 'modern' | 'rustic' | 'minimalist' | 'cozy' | 'tropical';

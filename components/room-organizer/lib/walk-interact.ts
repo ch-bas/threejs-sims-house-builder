@@ -5,6 +5,7 @@
  * is looking at, and the pose it takes to sit.
  */
 
+import { isLightSwitch } from './electrical-types';
 import { isInsideBuilding } from './footprint';
 import { isNightLit } from './night-lights';
 import { isBedType } from './npc-seats';
@@ -104,8 +105,8 @@ function seatOutdoors(seat: FurnitureItem, at: Point, sight: SeatSight): boolean
   return !isInsideBuilding({ width: footprint.width, height: footprint.depth, cutout: footprint.cutout }, at.x, at.z);
 }
 
-/** What `E` acts on (#910): a seat to sit on, or a lamp or a TV to switch. */
-export type Interactable = { kind: 'seat' | 'lamp' | 'tv'; item: FurnitureItem };
+/** What `E` acts on (#910): a seat to sit on, or a lamp, a TV or a wall switch (#1112) to switch. */
+export type Interactable = { kind: 'seat' | 'lamp' | 'tv' | 'switch'; item: FurnitureItem };
 
 export interface InteractOptions {
   /**
@@ -121,14 +122,26 @@ export interface InteractOptions {
 function interactKind(item: FurnitureItem, options: InteractOptions): Interactable['kind'] | null {
   if (isSeat(item)) return 'seat';
   if (options.lamps && isNightLit(item.type)) return 'lamp';
+  // A light switch wired to lamps (#1112) switches them, at the hours they light.
+  if (options.lamps && isLightSwitch(item.type) && (item.controlsLamps?.length ?? 0) > 0) return 'switch';
   if (options.tvs && item.type === 'tv') return 'tv';
   return null;
 }
 
 /** The point the walker's line of sight goes to: where it would sit, or a lamp's or a TV's centre. */
 function targetPoint(kind: Interactable['kind'], item: FurnitureItem, at: Point): Point {
-  return kind === 'seat' ? sitPoint(item, at) : at;
+  if (kind === 'seat') return sitPoint(item, at);
+  // A wall switch (#1112) sits inside the shell's walk collider, which spans
+  // the wall line both ways: look at the room just in front of its plate.
+  if (kind === 'switch') {
+    const facing = item.rotation ?? 0;
+    return { x: at.x + Math.sin(facing) * SWITCH_SIGHT_OFFSET, z: at.z + Math.cos(facing) * SWITCH_SIGHT_OFFSET };
+  }
+  return at;
 }
+
+/** In front of a wall switch, past the walk collider's half of the wall, metres. */
+const SWITCH_SIGHT_OFFSET = 0.1;
 
 /**
  * What the walker at (x, z), facing (dirX, dirZ), would act on with `E`: a

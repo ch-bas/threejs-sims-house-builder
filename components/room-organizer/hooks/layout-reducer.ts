@@ -9,6 +9,8 @@ import {
 } from '../lib/constants';
 import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
+import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
+import { isWallFitting } from '../lib/electrical-types';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
@@ -187,7 +189,9 @@ export type LayoutAction =
   | { type: 'updateGround'; id: string; patch: GroundPatchEdit }
   | { type: 'removeGround'; id: string }
   // the true sun's site (#1106) — on the building
-  | { type: 'setSunSite'; site: SunSite | null };
+  | { type: 'setSunSite'; site: SunSite | null }
+  // the electrical layer (#1112) — target the active floor
+  | { type: 'setSwitchLinks'; id: string; lampIds: readonly string[] };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -260,7 +264,25 @@ export type ZonePatch = Partial<Omit<RoomZone, 'id' | 'floorPattern' | 'floorCol
 export function layoutReducer(state: LayoutState, action: LayoutAction): LayoutState {
   const next = reduceWithEntrance(state, action);
   // applyLayout restores verbatim: undo, redo and loads don't re-fit.
-  return next === state || action.type === 'applyLayout' ? next : followRooms(state, next, action);
+  return next === state || action.type === 'applyLayout' ? next : withSwitchLinksPruned(state, followRooms(state, next, action));
+}
+
+/**
+ * A switch's links follow its storey (#1112): a lamp that left a storey (sold,
+ * removed, cleared, replaced) leaves every switch there. Only storeys whose
+ * items changed are looked at; the state itself when no link goes.
+ */
+function withSwitchLinksPruned(before: LayoutState, state: LayoutState): LayoutState {
+  const previous = new Set(before.layout.floors.map((floor) => floor.items));
+  let changed = false;
+  const floors = state.layout.floors.map((floor) => {
+    if (previous.has(floor.items)) return floor;
+    const items = pruneSwitchLinks(floor.items);
+    if (items === floor.items) return floor;
+    changed = true;
+    return { ...floor, items };
+  });
+  return changed ? { ...state, layout: { ...state.layout, floors } } : state;
 }
 
 function reduceWithEntrance(state: LayoutState, action: LayoutAction): LayoutState {
@@ -840,7 +862,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // alone, and no wall owned it any more (#740).
       return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
-        if (!isOpening(item.type) || !item.position) return { rotation: action.rotation };
+        if (!(isOpening(item.type) || isWallFitting(item.type)) || !item.position) return { rotation: action.rotation };
         const settled = settleWallMountedItem(
           { ...item, rotation: action.rotation },
           item.position,
@@ -915,8 +937,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         // Doors, windows and cameras belong to their wall and stay on it:
         // orbiting them and re-snapping to the nearest wall stacked every
         // opening of one wall on the same spot (#583).
+        // The electrical layer's wall fittings (#1112) stay on their wall the same way.
         const selected = floor.items.filter(
-          (item) => action.ids.has(item.id) && item.position && !isWallMounted(item.type)
+          (item) => action.ids.has(item.id) && item.position && !isWallMounted(item.type) && !isWallFitting(item.type)
         );
         if (selected.length === 0) return floor;
         let cx = 0;
@@ -1109,10 +1132,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // cloned under fresh ids they would outlive every re-fit (#273). The
       // garden stays on the ground: a cloned tree would float in the sky,
       // where placement refuses outdoor items anyway (#345).
+      const cloned = source.items.filter((item) => item.id !== ENTRANCE_DOOR_ID && item.category !== 'outdoor');
+      // A switch on the copy controls the copied lamps (#1112).
       const clonedItems: FurnitureItem[] = remapGroupIds(
-        source.items
-          .filter((item) => item.id !== ENTRANCE_DOOR_ID && item.category !== 'outdoor')
-          .map((item, idx) => ({ ...item, id: `${item.type}-${action.idSuffix}-${idx}` })),
+        remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...item, id: `${item.type}-${action.idSuffix}-${idx}` }))),
         action.idSuffix
       );
       const clonedWalls: InteriorWall[] | undefined = source.interiorWalls
@@ -1280,6 +1303,13 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => withGroundAdded(layout, action.ground));
     case 'updateGround':
       return withLayout(state, (layout) => withGroundUpdated(layout, action.id, action.patch));
+    // A switch's lamps (#1112): wiring, not geometry, so a lock doesn't stop it.
+    case 'setSwitchLinks':
+      return withActiveFloor(state, (floor) => {
+        const relinked = relinkedSwitch(floor.items, action.id, action.lampIds);
+        return relinked ? { ...floor, items: floor.items.map((item) => (item.id === action.id ? relinked : item)) } : floor;
+      });
+
     case 'removeGround':
       return withLayout(state, (layout) => withGroundRemoved(layout, action.id));
 
@@ -1567,10 +1597,10 @@ function clampWall(wall: InteriorWall): InteriorWall | null {
 /**
  * Whether rotateSelection turns `item` when it is selected: not when locked
  * (#115, #209), not the porch's door (#357), and not a door, window or camera,
- * which stays on its wall (#583).
+ * which stays on its wall (#583), nor a socket or a switch (#1112).
  */
 function turnsInSelection(item: FurnitureItem): boolean {
-  return !item.locked && item.id !== ENTRANCE_DOOR_ID && !isWallMounted(item.type);
+  return !item.locked && item.id !== ENTRANCE_DOOR_ID && !isWallMounted(item.type) && !isWallFitting(item.type);
 }
 
 /** Whether rotateSelection over `ids` turns anything: if not, R is refused. */

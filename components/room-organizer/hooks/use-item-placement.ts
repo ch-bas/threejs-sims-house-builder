@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET, GRID_SIZE_METERS } from '../lib/constants';
+import { isWallFitting } from '../lib/electrical-types';
 import { formatNumber } from '../lib/format';
 import {
   snapToGrid as snapValueToGrid,
@@ -10,7 +11,7 @@ import {
 import { NO_WALLS, wallContact, wallLineKey, type WallContact } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { runPrice } from '../lib/item-run';
-import { isOpening, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
+import { isOpening, seatWallFitting, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
 import { ghostItem } from '../lib/placement-ghost';
 import type { LayoutActions } from './use-layout-state';
@@ -214,6 +215,10 @@ export function useItemPlacement({
         const snapped = snapOpeningToWall({ position: { x, z }, itemWidth: catalogItem.width, roomWidth, roomDepth, interiorWalls, ...gap });
         return { position: snapped.position, rotation: snapped.rotation };
       }
+      // A socket or a switch (#1112) goes flush on the nearest wall, facing out of it.
+      if (isWallFitting(catalogItem.type)) {
+        return seatWallFitting({ position: { x, z }, itemWidth: catalogItem.width, itemDepth: catalogItem.depth, roomWidth, roomDepth, interiorWalls, ...gap });
+      }
       if (catalogItem.type === 'security-camera') {
         const snapped = snapWallMountedItem({
           position: { x, z },
@@ -265,6 +270,21 @@ export function useItemPlacement({
         // updateItem, not setRotation: catalog items are born locked (#11)
         // and the reducer refuses setRotation on locked items (#209).
         actions.updateItem(id, { rotation: snapped.rotation });
+        return id;
+      }
+      if (isWallFitting(catalogItem.type)) {
+        const seated = seatWallFitting({
+          position: position ?? { x: 0, z: 0 },
+          itemWidth: catalogItem.width,
+          itemDepth: catalogItem.depth,
+          roomWidth,
+          roomDepth,
+          interiorWalls: activeFloor.interiorWalls ?? [],
+          ...gap,
+        });
+        const id = actions.addCatalogItem(catalogItem, seated.position);
+        // updateItem: the item is born locked, and setRotation refuses that (#209).
+        actions.updateItem(id, { rotation: seated.rotation });
         return id;
       }
       if (catalogItem.type === 'security-camera') {

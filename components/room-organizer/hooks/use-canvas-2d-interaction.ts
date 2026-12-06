@@ -25,6 +25,7 @@ import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../thre
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
+import { useToolShown } from './use-app-mode';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
 import type { WallGrabInfo, WallMovePreview } from './use-wall-edit';
@@ -190,6 +191,8 @@ export interface UseCanvas2DInteractionParams {
     drawWallMode?: boolean;
     /** The measure tool (#921): a tap places a snapped point, a drag pans. */
     measurementMode?: boolean;
+    /** The electrical layer (#1112), repainted with the plan. */
+    showElectrical?: boolean;
   };
   selectedItemId: string | null;
   extraSelectedIds: ReadonlySet<string>;
@@ -295,6 +298,10 @@ export function useCanvas2DInteraction(
 ): UseCanvas2DInteractionResult {
   const paramsRef = useRef(params);
   paramsRef.current = params;
+  // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
+  const electricalShown = useToolShown('electrical');
+  const electricalShownRef = useRef(electricalShown);
+  electricalShownRef.current = electricalShown;
   // Stable for the store's lifetime (use-layout-store), so the effect below
   // can close over it without re-subscribing.
   const layoutActions = useLayoutActions();
@@ -559,6 +566,7 @@ export function useCanvas2DInteraction(
         showFloorBelow: view.showFloorBelow,
         // The committed storey's rooms (#1106): a drag moves no window until it lands.
         sunHours: planSunHours(committed, committed.floors.findIndex((floor) => floor.id === activeFloor.id), view.showSunHours),
+        showElectrical: view.showElectrical === true && electricalShownRef.current,
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
         roomsToName,

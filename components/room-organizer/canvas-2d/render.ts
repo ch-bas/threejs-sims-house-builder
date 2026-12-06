@@ -24,6 +24,7 @@ import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { storeyPlan, storeyPlanOf } from '../lib/storey-plans';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
+import { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
@@ -52,6 +53,8 @@ export interface Render2DOptions {
   showMeasurements: boolean;
   showWiFiSignals: boolean;
   showHeatmap?: boolean;
+  /** The electrical layer (#1112): fitting symbols, switch links and their legend over the furniture. */
+  showElectrical?: boolean | undefined;
   /** Paint the storey below faintly under the grid (#624). Only the full-size plan passes it. */
   showFloorBelow?: boolean;
   /** The zone rectangle being dragged out, drawn over everything as a dashed outline (#155). */
@@ -358,6 +361,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // A room's stars go over its furniture: a kitchen's counters run along the
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
+  const electrical = options.showElectrical ? drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);
@@ -389,6 +393,7 @@ export function render2DTopDown(options: Render2DOptions): void {
     };
     drawSunHoursLegend(ctx, options.sunHours.day, { width: viewWidth, height: viewHeight }, plan, legendHud);
   }
+  if (electrical && electrical.legend.length > 0) drawElectricalLegendBox(ctx, options, electrical, { width: viewWidth, height: viewHeight }, { scale, offsetX, offsetY }, heatmapPeak > 0);
 
   if (options.offPlan && options.offPlan.length > 0) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
@@ -413,6 +418,35 @@ export function render2DTopDown(options: Render2DOptions): void {
   if (options.calibrationPoints?.length) drawCalibrationPoints(ctx, layout, options.calibrationPoints, offsetX, offsetY, scale, options.calibrationRect === true);
   // The measure tool (#921).
   if (options.measurePreview) drawMeasurePreview(ctx, layout, options.measurePreview, offsetX, offsetY, scale, unit);
+}
+
+/**
+ * The electrical legend (#1112), placed like the heatmap's and clear of it
+ * when both show: the heatmap's box counts as one more panel to keep off.
+ */
+function drawElectricalLegendBox(
+  ctx: CanvasRenderingContext2D,
+  options: Render2DOptions,
+  electrical: ReturnType<typeof drawElectricalLayer>,
+  view: { width: number; height: number },
+  { scale, offsetX, offsetY }: { scale: number; offsetX: number; offsetY: number },
+  heatmapShown: boolean
+): void {
+  const { layout } = options;
+  const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
+  const plan: Rect = {
+    left: offsetX + (fit.minX + layout.width / 2) * scale,
+    top: offsetY + (fit.minZ + layout.height / 2) * scale,
+    right: offsetX + (fit.maxX + layout.width / 2) * scale,
+    bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
+  };
+  const hud = [...(options.hudRects ?? [])];
+  if (heatmapShown) {
+    const spot = planLegendSpot(view, plan, hud, HEATMAP_LEGEND_SIZE);
+    hud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
+  }
+  const size = electricalLegendSize(ctx, electrical);
+  drawElectricalLegend(ctx, electrical, planLegendSpot(view, plan, hud, size), size);
 }
 
 /**

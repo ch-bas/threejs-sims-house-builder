@@ -170,7 +170,9 @@ function expectValidR2000(dxf: string): void {
   }
   expect([...tables.keys()]).toEqual(['VPORT', 'LTYPE', 'LAYER', 'STYLE', 'VIEW', 'UCS', 'APPID', 'DIMSTYLE', 'BLOCK_RECORD']);
   expect(tables.get('LTYPE')).toEqual(expect.arrayContaining(['BYBLOCK', 'BYLAYER', 'CONTINUOUS']));
-  expect(tables.get('LAYER')).toEqual(['0', ...DXF_LAYERS]);
+  // ELECTRICAL (#1112) only when something is drawn on it, so older drawings keep their bytes.
+  const electrical = sections.get('ENTITIES')!.some((record) => tag(record, 8) === 'ELECTRICAL');
+  expect(tables.get('LAYER')).toEqual(['0', ...DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || electrical)]);
   expect(tables.get('STYLE')).toContain('STANDARD');
   expect(tables.get('APPID')).toContain('ACAD');
   expect(tables.get('DIMSTYLE')).toContain('STANDARD');
@@ -224,11 +226,11 @@ describe('layoutToDxf', () => {
     expect(dxf).toContain('$EXTMAX\n10\n8.980\n20\n8.500\n30\n0.000');
   });
 
-  it('keeps the plan layers and adds COVERAGE and DIMENSIONS', () => {
-    expect(DXF_LAYERS).toEqual(['WALLS', 'INTERIOR', 'OPENINGS', 'FURNITURE', 'LABELS', 'STAIRWELL', 'COVERAGE', 'DIMENSIONS', 'ZONES', 'STAIR-CUT', 'GROUNDS']);
+  it('keeps the plan layers and adds COVERAGE and DIMENSIONS (ELECTRICAL only with a fitting, #1112)', () => {
+    expect(DXF_LAYERS).toEqual(['WALLS', 'INTERIOR', 'OPENINGS', 'FURNITURE', 'LABELS', 'STAIRWELL', 'COVERAGE', 'DIMENSIONS', 'ZONES', 'STAIR-CUT', 'GROUNDS', 'ELECTRICAL']);
     const { layout, floor } = makeFixture();
     const dxf = layoutToDxf(layout, floor);
-    for (const layer of ['0', ...DXF_LAYERS]) {
+    for (const layer of ['0', ...DXF_LAYERS.filter((name) => name !== 'ELECTRICAL')]) {
       expect(dxf).toContain(`0\nLAYER\n`);
       expect(dxf).toMatch(new RegExp(`AcDbLayerTableRecord\\n2\\n${layer}\\n`));
     }

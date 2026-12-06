@@ -1,5 +1,6 @@
 import { catalogFields } from './catalog-variants';
 import { FURNITURE_CATALOG } from './constants';
+import { isWallFitting } from './electrical-types';
 import { rotatedHalfExtents } from './footprint';
 import { hasCollisions, itemsOverlap, type KeepOutRect } from './geometry';
 import { remapGroupIds } from './groups';
@@ -127,7 +128,7 @@ interface ResolvedSpec {
 type PieceKind = 'fitted' | 'wall' | 'outdoor';
 
 function pieceKind(base: Pick<SetItemSnapshot, 'type' | 'category'>): PieceKind {
-  if (isWallMounted(base.type)) return 'wall';
+  if (isWallMounted(base.type) || isWallFitting(base.type)) return 'wall';
   return base.category === 'outdoor' ? 'outdoor' : 'fitted';
 }
 

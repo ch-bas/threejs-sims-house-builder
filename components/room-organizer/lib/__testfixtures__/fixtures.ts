@@ -88,6 +88,7 @@ export function makeViewSettings(overrides: Partial<ViewSettings> = {}): ViewSet
     showItemLabels: false,
     showNpcs: false,
     showCameraVision: true,
+    showElectrical: false,
     ...overrides,
   };
 }

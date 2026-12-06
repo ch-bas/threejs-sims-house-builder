@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROOF_EAVE_OVERHANG } from '../lib/dormers';
+import { switchTurnsOn, wiredLamps } from '../lib/electrical';
 import { createNpcHandOff } from '../lib/npc-bodies';
 import { streetDryBoxes } from '../lib/street-row';
 import { streetSiteOf } from '../lib/walk-collision';
@@ -133,11 +134,24 @@ export function useSceneLife({
   }, [layout, viewStore, sceneRef, invalidate]);
 
   // Lamps and TVs switched with `E` (#910): the store's session sets, read live.
+  // A wall switch (#1112) stands for the lamps it controls: off when all of
+  // them are, and `E` lights them all when they are, else puts them all out.
+  const floorsRef = useRef(layout.floors);
+  floorsRef.current = layout.floors;
   const switches = useMemo<WalkSwitches>(
     () => ({
       lit: () => computeSiteSkyProfile(viewStore.getState().view.timeOfDay, 'clear', layoutStore.getState().layout.sunSite ?? null).lamps > 0,
-      isOff: (id) => viewStore.getState().lampsOff.has(id),
-      toggle: (id) => viewStore.getState().actions.switchLamp(id),
+      isOff: (id) => {
+        const { lampsOff } = viewStore.getState();
+        const wired = wiredLamps(floorsRef.current, id);
+        return wired ? wired.every((lamp) => lampsOff.has(lamp)) : lampsOff.has(id);
+      },
+      toggle: (id) => {
+        const { lampsOff, actions } = viewStore.getState();
+        const wired = wiredLamps(floorsRef.current, id);
+        if (wired) actions.setLampsOff(wired, !switchTurnsOn(wired, (lamp) => lampsOff.has(lamp)));
+        else actions.switchLamp(id);
+      },
       // A TV is on for the player, or watched by a walker the player didn't switch it off on (#910).
       tvOn: (id) => {
         const scene = sceneRef.current;

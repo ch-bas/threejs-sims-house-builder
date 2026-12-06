@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'Heimtrainer',
   'hot-tub': 'Whirlpool',
   'car': 'Auto',
+  // The electrical layer (#1112)
+  'socket': 'Steckdose',
+  'double-socket': 'Doppelsteckdose',
+  'light-switch': 'Lichtschalter',
+  'ceiling-light': 'Deckenleuchte',
 
   'lamp:desk': 'Schreibtischleuchte',
   'security-camera:dome': 'Dome-Kamera',

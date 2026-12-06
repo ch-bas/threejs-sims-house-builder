@@ -692,9 +692,10 @@ describe('persisted-field whitelist and bounds (#350)', () => {
   });
 
   it('keeps every field a fully-populated item can carry', () => {
+    // A switch, so its lamp links (#1112) are kept: they name the lamp beside it.
     const item: Required<FurnitureItem> = {
       id: 'cam',
-      type: 'security-camera',
+      type: 'light-switch',
       name: 'Camera',
       width: 0.2,
       depth: 0.2,
@@ -724,8 +725,10 @@ describe('persisted-field whitelist and bounds (#350)', () => {
       sillHeight: 0.9,
       groupId: 'group-1',
       customShape: 'l-shape',
+      controlsLamps: ['lamp-1'],
     };
-    const layout = makeLayout({ floors: [makeFloor({ items: [item] })] });
+    const lamp = makeItem({ id: 'lamp-1', type: 'lamp', category: 'electronics', position: { x: 0, z: 0 } });
+    const layout = makeLayout({ floors: [makeFloor({ items: [item, lamp] })] });
     expect(parseStoredLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
   });
 

@@ -169,6 +169,8 @@ export interface LayoutActions {
   addGround(ground: Omit<GroundPatch, 'id'>): string;
   updateGround(id: string, patch: GroundPatchEdit): void;
   removeGround(id: string): void;
+  /** The lamps a light switch on the active floor controls (#1112). */
+  setSwitchLinks(id: string, lampIds: readonly string[]): void;
 }
 
 export interface UseLayoutStateResult {

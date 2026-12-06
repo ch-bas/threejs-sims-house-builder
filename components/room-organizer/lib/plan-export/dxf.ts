@@ -34,10 +34,12 @@
  *   on the same layers at the same 1:1 scale, each with its own title (#405).
  */
 
+import { electricalPlan, legendKey, linkedLampEnds, symbolShape, type ElectricalPlan, type SymbolShape } from '../electrical';
 import { floorKeepOut } from '../floor-keep-out';
 import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
 import { stripXmlIllegal } from '../html-escape';
+import { electrical as ENGLISH } from '../i18n/en/electrical';
 import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
@@ -90,6 +92,7 @@ export const DXF_LAYERS = [
   'ZONES',
   'STAIR-CUT',
   'GROUNDS',
+  'ELECTRICAL',
 ] as const;
 
 export type DxfLayer = (typeof DXF_LAYERS)[number];
@@ -107,6 +110,7 @@ const LAYER_COLOURS: Record<DxfLayer, number> = {
   ZONES: 30,
   'STAIR-CUT': 8,
   GROUNDS: 3,
+  ELECTRICAL: 200,
 };
 
 export interface DxfExportOptions {
@@ -121,6 +125,8 @@ export interface DxfExportOptions {
   dimensions?: boolean;
   /** A chain of dimensions along each exterior wall with an opening, on DIMENSIONS (default off, #630); needs `dimensions`. */
   openingDimensions?: boolean;
+  /** Fitting symbols, dashed switch links and a legend on ELECTRICAL (default on, #1112); a storey without a fitting draws none. */
+  electrical?: boolean;
 }
 
 /** Perpendicular jamb-tick length at each end of an opening, in metres. */
@@ -193,6 +199,7 @@ class DxfDocument {
 
   /** Common entity head: type, handle, owner (model space), layer. */
   private head(type: string, layer: string, out: string[]): void {
+    if (layer === 'ELECTRICAL') this.electrical = true;
     pair(out, 0, type);
     pair(out, 5, this.handle());
     pair(out, 330, this.modelSpaceRecord);
@@ -202,6 +209,11 @@ class DxfDocument {
 
   /** A dashed LINE uses the DASHED linetype, which the LTYPE table then carries (#922). */
   private dashed = false;
+  /**
+   * Something drew on ELECTRICAL (#1112): only then does the LAYER table list
+   * it, so a drawing without fittings stays byte for byte what it was.
+   */
+  private electrical = false;
 
   line(layer: DxfLayer, from: CadPoint, to: CadPoint, dashed = false): void {
     const out = this.entities;
@@ -412,8 +424,9 @@ class DxfDocument {
         pair(out, 74, 0);
       }
     });
-    table('LAYER', DXF_LAYERS.length + 1, (owner) => {
-      for (const layer of ['0', ...DXF_LAYERS] as const) {
+    const layers = DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || this.electrical);
+    table('LAYER', layers.length + 1, (owner) => {
+      for (const layer of ['0', ...layers] as const) {
         record('LAYER', owner, 'AcDbLayerTableRecord', layer);
         pair(out, 62, layer === '0' ? 7 : LAYER_COLOURS[layer]);
         pair(out, 6, 'CONTINUOUS');
@@ -629,6 +642,8 @@ function emitFloor(
   for (const { from, to } of stairCutHatch(layout, floor)) {
     doc.line('STAIR-CUT', cad(from.x, from.z), cad(to.x, to.z));
   }
+  const electrical = options.electrical === false ? null : electricalPlan(floor);
+  if (electrical && electrical.legend.length > 0) emitElectrical(doc, electrical, cad);
 
   const showChains = options.dimensions !== false && options.openingDimensions === true;
   // CAD files stay in metres whatever the editor shows (#725): $INSUNITS says so.
@@ -639,10 +654,51 @@ function emitFloor(
   for (const chain of chains) emitOpeningChain(doc, chain, content, cad);
   const [northEastX, northEastY] = cad(content.maxX, content.minZ);
   emitNorthArrow(doc, [northEastX + chainBand, northEastY], northArrowTurn(layout.sunSite));
+  // The electrical legend (#1112) under the plan, clear of its dimension strings.
+  if (electrical && electrical.legend.length > 0) {
+    const [southWestX, southWestY] = cad(content.minX, content.maxZ);
+    emitElectricalLegend(doc, electrical, [southWestX - chainBand, southWestY - chainBand - ELECTRICAL_LEGEND_DROP_M]);
+  }
 
   // Floor title above the plan content (the north wall, unless something stands beyond it).
   const [titleX] = cad(-hw, 0);
   doc.text('LABELS', [titleX, northEastY + 0.5 + chainBand], TITLE_TEXT_HEIGHT, `${layout.name} - ${floor.name}`);
+}
+
+/** Below the plan content to the electrical legend's heading, metres: past the room's dimension line and its text. */
+const ELECTRICAL_LEGEND_DROP_M = 1.2;
+/** The legend's row pitch and a sample symbol's size, metres. */
+const ELECTRICAL_LEGEND_ROW_M = 0.32;
+const ELECTRICAL_SAMPLE_M = 0.08;
+
+/** A symbol's marks on ELECTRICAL: open polylines and circles, mapped by `at`. */
+function emitSymbol(doc: DxfDocument, shape: SymbolShape, at: (x: number, z: number) => CadPoint): void {
+  for (const line of shape.lines) doc.polyline('ELECTRICAL', line.map((p) => at(p.x, p.z)), false);
+  for (const circle of shape.circles) doc.circle('ELECTRICAL', at(circle.center.x, circle.center.z), circle.radius);
+}
+
+/** The electrical layer (#1112): dashed switch links, a dot on a lamp that isn't a light point, the symbols. */
+function emitElectrical(doc: DxfDocument, plan: ElectricalPlan, cad: (x: number, z: number) => CadPoint): void {
+  for (const link of plan.links) doc.line('ELECTRICAL', cad(link.from.x, link.from.z), cad(link.to.x, link.to.z), true);
+  for (const end of linkedLampEnds(plan)) doc.circle('ELECTRICAL', cad(end.x, end.z), 0.04);
+  for (const symbol of plan.symbols) emitSymbol(doc, symbol.shape, cad);
+}
+
+/** The legend from `top` (CAD, its heading's baseline) down: a sample of each symbol, its name and how many. */
+function emitElectricalLegend(doc: DxfDocument, plan: ElectricalPlan, [left, top]: CadPoint): void {
+  doc.text('ELECTRICAL', [left, top], LABEL_TEXT_HEIGHT, ENGLISH.legendTitle);
+  plan.legend.forEach((row, index) => {
+    const y = top - ELECTRICAL_LEGEND_ROW_M * (index + 1);
+    const centre = y + DIMENSION_TEXT_HEIGHT / 2;
+    if (row.kind === 'link') {
+      doc.line('ELECTRICAL', [left, centre], [left + 0.3, centre], true);
+    } else {
+      // CAD's Y is up: the sample's plan z runs down from the row's centre.
+      const shape = symbolShape(row.kind, { x: 0, z: row.kind === 'light' ? 0 : -ELECTRICAL_SAMPLE_M * 1.2 }, 0, ELECTRICAL_SAMPLE_M);
+      emitSymbol(doc, shape, (x, z) => [left + 0.15 + x, centre - z]);
+    }
+    doc.text('ELECTRICAL', [left + 0.45, y], DIMENSION_TEXT_HEIGHT, `${ENGLISH[legendKey(row.kind)]}  ${row.count}`);
+  });
 }
 
 /** Room zones (#571): the outline, then name and area on two lines, like the SVG's `renderZones`. */

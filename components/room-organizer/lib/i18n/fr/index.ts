@@ -15,6 +15,7 @@ import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
 import { common } from './common';
 import { editor } from './editor';
+import { electrical } from './electrical';
 import { exports } from './exports';
 import { format } from './format';
 import { furniture } from './furniture';
@@ -55,6 +56,7 @@ const FR: LanguageCatalogue = {
   catalogue,
   common,
   editor,
+  electrical,
   exports,
   format,
   furniture,

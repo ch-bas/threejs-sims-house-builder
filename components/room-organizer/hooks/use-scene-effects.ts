@@ -76,6 +76,7 @@ import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
+import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useLanguage } from './use-t';
@@ -257,6 +258,8 @@ export function useSceneEffects({
   tvsOn = NO_TVS_ON,
 }: UseSceneEffectsParams): void {
   const activeFloorY = floorElevation(layout.floors, activeFloorIndex);
+  // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
+  const electricalShown = useToolShown('electrical');
   // The furniture groups in the scene by furnitureMeshKey, with the build
   // key each was built from (#404).
   const furnitureMeshesRef = useRef(new Map<string, { group: ThreeNS.Group; buildKey: string }>());
@@ -1716,6 +1719,7 @@ export function useSceneEffects({
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
         sunHours: planSunHours(layout, activeFloorIndex, view.showSunHours),
+        showElectrical: view.showElectrical && electricalShown,
         ...planEditRef.current,
         hasCollision: (item) => hasCollisions(item, activeFloor.items, layout.width, layout.height, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
         // The plan fits the room and the items outside it, in the part of
@@ -1773,7 +1777,7 @@ export function useSceneEffects({
       removeRepaintHandler();
       if (paint2DRef.current === paint) paint2DRef.current = null;
     };
-  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, view.showSunHours, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
+  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, view.showSunHours, view.showElectrical, electricalShown, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
 
   // The dock folding, the tray opening or a panel mounting moves the plan's
   // free area: repaint. Keyed on the view alone, so a layout edit doesn't

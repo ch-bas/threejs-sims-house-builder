@@ -6,6 +6,7 @@
  */
 
 import { CAMERA_BRACKET_ARM } from './constants';
+import { isWallFitting } from './electrical-types';
 import { shellWalls } from './footprint';
 import type { FootprintCutout, InteriorWall, WallId } from './types';
 
@@ -269,6 +270,33 @@ export function snapWallMountedItem(options: SnapOpeningOptions & { itemDepth: n
 }
 
 /**
+ * A socket or a switch (#1112) set flush on the nearest wall: its back on the
+ * face, on the side of the wall the position is on, facing out from it.
+ */
+export function seatWallFitting(options: SnapOpeningOptions & { itemDepth: number }): { position: { x: number; z: number }; rotation: number } {
+  const wall = snapOpeningToWall(options);
+  // A shell wall's line is its inner face; a partition's is its centreline.
+  const interior = wall.wallKind === 'interior' && wall.interiorWall;
+  const side = interior ? interiorWallSide(options.position, wall.interiorWall!) : 1;
+  const inset = options.itemDepth / 2 + WALL_FITTING_GAP + (interior ? INTERIOR_WALL_HALF_THICKNESS : 0);
+  // Three's rotation.y faces local +Z along (sin θ, cos θ): out from the face.
+  const rotation = turnOf(wall.rotation + (side < 0 ? Math.PI : 0));
+  return {
+    position: { x: wall.position.x + Math.sin(rotation) * inset, z: wall.position.z + Math.cos(rotation) * inset },
+    rotation,
+  };
+}
+
+/** A fitting's back stands this far off the wall face, so the two never z-fight. */
+const WALL_FITTING_GAP = 0.003;
+
+/** An angle in [0, 2π). */
+function turnOf(angle: number): number {
+  const TAU = Math.PI * 2;
+  return ((angle % TAU) + TAU) % TAU;
+}
+
+/**
  * Re-seat a wall-mounted item against the nearest wall.
  *
  * - Default (flush): the item's back rests on the wall and its body sits on
@@ -359,6 +387,24 @@ export function settleWallMountedItem(
     // only re-derive the rotation when the opening actually left its wall
     // axis, e.g. dragged onto a perpendicular wall (#144).
     if (!isOnWallAxis(item.rotation ?? 0, snapped.rotation)) patch.rotation = snapped.rotation;
+    return patch;
+  }
+  // The electrical layer's wall fittings (#1112) sit flush, facing the side they were put on.
+  if (isWallFitting(item.type)) {
+    const seated = seatWallFitting({
+      position,
+      itemWidth: item.width,
+      itemDepth: item.depth,
+      roomWidth,
+      roomDepth,
+      interiorWalls,
+      cutout,
+      ...(frontGap ? { frontGap } : {}),
+      ...prefer,
+    });
+    const patch: SettledPlacement = { position: seated.position };
+    const turn = turnOf((item.rotation ?? 0) - seated.rotation);
+    if (turn > 1e-3 && turn < Math.PI * 2 - 1e-3) patch.rotation = seated.rotation;
     return patch;
   }
   if (item.type === 'security-camera') {

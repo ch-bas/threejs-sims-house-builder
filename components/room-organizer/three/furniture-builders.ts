@@ -15,6 +15,8 @@ import {
   buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
   buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
 } from './builders/builders-decor-ii';
+// The electrical layer (#1112)
+import { buildCeilingLight, buildDoubleSocket, buildLightSwitch, buildSocket } from './builders/builders-electrical';
 import {
   buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera, buildTreadmill, buildExerciseBike,
 } from './builders/builders-electronics';
@@ -206,6 +208,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   car: buildCar,
   // The player's own furniture (#1110)
   'custom-box': buildCustomPiece,
+  // The electrical layer (#1112)
+  socket: buildSocket,
+  'double-socket': buildDoubleSocket,
+  'light-switch': buildLightSwitch,
+  'ceiling-light': buildCeilingLight,
 };
 
 /**

@@ -4,6 +4,7 @@ import { careerLockRefusal } from '../lib/career/career-store';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
 import { lockedMessage, notifyRefused, notifyRefusedOnce, notifyWithUndo, removedMessage, removedNames, wallsGoneMessage } from '../lib/editor-notices';
+import { duplicatedSwitchLinks } from '../lib/electrical';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
@@ -366,7 +367,16 @@ export function useItemCommands({
       // Duplicate the primary first so it becomes the new primary, then the
       // remaining selected items in a stable order.
       const others = multi ? Array.from(allSelectedIds).filter((id) => id !== primaryId) : [];
-      const copies = [primaryId, ...others].map((id) => actions.duplicateItem(id)).filter(itemExists);
+      const sources = [primaryId, ...others];
+      const made = sources.map((id) => actions.duplicateItem(id));
+      const copies = made.filter(itemExists);
+      // Switch links (#1112): a lone switch's copy keeps them (two-way
+      // switching); a selection's copied switches move them to the copied
+      // lamps, as paste does.
+      if (multi) {
+        const copyOf = new Map(sources.flatMap((id, index) => (itemExists(made[index]!) ? [[id, made[index]!] as const] : [])));
+        for (const { id, lampIds } of duplicatedSwitchLinks(copying, copyOf)) actions.setSwitchLinks(id, lampIds);
+      }
       const [newPrimary, ...newExtras] = copies;
       if (newPrimary === undefined) {
         playCue('refused');
