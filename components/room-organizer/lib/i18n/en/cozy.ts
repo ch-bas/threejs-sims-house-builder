@@ -1,7 +1,7 @@
 /** Cosy prompts (#1124): relaxed decorating prompts, their list, checklist and photo moment. */
 export const cozy = {
   title: 'Cosy prompts',
-  help: 'Relaxed decorating in a small ready-made room: no money, no stars, no clock and nothing to fail.',
+  help: 'Relaxed decorating in a small ready-made room: no budget, no stars, no clock and nothing to fail.',
   versusChallenges: 'Challenges, above, have funds and goals to meet; these don’t.',
   /** done, total: prompts finished in this browser. */
   finishedCount: '{done} of {total} finished',
@@ -10,7 +10,7 @@ export const cozy = {
   started: 'Started “{name}”.',
   replaceTitle: 'Start the cosy prompt “{name}” instead of this house?',
   chipKind: 'Cosy prompt',
-  chipNote: 'No money, no stars, no clock: take your time.',
+  chipNote: 'No budget, no stars, no clock: take your time.',
   /** name: the prompt's name. */
   wishesOf: 'Wishes for “{name}”',
   /** met, total */
@@ -22,6 +22,10 @@ export const cozy = {
   finishHelp: 'Ends the prompt with a photo. You can keep decorating afterwards.',
   finishedNote: 'Finished. Keep decorating if you like.',
   photoHint: 'Lovely. Save a shot to the album?',
+  leave: 'Leave prompt',
+  leaveHelp: 'Keep the room and build freely: costs and room stars come back.',
+  keepBuilding: 'Keep building freely',
+  left: 'You left the prompt: the room stays, and costs and room stars are back.',
   // The prompts: a short name (its house's name; saved houses keep the English) and one line.
   pHomeOfficeName: 'Home office',
   pHomeOfficeLine: 'Fit a home office into {area}.',

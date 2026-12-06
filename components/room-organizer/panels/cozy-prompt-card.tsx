@@ -2,13 +2,16 @@
 
 import { useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { notWhileExploring, useExploring } from '../hooks/use-exploring';
+import { layoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useLanguage, useT } from '../hooks/use-t';
-import { getCozyFinished, markCozyFinished, setCozyPhotoMoment, subscribeCozyFinished } from '../lib/cozy-finished';
+import { clearCozyPhotoMoment, getCozyFinished, markCozyFinished, setCozyPhotoMoment, subscribeCozyFinished } from '../lib/cozy-finished';
 import { cozyName } from '../lib/cozy-prompts';
 import { cozyProgress } from '../lib/cozy-wishes';
+import { notifyWithUndo } from '../lib/editor-notices';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
-import { enterPhotoMode } from '../lib/photo-mode';
+import { enterPhotoMode, isPhotoMode } from '../lib/photo-mode';
 import { useCoveredByTopChip } from './challenge-chip';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -17,7 +20,9 @@ const NONE: ReadonlySet<string> = new Set();
  * The cosy prompt's checklist (#1124): its wishes, ticking softly as the
  * room fills, and "I'm done", which is always there: nothing has to be
  * met. Finishing notes the prompt as finished (not in a tour), goes to 3D
- * and opens photo mode, whose shutter offers the album first. Folded to its
+ * and opens photo mode, whose shutter offers the album first. Leave prompt
+ * (Keep building freely, once finished) drops the prompt and keeps the
+ * room: costs and room stars come back, one undoable step. Folded to its
  * title on phones, like the challenge checklist, and hidden under a tool's
  * top chip.
  */
@@ -25,7 +30,8 @@ export function CozyPromptCard({ onFit }: { onFit?: () => void }): JSX.Element |
   const t = useT();
   const language = useLanguage();
   const unit = useLengthUnit();
-  const { layout, playCue } = useRoomEditor();
+  const { layout, playCue, actions, history } = useRoomEditor();
+  const exploring = useExploring();
   const { view2D } = useViewSettings('view2D');
   const { toggle } = useEditorViewActions();
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
@@ -52,13 +58,20 @@ export function CozyPromptCard({ onFit }: { onFit?: () => void }): JSX.Element |
     const moment = () => {
       onFit?.();
       enterPhotoMode(opener);
+      // Refused (the scene isn't there to shoot): no moment left waiting.
+      if (!isPhotoMode()) clearCozyPhotoMoment();
     };
     if (view2D) {
       toggle('view2D');
-      requestAnimationFrame(moment);
+      // Framing needs the scene's real size: wait for the canvas to come back.
+      whenSceneShows(moment, clearCozyPhotoMoment);
     } else {
       moment();
     }
+  };
+  const leave = () => {
+    actions.clearCozy();
+    notifyWithUndo(t('cozy.left'), { current: () => layoutStore.getState().layout, undo: history.undo });
   };
   return (
     <div
@@ -101,13 +114,73 @@ export function CozyPromptCard({ onFit }: { onFit?: () => void }): JSX.Element |
             ))}
           </ul>
           {(done || allMet) && <p style={HINT}>{done ? t('cozy.finishedNote') : t('cozy.allMet')}</p>}
-          <button type="button" className="pc-tile pc-tile--active" style={FINISH} title={t('cozy.finishHelp')} onClick={finish}>
+          {done && (
+            <button
+              type="button"
+              className="pc-tile pc-tile--active"
+              style={FINISH}
+              disabled={exploring}
+              title={exploring ? notWhileExploring() : t('cozy.leaveHelp')}
+              onClick={leave}
+            >
+              {t('cozy.keepBuilding')}
+            </button>
+          )}
+          <button
+            type="button"
+            className={done ? 'pc-tile' : 'pc-tile pc-tile--active'}
+            style={FINISH}
+            title={t('cozy.finishHelp')}
+            onClick={finish}
+          >
             {t('cozy.finish')}
           </button>
+          {!done && (
+            <button
+              type="button"
+              className="pc-tile"
+              style={LEAVE}
+              disabled={exploring}
+              title={exploring ? notWhileExploring() : t('cozy.leaveHelp')}
+              onClick={leave}
+            >
+              {t('cozy.leave')}
+            </button>
+          )}
         </div>
       )}
     </div>
   );
+}
+
+/**
+ * Calls `ready` once the 3D canvas has its size back after the plan (a 0×0
+ * canvas is skipped by the scene's own resize observer, #363), a frame
+ * later, so the camera's aspect is the real one before framing. Gives up
+ * after 2 s (`giveUp`): the scene never came back.
+ */
+function whenSceneShows(ready: () => void, giveUp: () => void): void {
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.pc-scene-canvas');
+  const shown = () => canvas !== null && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+  let settled = false;
+  const go = () => {
+    if (settled) return;
+    settled = true;
+    observer?.disconnect();
+    window.clearTimeout(timer);
+    // The scene's observer ran first (it observed first); one frame for React.
+    requestAnimationFrame(() => requestAnimationFrame(ready));
+  };
+  const observer = canvas && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => shown() && go()) : null;
+  const timer = window.setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    observer?.disconnect();
+    if (shown()) ready();
+    else giveUp();
+  }, 2000);
+  if (observer && canvas) observer.observe(canvas);
+  else go();
 }
 
 const WISHES_ID = 'pc-cozy-wishes';
@@ -201,6 +274,16 @@ const HINT: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 500,
   color: 'var(--pc-paper-soft)',
+};
+
+const LEAVE: React.CSSProperties = {
+  width: '100%',
+  marginTop: 4,
+  minHeight: 28,
+  padding: '2px 10px',
+  borderRadius: 999,
+  fontSize: 11,
+  fontWeight: 600,
 };
 
 const FINISH: React.CSSProperties = {

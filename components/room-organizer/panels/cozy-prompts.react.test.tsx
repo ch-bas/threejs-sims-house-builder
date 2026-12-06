@@ -73,11 +73,15 @@ function renderWith(layout: RoomLayout, ui: JSX.Element, applied: RoomLayout[] =
         calls.push('apply');
         applied.push(next);
       },
+      clearCozy: () => {
+        calls.push('clearCozy');
+      },
     },
     history: {
       commitNow: () => {
         calls.push('commit');
       },
+      undo: vi.fn(),
     },
   } as unknown as RoomEditorContextValue;
   const selection = { selectOnly: vi.fn() } as unknown as SelectionContextValue;
@@ -96,7 +100,7 @@ describe('cosy prompts panel (#1124)', () => {
   it('lists every prompt and tells them apart from the challenges', () => {
     renderWith(makeLayout(), <CozyPromptsPanel />);
     expect(screen.getByText('Cosy prompts')).toBeTruthy();
-    expect(screen.getByText(/no money, no stars, no clock/)).toBeTruthy();
+    expect(screen.getByText(/no budget, no stars, no clock/)).toBeTruthy();
     expect(screen.getByText(/Challenges, above, have funds and goals/)).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(COZY_PROMPT_LIST.length);
     expect(screen.getByText('0 of 10 finished')).toBeTruthy();
@@ -124,10 +128,10 @@ describe('cosy prompts panel (#1124)', () => {
 });
 
 describe('cosy prompt checklist (#1124)', () => {
-  it('shows the wishes, softly, and no money', () => {
+  it('shows the wishes, softly, and no budget', () => {
     renderWith(cozyLayout(cozyPromptById('tiny-bathroom')!), <CozyPromptCard />);
     expect(screen.getByText('Tiny bathroom')).toBeTruthy();
-    expect(screen.getByText(/No money, no stars, no clock/)).toBeTruthy();
+    expect(screen.getByText(/No budget, no stars, no clock/)).toBeTruthy();
     expect(screen.getByText('A toilet')).toBeTruthy();
     expect(screen.getByLabelText('0 of 4 wishes ticked')).toBeTruthy();
     // "I'm done" never waits for the wishes: nothing can fail.
@@ -160,20 +164,70 @@ describe('cosy prompt checklist (#1124)', () => {
     expect(isPhotoMode()).toBe(true);
   });
 
-  it('from the plan, the scene comes back before photo mode', async () => {
-    const store = renderWith(cozyLayout(cozyPromptById('guest-room')!), <CozyPromptCard />);
+  it('from the plan, waits for the scene to have its size before framing and photo mode', async () => {
+    const observed: Array<() => void> = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          observed.push(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      }
+    );
+    let width = 0;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'pc-scene-canvas';
+    Object.defineProperty(canvas, 'clientWidth', { get: () => width });
+    Object.defineProperty(canvas, 'clientHeight', { get: () => (width > 0 ? 600 : 0) });
+    document.body.append(canvas);
+    const frames = () => act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))));
+    });
+    try {
+      const onFit = vi.fn();
+      const store = renderWith(cozyLayout(cozyPromptById('guest-room')!), <CozyPromptCard onFit={onFit} />);
+      act(() => {
+        store.getState().actions.toggle('view2D');
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: 'I’m done: take a photo' }));
+      });
+      expect(store.getState().view.view2D).toBe(false);
+      // Still 0×0: neither framed nor shot yet.
+      observed.forEach((callback) => callback());
+      await frames();
+      expect(onFit).not.toHaveBeenCalled();
+      expect(isPhotoMode()).toBe(false);
+      width = 800;
+      observed.forEach((callback) => callback());
+      await frames();
+      expect(onFit).toHaveBeenCalledTimes(1);
+      expect(isPhotoMode()).toBe(true);
+    } finally {
+      canvas.remove();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaving the prompt keeps the room, one undoable step; once finished it offers building freely', () => {
+    renderWith(cozyLayout(cozyPromptById('guest-room')!), <CozyPromptCard />);
+    expect(screen.queryByRole('button', { name: 'Keep building freely' })).toBeNull();
     act(() => {
-      store.getState().actions.toggle('view2D');
+      fireEvent.click(screen.getByRole('button', { name: 'Leave prompt' }));
     });
-    expect(store.getState().view.view2D).toBe(true);
+    expect(calls).toEqual(['clearCozy']);
+    cleanup();
+    calls.length = 0;
+    localStorage.setItem(COZY_FINISHED_KEY, '["guest-room"]');
+    resetCozyFinishedCache();
+    renderWith(cozyLayout(cozyPromptById('guest-room')!), <CozyPromptCard />);
+    expect(screen.queryByRole('button', { name: 'Leave prompt' })).toBeNull();
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'I’m done: take a photo' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Keep building freely' }));
     });
-    expect(store.getState().view.view2D).toBe(false);
-    await act(async () => {
-      await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
-    });
-    expect(isPhotoMode()).toBe(true);
+    expect(calls).toEqual(['clearCozy']);
   });
 });
 
