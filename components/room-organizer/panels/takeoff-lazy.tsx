@@ -1,6 +1,7 @@
 'use client';
 
 import { lazy, Suspense } from 'react';
+import { loadOptionalChunk } from '../hooks/lazy-part';
 
 /*
  * The materials estimate (#1105) and the shopping list (#1127), loaded on
@@ -14,14 +15,14 @@ function Nothing(): JSX.Element | null {
 }
 
 const LazyTakeoffPanel = lazy((): Promise<{ default: () => JSX.Element | null }> =>
-  import('./takeoff-panel').then(
+  loadOptionalChunk(() => import('./takeoff-panel')).then(
     (module) => ({ default: module.TakeoffPanel }),
     () => ({ default: Nothing })
   )
 );
 
 const LazyShoppingListPanel = lazy((): Promise<{ default: () => JSX.Element | null }> =>
-  import('./shopping-list-panel').then(
+  loadOptionalChunk(() => import('./shopping-list-panel')).then(
     (module) => ({ default: module.ShoppingListPanel }),
     () => ({ default: Nothing })
   )

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore, type RefObject } from 'react';
 import { setPlanZoom } from '../canvas-2d/plan-zoom';
 import { repaintFloorPlans } from '../canvas-2d/render';
+import { loadOptionalChunk } from './lazy-part';
 import { isLoadedLayout } from './use-achievements';
 import { layoutStore } from './use-layout-store';
 import type { AccessReporter } from '../lib/access-check';
@@ -77,7 +78,7 @@ let loading: Promise<void> | null = null;
 function loadAccessCheck(onFailed: () => void): void {
   if (state.report) return;
   update({ loading: true });
-  loading ??= import('../lib/access-check')
+  loading ??= loadOptionalChunk(() => import('../lib/access-check'))
     .then((module) => update({ report: module.accessReport, loading: false }))
     .catch(() => {
       // A failed chunk load (offline, a new build): say so, and try again on the next switch-on.

@@ -1067,8 +1067,9 @@ export function useSceneEffects({
   // Never in a photo: photo mode hides every overlay of the editor.
   const photoActive = usePhotoModeActive();
   const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive && !photoActive;
-  // Its code is in the overlays' chunk (hooks/plan-overlays.ts), asked for as the tint first shows.
-  const overlays = useLazyPart(planOverlaysPart, sunHoursShown);
+  // Its code is in the overlays' chunk (hooks/plan-overlays.ts), asked for as the tint first shows;
+  // after a failed load, again on the next change to the house (the tint never stays off for good).
+  const overlays = useLazyPart(planOverlaysPart, sunHoursShown, layout);
   const sunHoursKey = sunHoursShown && layout.sunSite && overlays
     ? JSON.stringify(overlays.cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
     : '';
