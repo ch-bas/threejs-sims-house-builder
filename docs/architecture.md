@@ -57,7 +57,7 @@ components/
 └── room-organizer/
     ├── room-organizer.tsx               Orchestrator: wires the hooks into the contexts and composes the panels
     ├── scene-effects.tsx                Renders nothing: the scene effects and the storey camera target, subscribed to the whole view and the catalogue highlight so a clock tick re-renders it alone (#148)
-    ├── eyedropper-layer.tsx             Renders nothing: while a colour picker's pipette is armed, takes the next press on the scene or the plan (#1116)
+    ├── eyedropper-layer.tsx             Renders nothing: while a colour picker's pipette is armed, takes the next press on the scene or the plan (#1116); its own chunk, mounted after the first frame
     ├── index.ts                         Barrel export
     ├── contexts/                        React Context (eliminates prop drilling)
     │   ├── room-editor-context.tsx      Layout, actions, history, collisions, engine state
@@ -443,6 +443,7 @@ components/
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
     │   ├── delivery-store.ts            The delivery check on show (#1109): item, house and result in a module store; the plan reads its overlay at paint time
     │   ├── plan-checks.ts               The plan checks' view state (#1107, #1108): access marks on or off (loaded on first use), the rule set, the kitchen triangle on or off, the line tapped (cleared on a storey change or a house load); frames a tapped finding (3D camera or plan zoom)
+    │   ├── lazy-part.ts                 A piece that loads on first use (#732 budget): renders at once once loaded (no suspended frame), nothing until then or when the load fails; every part is fetched when idle after the first frame
     │   ├── catalogue-picks-store.ts     Favourites and recent pieces (#1116): one store, written only after a change and never in a tour
     │   ├── eyedropper.ts                The pipette's store (#1116): who holds it, whether a layer listens, blocked in EXPLORE, photo mode and the walk
     │   ├── use-eyedropper-layer.ts      The pipette's presses (#1116): capture-phase, taken on release, two fingers hand over to the camera, put down by any other tool
@@ -570,6 +571,7 @@ components/
         ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
         ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
         ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
+        ├── lazy-panels.ts               The design options, plan checks, my furniture, sun site, cosy prompts panels, the delivery check, switch links, cut-outs button and pipette button, each a chunk of its own (hooks/lazy-part.ts)
         ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
         ├── plan-checks-panel.tsx        Manage card (#1107, #1108): Check access (rule set, findings, step-free routes, tap to frame, guideline note) and the kitchen work triangle
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)

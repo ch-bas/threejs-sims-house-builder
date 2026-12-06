@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useT } from '../hooks/use-t';
 import { t } from '../lib/i18n';
 import { variantLabel } from '../lib/i18n/names';
-import { EyedropperButton } from './eyedropper-button';
+import { EyedropperButton } from './lazy-panels';
 
 /** Preset colours offered by the item colour pickers. */
 export const COLOR_SWATCHES: readonly string[] = [

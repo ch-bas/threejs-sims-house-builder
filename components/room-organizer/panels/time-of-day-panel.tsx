@@ -11,7 +11,7 @@ import { timePresetLabel, weatherLabel } from '../lib/i18n/names';
 import { sitePresetHour } from '../lib/solar';
 import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
-import { SunDateSlider } from './sun-site-panel';
+import { SunDateSlider } from './lazy-panels';
 import type { Weather } from '../lib/types';
 
 const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: PlotcraftIconName }> = [
