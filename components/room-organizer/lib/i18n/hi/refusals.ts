@@ -64,6 +64,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: 'वहाँ पड़ोस का घर है',
   groundNoteOffLot: 'यह प्लॉट से बाहर जाता है, जो घर के चारों ओर {margin} m तक है',
   groundNoteOnPavement: 'यह फ़ुटपाथ पर है',
+  groundNoteOnSurface: 'वहाँ बगीचे की कोई दूसरी सतह है',
   groundTooSmall: 'बगीचे की सतह के लिए बहुत छोटा: हर दिशा में कम से कम 30 cm खींचें।',
   groundOnHouse: 'बगीचे की सतहें घर के चारों ओर प्लॉट पर बिछती हैं, घर पर नहीं।',
   groundOnSteps: 'वहाँ पोर्च की सीढ़ियाँ हैं: सतह उनके बगल में बिछाएँ।',

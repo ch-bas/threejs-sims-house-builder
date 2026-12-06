@@ -57,8 +57,8 @@ describe('a covered surface coming back (#1140)', () => {
     s = layoutReducer(s, { type: 'addGround', ground: { id: 'B', kind: 'paving', x: 5, z: -2, w: 3, d: 4 } });
     expect(shownGrounds(s.layout).map((g) => g.id)).toEqual(['B']);
     s = layoutReducer(s, { type: 'setWidth', width: 8 });
-    expect(shownGrounds(s.layout).map((g) => g.id)).toEqual(['A']);
+    expect(shownGrounds(s.layout).map((g) => g.id)).toEqual(['B']);
     const reloaded = parseStoredLayout(JSON.parse(JSON.stringify(s.layout)));
-    expect(shownGrounds(reloaded!).map((g) => g.id)).toEqual(['A']);
+    expect(shownGrounds(reloaded!).map((g) => g.id)).toEqual(['B']);
   });
 });

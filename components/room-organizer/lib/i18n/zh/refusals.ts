@@ -62,6 +62,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: '那里是邻居的房屋',
   groundNoteOffLot: '超出了地块（房屋周围 {margin} m）',
   groundNoteOnPavement: '在人行道上',
+  groundNoteOnSurface: '那里已有另一块花园地面',
   groundTooSmall: '太小了，铺不成花园地面：每个方向至少拖出 30 cm。',
   groundOnHouse: '花园地面要铺在房屋周围的地块上，不能铺在房屋上。',
   groundOnSteps: '那里是门廊台阶：请铺在台阶旁边。',

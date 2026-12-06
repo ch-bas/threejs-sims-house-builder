@@ -223,7 +223,7 @@ export function groundFits(rect: GroundRect, site: GroundSite): boolean {
  * neighbour came, the lot shrank), or null when it is: what a drag there
  * would be refused for, else what trims it first: the lot's edge, then the
  * blocker it lies on. A stored surface (`rect` with the id of one of
- * `site.grounds`) that fits but lies on an earlier drawn one is 'on-surface'
+ * `site.grounds`) that fits but lies under a later drawn one is 'on-surface'
  * (#1140).
  */
 export function groundMisfit(
@@ -266,7 +266,7 @@ export const GROUND_MISFIT_NOTES: Readonly<Record<NonNullable<ReturnType<typeof 
     return t('refusals.groundNoteOnPavement');
   },
   get 'on-surface'() {
-    return t('fixBuildGrounds.groundNoteOnSurface');
+    return t('refusals.groundNoteOnSurface');
   },
 };
 
@@ -368,9 +368,10 @@ export function drawnGround(a: Vec2, b: Vec2, site: GroundSite & { grounds?: rea
 
 /**
  * Whether stored surface `index` is drawn: it fits the house as it stands
- * and lies on no earlier drawn surface, first come wins (#1140). A surface
- * the house covers is kept, and a later one may be drawn where it lay; when
- * the house shrinks back only the first of them shows, in any edit order.
+ * and lies under no later drawn surface: the later stored one wins (#1140).
+ * A surface the house covers is kept, and a later one may be drawn where it
+ * lay; when the house shrinks back the one drawn since, which the player
+ * last saw there, stays and the older one stays hidden, in any edit order.
  * `memo` keeps the answers of one pass; only surfaces that overlap are asked.
  */
 function isDrawn(grounds: readonly GroundPatch[], index: number, site: GroundSite, memo: Map<number, boolean>): boolean {
@@ -378,7 +379,7 @@ function isDrawn(grounds: readonly GroundPatch[], index: number, site: GroundSit
   if (known !== undefined) return known;
   const ground = grounds[index]!;
   let drawn = groundFits(ground, site);
-  for (let i = 0; drawn && i < index; i++) {
+  for (let i = grounds.length - 1; drawn && i > index; i--) {
     if (groundsOverlap(ground, grounds[i]!) && isDrawn(grounds, i, site, memo)) drawn = false;
   }
   memo.set(index, drawn);

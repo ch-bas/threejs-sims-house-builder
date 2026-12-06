@@ -70,6 +70,7 @@ export const refusals = {
   groundNoteByNeighbour: 'the house next door stands there',
   groundNoteOffLot: 'it reaches past the lot, {margin} m round the house',
   groundNoteOnPavement: 'it lies on the pavement',
+  groundNoteOnSurface: 'another garden surface lies there',
   groundTooSmall: 'Too small for a garden surface: drag out at least 30 cm each way.',
   groundOnHouse: 'Garden surfaces go on the lot around the house, not on it.',
   groundOnSteps: 'That’s the porch steps: lay the surface beside them.',

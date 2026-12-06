@@ -66,6 +66,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: 'dort steht das Nachbarhaus',
   groundNoteOffLot: 'sie reicht über das Grundstück hinaus, {margin} m rund ums Haus',
   groundNoteOnPavement: 'sie liegt auf dem Gehweg',
+  groundNoteOnSurface: 'dort liegt eine andere Gartenfläche',
   groundTooSmall: 'Zu klein für eine Gartenfläche: Zieh sie in jede Richtung mindestens 30 cm auf.',
   groundOnHouse: 'Gartenflächen gehören aufs Grundstück rund ums Haus, nicht aufs Haus.',
   groundOnSteps: 'Dort sind die Eingangsstufen: Leg die Fläche daneben.',

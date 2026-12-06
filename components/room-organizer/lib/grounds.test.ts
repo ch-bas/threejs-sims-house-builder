@@ -294,47 +294,69 @@ describe('surfaces never overlap on screen (#1140)', () => {
   const house = makeLayout({ width: 8, height: 6 });
   const a = patch({ id: 'A', kind: 'paving', x: 4, z: -2, w: 4, d: 4 });
   const b = patch({ id: 'B', kind: 'paving', x: 5, z: -2, w: 3, d: 4 });
+  // X, Y, Z in a row: Y overlaps both, X and Z don't touch.
+  const x = patch({ id: 'X', x: 4.5, z: -2, w: 1, d: 2 });
+  const y = patch({ id: 'Y', x: 5, z: -2, w: 1, d: 2 });
+  const z = patch({ id: 'Z', x: 5.8, z: -2, w: 1.2, d: 2 });
 
-  it('draws the first of two overlapping surfaces only, whatever the edit order', () => {
+  it('draws the later of two overlapping surfaces only, whatever the edit order', () => {
     // A was covered by a wider house when B was drawn where it lay; the house shrank back.
     const site = { ...house, grounds: [a, b] };
-    expect(shownGrounds(site).map((g) => g.id)).toEqual(['A']);
-    expect(groundMisfit(b, site)).toBe('on-surface');
-    expect(groundMisfit(a, site)).toBeNull();
-    // While the house covers A, B is the one drawn.
+    expect(shownGrounds(site).map((g) => g.id)).toEqual(['B']);
+    expect(groundMisfit(a, site)).toBe('on-surface');
+    expect(groundMisfit(b, site)).toBeNull();
+    // A rectangle that isn't a stored surface has no say.
+    expect(groundMisfit({ x: a.x, z: a.z, w: a.w, d: a.d }, site)).toBeNull();
+    // While the house covers A, B is the one drawn, as before.
     expect(shownGrounds({ ...site, width: 10 }).map((g) => g.id)).toEqual(['B']);
   });
 
   it('stands items on the drawn surface only', () => {
     const deckA = { ...a, kind: 'deck' as const, x: 4.5, w: 3.5 };
-    const site = { ...house, grounds: [deckA, b] };
+    // The deck stored later: drawn, and the paving under it isn't.
+    const site = { ...house, grounds: [b, deckA] };
     expect(laidGrounds(site).map((g) => g.id)).toEqual(['A']);
     expect(groundStandAt(site, 6, 0)).toBe(DECK_RISE);
-    // B first: the paving is drawn and the deck under it isn't.
-    const reversed = { ...house, grounds: [b, deckA] };
+    // The paving stored later: nothing stands up.
+    const reversed = { ...house, grounds: [deckA, b] };
     expect(groundStandAt(reversed, 6, 0)).toBeNull();
     expect(gardenStandY({ category: 'outdoor' }, 0, { x: 6, z: 0 }, reversed)).toBeNull();
   });
 
   it('a hidden surface hides nothing', () => {
-    const x = patch({ id: 'X', x: 4.5, z: -2, w: 1, d: 2 });
-    const y = patch({ id: 'Y', x: 5, z: -2, w: 1, d: 2 });
-    const z = patch({ id: 'Z', x: 5.8, z: -2, w: 1.2, d: 2 });
     const site = { ...house, grounds: [x, y, z] };
     expect(shownGrounds(site).map((g) => g.id)).toEqual(['X', 'Z']);
-    expect(groundStandAt({ ...site, grounds: [x, y, { ...z, kind: 'deck' }] }, 6.5, -1)).toBe(DECK_RISE);
+    expect(groundStandAt({ ...site, grounds: [{ ...x, kind: 'deck' }, y, z] }, 4.7, -1)).toBe(DECK_RISE);
   });
 
   it('refuses a move that would bring a hidden surface back over a drawn one', () => {
-    const x = patch({ id: 'X', x: 4.5, z: -2, w: 1, d: 2 });
-    const y = patch({ id: 'Y', x: 5, z: -2, w: 1, d: 2 });
-    const z = patch({ id: 'Z', x: 5.8, z: -2, w: 1.2, d: 2 });
     const layout = { ...house, grounds: [x, y, z] };
-    // X away to the west: Y would come back over Z.
-    expect(withGroundUpdated(layout, 'X', { x: -7 })).toBe(layout);
-    // A move that keeps Y under X is fine.
-    const nudged = withGroundUpdated(layout, 'X', { z: -2.5 });
+    // Z away to the west: Y would come back over X.
+    expect(withGroundUpdated(layout, 'Z', { x: -7 })).toBe(layout);
+    // A move that keeps Y under Z is fine.
+    const nudged = withGroundUpdated(layout, 'Z', { z: -2.5 });
     expect(nudged).not.toBe(layout);
     expect(shownGrounds(nudged).map((g) => g.id)).toEqual(['X', 'Z']);
+  });
+
+  it('lets a hidden surface change kind, or move clear and show', () => {
+    const layout = { ...house, grounds: [a, b] };
+    expect(withGroundUpdated(layout, 'A', { kind: 'deck' }).grounds?.[0]?.kind).toBe('deck');
+    const moved = withGroundUpdated(layout, 'A', { z: 3.5 });
+    expect(moved).not.toBe(layout);
+    expect(shownGrounds(moved).map((g) => g.id)).toEqual(['A', 'B']);
+  });
+
+  it('stays cheap with every surface on every other', () => {
+    const grounds = Array.from({ length: MAX_GROUNDS }, (_, i) => patch({ id: `g${i}`, kind: 'deck', x: 5 + i * 0.01, z: -2, w: 2, d: 2 }));
+    const site = { ...house, grounds };
+    expect(shownGrounds(site).map((g) => g.id)).toEqual([`g${MAX_GROUNDS - 1}`]);
+    const { cpuMs } = measureCpu(() => {
+      for (let i = 0; i < 200; i++) {
+        shownGrounds(site);
+        gardenStandY({ category: 'outdoor', width: 1, depth: 1 }, 0, { x: 6, z: -1 }, site);
+      }
+    });
+    expect(cpuMs).toBeLessThan(250);
   });
 });

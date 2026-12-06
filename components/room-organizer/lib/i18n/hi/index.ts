@@ -23,7 +23,6 @@ import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
 import { extensions } from './extensions';
-import { fixBuildGrounds } from './fix-build-grounds';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
@@ -78,7 +77,6 @@ const HI: LanguageCatalogue = {
   electrical,
   exports,
   extensions,
-  fixBuildGrounds,
   format,
   furniture,
   game,
