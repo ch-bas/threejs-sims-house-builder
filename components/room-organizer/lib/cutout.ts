@@ -266,14 +266,16 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   const notch = cutoutRect(building);
 
   // Partitions: the corner is outside, so nothing runs through it, and after
-  // a resize nothing runs past the new walls. The porch's back wall is the
-  // entrance re-fit's to place, and a stored one loads as it was saved (#1144).
+  // a resize nothing that stood within the old walls runs past the new ones
+  // (one on or past an outer line that didn't move stays as drawn). The
+  // porch's back wall is the entrance re-fit's to place, and a stored one
+  // loads as it was saved (#1144).
   const taken = new Set((floor.interiorWalls ?? []).map((wall) => wall.id));
   const walls = floor.interiorWalls?.flatMap((wall) => {
     if (wall.id === ENTRANCE_WALL_ID) return [wall];
     const pieces = clipWallToCutout(wall, notch, taken);
     if (!resizedFrom) return pieces;
-    return pieces.flatMap((piece) => clipWallToWalls(piece, width, height));
+    return pieces.flatMap((piece) => (clipWallToWalls(piece, resizedFrom.width, resizedFrom.height)[0] === piece ? clipWallToWalls(piece, width, height) : [piece]));
   });
   const wallsChanged = walls !== undefined && (walls.length !== floor.interiorWalls?.length || walls.some((wall, i) => wall !== floor.interiorWalls?.[i]));
 

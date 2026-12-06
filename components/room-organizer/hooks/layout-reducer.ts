@@ -1785,7 +1785,7 @@ function refitFootprint(layout: RoomLayout, width: number, depth: number): RoomL
 
 /** Why the house can't take this size with its cut, or null (#727). */
 export function resizeRefusal(layout: RoomLayout, width: number, depth: number): string | null {
-  return resizeWithCutout(layout, width, depth).refusal;
+  return resizeWithCutout(layout, clampRoomDimension(width), clampRoomDimension(depth)).refusal;
 }
 
 /**
