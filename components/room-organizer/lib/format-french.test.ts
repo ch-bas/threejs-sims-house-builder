@@ -91,7 +91,7 @@ describe('in French', () => {
     expect(formatAge(4 * 86_400_000)).toBe('il y a 4 jours');
     expect(lengthUnitName('metric')).toBe('mètres');
     expect(lengthUnitName('imperial')).toBe('pieds');
-    expect(lengthRefusal('abc', 'metric')).toBe(`«${NNBSP}abc${NNBSP}» n’est pas une longueur lisible par ce champ${NNBSP}: essayez 3,8 m, 380 cm ou 12' 6".`);
+    expect(lengthRefusal('abc', 'metric')).toBe(`«${NBSP}abc${NBSP}» n’est pas une longueur lisible par ce champ${NBSP}: essayez 3,8 m, 380 cm ou 12' 6".`);
   });
 
   it('writes dates the French way', () => {
