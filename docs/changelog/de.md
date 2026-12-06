@@ -2,6 +2,30 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- Die Materialschätzung listet Material und Kosten Raum für Raum, mit Checkliste und Einkaufsliste ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- Möbel zum Ausschneiden im Maßstab des Grundrisses drucken und Einrichtungen auf Papier ausprobieren ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- Breitengrad, Nordrichtung und Datum für den echten Sonnenstand, und Sonnenstunden jedes Raums im Grundriss ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- Prüfungen für Barrierefreiheit und Küche markieren enge Türen, Wendefläche und Arbeitsdreieck im Grundriss ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- „Lieferung prüfen“ verfolgt den Weg eines Möbels durch Haustür, Flure und Treppen ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- Meine Möbel: eigene Stücke mit eingegebenen Maßen bauen und wie jedes Katalogobjekt platzieren ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- Eigene Fotos auf Rahmen, Fernsehern und Teppichen, Bilder als Boden- und Wandbelag mit echter Fliesengröße ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- Eine Elektroebene in Grundriss und Druck: Steckdosen, Schalter und Leuchten, Schalter mit Lampen verknüpft ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- Entwurfsvarianten: A/B-Versionen eines Hauses behalten und nebeneinander vergleichen ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- Schrankbett, Haltegriffe, bodengleiche Dusche und ein fertiges Haus mit Einliegerwohnung ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- Kleine Dinge stehen auf Tischen, Arbeitsplatten, Regalen und Fensterbänken und wandern mit ihnen mit ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- Farbpipette, Favoriten und zuletzt benutzte Stücke im Katalog ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- Balkone sowie Pergolen oder Carports über einer Gartenfläche, in jeder Ansicht und jedem Export ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- Ein Video von einem Rundgang oder einer Drehung aufnehmen, und ein 360°-Panorama eines Raums ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Das Haus auf einen Tisch stellen oder ein Möbel in Originalgröße, in AR auf Android-Handys ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- Jahreszeiten nach dem Datum des Grundstücks oder dem heutigen, mit Saisonobjekten und einem Schneemann ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- Ein Garten, der beim Erkunden wächst: Beete werden durstig, Bewohner gießen sie und kochen die Ernte ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- Ein Haustier läuft beim Erkunden herum, mit Haustierbett, Futternäpfen, Kratzbaum und Haustierklappe ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- Gemütliche Aufgaben: kleine Räume zum Einrichten mit einer kurzen Liste, die immer lösbar ist ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- Stimmung und Gemütlichkeit jedes Raums, mit den Gründen, im Grundriss und in der Statistik ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

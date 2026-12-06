@@ -2,6 +2,30 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- 材料の見積もりで部屋ごとの材料と費用を一覧に。チェックリストと買い物リスト付き ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- 家具の切り抜き型紙を間取り図の縮尺で印刷し、紙の上でレイアウトを試せます ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- 敷地の緯度・方位・日付を設定して実際の太陽を再現。部屋ごとの日照時間を間取り図に表示 ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- バリアフリーとキッチンのチェックで、狭いドア、回転スペース、ワークトライアングルを間取り図に表示 ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- 「搬入経路をチェック」で、玄関・廊下・階段を通って家具を運び込めるか確認 ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- マイ家具：寸法を入力して自分の家具を作り、カタログの家具と同じように配置 ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- 額縁・テレビ・ラグに自分の写真を。画像を実際のタイルサイズで床や壁の仕上げにも使えます ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- 電気設備レイヤー：コンセント、スイッチ、照明。スイッチは照明とつながり、間取り図と印刷に表示 ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- デザイン案：家の A/B 版を保存して並べて比較 ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- 収納式ウォールベッド、手すり、段差のないシャワー、二世帯向けの部屋がある既製の家 ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- 小物をテーブル、カウンター、棚、窓台の上に置くと、一緒に動きます ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- カタログにスポイト、お気に入り、最近使った家具 ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- バルコニーと、庭の舗装の上のパーゴラやカーポート。すべてのビューと書き出しに描画 ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- ウォークスルーや回転の動画を録画し、部屋の 360° パノラマを撮影 ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Android スマホの AR で、家をテーブルの上に、家具を実物大で配置 ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- 敷地の日付か今日の日付に合わせた季節。季節のアイテムと、作れる雪だるま ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- 探索で育つ庭：畑が乾くと住人が水をやり、収穫したものを料理します ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- 探索で歩き回るペット。ペットベッド、ペット用ボウル、キャットタワー、ペットドア付き ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- くつろぎお題：短いリストで小さな部屋を飾ります。達成する方法が必ずあります ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- 部屋ごとの雰囲気とくつろぎ度、その理由を間取り図と「統計」に表示 ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

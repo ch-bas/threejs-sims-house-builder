@@ -2,6 +2,30 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- Perkiraan bahan mencantumkan bahan dan biayanya per ruangan, dengan daftar periksa dan daftar belanja ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- Cetak guntingan perabot sesuai skala denah untuk mencoba tata letak di atas kertas ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- Atur lintang, arah, dan tanggal lahan untuk matahari nyata; lihat jam matahari tiap ruangan di denah ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- Pemeriksaan aksesibilitas dan dapur menandai pintu sempit, ruang putar, dan segitiga kerja di denah ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- Periksa pengiriman menelusuri jalan masuk perabot lewat pintu depan, lorong, dan tangga ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- Perabot Saya: buat perabot sendiri dengan ukuran yang diketik dan letakkan seperti barang katalog ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- Foto Anda pada bingkai, TV, dan karpet, serta gambar sebagai lantai dan dinding dengan ukuran ubin nyata ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- Lapisan listrik: stopkontak, sakelar, dan lampu, sakelar tersambung ke lampunya, di denah dan cetakan ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- Opsi desain: simpan versi A/B sebuah rumah dan bandingkan berdampingan ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- Ranjang lipat dinding, pegangan pengaman, shower tanpa ambang, dan rumah siap pakai dengan suite orang tua ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- Barang kecil berdiri di meja, meja dapur, rak, dan ambang jendela, dan ikut berpindah bersamanya ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- Pipet warna, perabot favorit, dan perabot yang baru dipakai di katalog ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- Balkon, serta pergola atau carport di atas permukaan taman, digambar di setiap tampilan dan ekspor ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- Rekam video berjalan atau berputar, dan ambil panorama 360° sebuah ruangan ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Letakkan rumah di atas meja, atau perabot dalam ukuran asli, dengan AR di ponsel Android ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- Musim di lahan menurut tanggal lahan atau hari ini, dengan barang musiman dan manusia salju untuk dibuat ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- Taman yang tumbuh di mode Jelajahi: bedeng kehausan, penghuni menyiramnya dan memasak hasil panen ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- Hewan peliharaan yang berjalan di mode Jelajahi, dengan kasur, mangkuk, pohon kucing, dan pintu hewan ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- Ide dekorasi santai: ruangan kecil untuk dihias dengan daftar pendek yang selalu bisa diselesaikan ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- Suasana dan kenyamanan tiap ruangan, beserta alasannya, di denah dan di Statistik ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added
