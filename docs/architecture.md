@@ -435,6 +435,7 @@ components/
     ├── canvas-2d/sun-hours-overlay.ts   Sun-hours room tints, labels and the "approximate" legend on the plan (#1106)
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
+    ├── plotcraft/type-floor.ts          Small label sizes, tight line-heights and caps tracking through the hi/zh/ja floor tokens (#1148)
     ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)

@@ -7,6 +7,7 @@ import { usePausableTimeout } from '../hooks/use-pausable-timeout';
 import { useT } from '../hooks/use-t';
 import { COMPACT_OVERLAY_QUERY, statusToastInSlot, toastsHeldBack } from '../lib/overlay-queue';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { OverlayStackPortal } from './overlay-stack';
 import type { Achievement } from '../lib/achievements';
 
@@ -213,7 +214,7 @@ function AchievementCard({
       <div style={{ flex: 1, minWidth: 0 }}>
         <p
           className="pc-hud-header"
-          style={{ fontSize: 9, margin: 0, opacity: 0.85 }}
+          style={{ fontSize: smallText(9), margin: 0, opacity: 0.85 }}
         >
           {/* A brief's completion (#909) says so. */}
           {achievement.challengeId === undefined ? t('aGame.achievementUnlocked') : t('aGame.challengeComplete')}

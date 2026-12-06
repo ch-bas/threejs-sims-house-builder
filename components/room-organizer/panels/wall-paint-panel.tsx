@@ -10,6 +10,7 @@ import { outsideColor, outsidePattern } from '../lib/facade';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { DEFAULT_INTERIOR_WALL_COLOR, wallSideColor, wallSidePattern, type SelectedWall, type WallSide } from '../lib/wall-sides';
 import { Icon } from '../plotcraft/icon';
+import { capsTracking, crampedText, smallText } from '../plotcraft/type-floor';
 import { DockFoldButton, useDockFold, type PanelFold } from './dock-fold';
 import type { MessageId } from '../lib/i18n';
 import type {
@@ -335,7 +336,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
                   marginLeft: 6,
                   fontFamily: 'var(--pc-font-display)',
                   fontWeight: 700,
-                  fontSize: 9,
+                  fontSize: smallText(9),
                   color: 'var(--pc-cyan-glow)',
                 }}
               >
@@ -501,7 +502,7 @@ function SurfaceTabs({ surface, onChange, baseId }: SurfaceTabsProps): JSX.Eleme
               borderRadius: 5,
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 800,
-              fontSize: 9,
+              fontSize: smallText(9),
               letterSpacing: 'var(--pc-tr-caps)',
               textTransform: 'uppercase',
             }}
@@ -536,7 +537,7 @@ function FaceToggle({ value, onChange, onMatchInside }: FaceToggleProps): JSX.El
     borderRadius: 5,
     fontFamily: 'var(--pc-font-display)',
     fontWeight: 800,
-    fontSize: 9,
+    fontSize: smallText(9),
     letterSpacing: 'var(--pc-tr-caps)',
     textTransform: 'uppercase',
   } as const;
@@ -631,7 +632,7 @@ function SideToggle({ wall, value, onChange }: SideToggleProps): JSX.Element {
               borderRadius: 6,
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 800,
-              fontSize: 9,
+              fontSize: smallText(9),
               letterSpacing: 'var(--pc-tr-caps)',
               textTransform: 'uppercase',
             }}
@@ -692,7 +693,7 @@ function ApplyToggle({ value, onChange }: ApplyToggleProps): JSX.Element {
               borderRadius: 6,
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 800,
-              fontSize: 9,
+              fontSize: smallText(9),
               letterSpacing: 'var(--pc-tr-caps)',
               textTransform: 'uppercase',
             }}
@@ -745,7 +746,7 @@ function WallVisibilityToggle({ hiddenWalls, onToggle }: WallVisibilityTogglePro
               borderRadius: 6,
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 800,
-              fontSize: 9,
+              fontSize: smallText(9),
               letterSpacing: 'var(--pc-tr-caps)',
               textTransform: 'uppercase',
               opacity: hidden ? 0.45 : 1,
@@ -806,7 +807,7 @@ function GroupTabs({ groups, active, onChange, label, baseId }: GroupTabsProps):
               padding: '0 4px',
               fontFamily: 'var(--pc-font-display)',
               fontWeight: 700,
-              fontSize: 8,
+              fontSize: smallText(8),
               letterSpacing: 'var(--pc-tr-caps)',
               textTransform: 'uppercase',
             }}
@@ -824,7 +825,7 @@ function SectionLabel({ children }: { children: React.ReactNode }): JSX.Element 
     <p
       className="pc-hud-header"
       style={{
-        fontSize: 9,
+        fontSize: smallText(9),
         opacity: 0.9,
         marginTop: 6,
         marginBottom: 4,
@@ -887,8 +888,8 @@ function PatternTile({ label, thumb, active, onClick, dense = false }: PatternTi
         style={{
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 700,
-          fontSize: dense ? 6.5 : 7,
-          letterSpacing: dense ? 0 : '0.04em',
+          fontSize: crampedText(dense ? 6.5 : 7),
+          letterSpacing: dense ? 0 : capsTracking(0.04),
           whiteSpace: 'nowrap',
           textTransform: 'uppercase',
           color: active ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)',

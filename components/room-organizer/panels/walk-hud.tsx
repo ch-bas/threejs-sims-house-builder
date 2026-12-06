@@ -12,6 +12,7 @@ import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
 import { isNightHour } from '../lib/solar';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 
 export interface WalkHudProps {
   /** Pointer lock is engaged: the keys walk and the mouse looks. */
@@ -173,7 +174,7 @@ function TouchWalkHud({ seatName, lamp = null, seated, floorName, multiFloor, ca
             fontFamily: 'var(--pc-font-display)',
             fontWeight: 700,
             fontSize: 12,
-            letterSpacing: '0.04em',
+            letterSpacing: capsTracking(0.04),
             textTransform: 'uppercase',
             color: 'var(--pc-cyan-glow)',
             border: '1.5px solid var(--pc-cyan-glow)',
@@ -437,7 +438,7 @@ function HintChip({ children }: { children: ReactNode }): JSX.Element {
         fontFamily: 'var(--pc-font-display)',
         fontWeight: 600,
         fontSize: 11,
-        letterSpacing: '0.02em',
+        letterSpacing: capsTracking(0.02),
         whiteSpace: 'nowrap',
         color: 'var(--pc-cyan-glow)',
       }}

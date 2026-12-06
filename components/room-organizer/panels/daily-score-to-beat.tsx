@@ -5,6 +5,7 @@ import { useT } from '../hooks/use-t';
 import { scoreToBeat, subscribeScoreToBeat } from '../lib/career/daily-result';
 import { formatDayKey } from '../lib/career/daily-share';
 import { formatMoney } from '../lib/format';
+import { smallText } from '../plotcraft/type-floor';
 import { DailyStars } from './daily-stars';
 
 const none = (): null => null;
@@ -38,7 +39,7 @@ export function DailyScoreToBeat({ today, variant = 'box' }: DailyScoreToBeatPro
   }
   return (
     <span className="pc-daily-to-beat" style={{ display: 'block', marginTop: 6, fontSize: 12, lineHeight: 1.35, color: 'var(--pc-paper)' }}>
-      <span className="pc-hud-header" style={{ display: 'block', fontSize: 9, opacity: 0.85 }}>
+      <span className="pc-hud-header" style={{ display: 'block', fontSize: smallText(9), opacity: 0.85 }}>
         {t('careerDaily.toBeat')}
       </span>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

@@ -29,6 +29,7 @@ import { runSurprise } from '../lib/surprise';
 import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { InlineIcon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import { PrintPlanControl } from './print-options';
 import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
@@ -465,7 +466,7 @@ interface SectionProps {
 function Section({ title, children }: SectionProps): JSX.Element {
   return (
     <div className="space-y-2">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{title}</p>
+      <p className="text-[10px] uppercase text-muted-foreground font-semibold" style={{ letterSpacing: capsTracking(0.05) }}>{title}</p>
       {children}
     </div>
   );

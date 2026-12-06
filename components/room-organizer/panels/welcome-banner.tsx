@@ -15,6 +15,7 @@ import { safeGetItem, safeSetItem } from '../lib/safe-storage';
 import { STORAGE_KEY as HOUSE_KEY } from '../lib/saved-house';
 import { isShareHash } from '../lib/share';
 import { Icon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import { LanguageSelect } from './language-picker';
 import { PlanThumb } from './plan-thumb';
 import { TEMPLATE_KEYS } from './templates-panel';
@@ -304,7 +305,7 @@ export function WelcomeBanner(): JSX.Element | null {
                     fontFamily: 'var(--pc-font-display)',
                     fontWeight: 700,
                     fontSize: 12,
-                    letterSpacing: '0.01em',
+                    letterSpacing: capsTracking(0.01),
                     lineHeight: 1.2,
                     textAlign: 'center',
                   }}

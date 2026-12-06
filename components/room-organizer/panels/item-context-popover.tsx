@@ -27,6 +27,7 @@ import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { PHOTO_TYPES } from '../lib/user-images';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { DeliveryCheck, ItemRestRow, SwitchLinks } from './lazy-panels';
@@ -734,7 +735,7 @@ function ActionTile({ icon, label, onClick, active, disabled, title, className }
         style={{
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 600,
-          fontSize: 9,
+          fontSize: smallText(9),
           letterSpacing: 'var(--pc-tr-caps)',
           textTransform: 'uppercase',
           color: active ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)',
@@ -1040,7 +1041,7 @@ function CctvModelRow({ value, onChange, disabled }: CctvModelRowProps): JSX.Ele
       <span
         style={{
           fontFamily: 'var(--pc-font-body)',
-          fontSize: 9.5,
+          fontSize: smallText(9.5),
           lineHeight: 1.3,
           color: 'var(--pc-paper-soft)',
         }}

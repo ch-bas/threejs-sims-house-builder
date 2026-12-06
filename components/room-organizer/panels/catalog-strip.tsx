@@ -21,6 +21,7 @@ import { catalogFitsItsTiles, catalogPageSize, COARSE_POINTER_QUERY, COMPACT_DOC
 import { catalogueName, variantLabel } from '../lib/i18n/names';
 import { buildToolLabel, buildToolsTitle } from '../lib/modes';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
+import { capsTracking, smallText } from '../plotcraft/type-floor';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { PickedTile } from '../lib/catalogue-picks';
@@ -253,7 +254,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
           <div
             className="pc-hud-header"
             style={{
-              fontSize: 9,
+              fontSize: smallText(9),
               marginBottom: 6,
               opacity: 0.9,
               paddingLeft: 2,
@@ -481,8 +482,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 700,
           // 10px where the names show (touch); the desktop grid keeps 9.
-          fontSize: showName ? 10 : 9,
-          letterSpacing: '0.03em',
+          fontSize: showName ? 10 : smallText(9),
+          letterSpacing: capsTracking(0.03),
           color: 'var(--pc-money)',
           fontVariantNumeric: 'tabular-nums',
           lineHeight: 1,

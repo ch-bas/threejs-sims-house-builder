@@ -7,6 +7,7 @@ import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { formatMetres, formatSize, lengthInputValue, parseLength } from '../lib/format';
 import { MAX_TILE_SIZE, MIN_TILE_SIZE, clampTileSize } from '../lib/user-images';
+import { smallText } from '../plotcraft/type-floor';
 import { MissingImageNote, PICKER_BUTTON_STYLE, UserImagePicker, useUserImageMissing } from './user-image-picker';
 import type { SurfaceImage } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
@@ -89,7 +90,7 @@ export function SurfaceImageRow({ target }: { target: SurfaceImageTarget }): JSX
 
   return (
     <div role="group" aria-labelledby={`${id}-label`} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
-      <p id={`${id}-label`} className="pc-hud-header" style={{ fontSize: 9, opacity: 0.9, margin: '0 0 0 2px' }}>
+      <p id={`${id}-label`} className="pc-hud-header" style={{ fontSize: smallText(9), opacity: 0.9, margin: '0 0 0 2px' }}>
         {t(target.kind === 'floor' ? 'photos.floorImage' : 'photos.wallImage')}
       </p>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>

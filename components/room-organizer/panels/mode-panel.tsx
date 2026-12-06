@@ -19,6 +19,7 @@ import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { nextSoundSetting, soundTileLabel } from '../lib/view-options';
 import { isComposingKey } from '../lib/walk-input';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { ViewOptionsMenu } from './view-options';
 import { DISABLED_TILE } from './wall-display-pill';
 import type { GameMode } from '../lib/types';
@@ -145,7 +146,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         </div>
         <div
           className="pc-hud-header"
-          style={{ fontSize: 9, opacity: 0.8, marginTop: 2 }}
+          style={{ fontSize: smallText(9), opacity: 0.8, marginTop: 2 }}
         >
           {/* "Funds Left" folds to "Left" on a phone while the funds field shares the line (#609). */}
           {remaining === null ? t('panelsBEdit.cost') : <><span className="pc-funds-left-word">{t('panelsBEdit.fundsLeft')}</span><span className="pc-funds-left-short">{t('panelsBEdit.fundsLeftShort')}</span></>}

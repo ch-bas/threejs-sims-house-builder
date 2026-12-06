@@ -12,6 +12,7 @@ import { cozyProgress } from '../lib/cozy-wishes';
 import { notifyWithUndo } from '../lib/editor-notices';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { enterPhotoMode, isPhotoMode } from '../lib/photo-mode';
+import { smallText } from '../plotcraft/type-floor';
 import { useCoveredByTopChip } from './challenge-chip';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -263,7 +264,7 @@ const MARK_MET: React.CSSProperties = {
   border: 'none',
   background: '#2E7D32',
   color: '#fff',
-  fontSize: 9,
+  fontSize: smallText(9),
   lineHeight: '12px',
   textAlign: 'center',
   fontWeight: 700,

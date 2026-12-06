@@ -18,6 +18,7 @@ import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogueName, categoryLabel, variantLabel } from '../lib/i18n/names';
 import { Icon, iconForCategory, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { CareerLockBadge } from './catalog-strip';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
@@ -197,7 +198,7 @@ function CategoryButton({ active, icon, label, count, onClick }: CategoryButtonP
       }`}
     >
       <Icon name={icon} size={16} />
-      <span className="pc-fit-clamp pc-fit-clamp--3 text-[9px] mt-0.5 truncate w-full text-center">{label}</span>
+      <span className="pc-fit-clamp pc-fit-clamp--3 mt-0.5 truncate w-full text-center" style={{ fontSize: smallText(9) }}>{label}</span>
     </button>
   );
 }
@@ -266,7 +267,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       </div>
       <div className="px-1.5 py-1 text-center">
         <p className="pc-fit-clamp text-[10px] leading-tight font-medium truncate">{name}</p>
-        <p className="text-[9px] text-amber-400 font-semibold">
+        <p className="text-amber-400 font-semibold" style={{ fontSize: smallText(9) }}>
           {price}
         </p>
       </div>

@@ -7,6 +7,7 @@ import { useLanguage, useT } from '../hooks/use-t';
 import { challengeProgress, isRoomGoal, zoneHint } from '../lib/challenges';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 
 /**
  * The challenge checklist (#909), pinned under the house card (top right on
@@ -199,7 +200,7 @@ const MARK_MET: React.CSSProperties = {
   border: 'none',
   background: '#2E7D32',
   color: '#fff',
-  fontSize: 9,
+  fontSize: smallText(9),
   lineHeight: '12px',
   textAlign: 'center',
   fontWeight: 700,

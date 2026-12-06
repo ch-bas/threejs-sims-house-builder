@@ -15,6 +15,7 @@ import { floorLabel, itemLabel, shownHouseName } from '../lib/i18n/names';
 import { cycleItem, selectionAnnouncement } from '../lib/item-cycle';
 import { EDIT_KEYS, formatBinding, keyBinding, withShortcut } from '../lib/keymap';
 import { Icon, iconForItem } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import { ChipButton, ChipNameField } from './chip-controls';
 import { Minimap } from './minimap';
 import { WalkHud, type WalkHudProps } from './walk-hud';
@@ -510,7 +511,7 @@ function StatusChip({
         fontFamily: 'var(--pc-font-display)',
         fontWeight: 600,
         fontSize: 11,
-        letterSpacing: '0.02em',
+        letterSpacing: capsTracking(0.02),
         ...tones[intent],
       }}
     >

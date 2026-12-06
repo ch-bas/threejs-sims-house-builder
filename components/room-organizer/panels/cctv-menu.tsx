@@ -15,6 +15,7 @@ import {
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { type MessageId, t } from '../lib/i18n';
 import { Icon } from '../plotcraft/icon';
+import { capsTracking, smallText, tightLine } from '../plotcraft/type-floor';
 import type { CatalogItem } from '../lib/types';
 
 const BASE_CAMERA = FURNITURE_CATALOG.find((entry) => entry.type === 'security-camera');
@@ -99,15 +100,15 @@ function StripMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
               style={{
                 fontFamily: 'var(--pc-font-display)',
                 fontWeight: 700,
-                fontSize: 9,
-                letterSpacing: '0.04em',
+                fontSize: smallText(9),
+                letterSpacing: capsTracking(0.04),
                 textTransform: 'uppercase',
-                lineHeight: 1,
+                lineHeight: tightLine(1),
               }}
             >
               {cctvTypeLabel(type)}
             </span>
-            <span style={{ fontSize: 8, opacity: 0.85, lineHeight: 1 }}>
+            <span style={{ fontSize: smallText(8), opacity: 0.85, lineHeight: tightLine(1) }}>
               {overBudget ? t('aCatalogue.overBudget') : t('aCatalogue.modelCount', { count })}
             </span>
           </button>
