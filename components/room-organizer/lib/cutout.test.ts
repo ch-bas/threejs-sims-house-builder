@@ -492,6 +492,62 @@ describe('a crafted file with everything in the corner', () => {
   });
 });
 
+describe('a resize brings the house inside its new walls (#1138)', () => {
+  const across = { id: 'across', x1: -5, z1: 0, x2: 5, z2: 0 };
+  const stairs = (x: number) => makeItem({ id: 'st', type: 'stairs', name: 'Stairs', category: 'structure', width: 1.2, depth: 2.4, height: 3, position: { x, z: 0 } });
+
+  it('clips a partition that ran wall to wall to the new width', () => {
+    const next = run(house({ floors: [makeFloor({ interiorWalls: [across] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.interiorWalls).toEqual([{ ...across, x1: -3, x2: 3 }]);
+  });
+
+  it('drops a partition the new walls leave nothing of, or that lies along a new outer wall', () => {
+    const outside = { id: 'out', x1: 4, z1: -2, x2: 4, z2: 2 };
+    const along = { id: 'along', x1: 2.95, z1: -2, x2: 2.95, z2: 2 };
+    const kept = { id: 'kept', x1: 0, z1: -2, x2: 0, z2: 2 };
+    const next = run(house({ floors: [makeFloor({ interiorWalls: [outside, along, kept] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.interiorWalls).toEqual([kept]);
+  });
+
+  it('clips on an L too, and keeps every partition when the house grows', () => {
+    const onL = run(house({ cutout, floors: [makeFloor({ interiorWalls: [{ id: 'w', x1: -5, z1: 1, x2: 5, z2: 1 }] })] }), { type: 'setWidth', width: 8 });
+    expect(onL.floors[0]!.interiorWalls).toEqual([{ id: 'w', x1: -4, z1: 1, x2: 4, z2: 1 }]);
+    const layout = house({ floors: [makeFloor({ interiorWalls: [across] })] });
+    expect(run(layout, { type: 'setWidth', width: 12 }).floors[0]!.interiorWalls![0]).toBe(across);
+  });
+
+  it('refuses a size that would put stairs outside', () => {
+    const layout = house({ floors: [makeFloor({ items: [stairs(-3.5)] }), makeFloor({ id: 'up' })] });
+    expect(resizeRefusal(layout, 5, 8)).toBe('The Stairs would end up outside the house. Move it first.');
+    const current = state(layout);
+    expect(layoutReducer(current, { type: 'setWidth', width: 5 })).toBe(current);
+    expect(resizeRefusal(layout, 9, 8)).toBeNull();
+  });
+
+  it('brings furniture that would end up outside back in, clear of the rest', () => {
+    const sofa = makeItem({ id: 'sofa', width: 2, depth: 1, position: { x: 4, z: 2 } });
+    const table = makeItem({ id: 'table', width: 1, depth: 1, position: { x: 2.5, z: 2 } });
+    const tree = makeItem({ id: 'tree', type: 'tree', category: 'outdoor', width: 1, depth: 1, position: { x: 4, z: -2 } });
+    const next = run(house({ floors: [makeFloor({ items: [sofa, table, tree] })] }), { type: 'setWidth', width: 6 });
+    const [movedSofa, keptTable, keptTree] = next.floors[0]!.items;
+    expect(keptTable).toBe(table);
+    expect(keptTree).toBe(tree);
+    expect(movedSofa!.position).not.toEqual(sofa.position);
+    expect(collisionReason(movedSofa!, next.floors[0]!.items, 6, 8, { keepOut: floorKeepOut(next, 0) })).toBeNull();
+  });
+
+  it('refuses when a locked item would have to move', () => {
+    const sofa = makeItem({ id: 'sofa', name: 'Sofa', width: 2, depth: 1, locked: true, position: { x: 4, z: 2 } });
+    expect(resizeRefusal(house({ floors: [makeFloor({ items: [sofa] })] }), 6, 8)).toBe('The Sofa is locked and would have to move. Unlock it first.');
+  });
+
+  it('leaves an item that already stood outside where it was', () => {
+    const bench = makeItem({ id: 'bench', position: { x: 6, z: 0 } });
+    const next = run(house({ floors: [makeFloor({ items: [bench] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.items[0]).toBe(bench);
+  });
+});
+
 describe('a north window on a narrower house stays on the north wall (#1141)', () => {
   it.each([
     [-3, 5],

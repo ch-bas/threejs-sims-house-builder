@@ -1795,7 +1795,10 @@ function resizeWithCutout(layout: RoomLayout, width: number, depth: number): { l
     return { layout, refusal: t('refusals.resizeWings', { length: formatMetres(MIN_WING_SIZE) }) };
   }
   const next = refitFloors(layout, width, depth);
-  return next.cutout ? fitNewShape(layout, next, { polygonsFollow: true }) : { layout: next, refusal: null };
+  // Every resize, with or without a cut: partitions, stairs and furniture are
+  // held to the new walls as the cut holds them to its corner (#1138).
+  const resizedFrom = { width: layout.width, height: layout.height, cutout: layout.cutout };
+  return fitNewShape(layout, next, { polygonsFollow: true, resizedFrom });
 }
 
 function refitFloors(layout: RoomLayout, width: number, depth: number): RoomLayout {

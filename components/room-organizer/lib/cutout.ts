@@ -20,7 +20,8 @@ import { isCeilingHung, isWallHung } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, settleWallMountedItem } from './opening-snap';
 import { regionsOutside } from './room-detect';
 import { storeyHeight } from './storeys';
-import { ENTRANCE_DOOR_ID, clipWallToPorch, entrancePlanOutline, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, clipWallToPorch, entrancePlanOutline, entranceProblem } from './street';
+import { MIN_WALL_LENGTH } from './wall-snap';
 import { clampZoneRect, isRoomZone, MIN_ZONE_SIZE, plainZone, regionShape, sameZone, zoneRings, zoneShapeFits } from './zones';
 import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofSpec, RoomLayout, RoomZone, Vec2 } from './types';
 
@@ -202,6 +203,49 @@ interface FitOptions {
   loading?: boolean;
   /** A resize: `followRooms` fits polygon zones, from the rooms the new size leaves. */
   polygonsFollow?: boolean;
+  /**
+   * A resize (#1138): the shape the house had. Partitions are cut back to the
+   * new walls, and what stood inside and wouldn't is brought in.
+   */
+  resizedFrom?: Building;
+}
+
+/** Whether an item's rotated footprint at `position` stands wholly on the building. */
+function standsInside(item: FurnitureItem, position: Vec2, building: Building): boolean {
+  const { halfW, halfD } = rotatedHalfExtents(item);
+  const eps = 1e-6;
+  return (
+    Math.abs(position.x) + halfW <= building.width / 2 + eps &&
+    Math.abs(position.z) + halfD <= building.height / 2 + eps &&
+    !entersCutout(item, position, building)
+  );
+}
+
+const FAR = 1e6;
+
+/**
+ * A partition cut back to the outer walls of a `width` × `height` house
+ * (#1138): what runs past them goes, and so does one along an outer wall
+ * within its own half thickness, or it would stand in that wall. A piece
+ * shorter than a drawn wall can be goes too. The wall itself when it fits.
+ */
+function clipWallToWalls<W extends InteriorWall>(wall: W, width: number, height: number): W[] {
+  const half = INTERIOR_WALL_THICKNESS / 2;
+  const alongX = wall.z1 === wall.z2;
+  const alongZ = wall.x1 === wall.x2;
+  const east = width / 2 - (alongZ ? half : 0);
+  const south = height / 2 - (alongX ? half : 0);
+  const outside = [
+    { x0: east, x1: FAR, frontZ: -FAR, backZ: FAR },
+    { x0: -FAR, x1: -east, frontZ: -FAR, backZ: FAR },
+    { x0: -FAR, x1: FAR, frontZ: south, backZ: FAR },
+    { x0: -FAR, x1: FAR, frontZ: -FAR, backZ: -south },
+  ];
+  // Each side leaves at most one piece: the house is convex.
+  const [kept] = outside.reduce<W[]>((pieces, side) => pieces.flatMap((piece) => clipWallToPorch(piece, side)), [wall]);
+  if (!kept) return [];
+  if (kept === wall) return [wall];
+  return Math.hypot(kept.x2 - kept.x1, kept.z2 - kept.z1) >= MIN_WALL_LENGTH - 1e-9 ? [kept] : [];
 }
 
 /** Whether two openings share a wall and overlap along it. */
@@ -216,14 +260,18 @@ function openingsOverlap(a: FurnitureItem, b: FurnitureItem): boolean {
   return across < INTERIOR_WALL_THICKNESS && along < (a.width + b.width) / 2 - 1e-6;
 }
 
-function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loading = false, polygonsFollow = false }: FitOptions = {}): FloorFit {
+function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loading = false, polygonsFollow = false, resizedFrom }: FitOptions = {}): FloorFit {
   const { width, height, cutout } = layout;
   const building = { width, height, cutout };
   const notch = cutoutRect(building);
 
-  // Partitions: the corner is outside, so nothing runs through it.
+  // Partitions: the corner is outside, so nothing runs through it, and after
+  // a resize nothing runs past the new walls. The porch's back wall is the
+  // entrance re-fit's to place.
   const taken = new Set((floor.interiorWalls ?? []).map((wall) => wall.id));
-  const walls = floor.interiorWalls?.flatMap((wall) => clipWallToCutout(wall, notch, taken));
+  const walls = floor.interiorWalls
+    ?.flatMap((wall) => clipWallToCutout(wall, notch, taken))
+    .flatMap((wall) => (resizedFrom && wall.id !== ENTRANCE_WALL_ID ? clipWallToWalls(wall, width, height) : [wall]));
   const wallsChanged = walls !== undefined && (walls.length !== floor.interiorWalls?.length || walls.some((wall, i) => wall !== floor.interiorWalls?.[i]));
 
   // Openings resettle on the walls that are left; indoor items step out of the
@@ -231,7 +279,8 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   // the cut refuses them, and only a loaded file gets here with stairs there.
   // A load moves no free-standing item (#1139): the editor lets one stand in
   // the corner, flagged as outside like one past the walls, and a save loads
-  // as it was stored.
+  // as it was stored. After a resize, what stood inside and wouldn't comes in
+  // the same way (#1138).
   const frontGap = entrancePlanOutline(layout, index);
   const context: CollisionContext = { keepOut: floorKeepOut(layout, index), interiorWalls: walls ?? [], storeyHeight: storeyHeight(floor) };
   let itemsChanged = false;
@@ -246,6 +295,8 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
     if (item.id === ENTRANCE_DOOR_ID || !item.position) return;
     if (isWallMounted(item.type)) {
       if (loading && !entersCutout(item, item.position, building)) return;
+      // A plain rectangle's resize has settled them already; only a partition it cut back moves them again.
+      if (resizedFrom && !notch && !wallsChanged) return;
       const settled = settleWallMountedItem(item, item.position, width, height, walls ?? [], frontGap, cutout);
       if (!settled) return;
       const moved = { ...item, ...settled };
@@ -257,7 +308,9 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   });
   items.forEach((item, at) => {
     if (loading || item.id === ENTRANCE_DOOR_ID || !item.position || isWallMounted(item.type)) return;
-    if (item.type === 'stairs' || item.category === 'outdoor' || !entersCutout(item, item.position, building)) return;
+    if (item.type === 'stairs' || item.category === 'outdoor') return;
+    const leaves = resizedFrom !== undefined && standsInside(item, item.position, resizedFrom) && !standsInside(item, item.position, building);
+    if (!leaves && !entersCutout(item, item.position, building)) return;
     const position = clearSpot(item, items, building, context, search);
     if (!position) {
       stuck ??= item;
@@ -356,6 +409,12 @@ function movedLockedItem(before: RoomLayout, after: RoomLayout): FurnitureItem |
 export function fitNewShape(before: RoomLayout, next: RoomLayout, options: FitOptions = {}): { layout: RoomLayout; refusal: string | null } {
   if (clashesWithEntrance(before, next)) return { layout: before, refusal: t('refusals.cutoutThroughEntrance') };
   const building = { width: next.width, height: next.height, cutout: next.cutout };
+  const from = options.resizedFrom;
+  const outside = from && next.floors
+    .flatMap((floor) => floor.items)
+    .find((item) => item.type === 'stairs' && item.position && standsInside(item, item.position, from) && !standsInside(item, item.position, building));
+  // A resize can't leave a flight in the garden, with no stairwell above it (#1138).
+  if (outside) return { layout: before, refusal: t('fixBuildShape.stairsOutside', { item: itemLabel(outside) }) };
   const stairs = next.floors
     .flatMap((floor) => floor.items)
     .find((item) => item.type === 'stairs' && item.position && entersCutout(item, item.position, building));

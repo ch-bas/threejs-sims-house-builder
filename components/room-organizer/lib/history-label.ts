@@ -110,6 +110,8 @@ export function describeLayoutChange(before: RoomLayout, after: RoomLayout): str
   if (before.id !== undefined && after.id !== undefined && before.id !== after.id) return t('editor.stepLoad', { name: shownHouseName(after.name, after.commission, after.challenge, after.cozy) });
   // Named first: a cut also moves what stood in the corner, and that isn't what the player did.
   if (before.cutout !== after.cutout) return t('editor.stepHouseShape');
+  // So is a resize: it brings in what would stand past the new walls (#1138).
+  if (before.width !== after.width || before.height !== after.height) return t('editor.stepResizeHouse');
   const floors = describeFloors(before, after);
   if (floors) return floors;
 
@@ -127,7 +129,6 @@ export function describeLayoutChange(before: RoomLayout, after: RoomLayout): str
   }
   if (changed.length > 1) return t('editor.stepSeveralFloors');
   if (before.name !== after.name) return t('editor.stepRenameHouse');
-  if (before.width !== after.width || before.height !== after.height) return t('editor.stepResizeHouse');
   if (before.roof !== after.roof) return t('editor.stepRoof');
   if (before.grounds !== after.grounds) return t('editor.stepGrounds');
   if (before.takeoff !== after.takeoff) return t('takeoff.stepRates');
