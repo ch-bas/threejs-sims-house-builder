@@ -310,7 +310,8 @@ describe('what a cut may not do (review)', () => {
       })
     );
     const floor = parsed!.floors[0]!;
-    expect(collisionReason(floor.items[0]!, floor.items, 10, 8, { keepOut: floorKeepOut(parsed!, 0) })).toBeNull();
+    // Furniture loads where it was stored, flagged as outside (#1139).
+    expect(floor.items[0]!.position).toEqual({ x: 3, z: -3 });
     expect(floor).not.toHaveProperty('interiorWalls');
     expect(floor).not.toHaveProperty('zones');
   });
@@ -457,28 +458,35 @@ describe('a cut that stacks two doors', () => {
 });
 
 describe('a crafted file with everything in the corner', () => {
-  const pile = (count: number) =>
+  const pile = (count: number, withCut = true) =>
     makeLayout({
       width: 100,
       height: 100,
       roof: { style: 'flat' },
-      cutout: { corner: 'ne', width: 12, depth: 12 },
+      ...(withCut ? { cutout: { corner: 'ne', width: 12, depth: 12 } } : {}),
       floors: [makeFloor({ items: Array.from({ length: count }, (_, i) => makeItem({ id: `c${i}`, width: 0.5, depth: 0.5, height: 0.8, position: { x: 45, z: -45 } })) })],
     });
 
-  // The intent is no blow-up: the spot search grows faster than the pile
-  // (about 2.6 s of CPU for 2,000 items, 0.7 s for 1,000), so the bound sits
-  // well above that, in CPU time so a busy machine can't fail it (#733).
-  it('parses in time, and what the search reached is out of the corner', () => {
+  it('loads as it was stored, in time (#1139)', () => {
     const raw = JSON.parse(JSON.stringify(pile(2000)));
     const { result: loaded, cpuMs } = measureCpu(() => parseStoredLayout(raw)!);
     expect(cpuMs).toBeLessThan(10_000);
-    const moved = loaded.floors[0]!.items.filter((item) => item.position!.x !== 45 || item.position!.z !== -45);
-    expect(moved.length).toBeGreaterThan(1900);
+    expect(loaded.floors[0]!.items.every((item) => item.position!.x === 45 && item.position!.z === -45)).toBe(true);
+  }, 30_000);
+
+  // The intent is no blow-up: the spot search grows faster than the pile
+  // (about 0.7 s of CPU per fit for 1,000 items; a cut runs two), so the
+  // bound sits well above that, in CPU time so a busy machine can't fail it (#733).
+  it('cutting that corner finishes in time, and what the search reached is out of the corner', () => {
+    const layout = pile(1000, false);
+    const { result: cut, cpuMs } = measureCpu(() => withCutout(layout, { corner: 'ne', width: 12, depth: 12 }));
+    expect(cpuMs).toBeLessThan(10_000);
+    const moved = cut.floors[0]!.items.filter((item) => item.position!.x !== 45 || item.position!.z !== -45);
+    expect(moved.length).toBeGreaterThan(900);
   }, 30_000);
 
   it('a pile a fit can place goes down without overlaps', () => {
-    const items = parseStoredLayout(JSON.parse(JSON.stringify(pile(60))))!.floors[0]!.items;
+    const items = withCutout(pile(60, false), { corner: 'ne', width: 12, depth: 12 }).floors[0]!.items;
     const spots = new Set(items.map((item) => `${item.position!.x}:${item.position!.z}`));
     expect(spots.size).toBe(60);
   });
@@ -496,6 +504,16 @@ describe('a north window on a narrower house stays on the north wall (#1141)', (
     expect(item.rotation).toBe(0);
     expect(item.position!.z).toBeCloseTo(-4, 6);
     expect(item.position!.x).toBeCloseTo(Math.max(x, -(width / 2 - 0.6)), 6);
+  });
+});
+
+describe('an item in the notch loads where it was saved (#1139)', () => {
+  it('moveItem into the corner, then a reload, keeps the spot', () => {
+    const chair = makeItem({ id: 'chair', width: 0.8, depth: 0.8, position: { x: -2, z: 2 } });
+    const moved = run(house({ cutout, floors: [makeFloor({ items: [chair] })] }), { type: 'moveItem', id: 'chair', x: 3, z: -3 });
+    expect(moved.floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(moved)))!;
+    expect(loaded.floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
   });
 });
 

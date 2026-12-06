@@ -229,6 +229,9 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   // Openings resettle on the walls that are left; indoor items step out of the
   // corner, each onto a spot that is clear of those already moved. Stairs stay:
   // the cut refuses them, and only a loaded file gets here with stairs there.
+  // A load moves no free-standing item (#1139): the editor lets one stand in
+  // the corner, flagged as outside like one past the walls, and a save loads
+  // as it was stored.
   const frontGap = entrancePlanOutline(layout, index);
   const context: CollisionContext = { keepOut: floorKeepOut(layout, index), interiorWalls: walls ?? [], storeyHeight: storeyHeight(floor) };
   let itemsChanged = false;
@@ -253,7 +256,7 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
     }
   });
   items.forEach((item, at) => {
-    if (item.id === ENTRANCE_DOOR_ID || !item.position || isWallMounted(item.type)) return;
+    if (loading || item.id === ENTRANCE_DOOR_ID || !item.position || isWallMounted(item.type)) return;
     if (item.type === 'stairs' || item.category === 'outdoor' || !entersCutout(item, item.position, building)) return;
     const position = clearSpot(item, items, building, context, search);
     if (!position) {
@@ -323,8 +326,9 @@ function fitFloors(layout: RoomLayout, options: FitOptions = {}): { layout: Room
 }
 
 /**
- * Bring a loaded house's storeys inside `layout.cutout`. Only what stands in
- * the corner moves: a save loads as it was stored. Floors that need no change
+ * Bring a loaded house's storeys inside `layout.cutout`. Only the walls,
+ * openings and zones in the corner move, which the editor never puts there;
+ * furniture stays (#1139): a save loads as it was stored. Floors that need no change
  * keep their identity, and so does the layout when none does.
  */
 export function fitFloorsToCutout(layout: RoomLayout): RoomLayout {
