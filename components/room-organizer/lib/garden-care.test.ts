@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   advanceGardenClock, gardenChoreDone, gardenChoreWanted, gardenLooks, resetGardenStoreForTests, setGardenSeason, syncGarden,
 } from '../hooks/garden-store';
+import { createFurnitureModel } from '../three/furniture-builders';
 import { makeItem } from './__testfixtures__/fixtures';
 import {
   MAX_GARDENS, RIPEN_DAYS, THIRSTY_DAYS, WILT_DAYS, advanceGarden, growthOf, isRipe, isThirsty, isWilted, parseGardens,
@@ -82,5 +84,20 @@ describe('the growing garden (#1122)', () => {
     expect(gardenChoreWanted(harvest)).toBe(false);
     setGardenSeason('winter');
     expect(gardenChoreWanted({ care: 'snowman', itemId: 's', itemType: 'snowman' })).toBe(true);
+  });
+
+  it('draws a young plant smaller inside its box, a wilted one lower, an unripe patch without its crop', () => {
+    const oak = makeItem({ id: 'oak', type: 'tree', width: 1.4, depth: 1.4, height: 3.8, color: '#2E7D32', position: { x: 0, z: 0 } });
+    const size = (group: THREE.Object3D) => new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+    const full = size(createFurnitureModel(THREE, oak, false));
+    const young = size(createFurnitureModel(THREE, oak, false, undefined, 0, undefined, undefined, { growth: 0 }));
+    expect(young.y).toBeLessThan(full.y * 0.4);
+    const wilted = size(createFurnitureModel(THREE, oak, false, undefined, 0, undefined, undefined, { wilted: true }));
+    expect(wilted.y).toBeLessThan(full.y);
+    const bare = createFurnitureModel(THREE, oak, false, undefined, 0, undefined, undefined, { season: 'winter' });
+    expect(size(bare).y).toBeLessThan(full.y);
+    const patch = makeItem({ id: 'veg', type: 'vegetable-patch', width: 2, depth: 1.2, height: 0.45, color: '#8D6E63', position: { x: 0, z: 0 } });
+    const count = (group: THREE.Object3D) => group.children.length;
+    expect(count(createFurnitureModel(THREE, patch, false, undefined, 0, undefined, undefined, { unripe: true }))).toBe(count(createFurnitureModel(THREE, patch, false)) - 2);
   });
 });
