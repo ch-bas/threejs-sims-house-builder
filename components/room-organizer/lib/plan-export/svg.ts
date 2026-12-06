@@ -13,7 +13,7 @@
  */
 
 import { CURRENCY_SYMBOL } from '../constants';
-import { customOutline, hasCustomOutline } from '../custom-furniture';
+import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../custom-furniture';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
 import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
@@ -752,7 +752,21 @@ function renderFurniture(
       : '';
   // Stairs carry treads and a climb arrow instead of a name (#290).
   if (item.type === 'stairs') return `<g transform="${transform}">${rect}</g>${renderStairsSymbol(item, px, py, theme)}`;
+  // The player's own piece (#1110): its name upright, on an L's longer arm, held to its width across the sheet, as on the canvas.
+  if (isCustomPiece(item)) return `<g transform="${transform}">${rect}</g>${renderPieceName(item, px, py, scale, theme)}`;
   return `<g transform="${transform}">${rect}${label}</g>`;
+}
+
+/** Average glyph width as a share of the font size, to fit a name into its room. */
+const GLYPH_SHARE = 0.55;
+
+function renderPieceName(item: PlacedItem, px: (x: number) => string, py: (z: number) => string, scale: number, theme: SvgPlanTheme): string {
+  const spot = pieceLabelSpot(item);
+  const name = itemLabel(item);
+  const room = spot.span * scale - 4;
+  const size = Math.min(10, room / Math.max(1, [...name].length * GLYPH_SHARE));
+  if (size < 5) return '';
+  return `<text class="label" x="${px(spot.x)}" y="${py(spot.z)}" dy="0.35em" font-size="${fmt(size)}" text-anchor="middle" fill="${theme.label}">${escapeHtml(name)}</text>`;
 }
 
 /**

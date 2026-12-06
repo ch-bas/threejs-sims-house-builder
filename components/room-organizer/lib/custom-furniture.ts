@@ -116,6 +116,58 @@ export function customOutline(item: Pick<FurnitureItem, 'width' | 'depth' | 'cus
   }
 }
 
+/** Where a piece's name goes on the plan: a point in world metres and the room it has across the sheet. */
+export interface PieceLabelSpot {
+  x: number;
+  z: number;
+  /** The horizontal chord through the spot, metres: the name is written upright, so this is its room. */
+  span: number;
+}
+
+/**
+ * Where the plan writes a piece's name (#1110), as the plan turns it
+ * (`itemWorldOutline`'s convention): an L's on its longer arm's middle (its
+ * centre is the empty corner), anything else on its centre. The span is the
+ * part's width along the sheet's horizontal through that point, so a turned
+ * piece's name is held to what it covers on screen.
+ */
+export function pieceLabelSpot(item: Pick<FurnitureItem, 'width' | 'depth' | 'customShape' | 'mirrored' | 'rotation'> & { position: Vec2 }): PieceLabelSpot {
+  const theta = item.rotation ?? 0;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  const hw = item.width / 2;
+  const hd = item.depth / 2;
+  // The part the name sits on, in the piece's frame: centre and size.
+  let local = { x: 0, z: 0 };
+  let size = { w: item.width, d: item.depth };
+  if (item.customShape === 'l-shape') {
+    const arm = lShapeArm(item.width, item.depth);
+    const flip = item.mirrored ? -1 : 1;
+    if (item.width >= item.depth) {
+      local = { x: 0, z: -hd + arm / 2 };
+      size = { w: item.width, d: arm };
+    } else {
+      local = { x: (-hw + arm / 2) * flip, z: 0 };
+      size = { w: arm, d: item.depth };
+    }
+  }
+  // The sheet's horizontal, (1, 0) in world metres, runs along (cos θ, sin θ) in the piece's frame.
+  const along = { x: Math.abs(cos), z: Math.abs(sin) };
+  let span: number;
+  if (item.customShape === 'cylinder') {
+    const a = size.w / 2;
+    const b = size.d / 2;
+    span = 2 / Math.sqrt((along.x / a) ** 2 + (along.z / b) ** 2);
+  } else {
+    span = Math.min(along.x > 1e-9 ? size.w / along.x : Infinity, along.z > 1e-9 ? size.d / along.z : Infinity);
+  }
+  return {
+    x: item.position.x + local.x * cos + local.z * sin,
+    z: item.position.z - local.x * sin + local.z * cos,
+    span,
+  };
+}
+
 /** Whether `item` has an outline of its own on the plan (an L-shape or a cylinder), not just its rectangle. */
 export function hasCustomOutline(item: Pick<FurnitureItem, 'type' | 'customShape'>): boolean {
   return isCustomPiece(item) && (item.customShape === 'l-shape' || item.customShape === 'cylinder');

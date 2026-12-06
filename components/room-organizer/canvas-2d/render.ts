@@ -6,7 +6,7 @@ import {
   GRID_SIZE_METERS,
   MAX_FLOORS,
 } from '../lib/constants';
-import { customOutline, hasCustomOutline, isCustomPiece } from '../lib/custom-furniture';
+import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../lib/custom-furniture';
 import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
@@ -1188,7 +1188,16 @@ function drawFurniture(
     const custom = isCustomPiece(item);
     if (item.type !== 'stairs' && !opening && !overhead && !custom) ctx.fillText(item.icon, 0, 0);
     ctx.restore();
-    if (custom) drawPieceName(ctx, itemLabel(item), cx, cy, Math.max(w, d));
+    if (custom) {
+      const spot = pieceLabelSpot({ ...item, position: item.position });
+      drawPieceName(
+        ctx,
+        itemLabel(item),
+        offsetX + (spot.x + options.layout.width / 2) * scale,
+        offsetY + (spot.z + options.layout.height / 2) * scale,
+        spot.span * scale
+      );
+    }
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 
     if (options.showMeasurements && !(runLabelled.has(item.type) && onLotRun(options.layout, item))) {
@@ -1267,16 +1276,25 @@ function traceCustomOutline(ctx: CanvasRenderingContext2D, item: FurnitureItem, 
 
 /** A piece's name over its footprint, upright, shrunk to its longer side and haloed to read on any colour (#1110). */
 function drawPieceName(ctx: CanvasRenderingContext2D, name: string, cx: number, cy: number, span: number): void {
-  if (span < 16) return;
+  // Held to the piece's width across the sheet, less a margin.
+  const room = span - 4;
+  if (room < 12) return;
   ctx.save();
-  ctx.font = `${Math.max(8, Math.min(12, span / 4))}px Arial`;
+  // 12 px, smaller as far as 8 px to fit; a name that won't fit even then is left off, never squeezed.
+  ctx.font = '12px Arial';
+  const size = Math.min(12, (12 * room) / Math.max(1, ctx.measureText(name).width));
+  if (size < 8) {
+    ctx.restore();
+    return;
+  }
+  ctx.font = `${size}px Arial`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3;
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.strokeText(name, cx, cy, span);
+  ctx.strokeText(name, cx, cy, room);
   ctx.fillStyle = '#1f2937';
-  ctx.fillText(name, cx, cy, span);
+  ctx.fillText(name, cx, cy, room);
   ctx.restore();
 }
 
