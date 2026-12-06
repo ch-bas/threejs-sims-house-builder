@@ -443,6 +443,8 @@ components/
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
     │   ├── delivery-store.ts            The delivery check on show (#1109): item, house and result in a module store; the plan reads its overlay at paint time
     │   ├── plan-checks.ts               The plan checks' view state (#1107, #1108): access marks on or off (loaded on first use), the rule set, the kitchen triangle on or off, the line tapped (cleared on a storey change or a house load); frames a tapped finding (3D camera or plan zoom)
+    │   ├── plan-overlays.ts             The editor's own overlays' code on first use (sun hours, electrical layer, plan checks, delivery route): loads with the first plan paint or the sun tint, then repaints the plans
+    │   ├── plan-overlays-chunk.ts       That chunk: the overlays' plan drawers and the sun hours' figures and 3D tint
     │   ├── lazy-part.ts                 A piece that loads on first use (#732 budget): renders at once once loaded (no suspended frame), nothing until then or when the load fails; every part is fetched when idle after the first frame
     │   ├── catalogue-picks-store.ts     Favourites and recent pieces (#1116): one store, written only after a change and never in a tour
     │   ├── eyedropper.ts                The pipette's store (#1116): who holds it, whether a layer listens, blocked in EXPLORE, photo mode and the walk
