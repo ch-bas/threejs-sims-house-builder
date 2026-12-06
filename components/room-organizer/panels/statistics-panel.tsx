@@ -301,7 +301,7 @@ function StatRow({ label, highlight = false, children }: StatRowProps): JSX.Elem
   return (
     <div className="flex justify-between items-baseline">
       <span className="text-muted-foreground">{label}</span>
-      <span className={highlight ? 'font-semibold text-red-600' : 'font-medium'}>{children}</span>
+      <span className={highlight ? 'font-semibold pc-danger-ink' : 'font-medium'}>{children}</span>
     </div>
   );
 }

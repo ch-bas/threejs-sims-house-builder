@@ -275,7 +275,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
         )}
 
         {props.collision !== null && (
-          <div className="text-xs text-red-600 bg-red-50 p-2 rounded"><InlineIcon name="warn" />{props.collision}</div>
+          <div className="text-xs pc-danger-ink p-2 rounded" style={{ background: 'rgba(228, 82, 72, 0.15)' }}><InlineIcon name="warn" />{props.collision}</div>
         )}
 
         <div className="pt-2 border-t">

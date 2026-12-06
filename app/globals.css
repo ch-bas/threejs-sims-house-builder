@@ -3005,3 +3005,13 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 html[data-eyedropper] canvas {
   cursor: crosshair !important;
 }
+
+/* v24-reach-contrast */
+/* Red text on the dark drawer (#1151): the demolish ink, a dark red wash on hover. */
+.pc-danger-ink {
+  color: var(--pc-demolish-ink);
+}
+.pc-danger-ink:hover:not(:disabled) {
+  color: var(--pc-demolish-ink);
+  background: rgba(228, 82, 72, 0.15);
+}
