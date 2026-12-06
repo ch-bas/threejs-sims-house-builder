@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { getAppMode, subscribeAppMode } from '../lib/career/app-mode';
 import { EMPTY_CAREER, loadCareer, subscribeCareer } from '../lib/career/career-store';
 import { careerFloorLimit, lockedText, typeLockedLevel, type FloorLimit } from '../lib/career/unlocks';
+import { useLayoutStore } from './use-layout-store';
 import type { AppMode, CareerState } from '../lib/career/types';
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -37,6 +38,8 @@ export interface CareerLocks {
 export function useCareerLocks(): CareerLocks {
   const mode = useModeForLocks();
   const reputation = useCareer().reputation;
+  // A challenge brings its own terms: its storeys aren't the level's (#1135).
+  const challenged = useLayoutStore((state) => state.layout.challenge !== undefined);
   const lockedLevel = useCallback((type: string) => typeLockedLevel(type, mode, reputation), [mode, reputation]);
   const lockReason = useCallback(
     (type: string) => {
@@ -45,5 +48,5 @@ export function useCareerLocks(): CareerLocks {
     },
     [mode, reputation]
   );
-  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation) };
+  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation, challenged) };
 }

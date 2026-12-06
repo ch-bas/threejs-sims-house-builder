@@ -158,9 +158,13 @@ export interface FloorLimit {
   readonly nextLevel: number | null;
 }
 
-/** The storey limit: the app's own outside game mode, the level's in it. */
-export function careerFloorLimit(mode: AppMode | null, reputation: number): FloorLimit {
-  if (!careerGates(mode)) return { max: MAX_FLOORS, nextLevel: null };
+/**
+ * The storey limit: the app's own outside game mode, the level's in it. A
+ * challenge house (`challenged`) brings its own terms and is never held to
+ * the level: its brief may ask for storeys the level doesn't open yet (#1135).
+ */
+export function careerFloorLimit(mode: AppMode | null, reputation: number, challenged = false): FloorLimit {
+  if (!careerGates(mode) || challenged) return { max: MAX_FLOORS, nextLevel: null };
   const max = Math.min(MAX_FLOORS, levelFor(reputation).maxFloors);
   return { max, nextLevel: max < MAX_FLOORS ? levelForFloors(max + 1) : null };
 }

@@ -126,4 +126,9 @@ describe('gating', () => {
     expect(careerFloorLimit('game', CAREER_LEVELS[1]!.reputation)).toEqual({ max: 2, nextLevel: 4 });
     expect(careerFloorLimit('game', CAREER_LEVELS[4]!.reputation)).toEqual({ max: MAX_FLOORS, nextLevel: null });
   });
+
+  it('never holds a challenge house to the level: its brief brings its own storeys (#1135)', () => {
+    expect(careerFloorLimit('game', 0, true)).toEqual({ max: MAX_FLOORS, nextLevel: null });
+    expect(careerFloorLimit('game', 0, false)).toEqual({ max: 1, nextLevel: 2 });
+  });
 });
