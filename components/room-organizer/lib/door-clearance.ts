@@ -1,3 +1,4 @@
+import { isFigureItem } from './constants';
 import { rotatedHalfExtents, type FootprintBuilding } from './footprint';
 import { isLowProfile } from './geometry';
 import { t } from './i18n';
@@ -28,7 +29,7 @@ const FLUSH_M = 0.01;
 /** Whether `item` is something a door's leaf would hit: furniture standing on the floor. */
 function canBlockSwing(item: FurnitureItem): boolean {
   // People and pets step aside for a door.
-  if (!item.position || item.category === 'people') return false;
+  if (!item.position || isFigureItem(item)) return false;
   // In the wall or on it (doors, windows, cameras, pictures, pendants), or
   // flat on the floor (rugs, mats): the leaf passes them.
   return !isWallMounted(item.type) && !isWallHung(item.type) && !isLowProfile(item);

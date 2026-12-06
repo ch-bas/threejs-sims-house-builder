@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { isPeoplesBed } from './career/house-world';
+import { FURNITURE_CATALOG, isFigureItem } from './constants';
 import { floorKeepOut } from './floor-keep-out';
 import { gardenNavInput } from './npc-garden';
 import { MAX_PATH_POINTS, buildNpcNav, cellAt, findNpcPath, isOutdoorCell } from './npc-path';
@@ -181,5 +183,19 @@ describe('the pet flap (#1123)', () => {
     expect(isOutdoorCell(nav!, goal)).toBe(true);
     const path = new Float32Array(MAX_PATH_POINTS * 2);
     expect(findNpcPath(nav!, 0, 0, goal, path)).toBeGreaterThan(0);
+  });
+});
+
+describe('the pet things are furniture (#1123)', () => {
+  it('only people and the pet are figures in the People tab', () => {
+    const figures = FURNITURE_CATALOG.filter((entry) => entry.category === 'people' && isFigureItem(entry)).map((entry) => entry.type);
+    expect(figures).toEqual(['person', 'pet']);
+    for (const type of ['pet-bed', 'pet-bowl', 'cat-tree', 'pet-flap']) expect(isFigureItem({ type, category: 'people' })).toBe(false);
+  });
+
+  it('a pet bed is not a bed people sleep in', () => {
+    expect(isPeoplesBed('pet-bed')).toBe(false);
+    for (const type of ['bed', 'single-bed', 'bunk-bed', 'day-bed', 'wall-bed']) expect(isPeoplesBed(type)).toBe(true);
+    expect(isPeoplesBed('flowerbed')).toBe(false);
   });
 });

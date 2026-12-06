@@ -15,6 +15,7 @@
  * Rooms come from `floorRooms`, so a storey past the 120-wall cut-off has no
  * kitchens here, as it has no detected rooms.
  */
+import { isFigureItem } from './constants';
 import { LOW_PROFILE_MAX_HEIGHT } from './footprint';
 import { isWallHung } from './mount-band';
 import { isWallMounted } from './opening-snap';
@@ -174,7 +175,7 @@ function halfAlong(item: Placed, dir: Vec2): number {
 
 /** Whether a piece stands on the floor in the way of a door: not on or in a wall, not flat, not a person. */
 function standsInTheWay(item: FurnitureItem): boolean {
-  return item.position !== undefined && item.category !== 'people' && !isWallMounted(item.type) && !isWallHung(item.type) && item.height > LOW_PROFILE_MAX_HEIGHT;
+  return item.position !== undefined && !isFigureItem(item) && !isWallMounted(item.type) && !isWallHung(item.type) && item.height > LOW_PROFILE_MAX_HEIGHT;
 }
 
 function legVerdict(length: number, relaxed: boolean): TriangleLeg['verdict'] {

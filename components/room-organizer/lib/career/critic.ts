@@ -20,7 +20,7 @@ import { isBedType } from '../npc-seats';
 import { doorSwings, openingAxes, type DoorSwing, type PlacedItem } from '../plan-export/plan-geometry';
 import { MAX_ROOM_COVERAGE, type RoomType } from '../room-score';
 import { ENTRANCE_DOOR_ID, entrancePlanOutline } from '../street';
-import { segmentsCross, spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
+import { isPeoplesBed, segmentsCross, spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
 import type { NeedSpot } from '../npc-needs';
 import type { FurnitureItem } from '../types';
 import type { HouseFinding } from './types';
@@ -294,7 +294,7 @@ function openBeds(world: HouseWorld): HouseFinding[] {
   const out: HouseFinding[] = [];
   for (const storey of world.storeys) {
     for (const room of storey.rooms) {
-      const beds = room.items.filter((item) => /(^|-)bed$/.test(item.type));
+      const beds = room.items.filter((item) => isPeoplesBed(item.type));
       if (beds.length > 0 && room.items.some((item) => KITCHEN_THINGS.has(item.type))) {
         out.push(finding('bedInOpenSpace', 'bad', -4, {}, beds.map((bed) => bed.id)));
       }
@@ -476,7 +476,7 @@ function toiletPerFloor(world: HouseWorld): HouseFinding[] {
   if (!anyToilet) return [];
   const out: HouseFinding[] = [];
   for (const storey of world.storeys) {
-    const beds = storey.floor.items.filter((item) => item.position && /(^|-)bed$/.test(item.type));
+    const beds = storey.floor.items.filter((item) => item.position && isPeoplesBed(item.type));
     if (beds.length > 0 && !has(storey.floor.items, (type) => type === 'toilet')) {
       out.push(finding('noToiletOnFloor', 'bad', -3, { floor: storey.index }, beds.map((bed) => bed.id)));
     }

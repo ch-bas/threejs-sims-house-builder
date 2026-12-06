@@ -37,6 +37,12 @@ describe('first steps (#721)', () => {
     expect(firstStepsEarned('edit', empty, house([sofa('s1')]), none)).toEqual(['furnish']);
   });
 
+  it('a pet furnishes nothing; its bed does (#1123)', () => {
+    const empty = house();
+    expect(firstStepsEarned('edit', empty, house([makeItem({ id: 'p', type: 'pet', category: 'people' })]), none)).toEqual([]);
+    expect(firstStepsEarned('edit', empty, house([makeItem({ id: 'b', type: 'pet-bed', category: 'people' })]), none)).toEqual(['furnish']);
+  });
+
   it('a load does nothing, a template included', () => {
     for (const template of Object.values(ROOM_TEMPLATES)) {
       expect(firstStepsEarned('loaded', house(), template, none)).toEqual([]);

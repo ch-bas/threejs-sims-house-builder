@@ -677,3 +677,14 @@ export const ROOM_TEMPLATES = {
     ],
   },
 } as const satisfies Record<RoomTemplateKey, Omit<RoomLayout, 'id'>>;
+
+/** The pet's things (#1123): in the People tab beside the pet, but furniture, not figures. */
+const PET_THINGS: ReadonlySet<string> = new Set(['pet-bed', 'pet-bowl', 'cat-tree', 'pet-flap']);
+
+/**
+ * A person or a pet: a figure that steps aside, is no furniture and furnishes
+ * nothing. The People tab's pet things are not figures.
+ */
+export function isFigureItem(item: { readonly category?: string | undefined; readonly type: string }): boolean {
+  return item.category === 'people' && !PET_THINGS.has(item.type);
+}

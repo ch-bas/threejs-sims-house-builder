@@ -234,6 +234,16 @@ describe('each kind of finding (#1024)', () => {
     expect(findings(layout, 'bedInOpenSpace')[0]?.itemIds).toEqual(['sofa-bed']);
   });
 
+  it('a pet bed is no bed: not in the kitchen-diner, nor on a storey with no toilet (#1123)', () => {
+    const layout = spoilt(({ ground, upper }) => {
+      ground.push(item({ id: 'basket', type: 'pet-bed', category: 'people', width: 0.7, depth: 0.55, height: 0.2, position: { x: -4.3, z: 2.9 } }));
+      without(upper, 'toilet');
+      ground.push(item({ id: 'wc', type: 'toilet', width: 0.4, depth: 0.7, height: 0.8, position: { x: -4.6, z: 3.5 }, rotation: Math.PI }));
+    });
+    expect(findings(layout, 'bedInOpenSpace')).toEqual([]);
+    for (const finding of findings(layout, 'noToiletOnFloor')) expect(finding.itemIds).not.toContain('basket');
+  });
+
   it('a TV behind a partition faces nobody; one watched from bed is no complaint', () => {
     const through = spoilt(({ ground }) => {
       moved(ground, 'tv', { position: { x: -1.8, z: -2.0 }, rotation: Math.PI / 2 });

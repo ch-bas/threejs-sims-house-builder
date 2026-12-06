@@ -8,6 +8,7 @@
  * winnable inside its funds.
  */
 import { furnitureSpend, isHardBudgetOn } from '../budget';
+import { isFigureItem } from '../constants';
 import { isInsideBuilding, rotatedHalfExtents } from '../footprint';
 import { formatMetres, formatMoney, getDisplayUnit, type LengthUnit } from '../format';
 import { t } from '../i18n';
@@ -232,7 +233,7 @@ function musicCorner(layout: RoomLayout): WishCheck {
 
 /** Items that make a storey furnished: anything but doors, windows, stairs and the like. */
 function furnished(items: readonly FurnitureItem[]): boolean {
-  return items.some((item) => item.category !== 'structure' && item.category !== 'people' && item.category !== 'outdoor');
+  return items.some((item) => item.category !== 'structure' && !isFigureItem(item) && item.category !== 'outdoor');
 }
 
 function brightRooms(layout: RoomLayout): WishCheck {
