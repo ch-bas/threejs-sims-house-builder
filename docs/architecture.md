@@ -321,7 +321,6 @@ components/
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
-    │   │   ├── fix-reach-misc.ts        The touch camera rail's short captions and the translated tab title (#1154; one per language folder)
     │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`

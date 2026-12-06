@@ -8,4 +8,6 @@ export const common = {
   labelled: '{label}:',
   /** A label and its value in one string (an aria-label, a title): "Build Tools: Seating". */
   labelledValue: '{label}: {value}',
+  /** The tab title in another language; English keeps app/layout.tsx's own title (#1154). */
+  documentTitle: 'Three.js House Builder',
 } as const;

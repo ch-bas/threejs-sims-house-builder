@@ -62,7 +62,7 @@ function markDocument(): void {
   markDocumentLanguage(lang);
   if (typeof document === 'undefined') return;
   englishTitle ??= document.title;
-  document.title = lang === 'en' ? englishTitle : t('fixReachMisc.documentTitle');
+  document.title = lang === 'en' ? englishTitle : t('common.documentTitle');
 }
 
 /** Give up waiting for a slow dictionary after this; it still applies when it lands. */
@@ -118,9 +118,10 @@ export async function chooseLanguage(lang: Lang, storage?: Storage): Promise<boo
   return true;
 }
 
-/** Tests only: forget a choice waiting for a tour to end. */
+/** Tests only: forget a choice waiting for a tour to end, and the page's own title. */
 export function resetLanguageChoiceForTests(): void {
   pending = null;
   stopWatchingTour?.();
   stopWatchingTour = null;
+  englishTitle = null;
 }

@@ -8,4 +8,5 @@ export const common: Translation<typeof en> = {
   ok: 'ठीक है',
   labelled: '{label}:',
   labelledValue: '{label}: {value}',
+  documentTitle: 'Three.js घर निर्माता',
 };
