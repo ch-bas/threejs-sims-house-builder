@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { ACHIEVEMENTS } from '../achievements';
 import { FURNITURE_CATALOG } from '../constants';
 import { isElectricalFitting } from '../electrical-types';
 import { BUILD_TOOLS } from '../modes';
-import { ACHIEVEMENTS } from '../achievements';
 import { achievementShown, catalogItemShown, categoryShown, MODE_TOOL_KEYS, MODE_TOOLS, toolShown } from './mode-tools';
 import type { CatalogItem } from '../types';
 
