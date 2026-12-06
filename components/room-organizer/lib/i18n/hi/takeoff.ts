@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: 'टेक्स्ट के रूप में कॉपी करें',
   copied: 'खरीदारी सूची कॉपी हो गई।',
   copyFailed: 'खरीदारी सूची कॉपी नहीं हो सकी। इसकी जगह प्रिंट करके देखें।',
+  marksNotStored: 'यह टिक या नोट सहेजा नहीं जा सका: इस ब्राउज़र की स्टोरेज भरी है या बंद है। पेज छोड़ने तक यह स्क्रीन पर रहेगा।',
+  failedShoppingList: 'खरीदारी सूची के टिक और नोट',
   nothingToBuy: 'घर में अभी कुछ नहीं है।',
   listTitle: 'खरीदारी सूची: {house}',
   colItem: 'सामान',

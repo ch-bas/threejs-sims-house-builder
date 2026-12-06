@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: 'Metin olarak kopyala',
   copied: 'Alışveriş listesi kopyalandı.',
   copyFailed: 'Alışveriş listesi kopyalanamadı. Bunun yerine Yazdır’ı deneyin.',
+  marksNotStored: 'Bu işaret ya da not saklanamadı: tarayıcının depolama alanı dolu ya da engelli. Sayfadan çıkana kadar ekranda kalır.',
+  failedShoppingList: 'alışveriş listesi işaretleri ve notları',
   nothingToBuy: 'Evde henüz hiçbir şey yok.',
   listTitle: 'Alışveriş listesi: {house}',
   colItem: 'Eşya',

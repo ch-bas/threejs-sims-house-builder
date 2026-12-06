@@ -5,28 +5,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useRoomEditor } from '../contexts';
+import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { useTourPhase } from '../hooks/use-tour-phase';
+import { announce } from '../lib/announce';
 import { notify } from '../lib/editor-notices';
 import { formatMoney } from '../lib/format';
 import { itemLabel } from '../lib/i18n/names';
 import { printInPopup, printWhenLoaded } from '../lib/plan-export/print-popup';
 import { sheetDocument } from '../lib/plan-export/sheet-html';
+import { placeLabel, shoppingGroups, shoppingSheetBody, shoppingText, shoppingTotals, type ShoppingEntry } from '../lib/shopping-list';
 import {
   MAX_NOTE_LENGTH,
-  placeLabel,
-  pruneMarks,
   readHouseMarks,
-  shoppingGroups,
-  shoppingSheetBody,
-  shoppingText,
-  shoppingTotals,
+  settleMarks,
   subscribeShoppingList,
   withMark,
   writeHouseMarks,
   type HouseMarks,
-  type ShoppingEntry,
-} from '../lib/shopping-list';
+} from '../lib/shopping-marks';
 import { InlineIcon } from '../plotcraft/icon';
 
 /**
@@ -34,6 +31,8 @@ import { InlineIcon } from '../plotcraft/icon';
  * house is toured they are kept for the page only: nothing is written.
  */
 function useHouseMarks(houseId: string | undefined, touring: boolean): [HouseMarks, (next: HouseMarks) => void] {
+  const t = useT();
+  const refuse = useRefusal();
   const [marks, setMarks] = useState<HouseMarks>(() => (touring ? {} : readHouseMarks(houseId)));
   useEffect(() => {
     if (touring) {
@@ -46,9 +45,10 @@ function useHouseMarks(houseId: string | undefined, touring: boolean): [HouseMar
   const update = useCallback(
     (next: HouseMarks) => {
       setMarks(next);
-      if (!touring) writeHouseMarks(houseId, next);
+      // Kept on screen for this visit even when the browser refuses to store it.
+      if (!touring && !writeHouseMarks(houseId, next)) refuse(t('takeoff.marksNotStored'));
     },
-    [houseId, touring]
+    [houseId, touring, refuse, t]
   );
   return [marks, update];
 }
@@ -69,11 +69,17 @@ function NoteInput({ entry, onCommit }: { entry: ShoppingEntry; onCommit(note: s
       onChange={(event) => setText(event.target.value)}
       onBlur={() => {
         if (text.trim() !== entry.note) onCommit(text);
+        // What was stored, as stored: trimmed and cut to length (or unchanged when refused).
+        setText(entry.note);
       }}
       onKeyDown={(event) => {
         if (event.repeat) return;
         if (event.key === 'Enter') event.currentTarget.blur();
-        if (event.key === 'Escape') setText(entry.note);
+        // Escape takes back an edit first (the drawer leaves it alone); with none, it closes the drawer.
+        if (event.key === 'Escape' && text !== entry.note) {
+          event.preventDefault();
+          setText(entry.note);
+        }
       }}
     />
   );
@@ -88,14 +94,18 @@ export function ShoppingListPanel(): JSX.Element {
   const t = useT();
   const { layout } = useRoomEditor();
   const touring = useTourPhase() === 'touring';
-  const [stored, setStored] = useHouseMarks(layout.id, touring);
-  // Ticks for items no longer in the house are not shown, and go on the next write.
-  const marks = useMemo(() => pruneMarks(stored, layout), [stored, layout]);
+  const [marks, setMarks] = useHouseMarks(layout.id, touring);
   const groups = useMemo(() => shoppingGroups(layout, marks), [layout, marks]);
   const totals = shoppingTotals(groups);
+  const totalsText = (sums: typeof totals): string =>
+    t('takeoff.shoppingTotals', { total: formatMoney(sums.total), bought: formatMoney(sums.bought), left: formatMoney(sums.left) });
   const mark = (itemId: string, patch: { bought?: boolean; note?: string }): void => {
-    const next = withMark(marks, itemId, patch);
-    if (next !== marks) setStored(next);
+    // Marks of items the house no longer holds are kept a while (an undo brings them back).
+    const settled = settleMarks(marks, layout);
+    const next = withMark(settled, itemId, patch);
+    if (next === settled) return;
+    setMarks(next);
+    if (patch.bought !== undefined) announce(totalsText(shoppingTotals(shoppingGroups(layout, next))), { tag: 'shopping-totals' });
   };
 
   return (
@@ -140,9 +150,7 @@ export function ShoppingListPanel(): JSX.Element {
           </details>
         ))}
         {groups.length > 0 && (
-          <p className="border-t pt-2 font-semibold" aria-live="polite">
-            {t('takeoff.shoppingTotals', { total: formatMoney(totals.total), bought: formatMoney(totals.bought), left: formatMoney(totals.left) })}
-          </p>
+          <p className="border-t pt-2 font-semibold">{totalsText(totals)}</p>
         )}
         <div className="grid grid-cols-2 gap-2">
           <Button

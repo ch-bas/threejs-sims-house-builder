@@ -144,7 +144,8 @@ components/
     │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, stubs and walls off a room edge, openings off), skirting, outside walls (recessed entrance aware); priced lines with a total
     │   ├── takeoff-rates.ts             The estimate's materials, units and rates (`RoomLayout.takeoff`): defaults, the load repair and the reducer's edit, apart so the measuring stays in the lazy chunk (#1105)
     │   ├── takeoff-sheet.ts             The estimate as people read it: line labels, quantities in the shown unit, the CSV (metric) and the printed sheet (#1105)
-    │   ├── shopping-list.ts             Room-by-room checklist and shopping list (#1127): bought ticks and notes per house id under their own key (never the layout, never in a tour), grouping by zone/room, totals, plain text and the printed list
+    │   ├── shopping-list.ts             Room-by-room checklist and shopping list (#1127): grouping by zone/room, totals, plain text and the printed list
+    │   ├── shopping-marks.ts            The shopping list's bought ticks and notes per house id under their own key (never the layout, never in a tour), kept a while after their item goes, and their own backup part (add-only restore) (#1127)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
     │   ├── item-run.ts                  Fence, hedge and stepping-stone runs: sections along a line, end snap, corner insets, round the lot (#915)
     │   ├── sounds.ts                    Web-Audio synth for UI cues (place, remove, rotate, success, refused); owns the page's one AudioContext

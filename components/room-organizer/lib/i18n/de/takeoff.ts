@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: 'Als Text kopieren',
   copied: 'Einkaufsliste kopiert.',
   copyFailed: 'Die Einkaufsliste konnte nicht kopiert werden. Versuche stattdessen „Drucken“.',
+  marksNotStored: 'Haken oder Notiz konnte nicht gespeichert werden: Der Speicher dieses Browsers ist voll oder gesperrt. Bis du die Seite verlässt, bleibt es sichtbar.',
+  failedShoppingList: 'Haken und Notizen der Einkaufsliste',
   nothingToBuy: 'Noch nichts im Haus.',
   listTitle: 'Einkaufsliste: {house}',
   colItem: 'Objekt',

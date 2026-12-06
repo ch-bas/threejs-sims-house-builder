@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: '复制为文本',
   copied: '已复制购物清单。',
   copyFailed: '无法复制购物清单。请改用“打印”。',
+  marksNotStored: '无法保存这个勾选或备注：此浏览器的存储空间已满或被阻止。在你离开页面前它会一直显示。',
+  failedShoppingList: '购物清单的勾选和备注',
   nothingToBuy: '房屋里还没有任何物品。',
   listTitle: '购物清单：{house}',
   colItem: '物品',

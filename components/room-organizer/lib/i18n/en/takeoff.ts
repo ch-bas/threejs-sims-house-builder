@@ -78,6 +78,9 @@ export const takeoff = {
   copyText: 'Copy as text',
   copied: 'Shopping list copied.',
   copyFailed: 'Couldn’t copy the shopping list. Try Print instead.',
+  marksNotStored: 'Couldn’t keep that tick or note: this browser’s storage is full or blocked. It stays on screen until you leave.',
+  /** In a list of what a backup restore couldn't store, like "custom sets". */
+  failedShoppingList: 'shopping list ticks and notes',
   nothingToBuy: 'Nothing in the house yet.',
   listTitle: 'Shopping list: {house}',
   colItem: 'Item',

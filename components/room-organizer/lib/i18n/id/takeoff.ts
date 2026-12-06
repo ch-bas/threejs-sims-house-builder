@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: 'Salin sebagai teks',
   copied: 'Daftar belanja disalin.',
   copyFailed: 'Daftar belanja tidak dapat disalin. Coba Cetak saja.',
+  marksNotStored: 'Centang atau catatan itu tidak bisa disimpan: penyimpanan browser ini penuh atau diblokir. Tetap tampil sampai Anda meninggalkan halaman.',
+  failedShoppingList: 'centang dan catatan daftar belanja',
   nothingToBuy: 'Belum ada apa pun di rumah.',
   listTitle: 'Daftar belanja: {house}',
   colItem: 'Barang',

@@ -66,6 +66,8 @@ export const takeoff: Translation<typeof en> = {
   copyText: 'Copiar como texto',
   copied: 'Lista de compras copiada.',
   copyFailed: 'No se pudo copiar la lista de compras. Prueba con Imprimir.',
+  marksNotStored: 'No se pudo guardar esa marca o nota: el almacenamiento de este navegador está lleno o bloqueado. Seguirá en pantalla hasta que salgas.',
+  failedShoppingList: 'marcas y notas de la lista de compras',
   nothingToBuy: 'Todavía no hay nada en la casa.',
   listTitle: 'Lista de compras: {house}',
   colItem: 'Objeto',

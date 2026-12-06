@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout, makeUnplacedItem } from './__testfixtures__/fixtures';
+import { placeLabel, shoppingGroups, shoppingSheetBody, shoppingText, shoppingTotals } from './shopping-list';
 import {
+  MARK_GRACE_MS,
   MAX_NOTE_LENGTH,
   MAX_SHOPPING_HOUSES,
   SHOPPING_LIST_STORAGE_KEY,
+  parseBackupShoppingLists,
   parseShoppingLists,
-  placeLabel,
-  pruneMarks,
   readHouseMarks,
-  shoppingGroups,
-  shoppingSheetBody,
-  shoppingText,
-  shoppingTotals,
+  restoreShoppingLists,
+  settleMarks,
+  shoppingListsForBackup,
   withMark,
   writeHouseMarks,
-} from './shopping-list';
+} from './shopping-marks';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { VersionHistoryStore } from './version-history';
 
@@ -80,9 +80,35 @@ describe('marks', () => {
     expect(withMark(marks, 'bed', { bought: true })).toBe(marks);
     expect(withMark(marks, 'bed', { bought: false })).toEqual({});
     expect(withMark({}, 'x', { note: 'a'.repeat(500) }).x?.note).toHaveLength(MAX_NOTE_LENGTH);
-    expect(pruneMarks({ bed: { bought: true }, gone: { bought: true } }, house)).toEqual({ bed: { bought: true } });
     const kept = { bed: { bought: true as const } };
-    expect(pruneMarks(kept, house)).toBe(kept);
+    expect(settleMarks(kept, house, 5)).toBe(kept);
+  });
+
+  it('keeps a removed item’s mark a while, so an undo finds it', () => {
+    const missed = settleMarks({ bed: { bought: true }, stool: { note: 'blue' } }, house, 100);
+    expect(missed).toEqual({ bed: { bought: true }, stool: { note: 'blue', gone: 100 } });
+    // Still missing later: the first stamp stands, and the mark is kept.
+    expect(settleMarks(missed, house, 200)).toBe(missed);
+    // Back in the house: the stamp goes.
+    const back = { ...house, floors: [{ ...house.floors[0]!, items: [...house.floors[0]!.items, makeItem({ id: 'stool' })] }] };
+    expect(settleMarks(missed, back, 300)).toEqual({ bed: { bought: true }, stool: { note: 'blue' } });
+    // Gone for good: dropped.
+    expect(settleMarks(missed, house, 100 + MARK_GRACE_MS + 1)).toEqual({ bed: { bought: true } });
+  });
+
+  it('goes into a backup and comes back add-only', () => {
+    const from = memoryStorage();
+    writeHouseMarks('a', { bed: { bought: true }, lamp: { note: 'brass' } }, { storage: from, now: 1 });
+    const part = JSON.parse(JSON.stringify(shoppingListsForBackup(from))) as unknown;
+    expect(shoppingListsForBackup(memoryStorage())).toBeNull();
+    const parsed = parseBackupShoppingLists(part)!;
+    const to = memoryStorage();
+    writeHouseMarks('a', { bed: { note: 'mine' } }, { storage: to, now: 2 });
+    expect(restoreShoppingLists(parsed, to)).toEqual({ added: 1, skipped: 0 });
+    // What this browser had stays; only the missing mark is added.
+    expect(readHouseMarks('a', to)).toEqual({ bed: { note: 'mine' }, lamp: { note: 'brass' } });
+    expect(restoreShoppingLists(parsed, to)).toEqual({ added: 0, skipped: 0 });
+    expect(parseBackupShoppingLists({ houses: { x: 'nope' } })).toBeNull();
   });
 
   it('stores each house apart from the layout, and reads back only valid marks', () => {
