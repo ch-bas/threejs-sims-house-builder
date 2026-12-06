@@ -84,10 +84,20 @@ describe('whatsNewFor', () => {
 });
 
 describe('pickBullets', () => {
-  it('spreads five picks across a long section, in order', () => {
+  it('spreads five picks across a long section, in order, first and last included', () => {
     const bullets = Array.from({ length: 10 }, (_, i) => `b${i}`);
-    expect(pickBullets(bullets)).toEqual(['b0', 'b2', 'b4', 'b6', 'b8']);
+    expect(pickBullets(bullets)).toEqual(['b0', 'b2', 'b5', 'b7', 'b9']);
     expect(pickBullets(['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it("keeps a release's last line, its headline language in 2.2.0 (#1153)", () => {
+    const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
+    const found = whatsNewFor(changelog, '2.2.0');
+    expect(found?.items).toHaveLength(MAX_ITEMS);
+    expect(found?.items).toContain('The app in Hindi: ten languages in all');
+    expect(found?.items.some((item) => item.startsWith("What's new has a Show me link"))).toBe(true);
+    expect(found?.items.some((item) => item.startsWith('Mark two outside corners'))).toBe(true);
+    expect(found?.hints?.[MAX_ITEMS - 1]).toEqual(['language']);
   });
 
   it('counts bullets under one bold lead as one area', () => {

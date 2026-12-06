@@ -72,7 +72,9 @@ function boldLead(bullet) {
 /**
  * Up to `MAX_ITEMS` bullets spread across the section, in file order: a
  * release that ships two milestones lists one after the other, so the
- * first five would all be the first one's. Bullets under the same bold
+ * first five would all be the first one's. The spread runs from the first
+ * area to the last, both always shown: a release's closing line is often
+ * its headline (2.2.0's new language, #1153). Bullets under the same bold
  * lead count as one area, which offers its first bullet. The picks' places
  * in `bullets`, so a translation (#1047) shows the same lines.
  */
@@ -88,7 +90,7 @@ export function pickIndices(bullets) {
     areas.push(index);
   });
   if (areas.length <= MAX_ITEMS) return areas;
-  return Array.from({ length: MAX_ITEMS }, (_, i) => areas[Math.floor((i * areas.length) / MAX_ITEMS)]);
+  return Array.from({ length: MAX_ITEMS }, (_, i) => areas[Math.round((i * (areas.length - 1)) / (MAX_ITEMS - 1))]);
 }
 
 /** The bullets `pickIndices` picks. */
