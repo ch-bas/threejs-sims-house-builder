@@ -219,6 +219,8 @@ export interface UseSceneEffectsParams {
   lampsOff?: ReadonlySet<string>;
   /** TVs the walker switched on in EXPLORE (#910), by item id: session state too. */
   tvsOn?: ReadonlySet<string>;
+  /** The placed pet walking in EXPLORE (#1123): its baked contact patch is left out. */
+  walkingPetId?: string | null;
 }
 
 const NO_LAMPS_OFF: ReadonlySet<string> = new Set();
@@ -258,6 +260,7 @@ export function useSceneEffects({
   walkLampStorey,
   lampsOff = NO_LAMPS_OFF,
   tvsOn = NO_TVS_ON,
+  walkingPetId = null,
 }: UseSceneEffectsParams): void {
   const activeFloorY = floorElevation(layout.floors, activeFloorIndex);
   // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
@@ -904,12 +907,16 @@ export function useSceneEffects({
   // are the key: a repaint or a colour change leaves them equal, and a drag
   // only commits at the drop, so this never runs per move. A ghosted storey
   // shows none.
+  // The pet walking in EXPLORE (#1123) leaves no patch on its spot.
   const contactPlans = useMemo(
     () =>
-      furniturePlan.flatMap(({ index }) =>
-        ghostOtherFloors && index !== activeFloorIndex ? [] : (planContactShadow(entranceBuilding, index) ?? [])
-      ),
-    [furniturePlan, entranceBuilding, ghostOtherFloors, activeFloorIndex]
+      furniturePlan.flatMap(({ index }) => {
+        if (ghostOtherFloors && index !== activeFloorIndex) return [];
+        const plan = planContactShadow(entranceBuilding, index);
+        if (!plan) return [];
+        return walkingPetId === null ? [plan] : [{ ...plan, blobs: plan.blobs.filter((blob) => blob.id !== walkingPetId) }];
+      }),
+    [furniturePlan, entranceBuilding, ghostOtherFloors, activeFloorIndex, walkingPetId]
   );
   const contactKey = useMemo(() => JSON.stringify(contactPlans), [contactPlans]);
   useEffect(() => {

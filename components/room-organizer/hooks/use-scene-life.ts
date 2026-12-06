@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'zustand';
 import { ROOF_EAVE_OVERHANG } from '../lib/dormers';
 import { switchTurnsOn, wiredLamps } from '../lib/electrical';
 import { createNpcHandOff } from '../lib/npc-bodies';
+import { floorsWithout, livingPetOf } from '../lib/pet-life';
 import { streetDryBoxes } from '../lib/street-row';
 import { streetSiteOf } from '../lib/walk-collision';
 import { modeAfterExplore, rememberModeBeforeExplore } from '../lib/walkthrough-view';
@@ -15,6 +17,7 @@ import { useCameraVision } from './use-camera-vision';
 import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
 import { usePeopleModel } from './use-people-model';
+import { usePet } from './use-pet';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useReducedMotion } from './use-reduced-motion';
 import { useWalkthrough, type UseWalkthroughResult, type WalkSwitches, type WalkthroughBuilding } from './use-walkthrough';
@@ -66,6 +69,17 @@ export function useSceneLife({
   const { isReady, invalidate, requestShadowUpdate, addDecorativeStep, threeModuleRef, sceneRef, cameraRef, controlsRef } = scene;
   const { setView, setGameMode } = viewStore.getState().actions;
   const photoActive = usePhotoModeActive();
+  const reducedMotion = useReducedMotion();
+
+  // The pet walks in EXPLORE (#1123), in 3D, with motion on: the placed pet
+  // that walks is left out of what the walkers and the player bump into.
+  const exploring = useStore(viewStore, (state) => state.gameMode === 'live');
+  const petWalks = isReady && exploring && !view.view2D && !reducedMotion;
+  const walkingPetId = useMemo(() => (petWalks ? (livingPetOf(layout.floors)?.item.id ?? null) : null), [petWalks, layout.floors]);
+  const livedInFloors = useMemo(() => floorsWithout(layout.floors, walkingPetId), [layout.floors, walkingPetId]);
+  useEffect(() => {
+    viewStore.getState().actions.setWalkingPetId(walkingPetId);
+  }, [viewStore, walkingPetId]);
 
   // The mode EXPLORE was entered from, so leaving it goes back there (#454).
   // Read from the store, not rendered: a mode switch needn't re-render this.
@@ -90,7 +104,7 @@ export function useSceneLife({
     () => ({
       width: layout.width,
       depth: layout.height,
-      floors: layout.floors,
+      floors: livedInFloors,
       terrain: layout.terrain,
       entrance: layout.entrance,
       frontage: layout.frontage,
@@ -100,7 +114,7 @@ export function useSceneLife({
       // A deck is a step up from the lawn (#924).
       ...(layout.grounds ? { grounds: layout.grounds } : {}),
     }),
-    [layout.width, layout.height, layout.floors, layout.terrain, layout.entrance, layout.frontage, layout.cutout, layout.neighbours, layout.grounds, walkRoofStyle, walkRoofColor]
+    [layout.width, layout.height, livedInFloors, layout.terrain, layout.entrance, layout.frontage, layout.cutout, layout.neighbours, layout.grounds, walkRoofStyle, walkRoofColor]
   );
 
   // The player and the walkers, to each other (#585).
@@ -203,8 +217,9 @@ export function useSceneLife({
   // the shadow map is redrawn once they stop. The plan and the exports
   // still draw every door shut. Under reduced motion the walkers stand
   // still, so only the player opens doors.
-  const doorsReducedMotion = useReducedMotion();
-  const doorsWanted = isReady && !view.view2D && (view.showNpcs || walkthroughActive);
+  const doorsReducedMotion = reducedMotion;
+  // The pet opens doors too (#1123).
+  const doorsWanted = isReady && !view.view2D && (view.showNpcs || walkthroughActive || walkingPetId !== null);
   useEffect(() => {
     const doorScene = sceneRef.current;
     if (!doorsWanted || !doorScene) return undefined;
@@ -232,14 +247,16 @@ export function useSceneLife({
       height: layout.height,
       terrain: layout.terrain,
       entrance: layout.entrance,
-      floors: layout.floors,
+      floors: livedInFloors,
       cutout: layout.cutout,
       frontage: layout.frontage,
       neighbours: layout.neighbours,
       grounds: layout.grounds,
     }),
-    [layout.width, layout.height, layout.terrain, layout.entrance, layout.floors, layout.cutout, layout.frontage, layout.neighbours, layout.grounds]
+    [layout.width, layout.height, layout.terrain, layout.entrance, livedInFloors, layout.cutout, layout.frontage, layout.neighbours, layout.grounds]
   );
+  // The pet's own house: with the placed pet in it, which it starts from (#1123).
+  const petBuilding = useMemo<NpcBuilding>(() => ({ ...npcBuilding, floors: layout.floors }), [npcBuilding, layout.floors]);
   // The storeys whose walkers are shown (#580): the active one, and while
   // walking indoors its neighbours near the stairs, as the scene draws
   // them. From outside the other storeys' rooms are barely seen through
@@ -288,6 +305,22 @@ export function useSceneLife({
     hideBubbles: photoActive,
     // Garden walkers (#913): they keep in out of the rain.
     weather: view.weather,
+  });
+
+  // The pet (#1123): on the same storeys as the walkers, on the frame budget.
+  usePet({
+    enabled: petWalks,
+    building: petBuilding,
+    shownFrom: npcShownFrom,
+    shownTo: npcShownTo,
+    handOff: npcHandOff,
+    clock: clockRef,
+    weather: view.weather,
+    threeModuleRef,
+    sceneRef,
+    addDecorativeStep,
+    invalidate,
+    requestShadowUpdate,
   });
 
   // Rebuilt with the street, not on every edit: it re-seeds the whole field.

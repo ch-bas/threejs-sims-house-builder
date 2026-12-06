@@ -687,7 +687,8 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
           const moveZ = (forward.z * -dz + right.z * dx) * scale * distance;
           const world = worldRef.current;
           // The walkers' bodies block too (#585).
-          const solid = withNpcBodies(collidersRef.current[walker.floorIndex] ?? NO_COLLIDERS, npcsRef.current?.bodies ?? NO_BODIES, bodiesCache);
+          // The pet's too (#1123).
+          const solid = withNpcBodies(collidersRef.current[walker.floorIndex] ?? NO_COLLIDERS, npcsRef.current?.bodies ?? NO_BODIES, bodiesCache, npcsRef.current?.pet ?? null);
           const fromX = walker.x;
           const fromZ = walker.z;
           if (world) advanceWalker(world, solid, walker, moveX, moveZ, WALKER_RADIUS);

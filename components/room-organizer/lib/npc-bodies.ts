@@ -53,12 +53,33 @@ export interface NpcHandOff {
   player: PlayerBody;
   /** The walkers of the storeys drawn; parked ones aren't there to bump into. */
   bodies: readonly NpcBody[];
+  /**
+   * The pet while it walks and its storey is drawn (#1123), null otherwise:
+   * the player bumps into it, the walkers wait for it, doors open for it.
+   */
+  pet: NpcBody | null;
 }
 
 export function createNpcHandOff(): NpcHandOff {
   return {
     player: { present: false, x: 0, z: 0, y: 0, floorIndex: 0, seatX: Number.NaN, seatZ: Number.NaN, bedId: null },
     bodies: [],
+    pet: null,
+  };
+}
+
+/** The pet's body radius and height (#1123): a box low enough to see over, wide enough to walk round. */
+export const PET_BODY_RADIUS = 0.17;
+const PET_BODY_HEIGHT = 0.45;
+
+/** The pet's body (#1123), a walker's but its own size. */
+export function createPetBody(x: number, z: number, floorY: number, floorIndex: number): NpcBody {
+  return {
+    collider: boxCollider(x, z, PET_BODY_RADIUS * 2, PET_BODY_RADIUS * 2, 0, false, floorY, floorY + PET_BODY_HEIGHT),
+    floorIndex,
+    seatX: Number.NaN,
+    seatZ: Number.NaN,
+    bedId: null,
   };
 }
 
@@ -72,13 +93,14 @@ export function createNpcBody(x: number, z: number, floorY: number, floorIndex: 
   };
 }
 
-/** Move a walker's body to (x, z) on the floor at `floorY`. */
+/** Move a walker's (or the pet's) body to (x, z) on the floor at `floorY`, keeping its height. */
 export function moveNpcBody(body: NpcBody, x: number, z: number, floorY: number, floorIndex: number): void {
   const box = body.collider;
+  const height = box.top !== undefined && box.bottom !== undefined ? box.top - box.bottom : NPC_BODY_HEIGHT;
   box.cx = x;
   box.cz = z;
   box.bottom = floorY;
-  box.top = floorY + NPC_BODY_HEIGHT;
+  box.top = floorY + height;
   body.floorIndex = floorIndex;
 }
 
@@ -116,8 +138,8 @@ export function seatTakenByPlayer(
   return Math.hypot(player.seatX - x, player.seatZ - z) < SEAT_SHARE_GAP;
 }
 
-/** The colliders with every walker's body appended, cached per storey array. */
-export type BodiesCache = WeakMap<readonly WalkCollider[], { bodies: readonly NpcBody[]; all: readonly WalkCollider[] }>;
+/** The colliders with every walker's body (and the pet's) appended, cached per storey array. */
+export type BodiesCache = WeakMap<readonly WalkCollider[], { bodies: readonly NpcBody[]; pet: NpcBody | null; all: readonly WalkCollider[] }>;
 
 /**
  * A storey's colliders plus the walkers' bodies, for the player's resolve.
@@ -127,12 +149,13 @@ export type BodiesCache = WeakMap<readonly WalkCollider[], { bodies: readonly Np
 export function withNpcBodies(
   colliders: readonly WalkCollider[],
   bodies: readonly NpcBody[],
-  cache: BodiesCache
+  cache: BodiesCache,
+  pet: NpcBody | null = null
 ): readonly WalkCollider[] {
-  if (bodies.length === 0) return colliders;
+  if (bodies.length === 0 && pet === null) return colliders;
   const hit = cache.get(colliders);
-  if (hit && hit.bodies === bodies) return hit.all;
-  const all = [...colliders, ...bodies.map((body) => body.collider)];
-  cache.set(colliders, { bodies, all });
+  if (hit && hit.bodies === bodies && hit.pet === pet) return hit.all;
+  const all = [...colliders, ...bodies.map((body) => body.collider), ...(pet ? [pet.collider] : [])];
+  cache.set(colliders, { bodies, pet, all });
   return all;
 }

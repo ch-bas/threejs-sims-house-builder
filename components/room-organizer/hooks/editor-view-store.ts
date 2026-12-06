@@ -38,6 +38,8 @@ export interface EditorViewActions {
    * house).
    */
   resetSwitches(keep?: ReadonlySet<string>): void;
+  /** The placed pet walking in EXPLORE (#1123), or null. Not an edit. */
+  setWalkingPetId(id: string | null): void;
 }
 
 export interface EditorViewState {
@@ -57,6 +59,11 @@ export interface EditorViewState {
   readonly lampsOff: ReadonlySet<string>;
   /** TVs the walker switched on in EXPLORE (#910), by item id: as `lampsOff`, a TV is off unless here. */
   readonly tvsOn: ReadonlySet<string>;
+  /**
+   * The placed pet that walks now (#1123), null when none does: the scene
+   * leaves its baked contact patch out while it is off its spot.
+   */
+  readonly walkingPetId: string | null;
   /** Created once per store, so selecting it never re-renders. */
   readonly actions: EditorViewActions;
 }
@@ -159,6 +166,9 @@ export function createEditorViewStore(initialView: ViewSettings, options: Editor
           return lampsOff === state.lampsOff && tvsOn === state.tvsOn ? state : { ...state, lampsOff, tvsOn };
         });
       },
+      setWalkingPetId: (id) => {
+        set((state) => (state.walkingPetId === id ? state : { ...state, walkingPetId: id }));
+      },
     };
     return {
       view: initialView,
@@ -168,6 +178,7 @@ export function createEditorViewStore(initialView: ViewSettings, options: Editor
       lengthUnit: initialUnit,
       lampsOff: new Set<string>(),
       tvsOn: new Set<string>(),
+      walkingPetId: null,
       actions,
     };
   });
