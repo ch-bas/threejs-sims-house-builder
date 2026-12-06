@@ -6,6 +6,7 @@ import { totalCost } from './geometry';
 import { t, type MessageId } from './i18n';
 import { furnishedRooms, ROOM_CHECKS, type HouseRoomScore, type KnownCollisions, type RoomType } from './room-score';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from './street';
+import type { ModeTool } from './career/mode-tools';
 import type { RoomLayout } from './types';
 
 // Furniture types that read as "planted greenery" in the catalog — kept in sync
@@ -43,6 +44,8 @@ export interface Achievement {
   progress?(layout: RoomLayout): number;
   /** Set on a brief's completion (#909): the brief's id, so the toast can say so. */
   challengeId?: string;
+  /** The tool the goal needs, when a mode may leave it out (#1134): the list hides the goal with it. */
+  tool?: ModeTool;
 }
 
 export const ACHIEVEMENTS: readonly Achievement[] = [
@@ -104,6 +107,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       return t('game.achWifiDesc');
     },
     icon: '📶',
+    tool: 'wifi',
     isMet: (layout) => allItems(layout).some((item) => item.isWiFiAccessPoint === true),
     progress: (layout) => allItems(layout).filter((item) => item.isWiFiAccessPoint === true).length,
   },

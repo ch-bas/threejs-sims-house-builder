@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { FURNITURE_CATALOG } from '../constants';
 import { isElectricalFitting } from '../electrical-types';
 import { BUILD_TOOLS } from '../modes';
-import { catalogItemShown, categoryShown, MODE_TOOL_KEYS, MODE_TOOLS, toolShown } from './mode-tools';
+import { ACHIEVEMENTS } from '../achievements';
+import { achievementShown, catalogItemShown, categoryShown, MODE_TOOL_KEYS, MODE_TOOLS, toolShown } from './mode-tools';
 import type { CatalogItem } from '../types';
 
 describe('mode tools table (#1028)', () => {
@@ -46,5 +47,18 @@ describe('mode tools table (#1028)', () => {
   it('the Build Tools tiles: only the cameras step aside', () => {
     expect(BUILD_TOOLS.filter((key) => !categoryShown(key, 'game', false))).toEqual(['security']);
     expect(BUILD_TOOLS.every((key) => categoryShown(key, 'home', false))).toBe(true);
+  });
+
+  it('hides an achievement whose tool the mode leaves out, unless it was earned (#1134)', () => {
+    const wifi = ACHIEVEMENTS.find((achievement) => achievement.id === 'wifi-everywhere')!;
+    expect(wifi.tool).toBe('wifi');
+    expect(achievementShown(wifi, false, 'game', false)).toBe(false);
+    expect(achievementShown(wifi, true, 'game', false)).toBe(true);
+    expect(achievementShown(wifi, false, 'game', true)).toBe(true);
+    expect(achievementShown(wifi, false, 'home', false)).toBe(true);
+    // Every listed goal in game mode can be earned there: no hidden tool behind it.
+    const listed = ACHIEVEMENTS.filter((achievement) => achievementShown(achievement, false, 'game', false));
+    expect(listed.map((achievement) => achievement.id)).not.toContain('wifi-everywhere');
+    expect(listed).toHaveLength(ACHIEVEMENTS.length - 1);
   });
 });
