@@ -58,6 +58,7 @@ import {
   sameEntrance,
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
+import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
 import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
@@ -86,6 +87,7 @@ import type {
   SofaShape,
   StairsShape,
   SunSite,
+  SurfaceImage,
   TerrainSpec,
   Vec2,
   WallId,
@@ -207,7 +209,12 @@ export type LayoutAction =
   | { type: 'setGroundCover'; id: string; cover: GroundCover | null }
   | { type: 'addBalcony'; balcony: Balcony }
   | { type: 'updateBalcony'; id: string; patch: BalconyPatch }
-  | { type: 'removeBalcony'; id: string };
+  | { type: 'removeBalcony'; id: string }
+  // the player's own images (#1111) — target the active floor
+  // `floorId`: the storey the image was picked on (#1111); refused once another is active.
+  | { type: 'setItemPhoto'; id: string; ref: string | null; floorId?: string | undefined }
+  | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null; floorId?: string | undefined }
+  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1421,6 +1428,30 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => withBalconyUpdated(layout, state.activeFloorIndex, action.id, action.patch));
     case 'removeBalcony':
       return withLayout(state, (layout) => withBalconyRemoved(layout, state.activeFloorIndex, action.id));
+    // The player's own images (#1111): refs and tile sizes only. A photo
+    // isn't geometry, so a lock doesn't stop it.
+    case 'setItemPhoto':
+      return withPickedFloor(state, action.floorId, (floor) => {
+        let changed = false;
+        const items = floor.items.map((item) => {
+          if (item.id !== action.id) return item;
+          const next = withItemPhoto(item, action.ref);
+          if (next !== item) changed = true;
+          return next;
+        });
+        return changed ? { ...floor, items } : floor;
+      });
+    case 'setSurfaceImage':
+      return withPickedFloor(state, action.floorId, (floor) => withSurfaceImage(floor, action.target, action.image));
+    case 'setInteriorWallImage':
+      return withPickedFloor(state, action.floorId, (floor) => {
+        const walls = floor.interiorWalls;
+        const index = walls?.findIndex((wall) => wall.id === action.id) ?? -1;
+        const wall = walls?.[index];
+        if (!walls || !wall) return floor;
+        const next = imageWallSide(wall, action.image, action.side);
+        return next === wall ? floor : { ...floor, interiorWalls: walls.map((each, i) => (i === index ? next : each)) };
+      });
 
     default:
       return assertNever(action);
@@ -1524,6 +1555,12 @@ function withActiveFloor(state: LayoutState, update: (floor: FloorLayout) => Flo
   if (next === current) return state;
   const nextFloors = floors.map((floor, index) => (index === state.activeFloorIndex ? next : floor));
   return { ...state, layout: { ...state.layout, floors: nextFloors } };
+}
+
+/** `withActiveFloor`, refused (same state) when `floorId` is given and isn't the active storey's (#1111). */
+function withPickedFloor(state: LayoutState, floorId: string | undefined, update: (floor: FloorLayout) => FloorLayout): LayoutState {
+  if (floorId !== undefined && state.layout.floors[state.activeFloorIndex]?.id !== floorId) return state;
+  return withActiveFloor(state, update);
 }
 
 /** Fields of an item to change; an explicit `undefined` clears an optional one. */

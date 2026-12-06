@@ -6,6 +6,7 @@ import {
   WALL_SHELF_ORNAMENT_RISE,
 } from '../../lib/mount-band';
 import { type BuilderContext, material, mesh } from '../builder-utils';
+import { markPhotoSurface } from '../user-image-textures';
 import type * as ThreeNS from 'three';
 
 /** Keeps a hung frame's back face off the wall plane it hangs on (#388). */
@@ -23,6 +24,10 @@ export function buildRug({ THREE, item, hasCollision, baseColor, opacity }: Buil
   const trim = mesh(THREE, new THREE.BoxGeometry(item.width * 0.92, 0.012, item.depth * 0.88), border);
   trim.position.y = 0.011;
   group.add(trim);
+  // The player's own photo (#1111) lies on the trim's face.
+  if (item.photoRef) {
+    markPhotoSurface(group, { width: item.width * 0.92, height: item.depth * 0.88, x: 0, y: 0.017, z: 0, facing: 'up', roughness: 1, opacity });
+  }
   return group;
 }
 
@@ -57,6 +62,7 @@ export function buildPainting({ THREE, item: authored, hasCollision, baseColor, 
   const blobRadius = Math.min(item.width, item.height) * 0.16;
   // Every blob is the same size — share one geometry; only the colour differs.
   const blobGeo = new THREE.SphereGeometry(blobRadius, 10, 10);
+  const blobs: ThreeNS.Mesh[] = [];
   blobColors.forEach((color, i) => {
     const blob = mesh(
       THREE,
@@ -66,7 +72,15 @@ export function buildPainting({ THREE, item: authored, hasCollision, baseColor, 
     blob.scale.z = (item.depth * 0.08) / blobRadius;
     blob.position.set(item.width * (i - 1) * 0.25, centerY + Math.sin(i) * item.height * 0.15, item.depth * 0.4);
     group.add(blob);
+    blobs.push(blob);
   });
+  // The player's own photo (#1111) on the canvas face, in place of the paint.
+  if (item.photoRef) {
+    markPhotoSurface(group, {
+      width: item.width * 0.85, height: item.height * 0.85, x: 0, y: centerY, z: item.depth * 0.35,
+      facing: 'front', roughness: 0.6, opacity, covers: blobs,
+    });
+  }
   return group;
 }
 

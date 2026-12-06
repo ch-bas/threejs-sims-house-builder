@@ -222,6 +222,10 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     },
     updateBalcony: (id, patch) => dispatch({ type: 'updateBalcony', id, patch }),
     removeBalcony: (id) => dispatch({ type: 'removeBalcony', id }),
+    // The player's own images (#1111).
+    setItemPhoto: (id, ref, floorId) => dispatch({ type: 'setItemPhoto', id, ref, floorId }),
+    setSurfaceImage: (target, image, floorId) => dispatch({ type: 'setSurfaceImage', target, image, floorId }),
+    setInteriorWallImage: (id, image, side, floorId) => dispatch({ type: 'setInteriorWallImage', id, image, side, floorId }),
   };
 
   return {

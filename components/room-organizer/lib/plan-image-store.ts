@@ -18,6 +18,11 @@
  * - Nothing is ever deleted here: houses in the library, restore points,
  *   kept versions, recovered copies, other tabs and older builds may still
  *   name an image, and an older tab's undo can name one again.
+ * - The player's own photos and finishes (#1111, `lib/user-image-store.ts`)
+ *   share this store under the same kind of ref. A clean-up (#936) must
+ *   count as in use every `photoRef` on an item and every `ref` of a
+ *   `floorImage`, `wallImage`, partition `image`/`imageB`, wherever a house
+ *   is kept (`userImageRefsInJson` finds them in any stored text).
  *
  * No React and no Three.js. Loaded with `import()` through
  * `lib/plan-image-ref.ts`, which holds what a save needs at once.

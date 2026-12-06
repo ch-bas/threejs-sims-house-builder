@@ -42,12 +42,14 @@ import type {
   SofaShape,
   StairsShape,
   SunSite,
+  SurfaceImage,
   TerrainSpec,
   Vec2,
   WallId,
   WallPattern,
   FootprintCutout,
 } from '../lib/types';
+import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -189,6 +191,12 @@ export interface LayoutActions {
   addBalcony(balcony: Omit<Balcony, 'id'>): string;
   updateBalcony(id: string, patch: BalconyPatch): void;
   removeBalcony(id: string): void;
+  /** A frame's, TV's or rug's own photo (#1111), by image ref; null takes it off. */
+  setItemPhoto(id: string, ref: string | null, floorId?: string): void;
+  /** The active storey's floor or outer walls as the player's own image (#1111); null clears. */
+  setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null, floorId?: string): void;
+  /** A partition's own image finish (#1111); without a side, both faces. */
+  setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide, floorId?: string): void;
 }
 
 export interface UseLayoutStateResult {

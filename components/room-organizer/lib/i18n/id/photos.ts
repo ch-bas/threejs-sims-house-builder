@@ -1,0 +1,30 @@
+import type { Translation } from '../core';
+import type { photos as en } from '../en/photos';
+
+export const photos: Translation<typeof en> = {
+  title: "Fotomu",
+  choose: "Pakai fotoku…",
+  change: "Ganti foto…",
+  remove: "Hapus foto",
+  floorImage: "Gambar lantai",
+  wallImage: "Gambar dinding",
+  chooseImage: "Pakai gambarku…",
+  changeImage: "Ganti gambar…",
+  removeImage: "Hapus gambar",
+  tileWidth: "Lebar ubin",
+  tileHeight: "Tinggi ubin",
+  tileHint: "Ukuran asli satu ubin, misalnya {example}.",
+  tileRange: "Sisi satu ubin antara {min} dan {max}.",
+  working: "Membaca gambar…",
+  notImage: "File itu bukan gambar.",
+  unreadable: "Gambar itu tidak bisa dibaca.",
+  sessionOnly: "Browser ini tidak bisa menyimpan gambar, jadi gambar hanya tampil sampai halaman ditutup.",
+  shareNote: "Tautan yang dibagikan tidak membawa gambarmu: di sana warnanya yang tampil.",
+  missing: "Gambar ini tidak ada di perangkat ini, jadi warnanya yang ditampilkan.",
+  wallsNote: "Gambar dipasang di sisi dalam setiap dinding luar lantai ini, apa pun pilihan “Terapkan ke”.",
+  tooLarge: "File itu terlalu besar untuk dibaca sebagai gambar (batasnya 25 MB).",
+  houseChanged: "Rumah berubah saat gambar sedang dibaca, jadi gambar tidak dipakai. Pilih lagi.",
+  importRefused: "Beberapa gambar dalam file tidak dapat dibaca, jadi permukaannya menampilkan warnanya.",
+  importSessionOnly: "Browser ini tidak dapat menyimpan gambar dari file, jadi gambar hanya tampil sampai halaman ditutup.",
+  exportMissing: "File sudah disimpan, tetapi beberapa gambar Anda tidak dapat dimasukkan: permukaannya akan menampilkan warnanya.",
+};

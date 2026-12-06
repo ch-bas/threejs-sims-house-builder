@@ -727,6 +727,8 @@ describe('persisted-field whitelist and bounds (#350)', () => {
       groupId: 'group-1',
       customShape: 'l-shape',
       controlsLamps: ['lamp-1'],
+      // Kept on any type; only a frame, a TV or a rug shows it (#1111).
+      photoRef: `sha256-${'a'.repeat(64)}`,
     };
     const lamp = makeItem({ id: 'lamp-1', type: 'lamp', category: 'electronics', position: { x: 0, z: 0 } });
     const layout = makeLayout({ floors: [makeFloor({ items: [item, lamp] })] });

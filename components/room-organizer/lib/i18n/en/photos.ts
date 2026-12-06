@@ -1,0 +1,30 @@
+/** The player's own photos and image finishes (#1111). */
+export const photos = {
+  /** The item popover's section on a frame, a TV or a rug. */
+  title: 'Your photo',
+  choose: 'Use my photo…',
+  change: 'Change photo…',
+  remove: 'Remove photo',
+  /** The paint panel's row under the patterns. */
+  floorImage: 'Floor image',
+  wallImage: 'Wall image',
+  chooseImage: 'Use my image…',
+  changeImage: 'Change image…',
+  removeImage: 'Remove image',
+  tileWidth: 'Tile width',
+  tileHeight: 'Tile height',
+  tileHint: 'One tile’s real size, for example {example}.',
+  tileRange: 'A tile is between {min} and {max} on a side.',
+  working: 'Reading the image…',
+  notImage: 'That file isn’t an image.',
+  unreadable: 'That image couldn’t be read.',
+  sessionOnly: 'This browser couldn’t keep the image, so it shows only until the page is closed.',
+  shareNote: 'Share links don’t carry your images: their colours show there.',
+  missing: 'This image isn’t on this device, so its colour shows instead.',
+  wallsNote: 'The image goes on the inside of every outer wall of this storey, whatever Apply To picks.',
+  tooLarge: 'That file is too large to read as an image (the limit is 25 MB).',
+  houseChanged: 'The house changed while the image was being read, so it wasn’t used. Pick it again.',
+  importRefused: 'Some of the file’s images couldn’t be read, so their surfaces show their colours.',
+  importSessionOnly: 'This browser couldn’t keep the file’s images, so they show only until the page is closed.',
+  exportMissing: 'The file was saved, but some of your images couldn’t be put in it: their surfaces will show their colours.',
+};
