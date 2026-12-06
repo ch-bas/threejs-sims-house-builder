@@ -188,13 +188,19 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 2,
-        background: active ? 'rgba(127,243,255,0.15)' : 'rgba(30, 45, 55, 0.6)',
+        // On the dark glass tint, as `.pc-glass--dark.pc-tile--active`: a bare
+        // cyan wash left the cyan caption at 1.2:1 over the sky (#1145).
+        background: active
+          ? 'linear-gradient(rgba(127,243,255,0.15), rgba(127,243,255,0.15)), var(--pc-glass-tint-dark)'
+          : 'rgba(30, 45, 55, 0.8)',
         backdropFilter: 'blur(8px)',
         border: active ? '1.5px solid var(--pc-cyan-glow)' : '1px solid rgba(255,255,255,0.12)',
         boxShadow: active ? 'var(--pc-halo-cyan-soft)' : '0 2px 8px rgba(0,0,0,0.3)',
       }}
       title={label}
       aria-label={label}
+      // Orbit and Pan are a mode pair; zoom and fit are plain actions.
+      {...(active === undefined ? {} : { 'aria-pressed': active })}
     >
       {icon ? (
         <Icon name={icon} size={16} style={{ color }} />

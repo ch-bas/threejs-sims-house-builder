@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { EditorViewProvider } from '../contexts/editor-view-context';
+import { createEditorViewStore } from '../hooks/editor-view-store';
+import { makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { ColorSwatchPicker } from './color-swatch-picker';
+import { TouchModeToggle } from './touch-mode-toggle';
 
 const source = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 
@@ -21,6 +25,41 @@ function contrast(a: readonly number[], b: readonly number[]): number {
 }
 const over = (top: readonly number[], alpha: number, under: readonly number[]) =>
   under.map((v, i) => (top[i] ?? 0) * alpha + v * (1 - alpha));
+
+describe('Touch camera buttons (#1145)', () => {
+  afterEach(cleanup);
+
+  it('marks Orbit and Pan pressed by mode, and leaves the actions unmarked', () => {
+    Object.defineProperty(window, 'ontouchstart', { value: null, configurable: true });
+    render(
+      <EditorViewProvider store={createEditorViewStore(makeViewSettings())}>
+        <TouchModeToggle controlsRef={{ current: null }} isReady onFit={() => {}} />
+      </EditorViewProvider>
+    );
+    const orbit = screen.getByRole('button', { name: 'Orbit Rotation' });
+    const pan = screen.getByRole('button', { name: 'Pan mode' });
+    expect([orbit.getAttribute('aria-pressed'), pan.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    act(() => {
+      fireEvent.click(pan);
+    });
+    expect([orbit.getAttribute('aria-pressed'), pan.getAttribute('aria-pressed')]).toEqual(['false', 'true']);
+    expect(screen.getByRole('button', { name: 'Fit' }).hasAttribute('aria-pressed')).toBe(false);
+    // The active one sits on the dark glass tint, not a bare cyan wash.
+    expect(pan.style.background).toContain('var(--pc-glass-tint-dark)');
+    Reflect.deleteProperty(window, 'ontouchstart');
+  });
+
+  it('keeps the cyan caption at 4.5:1 over white and the sky, and the inactive one too', () => {
+    const cyan = [127, 243, 255];
+    const paperSoft = (bg: number[]) => over([255, 255, 255], 0.86, bg);
+    for (const scene of [[255, 255, 255], [190, 222, 245]]) {
+      const active = over(cyan, 0.15, over([14, 32, 42], 0.8, scene));
+      const inactive = over([30, 45, 55], 0.8, scene);
+      expect(contrast(cyan, active)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(paperSoft(inactive), inactive)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
 
 describe('Colour swatch focus ring (#1146)', () => {
   afterEach(cleanup);
