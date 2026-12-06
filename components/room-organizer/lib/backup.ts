@@ -30,6 +30,7 @@ import {
 import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, heldPlanImages, isPlanImageRef, storePlanImage, within } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { parseStoredLayout } from './schema';
+import { parseBackupShoppingLists, restoreShoppingLists, shoppingListsForBackup, type StoredLists } from './shopping-marks';
 import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_STORAGE_KEY,
@@ -148,6 +149,12 @@ export interface BackupBundle {
    * before it lack the part; an older editor ignores it.
    */
   myFurniture?: unknown[];
+  /**
+   * The shopping list's ticks and notes (#1127), per house id, as stored:
+   * their own part, not a setting, so the settings' size cap never drops
+   * them. Absent when there are none; an older editor ignores it.
+   */
+  shoppingLists?: unknown;
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses' | 'myFurniture';
@@ -178,6 +185,8 @@ export interface ParsedBackup {
   myFurniture?: MyPiece[];
   /** Entries of My furniture this version can't read (a newer one's), carried verbatim to storage; absent when none. */
   myFurnitureKept?: unknown[];
+  /** The shopping list's ticks and notes the file holds (#1127), validated; absent when none. */
+  shoppingLists?: StoredLists;
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -229,6 +238,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
   }
   const career = careerForBackup();
   const myFurniture = myFurnitureForBackup();
+  const shoppingLists = shoppingListsForBackup(storage);
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -245,6 +255,7 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     mainMode: getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home',
     ...(career !== null ? { career } : {}),
     ...(myFurniture.length > 0 ? { myFurniture } : {}),
+    ...(shoppingLists !== null ? { shoppingLists } : {}),
   };
 }
 
@@ -464,6 +475,10 @@ export function parseBackup(text: string): BackupParseResult {
   const career = json.career === undefined || json.career === null ? null : parseCareer(json.career);
   if (json.career !== undefined && json.career !== null && !career) invalid += 1;
 
+  // The shopping list (#1127): read like the stored key, mark by mark; a part with nothing readable is counted.
+  const shoppingLists = json.shoppingLists === undefined || json.shoppingLists === null ? null : parseBackupShoppingLists(json.shoppingLists);
+  if (json.shoppingLists !== undefined && json.shoppingLists !== null && !shoppingLists) invalid += 1;
+
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
 
@@ -511,6 +526,7 @@ export function parseBackup(text: string): BackupParseResult {
       ...(career ? { career } : {}),
       ...(myFurniture.length > 0 ? { myFurniture } : {}),
       ...(myFurnitureKept.length > 0 ? { myFurnitureKept } : {}),
+      ...(shoppingLists ? { shoppingLists } : {}),
       invalid,
     },
   };
@@ -562,6 +578,8 @@ export interface RestoreReport {
   career?: number;
   /** Pieces of My furniture added (#1110); absent when the file held none. */
   myFurniture?: number;
+  /** Shopping-list ticks and notes added (#1127); absent when the file held none. */
+  shoppingMarks?: number;
   /**
    * A mode's house from the file saved as a library house instead of that
    * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
@@ -675,6 +693,12 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   restoreSettings(backup.settings, report);
   restoreCareer(backup.career, current, report);
   restoreMyFurniture([...(backup.myFurniture ?? []), ...(backup.myFurnitureKept ?? [])], report);
+  if (backup.shoppingLists) {
+    // Add-only, within the list's own caps: a mark this browser has stays.
+    const marks = restoreShoppingLists(backup.shoppingLists);
+    if (marks === null) report.failed.push(t('takeoff.failedShoppingList'));
+    else report.shoppingMarks = marks.added;
+  }
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the

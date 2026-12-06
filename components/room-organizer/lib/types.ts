@@ -1,5 +1,6 @@
 import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
+import type { TakeoffRates } from './takeoff-rates';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
 
@@ -647,6 +648,8 @@ export interface RoomLayout {
   sunSite?: SunSite;
   /** The cosy prompt this house is decorated under (#1124); see lib/cozy-prompts.ts. Never with `challenge` or `commission`. */
   cozy?: LayoutCozy;
+  /** The materials take-off's rates (#1105); see lib/takeoff.ts. Absent: the defaults. */
+  takeoff?: TakeoffRates;
 }
 
 // --- true sun (#1106) ---

@@ -37,6 +37,7 @@ import { settings } from './settings';
 import { storage } from './storage';
 import { sun } from './sun';
 import { tail } from './tail';
+import { takeoff } from './takeoff';
 import { wallPaint } from './wall-paint';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
@@ -81,6 +82,7 @@ const ES: LanguageCatalogue = {
   storage,
   sun,
   tail,
+  takeoff,
   wallPaint,
   whatsNew,
   wiring,

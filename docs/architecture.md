@@ -146,6 +146,11 @@ components/
     │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
+    │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, stubs and walls off a room edge, openings off), skirting, outside walls (recessed entrance aware); priced lines with a total
+    │   ├── takeoff-rates.ts             The estimate's materials, units and rates (`RoomLayout.takeoff`): defaults, the load repair and the reducer's edit, apart so the measuring stays in the lazy chunk (#1105)
+    │   ├── takeoff-sheet.ts             The estimate as people read it: line labels, quantities in the shown unit, the CSV (metric) and the printed sheet (#1105)
+    │   ├── shopping-list.ts             Room-by-room checklist and shopping list (#1127): grouping by zone/room, totals, plain text and the printed list
+    │   ├── shopping-marks.ts            The shopping list's bought ticks and notes per house id under their own key (never the layout, never in a tour), kept a while after their item goes, and their own backup part (add-only restore) (#1127)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
     │   ├── item-run.ts                  Fence, hedge and stepping-stone runs: sections along a line, end snap, corner insets, round the lot (#915)
     │   ├── sounds.ts                    Web-Audio synth for UI cues (place, remove, rotate, success, refused); owns the page's one AudioContext
@@ -269,6 +274,7 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -295,6 +301,8 @@ components/
     │       ├── download.ts              Blob download + the one filename rule, exportFileName (DOM)
     │       ├── print-scale.ts           Print-to-scale maths the options panel and the plan fit read: paper, scale pick, items a sheet keeps (#435)
     │       ├── print-popup.ts           The print popup: opened inside the click, filled by code loaded after it (#589); prints once loaded (#445)
+    │       ├── sheet-html.ts            The plain printable page the estimate, the shopping list and the cut-outs share (#1105, #1127, #1126)
+    │       ├── cutouts.ts               Furniture cut-outs (#1126): footprints at the plan print's scale and paper, packed in rows page by page, labelled, with a scale check bar
     │       └── print.ts                 Print-to-scale document: paper, orientation, scale, outdoor and all-floors options (#435, #405); popup → Save-as-PDF
     ├── three/                           Three.js builders, no React
     │   ├── furniture-builders.ts        Registry + factory: furniture type → mesh builder
@@ -538,6 +546,10 @@ components/
         ├── sets-panel.tsx
         ├── my-furniture-panel.tsx       My furniture (#1110): the player's own pieces in the Buy tab, placed through the catalogue's add; the new-piece form
         ├── statistics-panel.tsx
+        ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
+        ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
+        ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
+        ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx

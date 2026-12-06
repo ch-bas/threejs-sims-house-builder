@@ -210,6 +210,8 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     removeGround: (id) => dispatch({ type: 'removeGround', id }),
     // The electrical layer (#1112).
     setSwitchLinks: (id, lampIds) => dispatch({ type: 'setSwitchLinks', id, lampIds }),
+    // Take-off rates (#1105).
+    setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
   };
 
   return {

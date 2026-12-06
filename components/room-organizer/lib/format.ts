@@ -431,3 +431,15 @@ export function formatSolarClock(hour: number): string {
   const minutes = Math.round((((hour % 24) + 24) % 24) * 60) % (24 * 60);
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
+
+/**
+ * A unit price, to the cent where it has cents: "$12", "$12.50", "$1,250.75"
+ * ("12,50 $"-style grouping and mark per language, like `formatMoney`).
+ */
+export function formatUnitMoney(amount: number, lang: Lang = getLanguage()): string {
+  const cents = Math.round(Math.abs(amount) * 100);
+  const sign = amount < 0 && cents > 0 ? '−' : '';
+  const whole = formatAmount(Math.floor(cents / 100), lang);
+  const rest = cents % 100;
+  return `${sign}${CURRENCY_SYMBOL}${whole}${rest === 0 ? '' : localiseDecimal(`.${String(rest).padStart(2, '0')}`, lang)}`;
+}

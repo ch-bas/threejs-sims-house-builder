@@ -130,5 +130,6 @@ export function describeLayoutChange(before: RoomLayout, after: RoomLayout): str
   if (before.width !== after.width || before.height !== after.height) return t('editor.stepResizeHouse');
   if (before.roof !== after.roof) return t('editor.stepRoof');
   if (before.grounds !== after.grounds) return t('editor.stepGrounds');
+  if (before.takeoff !== after.takeoff) return t('takeoff.stepRates');
   return t('editor.stepHouse');
 }
