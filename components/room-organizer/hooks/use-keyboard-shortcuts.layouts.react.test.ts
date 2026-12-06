@@ -137,3 +137,41 @@ describe('with a Chinese or Japanese input method (#1049)', () => {
     expect(handlers.toggleSnap).toHaveBeenCalledTimes(1);
   });
 });
+
+// Layouts that write another script (#1161): the letters by their place.
+describe('on a Hindi InScript keyboard', () => {
+  it('rotates, locks, focuses and undoes with the keys where R, U, F and Z are', () => {
+    const handlers = setup();
+    press('र', 'KeyR');
+    press('ह', 'KeyU');
+    press('ि', 'KeyF');
+    press('ॆ', 'KeyZ', { ctrlKey: true });
+    press('ग', 'KeyY', { ctrlKey: true });
+    expect(handlers.rotateItem).toHaveBeenCalledTimes(1);
+    expect(handlers.toggleLock).toHaveBeenCalledTimes(1);
+    expect(handlers.focusOnSelection).toHaveBeenCalledTimes(1);
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    expect(handlers.redo).toHaveBeenCalledTimes(1);
+  });
+
+  it('still leaves a composition alone', () => {
+    const handlers = setup();
+    press('र', 'KeyR', { isComposing: true });
+    press('र', 'KeyR', { keyCode: 229 } as KeyboardEventInit);
+    expect(handlers.rotateItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('on a Russian keyboard', () => {
+  it('matches the letter shortcuts by place, and х right of P stays the clock', () => {
+    const handlers = setup();
+    press('к', 'KeyR');
+    press('п', 'KeyG');
+    press('я', 'KeyZ', { ctrlKey: true });
+    press('х', 'BracketLeft');
+    expect(handlers.rotateItem).toHaveBeenCalledTimes(1);
+    expect(handlers.toggleSnap).toHaveBeenCalledTimes(1);
+    expect(handlers.undo).toHaveBeenCalledTimes(1);
+    expect(handlers.advanceTime!.mock.calls).toEqual([[-1]]);
+  });
+});

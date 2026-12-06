@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { EDIT_KEYS as K, isPlanKey, timeKeyStep } from '../lib/keymap';
+import { EDIT_KEYS as K, isPlanKey, shortcutKey, timeKeyStep } from '../lib/keymap';
 import { isPhotoMode } from '../lib/photo-mode';
 import { isComposingKey, isTypingTarget } from '../lib/walk-input';
 import type { FurnitureItem } from '../lib/types';
@@ -95,8 +95,8 @@ const DRAG_INTERRUPTING_KEYS = new Set<string>([
  * then commits the stale in-flight positions on top of the result (#207).
  */
 function interruptsDrag(event: KeyboardEvent): boolean {
-  if (event.ctrlKey || event.metaKey) return DRAG_INTERRUPTING_CHORDS.has(event.key.toLowerCase());
-  return DRAG_INTERRUPTING_KEYS.has(event.key) || isPlanKey(event);
+  if (event.ctrlKey || event.metaKey) return DRAG_INTERRUPTING_CHORDS.has(shortcutKey(event));
+  return DRAG_INTERRUPTING_KEYS.has(event.key) || DRAG_INTERRUPTING_KEYS.has(shortcutKey(event)) || isPlanKey(event);
 }
 
 export function useKeyboardShortcuts({
@@ -120,8 +120,9 @@ export function useKeyboardShortcuts({
 
       const ctrlOrCmd = event.ctrlKey || event.metaKey;
       // Letter shortcuts match regardless of case, so Caps Lock doesn't
-      // silently disable them (#294).
-      const key = event.key.toLowerCase();
+      // silently disable them (#294), and by place on a layout that writes
+      // another script (#1161).
+      const key = shortcutKey(event);
       if (ctrlOrCmd && key === K.undo) {
         event.preventDefault();
         if (event.shiftKey) handlers.redo();
@@ -350,6 +351,6 @@ function ownsKey(event: KeyboardEvent): boolean {
   if (isComposingKey(event)) return true;
   if (!isTypingTarget(event.target)) return false;
   if (!(event.target instanceof HTMLSelectElement)) return true;
-  const key = event.key.toLowerCase();
+  const key = shortcutKey(event);
   return !((event.ctrlKey || event.metaKey) && (key === K.undo || key === K.redo));
 }

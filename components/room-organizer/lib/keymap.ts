@@ -53,6 +53,28 @@ export const EDIT_KEYS = {
   shortcuts: '?',
 } as const;
 
+/** A character typed in a script other than Latin: Devanagari, Cyrillic, Greek, … */
+const OTHER_SCRIPT = /^[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+$/u;
+/** A key of the letter block, by place: `KeyR`. */
+const LETTER_CODE = /^Key([A-Z])$/;
+
+/**
+ * The key a letter shortcut compares with the lower-case letters above
+ * (#1161): `event.key` lowered (Caps Lock, #294), so the key marked Z is
+ * undo on QWERTY, AZERTY and QWERTZ alike. When the layout writes another
+ * script there (Hindi InScript, Russian, Greek) no letter would ever match,
+ * so the key's place in the letter block stands in: the key where R is
+ * rotates. A Latin character, a digit, punctuation or a named key is always
+ * itself, and an input method's composition is refused before this
+ * (`ignoresKey`, `isComposingKey`).
+ */
+export function shortcutKey(event: { key: string; code: string }): string {
+  const key = event.key.toLowerCase();
+  if (!OTHER_SCRIPT.test(key)) return key;
+  const letter = LETTER_CODE.exec(event.code);
+  return letter ? letter[1]!.toLowerCase() : key;
+}
+
 /**
  * The placement ghost's keys (hooks/use-placement-ghost), lower case: it
  * lowers `event.key` first.
