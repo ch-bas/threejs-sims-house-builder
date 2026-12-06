@@ -498,3 +498,20 @@ describe('a north window on a narrower house stays on the north wall (#1141)', (
     expect(item.position!.x).toBeCloseTo(Math.max(x, -(width / 2 - 0.6)), 6);
   });
 });
+
+describe('a porch back wall by the notch (#1144)', () => {
+  const layout = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 4 } });
+  const entrance = { width: 1.9410816323943436, depth: 1.9462269567884505, offset: -1.225711003644392 };
+
+  it('loads as it was saved', () => {
+    const built = run(layout, { type: 'setEntrance', entrance });
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(built)))!;
+    expect(loaded.floors[0]!.interiorWalls ?? []).toEqual(built.floors[0]!.interiorWalls ?? []);
+    expect(loaded.floors[0]!.items).toEqual(built.floors[0]!.items);
+  });
+
+  it('is not built when its wall would stand in the notch wall', () => {
+    expect(entranceProblem(entrance, { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors })).toBe('cutout-clash');
+    expect(entranceProblem({ ...entrance, depth: 1.8 }, { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors })).toBeNull();
+  });
+});

@@ -2,6 +2,7 @@ import { WINDOW_SILL_HEIGHT } from './constants';
 import { toCentimetre } from './dormers';
 import { cutoutRect } from './footprint';
 import { t } from './i18n';
+import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { groundHeightAt } from './site';
 import { floorElevation, storeyHeight } from './storeys';
 import type { KeepOutRect } from './geometry';
@@ -225,7 +226,9 @@ function fitEntrance(
     center - width / 2 - MIN_PIER < notch.x1 &&
     center + width / 2 + MIN_PIER > notch.x0 &&
     -ctx.depth / 2 < notch.z1 &&
-    -ctx.depth / 2 + depth > notch.z0
+    // The back wall's own half thickness too (#1144): a load clips a wall
+    // that stands in the notch's wall, so a porch that close isn't built.
+    -ctx.depth / 2 + depth + INTERIOR_WALL_THICKNESS / 2 > notch.z0
   ) {
     return { geometry: null, problem: 'cutout-clash' };
   }
