@@ -174,7 +174,7 @@ components/
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
     │   ├── plan-image-ref.ts            The light half of the plan image store (#936): ref checks, the images this tab confirmed stored, a save's compact form; loads the store on first use
     │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; nothing is ever deleted (an older tab's undo can name an image again)
-    │   ├── user-images.ts               The player's own images (#1111): photo types, surface-image validation, refs a house names, the share link's stripped copy, the reducer's photo and finish edits
+    │   ├── user-images.ts               The player's own images (#1111): photo types, surface-image validation, refs a house names, the share link's stripped copy, the reducer's photo and finish edits; the stored-image signal, told to other tabs on a BroadcastChannel (#1163; without one a tab retries when shown again)
     │   ├── user-image-store.ts          The player's own images kept in the plan-image IndexedDB under the same SHA-256 ref, plus a session copy (#1111, loaded with import()): import (shrunk to 1280 px JPEG), read, a file's carried images and putting them back
     │   ├── opening-snap.ts              Door/window snap + shared wall-mount settle rule
     │   ├── walk-collision.ts            Walkthrough circle-vs-OBB slide against furniture, partitions, the shell (door gaps, porch) and the street; advanceWalker over walk-world; sightBlocked / buildSightWalls for line of sight
@@ -418,7 +418,7 @@ components/
     │   ├── ground-patches.ts            Garden surfaces as low slabs on the ground line, one merged mesh per kind, weather tint; the lot and the GLB build them (#924)
     │   ├── night-glow.ts                Night material values: lit window glass, lamp shades, the street's lit panes (#759)
     │   ├── tv-screens.ts                TV screens switched on in EXPLORE, or by a walker watching (a separate set): emissive values on the marked screen material, no light, no recompile (#910)
-    │   ├── user-image-textures.ts       The player's own images in the scene (#1111): an LRU of decoded masters by ref, clones per surface, the photo plane on a frame, TV or rug (WeakMap markers), the floor and wall finish material; never in the GLB/USDZ
+    │   ├── user-image-textures.ts       The player's own images in the scene (#1111): an LRU of decoded masters by ref, clones per surface, the photo plane on a frame, TV or rug (WeakMap markers), the floor and wall finish material; never in the GLB/USDZ; retries an image at once when this or another tab stores it (#1163), also one stored while its load was in flight
     │   ├── user-image-loader.ts         Decodes a kept image into a CanvasTexture capped at 1024 px, 512 on phones, and builds the cropped photo plane (#1111, loaded with import())
     │   ├── walker-moods.ts              Mood diamonds over the walkers while a walker card is open: one unlit instanced mesh, one draw call, uploads only on change (#617)
     │   ├── outdoor-lamps.ts             Keeps indoor lamps off outdoor materials: shared per-slot mask, patched light chunk (#664); the roof, and the outside face of shell walls and dormers (#814)

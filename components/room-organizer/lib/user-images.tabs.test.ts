@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryPlanImageBackend } from './plan-image-store';
-import { keepUserImage, setUserImageBackendForTests } from './user-image-store';
+import { USER_IMAGE_WAIT_MS, keepUserImage, setUserImageBackendForTests } from './user-image-store';
 import { noteUserImageStored, subscribeUserImageStored } from './user-images';
 
 const CHANNEL = 'standalone-room-organizer-user-images';
@@ -26,6 +26,7 @@ afterEach(() => {
   for (const stop of stops.splice(0)) stop();
   for (const channel of channels.splice(0)) channel.close();
   setUserImageBackendForTests(null);
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetModules();
 });
@@ -60,6 +61,47 @@ describe('own images across tabs (#1163)', () => {
 
     setUserImageBackendForTests(null);
     await keepUserImage(IMAGE);
+    await settle();
+    expect(tab.heard).toEqual([kept!.ref]);
+  });
+
+  it('tells other tabs nothing when the image was in the store already (a backup restore of many)', async () => {
+    stops.push(subscribeUserImageStored(() => undefined));
+    const tab = otherTab();
+    setUserImageBackendForTests(createMemoryPlanImageBackend(new Map()));
+    await keepUserImage(IMAGE);
+    await keepUserImage(IMAGE);
+    await keepUserImage(IMAGE);
+    await settle();
+    expect(tab.heard).toHaveLength(1);
+  });
+
+  it('tells other tabs of a write that outlived the wait once it is confirmed, never of one that failed', async () => {
+    stops.push(subscribeUserImageStored(() => undefined));
+    const tab = otherTab();
+    const records = new Map<string, string>();
+    let land: () => void = () => undefined;
+    let landed = false;
+    setUserImageBackendForTests({
+      get: (ref) => Promise.resolve(landed ? (records.get(ref) ?? null) : null),
+      put: (ref, image) =>
+        new Promise<void>((resolve) => {
+          land = () => {
+            records.set(ref, image);
+            landed = true;
+            resolve();
+          };
+        }),
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const keeping = keepUserImage(IMAGE);
+    await vi.advanceTimersByTimeAsync(USER_IMAGE_WAIT_MS + 1);
+    const kept = await keeping;
+    vi.useRealTimers();
+    expect(kept?.stored).toBe(false);
+    await settle();
+    expect(tab.heard).toEqual([]);
+    land();
     await settle();
     expect(tab.heard).toEqual([kept!.ref]);
   });

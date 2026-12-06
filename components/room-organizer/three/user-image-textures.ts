@@ -28,6 +28,8 @@ const masters = new Map<string, ThreeNS.Texture>();
 /** The refs the house on screen names: never evicted. */
 let pinned: ReadonlySet<string> = new Set();
 const loading = new Set<string>();
+/** Loading refs an image was stored under meanwhile: a load that fails is tried again at once (#1163). */
+const storedWhileLoading = new Set<string>();
 /** Refs that couldn't be had (not stored here, not an image), and when: their colour shows until a retry. */
 const failedAt = new Map<string, number>();
 /** A failed ref is tried again after this long, or at once when an image is stored under it. */
@@ -71,6 +73,11 @@ export function userImageTexture(THREE: ThreeModule, ref: string, now: number = 
   const fail = (): void => {
     if (started !== generation) return;
     loading.delete(ref);
+    // The read may have started before the image was stored: try again now, not after the wait.
+    if (storedWhileLoading.delete(ref)) {
+      retryUserImage(ref);
+      return;
+    }
     failedAt.set(ref, Date.now());
   };
   import('./user-image-loader')
@@ -85,6 +92,7 @@ export function userImageTexture(THREE: ThreeModule, ref: string, now: number = 
         return;
       }
       loading.delete(ref);
+      storedWhileLoading.delete(ref);
       masters.set(ref, texture);
       version += 1;
       const callbacks = waiting.get(ref);
@@ -98,11 +106,16 @@ export function userImageTexture(THREE: ThreeModule, ref: string, now: number = 
 /** `ref` was just stored (an import, a restore, another file): try it again even if it couldn't be had before. */
 export function retryUserImage(ref: string): void {
   failedAt.delete(ref);
+  if (loading.has(ref)) {
+    storedWhileLoading.add(ref);
+    return;
+  }
   if (engine && !masters.has(ref) && (pinned.has(ref) || waiting.has(ref))) userImageTexture(engine, ref);
 }
 
 /** Any image may have been stored in another tab: try every failed one the house names again. */
 function retryFailedUserImages(): void {
+  for (const ref of loading) storedWhileLoading.add(ref);
   for (const ref of [...failedAt.keys()]) if (pinned.has(ref) || waiting.has(ref)) retryUserImage(ref);
 }
 
@@ -141,6 +154,7 @@ export function resetUserImageScene(): void {
   for (const texture of masters.values()) texture.dispose();
   masters.clear();
   loading.clear();
+  storedWhileLoading.clear();
   failedAt.clear();
   waiting.clear();
   pinned = new Set();

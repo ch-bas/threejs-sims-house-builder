@@ -101,6 +101,37 @@ describe('user image textures (#1111)', () => {
     expect(userImageReady(ref(5))).toBe(true);
   });
 
+  it('tries again at once when the image was stored while a doomed load was in flight (#1163)', async () => {
+    let finish: (texture: THREE.Texture | null) => void = () => undefined;
+    load.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    keepUserImageTextures([ref(6)]);
+    expect(userImageTexture(engine, ref(6))).toBeNull();
+    await settle();
+    // Another tab stores it while this tab's read is still out.
+    const otherTab = new BroadcastChannel('standalone-room-organizer-user-images');
+    otherTab.postMessage(ref(6));
+    otherTab.close();
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+    const texture = new THREE.Texture();
+    load.mockResolvedValue(texture);
+    // The read began before the write: it finds nothing.
+    finish(null);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(userImageReady(ref(6))).toBe(true);
+  });
+
+  it('a load that fails with no image stored meanwhile waits for the retry', async () => {
+    load.mockResolvedValue(null);
+    keepUserImageTextures([ref(7)]);
+    userImageTexture(engine, ref(7));
+    await settle();
+    expect(userImageTexture(engine, ref(7))).toBeNull();
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('drops a load that finishes after the editor unmounted', async () => {
     let finish: (texture: THREE.Texture) => void = () => undefined;
     load.mockReturnValue(new Promise((resolve) => (finish = resolve)));
