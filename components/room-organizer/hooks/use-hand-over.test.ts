@@ -6,7 +6,8 @@ import { practiceIfPlayed } from '../lib/career/daily';
 import { subscribeNotices } from '../lib/editor-notices';
 import { INITIAL_LAYOUT } from '../lib/initial-layout';
 import { listSavedLayouts } from '../lib/library';
-import { closeDailyOutcome, commissionOpen, handOverRefusalText, practiceHandedOver, resetPracticeForTests, settlePractice, settleHandOver } from './use-hand-over';
+import { readRevealView, type MoveInSettlement } from './move-in-reveal-store';
+import { announceHandOver, closeDailyOutcome, readDailyOutcome, commissionOpen, handOverRefusalText, practiceHandedOver, resetPracticeForTests, settlementOf, settlePractice, settleHandOver } from './use-hand-over';
 import { layoutStore } from './use-layout-store';
 import { finishMoveIn, handOverCommission, mountMoveInDriverForTests, resetMoveInRevealForTests, type HandedOver } from './use-move-in-reveal';
 import type { MoveInResult } from '../lib/career/types';
@@ -107,7 +108,7 @@ describe('a daily brief played again is practice (#1027)', () => {
     // The first play: paid and counted.
     layoutStore.setState({ layout: commissionLayout(DAILY, 1_000), activeFloorIndex: 0 });
     const first = handOverAndRate();
-    expect(settleHandOver(first.result, first.handed, vi.fn(), () => new Date(2026, 10, 29)).ok).toBe(true);
+    expect(settleHandOver(first.result, first.handed, vi.fn()).ok).toBe(true);
     closeDailyOutcome();
     const paid = loadCareer();
     expect(paid.history).toHaveLength(1);
@@ -145,5 +146,87 @@ describe('a daily brief played again is practice (#1027)', () => {
     expect(practiceHandedOver(plain)).toBe(false);
     expect(commissionOpen(plain, loadCareer())).toBe(true);
     expect(commissionOpen(INITIAL_LAYOUT, loadCareer())).toBe(false);
+  });
+});
+
+describe('the client’s terms hold at hand-over (#1129)', () => {
+  it('refuses, with the reason, while the funds are raised, the budget is off or the lot resized; nothing plays or pays', () => {
+    const house = commissionLayout(COMMISSION, 1_000);
+    const broken = [
+      { ...house, budget: { writeOff: 0, amount: 100_000_000 } },
+      { ...house, budget: { writeOff: 0, amount: COMMISSION.budget, enabled: false as const } },
+      { ...house, width: house.width + 1 },
+    ];
+    for (const layout of broken) {
+      layoutStore.setState({ layout, activeFloorIndex: 0 });
+      const settle = vi.fn(() => undefined);
+      expect(handOverCommission({ settle })).toBe('terms');
+      expect(settle).not.toHaveBeenCalled();
+      expect(readRevealView().request).toBeNull();
+      expect(handOverRefusalText('terms')).toMatch(/^Outside the client's terms: /);
+    }
+    expect(loadCareer()).toEqual(EMPTY_CAREER);
+    expect(listSavedLayouts()).toHaveLength(0);
+  });
+});
+
+describe('the hand-over is settled before the reveal plays (#1130)', () => {
+  it('records pay, reputation and history at Hand over: a reload mid-reveal keeps it', () => {
+    showHouse();
+    let settled: MoveInSettlement | undefined;
+    const refusal = handOverCommission({
+      settle: (result, handed) => {
+        const outcome = settleHandOver(result, handed, vi.fn());
+        if (!outcome.ok) return null;
+        settled = settlementOf(outcome);
+        return settled;
+      },
+    });
+    expect(refusal).toBeNull();
+    // Recorded while the reveal still plays: no Continue needed.
+    expect(loadCareer().history.map((entry) => entry.ref.id)).toEqual([COMMISSION.id]);
+    expect(commissionOpen(layoutStore.getState().layout, loadCareer())).toBe(false);
+    // The card is handed what was recorded (#1136).
+    expect(readRevealView().request?.settled).toEqual(settled);
+    expect(settled).toMatchObject({ levelBefore: 1, levelAfter: 1, reputation: 0, reputationDelta: 0 });
+    finishMoveIn();
+    expect(loadCareer().history).toHaveLength(1);
+  });
+
+  it('plays nothing when the career refuses to record it', () => {
+    showHouse();
+    expect(handOverCommission({ settle: () => null })).toBe('refused');
+    expect(readRevealView().request).toBeNull();
+    expect(handOverRefusalText('refused')).toBeNull();
+  });
+
+  it('says the pay after the card, and the lost level only when the card was not read', () => {
+    showHouse();
+    const { result, handed } = handOverAndRate();
+    const outcome = settleHandOver(result, handed, vi.fn());
+    if (!outcome.ok) throw new Error('not settled');
+    const notices: string[] = [];
+    const stop = subscribeNotices((notice) => notices.push(notice.message));
+    // The card said the level change: no second time.
+    announceHandOver({ ...outcome, levelBefore: 3, levelAfter: 2 }, result, handed, { cardShown: true });
+    expect(notices).toEqual([expect.stringMatching(/^Paid /)]);
+    notices.length = 0;
+    // Another house loaded over the reveal: notices only.
+    announceHandOver({ ...outcome, levelBefore: 3, levelAfter: 2 }, result, handed, { cardShown: false });
+    stop();
+    expect(notices).toEqual([expect.stringMatching(/^Paid /), 'Back to architect level 2. Reach level 3 again to unlock: corner lots, more of the catalogue.']);
+  });
+
+  it('opens no daily result card over another house loaded over the reveal', () => {
+    const DAY = '2026-11-29';
+    const daily = generateCommission(dailySeed(DAY), 2, { daily: DAY });
+    layoutStore.setState({ layout: commissionLayout(daily, 1_000), activeFloorIndex: 0 });
+    const { result, handed } = handOverAndRate();
+    const outcome = settleHandOver(result, handed, vi.fn());
+    if (!outcome.ok) throw new Error('not settled');
+    announceHandOver(outcome, result, handed, { cardShown: false });
+    expect(readDailyOutcome()).toBeNull();
+    announceHandOver(outcome, result, handed, { cardShown: true });
+    expect(readDailyOutcome()).not.toBeNull();
   });
 });

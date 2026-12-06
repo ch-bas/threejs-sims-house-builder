@@ -61,7 +61,7 @@ export const wallPaint: Translation<typeof en> = {
   faceOutsideShort: 'Ext.',
   faceOutsideTitle: 'Peindre la façade',
   matchInside: 'Comme l’intérieur',
-  matchInsideTitle: 'Comme l’intérieur : redonner à la façade la finition intérieure',
+  matchInsideTitle: 'Comme l’intérieur : redonner à la façade la finition intérieure',
 
   sideAria: 'Côté à peindre',
   sideA: 'Côté A',

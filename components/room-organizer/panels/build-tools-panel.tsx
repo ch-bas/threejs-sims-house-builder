@@ -7,6 +7,7 @@ import { useScrollCue } from '../hooks/use-scroll-cue';
 import { useT } from '../hooks/use-t';
 import { buildToolLabel, buildToolsTitle, categoriesForMode, type BuildToolKey } from '../lib/modes';
 import { Icon, iconForCategory, type PlotcraftIconName } from '../plotcraft/icon';
+import { capsTracking, smallText, tightLine } from '../plotcraft/type-floor';
 import type { MessageId } from '../lib/i18n';
 
 export type BuildToolCategory = BuildToolKey;
@@ -147,11 +148,11 @@ export function BuildToolsPanel(props: BuildToolsPanelProps): JSX.Element {
                 style={{
                   fontFamily: 'var(--pc-font-display)',
                   fontWeight: 600,
-                  fontSize: 8,
-                  letterSpacing: '0.06em',
+                  fontSize: smallText(8),
+                  letterSpacing: capsTracking(0.06),
                   textTransform: 'uppercase',
                   color: isActive ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)',
-                  lineHeight: 1,
+                  lineHeight: tightLine(1),
                   maxWidth: '100%',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',

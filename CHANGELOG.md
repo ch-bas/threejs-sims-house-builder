@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-06
+
+**Audit 14 fixes** puts right the 26 problems a full review of 2.3.0 found. Career hand-overs now respect the client's terms and count before the rating plays, the quick job can earn three stars, and resizing or cutting the house keeps walls, windows, stairs, furniture and the porch where they belong. Decks, the L-shaped gable roof, contrast on touch screens and the drawer, and text in Turkish, Hindi, Chinese, Japanese, French and other languages are all fixed.
+
+### Changed
+- Turning down the offered clients is free once per set of offers; after that each new set costs $250 of career earnings ([#1133](https://github.com/ch-bas/threejs-sims-house-builder/issues/1133), [#1137](https://github.com/ch-bas/threejs-sims-house-builder/issues/1137))
+- Clients from architect level 4 ask for three-storey houses, and from level 5 for four ([#1134](https://github.com/ch-bas/threejs-sims-house-builder/issues/1134))
+- A copy of a free piece, such as a quick-job piece, is bought at its catalogue price ([#1132](https://github.com/ch-bas/threejs-sims-house-builder/issues/1132))
+- The quick job's studio comes with a shower room and a table for two ([#1131](https://github.com/ch-bas/threejs-sims-house-builder/issues/1131))
+- Where two garden surfaces overlap, the one drawn last is shown ([#1140](https://github.com/ch-bas/threejs-sims-house-builder/issues/1140))
+- French numbers and punctuation use a no-break space the font draws, so "$25 000" no longer reads "$25000" ([#1152](https://github.com/ch-bas/threejs-sims-house-builder/issues/1152))
+
+### Fixed
+- A commission can't be handed over outside the client's terms, and the leftover bonus counts from the client's funds ([#1129](https://github.com/ch-bas/threejs-sims-house-builder/issues/1129))
+- The hand-over counts before its rating plays, so a reload no longer gives a second try ([#1130](https://github.com/ch-bas/threejs-sims-house-builder/issues/1130))
+- The rating card shows the reputation won or lost, and losing a level says so ([#1136](https://github.com/ch-bas/threejs-sims-house-builder/issues/1136))
+- A restored backup no longer pays a finished job twice, and the rating card says "a day" for daily averages ([#1137](https://github.com/ch-bas/threejs-sims-house-builder/issues/1137))
+- Following the quick job's hints earns three stars, and its hint moves on only when both wishes are met ([#1131](https://github.com/ch-bas/threejs-sims-house-builder/issues/1131), [#1137](https://github.com/ch-bas/threejs-sims-house-builder/issues/1137))
+- Two-storey challenges can be finished in game mode before level 2, and a commission keeps the storeys its brief asks for ([#1135](https://github.com/ch-bas/threejs-sims-house-builder/issues/1135))
+- Wi-Fi Everywhere is hidden in game mode while the Wi-Fi tools are ([#1134](https://github.com/ch-bas/threejs-sims-house-builder/issues/1134))
+- Making the house smaller trims partitions to the new walls, moves furniture inside and refuses when stairs would end up outside ([#1138](https://github.com/ch-bas/threejs-sims-house-builder/issues/1138))
+- Furniture saved in the L's cut corner loads where it was saved ([#1139](https://github.com/ch-bas/threejs-sims-house-builder/issues/1139))
+- A window stays on its own wall when the house gets narrower, on an L too ([#1141](https://github.com/ch-bas/threejs-sims-house-builder/issues/1141))
+- A porch close to the L's cut corner loads with its door and back wall as saved ([#1144](https://github.com/ch-bas/threejs-sims-house-builder/issues/1144))
+- Tables, pots and chairs on a raised deck stand on its boards, and things on a table outside stand on the table ([#1142](https://github.com/ch-bas/threejs-sims-house-builder/issues/1142))
+- The L-shaped gable roof closes where the side wing meets the main roof, and the eave boards meet cleanly ([#1143](https://github.com/ch-bas/threejs-sims-house-builder/issues/1143))
+- The active Orbit or Pan button on touch screens is readable over the sky and tells screen readers it is on ([#1145](https://github.com/ch-bas/threejs-sims-house-builder/issues/1145))
+- Colour swatches show a ring when reached with the keyboard ([#1146](https://github.com/ch-bas/threejs-sims-house-builder/issues/1146))
+- Red labels in the drawer, such as Clear floor, are readable on the dark background ([#1151](https://github.com/ch-bas/threejs-sims-house-builder/issues/1151))
+- The loading screen no longer reads "LOADİNG" in Turkish ([#1147](https://github.com/ch-bas/threejs-sims-house-builder/issues/1147))
+- Hindi, Chinese and Japanese labels lose the letter-spacing that split their words, and the smallest ones grow ([#1148](https://github.com/ch-bas/threejs-sims-house-builder/issues/1148))
+- Layout action buttons no longer cut their labels in Spanish, Hindi, Turkish and other long languages ([#1149](https://github.com/ch-bas/threejs-sims-house-builder/issues/1149))
+- The Floors card fits on a 320 px phone and on desktop ([#1150](https://github.com/ch-bas/threejs-sims-house-builder/issues/1150))
+- What's new shows each release's headline lines, such as the app in Hindi ([#1153](https://github.com/ch-bas/threejs-sims-house-builder/issues/1153))
+- The tour bar on phones says whose house it is, camera captions fit, Hindi names the Space key, and the tab title follows the language ([#1154](https://github.com/ch-bas/threejs-sims-house-builder/issues/1154))
+
 ## [2.3.0] - 2026-12-06
 
 **Plan & share** gives the builder the tools to plan a real home and show it off. A materials estimate counts what the house needs and its cost room by room, with a checklist, a shopping list and paper cut-outs to print. The true sun lights the house for its site and date, and checks flag tight doors, turning space and the kitchen triangle. Make your own furniture, put your own photos on frames, rugs, floors and walls, draw the wiring, keep A/B design options, and check that a sofa will make it through the door. Balconies, pergolas and carports join the house, small things stand on shelves and tables, and you can record a video, a 360° panorama, or place the house in AR. The house comes alive with seasons, a garden that grows, a pet, and a cosiness score for every room.

@@ -10,7 +10,7 @@
  * A failed dictionary load (offline before the chunk was cached) keeps the
  * language on screen and remembers nothing.
  */
-import { asLang, getLanguage, markDocumentLanguage, pickLanguage, setLanguage, type Lang } from './i18n';
+import { asLang, getLanguage, markDocumentLanguage, pickLanguage, setLanguage, t, type Lang } from './i18n';
 import { LANGUAGE_KEY, OPTIONAL_CHUNK_ATTRIBUTE } from './language-boot';
 import { safeGetItem, safeSetItem } from './safe-storage';
 import { isTourSession, subscribeTourPhase } from './tour-session';
@@ -50,9 +50,19 @@ function loadLanguage(lang: Lang): Promise<boolean> {
   return loading;
 }
 
-/** The shown language on the page itself, for screen readers and hyphenation. */
+/** The page's own (English) tab title, kept the first time another language replaces it. */
+let englishTitle: string | null = null;
+
+/**
+ * The shown language on the page itself, for screen readers and
+ * hyphenation, and in the tab title (#1154): English keeps the page's own.
+ */
 function markDocument(): void {
-  markDocumentLanguage(getLanguage());
+  const lang = getLanguage();
+  markDocumentLanguage(lang);
+  if (typeof document === 'undefined') return;
+  englishTitle ??= document.title;
+  document.title = lang === 'en' ? englishTitle : t('common.documentTitle');
 }
 
 /** Give up waiting for a slow dictionary after this; it still applies when it lands. */
@@ -108,9 +118,10 @@ export async function chooseLanguage(lang: Lang, storage?: Storage): Promise<boo
   return true;
 }
 
-/** Tests only: forget a choice waiting for a tour to end. */
+/** Tests only: forget a choice waiting for a tour to end, and the page's own title. */
 export function resetLanguageChoiceForTests(): void {
   pending = null;
   stopWatchingTour?.();
   stopWatchingTour = null;
+  englishTitle = null;
 }

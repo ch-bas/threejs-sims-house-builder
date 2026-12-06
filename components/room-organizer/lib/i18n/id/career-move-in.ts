@@ -82,7 +82,6 @@ export const careerMoveIn: Translation<typeof en> = {
 
   // What the day found.
   ateAtTable: 'Semua orang makan di meja',
-  ateStanding: (p: MessageParams) => fill(plural(Number(p.count), { other: '{count} kali makan sambil berdiri' }, 'id'), p),
   ateStandingSay: 'Makan sambil berdiri lagi…',
   queuedBathroom: '{resident} mengantre {minutes} menit untuk kamar mandi',
   queuedBathroomSay: 'Kapan sih ada yang keluar dari kamar mandi itu?',
@@ -94,8 +93,6 @@ export const careerMoveIn: Translation<typeof en> = {
   couldNotEat: 'Tidak ada apa pun untuk memasak atau makan',
   couldNotWash: 'Tidak ada tempat untuk mandi',
   nothingToDo: 'Tidak ada kegiatan sepanjang hari',
-  stairsForAvoider: (p: MessageParams) =>
-    fill(plural(Number(p.count), { other: '{resident} terpaksa naik tangga {count} kali, padahal tidak suka' }, 'id'), p),
   enjoyedGarden: '{resident} senang sekali dengan tamannya',
   noGarden: '{resident} merindukan taman',
   workedAtDesk: '{resident} bekerja di meja kerja yang layak',

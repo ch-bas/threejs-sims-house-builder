@@ -29,6 +29,7 @@ import { runSurprise } from '../lib/surprise';
 import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { InlineIcon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import { PrintPlanControl } from './print-options';
 import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
@@ -125,7 +126,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
       </CardHeader>
       <CardContent className="space-y-3">
         <Section title={t('aTools.arrange')}>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="pc-fit-row pc-arrange-row grid grid-cols-3 gap-1">
             <Button onClick={() => organize('shelf')} disabled={!hasItems || exploring} title={editHint} size="sm" className="text-xs">
               <InlineIcon name="target" />{t('aTools.pack')}
             </Button>
@@ -181,7 +182,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
         </Section>
 
         <Section title={t('aTools.floor')}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="pc-fit-row grid grid-cols-2 gap-2">
             <Button
               onClick={() => actions.setLockAll(!allLocked)}
               variant="outline"
@@ -222,7 +223,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               }}
               variant="outline"
               size="sm"
-              className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="text-xs pc-danger-ink"
               disabled={!hasItems || exploring}
               title={editHint}
             >
@@ -251,7 +252,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
         </Section>
 
         <Section title={t('aTools.exportShare')}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="pc-fit-row grid grid-cols-2 gap-2">
             <Button onClick={() => downloadLayoutAsJson(layout)} variant="outline" size="sm" className="text-xs">
               <InlineIcon name="save" />JSON
             </Button>
@@ -465,7 +466,7 @@ interface SectionProps {
 function Section({ title, children }: SectionProps): JSX.Element {
   return (
     <div className="space-y-2">
-      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{title}</p>
+      <p className="text-[10px] uppercase text-muted-foreground font-semibold" style={{ letterSpacing: capsTracking(0.05) }}>{title}</p>
       {children}
     </div>
   );

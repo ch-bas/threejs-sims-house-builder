@@ -71,14 +71,15 @@ export const panelsBView = {
   linkToCopy: 'Link to copy',
   // Touch controls
   orbitRotation: 'Orbit Rotation',
-  orbit: 'Orbit',
+  orbitShort: 'Orbit',
   panMode: 'Pan mode',
-  pan: 'Pan',
+  panShort: 'Pan',
   zoomIn: 'Zoom In',
   zoomInShort: 'In',
   zoomOut: 'Zoom Out',
   zoomOutShort: 'Out',
   fit: 'Fit',
+  fitShort: 'Fit',
   // Tour banner
   untitledHome: 'Untitled Home',
   opening: 'Opening…',

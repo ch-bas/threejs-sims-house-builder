@@ -61,6 +61,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: '隣の家が建っています',
   groundNoteOffLot: '敷地（家の周囲 {margin} m）からはみ出しています',
   groundNoteOnPavement: '歩道の上にあります',
+  groundNoteOnSurface: 'そこにはほかの庭の地面があります',
   groundTooSmall: '庭の地面としては小さすぎます。縦横それぞれ 30 cm 以上ドラッグしてください。',
   groundOnHouse: '庭の地面は家の上ではなく、家の周りの敷地に敷きます。',
   groundOnSteps: 'そこはポーチの階段です。階段の横に敷いてください。',

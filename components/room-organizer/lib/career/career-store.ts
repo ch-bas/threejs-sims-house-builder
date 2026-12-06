@@ -75,6 +75,8 @@ export const LEFTOVER_BONUS_RATE = 0.1;
 export const STAR_BONUS: Readonly<Record<1 | 2 | 3, number>> = { 1: 0, 2: 0.5, 3: 1 };
 
 const MAX_ID_CHARS = 200;
+/** Re-rolls of one offer set no honest career makes (#1137). */
+const MAX_OFFER_ROUND = 1e6;
 const MAX_LEVEL = 99;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -138,7 +140,7 @@ export function parseFinishedCommission(value: unknown): FinishedCommission | nu
  */
 function readCareerValue(value: unknown): { state: CareerState; newer: boolean } | null {
   if (!isRecord(value) || !finite(value.version) || !Number.isInteger(value.version) || value.version < 1) return null;
-  const { money, reputation, history, active, daily } = value;
+  const { money, reputation, history, daily, offers } = value;
   if (!finite(money) || money < 0 || money > MAX_CAREER_MONEY || !Array.isArray(history)) return null;
   if (!finite(reputation) || reputation < 0 || reputation > MAX_REPUTATION) return null;
   const entries: FinishedCommission[] = [];
@@ -149,7 +151,11 @@ function readCareerValue(value: unknown): { state: CareerState; newer: boolean }
     seen.add(finishedKey(entry.ref));
     entries.push(entry);
   }
-  const activeRef = active === undefined ? null : parseCommissionRef(active);
+  const offerRound =
+    isRecord(offers) && finite(offers.seed) && Number.isInteger(offers.seed) &&
+    finite(offers.round) && Number.isInteger(offers.round) && offers.round >= 0 && offers.round <= MAX_OFFER_ROUND
+      ? { seed: offers.seed, round: offers.round }
+      : null;
   const streak =
     isRecord(daily) && typeof daily.lastDate === 'string' && DATE.test(daily.lastDate) &&
     finite(daily.streak) && Number.isInteger(daily.streak) && daily.streak >= 0
@@ -161,8 +167,8 @@ function readCareerValue(value: unknown): { state: CareerState; newer: boolean }
       money,
       reputation,
       history: entries.slice(-MAX_CAREER_HISTORY),
-      ...(activeRef ? { active: activeRef } : {}),
       ...(streak ? { daily: streak } : {}),
+      ...(offerRound ? { offers: offerRound } : {}),
     },
     newer: value.version > 1,
   };
@@ -181,7 +187,7 @@ function finishedKey(ref: CommissionRef): string {
 
 /** Whether the career has anything in it worth keeping. */
 export function isEmptyCareer(state: CareerState): boolean {
-  return state.history.length === 0 && state.money === 0 && state.reputation === 0 && !state.active && !state.daily;
+  return state.history.length === 0 && state.money === 0 && state.reputation === 0 && !state.daily;
 }
 
 // ---------------------------------------------------------------------------
@@ -369,20 +375,6 @@ export function updateCareer(change: (state: CareerState) => CareerState, option
   return saveCareer(after, options) ? sanitized(after) : null;
 }
 
-/** Mark the commission being played, or none (`active`). */
-export function setActiveCommission(ref: CommissionRef | null, options: SaveCareerOptions = {}): boolean {
-  return (
-    updateCareer((state) => {
-      if (ref === null) {
-        if (!state.active) return state;
-        const { active: _active, ...rest } = state;
-        return rest;
-      }
-      return { ...state, active: ref };
-    }, options) !== null
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Change signal: this tab, and other tabs through the `storage` event
 // ---------------------------------------------------------------------------
@@ -510,11 +502,8 @@ export function settle(state: CareerState, commission: Commission, ref: Commissi
   if (hasFinished(state, ref) || hasFinishedId(state, ref.id)) return state;
   const entry = finishedEntry(state, commission, ref, result, libraryId, at, houseId);
   if (!entry) return state;
-  const { active, ...rest } = state;
   return {
-    ...rest,
-    // The commission handed over is no longer the one being played.
-    ...(active && active.id !== ref.id ? { active } : {}),
+    ...state,
     money: state.money + entry.paid,
     reputation: state.reputation + entry.reputationDelta,
     history: [...state.history, entry].slice(-MAX_CAREER_HISTORY),
@@ -713,6 +702,74 @@ export function finishedHouseKey(entry: FinishedCommission): string {
 }
 
 // ---------------------------------------------------------------------------
+// Re-rolling the offers (#1133, #1137): the one thing career money buys
+// ---------------------------------------------------------------------------
+
+/** Re-rolls of each offer set that cost nothing. */
+export const FREE_REROLLS = 1;
+/** What each re-roll past the free ones costs, from the career's money. */
+export const REROLL_FEE = 250;
+
+/** How often the offer set of `seed` was re-rolled: 0 for a set not re-rolled yet. */
+export function offersRound(state: CareerState, seed: number): number {
+  return state.offers?.seed === seed ? state.offers.round : 0;
+}
+
+/** What the next re-roll of the offer set of `seed` costs. */
+export function rerollPrice(state: CareerState, seed: number): number {
+  return offersRound(state, seed) < FREE_REROLLS ? 0 : REROLL_FEE;
+}
+
+/**
+ * The seed the offers of round `round` of the set of `seed` are made from:
+ * the set's own seed first, then a mix of both, so no round of one set
+ * lands on another set's clients (the base seeds sit a few apart, #1137).
+ * Kept under 2^29, as `offersFor` multiplies it.
+ */
+export function offerSetSeed(seed: number, round: number): number {
+  if (round <= 0) return seed;
+  let h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(round, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return (h ^ (h >>> 16)) >>> 3;
+}
+
+/** The career after one re-roll of the set of `seed` (pure), or null when its money can't pay for it. */
+export function rerolled(state: CareerState, seed: number): CareerState | null {
+  const price = rerollPrice(state, seed);
+  if (state.money < price) return null;
+  const round = offersRound(state, seed) + 1;
+  if (round > MAX_OFFER_ROUND) return null;
+  return { ...state, money: state.money - price, offers: { seed, round } };
+}
+
+export type RerollOutcome =
+  | { ok: true; state: CareerState; round: number; price: number }
+  | { ok: false; reason: 'money'; price: number }
+  | { ok: false; reason: 'career'; failure: CareerSaveFailure };
+
+/**
+ * Re-roll the offer set of `seed` and store it: the round sticks, so
+ * closing and opening the offers again shows the same clients. Read
+ * afresh, so another tab's pay or re-roll is counted.
+ */
+export function rerollOffers(seed: number, options: SaveCareerOptions = {}): RerollOutcome {
+  const before = readStored(storageOf(options));
+  if (before.status === 'newer') return { ok: false, reason: 'career', failure: 'newer' };
+  const price = rerollPrice(before.state, seed);
+  if (rerolled(before.state, seed) === null) return { ok: false, reason: 'money', price };
+  let paid: number | null = null;
+  const state = updateCareer((current) => {
+    const next = rerolled(current, seed);
+    paid = next === null ? null : rerollPrice(current, seed);
+    return next ?? current;
+  }, options);
+  if (state === null) return { ok: false, reason: 'career', failure: lastCareerSaveFailure() ?? 'quota' };
+  if (paid === null) return { ok: false, reason: 'money', price: rerollPrice(state, seed) };
+  return { ok: true, state, round: offersRound(state, seed), price: paid };
+}
+
+// ---------------------------------------------------------------------------
 // Unlocks at the placement sites (#1026)
 // ---------------------------------------------------------------------------
 
@@ -744,7 +801,9 @@ export function careerLockRefusal(types: readonly string[]): string | null {
  * lacks is added with its pay and reputation. Only entries that stay in
  * the capped history are paid, so restoring the same file again changes
  * nothing at any history size. Nothing this browser holds is replaced or
- * removed, and the commission being played stays this browser's. A merge
+ * removed, and the offers' re-rolls stay this browser's. A finished
+ * commission whose id this browser holds is never added again, whenever it
+ * was started (`settle`'s once-per-id rule, #1137). A merge
  * whose totals would leave the ceilings adds nothing. `added`: finished
  * commissions added.
  */
@@ -753,12 +812,19 @@ export function mergeCareer(local: CareerState, incoming: CareerState): { state:
   const ours = sanitized(local);
   if (!theirs || !ours) return { state: local, added: 0 };
   if (isEmptyCareer(ours)) {
-    const { active: _active, ...rest } = theirs;
-    const state: CareerState = rest;
+    // Which offers were re-rolled is this browser's own (#1137).
+    const { offers: _offers, ...rest } = theirs;
+    const state: CareerState = { ...rest, ...(ours.offers ? { offers: ours.offers } : {}) };
     return isEmptyCareer(state) ? { state: local, added: 0 } : { state, added: state.history.length };
   }
-  const held = new Set(ours.history.map((entry) => finishedKey(entry.ref)));
-  const candidates = theirs.history.filter((entry) => !held.has(finishedKey(entry.ref)));
+  // A commission is paid once by id (#1137): the same brief handed over in
+  // another browser, started at another moment, adds nothing.
+  const held = new Set(ours.history.map((entry) => entry.ref.id));
+  const candidates = theirs.history.filter((entry) => {
+    if (held.has(entry.ref.id)) return false;
+    held.add(entry.ref.id);
+    return true;
+  });
   const history = [...ours.history, ...candidates].sort((a, b) => a.finishedAt - b.finishedAt).slice(-MAX_CAREER_HISTORY);
   const kept = new Set(history.map((entry) => finishedKey(entry.ref)));
   // An entry the cap cuts at once is never paid: it would be "missing" again next time.

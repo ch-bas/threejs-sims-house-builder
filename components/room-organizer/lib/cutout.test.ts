@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutReducer, resizeRefusal, type LayoutState } from '../hooks/layout-reducer';
+import { entranceRefusal, layoutReducer, resizeRefusal, type LayoutState } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { DORMERS_NEED_RECTANGLE_NOTE, DORMERS_ON_L_REFUSAL, ENTRANCE_CLASH_REFUSAL, cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, withCutout } from './cutout';
@@ -7,7 +7,7 @@ import { floorKeepOut } from './floor-keep-out';
 import { collisionReason, snapToWall } from './geometry';
 import { snapOpeningToWall } from './opening-snap';
 import { parseStoredLayout } from './schema';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceGeometry, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_PROBLEM_LABELS, ENTRANCE_WALL_ID, entranceGeometry, entranceProblem } from './street';
 import { advanceWalker, boxCollider, buildShellColliders, buildWalkColliders, sightBlocked } from './walk-collision';
 import { findSeat } from './walk-interact';
 import { buildWalkWorld, walkSurfaceAt, type WalkSurface } from './walk-world';
@@ -310,7 +310,8 @@ describe('what a cut may not do (review)', () => {
       })
     );
     const floor = parsed!.floors[0]!;
-    expect(collisionReason(floor.items[0]!, floor.items, 10, 8, { keepOut: floorKeepOut(parsed!, 0) })).toBeNull();
+    // Furniture loads where it was stored, flagged as outside (#1139).
+    expect(floor.items[0]!.position).toEqual({ x: 3, z: -3 });
     expect(floor).not.toHaveProperty('interiorWalls');
     expect(floor).not.toHaveProperty('zones');
   });
@@ -457,29 +458,256 @@ describe('a cut that stacks two doors', () => {
 });
 
 describe('a crafted file with everything in the corner', () => {
-  const pile = (count: number) =>
+  const pile = (count: number, withCut = true) =>
     makeLayout({
       width: 100,
       height: 100,
       roof: { style: 'flat' },
-      cutout: { corner: 'ne', width: 12, depth: 12 },
+      ...(withCut ? { cutout: { corner: 'ne', width: 12, depth: 12 } } : {}),
       floors: [makeFloor({ items: Array.from({ length: count }, (_, i) => makeItem({ id: `c${i}`, width: 0.5, depth: 0.5, height: 0.8, position: { x: 45, z: -45 } })) })],
     });
 
-  // The intent is no blow-up: the spot search grows faster than the pile
-  // (about 2.6 s of CPU for 2,000 items, 0.7 s for 1,000), so the bound sits
-  // well above that, in CPU time so a busy machine can't fail it (#733).
-  it('parses in time, and what the search reached is out of the corner', () => {
+  it('loads as it was stored, in time (#1139)', () => {
     const raw = JSON.parse(JSON.stringify(pile(2000)));
     const { result: loaded, cpuMs } = measureCpu(() => parseStoredLayout(raw)!);
     expect(cpuMs).toBeLessThan(10_000);
-    const moved = loaded.floors[0]!.items.filter((item) => item.position!.x !== 45 || item.position!.z !== -45);
-    expect(moved.length).toBeGreaterThan(1900);
+    expect(loaded.floors[0]!.items.every((item) => item.position!.x === 45 && item.position!.z === -45)).toBe(true);
+  }, 30_000);
+
+  // The intent is no blow-up: the spot search grows faster than the pile
+  // (about 0.7 s of CPU per fit for 1,000 items; a cut runs two), so the
+  // bound sits well above that, in CPU time so a busy machine can't fail it (#733).
+  it('cutting that corner finishes in time, and what the search reached is out of the corner', () => {
+    const layout = pile(1000, false);
+    const { result: cut, cpuMs } = measureCpu(() => withCutout(layout, { corner: 'ne', width: 12, depth: 12 }));
+    expect(cpuMs).toBeLessThan(10_000);
+    const moved = cut.floors[0]!.items.filter((item) => item.position!.x !== 45 || item.position!.z !== -45);
+    expect(moved.length).toBeGreaterThan(900);
   }, 30_000);
 
   it('a pile a fit can place goes down without overlaps', () => {
-    const items = parseStoredLayout(JSON.parse(JSON.stringify(pile(60))))!.floors[0]!.items;
+    const items = withCutout(pile(60, false), { corner: 'ne', width: 12, depth: 12 }).floors[0]!.items;
     const spots = new Set(items.map((item) => `${item.position!.x}:${item.position!.z}`));
     expect(spots.size).toBe(60);
+  });
+});
+
+describe('a resize brings the house inside its new walls (#1138)', () => {
+  const across = { id: 'across', x1: -5, z1: 0, x2: 5, z2: 0 };
+  const stairs = (x: number) => makeItem({ id: 'st', type: 'stairs', name: 'Stairs', category: 'structure', width: 1.2, depth: 2.4, height: 3, position: { x, z: 0 } });
+
+  it('clips a partition that ran wall to wall to the new width', () => {
+    const next = run(house({ floors: [makeFloor({ interiorWalls: [across] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.interiorWalls).toEqual([{ ...across, x1: -3, x2: 3 }]);
+  });
+
+  it('drops a partition the new walls leave nothing of, or that lies along a new outer wall', () => {
+    const outside = { id: 'out', x1: 4, z1: -2, x2: 4, z2: 2 };
+    const along = { id: 'along', x1: 2.95, z1: -2, x2: 2.95, z2: 2 };
+    const kept = { id: 'kept', x1: 0, z1: -2, x2: 0, z2: 2 };
+    const next = run(house({ floors: [makeFloor({ interiorWalls: [outside, along, kept] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.interiorWalls).toEqual([kept]);
+  });
+
+  it('clips on an L too, and keeps every partition when the house grows', () => {
+    const onL = run(house({ cutout, floors: [makeFloor({ interiorWalls: [{ id: 'w', x1: -5, z1: 1, x2: 5, z2: 1 }] })] }), { type: 'setWidth', width: 8 });
+    expect(onL.floors[0]!.interiorWalls).toEqual([{ id: 'w', x1: -4, z1: 1, x2: 4, z2: 1 }]);
+    const layout = house({ floors: [makeFloor({ interiorWalls: [across] })] });
+    expect(run(layout, { type: 'setWidth', width: 12 }).floors[0]!.interiorWalls![0]).toBe(across);
+  });
+
+  it('leaves a partition on or by an outer line that did not move as drawn', () => {
+    const onLine = { id: 'line', x1: 5, z1: -2, x2: 5, z2: 2 };
+    const near = { id: 'near', x1: 4.95, z1: -2, x2: 4.95, z2: 2 };
+    const north = { id: 'north', x1: -2, z1: -4, x2: 2, z2: -4 };
+    const layout = house({ floors: [makeFloor({ interiorWalls: [onLine, near, north] })] });
+    expect(run(layout, { type: 'setHeight', height: 9 }).floors[0]!.interiorWalls).toEqual([onLine, near, north]);
+    expect(run(layout, { type: 'setWidth', width: 11 }).floors[0]!.interiorWalls).toEqual([onLine, near, north]);
+  });
+
+  it('clips a partition on an outer line that moved', () => {
+    const east = { id: 'east', x1: 5, z1: -2, x2: 5, z2: 2 };
+    const south = { id: 'south', x1: -2, z1: 4, x2: 2, z2: 4 };
+    const layout = house({ floors: [makeFloor({ interiorWalls: [east, south] })] });
+    expect(run(layout, { type: 'setWidth', width: 8 }).floors[0]!.interiorWalls).toEqual([south]);
+    expect(run(layout, { type: 'setHeight', height: 6 }).floors[0]!.interiorWalls).toEqual([east]);
+  });
+
+  it('refuses a size that would put stairs outside', () => {
+    const layout = house({ floors: [makeFloor({ items: [stairs(-3.5)] }), makeFloor({ id: 'up' })] });
+    expect(resizeRefusal(layout, 5, 8)).toBe('The Stairs would end up outside the house. Move it first.');
+    const current = state(layout);
+    expect(layoutReducer(current, { type: 'setWidth', width: 5 })).toBe(current);
+    expect(resizeRefusal(layout, 9, 8)).toBeNull();
+  });
+
+  it('brings furniture that would end up outside back in, clear of the rest', () => {
+    const sofa = makeItem({ id: 'sofa', width: 2, depth: 1, position: { x: 4, z: 2 } });
+    const table = makeItem({ id: 'table', width: 1, depth: 1, position: { x: 2.5, z: 2 } });
+    const tree = makeItem({ id: 'tree', type: 'tree', category: 'outdoor', width: 1, depth: 1, position: { x: 4, z: -2 } });
+    const next = run(house({ floors: [makeFloor({ items: [sofa, table, tree] })] }), { type: 'setWidth', width: 6 });
+    const [movedSofa, keptTable, keptTree] = next.floors[0]!.items;
+    expect(keptTable).toBe(table);
+    expect(keptTree).toBe(tree);
+    expect(movedSofa!.position).not.toEqual(sofa.position);
+    expect(collisionReason(movedSofa!, next.floors[0]!.items, 6, 8, { keepOut: floorKeepOut(next, 0) })).toBeNull();
+  });
+
+  it('refuses when a locked item would have to move', () => {
+    const sofa = makeItem({ id: 'sofa', name: 'Sofa', width: 2, depth: 1, locked: true, position: { x: 4, z: 2 } });
+    expect(resizeRefusal(house({ floors: [makeFloor({ items: [sofa] })] }), 6, 8)).toBe('The Sofa is locked and would have to move. Unlock it first.');
+  });
+
+  it('leaves an item that already stood outside where it was', () => {
+    const bench = makeItem({ id: 'bench', position: { x: 6, z: 0 } });
+    const next = run(house({ floors: [makeFloor({ items: [bench] })] }), { type: 'setWidth', width: 6 });
+    expect(next.floors[0]!.items[0]).toBe(bench);
+  });
+});
+
+describe('a north window on a narrower house stays on the north wall (#1141)', () => {
+  it.each([
+    [-3, 5],
+    [-3.5, 6],
+    [-4, 6],
+    [-3, 7],
+  ])('x %f, width %f', (x, width) => {
+    const window = makeItem({ id: 'w', type: 'window', name: 'Window', category: 'structure', width: 1.2, depth: 0.12, height: 1.2, position: { x, z: -4 }, rotation: 0 });
+    const item = run(house({ floors: [makeFloor({ items: [window] })] }), { type: 'setWidth', width }).floors[0]!.items[0]!;
+    expect(item.rotation).toBe(0);
+    expect(item.position!.z).toBeCloseTo(-4, 6);
+    expect(item.position!.x).toBeCloseTo(Math.max(x, -(width / 2 - 0.6)), 6);
+  });
+});
+
+describe('a north window on a narrower L stays on its run (#1141)', () => {
+  const window = (x: number) => makeItem({ id: 'w', type: 'window', name: 'Window', category: 'structure', width: 1.2, depth: 0.12, height: 1.2, position: { x, z: -4 }, rotation: 0 });
+  it.each([
+    ['ne', 4, 0.4, -0.6],
+    ['nw', 3, -1.2, -0.4],
+  ] as const)('%s cut, window at x %f', (corner, size, x, expected) => {
+    const layout = house({ cutout: { corner, width: size, depth: 3 }, floors: [makeFloor({ items: [window(x)] })] });
+    const item = run(layout, { type: 'setWidth', width: 8 }).floors[0]!.items[0]!;
+    expect(item.rotation).toBe(0);
+    expect(item.position!.z).toBeCloseTo(-4, 6);
+    expect(item.position!.x).toBeCloseTo(expected, 6);
+  });
+});
+
+describe('an item in the notch loads where it was saved (#1139)', () => {
+  it('moveItem into the corner, then a reload, keeps the spot', () => {
+    const chair = makeItem({ id: 'chair', width: 0.8, depth: 0.8, position: { x: -2, z: 2 } });
+    const moved = run(house({ cutout, floors: [makeFloor({ items: [chair] })] }), { type: 'moveItem', id: 'chair', x: 3, z: -3 });
+    expect(moved.floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(moved)))!;
+    expect(loaded.floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+  });
+});
+
+describe('a porch back wall by the notch (#1144)', () => {
+  const layout = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 4 } });
+  const entrance = { width: 1.9410816323943436, depth: 1.9462269567884505, offset: -1.225711003644392 };
+
+  const context = { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors };
+
+  it('a new porch that close is refused, with why', () => {
+    expect(entranceProblem(entrance, context)).toBeNull();
+    expect(entranceRefusal(layout, entrance)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+    const current = state(layout);
+    expect(layoutReducer(current, { type: 'setEntrance', entrance })).toBe(current);
+    expect(entranceRefusal(layout, { ...entrance, depth: 1.8 })).toBeNull();
+  });
+
+  // A save from before the stricter rule: its porch, door and painted back wall load untouched.
+  const saved = (): RoomLayout => {
+    const built = run(layout, { type: 'setEntrance', entrance: { ...entrance, depth: 1.8 } });
+    const backZ = -3 + 1.95;
+    return {
+      ...built,
+      entrance: { ...built.entrance!, depth: 1.95 },
+      floors: built.floors.map((floor) => ({
+        ...floor,
+        interiorWalls: floor.interiorWalls!.map((wall) => (wall.id === ENTRANCE_WALL_ID ? { ...wall, z1: backZ, z2: backZ, color: '#ff0000', pattern: 'brick' } : wall)),
+        items: floor.items.map((item) => (item.id === ENTRANCE_DOOR_ID ? { ...item, position: { ...item.position!, z: backZ }, color: '#123456', openingStyle: 'double' } : item)),
+      })),
+    } as RoomLayout;
+  };
+
+  it('a stored porch that close loads as it was saved, door and paint included', () => {
+    const old = saved();
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(old)))!;
+    expect(loaded.entrance).toEqual(old.entrance);
+    expect(loaded.floors[0]!.interiorWalls).toEqual(old.floors[0]!.interiorWalls);
+    expect(loaded.floors[0]!.items).toEqual(old.floors[0]!.items);
+  });
+
+  it('a resize that leaves it no nearer is allowed', () => {
+    const old = saved();
+    expect(resizeRefusal(old, 8, 6)).toBeNull();
+    expect(run(old, { type: 'setWidth', width: 8 }).width).toBe(8);
+    expect(resizeRefusal(old, 7, 6.5)).toBeNull();
+  });
+
+  it('a porch edit may move it further out, not nearer', () => {
+    const old = saved();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.9 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.93 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, width: 1.8 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.97 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+  });
+
+  it('a resize that brings a clear porch into the band is refused', () => {
+    const house = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 3 } });
+    const built = run(house, { type: 'setEntrance', entrance: { ...entrance, depth: 2.9 } });
+    expect(built.floors[0]!.interiorWalls?.some((wall) => wall.id === ENTRANCE_WALL_ID)).toBe(true);
+    expect(resizeRefusal(built, 7, 5.9)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+    const current = state(built);
+    expect(layoutReducer(current, { type: 'setHeight', height: 5.9 })).toBe(current);
+  });
+
+  describe('no way into the band through an unbuilt porch', () => {
+    const clash = (depth: number) => run(layout, { type: 'setEntrance', entrance: { ...entrance, depth } });
+    const refused = (from: RoomLayout, action: Parameters<typeof layoutReducer>[1]) => {
+      const current = state(from);
+      expect(layoutReducer(current, action)).toBe(current);
+    };
+
+    it('a porch edit from a clash', () => {
+      expect(clash(2.2).entrance!.depth).toBe(2.2);
+      expect(entranceRefusal(clash(2.2), { ...entrance, depth: 1.95 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(clash(2.2), { type: 'setEntrance', entrance: { ...entrance, depth: 1.95 } });
+      // The spinner: 2.0 is refused, 2.1 clashes, and 2.0 from there is refused too.
+      expect(entranceRefusal(layout, { ...entrance, depth: 2 })).not.toBeNull();
+      expect(entranceRefusal(clash(2.1), { ...entrance, depth: 2 })).not.toBeNull();
+    });
+
+    it('a resize from a clash', () => {
+      expect(resizeRefusal(clash(2.03), 7, 6.06)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(clash(2.03), { type: 'setHeight', height: 6.06 });
+    });
+
+    it('a deeper or shallower house that runs a built porch into the cut says so', () => {
+      const built = run(layout, { type: 'setEntrance', entrance: { ...entrance, depth: 1.8 } });
+      expect(resizeRefusal(built, 7, 6.3)).toBeNull();
+      const deep = makeLayout({ width: 7, height: 7, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 4 } });
+      const porch = run(deep, { type: 'setEntrance', entrance: { ...entrance, depth: 2.8 } });
+      expect(resizeRefusal(porch, 7, 6.6)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+    });
+
+    it('a cut from a clash', () => {
+      expect(cutoutRefusal(clash(2.03), { corner: 'sw', width: 2, depth: 3.95 })).toBe(ENTRANCE_CLASH_REFUSAL);
+    });
+
+    it('a porch set on a sloped street, then the street flattened', () => {
+      const sloped = run(layout, { type: 'setTerrain', terrain: { frontY: 0.5, backY: 0 } });
+      expect(entranceRefusal(sloped, { ...entrance, depth: 1.95 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(sloped, { type: 'setEntrance', entrance: { ...entrance, depth: 1.95 } });
+    });
+  });
+
+  it('an unrelated edit keeps it too', () => {
+    const old = saved();
+    const edited = run(old, { type: 'setName', name: 'Renamed' });
+    expect(edited.floors).toBe(old.floors);
   });
 });

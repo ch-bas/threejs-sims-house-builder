@@ -81,7 +81,6 @@ export const careerMoveIn = {
 
   // What the day found.
   ateAtTable: 'Everyone ate at the table',
-  ateStanding: (p: MessageParams) => fill(plural(Number(p.count), { one: '{count} meal eaten standing up', other: '{count} meals eaten standing up' }, 'en'), p),
   ateStandingSay: 'Eating standing up again…',
   queuedBathroom: '{resident} queued {minutes} min for the bathroom',
   queuedBathroomSay: 'Is anyone ever coming out of that bathroom?',
@@ -93,8 +92,6 @@ export const careerMoveIn = {
   couldNotEat: 'Nothing to cook or eat with',
   couldNotWash: 'Nowhere to wash',
   nothingToDo: 'Nothing to do all day',
-  stairsForAvoider: (p: MessageParams) =>
-    fill(plural(Number(p.count), { one: '{resident} had to take the stairs, which they avoid', other: '{resident} had to take the stairs {count} times, which they avoid' }, 'en'), p),
   enjoyedGarden: '{resident} loved the garden',
   noGarden: '{resident} missed having a garden',
   workedAtDesk: '{resident} worked at a proper desk',

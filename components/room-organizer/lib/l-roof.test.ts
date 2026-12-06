@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { footprintOutline, isInsideBuilding } from './footprint';
-import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, type LRoofFace } from './l-roof';
+import { L_ROOF_FASCIA_DEPTH, L_ROOF_MITRE_GAP, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, mitreReach, type LRoofFace } from './l-roof';
 import { ROOF_EAVE_OVERHANG, lRoofWings, roofAsBuilt, ridgeAlongX, roofPeakHeight, roofPitchDegrees, type RoofWing } from './roof-shape';
 import type { FootprintCorner, FootprintCutout, RoofSpec } from './types';
 
@@ -12,7 +12,7 @@ function building(corner: FootprintCorner, width = 10, height = 8, cut: Partial<
 }
 
 /** The wing's roof heights at a plan point: [bottom, top], or null off the wing. An independent reading of `RoofWing`. */
-function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number): [number, number] | null {
+function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number, main: RoofWing): [number, number] | null {
   const u = wing.axis === 'x' ? x : z;
   const v = wing.axis === 'x' ? z : x;
   const across = Math.abs(v - wing.ridgeAt);
@@ -26,16 +26,20 @@ function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number): [number, 
   const top = wing.peak - k * across;
   const [a, b] = wing.along;
   if (wing.under && (v < wing.under.across[0] || v > wing.under.across[1])) {
-    // Past the main gable walls the side wing keeps only its eaves from the main eave out.
-    const [from, to] = wing.gableEnds[1] ? [wing.under.eavesFrom, b] : [a, wing.under.eavesFrom];
-    if (u >= from && u <= to) return [0, top];
+    // Past the main gable walls the side wing keeps only what stands above the
+    // main wing's slope on its side (there just a verge), from the valley out (#1143).
+    const mainV = main.axis === 'x' ? z : x;
+    const high = wing.along[1] > main.ridgeAt + 1e-9;
+    const mainSlope = main.slope * (high ? main.ridgeAt + main.halfSpan - mainV : mainV - (main.ridgeAt - main.halfSpan));
+    const bottom = Math.max(0, mainSlope);
+    if (u >= a && u <= b && top > bottom) return [bottom, top];
   } else if (u >= a && u <= b) return [0, top];
   const verge = (wing.gableEnds[0] && u >= a - o && u < a) || (wing.gableEnds[1] && u > b && u <= b + o);
   return verge ? [Math.max(0, top - L_ROOF_VERGE_THICKNESS), top] : null;
 }
 
 function spansAt(wings: readonly RoofWing[], roof: RoofSpec, x: number, z: number): Array<[number, number]> {
-  return wings.map((wing) => wingSpan(wing, roof.style === 'hipped', x, z)).filter((span): span is [number, number] => span !== null);
+  return wings.map((wing) => wingSpan(wing, roof.style === 'hipped', x, z, wings[0]!)).filter((span): span is [number, number] => span !== null);
 }
 
 function expectedTop(roof: RoofSpec, b: ReturnType<typeof building>, x: number, z: number): number | null {
@@ -352,6 +356,95 @@ describe('the roof over an L (#785): fascia', () => {
       });
       expect(onEdge).toBe(true);
       if (Math.abs(run.z1 - run.z2) < 1e-9 && run.z1 > 0) expect(Math.min(run.x1, run.x2)).toBeGreaterThanOrEqual(eastEave - L_ROOF_FASCIA_DEPTH);
+    }
+  });
+});
+
+describe('the roof over an L (#1143): the side wing meets the main verge', () => {
+  const gables: RoofSpec[] = [{ style: 'gable' }, { style: 'gable', ridge: 'x' }, { style: 'gable', ridge: 'z' }, { style: 'gable', ridge: 'z', pitch: 1.4 }, { style: 'gable', ridge: 'x', pitch: 0.6 }];
+  const shapes = [
+    ...CORNERS.map((corner) => building(corner)),
+    // The odd proportions of "closes on odd proportions too".
+    building('ne', 6, 12, { width: 4, depth: 1 }),
+    building('sw', 12, 6, { width: 1, depth: 4 }),
+    building('nw', 9, 9, { width: 4.5, depth: 4.5 }),
+    // The largest cut: one-metre wings.
+    building('se', 10, 8, { width: 9, depth: 7 }),
+    // A side wing far wider than the main one under a chosen ridge along x.
+    building('ne', 12, 6, { width: 2, depth: 2 }),
+    building('sw', 6, 12, { width: 2, depth: 2 }),
+  ];
+  const cases = shapes.flatMap((b) => gables.map((roof) => ({ b, roof, name: `${JSON.stringify(roof)} ${b.width}×${b.height} ${JSON.stringify(b.cutout)}` })));
+
+  it('runs the side wing’s slope on over the verge down to the valley, so no step shows at the gable', () => {
+    const misses: string[] = [];
+    let sampled = 0;
+    for (const { b, roof, name } of cases) {
+      const [main, side] = lRoofWings(roof, b)!;
+      const faces = lRoofFaces(roof, b)!;
+      const high = side!.along[1] > main!.ridgeAt + 1e-9;
+      // Over the main verges on the side wing's side, from just short of the main eave inward.
+      for (const inset of [0.01, 0.05, 0.15, 0.4, 1]) {
+        // Only up to the main ridge: past it is the main wing's other slope.
+        if (inset >= main!.halfSpan) continue;
+        const v = main!.ridgeAt + (high ? 1 : -1) * (main!.halfSpan - inset);
+        for (const depth of [0.05, 0.5, 0.95]) {
+          for (const u of [main!.along[0] - o * depth, main!.along[1] + o * depth]) {
+            const [x, z] = main!.axis === 'x' ? [u, v] : [v, u];
+            const sideAcross = Math.abs((side!.axis === 'x' ? z : x) - side!.ridgeAt);
+            const mainTop = main!.slope * inset;
+            const expected = sideAcross <= side!.halfSpan ? Math.max(side!.peak - side!.slope * sideAcross, mainTop) : mainTop;
+            const top = rayTop(faces, x, z);
+            sampled++;
+            if (top === null || Math.abs(top - expected) > 1e-6) misses.push(`${name} at ${x},${z}: ${top} not ${expected}`);
+          }
+        }
+      }
+      // No bargeboard stands in a main gable wall's plane: that was the stepped notch.
+      for (const face of faces) {
+        if (face.slot !== 'barge') continue;
+        const n = main!.axis === 'x' ? face.normal.x : face.normal.z;
+        const at = main!.axis === 'x' ? face.points[0]!.x : face.points[0]!.z;
+        if (Math.abs(Math.abs(n) - 1) < 1e-9 && main!.along.some((wall) => Math.abs(at - wall) < 1e-9)) misses.push(`${name}: a barge face in the gable wall's plane`);
+      }
+    }
+    expect(misses).toEqual([]);
+    expect(sampled).toBeGreaterThan(cases.length * 24);
+  });
+
+  it('keeps every odd shape a closed body', () => {
+    for (const { b, roof, name } of cases) {
+      const faces = lRoofFaces(roof, b)!;
+      const { volume, areaVector } = closure(faces);
+      expect(areaVector, name).toBeLessThan(1e-6);
+      expect(Math.abs(volume - gridVolume(roof, b, 0.04)) / volume, name).toBeLessThan(0.01);
+    }
+  }, 30_000);
+
+  it('mitres the side wing’s eave boards to the main verge they meet, and nothing else', () => {
+    for (const { b, roof, name } of cases) {
+      const [main] = lRoofWings(roof, b)!;
+      const runs = lRoofFascia(roof, b);
+      let mitred = 0;
+      for (const run of runs) {
+        for (const [k, x, z] of [[run.mitre1, run.x1, run.z1], [run.mitre2, run.x2, run.z2]] as const) {
+          if (k === undefined) continue;
+          mitred++;
+          expect(k, name).toBeCloseTo(main!.slope, 12);
+          // The end is the foot of the main verge: on the main eave line, at the bargeboard.
+          const [u, v] = main!.axis === 'x' ? [x, z] : [z, x];
+          expect(Math.min(...[-1, 1].map((sign) => Math.abs(v - (main!.ridgeAt + sign * main!.halfSpan)))), name).toBeLessThan(1e-9);
+          expect(Math.min(Math.abs(u - (main!.along[0] - o)), Math.abs(u - (main!.along[1] + o))), name).toBeLessThan(1e-9);
+        }
+      }
+      expect(mitred, name).toBeGreaterThan(0);
+    }
+    for (const b of shapes) expect(lRoofFascia('hipped', b).some((run) => run.mitre1 !== undefined || run.mitre2 !== undefined)).toBe(false);
+  });
+
+  it('runs a mitred end along the verge’s top, just under it', () => {
+    for (const slope of [0.3, 0.7, 1.6]) {
+      for (const y of [-0.03, 0, 0.07]) expect(slope * mitreReach(y, slope) - y).toBeCloseTo(L_ROOF_MITRE_GAP, 12);
     }
   });
 });

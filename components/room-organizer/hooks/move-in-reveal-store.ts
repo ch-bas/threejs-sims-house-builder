@@ -36,6 +36,17 @@ export interface MoveInRequest {
   /** The house it is for (`layout.id`): another house loaded ends the reveal. */
   readonly houseId: string | undefined;
   readonly onDone?: (result: MoveInResult) => void;
+  /** What the career recorded for it, settled before the reveal played (#1130, #1136). */
+  readonly settled?: MoveInSettlement;
+}
+
+/** A hand-over as the career recorded it: the card shows the reputation change and the level (#1136). */
+export interface MoveInSettlement {
+  readonly reputationDelta: number;
+  /** Reputation after the hand-over. */
+  readonly reputation: number;
+  readonly levelBefore: number;
+  readonly levelAfter: number;
 }
 
 /** What the panel shows: the reveal under way and how far it is. */
@@ -101,19 +112,20 @@ export interface PlayMoveInInput {
   readonly commission: Commission;
   readonly result: MoveInResult;
   readonly texts?: RevealTexts;
-  /** After Continue: settle the career, show the rating card, … */
+  /** After Continue: what to show next. The career is settled before the reveal plays (#1130). */
   readonly onDone?: (result: MoveInResult) => void;
+  readonly settled?: MoveInSettlement;
 }
 
 /**
  * Play the reveal for a result. False (nothing happens) while one is
  * already playing or no editor is mounted.
  */
-export function playMoveIn({ commission, result, texts = {}, onDone }: PlayMoveInInput): boolean {
+export function playMoveIn({ commission, result, texts = {}, onDone, settled }: PlayMoveInInput): boolean {
   if (view.request || drivers === 0) return false;
   skipAsked = false;
   markCareerStep('handOver');
-  setRevealView({ request: { id: nextId++, commission, result, texts, houseId: layoutStore.getState().layout.id, ...(onDone ? { onDone } : {}) }, plan: null, elapsed: 0 });
+  setRevealView({ request: { id: nextId++, commission, result, texts, houseId: layoutStore.getState().layout.id, ...(onDone ? { onDone } : {}), ...(settled ? { settled } : {}) }, plan: null, elapsed: 0 });
   return true;
 }
 
@@ -124,13 +136,24 @@ export interface HandedOver {
   readonly ref: CommissionRef;
 }
 
-/** Why a hand-over didn't start: one playing, no editor, no commission, paid before, a tour. */
-export type HandOverRefusal = 'busy' | 'noCommission' | 'already' | 'touring';
+/**
+ * Why a hand-over didn't start: one playing, no editor, no commission, paid
+ * before, a tour; `terms`: the house is outside the client's terms (#1129);
+ * `refused`: the career couldn't record it (its `settle` said why).
+ */
+export type HandOverRefusal = 'busy' | 'noCommission' | 'already' | 'touring' | 'terms' | 'refused';
 
 export interface HandOverOptions {
   /** The reveal's words for the commission handed over. */
   readonly texts?: (commission: Commission) => RevealTexts;
-  /** After the rating's Continue: settle the career with the result (`finishCommission`). */
+  /**
+   * Record the hand-over as soon as it is rated, before the reveal plays
+   * (#1130: a reload mid-reveal must not undo it): what the card shows, or
+   * undefined when nothing was recorded (practice), or null when the career
+   * refused (nothing plays then).
+   */
+  readonly settle?: (result: MoveInResult, handed: HandedOver) => MoveInSettlement | null | undefined;
+  /** After the rating's Continue: what to show next (nothing to record any more). */
   readonly onDone?: (result: MoveInResult, handed: HandedOver) => void;
 }
 

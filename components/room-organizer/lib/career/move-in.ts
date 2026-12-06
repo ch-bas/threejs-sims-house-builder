@@ -18,13 +18,14 @@
  * score; the score makes the stars.
  */
 
-import { budgetRemaining, budgetSpent } from '../budget';
+import { budgetSpent } from '../budget';
 import { gardenOpen } from '../npc-garden';
 import { type NeedKind, type NeedSpot, type NpcNeeds, NEED_KINDS, pickMealSpot, sitsToEat, urgency } from '../npc-needs';
 import { isMealHour, needBias } from '../npc-schedule';
 import { isBedType, type NpcSeat } from '../npc-seats';
 import { DEALBREAKERS, critiqueHouse, homePlace } from './critic';
 import { buildHouseWorld, spotPlace, walkableFootprint, type HouseWorld, type Place } from './house-world';
+import { forgiveQuickJobPieces } from './quick-job';
 import type { RoomLayout } from '../types';
 import type { Commission, HouseFinding, MoveInEvent, MoveInResult, Resident, ResidentTrait, WishResult } from './types';
 
@@ -366,10 +367,12 @@ export function starsFor(score: number): 1 | 2 | 3 {
   return score >= THREE_STARS ? 3 : score >= TWO_STARS ? 2 : 1;
 }
 
-/** Funds the build left: the hard budget's remainder, else the brief's budget less what was spent. */
-function leftoverOf(layout: RoomLayout, commission: Commission): number {
-  const remaining = budgetRemaining(layout) ?? commission.budget - budgetSpent(layout);
-  return Math.max(0, Math.round(remaining));
+/**
+ * Funds the build left: the client's funds less what was spent, never the
+ * house's own funds, which the player can raise (#1129).
+ */
+export function leftoverOf(layout: RoomLayout, commission: Commission): number {
+  return Math.max(0, Math.round(commission.budget - budgetSpent(layout)));
 }
 
 /**
@@ -382,7 +385,7 @@ export function runMoveIn(layout: RoomLayout, commission: Commission, options: M
   // A footprint the walk can't be laid on (not a number, or past any lot): one star, nothing lived.
   if (!walkableFootprint(layout)) return { stars: 1, score: 0, wishes, findings: [], events: [], leftover, dealbreaker: true };
   const world = buildHouseWorld(layout);
-  const critic = critiqueHouse(world, commission.residents.length);
+  const critic = forgiveQuickJobPieces(critiqueHouse(world, commission.residents.length), commission);
   // Several days, the first the one played back: one lucky morning in the bathroom doesn't make the rating (#1023 review).
   const days = Array.from({ length: DAYS }, (_, i) => liveDay(world, critic, commission, daySeed(commission.seed, i)));
   const findings = [...critic, ...morningQueue(world, commission, averageFindings(days.map((day) => day.findings)))].sort(byWeight);

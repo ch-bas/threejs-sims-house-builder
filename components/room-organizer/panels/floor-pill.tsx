@@ -7,6 +7,7 @@ import { useT } from '../hooks/use-t';
 import { MAX_FLOORS } from '../lib/constants';
 import { floorLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { DISABLED_TILE } from './wall-display-pill';
 
 /**
@@ -49,7 +50,7 @@ export function FloorPill(): JSX.Element {
       <div
         className="pc-hud-header pc-pill-label"
         style={{
-          fontSize: 9,
+          fontSize: smallText(9),
           paddingLeft: 6,
           paddingRight: 4,
           display: 'inline-flex',
@@ -144,7 +145,7 @@ export function FloorPill(): JSX.Element {
             justifyContent: 'center',
             fontFamily: 'var(--pc-font-display)',
             fontWeight: 800,
-            fontSize: 9,
+            fontSize: smallText(9),
             letterSpacing: 'var(--pc-tr-caps)',
             textTransform: 'uppercase',
             ...(view.view2D ? DISABLED_TILE : {}),

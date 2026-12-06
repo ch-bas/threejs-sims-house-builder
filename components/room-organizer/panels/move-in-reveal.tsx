@@ -55,6 +55,7 @@ export function MoveInReveal(): JSX.Element | null {
           commission={commission}
           onDone={finishMoveIn}
           starsLanded={landedCount(plan.starMs, elapsed)}
+          {...(request.settled ? { settled: request.settled } : {})}
           {...(texts.resident ? { residentName: texts.resident } : {})}
         />
       </div>

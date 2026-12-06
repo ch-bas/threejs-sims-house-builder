@@ -126,4 +126,16 @@ describe('gating', () => {
     expect(careerFloorLimit('game', CAREER_LEVELS[1]!.reputation)).toEqual({ max: 2, nextLevel: 4 });
     expect(careerFloorLimit('game', CAREER_LEVELS[4]!.reputation)).toEqual({ max: MAX_FLOORS, nextLevel: null });
   });
+
+  it('never holds a challenge house to the level: its brief brings its own storeys (#1135)', () => {
+    expect(careerFloorLimit('game', 0, { challenged: true })).toEqual({ max: MAX_FLOORS, nextLevel: null });
+    expect(careerFloorLimit('game', 0, { challenged: false })).toEqual({ max: 1, nextLevel: 2 });
+  });
+
+  it('lets a commission house have the storeys its brief asks for, whatever the level now (#1135 review)', () => {
+    expect(careerFloorLimit('game', 0, { briefFloors: 3 })).toEqual({ max: 3, nextLevel: 5 });
+    expect(careerFloorLimit('game', CAREER_LEVELS[3]!.reputation, { briefFloors: 2 })).toEqual({ max: 3, nextLevel: 5 });
+    expect(careerFloorLimit('game', 0, { briefFloors: 99 })).toEqual({ max: MAX_FLOORS, nextLevel: null });
+    expect(careerFloorLimit('game', 0, { briefFloors: Number.NaN })).toEqual({ max: 1, nextLevel: 2 });
+  });
 });

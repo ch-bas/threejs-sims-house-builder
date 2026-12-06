@@ -82,6 +82,14 @@ export function catalogItemShown(item: Pick<CatalogItem, 'category' | 'type' | '
   return tool === null || toolShown(tool, mode, allTools);
 }
 
+/**
+ * Whether an achievement is listed (#1134): one whose tool the mode leaves
+ * out can't be earned there, so it is hidden, unless it was earned already.
+ */
+export function achievementShown(achievement: { readonly tool?: ModeTool }, earned: boolean, mode: AppMode | null, allTools: boolean): boolean {
+  return earned || achievement.tool === undefined || toolShown(achievement.tool, mode, allTools);
+}
+
 /** Whether a catalogue category or Build Tools tile shows: the security cameras' is professional. */
 export function categoryShown(category: string, mode: AppMode | null, allTools: boolean): boolean {
   return category !== 'security' || toolShown('cctv', mode, allTools);

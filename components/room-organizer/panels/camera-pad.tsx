@@ -4,6 +4,7 @@ import { useEffect, useState, type MutableRefObject } from 'react';
 import { useT } from '../hooks/use-t';
 import { nextZoomStep, zoomSliderDistance, zoomSliderValue } from '../lib/camera-zoom';
 import { Icon, type PlotcraftIconName } from '../plotcraft/icon';
+import { capsTracking, smallText, tightLine } from '../plotcraft/type-floor';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export interface CameraPadProps {
@@ -86,7 +87,7 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
     >
       <div
         className="pc-hud-header"
-        style={{ fontSize: 9, opacity: 0.9, paddingLeft: 2 }}
+        style={{ fontSize: smallText(9), opacity: 0.9, paddingLeft: 2 }}
       >
         {t('aTools.camera')}
       </div>
@@ -165,7 +166,7 @@ export function CameraPad(props: CameraPadProps): JSX.Element {
             className="pc-hud-header"
             style={{
               fontSize: 11,
-              letterSpacing: '0.16em',
+              letterSpacing: capsTracking(0.16),
               color: 'var(--pc-paper-soft)',
               textShadow: '0 1px 0 rgba(0,0,0,0.25)',
             }}
@@ -308,10 +309,10 @@ function CompassButton({ dir, icon, label, style, onClick }: CompassButtonProps)
         style={{
           fontFamily: 'var(--pc-font-display)',
           fontWeight: 800,
-          fontSize: 8,
-          letterSpacing: '0.12em',
+          fontSize: smallText(8),
+          letterSpacing: capsTracking(0.12),
           color: 'var(--pc-paper-soft)',
-          lineHeight: 1,
+          lineHeight: tightLine(1),
           marginTop: 1,
         }}
       >

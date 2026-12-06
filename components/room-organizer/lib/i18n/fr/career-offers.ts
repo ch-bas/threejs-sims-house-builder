@@ -3,7 +3,7 @@ import type { careerOffers as en } from '../en/career-offers';
 
 export const careerOffers: Translation<typeof en> = {
   offersTitle: 'Des clients cherchent un architecte',
-  offersIntro: 'Choisissez un client. Son budget paie la construction, avec le budget strict activé ; vos honoraires augmentent avec sa satisfaction le jour de l’emménagement.',
+  offersIntro: 'Choisissez un client. Son budget paie la construction, avec le budget strict activé ; vos honoraires augmentent avec sa satisfaction le jour de l’emménagement.',
   level: 'Niveau {level}',
   funds: 'Budget {amount}',
   fee: 'Honoraires jusqu’à {amount}',
@@ -13,9 +13,9 @@ export const careerOffers: Translation<typeof en> = {
   takeFor: 'Accepter la commande pour {names}',
   close: 'Fermer',
   otherClients: 'Autres clients',
-  replaceTitle: 'Commencer la commande pour {names} ?',
+  replaceTitle: 'Commencer la commande pour {names} ?',
   fundsNote: ' Le budget du client, {funds}, devient celui de la maison, avec le budget strict activé.',
-  started: 'Commande commencée : {names}. Annuler rétablit votre maison précédente.',
+  started: 'Commande commencée : {names}. Annuler rétablit votre maison précédente.',
   entry: 'Commandes de clients…',
   entryHelp: 'Un foyer avec un budget et des souhaits vous demande de construire sa maison.',
   cardLabel: 'Commande pour {names}',
@@ -27,6 +27,6 @@ export const careerOffers: Translation<typeof en> = {
   fundsLeft: '{amount} restants sur {funds}',
   handOver: 'Remettre la maison',
   handOverLater: 'La remise viendra avec le jour de l’emménagement',
-  outsideTerms: 'Hors des conditions du client : {terms}.',
+  outsideTerms: 'Hors des conditions du client : {terms}.',
   termsFewerStoreys: 'la commande demande {count} étages et la maison en a moins',
 };

@@ -7,6 +7,7 @@ import { useLanguage, useT } from '../hooks/use-t';
 import { floorLabel, shownHouseName } from '../lib/i18n/names';
 import { drawerWanted } from '../lib/show-me';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { HOUSE_MENU_ID, HouseMenu } from './house-menu';
 import { SIDE_PANELS_ID } from './sidebar-tabs';
 
@@ -206,7 +207,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
           </p>
           <p
             className="pc-hud-header"
-            style={{ fontSize: 9, opacity: 0.85, margin: '2px 0 0' }}
+            style={{ fontSize: smallText(9), opacity: 0.85, margin: '2px 0 0' }}
           >
             {t('panelsBEdit.floorCount', { count: floorCount })}
             {' · '}

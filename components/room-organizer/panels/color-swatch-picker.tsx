@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useT } from '../hooks/use-t';
 import { t } from '../lib/i18n';
 import { variantLabel } from '../lib/i18n/names';
+import { capsTracking } from '../plotcraft/type-floor';
 import { EyedropperButton } from './lazy-panels';
 
 /** Preset colours offered by the item colour pickers. */
@@ -125,6 +126,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                 title={title}
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
+                className="pc-swatch"
                 style={{
                   height: 16,
                   width: 16,
@@ -133,7 +135,8 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                   backgroundColor: swatch,
                   cursor: 'pointer',
                   boxShadow: selected ? 'var(--pc-halo-cyan-soft)' : 'none',
-                  outline: selected ? '1px solid var(--pc-cyan-glow)' : 'none',
+                  // No `outline: none` when unselected: it hid the keyboard ring (#1146).
+                  ...(selected ? { outline: '1px solid var(--pc-cyan-glow)' } : {}),
                   padding: 0,
                 }}
               />
@@ -155,6 +158,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                 data-swatch=""
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
+                className="pc-swatch"
                 style={{
                   height: 14,
                   width: 14,
@@ -163,7 +167,8 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                   backgroundColor: swatch,
                   cursor: 'pointer',
                   boxShadow: selected ? 'var(--pc-halo-cyan-soft)' : 'none',
-                  outline: selected ? '1px solid var(--pc-cyan-glow)' : 'none',
+                  // No `outline: none` when unselected: it hid the keyboard ring (#1146).
+                  ...(selected ? { outline: '1px solid var(--pc-cyan-glow)' } : {}),
                   padding: 0,
                 }}
               />
@@ -212,7 +217,7 @@ function CardSkin({ value, swatches, named, recent, onChange, onCommit }: ColorS
       </div>
       {recent.length > 0 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{t('aTools.recent')}</p>
+          <p className="text-[10px] uppercase text-muted-foreground" style={{ letterSpacing: capsTracking(0.025) }}>{t('aTools.recent')}</p>
           <div className="flex flex-wrap gap-1 mt-1">
             {recent.map((swatch) => (
               <button

@@ -35,6 +35,6 @@ describe('the popover position (#1040)', () => {
     await setLanguage('tr');
     expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m; 1,50 m)');
     await setLanguage('fr');
-    expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m ; 1,50 m)');
+    expect(t('aItem.position', { x: '0,00 m', z: '1,50 m' })).toBe('(0,00 m\u00a0; 1,50 m)');
   }, 30_000);
 });

@@ -401,7 +401,7 @@
   .pc-build-tools-label {
     display: block !important;
     font-size: 10px !important;
-    letter-spacing: 0.02em !important;
+    letter-spacing: var(--pc-tr-uncased, 0.02em) !important;
   }
 
   /* Sideways scrollers fade at an edge with more beyond it. */
@@ -520,7 +520,7 @@
   }
   .pc-mode-pill__cell .pc-mode-label {
     font-size: 10px !important;
-    letter-spacing: 0.04em;
+    letter-spacing: var(--pc-tr-uncased, 0.04em);
   }
   @media (max-width: 359px) {
     .pc-mode-pill__cell .pc-mode-label {
@@ -1363,8 +1363,8 @@ html[data-plan-gesture] * {
     display: block;
     min-width: 52px;
     font-size: 10px;
-    line-height: 1.1;
-    letter-spacing: 0.02em;
+    line-height: max(1.1, var(--pc-lh-floor, 0));
+    letter-spacing: var(--pc-tr-uncased, 0.02em);
     white-space: nowrap;
   }
   .pc-wall-caption__why {
@@ -1404,7 +1404,7 @@ html[data-plan-gesture] * {
     .pc-build-tools-label {
       display: block !important;
       font-size: 10px !important;
-      letter-spacing: 0.02em !important;
+      letter-spacing: var(--pc-tr-uncased, 0.02em) !important;
     }
     .pc-build-tools-grid {
       --pc-fade-start: 0px;
@@ -1466,7 +1466,7 @@ html[data-plan-gesture] * {
     height: 44px !important;
   }
   .pc-hud-left .pc-paint-patterns > .pc-tile > span {
-    font-size: 9px !important;
+    font-size: max(9px, var(--pc-fs-cramped, 0px)) !important;
     letter-spacing: 0 !important;
   }
   .pc-hud-left .pc-paint-swatches {
@@ -1871,7 +1871,7 @@ html[data-reveal] .pc-world [data-confirm-dialog] * {
   font-family: var(--pc-font-display);
   font-weight: 600;
   font-size: 11px;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--pc-tr-uncased, 0.02em);
   color: var(--pc-cyan-glow);
 }
 .pc-photo-bar-button {
@@ -2736,6 +2736,7 @@ html[data-long-text] .pc-walk-hint {
 html[data-long-text] .pc-paint-patterns .pc-tile > span,
 html:lang(ja) .pc-paint-patterns .pc-tile > span {
   white-space: normal !important;
+  line-break: normal;
   max-width: 100%;
   text-align: center;
   hyphens: auto;
@@ -3004,4 +3005,83 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 /* The eyedropper is armed: the house shows the pick cursor. */
 html[data-eyedropper] canvas {
   cursor: crosshair !important;
+}
+
+/* v24-reach-contrast */
+/* Red text on the dark drawer (#1151): the demolish ink; a dark red wash under
+   a note, and on a button's hover only. */
+.pc-danger-ink {
+  color: var(--pc-demolish-ink);
+}
+button.pc-danger-ink:hover:not(:disabled) {
+  color: var(--pc-demolish-ink);
+}
+.pc-danger-wash,
+button.pc-danger-ink:hover:not(:disabled) {
+  background: rgba(228, 82, 72, 0.15);
+}
+/* Colour swatches show a keyboard ring (#1146), the selected one too (over
+   its inline outline); named ones take the touch size too. */
+.pc-swatch:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow) !important;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .pc-item-popover button.pc-swatch {
+    width: 36px !important;
+    height: 36px !important;
+    margin: 2px;
+  }
+}
+
+/* v24-reach-fit */
+/* Layout actions (#1149): a label wraps inside its button, only between
+   words (no "Ta-maño", no "サイ / ズ別"). In the Arrange row the icon goes
+   above the label, and a label that still needs more room takes it from its
+   neighbours. English keeps its rows. */
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-fit-row > button {
+  white-space: normal;
+  height: auto;
+  min-height: 2.25rem;
+  padding: 4px 8px;
+  line-height: 1.2;
+  hyphens: manual;
+  word-break: keep-all;
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row {
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button > svg {
+  margin: 0 !important;
+}
+/* Floors card (#1150): a heading that doesn't fit its row puts its buttons
+   under the title; on the narrowest phones the tile's count and height go
+   under the name. */
+.pc-floor-head {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.pc-floor-head > div {
+  margin-left: auto;
+}
+@media (pointer: coarse) and (max-width: 359px) {
+  .pc-floor-row > button.pc-tile {
+    height: auto !important;
+    min-height: 44px;
+  }
+  .pc-floor-row > button.pc-tile > span {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+  .pc-floor-row > button.pc-tile > span > span:last-child {
+    flex-flow: row wrap !important;
+    column-gap: 6px;
+    text-align: left !important;
+  }
 }

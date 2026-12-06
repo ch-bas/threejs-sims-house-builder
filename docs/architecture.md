@@ -149,6 +149,7 @@ components/
     │   ├── custom-furniture.ts          The player's own furniture (#1110): type `custom-box` + `customShape` (box, L-shape, cylinder), plan outline, the new-piece form's reading (parseLength), the piece as a catalogue entry
     │   ├── my-furniture.ts              My furniture (#1110): the saved pieces under their own key, validated, unreadable ones kept, nothing in a tour; backup import (add-only)
     │   ├── clipboard.ts                 In-memory copy/paste: the selection normalised around its centroid, pasted with fresh ids (#153); or a copied room (#925)
+    │   ├── copy-price.ts                What a copy is bought at (#1132): the source's own price, or its catalogue entry's when the source came free (duplicate, paste, sets, room copy, storey clone)
     │   ├── groups.ts                    Persistent group selection helpers (#154)
     │   ├── history-floor.ts             Which storey undo/redo lands on: same floor id, or the one other floor the swap changes (#578)
     │   ├── item-cycle.ts                Keyboard selection on the scene: the floor's items in plan order, Tab's next and previous, the status line (#650)
@@ -260,7 +261,7 @@ components/
     │   │   ├── house-world.ts           The house as the day and the critic see it: each storey's walker nav, seats, need spots, rooms (typed) and doors, the stairs joining storeys; `distance` (walks over the stairs, legs cached) and `reaches` (#1023)
     │   │   ├── critic.ts                The house critic (#1024): 27 kinds of finding from the plan, in canonical item order (no toilet, no way in, a toilet in the open, a bed in the kitchen space, and (walks bed→toilet and stove→table, a seat facing the TV, worktop, daylight, privacy, doors that clash or are blocked, dead-end corridors, cramped rooms, what nobody reaches, the table's seats)
     │   │   ├── move-in-text.ts          The move-in day's words: a finding's reason and the line a resident says (`findingText`, `findingLine`, `saidBy`), `residentNamer`, `wishLabel` (#1023, #1024)
-    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025); validated record under its own key, restore points give way to it, the house's save never does, refused when the autosave would lose its headroom, never written in a tour; payFor, finishCommission (house → its own library entry, then the pay; both or neither), mergeCareer for the add-only backup restore (idempotent at the history cap); forged values refused (ceilings, reputation per star); a commission id is paid once (`hasFinishedId`: a copy or a restarted brief is refused); a finished house is known by its house id (resolveFinishedHouses), its library slot never reused; careerLockRefusal for paste, sets and room copies
+    │   │   ├── career-store.ts          The career save: loadCareer, saveCareer, settle, subscribeCareer (#1025); validated record under its own key, restore points give way to it, the house's save never does, refused when the autosave would lose its headroom, never written in a tour; payFor, finishCommission (house → its own library entry, then the pay; both or neither), mergeCareer for the add-only backup restore (idempotent at the history cap); forged values refused (ceilings, reputation per star); a commission id is paid once (`hasFinishedId`: a copy or a restarted brief is refused); a finished house is known by its house id (resolveFinishedHouses), its library slot never reused; careerLockRefusal for paste, sets and room copies; rerollOffers: the first new offer set is free, each next one costs REROLL_FEE from the career's money, the round is stored; offerSetSeed mixes set and round so no two sets share clients (#1133, #1137)
     │   │   ├── mode-tools.ts            The one table of which tools game mode leaves out (plan exports, print to scale, pinned dimensions, CCTV, Wi-Fi, floor-plan tracing): toolShown, catalogItemShown, categoryShown (#1028)
     │   │   ├── mode-houses.ts           Each mode keeps its own house (#1036): commitModeSwitch (park, stamp, save, mode — all written before the screen changes, rolled back on a refusal), reconcileModeSave before the saved house opens (finishes or undoes an interrupted switch), settleParkedHouse by content, storedModeHouses for backups
     │   │   ├── mode-guard.ts            Which mode the main save belongs to (its stamp key) and which this tab shows; saveLayout refuses ('otherMode') in a tab another tab switched under; the persistence's flush, for a switch
@@ -296,6 +297,8 @@ components/
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
+    │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
+    │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
     │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
     │   │   ├── mood.ts                  Room cosiness: the plan badge's reading, its reasons and the Statistics section (#1125; one per language folder)
@@ -435,6 +438,7 @@ components/
     ├── canvas-2d/sun-hours-overlay.ts   Sun-hours room tints, labels and the "approximate" legend on the plan (#1106)
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
+    ├── plotcraft/type-floor.ts          Small label sizes, tight line-heights and caps tracking through the hi/zh/ja floor tokens (#1148)
     ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)

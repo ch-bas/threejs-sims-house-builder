@@ -50,7 +50,7 @@ describe('placement ghost helpers (#463 d)', () => {
 describe('groundUnderPointer: a garden ghost on a slope (#665)', () => {
   // A 10 × 8 house on a site falling 3 m to the street, seen from the street.
   const site = { width: 10, height: 8, terrain: { frontY: -3, backY: 2 } };
-  const ground = (position: Vec2) => gardenGroundY({ category: 'outdoor' }, 0, position, site);
+  const ground = (position: Vec2) => gardenGroundY(0, position, site);
   const eye = { x: 0, y: 16, z: -22 };
   /** The pointer's ray, through the floor plane (y = 0) at `floorZ`. */
   const ray = (floorZ: number) => (planeY = 0): Vec2 => {

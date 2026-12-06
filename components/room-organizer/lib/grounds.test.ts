@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
-import { makeLayout } from './__testfixtures__/fixtures';
+import { makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { FURNITURE_CATALOG } from './constants';
 import {
   DECK_RISE,
   GROUND_RISE,
@@ -26,10 +27,14 @@ import {
   isGroundPatch,
   overlapsGround,
   shownGrounds,
+  stackStandY,
+  standsOnGarden,
   withGroundAdded,
+  withGroundUpdated,
 } from './grounds';
 import { groundHeightAt } from './site';
-import type { GroundPatch } from './types';
+import { restElevation, surfaceUnder, withRest } from './stacking';
+import type { FurnitureItem, GroundPatch } from './types';
 
 const patch = (overrides: Partial<GroundPatch> = {}): GroundPatch => ({ id: 'g1', kind: 'paving', x: 4, z: -2, w: 2, d: 3, ...overrides });
 
@@ -219,9 +224,9 @@ describe('garden items on a deck (#924)', () => {
     expect(gardenStandY(bench, 0, { x: 0, z: 3.2 }, site)).toBeNull();
   });
 
-  it('leaves indoor items, upper storeys and covered decks alone', () => {
+  it('leaves wall pieces, upper storeys and covered decks alone', () => {
     const flat = { ...house, grounds: [deck] };
-    expect(gardenStandY({ category: 'seating' }, 0, { x: 5.5, z: 0 }, flat)).toBeNull();
+    expect(gardenStandY({ category: 'decor', type: 'painting' }, 0, { x: 5.5, z: 0 }, flat)).toBeNull();
     expect(gardenStandY(bench, 1, { x: 5.5, z: 0 }, flat)).toBeNull();
     // The house grew over the deck: it isn't drawn, so nothing stands on it.
     const grown = { ...flat, width: 11 };
@@ -247,6 +252,155 @@ describe('garden items on a deck (#924)', () => {
     expect(groundStandAt(site, at.x, at.z)).toBe(DECK_RISE);
     const { cpuMs } = measureCpu(() => {
       for (let i = 0; i < 5000; i++) groundStandAt(site, at.x, at.z);
+    });
+    expect(cpuMs).toBeLessThan(250);
+  });
+});
+
+describe('anything standing on a deck stands on its boards (#1142)', () => {
+  const house = makeLayout({ width: 8, height: 6 });
+  const deck = patch({ id: 'deck', kind: 'deck', x: -3, z: 4, w: 6, d: 4 });
+  const flat = { ...house, grounds: [deck] };
+  const catalogue = (type: string) => {
+    const entry = FURNITURE_CATALOG.find((item) => item.type === type);
+    if (!entry) throw new Error(type);
+    return entry;
+  };
+
+  it('lifts a bistro table, a flowerpot, a person and a dining chair like a picnic table', () => {
+    for (const type of ['bistro-table', 'flowerpot', 'person', 'dining-chair', 'picnic-table', 'parasol']) {
+      expect(gardenStandY(catalogue(type), 0, { x: 0, z: 6 }, flat), type).toBe(DECK_RISE);
+    }
+  });
+
+  it('follows the slope off a deck, as a garden piece does', () => {
+    const hill = { ...house, terrain: { frontY: 1, backY: 0 } };
+    const at = { x: -6, z: 1 };
+    expect(gardenStandY(catalogue('bistro-table'), 0, at, hill)).toBeCloseTo(gardenStandY(catalogue('picnic-table'), 0, at, hill)!, 9);
+  });
+
+  it('keeps doors, windows, wall cameras and hung pieces at the storey', () => {
+    expect(standsOnGarden(catalogue('flowerpot'))).toBe(true);
+    for (const type of ['door', 'window', 'security-camera', 'painting', 'pendant-light']) {
+      expect(standsOnGarden(catalogue(type)), type).toBe(false);
+      expect(gardenStandY(catalogue(type), 0, { x: 0, z: 6 }, flat), type).toBeNull();
+    }
+  });
+
+  it('stands them inside the house on the floor, as before', () => {
+    expect(gardenStandY(catalogue('bistro-table'), 0, { x: 0, z: 0 }, flat)).toBeNull();
+  });
+});
+
+describe('a piece resting on a table outside stands on the table (#1142)', () => {
+  const placed = (type: string, id: string, x: number, z: number, extra: Partial<FurnitureItem> = {}): FurnitureItem => {
+    const entry = FURNITURE_CATALOG.find((item) => item.type === type)!;
+    return makeItem({ id, type, name: entry.name, category: entry.category, width: entry.width, depth: entry.depth, height: entry.height, position: { x, z }, rotation: 0, ...extra });
+  };
+  /** Where the scene stands a piece: its stack's ground, else the floor, plus the surface it rests on. */
+  const sceneY = (item: FurnitureItem, items: FurnitureItem[], site: Parameters<typeof stackStandY>[3]) => (stackStandY(item, items, 0, site) ?? 0) + restElevation(item, items);
+
+  it('on a table straddling a deck edge, the pot on its off-deck half stays on the tabletop', () => {
+    const house = makeLayout({ width: 8, height: 6 });
+    const site = { ...house, grounds: [patch({ id: 'd', kind: 'deck', x: 5, z: -1, w: 2, d: 2 })] };
+    const table = placed('dining-table', 't', 5, 0);
+    const pot = placed('flowerpot', 'p', 4.6, 0, { restsOn: 't' });
+    const items = [table, pot];
+    const tableY = sceneY(table, items, site);
+    expect(tableY).toBe(DECK_RISE);
+    expect(sceneY(pot, items, site)).toBeCloseTo(tableY + table.height, 9);
+  });
+
+  it('on a table on a slope, a pot off its centre stays on the tabletop', () => {
+    const house = makeLayout({ width: 8, height: 6, terrain: { frontY: -1, backY: 1 } });
+    const table = placed('dining-table', 't', 6, 0);
+    const pot = placed('flowerpot', 'p', 6, 0.35, { restsOn: 't' });
+    const items = [table, pot];
+    expect(sceneY(pot, items, house)).toBeCloseTo(sceneY(table, items, house) + table.height, 9);
+  });
+
+  it('the ghost and the drag stand a piece on a surface where the drop stands it', () => {
+    const house = makeLayout({ width: 8, height: 6 });
+    const site = { ...house, grounds: [patch({ id: 'd', kind: 'deck', x: 5, z: -1, w: 2, d: 2 })] };
+    const table = placed('dining-table', 't', 5.4, 0);
+    const pot = placed('flowerpot', 'p', 4.7, 0.2);
+    const spot = surfaceUnder(pot, pot.position!, [table]);
+    expect(spot?.on).toBe('t');
+    // The ghost and the drag preview: the spot's height over the stack's ground.
+    const preview = (stackStandY(withRest(pot, spot, [table]), [table], 0, site) ?? 0) + spot!.height;
+    // The drop: the stored piece, as the scene stands it.
+    const dropped = withRest(pot, spot, [table]);
+    expect(preview).toBeCloseTo(sceneY(dropped, [table, dropped], site), 9);
+    expect(preview).toBeCloseTo(DECK_RISE + table.height, 9);
+  });
+});
+
+describe('surfaces never overlap on screen (#1140)', () => {
+  const house = makeLayout({ width: 8, height: 6 });
+  const a = patch({ id: 'A', kind: 'paving', x: 4, z: -2, w: 4, d: 4 });
+  const b = patch({ id: 'B', kind: 'paving', x: 5, z: -2, w: 3, d: 4 });
+  // X, Y, Z in a row: Y overlaps both, X and Z don't touch.
+  const x = patch({ id: 'X', x: 4.5, z: -2, w: 1, d: 2 });
+  const y = patch({ id: 'Y', x: 5, z: -2, w: 1, d: 2 });
+  const z = patch({ id: 'Z', x: 5.8, z: -2, w: 1.2, d: 2 });
+
+  it('draws the later of two overlapping surfaces only, whatever the edit order', () => {
+    // A was covered by a wider house when B was drawn where it lay; the house shrank back.
+    const site = { ...house, grounds: [a, b] };
+    expect(shownGrounds(site).map((g) => g.id)).toEqual(['B']);
+    expect(groundMisfit(a, site)).toBe('on-surface');
+    expect(groundMisfit(b, site)).toBeNull();
+    // A rectangle that isn't a stored surface has no say.
+    expect(groundMisfit({ x: a.x, z: a.z, w: a.w, d: a.d }, site)).toBeNull();
+    // While the house covers A, B is the one drawn, as before.
+    expect(shownGrounds({ ...site, width: 10 }).map((g) => g.id)).toEqual(['B']);
+  });
+
+  it('stands items on the drawn surface only', () => {
+    const deckA = { ...a, kind: 'deck' as const, x: 4.5, w: 3.5 };
+    // The deck stored later: drawn, and the paving under it isn't.
+    const site = { ...house, grounds: [b, deckA] };
+    expect(laidGrounds(site).map((g) => g.id)).toEqual(['A']);
+    expect(groundStandAt(site, 6, 0)).toBe(DECK_RISE);
+    // The paving stored later: nothing stands up.
+    const reversed = { ...house, grounds: [deckA, b] };
+    expect(groundStandAt(reversed, 6, 0)).toBeNull();
+    expect(gardenStandY({ category: 'outdoor' }, 0, { x: 6, z: 0 }, reversed)).toBeNull();
+  });
+
+  it('a hidden surface hides nothing', () => {
+    const site = { ...house, grounds: [x, y, z] };
+    expect(shownGrounds(site).map((g) => g.id)).toEqual(['X', 'Z']);
+    expect(groundStandAt({ ...site, grounds: [{ ...x, kind: 'deck' }, y, z] }, 4.7, -1)).toBe(DECK_RISE);
+  });
+
+  it('refuses a move that would bring a hidden surface back over a drawn one', () => {
+    const layout = { ...house, grounds: [x, y, z] };
+    // Z away to the west: Y would come back over X.
+    expect(withGroundUpdated(layout, 'Z', { x: -7 })).toBe(layout);
+    // A move that keeps Y under Z is fine.
+    const nudged = withGroundUpdated(layout, 'Z', { z: -2.5 });
+    expect(nudged).not.toBe(layout);
+    expect(shownGrounds(nudged).map((g) => g.id)).toEqual(['X', 'Z']);
+  });
+
+  it('lets a hidden surface change kind, or move clear and show', () => {
+    const layout = { ...house, grounds: [a, b] };
+    expect(withGroundUpdated(layout, 'A', { kind: 'deck' }).grounds?.[0]?.kind).toBe('deck');
+    const moved = withGroundUpdated(layout, 'A', { z: 3.5 });
+    expect(moved).not.toBe(layout);
+    expect(shownGrounds(moved).map((g) => g.id)).toEqual(['A', 'B']);
+  });
+
+  it('stays cheap with every surface on every other', () => {
+    const grounds = Array.from({ length: MAX_GROUNDS }, (_, i) => patch({ id: `g${i}`, kind: 'deck', x: 5 + i * 0.01, z: -2, w: 2, d: 2 }));
+    const site = { ...house, grounds };
+    expect(shownGrounds(site).map((g) => g.id)).toEqual([`g${MAX_GROUNDS - 1}`]);
+    const { cpuMs } = measureCpu(() => {
+      for (let i = 0; i < 200; i++) {
+        shownGrounds(site);
+        gardenStandY({ category: 'outdoor', width: 1, depth: 1 }, 0, { x: 6, z: -1 }, site);
+      }
     });
     expect(cpuMs).toBeLessThan(250);
   });

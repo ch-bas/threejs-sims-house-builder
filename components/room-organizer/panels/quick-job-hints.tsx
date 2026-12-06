@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useRoomEditor, useViewSettings } from '../contexts';
 import { useMoveInPlaying } from '../hooks/move-in-reveal-store';
 import { markCareerStep, useCareerStepsDone } from '../hooks/use-first-steps';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
-import { isQuickJobHouse, quickJobAdded } from '../lib/career/quick-job';
+import { houseCommission } from '../lib/career/commissions';
+import { isQuickJobHouse } from '../lib/career/quick-job';
+import { checkWishes } from '../lib/career/wishes';
 import { createChannel } from '../lib/editor-notices';
 import { COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { Icon } from '../plotcraft/icon';
@@ -17,7 +19,7 @@ import type { MessageId } from '../lib/i18n';
 /**
  * The quick job's hint chain (#1029): two short steps under the top pills
  * while the half-built studio is played, add what the wishes ask for, then
- * hand it over. A step is done for good (first steps' career steps), so a
+ * hand it over once every wish has its tick. A step is done for good (first steps' career steps), so a
  * reload or a second quick job doesn't teach it again. Out of the way on a
  * walk, in EXPLORE and while the move-in reveal plays; Hide hints puts the
  * chain away for this tab. Game mode only, loaded with the career
@@ -33,12 +35,15 @@ export function QuickJobHints(): JSX.Element | null {
   const compact = useMediaQuery(COMPACT_DOCK_QUERY);
   const hidden = useSyncExternalStore(hints.subscribe, readHidden, () => false);
   const quick = isQuickJobHouse(layout);
-  const added = quick ? quickJobAdded(layout) : 0;
-
-  // Something added for the client: the first step is learnt.
+  // Every wish met: the first step is learnt. Not on any piece added, a copy
+  // of the studio's own bed included, with the wishes still open (#1137).
+  const wishesMet = useMemo(() => {
+    const commission = quick ? houseCommission(layout) : null;
+    return commission !== null && commission.wishes.length > 0 && checkWishes(layout, commission).every((wish) => wish.met);
+  }, [quick, layout]);
   useEffect(() => {
-    if (added > 0) markCareerStep('furnishJob');
-  }, [added]);
+    if (wishesMet) markCareerStep('furnishJob');
+  }, [wishesMet]);
 
   // The chain goes on from the last step done: a hand-over ends it, whatever was skipped.
   let step = 0;

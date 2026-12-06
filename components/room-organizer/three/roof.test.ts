@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { roofSlope, roofSlopeSides } from '../lib/dormers';
-import { lRoofFaces } from '../lib/l-roof';
-import { roofPeakHeight } from '../lib/roof-shape';
+import { L_ROOF_MITRE_GAP, lRoofFaces, mitreReach } from '../lib/l-roof';
+import { ROOF_EAVE_OVERHANG, lRoofWings, roofPeakHeight } from '../lib/roof-shape';
 import {
   ATTIC_CEILING_GAP,
   ATTIC_TAG,
@@ -306,6 +306,30 @@ describe('the roof over an L (#785)', () => {
     });
     expect(boards).toHaveLength(6);
     for (const board of boards) expect(board.userData.type).toBe('roof');
+  });
+
+  it('mitres the side wing’s eave board to the main verge it meets (#1143)', () => {
+    const scene = build({ style: 'gable' });
+    scene.updateMatrixWorld(true);
+    const [main] = lRoofWings('gable', { width: 10, height: 8, cutout })!;
+    const eave = main!.ridgeAt + main!.halfSpan;
+    const gable = main!.along[1] + ROOF_EAVE_OVERHANG;
+    const boards: THREE.Mesh[] = [];
+    scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.name === 'Fascia') boards.push(obj);
+    });
+    const board = boards.find((b) => Math.abs(new THREE.Box3().setFromObject(b).getCenter(new THREE.Vector3()).z - gable) < 1e-6);
+    expect(board).toBeDefined();
+    const points: THREE.Vector3[] = [];
+    const positions = board!.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) points.push(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(board!.matrixWorld));
+    // Its end at the verge's foot: the top edge reaches up the verge to just under its top, the bottom stops short.
+    const top = Math.max(...points.map((p) => p.y));
+    const bottom = Math.min(...points.map((p) => p.y));
+    const reachAt = (y: number) => Math.min(...points.filter((p) => Math.abs(p.y - y) < 1e-9).map((p) => p.x));
+    expect(reachAt(top)).toBeCloseTo(eave - mitreReach(top - 3, main!.slope), 5);
+    expect(reachAt(bottom)).toBeCloseTo(eave - mitreReach(bottom - 3, main!.slope), 5);
+    expect(main!.slope * (eave - reachAt(top)) - (top - 3)).toBeCloseTo(L_ROOF_MITRE_GAP, 5);
   });
 });
 

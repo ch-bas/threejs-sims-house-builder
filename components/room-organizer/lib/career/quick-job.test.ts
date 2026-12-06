@@ -4,7 +4,7 @@ import { budgetRemaining, isHardBudgetOn } from '../budget';
 import { hasCollisions } from '../geometry';
 import { parseStoredLayout } from '../schema';
 import { commissionBrief } from './commissions';
-import { isQuickJobHouse, quickJobAdded, quickJobCommission, quickJobItems, quickJobLayout, quickJobLot } from './quick-job';
+import { isQuickJobHouse, quickJobAdded, quickJobCommission, quickJobItems, quickJobLayout, quickJobLot, quickJobWalls } from './quick-job';
 import type { Commission } from './types';
 
 
@@ -43,7 +43,7 @@ describe('the quick job (#1029)', () => {
     expect(budgetRemaining(sold.layout)).toBe(QUICK.budget);
   });
 
-  it('half built: a front door, windows, a bed, a toilet and a basin, no kitchen or seating yet', () => {
+  it('half built: a front door, windows, a bed, a bathroom, a table for two, no kitchen or sofa yet', () => {
     const types = quickJobItems(6, 5).map((item) => item.type);
     expect(types).toContain('door');
     expect(types).toContain('bed');
@@ -61,7 +61,8 @@ describe('the quick job (#1029)', () => {
     [12, 12],
   ])('nothing in the %ix%i studio collides or leaves the walls', (width, depth) => {
     const items = quickJobItems(width, depth);
-    for (const item of items) expect(hasCollisions(item, items, width, depth), item.id).toBe(false);
+    const interiorWalls = quickJobWalls(width, depth);
+    for (const item of items) expect(hasCollisions(item, items, width, depth, { interiorWalls }), item.id).toBe(false);
     // The front door keeps clear of where a porch would cut in (|x| ≥ 0.7 + 0.45).
     const door = items.find((item) => item.type === 'door')!;
     expect(Math.abs(door.position!.x)).toBeGreaterThanOrEqual(1.15);
@@ -77,7 +78,8 @@ describe('the quick job (#1029)', () => {
   it('loads through the schema as a valid house', () => {
     const parsed = parseStoredLayout(JSON.parse(JSON.stringify(quickJobLayout(QUICK, 1))));
     expect(parsed).not.toBeNull();
-    expect(parsed!.floors[0]!.items).toHaveLength(7);
+    expect(parsed!.floors[0]!.items).toHaveLength(11);
+    expect(parsed!.floors[0]!.interiorWalls).toHaveLength(2);
   });
 
   it('counts only what the player added', () => {

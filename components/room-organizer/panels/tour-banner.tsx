@@ -3,6 +3,7 @@
 import { useT } from '../hooks/use-t';
 import { localDateKey } from '../lib/career/daily-result';
 import { Icon } from '../plotcraft/icon';
+import { smallText } from '../plotcraft/type-floor';
 import { DailyScoreToBeat } from './daily-score-to-beat';
 import type { KeyboardEvent } from 'react';
 
@@ -59,7 +60,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
             <Icon name="home" size={16} />
           </span>
           <span style={{ minWidth: 0 }}>
-            <span className="pc-hud-header" style={{ display: 'block', fontSize: 9, opacity: 0.85 }}>
+            <span className="pc-hud-header" style={{ display: 'block', fontSize: smallText(9), opacity: 0.85 }}>
               {t('panelsBView.sharedLookAround')}
             </span>
             <span
@@ -89,8 +90,17 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
         aria-label={t('panelsBView.sharedHouse')}
       >
         <div className="pc-glass pc-glass--dark pc-tour-bar__box" data-scene-occluder="">
-          {/* The name's place on a phone, where the top belongs to the pills. */}
-          <span className="pc-tour-bar__name" aria-hidden>
+          {/* The name's place on a phone, where the top belongs to the pills,
+              under the line that says whose house it is (#1154). A status like
+              the desktop name box, which a phone hides: only one of the two is
+              ever shown, so it is announced once. */}
+          <span className="pc-tour-bar__name" role="status">
+            <span
+              className="pc-hud-header"
+              style={{ display: 'block', fontSize: smallText(9), opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis' }}
+            >
+              {t('panelsBView.sharedLookAround')}
+            </span>
             {shownName}
           </span>
           <DailyScoreToBeat today={localDateKey()} variant="bar" />

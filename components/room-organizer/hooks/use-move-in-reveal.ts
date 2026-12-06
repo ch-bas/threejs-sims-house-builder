@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
 import { hasFinishedId, loadCareer } from '../lib/career/career-store';
-import { commissionFromRef } from '../lib/career/commissions';
+import { commissionFromRef, commissionTermsBroken } from '../lib/career/commissions';
 import { runMoveIn } from '../lib/career/move-in';
 import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount } from '../lib/career/move-in-reveal';
 import { wishResults } from '../lib/career/wishes';
@@ -64,6 +64,7 @@ export {
   type HandOverOptions,
   type HandOverRefusal,
   type MoveInRequest,
+  type MoveInSettlement,
   type PlayMoveInInput,
   type RevealTexts,
   type RevealView,
@@ -76,7 +77,8 @@ export {
  * plays it. Refused, with nothing played, when a commission of that id is
  * already in the career history: each commission is paid once, whenever it
  * was started (no `startedAt` replay), and a copy of a handed-over house is
- * the same commission. A practice run (a daily brief played again) is never
+ * the same commission; and while the house is outside the client's terms
+ * (`commissionTermsBroken`, #1129). A practice run (a daily brief played again) is never
  * paid, so it is never refused for that. Null when the reveal started.
  */
 export function handOverCommission(options: HandOverOptions = {}): HandOverRefusal | null {
@@ -87,13 +89,20 @@ export function handOverCommission(options: HandOverOptions = {}): HandOverRefus
   if (!ref) return 'noCommission';
   if (!ref.practice && hasFinishedId(loadCareer(), ref.id)) return 'already';
   const commission = commissionFromRef(ref);
+  // Outside the client's terms nothing is handed over, or paid (#1129).
+  if (commissionTermsBroken(layout, commission) !== null) return 'terms';
   const result = runMoveIn(layout, commission, { wishes: wishResults });
+  const handed = { layout, commission, ref };
+  // Recorded before anything plays (#1130): the reveal only shows it.
+  const settled = options.settle ? options.settle(result, handed) : undefined;
+  if (settled === null) return 'refused';
   const { onDone } = options;
   const started = playMoveIn({
     commission,
     result,
     ...(options.texts ? { texts: options.texts(commission) } : {}),
-    ...(onDone ? { onDone: (rated) => onDone(rated, { layout, commission, ref }) } : {}),
+    ...(onDone ? { onDone: (rated) => onDone(rated, handed) } : {}),
+    ...(settled ? { settled } : {}),
   });
   return started ? null : 'busy';
 }

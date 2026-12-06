@@ -8,4 +8,5 @@ export const common: Translation<typeof en> = {
   ok: 'Aceptar',
   labelled: '{label}:',
   labelledValue: '{label}: {value}',
+  documentTitle: 'Constructor de casas Three.js',
 };

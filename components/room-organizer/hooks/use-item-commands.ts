@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { purchasePrice, purchaseRefusal } from '../lib/budget';
+import { copiesPrice, purchasePrice, purchaseRefusal } from '../lib/budget';
 import { careerLockRefusal } from '../lib/career/career-store';
 import { buildPasteItems, copyToClipboard } from '../lib/clipboard';
 import { CAMERA_BRACKET_ARM } from '../lib/constants';
@@ -349,7 +349,8 @@ export function useItemCommands({
         notifyRefusedOnce(locked, playCue);
         return;
       }
-      if (refuseOverBudget(purchasePrice(copying))) return;
+      // Each copy as the reducer stores it: under a fresh id, free pieces at their catalogue price (#1132).
+      if (refuseOverBudget(copiesPrice(copying))) return;
       // A barn or pocket door's copy lands half a metre along: it needs room
       // for its track there, as the reducer checks (#1034). All or none, with the reason.
       for (const source of copying) {

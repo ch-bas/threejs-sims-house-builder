@@ -32,6 +32,7 @@ import {
 import { clearSnapshots, subscribeSnapshots } from '../lib/version-history';
 import { buildSiteCode, loadUsageCountChoice, saveUsageCountChoice, subscribeUsageCountChoice } from '../lib/visit-count';
 import { InlineIcon } from '../plotcraft/icon';
+import { capsTracking } from '../plotcraft/type-floor';
 import type { RoomLayout } from '../lib/types';
 
 export interface StoragePanelProps {
@@ -265,7 +266,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             )}
           </div>
           {fill > 0.85 && (
-            <p className="text-xs text-red-600">{t('panelsBHouse.nearlyFull')}</p>
+            <p className="text-xs pc-danger-ink">{t('panelsBHouse.nearlyFull')}</p>
           )}
         </div>
 
@@ -294,7 +295,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
 
         {usage.libraryHouses.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t('panelsBHouse.savedLayoutsHeading')}</p>
+            <p className="text-[10px] font-semibold uppercase text-muted-foreground" style={{ letterSpacing: capsTracking(0.05) }}>{t('panelsBHouse.savedLayoutsHeading')}</p>
             <ul className="space-y-1 text-xs">
               {usage.libraryHouses.map(({ slot, chars }) => (
                 <li key={slot} className="flex items-center gap-2">
@@ -334,7 +335,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
         </Button>
 
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t('panelsBHouse.backup')}</p>
+          <p className="text-[10px] font-semibold uppercase text-muted-foreground" style={{ letterSpacing: capsTracking(0.05) }}>{t('panelsBHouse.backup')}</p>
           <div className="space-y-0.5 text-xs text-muted-foreground" data-testid="storage-care">
             {kept !== null && (
               <p title={kept ? undefined : t('panelsBHouse.mayClearHint')}>

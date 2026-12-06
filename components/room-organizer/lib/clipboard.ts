@@ -6,6 +6,7 @@
  * (cross-floor paste is the point) but not a reload — deliberate MVP scope.
  */
 
+import { pricedCopy } from './copy-price';
 import { remapSwitchLinks } from './electrical';
 import { clampToFootprint } from './footprint';
 import { remapGroupIds } from './groups';
@@ -141,8 +142,9 @@ export function buildPasteItems(options: PasteOptions): FurnitureItem[] {
   // A pasted vase stands on the pasted table (#1115).
   const rested = remapRests(entries, fresh);
   return remapGroupIds(rested, `paste-${idTag}`).map((entry) => {
+    // A copy of a free piece is bought at its catalogue price (#1132).
     const copy: FurnitureItem = {
-      ...structuredClone(entry),
+      ...pricedCopy(structuredClone(entry)),
       position: { x: target.x + entry.position!.x, z: target.z + entry.position!.z },
     };
     delete copy.locked;

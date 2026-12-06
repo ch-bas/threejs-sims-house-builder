@@ -2,7 +2,7 @@ import { ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
 import { outsideFinish } from '../lib/facade';
 import { footprintOutline } from '../lib/footprint';
 import { t } from '../lib/i18n';
-import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, type LRoofSlot } from '../lib/l-roof';
+import { L_ROOF_FASCIA_DEPTH, L_ROOF_VERGE_THICKNESS, lRoofFaces, lRoofFascia, mitreReach, type LRoofSlot } from '../lib/l-roof';
 import { FLAT_ROOF_THICKNESS, ROOF_EAVE_OVERHANG, ridgeAlongX as ridgeRunsAlongX, roofAsBuilt, roofPeakHeight } from '../lib/roof-shape';
 import { removeAndDispose } from './builder-utils';
 import { buildDormers, buildDormerWell, dormerWells } from './dormers';
@@ -536,8 +536,23 @@ function buildLRoof(THREE: ThreeModule, options: BuildRoofOptions, color: string
   for (const run of lRoofFascia(spec, building)) {
     const length = Math.hypot(run.x2 - run.x1, run.z2 - run.z1);
     if (length < 1e-6) continue;
-    const fascia = new THREE.Mesh(new THREE.BoxGeometry(length, FASCIA_THICKNESS, L_ROOF_FASCIA_DEPTH), material);
-    if (Math.abs(run.z2 - run.z1) > 1e-9) fascia.rotation.y = Math.PI / 2;
+    const board = new THREE.BoxGeometry(length, FASCIA_THICKNESS, L_ROOF_FASCIA_DEPTH);
+    const alongZ = Math.abs(run.z2 - run.z1) > 1e-9;
+    if (run.mitre1 !== undefined || run.mitre2 !== undefined) {
+      // A board ending at another wing's verge is mitred to its slope (#1143).
+      // Turned to run along z, the box's +x end is the run's first end.
+      const positions = board.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i);
+        const slope = (x > 0) === alongZ ? run.mitre1 : run.mitre2;
+        if (slope === undefined) continue;
+        const reach = mitreReach(positions.getY(i) + FASCIA_THICKNESS / 2 - FASCIA_DROP, slope);
+        positions.setX(i, x + Math.sign(x) * reach);
+      }
+      board.computeVertexNormals();
+    }
+    const fascia = new THREE.Mesh(board, material);
+    if (alongZ) fascia.rotation.y = Math.PI / 2;
     fascia.position.set((run.x1 + run.x2) / 2, baseY + FASCIA_THICKNESS / 2 - FASCIA_DROP, (run.z1 + run.z2) / 2);
     fascia.castShadow = true;
     fascia.receiveShadow = true;

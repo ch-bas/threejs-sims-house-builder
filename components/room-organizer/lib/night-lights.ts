@@ -1,5 +1,5 @@
 import { cutoutRect, isInsideBuilding, type FootprintBuilding, type FootprintRect } from './footprint';
-import { gardenStandY, type GardenStandSite } from './grounds';
+import { stackStandY, type GardenStandSite } from './grounds';
 import { fitHungDecor, isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
 import { restElevation } from './stacking';
 import { floorElevation, storeyHeight } from './storeys';
@@ -156,7 +156,7 @@ export function collectLampLights(
           ? wallBulbY(item, storey, spec.bulb)
           : mountBand(item).bottom + item.height * spec.bulb;
       // A lamp on a table shines from the table (#1115).
-      const standY = ((building ? gardenStandY(item, index, item.position, building) : null) ?? floorY) + restElevation(item, floor.items);
+      const standY = ((building ? stackStandY(item, floor.items, index, building) : null) ?? floorY) + restElevation(item, floor.items);
       const bulb = bulbPlan(item, item.position);
       return [
         {
