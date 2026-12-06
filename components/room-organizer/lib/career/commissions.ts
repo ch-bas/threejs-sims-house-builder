@@ -187,8 +187,11 @@ const AREA_CORE = 24;
 const TALL_HOUSE_SHARE = 0.35;
 /** Of those, the share that want four, once a level opens a fourth. */
 const FOURTH_STOREY_SHARE = 0.4;
+/** Mixes the seed for the tall-house roll's own stream: never the brief's main one. */
+const TALL_STREAM = 0x2545f491;
 
-function makeLot(rand: Rand, spec: CareerLevel, residents: number): LotSpec {
+/** `tall`: the tall-house roll's own stream (#1134), apart from `rand` so the rest of a brief draws as before. */
+function makeLot(rand: Rand, spec: CareerLevel, residents: number, tall: Rand): LotSpec {
   const kind = pick(rand, spec.lots);
   let width: number;
   let depth: number;
@@ -222,10 +225,11 @@ function makeLot(rand: Rand, spec: CareerLevel, residents: number): LotSpec {
   if (floors === 1 && maxFloors > 1 && rand() < 0.3) floors = 2;
   // Once a level opens a third storey, some clients want a tall house: three
   // storeys, and where a fourth is open, now and then four (#1134). Levels
-  // that open no third storey draw nothing here, so their briefs stay as they were.
-  if (maxFloors >= 3 && rand() < TALL_HOUSE_SHARE) {
+  // that open no third storey roll nothing; the roll has a stream of its own,
+  // so every other draw of a brief (household, lot, wishes) is as it was.
+  if (maxFloors >= 3 && tall() < TALL_HOUSE_SHARE) {
     floors = Math.max(floors, 3);
-    if (maxFloors >= 4 && rand() < FOURTH_STOREY_SHARE) floors = 4;
+    if (maxFloors >= 4 && tall() < FOURTH_STOREY_SHARE) floors = 4;
   }
   // Where no more storeys may be had, the lot grows instead.
   while (width * depth * floors < wanted) {
@@ -412,7 +416,7 @@ export function generateCommission(seed: number, level: number, options: Commiss
   const rand = rng(cleanSeed ^ Math.imul(cleanLevel, 0x9e3779b1));
   const shape = householdShape(rand, cleanLevel);
   const residents = makeResidents(rand, shape, cleanLevel);
-  const lot = makeLot(rand, spec, residents.length);
+  const lot = makeLot(rand, spec, residents.length, rng(cleanSeed ^ Math.imul(cleanLevel, TALL_STREAM)));
   const wishes = pickWishes(rand, residents, lot, spec);
   const draft = { householdKey: shape.key, residents, lot, wishes };
   const budget = roundUp(cheapestBuild(draft) * slackFor(cleanLevel), 500);

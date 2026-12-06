@@ -133,6 +133,20 @@ describe('generateCommission (#1022)', () => {
     expect(share(5, 4)).toBeGreaterThan(0.05);
   });
 
+  it('rolls the tall house on its own stream: a brief that stays low draws as it did before (#1134 review)', () => {
+    // Pinned from the generator before the tall roll existed (v2.3.0).
+    const pins: readonly (readonly [number, number, string, string])[] = [
+      [11, 4, 'hana,jonas', 'musicCorner,brightRooms,gardenSeat,underBudget'],
+      [33, 4, 'jonas,ben', 'tableSeatsEveryone,gardenSeat,underBudget,bedroomAwayFromLiving'],
+      [22, 5, 'ben,felix', 'musicCorner,kitchenWithWorktop,noStairsNeeded,bedroomAwayFromLiving,bathroomEveryFloor'],
+    ];
+    for (const [seed, level, names, wishes] of pins) {
+      const c = generateCommission(seed, level);
+      expect(c.lot.floors).toBeLessThanOrEqual(2);
+      expect([c.residents.map((r) => r.nameKey).join(','), c.wishes.join(',')]).toEqual([names, wishes]);
+    }
+  });
+
   it('gives the daily brief and the quick job their own ids', () => {
     const daily = generateCommission(20261129, 2, { daily: '2026-11-29' });
     expect(daily.id).toBe('daily-2026-11-29');
