@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { other: 'デザイン案 {count} 件（その文字はこの家の別の間取りで使われています）' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { other: 'デザイン案 {count} 件（共有された家を見学中のため）' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: 'ファイルのデザイン案 {count} 件はお使いの案に追加され、どれも置き換えられません。' }),
+  otherTab: '別のタブがこれらの案を変更したため、表示中の家はもうどの案でもありません。案として残すか、代わりに案を開いてください。',
 };

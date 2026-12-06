@@ -1,6 +1,6 @@
 'use client';
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRoomEditor, useSelection } from '../contexts';
@@ -54,6 +54,8 @@ function refusalText(reason: OptionRefusal): string {
       return translate('options.missing');
     case 'opening':
       return translate('options.opening');
+    case 'otherTab':
+      return translate('options.otherTab');
     case 'unsaved':
       return translate('options.unsaved');
     case 'newer':
@@ -68,6 +70,8 @@ function refusalText(reason: OptionRefusal): string {
 interface Note {
   text: () => string;
   error: boolean;
+  /** Says why the house let go: outlives the let-go itself. */
+  letGo?: true;
 }
 
 /**
@@ -89,10 +93,16 @@ export function DesignOptionsPanel(): JSX.Element | null {
 
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => subscribeOptions(refresh), [refresh]);
-  // Another tab's change.
+  // Another tab's change. A switch or fork there takes this tab's option away: say so.
+  const shownAttached = useRef(false);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === DESIGN_OPTIONS_KEY) refresh();
+      if (event.key !== null && event.key !== DESIGN_OPTIONS_KEY) return;
+      const id = layoutStore.getState().layout.id;
+      if (shownAttached.current && id !== undefined && !isAttached(id)) {
+        setNote({ text: () => refusalText('otherTab'), error: false, letGo: true });
+      }
+      refresh();
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -111,6 +121,12 @@ export function DesignOptionsPanel(): JSX.Element | null {
     for (const option of options) map.set(option.letter, () => optionLayout(layoutStore.getState().layout, option.letter));
     return map;
   }, [options]);
+  const attachedNow = options.some((option) => option.active);
+  useEffect(() => {
+    // "Option B is open" no longer holds once the house let go (a load here, a switch elsewhere).
+    if (shownAttached.current && !attachedNow) setNote((held) => (held && !held.error && !held.letGo ? null : held));
+    shownAttached.current = attachedNow;
+  }, [attachedNow]);
   if (touring) return null;
 
   const handleMake = () => {
@@ -140,7 +156,8 @@ export function DesignOptionsPanel(): JSX.Element | null {
     if (!target) return refuse('missing');
     // The house on screen is none of the options: it is stored nowhere but
     // its restore point, so ask as any load over it asks.
-    if (!isAttached(asked.id) && !(await confirmReplace(asked, { title: translate('options.openTitle', { letter }) }))) return;
+    const attached = isAttached(asked.id);
+    if (!attached && !(await confirmReplace(asked, { title: translate('options.openTitle', { letter }) }))) return;
     // The option's floor-plan image, when its copy names it by ref (#936),
     // before anything is stored: the switch itself must not wait.
     const resolved = await resolvePlanImage(target);
@@ -150,8 +167,12 @@ export function DesignOptionsPanel(): JSX.Element | null {
     if (openingHouseNow() !== null) return refuse('opening');
     const flushed = flushPendingSave();
     if (flushed !== 'saved') return refuse(flushed === 'newer' ? 'newer' : 'unsaved');
-    const result = commitOptionSwitch(layoutStore.getState().layout, letter, resolved);
-    if (!result.ok) return refuse(result.reason);
+    const result = commitOptionSwitch(layoutStore.getState().layout, letter, resolved, { expectAttached: attached });
+    if (!result.ok) {
+      // Another tab switched or forked meanwhile: the list shows this tab unattached now.
+      if (result.reason === 'otherTab') refresh();
+      return refuse(result.reason);
+    }
     // The whole-house load: restore point, history commit, load, no goal for it.
     duringSwitch(() => snapshotBeforeReplace(current));
     history.commitNow();

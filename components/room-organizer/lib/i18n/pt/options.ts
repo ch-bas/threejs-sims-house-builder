@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { one: '{count} opção de projeto cuja letra esta casa já usa para outra planta', other: '{count} opções de projeto cujas letras esta casa já usa para outras plantas' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} opção de projeto, porque uma casa compartilhada está sendo visitada', other: '{count} opções de projeto, porque uma casa compartilhada está sendo visitada' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'A {count} opção de projeto dele é adicionada ao lado das suas; nenhuma das suas é substituída.', other: 'As {count} opções de projeto dele são adicionadas ao lado das suas; nenhuma das suas é substituída.' }),
+  otherTab: 'Outra aba mudou estas opções, então a casa na tela não é mais uma delas. Guarde-a como opção, ou abra uma no lugar dela.',
 };

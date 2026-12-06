@@ -30,6 +30,12 @@ import type { RoomLayout } from './types';
  * then its letter is attached. A crash at any point leaves no set attached to
  * the wrong house.
  *
+ * Per tab (cross-tab, #1113 review): attaching stamps the set with this
+ * tab's `token`. A tab treats a set as attached only while the stored token
+ * is its own; another tab's switch or fork re-stamps it, and the stale tab
+ * then is unattached (it stores its house nowhere and says so). A page
+ * load claims the sets attached to the saved house it opens on.
+ *
  * Stored like library houses: one key, written through
  * `setItemEvictingSnapshots` (restore points give way), refused when the
  * open house would be left no room to autosave, images as a library copy
@@ -57,6 +63,8 @@ export interface OptionSet {
   houseId: string;
   /** The option the house on screen is, or null when it is none of them. */
   active: OptionLetter | null;
+  /** The tab that attached it (`active`): only that tab stores into its slot. */
+  token?: string;
   options: DesignOption[];
   /** Option entries that don't load, kept verbatim (#348). */
   unreadable?: unknown[];
@@ -76,7 +84,7 @@ export interface OptionSummary {
 }
 
 /** Why an option change didn't happen. */
-export type OptionRefusal = 'tour' | 'no-id' | 'full' | 'missing' | 'opening' | 'unsaved' | 'newer' | LibrarySaveFailure;
+export type OptionRefusal = 'tour' | 'no-id' | 'full' | 'missing' | 'opening' | 'unsaved' | 'newer' | 'otherTab' | LibrarySaveFailure;
 
 export type OptionOutcome<T> = ({ ok: true } & T) | { ok: false; reason: OptionRefusal };
 
@@ -112,7 +120,14 @@ export function parseOptionSet(value: unknown): OptionSet | null {
   options.sort(byLetter);
   // Attached only to an option it holds.
   const active = isLetter(value.active) && options.some((option) => option.letter === value.active) ? value.active : null;
-  return { houseId: value.houseId, active, options, ...(unreadable.length > 0 ? { unreadable } : {}) };
+  const token = active !== null && typeof value.token === 'string' && value.token !== '' ? value.token : null;
+  return {
+    houseId: value.houseId,
+    active,
+    ...(token !== null ? { token } : {}),
+    options,
+    ...(unreadable.length > 0 ? { unreadable } : {}),
+  };
 }
 
 function parseStore(raw: string | null): OptionsStore {
@@ -158,6 +173,46 @@ function freeLetter(set: OptionSet, also: readonly OptionLetter[] = []): OptionL
   return OPTION_LETTERS.find((letter) => !taken.has(letter) && !also.includes(letter)) ?? null;
 }
 
+// --- This tab's attachments ---
+const randomId = (): string => Math.random().toString(36).slice(2, 10);
+let tabId = randomId();
+let tokenCount = 0;
+/** The token this tab stamped on each house's set when it attached. */
+let tokens = new Map<string, string>();
+
+function newToken(houseId: string): string {
+  tokenCount += 1;
+  const token = `${tabId}:${tokenCount}`;
+  tokens.set(houseId, token);
+  return token;
+}
+
+/** Whether this tab attached `set` and no other tab has since. */
+function attachedHere(set: OptionSet): boolean {
+  return set.active !== null && set.token !== undefined && set.token === tokens.get(set.houseId);
+}
+
+/** `set` attached by this tab to `letter`. */
+function attach(set: OptionSet, letter: OptionLetter): OptionSet {
+  return { ...set, active: letter, token: newToken(set.houseId) };
+}
+
+/** `set` let go: attached to nothing. */
+function loosen(set: OptionSet): OptionSet {
+  const { token: _gone, ...rest } = set;
+  return { ...rest, active: null };
+}
+
+const tabStores = new Map<string, { tabId: string; tokens: Map<string, string> }>();
+
+/** Tests only: act as tab `name`, each with its own tokens. */
+export function actAsTabForTests(name: string): void {
+  const next = tabStores.get(name) ?? { tabId: randomId(), tokens: new Map<string, string>() };
+  tabStores.set(name, next);
+  tabId = next.tabId;
+  tokens = next.tokens;
+}
+
 const listeners = new Set<() => void>();
 
 /** Calls `listener` after every change to the options in this tab. */
@@ -195,12 +250,14 @@ export function optionSetOf(houseId: string | undefined, storage?: Storage): Opt
 export function listOptions(houseId: string | undefined, storage?: Storage): OptionSummary[] {
   const set = optionSetOf(houseId, storage);
   if (!set) return [];
-  return set.options.map(({ letter, savedAt }) => ({ letter, savedAt, active: letter === set.active }));
+  const here = attachedHere(set);
+  return set.options.map(({ letter, savedAt }) => ({ letter, savedAt, active: here && letter === set.active }));
 }
 
 /** Whether the house on screen is one of its options (false with none). */
 export function isAttached(houseId: string | undefined, storage?: Storage): boolean {
-  return (optionSetOf(houseId, storage)?.active ?? null) !== null;
+  const set = optionSetOf(houseId, storage);
+  return set !== null && attachedHere(set);
 }
 
 /** The letter "Make an option" would give, or null when the house has three. */
@@ -253,9 +310,12 @@ function withSlot(set: OptionSet, letter: OptionLetter, layout: RoomLayout, now:
   return { ...set, options };
 }
 
-/** `set` with its attached option's slot holding `current`; unchanged when unattached. */
+/**
+ * `set` with its attached option's slot holding `current`; unchanged unless
+ * this tab attached it: a stale tab never stores over another tab's option.
+ */
 function withLiveActive(set: OptionSet, current: RoomLayout, now: number): OptionSet {
-  return set.active === null ? set : withSlot(set, set.active, current, now);
+  return set.active === null || !attachedHere(set) ? set : withSlot(set, set.active, current, now);
 }
 
 function guard(current: RoomLayout): OptionRefusal | null {
@@ -286,18 +346,18 @@ export function makeOption(
   if (!held) {
     // A first option: the house as A, the fork as B.
     previous = 'A';
-    next = { ...withSlot(withSlot({ houseId: current.id!, active: null, options: [] }, 'A', current, now), 'B', current, now), active: 'B' };
-  } else if (held.active === null) {
+    next = attach(withSlot(withSlot({ houseId: current.id!, active: null, options: [] }, 'A', current, now), 'B', current, now), 'B');
+  } else if (!attachedHere(held)) {
     // The house on screen joins as an option of its own.
     const letter = freeLetter(held);
     if (!letter) return { ok: false, reason: 'full' };
     previous = null;
-    next = { ...withSlot(held, letter, current, now), active: letter };
+    next = attach(withSlot(held, letter, current, now), letter);
   } else {
     const letter = freeLetter(held);
     if (!letter) return { ok: false, reason: 'full' };
     previous = held.active;
-    next = { ...withSlot(withLiveActive(held, current, now), letter, current, now), active: letter };
+    next = attach(withSlot(withLiveActive(held, current, now), letter, current, now), letter);
   }
   const failure = writeStore(withSet(store, next), current, storage);
   if (failure !== null) return { ok: false, reason: failure };
@@ -325,7 +385,8 @@ export function commitOptionSwitch(
   current: RoomLayout,
   letter: OptionLetter,
   incoming: RoomLayout,
-  opts: { storage?: Storage; now?: number } = {}
+  /** `expectAttached`: the tab showed the house as an option when asked; another tab changed that since → refused. */
+  opts: { storage?: Storage; now?: number; expectAttached?: boolean } = {}
 ): OptionOutcome<{ layout: RoomLayout; attached: boolean }> {
   const refusal = guard(current);
   if (refusal !== null) return { ok: false, reason: refusal };
@@ -335,11 +396,19 @@ export function commitOptionSwitch(
   const before = safeGetItem(DESIGN_OPTIONS_KEY, storage);
   const store = readStore(storage);
   const set = store.sets.find((held) => held.houseId === current.id);
-  if (!set || letter === set.active || !set.options.some((option) => option.letter === letter)) return { ok: false, reason: 'missing' };
+  if (!set || !set.options.some((option) => option.letter === letter)) return { ok: false, reason: 'missing' };
+  const here = attachedHere(set);
+  if (here && letter === set.active) return { ok: false, reason: 'missing' };
+  // Read again right before the write: another tab attached since this one asked.
+  if (opts.expectAttached === true && !here) return { ok: false, reason: 'otherTab' };
   const layout: RoomLayout = { ...incoming, id: set.houseId };
 
   // 1. The attached option stored, every set let go.
-  const loose: OptionsStore = { ...store, sets: store.sets.map((held) => ({ ...(held === set ? withLiveActive(held, current, now) : held), active: null })) };
+  // Only this tab's attachments: another tab's stay as they are.
+  const loose: OptionsStore = {
+    ...store,
+    sets: store.sets.map((held) => (held === set ? loosen(withLiveActive(held, current, now)) : attachedHere(held) ? loosen(held) : held)),
+  };
   const stored = writeStore(loose, current, storage);
   if (stored !== null) return { ok: false, reason: stored };
   // 2. The incoming house, as the main save.
@@ -356,7 +425,7 @@ export function commitOptionSwitch(
   }
   // 3. Attached to the option now on screen. Failing that, unattached is safe.
   const attached =
-    writeStore({ ...loose, sets: loose.sets.map((held) => (held.houseId === set.houseId ? { ...held, active: letter } : held)) }, null, storage) === null;
+    writeStore({ ...loose, sets: loose.sets.map((held) => (held.houseId === set.houseId ? attach(held, letter) : held)) }, null, storage) === null;
   return { ok: true, layout, attached };
 }
 
@@ -378,15 +447,33 @@ export function letGoOfOptions(outgoing: RoomLayout | null, opts: { storage?: St
   const storage = storageOf(opts.storage);
   if (!storage) return;
   const store = readStore(storage);
-  if (!store.sets.some((set) => set.active !== null)) return;
+  // This tab's attachments only: another tab's house is still on its screen.
+  if (!store.sets.some(attachedHere)) return;
   const now = opts.now ?? Date.now();
   const loose = (stored: boolean): OptionsStore => ({
     ...store,
-    sets: store.sets.map((set) => ({ ...(stored && outgoing && set.houseId === outgoing.id ? withLiveActive(set, outgoing, now) : set), active: null })),
+    sets: store.sets.map((set) =>
+      !attachedHere(set) ? set : loosen(stored && outgoing && set.houseId === outgoing.id ? withLiveActive(set, outgoing, now) : set)
+    ),
   });
   // Stored where it fits; let go in any case.
   if (outgoing && writeStore(loose(true), outgoing, storage) === null) return;
   writeStore(loose(false), null, storage);
+}
+
+/**
+ * A page load claims the sets attached to the house it opens on (the main
+ * save, `openedHouseId`): this tab now shows the saved option, and a tab
+ * that loaded earlier is stale from here on. Never during a tour.
+ */
+export function claimOnLoad(openedHouseId: string | null, opts: { storage?: Storage } = {}): void {
+  if (openedHouseId === null || tourPhase() === 'touring') return;
+  const storage = storageOf(opts.storage);
+  if (!storage) return;
+  const store = readStore(storage);
+  const set = store.sets.find((held) => held.houseId === openedHouseId);
+  if (!set || set.active === null || attachedHere(set)) return;
+  writeStore(withSet(store, attach(set, set.active)), null, storage);
 }
 
 // Every whole-house load but a switch's own lets go (`snapshotBeforeReplace`).
@@ -428,7 +515,7 @@ export function deleteOption(current: RoomLayout, letter: OptionLetter, opts: { 
 export function optionLayout(current: RoomLayout, letter: OptionLetter, storage?: Storage): RoomLayout | null {
   const set = optionSetOf(current.id, storage);
   if (!set) return null;
-  if (letter === set.active) return current;
+  if (letter === set.active && attachedHere(set)) return current;
   const option = set.options.find((held) => held.letter === letter);
   const parsed = option ? parseStoredLayout(option.layout) : null;
   return parsed ? { ...parsed, id: set.houseId } : null;
@@ -497,6 +584,7 @@ export function importOptionSets(incoming: readonly OptionSet[], current: RoomLa
     const held = store.sets.find((candidate) => candidate.houseId === file.houseId);
     if (!held) {
       store = withSet(store, { houseId: file.houseId, active: null, options: [...file.options].sort(byLetter) });
+      // (never attached: no token)
       report.added += file.options.length;
       continue;
     }

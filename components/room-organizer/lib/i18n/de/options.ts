@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { one: '{count} Entwurfsvariante, deren Buchstabe dieses Haus schon für einen anderen Grundriss nutzt', other: '{count} Entwurfsvarianten, deren Buchstaben dieses Haus schon für andere Grundrisse nutzt' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} Entwurfsvariante, da gerade ein geteiltes Haus angesehen wird', other: '{count} Entwurfsvarianten, da gerade ein geteiltes Haus angesehen wird' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Seine {count} Entwurfsvariante kommt zu deinen hinzu; keine von deinen wird ersetzt.', other: 'Seine {count} Entwurfsvarianten kommen zu deinen hinzu; keine von deinen wird ersetzt.' }),
+  otherTab: 'Ein anderer Tab hat diese Varianten geändert, deshalb ist das Haus auf dem Bildschirm keine von ihnen mehr. Behalte es als Variante, oder öffne stattdessen eine.',
 };

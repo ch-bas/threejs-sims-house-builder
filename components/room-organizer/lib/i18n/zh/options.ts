@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { other: '{count} 个设计方案（其字母在此房子中已用于其他平面图）' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} 个设计方案（正在浏览共享的房子）' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: '文件中的 {count} 个设计方案会添加到你的方案旁边，不会替换你的任何方案。' }),
+  otherTab: '另一个标签页更改了这些方案，因此当前显示的房子已不属于其中。可将它保存为一个方案，或打开某个方案替换它。',
 };

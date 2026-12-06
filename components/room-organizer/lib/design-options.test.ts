@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import {
   DESIGN_OPTIONS_KEY,
+  actAsTabForTests,
+  claimOnLoad,
   commitOptionSwitch,
   deleteOption,
   duringSwitch,
@@ -207,6 +209,53 @@ describe('any other whole-house load lets go (review #1)', () => {
     snapshotBeforeReplace(withItems('base'));
     const [set] = readOptionSetsForBackup(withItems('other'));
     expect(set!.options.map((option) => itemIds(option.layout as RoomLayout))).toEqual([['base'], ['base']]);
+  });
+});
+
+describe('two tabs (cross-tab review)', () => {
+  it('tab 2 switches A→B, stale tab 1 then switches: slot B keeps tab 2’s work', () => {
+    actAsTabForTests('one');
+    makeOption(withItems('base')); // tab 1: A and B, B attached by tab 1
+    // Tab 2 opens the saved house (B) and claims it, makes A then B its own.
+    actAsTabForTests('two');
+    claimOnLoad('house-1');
+    expect(isAttached('house-1')).toBe(true);
+    const twoA = openOption(withItems('base', 'two-b-work'), 'A');
+    openOption(withItems(...itemIds(twoA)!, 'two-a-work'), 'B');
+    const slots = () => readOptionSets()[0]!.options.map((option) => `${option.letter}:${itemIds(option.layout as RoomLayout)!.join('+')}`);
+    expect(slots()).toEqual(['A:base+two-a-work', 'B:base+two-b-work']);
+    // Tab 1 is stale: it shows no attached option.
+    actAsTabForTests('one');
+    expect(isAttached('house-1')).toBe(false);
+    expect(listOptions('house-1').some((option) => option.active)).toBe(false);
+    const stale = withItems('stale-tab-one');
+    // Asked while it still thought it was attached: refused, nothing written.
+    const before = window.localStorage.getItem(DESIGN_OPTIONS_KEY);
+    expect(commitOptionSwitch(stale, 'A', optionLayout(stale, 'A')!, { expectAttached: true })).toEqual({ ok: false, reason: 'otherTab' });
+    expect(window.localStorage.getItem(DESIGN_OPTIONS_KEY)).toBe(before);
+    // Opening one over its unattached house stores that house nowhere.
+    openOption(stale, 'A');
+    expect(slots()).toEqual(['A:base+two-a-work', 'B:base+two-b-work']);
+  });
+
+  it('a stale tab’s load, fork or backup never writes into the other tab’s slot', () => {
+    actAsTabForTests('one');
+    makeOption(withItems('base'));
+    actAsTabForTests('two');
+    claimOnLoad('house-1');
+    actAsTabForTests('one');
+    // A load in tab 1 leaves tab 2's attachment alone.
+    snapshotBeforeReplace(withItems('stale'));
+    actAsTabForTests('two');
+    expect(isAttached('house-1')).toBe(true);
+    actAsTabForTests('one');
+    const [set] = readOptionSetsForBackup(withItems('stale'));
+    expect(set!.options.map((option) => itemIds(option.layout as RoomLayout))).toEqual([['base'], ['base']]);
+    // A fork from tab 1 keeps its house as a new letter and takes over.
+    expect(makeOption(withItems('stale'))).toEqual({ ok: true, letter: 'C', previous: null });
+    expect(itemIds(optionLayout(withItems(), 'B'))).toEqual(['base']);
+    actAsTabForTests('two');
+    expect(isAttached('house-1')).toBe(false);
   });
 });
 

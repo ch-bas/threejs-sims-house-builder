@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { one: '{count} variante de conception dont la lettre sert déjà à un autre plan de cette maison', other: '{count} variantes de conception dont les lettres servent déjà à d’autres plans de cette maison' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} variante de conception, car une maison partagée est en visite', other: '{count} variantes de conception, car une maison partagée est en visite' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Sa {count} variante de conception s’ajoute aux vôtres ; aucune des vôtres n’est remplacée.', other: 'Ses {count} variantes de conception s’ajoutent aux vôtres ; aucune des vôtres n’est remplacée.' }),
+  otherTab: 'Un autre onglet a modifié ces variantes : la maison à l’écran n’en fait plus partie. Gardez-la comme variante, ou ouvrez-en une à sa place.',
 };

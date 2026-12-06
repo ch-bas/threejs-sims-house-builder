@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { other: '{count} opsi desain yang hurufnya sudah dipakai rumah ini untuk denah lain' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} opsi desain, karena rumah yang dibagikan sedang dilihat' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: '{count} opsi desainnya ditambahkan di samping milik Anda; tidak ada milik Anda yang diganti.' }),
+  otherTab: 'Tab lain mengubah opsi ini, jadi rumah di layar bukan lagi salah satunya. Simpan sebagai opsi, atau buka opsi sebagai gantinya.',
 };

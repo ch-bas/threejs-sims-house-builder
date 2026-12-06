@@ -56,4 +56,5 @@ export const options: Translation<typeof en> = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { other: '{count} tasarım seçeneği (harfi bu evde başka bir plan için kullanılıyor)' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} tasarım seçeneği (paylaşılan bir ev geziliyor)' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: 'Dosyadaki {count} tasarım seçeneği sizinkilerin yanına eklenir; sizinkilerin hiçbiri değiştirilmez.' }),
+  otherTab: 'Başka bir sekme bu seçenekleri değiştirdi, bu yüzden ekrandaki ev artık bunlardan biri değil. Onu bir seçenek olarak saklayın ya da yerine bir seçenek açın.',
 };

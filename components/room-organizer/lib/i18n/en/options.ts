@@ -56,4 +56,5 @@ export const options = {
   skippedLetterTaken: (p: MessageParams) => plural(n(p), { one: '{count} design option whose letter this house already uses for another plan', other: '{count} design options whose letters this house already uses for other plans' }),
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} design option, as a shared house is being toured', other: '{count} design options, as a shared house is being toured' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Its {count} design option is added beside yours; none of yours is replaced.', other: 'Its {count} design options are added beside yours; none of yours is replaced.' }),
+  otherTab: 'Another tab changed these options, so the house on screen is no longer one of them. Keep it as an option, or open one in its place.',
 } as const;
