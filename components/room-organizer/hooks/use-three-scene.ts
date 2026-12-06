@@ -66,6 +66,14 @@ export interface UseThreeSceneResult {
    * returned removal is called.
    */
   addFrameJob: (job: FrameJob) => () => void;
+  /**
+   * Hold the loop's own frames (#1118): a clip draws each frame itself, so
+   * the loop would only draw it twice. Decorative steps still run; the
+   * frame owed is drawn once every hold is released. Returns the release.
+   */
+  holdFrames: () => () => void;
+  /** Size the canvas and pixel ratio again from its box and the current quality tier, as a resize does. */
+  refitCanvas: () => void;
   threeModuleRef: React.MutableRefObject<ThreeModule | null>;
   sceneRef: React.MutableRefObject<ThreeNS.Scene | null>;
   cameraRef: React.MutableRefObject<ThreeNS.PerspectiveCamera | null>;
@@ -199,6 +207,20 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
   // init-effect dependency list (which would tear down the scene unnecessarily).
   const handlersRef = useRef<UseThreeSceneOptions>(options);
   const refitOrbitRef = useRef<(() => void) | null>(null);
+  // #1118: clips hold the loop's frames; the resize handler, for refitCanvas.
+  const frameHoldsRef = useRef(0);
+  const holdFramesRef = useRef(() => {
+    frameHoldsRef.current++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      frameHoldsRef.current--;
+      dirtyRef.current = true;
+    };
+  });
+  const resizeRef = useRef<(() => void) | null>(null);
+  const refitCanvasRef = useRef(() => resizeRef.current?.());
   handlersRef.current = options;
 
   // Load Three.js + OrbitControls once.
@@ -532,6 +554,11 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         // Decorative loops (#671): every frame while this one draws anyway,
         // otherwise at their own capped rate.
         if (frameBudgetRef.current?.tick(performance.now(), controlsMoved || dirtyRef.current)) dirtyRef.current = true;
+        // #1118: a clip draws its own frames; this one stays owed.
+        if (frameHoldsRef.current > 0) {
+          if (controlsMoved) dirtyRef.current = true;
+          return;
+        }
         if (!controlsMoved && !dirtyRef.current) {
           settleIfOwed();
           return;
@@ -587,6 +614,10 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         renderer.setSize(width, height, false);
         dirtyRef.current = true;
       };
+      resizeRef.current = onResize;
+      cleanup.push(() => {
+        resizeRef.current = null;
+      });
       const resizeObserver = new ResizeObserver(onResize);
       resizeObserver.observe(canvas);
       window.addEventListener('resize', onResize);
@@ -691,6 +722,8 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
     requestShadowUpdate: requestShadowUpdateRef.current,
     addDecorativeStep: addDecorativeStepRef.current,
     addFrameJob: addFrameJobRef.current,
+    holdFrames: holdFramesRef.current,
+    refitCanvas: refitCanvasRef.current,
     threeModuleRef,
     sceneRef,
     cameraRef,

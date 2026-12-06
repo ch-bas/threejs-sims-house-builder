@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { announce } from '../lib/announce';
 import { CLIP_MAX_EDGE, CLIP_MAX_EDGE_PHONE, clipFileName, clipFps, clipSeconds, clipSteps, orbitPoseAt, pathPoseAt, pickClipMimeType, recordingSize, routeLength, stepFraction, timeLapseHourAt, type ClipKind } from '../lib/clip-plan';
-import { roomRoute, standingPoint } from '../lib/clip-route';
+import { panoramaStand, roomRoute } from '../lib/clip-route';
 import { answerConfirm, askConfirm, newestConfirmId } from '../lib/confirm-dialog';
 import { t } from '../lib/i18n';
 import { sentences } from '../lib/message-lists';
@@ -11,12 +13,11 @@ import { downloadBlob } from '../lib/plan-export/download';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { eyeOffsetForStorey } from '../lib/walk-world';
 import { drawsForPhone } from '../three/texture-settings';
-import { captureHost, type CaptureHost } from './capture-host';
+import { captureHost, setCaptureBusy, type CaptureHost } from './capture-host';
 import { settleCameraMove } from './use-camera-presets';
-import type { CameraPose, TweenVec3 } from '../lib/camera-tween';
+import type { CameraPose } from '../lib/camera-tween';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { ViewSettings, Weather } from '../lib/types';
-import type { ClipRecording } from '../three/clip-recorder';
 
 /** Bits per second of a clip: plenty for 1080p, less on a phone's 720p. */
 const CLIP_BITRATE = 8_000_000;
@@ -25,12 +26,15 @@ const CLIP_BITRATE_PHONE = 4_000_000;
 export type CaptureState =
   | { kind: 'idle' }
   | { kind: 'recording'; clip: ClipKind; progress: number }
-  /** A clip is made and waits to be saved or shared. */
-  | { kind: 'clip'; file: File }
+  /** A clip is made and waits to be saved or shared; `short` when it stopped early (the device fell behind). */
+  | { kind: 'clip'; file: File; short: boolean }
   | { kind: 'panorama'; progress: number };
 
 /** What a capture says when it ends: a key and its outcome, read in the language shown then. */
 export type CaptureMessage = () => string;
+
+/** Why a clip stopped before its end: the player, the canvas changing size, or the GPU context lost. */
+type StopReason = 'cancel' | 'resized' | 'lost';
 
 /** The scene's view settings a capture changes, and puts back. */
 interface SavedView {
@@ -84,7 +88,7 @@ export interface Capture {
   record(kind: ClipKind): void;
   /** Stop the clip under way (nothing is kept) or the 360° under way. */
   cancel(): void;
-  /** Put the made clip away without saving it. */
+  /** Put the made clip away without saving it (the panel asks first). */
   discard(): void;
   /** Draw a 360° from the eye point, keep it in the album and download it. */
   panorama(): void;
@@ -96,14 +100,15 @@ export interface Capture {
  * change only view settings (hour, weather, the clock, the walls) and the
  * camera, never the house, and put every one back as they end, or as
  * photo mode ends under them (the unmount puts them back at once, before
- * photo mode puts back its own presets).
+ * photo mode puts back its own presets). While one runs the rest of the
+ * shutter waits (`setCaptureBusy`), and a clip holds the editor's own
+ * frame loop: it draws every frame itself.
  */
 export function useCapture(houseId: string | undefined, houseName: string): Capture {
   const [state, setState] = useState<CaptureState>({ kind: 'idle' });
   const [message, setMessage] = useState<CaptureMessage | null>(null);
   const busy = useRef(false);
-  const recording = useRef<ClipRecording | null>(null);
-  const stopped = useRef(false);
+  const stopReason = useRef<StopReason | null>(null);
   // Puts the scene back: once, whichever comes first, the end or the unmount.
   const restore = useRef<(() => void) | null>(null);
   const withdraw = useRef<(() => void) | null>(null);
@@ -116,10 +121,10 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
     mounted.current = true;
     return () => {
       mounted.current = false;
-      stopped.current = true;
-      recording.current?.cancel();
+      stopReason.current ??= 'cancel';
       withdraw.current?.();
       restore.current?.();
+      if (busy.current) setCaptureBusy(false);
     };
   }, []);
 
@@ -128,6 +133,17 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
   };
   const say = (next: CaptureMessage | null) => {
     if (mounted.current) setMessage(() => next);
+  };
+  const begin = (): boolean => {
+    if (busy.current) return false;
+    busy.current = true;
+    stopReason.current = null;
+    setCaptureBusy(true);
+    return true;
+  };
+  const end = () => {
+    busy.current = false;
+    setCaptureBusy(false);
   };
 
   const record = useCallback((kind: ClipKind) => {
@@ -153,12 +169,13 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       return;
     }
     const phone = drawsForPhone();
-    const size = recordingSize(canvas.clientWidth, canvas.clientHeight, renderer.getPixelRatio(), phone ? CLIP_MAX_EDGE_PHONE : CLIP_MAX_EDGE);
-    if (!size) return;
-    busy.current = true;
-    stopped.current = false;
+    const cssWidth = canvas.clientWidth;
+    const cssHeight = canvas.clientHeight;
+    const size = recordingSize(cssWidth, cssHeight, renderer.getPixelRatio(), phone ? CLIP_MAX_EDGE_PHONE : CLIP_MAX_EDGE);
+    if (!size || !begin()) return;
     say(null);
     update({ kind: 'recording', clip: kind, progress: 0 });
+    announce(t('capture.recordingStarted'));
 
     // What the clip changes, noted to put back.
     settleCameraMove(controls);
@@ -175,7 +192,6 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       minPolarAngle: controls.minPolarAngle,
       maxPolarAngle: controls.maxPolarAngle,
     };
-    const savedRatio = renderer.getPixelRatio();
     const fitCanvas = () => {
       if (canvas.width === size.width && canvas.height === size.height) return;
       renderer.setPixelRatio(1);
@@ -187,8 +203,15 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       // Lands the pose (the orbit limits are off for the clip) and fits the near plane.
       controls.update();
     };
+    const onLost = () => {
+      stopReason.current ??= 'lost';
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    // The clip draws every frame itself; the loop's would be the same one twice.
+    const releaseFrames = host.holdFrames();
     restore.current = () => {
       restore.current = null;
+      canvas.removeEventListener('webglcontextlost', onLost);
       controls.enabled = savedControls.enabled;
       controls.enableDamping = savedControls.enableDamping;
       controls.minDistance = savedControls.minDistance;
@@ -196,9 +219,10 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       controls.minPolarAngle = savedControls.minPolarAngle;
       controls.maxPolarAngle = savedControls.maxPolarAngle;
       put(savedPose);
-      renderer.setPixelRatio(savedRatio);
-      renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+      // The canvas's own size at the quality tier's pixel ratio now, as a resize sets it.
+      host.refitCanvas();
       writeView(host, savedView);
+      releaseFrames();
       host.invalidate();
     };
 
@@ -215,48 +239,65 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
     const seconds = clipSeconds(kind, route ? routeLength(route) : 0);
     const steps = clipSteps(seconds, fps);
     const eyeY = storeyEyeY(host);
-    const pose = (index: number) => {
+    // One task: pose, let React apply the hour (and its scene effects) now, draw.
+    const frame = (index: number): boolean => {
+      if (stopReason.current) return false;
+      if (canvas.clientWidth !== cssWidth || canvas.clientHeight !== cssHeight) {
+        stopReason.current = 'resized';
+        return false;
+      }
       const at = stepFraction(index, steps);
       if (kind === 'orbit') put(orbitPoseAt(savedPose, at));
       else if (kind === 'path' && route) put(pathPoseAt(route, eyeY, at));
-      else writeView(host, { hour: timeLapseHourAt(at) });
+      else flushSync(() => writeView(host, { hour: timeLapseHourAt(at) }));
+      fitCanvas();
+      renderer.render(scene, camera);
+      return true;
     };
 
     void (async () => {
       let file: File | null = null;
+      let short = false;
       let failed = false;
       try {
         const { recordClip } = await import('../three/clip-recorder');
-        if (stopped.current) return;
-        fitCanvas();
         // The walk's walls and the stopped clock reach the scene first.
         await wait(0);
-        const clip = recordClip({
+        if (stopReason.current) return;
+        fitCanvas();
+        const result = await recordClip({
           canvas,
           steps,
           fps,
           mimeType,
           videoBitsPerSecond: phone ? CLIP_BITRATE_PHONE : CLIP_BITRATE,
-          pose,
-          draw: () => {
-            fitCanvas();
-            renderer.render(scene, camera);
-          },
+          frame,
+          stopped: () => stopReason.current !== null,
           onProgress: (progress) => update({ kind: 'recording', clip: kind, progress }),
         });
-        recording.current = clip;
-        const result = await clip.done;
-        if (result) file = new File([result.blob], clipFileName(name.current, result.mimeType), { type: result.blob.type });
-        else failed = !stopped.current;
+        if (result) {
+          file = new File([result.blob], clipFileName(name.current, result.mimeType), { type: result.blob.type });
+          short = result.steps < steps;
+        } else failed = stopReason.current === null;
       } catch {
-        failed = !stopped.current;
+        failed = stopReason.current === null;
       } finally {
-        recording.current = null;
         restore.current?.();
-        busy.current = false;
-        if (file) update({ kind: 'clip', file });
-        else update({ kind: 'idle' });
-        if (failed) say(() => t('capture.clipFailed'));
+        end();
+        if (file) {
+          update({ kind: 'clip', file, short });
+          announce(short ? sentences([t('capture.clipReady'), t('capture.clipShort')]) : t('capture.clipReady'));
+        } else {
+          update({ kind: 'idle' });
+          const reason = stopReason.current;
+          const outcome: CaptureMessage | null =
+            reason === 'resized' ? () => t('capture.clipResized')
+            : reason === 'lost' ? () => t('capture.clipLost')
+            : failed ? () => t('capture.clipFailed')
+            : null;
+          say(outcome);
+          if (outcome) announce(outcome());
+        }
       }
     })();
     // The refs are stable.
@@ -264,8 +305,7 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
   }, []);
 
   const cancel = useCallback(() => {
-    stopped.current = true;
-    recording.current?.cancel();
+    stopReason.current ??= 'cancel';
   }, []);
 
   const discard = useCallback(() => {
@@ -281,27 +321,22 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
     const camera = host.cameraRef.current;
     const controls = host.controlsRef.current;
     const THREE = host.threeModuleRef.current;
-    if (!renderer || !scene || !camera || !controls || !THREE) return;
-    busy.current = true;
-    stopped.current = false;
+    if (!renderer || !scene || !camera || !controls || !THREE || !begin()) return;
     say(null);
     update({ kind: 'panorama', progress: 0 });
+    announce(t('capture.panoramaStarted'));
     settleCameraMove(controls);
     const walking = host.walking;
-    // The walker's own eyes; from the orbit, the walk's eye height over the orbit's centre.
-    const eye = walking
-      ? { x: camera.position.x, y: camera.position.y, z: camera.position.z }
-      : (() => {
-          // Off any wall or sofa the orbit's centre falls on.
-          const at = standingPoint(host.layout, host.activeFloorIndex, controls.target.x, controls.target.z);
-          return { x: at.x, y: storeyEyeY(host), z: at.z };
-        })();
-    const look: TweenVec3 = walking
-      ? (() => {
-          const direction = camera.getWorldDirection(new THREE.Vector3());
-          return [direction.x, 0, direction.z];
-        })()
-      : [controls.target.x - camera.position.x, 0, controls.target.z - camera.position.z];
+    // The walker's own eyes; from the orbit, the most open spot of the room
+    // nearest the orbit's centre, at walk height, facing its longest view.
+    let eye = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    let heading = { x: direction.x, z: direction.z };
+    if (!walking) {
+      const stand = panoramaStand(host.layout, host.activeFloorIndex, controls.target.x, controls.target.z);
+      eye = { x: stand?.x ?? controls.target.x, y: storeyEyeY(host), z: stand?.z ?? controls.target.z };
+      if (stand) heading = stand.heading;
+    }
     const savedView = readView(host);
     const { hour, weather } = savedView;
     const takenAt = Date.now();
@@ -319,25 +354,24 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
         const [{ renderPanorama }, album] = await Promise.all([import('../three/panorama'), import('../lib/photo-album')]);
         // The walls the effect rebuilt, before the first face.
         await wait(walking ? 0 : 50);
-        if (stopped.current) return;
+        if (stopReason.current) return;
         const shot = await renderPanorama({
           THREE,
           renderer,
           scene,
           eye,
-          heading: { x: look[0], z: look[2] },
+          heading,
           near: Math.min(camera.near, 0.05),
           far: camera.far,
           phone: drawsForPhone(),
           repaint: host.invalidate,
           onProgress: (progress) => update({ kind: 'panorama', progress }),
-          stopped: () => stopped.current,
+          stopped: () => stopReason.current !== null,
         });
         restore.current?.();
-        if (!shot) {
-          if (!stopped.current) outcome = () => t('capture.panoramaFailed');
-          return;
-        }
+        if (shot.kind === 'lost') outcome = () => t('capture.panoramaLost');
+        else if (shot.kind === 'failed') outcome = () => t('capture.panoramaFailed');
+        if (shot.kind !== 'done') return;
         downloadBlob(panoramaFileName(name.current), shot.blob);
         let kept: AlbumSaveResult | null = null;
         if (houseId) {
@@ -348,7 +382,7 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
             const tagged = withXmp(new Uint8Array(copy.image), panoramaXmp(fit.width, fit.height));
             if (tagged) copy.image = tagged.buffer;
           }
-          if (stopped.current) return;
+          if (stopReason.current) return;
           const ask = (count: number): Promise<boolean> => {
             const answer = askConfirm({
               title: t('notices.albumFullTitle', { cap: album.ALBUM_CAP }),
@@ -363,19 +397,23 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
             });
           };
           kept = await album.keepInAlbum({ id: album.newPhotoId(takenAt), houseId, takenAt, hour, weather, ...copy }, ask, {
-            stopped: () => stopped.current,
+            stopped: () => stopReason.current !== null,
           });
         }
         outcome = kept?.kind === 'saved' ? () => t('capture.panoramaSaved') : () => t('capture.panoramaDownloaded');
       } catch {
-        if (!stopped.current) outcome = () => t('capture.panoramaFailed');
+        if (!stopReason.current) outcome = () => t('capture.panoramaFailed');
       } finally {
         restore.current?.();
-        busy.current = false;
+        end();
         update({ kind: 'idle' });
-        if (outcome) say(outcome);
+        if (outcome) {
+          say(outcome);
+          announce(outcome());
+        }
       }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [houseId]);
 
   const clearMessage = useCallback(() => say(null), []);

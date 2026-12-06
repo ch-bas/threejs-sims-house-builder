@@ -198,12 +198,12 @@ components/
     │   ├── view-options.ts              View-menu switches and the view each one needs (#341); view invariants (zone drawing is 2D only, #439; wall or zone drawing parks the distance tool, #921)
     │   ├── plan-view-fit.ts             What the on-screen plan and minimap fit (room + outdoor items, far ones as edge markers) and where beside the desktop HUD (#381)
     │   ├── editor-notices.ts            notify() status messages, with an optional action button such as Undo (#651), notifyRefused(), zone-name requests (#374)
-    │   ├── photo-mode.ts                Photo mode switch (enter/leave/subscribe) and the photo's size and file name (#626)
+    │   ├── photo-mode.ts                Photo mode switch (enter/leave/subscribe), the photo's size and file name (#626), and the stacked Escape claims inside the shutter
     │   ├── photo-album.ts               The photo album (#912, loaded with import()): per-house JPEG copies in IndexedDB (memory fallback), the 30-photo cap with oldest-out after asking, cross-tab notices, a photo as a file for the share sheet where it takes an image
     │   ├── photo-presets.ts             Photo mode's shot presets (#912): a camera preset with an hour and a weather, and the scene's "17:00 · Clear" label
     │   ├── clip-plan.ts                 Video clips from photo mode (#1118): orbit, dawn-to-night and walk poses per fixed step (orbit through camera-tween), 6–15 s lengths, phone rate, even capped recording size, WebM-then-MP4 type pick, file name
-    │   ├── clip-route.ts                The walk clip's route through a storey's rooms, door to door on the walkers' grid (floorRooms + npc-path); an open plan walks across (#1118)
-    │   ├── panorama-xmp.ts              360° panorama size (Low on phones) and the GPano XMP packet written by hand into an APP1 segment of the JPEG (#1120)
+    │   ├── clip-route.ts                The walk clip's route through a storey's rooms, door to door on the walkers' grid (floorRooms + npc-path); an open plan walks across (#1118); `panoramaStand`: the 360°'s spot, most clearance in the room nearest the orbit target, facing its longest open axis (#1120)
+    │   ├── panorama-xmp.ts              360° panorama size (Low on phones, within the GPU's texture, renderbuffer, viewport and cube limits), the black-picture check and the GPano XMP packet written by hand into an APP1 segment of the JPEG (#1120)
     │   ├── confirm-dialog.ts            askConfirm(): the in-app question queue that replaces window.confirm (#649)
     │   ├── overlay-queue.ts             Small-screen overlay policy: compact queries, toast queue, stack placement
     │   ├── plan-order.ts                2D layer order: rugs → floor → tabletop → hung → wall (#286)
@@ -314,8 +314,8 @@ components/
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
     │   ├── usdz-export.ts               The export building as a 1:50 USDZ for AR Quick Look (#937): rigged people baked into their pose, mirrors folded into geometry, two-sided parts given an inside copy, three's USDZExporter
-    │   ├── clip-recorder.ts             The video clip's recorder (#1118, lazy): canvas.captureStream(0) into MediaRecorder, fixed steps each posed, drawn with renderer.render and handed over with requestFrame; wall-clock cap, cancel
-    │   ├── panorama.ts                  The 360° panorama (#1120, lazy): six CubeCamera faces one task apart into a half-float cube, a ShaderMaterial pass to the equirect picture on the canvas (tone mapped like a frame), read back as JPEG with GPano XMP
+    │   ├── clip-recorder.ts             The video clip's recorder (#1118, lazy): canvas.captureStream(0) into MediaRecorder, fixed steps each posed, posed and drawn by the caller in one task and handed over with requestFrame; wall-clock cap (stops early, keeps the frames), stop check per step, never hangs on a failed start or stop
+    │   ├── panorama.ts                  The 360° panorama (#1120, lazy): six CubeCamera faces one task apart into a half-float cube, a ShaderMaterial pass into a plain render target (tone mapping and sRGB in the shader), read back as JPEG with GPano XMP; a lost context is reported, never saved
     │   ├── wall-openings.ts             Door / window → exterior wall cutouts
     │   ├── reveals.ts                   Window and door reveals in the outer walls: linings, the set-back of the frame, a door's head trim (#758)
     │   ├── room-corners.ts              Room corners: soft strips along each outer wall's foot and head on one shared gradient; head strips only while walking (#754)
@@ -383,8 +383,8 @@ components/
     │   ├── use-file-drop.ts             The page-wide drop target for house and backup files, and the installed app's launch queue (#934)
     │   ├── use-house-file-opening.ts    The editor's house-file opening (#934): the page drop and the launch queue with one lock reason (tour, then EXPLORE, then photo mode) and one refusal cue
     │   ├── use-photo-mode.ts            Photo mode: html[data-photo], the key guard, and the 2x capture through renderer.render + toBlob, downloaded or kept in the album (#626, #912); shot presets, with the scene's hour, weather and clock put back as it ends
-    │   ├── capture-host.ts              The editor's scene refs, view store and house handed to the shutter's clip and 360° buttons (`useCaptureHost`), read as they act (#1118, #1120)
-    │   ├── use-capture.ts               Clips and 360° from photo mode (#1118, #1120): poses each step, stops the clock, walls up for the walk, puts camera, controls, canvas size and view back at the end or at once on unmount; panorama to download and album
+    │   ├── capture-host.ts              The editor's scene refs, view store and house handed to the shutter's clip and 360° buttons (`useCaptureHost`), read as they act (#1118, #1120); the capture-busy flag the shutter waits on and the made-clip question before Done
+    │   ├── use-capture.ts               Clips and 360° from photo mode (#1118, #1120): poses each step, stops the clock, walls up for the walk, holds the editor's frame loop while a clip draws its own frames, stops on Cancel, a resize or a lost context, puts camera, controls, canvas size and view back at the end or at once on unmount; panorama to download and album; start and outcome announced once
     │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes

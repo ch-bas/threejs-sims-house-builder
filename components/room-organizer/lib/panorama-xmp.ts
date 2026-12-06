@@ -17,17 +17,42 @@ export const PANORAMA_WIDTH_PHONE = 2048;
 /** JPEG quality of the panorama. */
 export const PANORAMA_QUALITY = 0.92;
 
+/** What the GPU draws at most (px): textures, render buffers, the viewport, cube faces. */
+export interface PanoramaLimits {
+  maxTextureSize: number;
+  maxRenderbufferSize: number;
+  /** MAX_VIEWPORT_DIMS. */
+  maxViewport: readonly [number, number];
+  maxCubemapSize: number;
+}
+
 /**
- * The panorama's size and its cube faces' edge: `width` × `width / 2`, no
- * wider than the GPU draws, and a face a quarter of the width (90° each),
- * so the picture has about one face pixel per pixel.
+ * The panorama's size and its cube faces' edge: `width` × `width / 2`, a
+ * power of two the GPU draws in one pass, and a face a quarter of the
+ * width (90° each, about one face pixel per pixel), within the cube limit.
  */
-export function panoramaSize(phone: boolean, maxTextureSize: number): { width: number; height: number; face: number } {
-  const wanted = phone ? PANORAMA_WIDTH_PHONE : PANORAMA_WIDTH;
-  // A power of two that fits: 4096, else 2048, …
-  let width = wanted;
-  while (width > 256 && width > maxTextureSize) width /= 2;
-  return { width, height: width / 2, face: width / 4 };
+export function panoramaSize(phone: boolean, limits: PanoramaLimits): { width: number; height: number; face: number } {
+  const fits = (width: number) =>
+    width <= limits.maxTextureSize && width <= limits.maxRenderbufferSize && width <= limits.maxViewport[0] && width / 2 <= limits.maxViewport[1];
+  let width = phone ? PANORAMA_WIDTH_PHONE : PANORAMA_WIDTH;
+  while (width > 256 && !fits(width)) width /= 2;
+  let face = width / 4;
+  while (face > 64 && face > limits.maxCubemapSize) face /= 2;
+  return { width, height: width / 2, face };
+}
+
+/**
+ * Whether RGBA pixels hold a picture: not every sampled pixel black, as a
+ * lost context reads back. Samples about `samples` pixels across the image.
+ */
+export function hasPicture(pixels: Uint8Array | Uint8ClampedArray, samples = 4096): boolean {
+  const count = Math.floor(pixels.length / 4);
+  if (count === 0) return false;
+  const step = Math.max(1, Math.floor(count / samples));
+  for (let i = 0; i < count; i += step) {
+    if (pixels[i * 4]! > 2 || pixels[i * 4 + 1]! > 2 || pixels[i * 4 + 2]! > 2) return true;
+  }
+  return false;
 }
 
 /** `<house>-360.jpg`, through the one naming rule for downloads. */

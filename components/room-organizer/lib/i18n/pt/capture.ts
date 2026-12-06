@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° salvo e guardado no álbum.',
   panoramaDownloaded: '360° salvo; o álbum não o guardou.',
   panoramaFailed: 'Não foi possível desenhar o 360°.',
+  recordingStarted: 'Gravando o clipe.',
+  clipShort: 'O clipe terminou antes: este aparelho não conseguiu acompanhar.',
+  clipResized: 'A janela mudou de tamanho, então o clipe parou.',
+  clipLost: 'A visualização 3D foi perdida, então o clipe parou.',
+  discardTitle: 'Descartar este clipe?',
+  discardBody: 'Ele ainda não foi salvo nem compartilhado.',
+  discardConfirm: 'Descartar',
+  panoramaStarted: 'Desenhando o 360°.',
+  panoramaLost: 'A visualização 3D foi perdida; nenhum 360° foi salvo.',
 };

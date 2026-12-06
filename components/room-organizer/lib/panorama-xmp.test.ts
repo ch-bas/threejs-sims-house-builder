@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { panoramaFileName, panoramaSize, panoramaXmp, readXmp, withXmp } from './panorama-xmp';
+import { hasPicture, panoramaFileName, panoramaSize, panoramaXmp, readXmp, withXmp } from './panorama-xmp';
 
 /** A minimal JPEG: SOI, a JFIF APP0, a start of scan with one byte, EOI. */
 function tinyJpeg(): Uint8Array {
@@ -8,10 +8,26 @@ function tinyJpeg(): Uint8Array {
 }
 
 describe('panoramaSize', () => {
-  it('is 2:1 with a quarter-width face, smaller on a phone and within the GPU', () => {
-    expect(panoramaSize(false, 16384)).toEqual({ width: 4096, height: 2048, face: 1024 });
-    expect(panoramaSize(true, 16384)).toEqual({ width: 2048, height: 1024, face: 512 });
-    expect(panoramaSize(false, 2048)).toEqual({ width: 2048, height: 1024, face: 512 });
+  const roomy = { maxTextureSize: 16384, maxRenderbufferSize: 16384, maxViewport: [16384, 16384] as const, maxCubemapSize: 16384 };
+
+  it('is 2:1 with a quarter-width face, smaller on a phone', () => {
+    expect(panoramaSize(false, roomy)).toEqual({ width: 4096, height: 2048, face: 1024 });
+    expect(panoramaSize(true, roomy)).toEqual({ width: 2048, height: 1024, face: 512 });
+  });
+
+  it('stays within every GPU limit', () => {
+    expect(panoramaSize(false, { ...roomy, maxTextureSize: 2048 }).width).toBe(2048);
+    expect(panoramaSize(false, { ...roomy, maxRenderbufferSize: 3000 }).width).toBe(2048);
+    expect(panoramaSize(false, { ...roomy, maxViewport: [4096, 1024] }).width).toBe(2048);
+    expect(panoramaSize(false, { ...roomy, maxCubemapSize: 512 })).toEqual({ width: 4096, height: 2048, face: 512 });
+  });
+
+  it('tells a picture from the black a lost context reads back', () => {
+    expect(hasPicture(new Uint8Array(4 * 1000))).toBe(false);
+    const lit = new Uint8Array(4 * 1000);
+    lit[4 * 500] = 120;
+    expect(hasPicture(lit, 1000)).toBe(true);
+    expect(hasPicture(new Uint8Array(0))).toBe(false);
   });
 
   it('names the file', () => {

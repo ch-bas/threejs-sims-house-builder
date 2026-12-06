@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° 已保存并存入相册。',
   panoramaDownloaded: '360° 已保存，但相册未能保存它。',
   panoramaFailed: '无法绘制 360°。',
+  recordingStarted: '正在录制片段。',
+  clipShort: '片段提前结束：此设备跟不上。',
+  clipResized: '窗口大小已改变，片段已停止。',
+  clipLost: '3D 视图丢失，片段已停止。',
+  discardTitle: '要放弃这个片段吗？',
+  discardBody: '它还没有被保存或分享。',
+  discardConfirm: '放弃',
+  panoramaStarted: '正在绘制 360°。',
+  panoramaLost: '3D 视图丢失，未保存 360°。',
 };

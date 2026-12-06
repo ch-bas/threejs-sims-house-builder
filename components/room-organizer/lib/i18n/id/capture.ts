@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° tersimpan dan disimpan di album.',
   panoramaDownloaded: '360° tersimpan; album tidak menyimpannya.',
   panoramaFailed: '360° tidak dapat digambar.',
+  recordingStarted: 'Merekam klip.',
+  clipShort: 'Klip berhenti lebih awal: perangkat ini tidak dapat mengikuti.',
+  clipResized: 'Ukuran jendela berubah, jadi klip dihentikan.',
+  clipLost: 'Tampilan 3D hilang, jadi klip dihentikan.',
+  discardTitle: 'Buang klip ini?',
+  discardBody: 'Klip ini belum disimpan atau dibagikan.',
+  discardConfirm: 'Buang',
+  panoramaStarted: 'Menggambar 360°.',
+  panoramaLost: 'Tampilan 3D hilang; tidak ada 360° yang disimpan.',
 };

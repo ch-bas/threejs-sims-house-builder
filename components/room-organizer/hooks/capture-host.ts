@@ -12,7 +12,10 @@ import type { RoomLayout } from '../lib/types';
  * buttons read it as they act, so the shutter needs no new props.
  */
 export interface CaptureHost
-  extends Pick<UseThreeSceneResult, 'rendererRef' | 'sceneRef' | 'cameraRef' | 'controlsRef' | 'threeModuleRef' | 'invalidate' | 'requestShadowUpdate'> {
+  extends Pick<
+    UseThreeSceneResult,
+    'rendererRef' | 'sceneRef' | 'cameraRef' | 'controlsRef' | 'threeModuleRef' | 'invalidate' | 'requestShadowUpdate' | 'holdFrames' | 'refitCanvas'
+  > {
   viewStore: EditorViewStore;
   layout: RoomLayout;
   activeFloorIndex: number;
@@ -59,4 +62,49 @@ export function useCaptureHost(next: CaptureHost): void {
     },
     []
   );
+}
+
+// ── busy: a clip or a 360 under way ────────────────────────────────────
+// The rest of the shutter (Presets, Take photo, Save to album, Album) waits
+// meanwhile: a photo resizes the canvas under the recording, a preset moves
+// the camera and the hour it poses.
+
+let busy = false;
+const busyListeners = new Set<() => void>();
+
+export function setCaptureBusy(next: boolean): void {
+  if (busy === next) return;
+  busy = next;
+  for (const listener of busyListeners) listener();
+}
+
+function subscribeBusy(listener: () => void): () => void {
+  busyListeners.add(listener);
+  return () => {
+    busyListeners.delete(listener);
+  };
+}
+
+/** True while a clip records or a 360 draws. */
+export function useCaptureBusy(): boolean {
+  return useSyncExternalStore(subscribeBusy, () => busy, () => false);
+}
+
+// ── leaving with a clip in hand ────────────────────────────────────────
+
+/** True at once when nothing waits; else the player's answer. */
+type LeaveGuard = () => true | Promise<boolean>;
+let leaveGuard: LeaveGuard | null = null;
+
+/** The clip panel's question before a made clip is lost; returns the release. */
+export function guardCaptureLeave(guard: LeaveGuard): () => void {
+  leaveGuard = guard;
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null;
+  };
+}
+
+/** Whether the shutter may close: true (at once) unless a made clip is waiting and the player keeps it. */
+export function confirmCaptureLeave(): true | Promise<boolean> {
+  return leaveGuard ? leaveGuard() : true;
 }

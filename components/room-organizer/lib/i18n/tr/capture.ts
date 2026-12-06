@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° kaydedildi ve albümde tutuldu.',
   panoramaDownloaded: '360° kaydedildi; albüm onu tutmadı.',
   panoramaFailed: '360° çizilemedi.',
+  recordingStarted: 'Klip kaydediliyor.',
+  clipShort: 'Klip erken durdu: bu cihaz yetişemedi.',
+  clipResized: 'Pencerenin boyutu değiştiği için klip durdu.',
+  clipLost: '3D görünüm kaybolduğu için klip durdu.',
+  discardTitle: 'Bu klip silinsin mi?',
+  discardBody: 'Henüz kaydedilmedi veya paylaşılmadı.',
+  discardConfirm: 'Sil',
+  panoramaStarted: '360° çiziliyor.',
+  panoramaLost: '3D görünüm kayboldu; 360° kaydedilmedi.',
 };

@@ -3,14 +3,16 @@
  * equirectangular JPEG with its Photo Sphere metadata. Six cube faces
  * (a CubeCamera's own cameras), drawn one per task so the progress shows
  * and a phone stays responsive, into a half-float cube target; then one
- * shader pass maps the cube onto the 2:1 picture, drawn on the canvas
- * itself, so tone mapping and the sRGB output are a normal frame's, and
- * read back as a JPEG in the same task (no preserveDrawingBuffer).
+ * shader pass maps the cube onto the 2:1 picture in a plain (no MSAA)
+ * render target, tone mapped and turned sRGB in the shader as a normal
+ * frame is, and read back. The canvas itself is never resized.
+ *
+ * A lost context reads back black: it is reported, never saved.
  *
  * Loaded on demand, with the shutter's button. No React.
  */
 
-import { PANORAMA_QUALITY, panoramaSize, panoramaXmp, withXmp } from '../lib/panorama-xmp';
+import { PANORAMA_QUALITY, hasPicture, panoramaSize, panoramaXmp, withXmp } from '../lib/panorama-xmp';
 import { disposeObject } from './builder-utils';
 import type * as ThreeNS from 'three';
 
@@ -39,11 +41,12 @@ export interface PanoramaInput {
   stopped(): boolean;
 }
 
-export interface Panorama {
-  blob: Blob;
-  width: number;
-  height: number;
-}
+export type PanoramaResult =
+  | { kind: 'done'; blob: Blob; width: number; height: number }
+  | { kind: 'stopped' }
+  /** The GPU context was lost: nothing to save. */
+  | { kind: 'lost' }
+  | { kind: 'failed' };
 
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -55,8 +58,11 @@ void main() {
 
 // Longitude runs left to right round the eye, the heading in the middle;
 // latitude from the nadir at the bottom to the zenith at the top. A cube
-// a CubeCamera drew is looked up with the world direction itself.
+// a CubeCamera drew is looked up with the world direction itself. The
+// pass draws into a render target, where three applies no tone mapping or
+// output transfer: the shader does both, as the canvas's frame gets them.
 const FRAGMENT = /* glsl */ `
+#include <tonemapping_pars_fragment>
 uniform samplerCube cube;
 uniform vec3 forward;
 uniform vec3 right;
@@ -65,9 +71,13 @@ void main() {
   float lon = (vUv.x - 0.5) * 6.283185307179586;
   float lat = (vUv.y - 0.5) * 3.141592653589793;
   vec3 dir = cos(lat) * (cos(lon) * forward + sin(lon) * right) + vec3(0.0, sin(lat), 0.0);
-  gl_FragColor = vec4(textureCube(cube, dir).rgb, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  vec3 color = textureCube(cube, dir).rgb;
+  #ifdef NEUTRAL_TONE
+  color = NeutralToneMapping(color);
+  #else
+  color = LinearToneMapping(color);
+  #endif
+  gl_FragColor = sRGBTransferOETF(vec4(color, 1.0));
 }
 `;
 
@@ -76,12 +86,50 @@ function nextTask(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-/** The panorama, or null when it was stopped or the browser couldn't encode it. */
-export async function renderPanorama(input: PanoramaInput): Promise<Panorama | null> {
+function limitsOf(renderer: ThreeNS.WebGLRenderer) {
+  const gl = renderer.getContext();
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as ArrayLike<number> | null;
+  const renderbuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number | null;
+  const cubemap = gl.getParameter(gl.MAX_CUBE_MAP_TEXTURE_SIZE) as number | null;
+  return {
+    maxTextureSize: renderer.capabilities.maxTextureSize,
+    maxRenderbufferSize: renderbuffer ?? 0,
+    maxViewport: [viewport?.[0] ?? 0, viewport?.[1] ?? 0] as const,
+    maxCubemapSize: cubemap ?? 0,
+  };
+}
+
+/** Bottom-up RGBA rows into a canvas, encoded as a JPEG. */
+function encodeJpeg(pixels: Uint8Array, width: number, height: number): Promise<Blob | null> {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return Promise.resolve(null);
+  const image = context.createImageData(width, height);
+  const row = width * 4;
+  for (let y = 0; y < height; y++) image.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+  context.putImageData(image, 0, 0);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', PANORAMA_QUALITY));
+}
+
+export async function renderPanorama(input: PanoramaInput): Promise<PanoramaResult> {
   const { THREE, renderer, scene, eye, phone, onProgress, stopped } = input;
-  const size = panoramaSize(phone, renderer.capabilities.maxTextureSize);
-  const target = new THREE.WebGLCubeRenderTarget(size.face, { type: THREE.HalfFloatType, generateMipmaps: false });
-  const cube = new THREE.CubeCamera(input.near, input.far, target);
+  const gl = renderer.getContext();
+  const canvas = renderer.domElement;
+  let lost = gl.isContextLost();
+  const onLost = () => {
+    lost = true;
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
+  if (lost) {
+    canvas.removeEventListener('webglcontextlost', onLost);
+    return { kind: 'lost' };
+  }
+  const size = panoramaSize(phone, limitsOf(renderer));
+  const cubeTarget = new THREE.WebGLCubeRenderTarget(size.face, { type: THREE.HalfFloatType, generateMipmaps: false });
+  const flatTarget = new THREE.WebGLRenderTarget(size.width, size.height, { depthBuffer: false, generateMipmaps: false });
+  const cube = new THREE.CubeCamera(input.near, input.far, cubeTarget);
   cube.position.set(eye.x, eye.y, eye.z);
   // Its cameras' orientation follows the renderer's clip space.
   cube.coordinateSystem = renderer.coordinateSystem;
@@ -93,7 +141,13 @@ export async function renderPanorama(input: PanoramaInput): Promise<Panorama | n
   forward.normalize();
   const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
   const material = new THREE.ShaderMaterial({
-    uniforms: { cube: { value: target.texture }, forward: { value: forward }, right: { value: right } },
+    uniforms: {
+      cube: { value: cubeTarget.texture },
+      forward: { value: forward },
+      right: { value: right },
+      toneMappingExposure: { value: renderer.toneMappingExposure },
+    },
+    defines: renderer.toneMapping === THREE.NeutralToneMapping ? { NEUTRAL_TONE: '' } : {},
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     depthTest: false,
@@ -105,7 +159,7 @@ export async function renderPanorama(input: PanoramaInput): Promise<Panorama | n
   try {
     const faces = cube.children as ThreeNS.PerspectiveCamera[];
     for (let face = 0; face < faces.length; face++) {
-      renderer.setRenderTarget(target, face);
+      renderer.setRenderTarget(cubeTarget, face);
       try {
         renderer.render(scene, faces[face]!);
       } finally {
@@ -115,44 +169,31 @@ export async function renderPanorama(input: PanoramaInput): Promise<Panorama | n
       input.repaint();
       onProgress((face + 1) / (faces.length + 1));
       await nextTask();
-      if (stopped()) return null;
+      if (lost || gl.isContextLost()) return { kind: 'lost' };
+      if (stopped()) return { kind: 'stopped' };
     }
-    const encoded = drawPass(renderer, pass, passCamera, size.width, size.height);
-    const jpeg = await encoded;
-    if (!jpeg || stopped()) return null;
+    const pixels = new Uint8Array(size.width * size.height * 4);
+    renderer.setRenderTarget(flatTarget);
+    try {
+      renderer.render(pass, passCamera);
+      renderer.readRenderTargetPixels(flatTarget, 0, 0, size.width, size.height, pixels);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    if (lost || gl.isContextLost()) return { kind: 'lost' };
+    // Never a black 360: a context lost between the check and the read reads back zeros.
+    if (!hasPicture(pixels)) return { kind: 'failed' };
+    const jpeg = await encodeJpeg(pixels, size.width, size.height);
+    if (stopped()) return { kind: 'stopped' };
+    if (!jpeg) return { kind: 'failed' };
     onProgress(1);
     const tagged = withXmp(new Uint8Array(await jpeg.arrayBuffer()), panoramaXmp(size.width, size.height));
-    return { blob: tagged ? new Blob([tagged], { type: 'image/jpeg' }) : jpeg, width: size.width, height: size.height };
+    return { kind: 'done', blob: tagged ? new Blob([tagged], { type: 'image/jpeg' }) : jpeg, width: size.width, height: size.height };
   } finally {
+    canvas.removeEventListener('webglcontextlost', onLost);
     renderer.setRenderTarget(previous);
-    target.dispose();
+    cubeTarget.dispose();
+    flatTarget.dispose();
     disposeObject(pass);
-  }
-}
-
-/**
- * The shader pass at `width` × `height` on the canvas, read back as a JPEG
- * now, then the canvas back at its own size (its next frame is owed).
- */
-function drawPass(
-  renderer: ThreeNS.WebGLRenderer,
-  pass: ThreeNS.Scene,
-  camera: ThreeNS.OrthographicCamera,
-  width: number,
-  height: number,
-): Promise<Blob | null> {
-  const canvas = renderer.domElement;
-  const cssWidth = canvas.clientWidth;
-  const cssHeight = canvas.clientHeight;
-  const ratio = renderer.getPixelRatio();
-  try {
-    renderer.setPixelRatio(1);
-    renderer.setSize(width, height, false);
-    renderer.render(pass, camera);
-    // toBlob copies the canvas now; the drawing buffer is still this frame.
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', PANORAMA_QUALITY));
-  } finally {
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(cssWidth, cssHeight, false);
   }
 }

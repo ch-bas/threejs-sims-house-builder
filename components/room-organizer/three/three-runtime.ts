@@ -79,5 +79,6 @@ export {
   Vector2,
   Vector3,
   WebGLCubeRenderTarget,
+  WebGLRenderTarget,
   WebGLRenderer,
 } from 'three';

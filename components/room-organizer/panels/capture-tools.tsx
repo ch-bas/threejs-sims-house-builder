@@ -1,15 +1,16 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { useCaptureHostReady } from '../hooks/capture-host';
+import { guardCaptureLeave, useCaptureHostReady } from '../hooks/capture-host';
 import { useCapture, walkRouteAvailable } from '../hooks/use-capture';
 import { useT } from '../hooks/use-t';
 import { CLIP_KINDS, clipSeconds, type ClipKind } from '../lib/clip-plan';
+import { askConfirm } from '../lib/confirm-dialog';
 import { formatNumber } from '../lib/format';
+import { t as translate, type MessageId } from '../lib/i18n';
 import { sharePhoto, sheetTakesFile } from '../lib/photo-album';
 import { claimPhotoEscape } from '../lib/photo-mode';
 import { downloadBlob } from '../lib/plan-export/download';
-import type { MessageId } from '../lib/i18n';
 
 /** How long an outcome stays on the panel (ms). */
 const MESSAGE_MS = 3000;
@@ -30,6 +31,16 @@ const noRepeat = (event: ReactKeyboardEvent) => {
   if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
 };
 
+/** Whether a made clip, not yet saved or shared, may go. */
+function confirmDiscard(): Promise<boolean> {
+  return askConfirm({
+    title: translate('capture.discardTitle'),
+    body: translate('capture.discardBody'),
+    confirmLabel: translate('capture.discardConfirm'),
+    danger: true,
+  });
+}
+
 export interface CaptureToolsProps {
   houseId: string | undefined;
   houseName: string;
@@ -41,7 +52,8 @@ export interface CaptureToolsProps {
  * The shutter's Record and 360° here buttons (#1118, #1120), and the panel
  * above it for the clip: its three kinds, the progress with Cancel, then
  * Save video and Share. Nothing shows until the editor hands its scene
- * over (`useCaptureHost`).
+ * over (`useCaptureHost`). The progress is shown, not spoken: the start
+ * and the outcome are announced once each (`lib/announce`).
  */
 export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps): JSX.Element | null {
   const t = useT();
@@ -51,9 +63,14 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
   const [pathOk, setPathOk] = useState(true);
   const panelId = useId();
   const recordRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
   const { state, message, clearMessage, cancel, discard } = capture;
   const busy = state.kind === 'recording' || state.kind === 'panorama';
+  const holding = state.kind === 'clip';
   const shown = open || state.kind !== 'idle' || message !== null;
+  const holdingRef = useRef(holding);
+  holdingRef.current = holding;
 
   useEffect(() => {
     if (message === null || state.kind !== 'idle') return undefined;
@@ -61,27 +78,59 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
     return () => window.clearTimeout(timer);
   }, [message, state.kind, clearMessage]);
 
-  // Escape stops what runs, or closes the panel; a second leaves photo mode.
+  // Focus: Cancel while a clip records, Save once it is made, Record after.
+  const wasKind = useRef(state.kind);
+  useEffect(() => {
+    const was = wasKind.current;
+    wasKind.current = state.kind;
+    if (was === state.kind) return;
+    if (state.kind === 'recording') cancelRef.current?.focus({ preventScroll: true });
+    else if (state.kind === 'clip') saveRef.current?.focus({ preventScroll: true });
+    else if (state.kind === 'idle' && (was === 'recording' || was === 'clip')) recordRef.current?.focus({ preventScroll: true });
+  }, [state.kind]);
+
+  // A made clip isn't lost to Done without asking.
+  useEffect(() => guardCaptureLeave(() => !holdingRef.current || confirmDiscard()), []);
+
+  /** Put the made clip away, asking first; true when it went (or there was none). */
+  const letClipGo = async (): Promise<boolean> => {
+    if (!holdingRef.current) return true;
+    if (!(await confirmDiscard())) return false;
+    discard();
+    return true;
+  };
+
+  // Escape stops what runs, or closes the panel (asking before a made clip
+  // goes). Claims stack, so the album's or the presets' Escape comes back
+  // when this one is released.
   useEffect(() => {
     if (!shown) return undefined;
     return claimPhotoEscape(() => {
-      if (busy) cancel();
-      else {
+      if (busy) {
+        cancel();
+        return;
+      }
+      void letClipGo().then((gone) => {
+        if (!gone) return;
         setOpen(false);
-        discard();
         clearMessage();
         recordRef.current?.focus({ preventScroll: true });
-      }
+      });
     });
-  }, [shown, busy, cancel, discard, clearMessage]);
+    // letClipGo reads refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, busy, cancel, clearMessage]);
 
   if (!ready) return null;
 
   const toggle = () => {
     if (busy) return;
-    if (!open) setPathOk(walkRouteAvailable());
-    setOpen((was) => !was);
-    clearMessage();
+    void letClipGo().then((gone) => {
+      if (!gone) return;
+      if (!open) setPathOk(walkRouteAvailable());
+      setOpen((was) => !was);
+      clearMessage();
+    });
   };
   const start = (kind: ClipKind) => {
     setOpen(false);
@@ -92,16 +141,16 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
   let panel: JSX.Element | null = null;
   if (state.kind === 'recording') {
     panel = (
-      <div className="pc-photo-album-note" role="status">
+      <div className="pc-photo-album-note">
         <span>{t('capture.recording', { percent: percent(state.progress) })}</span>{' '}
-        <button type="button" className="pc-tile pc-photo-bar-button" onClick={capture.cancel}>
+        <button ref={cancelRef} type="button" className="pc-tile pc-photo-bar-button" onClick={cancel}>
           {t('common.cancel')}
         </button>
       </div>
     );
   } else if (state.kind === 'panorama') {
     panel = (
-      <div className="pc-photo-album-note" role="status">
+      <div className="pc-photo-album-note">
         <span>{t('capture.panoramaProgress', { percent: percent(state.progress) })}</span>
       </div>
     );
@@ -111,13 +160,15 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
     panel = (
       <div className="pc-photo-album-note">
         <p style={{ margin: '0 0 6px' }}>{t('capture.clipReady')}</p>
+        {state.short && <p style={{ margin: '0 0 6px' }}>{t('capture.clipShort')}</p>}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button
+            ref={saveRef}
             type="button"
             className="pc-tile pc-tile--active pc-photo-bar-button"
             onClick={() => {
               downloadBlob(file.name, file);
-              capture.discard();
+              discard();
             }}
           >
             {t('capture.saveVideo')}
@@ -130,7 +181,7 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
                 // Asked in the tap: the sheet opens before anything is awaited.
                 void sharePhoto(file, { shareFile: (shared) => navigator.share({ files: [shared] }), download: (saved) => downloadBlob(saved.name, saved) }).then(
                   (outcome) => {
-                    if (outcome !== 'cancelled') capture.discard();
+                    if (outcome !== 'cancelled') discard();
                   }
                 );
               }}
@@ -138,18 +189,14 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
               {t('panelsBView.share')}
             </button>
           )}
-          <button type="button" className="pc-tile pc-photo-bar-button" onClick={capture.discard}>
+          <button type="button" className="pc-tile pc-photo-bar-button" onClick={() => void letClipGo()}>
             {t('common.close')}
           </button>
         </div>
       </div>
     );
   } else if (message !== null) {
-    panel = (
-      <p className="pc-photo-album-note" role="status">
-        {message()}
-      </p>
-    );
+    panel = <p className="pc-photo-album-note">{message()}</p>;
   } else if (open) {
     panel = (
       <>
@@ -203,9 +250,11 @@ export function CaptureTools({ houseId, houseName, walking }: CaptureToolsProps)
         className="pc-tile pc-photo-bar-button pc-photo-bar-360"
         disabled={busy}
         onClick={() => {
-          setOpen(false);
-          capture.discard();
-          capture.panorama();
+          void letClipGo().then((gone) => {
+            if (!gone) return;
+            setOpen(false);
+            capture.panorama();
+          });
         }}
         onKeyDown={noRepeat}
       >

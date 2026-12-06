@@ -27,4 +27,13 @@ export const capture = {
   panoramaSaved: '360° saved and kept in the album.',
   panoramaDownloaded: '360° saved; the album didn’t keep it.',
   panoramaFailed: 'The 360° couldn’t be drawn.',
+  recordingStarted: 'Recording the clip.',
+  clipShort: 'The clip stopped early: this device couldn’t keep up.',
+  clipResized: 'The window changed size, so the clip stopped.',
+  clipLost: 'The 3D view was lost, so the clip stopped.',
+  discardTitle: 'Discard this clip?',
+  discardBody: 'It hasn’t been saved or shared yet.',
+  discardConfirm: 'Discard',
+  panoramaStarted: 'Drawing the 360°.',
+  panoramaLost: 'The 3D view was lost; no 360° was saved.',
 } as const;

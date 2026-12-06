@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° を保存し、アルバムに入れました。',
   panoramaDownloaded: '360° を保存しましたが、アルバムには入りませんでした。',
   panoramaFailed: '360° を描画できませんでした。',
+  recordingStarted: 'クリップを録画しています。',
+  clipShort: 'このデバイスが追いつけず、クリップは早めに終わりました。',
+  clipResized: 'ウィンドウのサイズが変わったため、クリップを停止しました。',
+  clipLost: '3D ビューが失われたため、クリップを停止しました。',
+  discardTitle: 'このクリップを破棄しますか？',
+  discardBody: 'まだ保存も共有もしていません。',
+  discardConfirm: '破棄',
+  panoramaStarted: '360° を描画しています。',
+  panoramaLost: '3D ビューが失われたため、360° は保存されませんでした。',
 };

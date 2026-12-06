@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { confirmCaptureLeave, useCaptureBusy } from '../hooks/capture-host';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
 import { t as translate } from '../lib/i18n';
@@ -130,6 +131,11 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<(() => string) | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  // A clip or a 360 under way (#1118, #1120): the rest of the shutter waits, its panel closed.
+  const captureBusy = useCaptureBusy();
+  useEffect(() => {
+    if (captureBusy) setPanel(null);
+  }, [captureBusy]);
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
   const albumId = useId();
@@ -190,14 +196,20 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
       opener.current?.focus({ preventScroll: true });
     });
   }, [panel]);
+  // Done leaves at once, unless a made clip waits to be saved (#1118): then it asks first.
+  const leave = () => {
+    const may = confirmCaptureLeave();
+    if (may === true) onDone();
+    else void may.then((yes) => yes && onDone());
+  };
   const take = () => {
-    if (saving) return;
+    if (saving || captureBusy) return;
     setSaving(true);
     setMessage(null);
     void onTake().finally(() => setSaving(false));
   };
   const keep = () => {
-    if (saving || !onKeep) return;
+    if (saving || captureBusy || !onKeep) return;
     setSaving(true);
     setMessage(null);
     void onKeep()
@@ -261,6 +273,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             className={`pc-tile pc-photo-bar-button pc-photo-bar-presets${presetsOpen ? ' pc-tile--active' : ''}`}
             aria-expanded={presetsOpen}
             {...(presetsOpen ? { 'aria-controls': presetsId } : {})}
+            disabled={captureBusy}
             onClick={() => toggle('presets')}
             onKeyDown={noRepeat}
           >
@@ -271,7 +284,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           ref={takeRef}
           type="button"
           className="pc-tile pc-tile--active pc-photo-bar-button pc-photo-bar-take"
-          disabled={saving}
+          disabled={saving || captureBusy}
           onClick={take}
           onKeyDown={noRepeat}
         >
@@ -283,7 +296,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               ref={keepRef}
               type="button"
               className="pc-tile pc-photo-bar-button pc-photo-bar-keep"
-              disabled={saving}
+              disabled={saving || captureBusy}
               onClick={keep}
               onKeyDown={noRepeat}
             >
@@ -296,6 +309,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               aria-expanded={albumOpen}
               {...(albumOpen ? { 'aria-controls': albumId } : {})}
               aria-label={t('panelsBView.albumAria', { count })}
+              disabled={captureBusy}
               onClick={() => toggle('album')}
               onKeyDown={noRepeat}
             >
@@ -304,7 +318,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           </>
         )}
         <CaptureTools houseId={houseId} houseName={houseName} walking={walking} />
-        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={onDone}>
+        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={leave}>
           {t('panelsBView.done')}
         </button>
       </div>

@@ -118,21 +118,23 @@ export function subscribePhotoMode(listener: Listener): () => void {
 
 /**
  * Escape in photo mode leaves it, unless something inside the shutter
- * (the open album, #912) claims it first. One claimant at a time; returns
- * the release.
+ * (the open album, #912; the clip panel, #1118) claims it first. Claims
+ * stack: the newest answers, and releasing one gives Escape back to the
+ * one under it. Returns the release.
  */
-let escapeClaim: (() => void) | null = null;
+const escapeClaims: Array<() => void> = [];
 
 export function claimPhotoEscape(handler: () => void): () => void {
-  escapeClaim = handler;
+  escapeClaims.push(handler);
   return () => {
-    if (escapeClaim === handler) escapeClaim = null;
+    const index = escapeClaims.lastIndexOf(handler);
+    if (index >= 0) escapeClaims.splice(index, 1);
   };
 }
 
-/** Run the claimed Escape, if any: true when it was handled. */
+/** Run the newest claimed Escape, if any: true when it was handled. */
 export function runPhotoEscape(): boolean {
-  const handler = escapeClaim;
+  const handler = escapeClaims[escapeClaims.length - 1];
   if (!handler) return false;
   handler();
   return true;

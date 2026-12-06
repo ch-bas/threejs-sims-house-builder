@@ -23,4 +23,13 @@ export const capture: Translation<typeof en> = {
   panoramaSaved: '360° सहेजा गया और एल्बम में रखा गया।',
   panoramaDownloaded: '360° सहेजा गया; एल्बम ने इसे नहीं रखा।',
   panoramaFailed: '360° नहीं बनाया जा सका।',
+  recordingStarted: 'क्लिप रिकॉर्ड हो रही है।',
+  clipShort: 'क्लिप जल्दी रुक गई: यह डिवाइस साथ नहीं दे सका।',
+  clipResized: 'विंडो का आकार बदल गया, इसलिए क्लिप रुक गई।',
+  clipLost: '3D दृश्य खो गया, इसलिए क्लिप रुक गई।',
+  discardTitle: 'यह क्लिप हटा दें?',
+  discardBody: 'इसे अभी तक सहेजा या शेयर नहीं किया गया है।',
+  discardConfirm: 'हटाएँ',
+  panoramaStarted: '360° बनाया जा रहा है।',
+  panoramaLost: '3D दृश्य खो गया; कोई 360° नहीं सहेजा गया।',
 };
