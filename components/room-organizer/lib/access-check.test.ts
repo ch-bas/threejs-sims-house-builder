@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { accessReport, checkAccess, doorClearWidth, entranceStorey, frontDoor, type AccessFinding } from './access-check';
+import { accessReport, checkAccess, doorClearWidth, entranceStorey, frontDoor, storeyAccess, type AccessFinding } from './access-check';
 import { isAccessRuleSet } from './access-rules';
 import { MAX_ROOM_WALLS } from './room-detect';
 import { ENTRANCE_DOOR_ID } from './street';
@@ -121,45 +121,110 @@ describe('checkAccess route (#1107)', () => {
   });
 });
 
+
 describe('checkAccess corridors and turning circles (#1107)', () => {
-  // A 1 m hall (wall faces 1 m apart) across the house between two rooms.
+  // A 1 m hall (wall faces 1 m apart) across the house between two rooms, a door into each.
   const hall = (items: FurnitureItem[] = []): RoomLayout =>
     makeLayout({
       width: 8,
       height: 6,
-      floors: [makeFloor({ interiorWalls: [wall('a', -4, -0.58, 4, -0.58), wall('b', -4, 0.58, 4, 0.58)], items })],
+      floors: [
+        makeFloor({
+          interiorWalls: [wall('a', -4, -0.58, 4, -0.58), wall('b', -4, 0.58, 4, 0.58)],
+          items: [door('d1', 2, -0.58, 0), door('d2', 0, 0.58, 0), ...items],
+        }),
+      ],
     });
+  const corridors = (layout: RoomLayout, rules: 'simple' | 'iso' | 'ada'): Extract<AccessFinding, { kind: 'corridor' }>[] =>
+    checkAccess(layout, 0, rules).findings.filter((f): f is Extract<AccessFinding, { kind: 'corridor' }> => f.kind === 'corridor');
 
   it('flags a hall narrower than the rule by its walls', () => {
-    const iso = checkAccess(hall(), 0, 'iso').findings.filter((f) => f.kind === 'corridor');
+    const iso = corridors(hall(), 'iso');
     expect(iso).toHaveLength(1);
-    expect(iso[0]?.kind === 'corridor' && iso[0].cause).toBe('walls');
-    expect(iso[0]?.kind === 'corridor' && iso[0].width).toBeGreaterThan(0.95);
-    expect(iso[0]?.kind === 'corridor' && iso[0].width).toBeLessThan(1.1);
-    expect(checkAccess(hall(), 0, 'simple').findings.filter((f) => f.kind === 'corridor')).toEqual([]);
+    expect(iso[0]!.cause).toBe('walls');
+    expect(iso[0]!.width).toBeCloseTo(1, 2);
+    expect(iso[0]!.approx).toBe(false);
+    expect(corridors(hall(), 'simple')).toEqual([]);
   });
 
-  it('flags the pinch a console table makes', () => {
-    const findings = checkAccess(hall([piece('console', 'side-table', 0, -0.35, 1, 0.3)]), 0, 'simple').findings.filter((f) => f.kind === 'corridor');
+  it('flags the pinch a console table makes, and where', () => {
+    const findings = corridors(hall([piece('console', 'side-table', 0, -0.35, 1, 0.3)]), 'simple');
     expect(findings).toHaveLength(1);
     const finding = findings[0]!;
-    expect(finding.kind === 'corridor' && finding.cause).toBe('furniture');
-    expect(finding.kind === 'corridor' && finding.width).toBeCloseTo(0.7, 1);
-    expect(finding.at?.x).toBeGreaterThan(-0.6);
-    expect(finding.at?.x).toBeLessThan(0.6);
+    expect(finding.cause).toBe('furniture');
+    expect(finding.width).toBeCloseTo(0.7, 2);
+    expect(finding.at.x).toBeGreaterThan(-0.6);
+    expect(finding.at.x).toBeLessThan(0.6);
+  });
+
+  it('takes the wider way past a piece in the middle of a corridor', () => {
+    // A 0.3 m plinth from z −0.05 to 0.25: 0.45 m clear north of it, 0.25 m south.
+    const findings = corridors(hall([piece('plinth', 'side-table', 1, 0.1, 0.3, 0.3)]), 'simple');
+    expect(findings.map((f) => f.cause)).toEqual(['furniture']);
+    expect(findings[0]!.width).toBeCloseTo(0.45, 2);
   });
 
   it('measures the hall between its walls, not through a doorway beside it', () => {
-    const withDoors = (items: FurnitureItem[]): RoomLayout => {
-      const layout = hall(items);
-      const doors = [door('d1', 2, -0.58, 0), door('d2', 0, 0.58, 0)];
-      return { ...layout, floors: [{ ...layout.floors[0]!, items: [...doors, ...items] }] };
-    };
-    expect(checkAccess(withDoors([]), 0, 'simple').findings.filter((f) => f.kind === 'corridor')).toEqual([]);
-    const pinched = checkAccess(withDoors([piece('console', 'side-table', 1, -0.35, 1, 0.3)]), 0, 'iso').findings.find((f) => f.kind === 'corridor');
-    expect(pinched?.kind === 'corridor' && pinched.cause).toBe('furniture');
-    expect(pinched?.kind === 'corridor' && pinched.width).toBeCloseTo(0.7, 1);
-    expect(pinched?.at?.x).toBeLessThan(1.6);
+    expect(corridors(hall(), 'simple')).toEqual([]);
+    const pinched = corridors(hall([piece('console', 'side-table', 1, -0.35, 1, 0.3)]), 'iso').find((f) => f.cause === 'furniture');
+    expect(pinched?.width).toBeCloseTo(0.7, 2);
+    expect(pinched?.at.x).toBeLessThan(1.6);
+    expect(corridors(hall([piece('console', 'side-table', 1, -0.35, 1, 0.3)]), 'iso').find((f) => f.cause === 'walls')?.width).toBeCloseTo(1, 2);
+  });
+
+  it('flags an L-shaped corridor by its legs, not its wide corner', () => {
+    // Wall centres 1 m from the shell: 0.92 m clear, round the north and east sides of an 8 × 6 m house.
+    const layout = makeLayout({
+      width: 8,
+      height: 6,
+      floors: [
+        makeFloor({
+          interiorWalls: [wall('a', -4, -2, 3, -2), wall('b', 3, -2, 3, 3)],
+          items: [door('front', -3, -3, 0), door('inner', 0, -2, 0), door('side', 4, 2, Math.PI / 2)],
+        }),
+      ],
+    });
+    const found = corridors(layout, 'iso');
+    expect(found.map((f) => f.cause)).toEqual(['walls']);
+    expect(found[0]!.width).toBeCloseTo(0.92, 2);
+    // Narrower still: 0.84 m clear fails the simple rule too.
+    const narrow = makeLayout({
+      ...layout,
+      floors: [{ ...layout.floors[0]!, interiorWalls: [wall('a', -4, -2.08, 2.92, -2.08), wall('b', 2.92, -2.08, 2.92, 3)], items: [door('front', -3, -3, 0), door('inner', 0, -2.08, 0), door('side', 4, 2, Math.PI / 2)] }],
+    });
+    expect(corridors(narrow, 'simple').map((f) => [f.cause, Number(f.width.toFixed(2))])).toEqual([['walls', 0.84]]);
+  });
+
+  it('flags a corridor that tapers from 1.5 m to 0.8 m', () => {
+    // The south wall slants: 1.5 m clear at the west end, 0.8 m at the east.
+    const layout = makeLayout({
+      width: 8,
+      height: 6,
+      floors: [
+        makeFloor({
+          interiorWalls: [wall('slant', -4, -1.42, 4, -2.12)],
+          items: [door('front', -3, -3, 0), door('east', 2, -3, 0)],
+        }),
+      ],
+    });
+    const found = corridors(layout, 'simple');
+    expect(found.map((f) => f.cause)).toEqual(['walls']);
+    expect(found[0]!.width).toBeLessThan(0.9);
+    expect(found[0]!.width).toBeGreaterThan(0.78);
+    expect(found[0]!.at.x).toBeGreaterThan(2.5);
+  });
+
+  it('treats a narrow dead end with one door as a room, not a corridor', () => {
+    const layout = makeLayout({
+      width: 8,
+      height: 6,
+      floors: [makeFloor({ interiorWalls: [wall('a', -4, -0.58, 4, -0.58), wall('b', -4, 0.58, 4, 0.58)], items: [door('d1', 2, -0.58, 0)] })],
+    });
+    const report = checkAccess(layout, 0, 'iso');
+    expect(report.findings.filter((f) => f.kind === 'corridor')).toEqual([]);
+    expect(report.corridorsChecked).toBe(0);
+    // It is asked for a turning circle instead, which a 1 m room can't give.
+    expect(report.findings.some((f) => f.kind === 'turning' && f.cause === 'size' && f.at.z > -0.5 && f.at.z < 0.5)).toBe(true);
   });
 
   it('flags a room whose furniture leaves no turning circle, and one too small for it', () => {
@@ -178,6 +243,45 @@ describe('checkAccess corridors and turning circles (#1107)', () => {
     const causes = turning.map((f) => (f.kind === 'turning' ? `${f.room}:${f.cause}` : '')).sort();
     expect(causes).toEqual(['bedroom:furniture', 'null:size']);
   });
+
+  it('measures the turning circle exactly and says "about" near the rule', () => {
+    // A 1.5 m square room (wall faces): its circle is 1.5 m to the millimetre, a hair under ADA-like's 1.525 m.
+    const layout = makeLayout({
+      width: 8,
+      height: 6,
+      floors: [makeFloor({ interiorWalls: [wall('e', -2.42, -3, -2.42, -1.42), wall('s', -4, -1.42, -2.42, -1.42)], items: [] })],
+    });
+    const simple = checkAccess(layout, 0, 'simple').findings.filter((f) => f.kind === 'turning');
+    expect(simple).toEqual([]);
+    const ada = checkAccess(layout, 0, 'ada').findings.find((f) => f.kind === 'turning');
+    expect(ada?.kind === 'turning' && ada.width).toBeCloseTo(1.5, 3);
+    expect(ada?.kind === 'turning' && ada.approx).toBe(true);
+  });
+
+  it('keys findings by the room, not its place in the list', () => {
+    const before = checkAccess(hall(), 0, 'iso').findings.find((f) => f.kind === 'corridor')!.id;
+    // A wall added elsewhere adds a room ahead of the hall in the list.
+    const layout = hall();
+    const moved: RoomLayout = { ...layout, floors: [{ ...layout.floors[0]!, interiorWalls: [wall('x', -1, 0.58, -1, 3), ...(layout.floors[0]!.interiorWalls ?? [])] }] };
+    expect(checkAccess(moved, 0, 'iso').findings.find((f) => f.kind === 'corridor')!.id).toBe(before);
+  });
+});
+
+describe('checkAccess route targets (#1107)', () => {
+  it('routes to a room by its fixtures, whatever else stands in it', () => {
+    // The bed moves into the bathroom: a bathroom by its scores, but a bed to reach all the same.
+    const layout = twoRooms([piece('bed2', 'bed', 2, -1.5, 1.6, 2)]);
+    const moved: RoomLayout = { ...layout, floors: [{ ...layout.floors[0]!, items: layout.floors[0]!.items.filter((item) => item.id !== 'bed') }] };
+    const report = checkAccess(moved, 0, 'simple');
+    expect(report.routes.map((route) => route.room).sort()).toEqual(['bathroom', 'bedroom']);
+    expect(report.routes.find((route) => route.room === 'bedroom')!.points.at(-1)!.x).toBeGreaterThan(0);
+  });
+
+  it('reaches a kitchen the kitchen check counts: a sink, a hob and a fridge', () => {
+    const kitchen = [piece('sink', 'kitchen-sink', 2, -2.6, 0.9, 0.6), piece('hob', 'stove', 3.3, -2.6, 0.7, 0.6), piece('fridge', 'fridge', 3.6, -1, 0.7, 0.7)];
+    const report = checkAccess(twoRooms(kitchen), 0, 'simple');
+    expect(report.routes.map((route) => route.room).sort()).toEqual(['bathroom', 'bedroom', 'kitchen']);
+  });
 });
 
 describe('checkAccess limits', () => {
@@ -190,19 +294,38 @@ describe('checkAccess limits', () => {
     expect(report.findings.every((f) => f.kind === 'door')).toBe(true);
   });
 
-  it('keeps a report per layout object', () => {
+  it('keeps a report per layout object, and measures a storey once for every rule set', () => {
     const layout = twoRooms();
     expect(accessReport(layout, 0, 'simple')).toBe(accessReport(layout, 0, 'simple'));
     expect(accessReport(layout, 0, 'iso')).not.toBe(accessReport(layout, 0, 'simple'));
+    const storey = storeyAccess(layout, 0);
+    accessReport(layout, 0, 'ada');
+    expect(storeyAccess(layout, 0)).toBe(storey);
+    // A new rule set costs next to nothing once the storey is measured.
+    const { cpuMs } = measureCpu(() => checkAccess(layout, 0, 'ada'));
+    expect(cpuMs).toBeLessThan(5);
   });
 
-  it('checks a big furnished storey quickly', () => {
+  const furnished = (width: number, depth: number): RoomLayout => {
     const walls: InteriorWall[] = [];
-    for (let i = -8; i <= 8; i += 4) walls.push(wall(`x${i}`, i, -10, i, 10), wall(`z${i}`, -10, i, 10, i));
-    const items: FurnitureItem[] = [door('front', 0, -10, 0)];
-    for (let i = 0; i < 150; i++) items.push(piece(`p${i}`, 'chair', -9 + (i % 15) * 1.2, -9 + Math.floor(i / 15) * 1.8, 0.5, 0.5));
-    const layout = makeLayout({ width: 20, height: 20, floors: [makeFloor({ interiorWalls: walls, items })] });
+    for (let x = -width / 2 + 4; x < width / 2; x += 4) walls.push(wall(`x${x}`, x, -depth / 2, x, depth / 2));
+    for (let z = -depth / 2 + 4; z < depth / 2; z += 4) walls.push(wall(`z${z}`, -width / 2, z, width / 2, z));
+    const items: FurnitureItem[] = [door('front', 0.5, -depth / 2, 0)];
+    for (let i = 0; i < 150; i++) items.push(piece(`p${i}`, 'chair', -width / 2 + 1 + (i % 15) * (width - 2) / 15, -depth / 2 + 1 + Math.floor(i / 15) * (depth - 2) / 10, 0.5, 0.5));
+    return makeLayout({ width, height: depth, floors: [makeFloor({ interiorWalls: walls, items })] });
+  };
+
+  it('checks a big furnished storey quickly', () => {
+    const layout = furnished(20, 20);
     const { cpuMs } = measureCpu(() => checkAccess(layout, 0, 'iso'));
-    expect(cpuMs).toBeLessThan(600);
+    expect(cpuMs).toBeLessThan(250);
+  });
+
+  it('checks a 40 × 30 m storey on its coarser grid quickly', () => {
+    const layout = furnished(40, 30);
+    const { result, cpuMs } = measureCpu(() => checkAccess(layout, 0, 'iso'));
+    expect(storeyAccess(layout, 0)!.cell).toBeGreaterThan(0.05);
+    expect(result.roomsChecked).toBeGreaterThan(20);
+    expect(cpuMs).toBeLessThan(300);
   });
 });
