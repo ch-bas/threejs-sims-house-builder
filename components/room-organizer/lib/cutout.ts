@@ -229,6 +229,17 @@ function standsInside(item: FurnitureItem, position: Vec2, building: Building): 
 
 const FAR = 1e6;
 
+/**
+ * How far a partition reaches past the outer walls of a `width` × `height`
+ * house, counting one along an outer wall within its half thickness as
+ * past it, as `clipWallToWalls` does; zero or less when it stands inside.
+ */
+function overhang(wall: InteriorWall, width: number, height: number): number {
+  const half = INTERIOR_WALL_THICKNESS / 2;
+  const east = width / 2 - (wall.x1 === wall.x2 ? half : 0);
+  const south = height / 2 - (wall.z1 === wall.z2 ? half : 0);
+  return Math.max(Math.abs(wall.x1) - east, Math.abs(wall.x2) - east, Math.abs(wall.z1) - south, Math.abs(wall.z2) - south, 0);
+}
 
 /**
  * A partition cut back to the outer walls of a `width` × `height` house
@@ -273,8 +284,8 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   const notch = cutoutRect(building);
 
   // Partitions: the corner is outside, so nothing runs through it, and after
-  // a resize nothing that stood within the old walls runs past the new ones
-  // (one on or past an outer line that didn't move stays as drawn). The
+  // a resize nothing runs further past the new walls than it did the old
+  // ones (one on an outer line that didn't move stays as drawn). The
   // porch's back wall is the entrance re-fit's to place, and a stored one
   // loads as it was saved (#1144).
   const taken = new Set((floor.interiorWalls ?? []).map((wall) => wall.id));
@@ -282,7 +293,9 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
     if (wall.id === ENTRANCE_WALL_ID) return [wall];
     const pieces = clipWallToCutout(wall, notch, taken);
     if (!resizedFrom) return pieces;
-    return pieces.flatMap((piece) => (clipWallToWalls(piece, resizedFrom.width, resizedFrom.height)[0] === piece ? clipWallToWalls(piece, width, height) : [piece]));
+    return pieces.flatMap((piece) =>
+      overhang(piece, width, height) > overhang(piece, resizedFrom.width, resizedFrom.height) + 1e-9 ? clipWallToWalls(piece, width, height) : [piece]
+    );
   });
   const wallsChanged = walls !== undefined && (walls.length !== floor.interiorWalls?.length || walls.some((wall, i) => wall !== floor.interiorWalls?.[i]));
 

@@ -525,6 +525,14 @@ describe('a resize brings the house inside its new walls (#1138)', () => {
     expect(run(layout, { type: 'setWidth', width: 11 }).floors[0]!.interiorWalls).toEqual([onLine, near, north]);
   });
 
+  it('clips a partition on an outer line that moved', () => {
+    const east = { id: 'east', x1: 5, z1: -2, x2: 5, z2: 2 };
+    const south = { id: 'south', x1: -2, z1: 4, x2: 2, z2: 4 };
+    const layout = house({ floors: [makeFloor({ interiorWalls: [east, south] })] });
+    expect(run(layout, { type: 'setWidth', width: 8 }).floors[0]!.interiorWalls).toEqual([south]);
+    expect(run(layout, { type: 'setHeight', height: 6 }).floors[0]!.interiorWalls).toEqual([east]);
+  });
+
   it('refuses a size that would put stairs outside', () => {
     const layout = house({ floors: [makeFloor({ items: [stairs(-3.5)] }), makeFloor({ id: 'up' })] });
     expect(resizeRefusal(layout, 5, 8)).toBe('The Stairs would end up outside the house. Move it first.');
