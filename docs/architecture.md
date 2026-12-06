@@ -43,6 +43,8 @@ scripts/
 ├── build-sw.d.mts                       Types of build-sw.mjs's exports, for its test
 ├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931); the same picks from docs/changelog/<lang>.md per language (#1047)
 ├── whats-new.d.mts                      Types of whats-new.mjs's exports, for its test
+├── release-notes.mjs                    CI release step: the version's CHANGELOG.md section as the GitHub release body (show-me comments dropped); fails when the version has no section
+├── release-notes.d.mts                  Types of release-notes.mjs's export, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
 ├── licenses/                            Licence texts of the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign), for third-party-notices.mjs

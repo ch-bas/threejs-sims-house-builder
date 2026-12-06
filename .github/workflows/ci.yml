@@ -221,6 +221,16 @@ jobs:
       # target_commitish pins a new tag to the commit that passed the gate,
       # not to whatever main points at by now. A tag pushed by hand is used
       # as it is.
+      # The release page leads with the version's CHANGELOG.md section, so it
+      # lists every change even when one release PR carried the whole
+      # milestone; GitHub's list of merged PRs follows it. A version without
+      # a section fails here instead of publishing a near-empty page.
+      - name: Write the release notes
+        if: steps.check.outputs.exists == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+
       - name: Create release
         if: steps.check.outputs.exists == 'false'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -228,4 +238,5 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: v${{ steps.version.outputs.version }}
           target_commitish: ${{ github.sha }}
+          body_path: ${{ runner.temp }}/release-notes.md
           generate_release_notes: true
