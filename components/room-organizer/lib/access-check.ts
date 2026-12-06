@@ -23,6 +23,7 @@
  * Rooms come from `floorRooms`, so a storey past the 120-wall cut-off gets
  * no room checks, as it gets no room detection.
  */
+import { ACCESS_RULES, type AccessRuleSetId, type AccessRules } from './access-rules';
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { footprintOutline, isInsideBuilding } from './footprint';
 import { DOOR_FRAME, doorStyle, doorWalkNarrowed, doorWalkSpan, hasDoorSwing, hasDoubleLeaves, sidelightLeafWidth } from './opening-style';
@@ -33,36 +34,6 @@ import { ENTRANCE_DOOR_ID } from './street';
 import { boxCollider, buildWalkColliders, exteriorDoorWall, type WalkCollider } from './walk-collision';
 import { itemsInZone, regionShape, zoneContains } from './zones';
 import type { FloorLayout, FurnitureItem, RoomLayout, Vec2, WallId } from './types';
-
-export type AccessRuleSetId = 'simple' | 'iso' | 'ada';
-
-/** The widths a rule set asks for, in metres. */
-export interface AccessRules {
-  /** A door's clear opening. */
-  door: number;
-  /** A corridor's clear width. */
-  corridor: number;
-  /** The turning circle's diameter. */
-  turning: number;
-}
-
-/**
- * Presets, not codes: exact numbers differ between countries and editions.
- * "Simple" is a plain rule of thumb; the ISO-like set follows ISO 21542's
- * usual figures; the ADA-like set the US figures (32 in doors, 36 in
- * routes, a 60 in circle).
- */
-export const ACCESS_RULES: Readonly<Record<AccessRuleSetId, AccessRules>> = {
-  simple: { door: 0.75, corridor: 0.9, turning: 1.5 },
-  iso: { door: 0.8, corridor: 1.2, turning: 1.5 },
-  ada: { door: 0.815, corridor: 0.915, turning: 1.525 },
-};
-
-export const ACCESS_RULE_SETS: readonly AccessRuleSetId[] = ['simple', 'iso', 'ada'];
-
-export function isAccessRuleSet(value: unknown): value is AccessRuleSetId {
-  return typeof value === 'string' && Object.hasOwn(ACCESS_RULES, value);
-}
 
 /** Half a wheelchair's width with a little to spare: the route keeps this far from everything. */
 export const CHAIR_RADIUS = 0.35;
@@ -572,3 +543,6 @@ export function accessReport(layout: RoomLayout, floorIndex: number, ruleSet: Ac
   }
   return report;
 }
+
+/** What the plan and the panel call once this module has loaded (it loads on first use). */
+export type AccessReporter = typeof accessReport;

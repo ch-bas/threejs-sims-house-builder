@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { accessReport, checkAccess, doorClearWidth, entranceStorey, frontDoor, isAccessRuleSet, type AccessFinding } from './access-check';
+import { accessReport, checkAccess, doorClearWidth, entranceStorey, frontDoor, type AccessFinding } from './access-check';
+import { isAccessRuleSet } from './access-rules';
 import { MAX_ROOM_WALLS } from './room-detect';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem, InteriorWall, RoomLayout } from './types';
