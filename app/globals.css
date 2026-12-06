@@ -3085,3 +3085,16 @@ html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button > svg {
     text-align: left !important;
   }
 }
+
+/* v241-input */
+/* Hindi strip names (#1160): lines tall enough for matras, never shrunk;
+   the docked tile's gaps and 1 px of its padding give the two lines their
+   room inside the same 64 px, beside a full 18 px icon. */
+html:lang(hi) .pc-strip-name {
+  line-height: 1.4 !important;
+  flex-shrink: 0;
+}
+html:lang(hi) .pc-strip-tile {
+  gap: 0 !important;
+  padding-block: 3px !important;
+}

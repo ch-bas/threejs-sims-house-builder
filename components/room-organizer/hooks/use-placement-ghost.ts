@@ -17,7 +17,7 @@ import {
   type RunLot,
   type RunSnap,
 } from '../lib/item-run';
-import { GHOST_KEYS } from '../lib/keymap';
+import { GHOST_KEYS, shortcutKey } from '../lib/keymap';
 import {
   footprintCorners,
   GHOST_ROTATION_STEP,
@@ -536,7 +536,7 @@ export function usePlacementGhost(params: UsePlacementGhostParams): UsePlacement
       // An open question (#649), or the `?` overlay (#932), owns the keys
       // until it closes: nothing is placed or turned behind it.
       if (confirmOpen() || isShortcutsOverlayOpen()) return;
-      const key = event.key.toLowerCase();
+      const key = shortcutKey(event);
       if (key !== GHOST_KEYS.turn && key !== GHOST_KEYS.put && key !== GHOST_KEYS.putToo && key !== GHOST_KEYS.end) return;
       // Enter and Space on a focused button (the hint's Cancel, Undo, …) belong
       // to that button; the picked tile is blurred, so it never lands here.

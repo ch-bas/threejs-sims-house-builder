@@ -442,7 +442,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         event.dataTransfer.setData(CATALOG_DRAG_MIME, catalogDragKey(entry, picked));
         event.dataTransfer.setData('text/plain', item.name);
       }}
-      className="pc-tile"
+      // Docked: Hindi opens the name's lines for matras (#1160, globals.css).
+      className={docked ? 'pc-tile pc-strip-tile' : 'pc-tile'}
       style={{
         height: 56,
         // Docked: wide and tall enough for a two-line name.
