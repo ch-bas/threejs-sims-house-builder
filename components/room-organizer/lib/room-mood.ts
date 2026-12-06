@@ -199,7 +199,7 @@ const REASON_IDS = {
   clutter: 'mood.clutter',
 } as const satisfies Record<MoodReasonKey, string>;
 
-/** "+2 3 lamps with warm light", "−1 crowded: 9 pieces": one reason, its points first. */
+/** "3 lamps with warm light (+2)", "crowded: 9 pieces (−1)": one reason and what it adds or takes. */
 export function moodReasonText(reason: MoodReason): string {
   const what = t(REASON_IDS[reason.key], { count: reason.count });
   const points = formatNumber(Math.abs(reason.points));
@@ -211,7 +211,7 @@ export function moodReasonsText(mood: RoomMood): string {
   return mood.reasons.length === 0 ? t('mood.nothingYet') : listPlain(mood.reasons.map(moodReasonText));
 }
 
-/** "Cosy ♥♥♥♥♡: +2 2 lamps with warm light, +1 a rug": the reading with its reasons, as the zone chip writes it. */
+/** "Cosy ♥♥♥♥♡: 2 lamps with warm light (+2), a rug (+1)": the reading with its reasons, as the zone chip writes it. */
 export function roomMoodLine(mood: RoomMood): string {
   return t('mood.line', { badge: roomMoodBadge(mood), reasons: moodReasonsText(mood) });
 }

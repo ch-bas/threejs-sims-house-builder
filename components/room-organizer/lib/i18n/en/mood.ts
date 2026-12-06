@@ -11,9 +11,9 @@ export const mood = {
   feelCosy: 'Cosy',
   /** badge: "Cosy ♥♥♥♥♡"; reasons: the list of reasons. */
   line: '{badge}: {reasons}',
-  /** points: a number; what: one of the reasons below. */
-  reasonUp: '+{points} {what}',
-  reasonDown: '−{points} {what}',
+  /** what: one of the reasons below; points: a number. */
+  reasonUp: '{what} (+{points})',
+  reasonDown: '{what} (−{points})',
   warmLamps: (p: MessageParams) => plural(Number(p.count), { one: '{count} lamp with warm light', other: '{count} lamps with warm light' }, 'en'),
   fire: 'a fire or candles',
   plants: (p: MessageParams) => plural(Number(p.count), { one: '{count} plant', other: '{count} plants' }, 'en'),

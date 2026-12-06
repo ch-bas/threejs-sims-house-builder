@@ -143,11 +143,11 @@ describe('the reading in words', () => {
   });
 
   it('explains each point', () => {
-    expect(moodReasonText({ key: 'warmLamps', points: 2, count: 3 })).toBe('+2 3 lamps with warm light');
-    expect(moodReasonText({ key: 'warmLamps', points: 1, count: 1 })).toBe('+1 1 lamp with warm light');
-    expect(moodReasonText({ key: 'clutter', points: -1, count: 9 })).toBe('−1 crowded: 9 pieces');
+    expect(moodReasonText({ key: 'warmLamps', points: 2, count: 3 })).toBe('3 lamps with warm light (+2)');
+    expect(moodReasonText({ key: 'warmLamps', points: 1, count: 1 })).toBe('1 lamp with warm light (+1)');
+    expect(moodReasonText({ key: 'clutter', points: -1, count: 9 })).toBe('crowded: 9 pieces (−1)');
     expect(roomMoodLine({ hearts: 2, reasons: [{ key: 'rug', points: 1, count: 1 }, { key: 'window', points: 1, count: 1 }] })).toBe(
-      'Homely ♥♥♡♡♡: +1 a rug, +1 daylight from a window'
+      'Homely ♥♥♡♡♡: a rug (+1), daylight from a window (+1)'
     );
     expect(roomMoodLine({ hearts: 0, reasons: [] })).toBe('Bare ♡♡♡♡♡: nothing adds to it yet');
   });
@@ -155,7 +155,7 @@ describe('the reading in words', () => {
   it('is written in the language shown', async () => {
     await setLanguage('de');
     expect(roomMoodBadge({ hearts: 4 })).toBe('Gemütlich ♥♥♥♥♡');
-    expect(moodReasonText({ key: 'plants', points: 2, count: 2 })).toBe('+2 2 Pflanzen');
+    expect(moodReasonText({ key: 'plants', points: 2, count: 2 })).toBe('2 Pflanzen (+2)');
   });
 });
 
