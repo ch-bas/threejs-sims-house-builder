@@ -194,6 +194,7 @@ components/
     │   ├── room-transfer.ts             A room moved, mirrored, copied or pasted with its walls, items and zones as one plan, refused on any overlap (#925)
     │   ├── room-shapes.ts               Predefined room shape presets
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
+    │   ├── room-mood.ts                 Room cosiness (#1125): points with reasons from warm lamps, fire, plants, soft furnishings, rug, curtains, daylight, colour harmony and clutter, five hearts, per-storey cache, the walkers' mood shift; no collisions, loaded on first use
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
@@ -288,6 +289,7 @@ components/
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
     │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
+    │   │   ├── mood.ts                  Room cosiness: the plan badge's reading, its reasons and the Statistics section (#1125; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -493,7 +495,8 @@ components/
     │   ├── use-shift-held.ts            Whether Shift is down, for tools that read it between pointer events (#723)
     │   ├── use-wall-edit.ts             The gesture of moving a selected wall, in both views: preview per move, one dispatch on release (#718)
     │   ├── use-wall-move.ts             Moving a selected partition (#718): one undo step and cue per move; paintWallGhosts draws the 3D ghosts once the scene exists
-    │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores while the plan shows (#905)
+    │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores and cosiness badges while the plan shows (#905, #1125)
+    │   ├── room-mood-module.ts          Loads lib/room-mood.ts on first use (`useRoomMoodModule`, `roomMoodModule`) for the plan, zone chip, Statistics and walkers (#1125)
     │   ├── use-room-stamp.ts            The room stamp in hand: ghost under the pointer, click to drop, drag to size (#724)
     │   ├── use-room-transfer.ts         The room transfer commands (#925): plan, hard budget, history step and the one cue per move, mirror, copy or paste
     │   ├── use-selection-actions.ts     The selection: primary, extras, selected wall; the ghost-selection guards, group expansion, custom sets (#117, #154, #224)
@@ -577,6 +580,7 @@ components/
         ├── sets-panel.tsx
         ├── my-furniture-panel.tsx       My furniture (#1110): the player's own pieces in the Buy tab, placed through the catalogue's add; the new-piece form
         ├── statistics-panel.tsx
+        ├── room-mood-section.tsx        Statistics' cosiness rows: each zone's hearts and reasons, from the held editor (#1125)
         ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
         ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
         ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
@@ -632,7 +636,7 @@ components/
         ├── status-toast.tsx             Status chips for notify() — export / share outcomes
         ├── confirm-dialog.tsx           The askConfirm() modal: focus trap, Enter confirms, Escape cancels (#649)
         ├── room-transfer-row.tsx        The zone chip's room row: Select room, then move by arrows, mirror, copy and paste it with its walls (#925)
-        ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905), then the inline name field
+        ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905) and its cosiness with reasons (#1125), then the inline name field
         ├── plan-calibration-chip.tsx    Floor plan calibration chip (#726): pick two points, type the length, drag into place, then offer the house size from two outside corners
         ├── ground-draw-chip.tsx         The garden-surface tool's chip (#924): what a drag lays, Done; ends the tool off the ground floor's plan
         ├── dev-diagnostics.tsx          `?debug` overlay: draw calls, triangles, geometries, textures, programs, frames

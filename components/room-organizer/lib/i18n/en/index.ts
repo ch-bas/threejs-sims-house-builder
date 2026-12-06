@@ -29,6 +29,7 @@ import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
+import { mood } from './mood';
 import { notices } from './notices';
 import { options } from './options';
 import { panelsB } from './panels-b';
@@ -77,6 +78,7 @@ export const EN = {
   furniture,
   game,
   keys,
+  mood,
   notices,
   options,
   panelsBBuild,

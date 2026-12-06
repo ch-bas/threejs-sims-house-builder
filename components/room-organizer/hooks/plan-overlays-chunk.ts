@@ -9,6 +9,6 @@
 export { drawDeliveryRoute } from '../canvas-2d/delivery-overlay';
 export { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from '../canvas-2d/electrical-plan';
 export { drawPlanChecks } from '../canvas-2d/plan-checks';
-export { drawSunHours, drawSunHoursLegend } from '../canvas-2d/sun-hours-overlay';
+export { drawSunHours, drawSunHoursLegend, sunHoursLabelBoxes } from '../canvas-2d/sun-hours-overlay';
 export { cachedRoomSunHours, planSunHours } from '../lib/sun-hours';
 export { buildSunHoursOverlay, removeSunHoursOverlay } from '../three/sun-hours-overlay';

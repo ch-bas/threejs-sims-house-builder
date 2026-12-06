@@ -33,7 +33,7 @@ import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stair
 import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
 import type { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
 import type { drawPlanChecks, PlanChecksOverlay } from './plan-checks';
-import type { drawSunHours, drawSunHoursLegend } from './sun-hours-overlay';
+import type { drawSunHours, drawSunHoursLegend, sunHoursLabelBoxes } from './sun-hours-overlay';
 import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
@@ -140,8 +140,9 @@ export interface Render2DOptions {
    * The active storey's room scores by zone id (`activeStoreyRoomScores`, #905):
    * the on-screen plan writes "Kitchen · ★★★☆☆" under a scored zone's name.
    * Game state, not drawing data: thumbnails, the blueprint and the exports never pass it.
+   * `moodLine` (#1125) is the room's cosiness reading ("Cosy ♥♥♥♥♡"), drawn on a tag of its own under the stars.
    */
-  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'>> | undefined;
+  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'> & { moodLine?: string }> | undefined;
   /** The sun-hours overlay (#1106): the active storey's rooms with their hours, and the site's day. The editor's plan only. */
   sunHours?: { rooms: readonly RoomSunHours[]; day: number } | undefined;
   /** The delivery check's route and pinch point (#1109): the editor's plan, never prints, thumbnails or exports. */
@@ -158,6 +159,7 @@ export interface Render2DOptions {
 /** What `overlayDrawers` holds. */
 export interface PlanOverlayDrawers {
   drawSunHours: typeof drawSunHours;
+  sunHoursLabelBoxes: typeof sunHoursLabelBoxes;
   drawSunHoursLegend: typeof drawSunHoursLegend;
   drawElectricalLayer: typeof drawElectricalLayer;
   drawElectricalLegend: typeof drawElectricalLegend;
@@ -382,7 +384,9 @@ export function render2DTopDown(options: Render2DOptions): void {
   if (options.sunHours && drawers?.drawSunHours) drawers.drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);
-  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores);
+  // The cosiness tag (#1125) keeps clear of the sun hours written in each room.
+  const keepClear = options.sunHours && options.roomScores && drawers?.sunHoursLabelBoxes ? drawers.sunHoursLabelBoxes(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY }) : [];
+  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores, keepClear);
 
   const heatmapPeak = options.showHeatmap ? drawHeatmap(ctx, layout, floor.items, offsetX, offsetY, scale) : 0;
 
@@ -747,7 +751,8 @@ function drawZoneLabels(
   showArea: boolean,
   thumbnail: boolean,
   unit: LengthUnit,
-  roomScores: Render2DOptions['roomScores']
+  roomScores: Render2DOptions['roomScores'],
+  keepClear: readonly Rect[] = []
 ): RoomScoreLine[] {
   const lines: RoomScoreLine[] = [];
   const zones = floor.zones ?? [];
@@ -791,6 +796,23 @@ function drawZoneLabels(
       const width = ctx.measureText(line).width;
       if (width + 2 * ROOM_SCORE_PAD_PX > w - 4) continue;
       lines.push({ text: line, x: cx, y: lineY, width });
+      lineY += 16;
+    }
+    // Its cosiness (#1125), on a tag of its own under the stars, when it fits
+    // too: moved further down, still inside the zone, past any sun hours or
+    // other room's tag in the way.
+    const mood = score?.moodLine;
+    if (mood) {
+      ctx.font = ROOM_SCORE_FONT;
+      const width = ctx.measureText(mood).width;
+      const half = width / 2 + ROOM_SCORE_PAD_PX;
+      if (2 * half <= w - 4) {
+        const clashes = (at: number): boolean =>
+          [...keepClear, ...lines.map(tagBox)].some((box) => cx - half < box.right && cx + half > box.left && at - 7 < box.bottom && at + 7 > box.top);
+        let at = lineY;
+        while (at + 7 <= y + h && clashes(at)) at += ROOM_TAG_STEP_PX;
+        if (at + 7 <= y + h) lines.push({ text: mood, x: cx, y: at, width });
+      }
     }
   }
   ctx.restore();
@@ -807,6 +829,14 @@ interface RoomScoreLine {
 
 const ROOM_SCORE_FONT = 'bold 10px Arial';
 const ROOM_SCORE_PAD_PX = 4;
+/** How far a cosiness tag moves down at a time to get clear of a label (#1125). */
+const ROOM_TAG_STEP_PX = 8;
+
+/** The box a tag takes, as drawRoomScoreLines draws it. */
+function tagBox(line: RoomScoreLine): Rect {
+  const half = line.width / 2 + ROOM_SCORE_PAD_PX;
+  return { left: line.x - half, top: line.y - 7, right: line.x + half, bottom: line.y + 7 };
+}
 
 /** The stars lines, each on a white tag so they read over furniture as well as floor. */
 function drawRoomScoreLines(ctx: CanvasRenderingContext2D, lines: readonly RoomScoreLine[]): void {
