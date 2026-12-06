@@ -3031,6 +3031,9 @@ button.pc-danger-ink:hover:not(:disabled) {
     width: 36px !important;
     height: 36px !important;
     margin: 2px;
+  }
+}
+
 /* v24-reach-fit */
 /* Layout actions (#1149): a label wraps inside its button, only between
    words (no "Ta-maño", no "サイ / ズ別"). In the Arrange row the icon goes
