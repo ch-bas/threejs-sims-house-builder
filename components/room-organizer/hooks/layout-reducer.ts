@@ -200,9 +200,10 @@ export type LayoutAction =
   // materials take-off rates (#1105) — on the building
   | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null }
   // the player's own images (#1111) — target the active floor
-  | { type: 'setItemPhoto'; id: string; ref: string | null }
-  | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null }
-  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined };
+  // `floorId`: the storey the image was picked on (#1111); refused once another is active.
+  | { type: 'setItemPhoto'; id: string; ref: string | null; floorId?: string | undefined }
+  | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null; floorId?: string | undefined }
+  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1368,7 +1369,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // The player's own images (#1111): refs and tile sizes only. A photo
     // isn't geometry, so a lock doesn't stop it.
     case 'setItemPhoto':
-      return withActiveFloor(state, (floor) => {
+      return withPickedFloor(state, action.floorId, (floor) => {
         let changed = false;
         const items = floor.items.map((item) => {
           if (item.id !== action.id) return item;
@@ -1379,9 +1380,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return changed ? { ...floor, items } : floor;
       });
     case 'setSurfaceImage':
-      return withActiveFloor(state, (floor) => withSurfaceImage(floor, action.target, action.image));
+      return withPickedFloor(state, action.floorId, (floor) => withSurfaceImage(floor, action.target, action.image));
     case 'setInteriorWallImage':
-      return withActiveFloor(state, (floor) => {
+      return withPickedFloor(state, action.floorId, (floor) => {
         const walls = floor.interiorWalls;
         const index = walls?.findIndex((wall) => wall.id === action.id) ?? -1;
         const wall = walls?.[index];
@@ -1492,6 +1493,12 @@ function withActiveFloor(state: LayoutState, update: (floor: FloorLayout) => Flo
   if (next === current) return state;
   const nextFloors = floors.map((floor, index) => (index === state.activeFloorIndex ? next : floor));
   return { ...state, layout: { ...state.layout, floors: nextFloors } };
+}
+
+/** `withActiveFloor`, refused (same state) when `floorId` is given and isn't the active storey's (#1111). */
+function withPickedFloor(state: LayoutState, floorId: string | undefined, update: (floor: FloorLayout) => FloorLayout): LayoutState {
+  if (floorId !== undefined && state.layout.floors[state.activeFloorIndex]?.id !== floorId) return state;
+  return withActiveFloor(state, update);
 }
 
 /** Fields of an item to change; an explicit `undefined` clears an optional one. */

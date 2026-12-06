@@ -7,7 +7,7 @@ import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { formatMetres, formatSize, lengthInputValue, parseLength } from '../lib/format';
 import { MAX_TILE_SIZE, MIN_TILE_SIZE, clampTileSize } from '../lib/user-images';
-import { PICKER_BUTTON_STYLE, UserImagePicker } from './user-image-picker';
+import { MissingImageNote, PICKER_BUTTON_STYLE, UserImagePicker, useUserImageMissing } from './user-image-picker';
 import type { SurfaceImage } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -42,9 +42,11 @@ export function SurfaceImageRow({ target }: { target: SurfaceImageTarget }): JSX
           ? partition?.imageB
           : partition?.image;
 
-  const apply = (image: SurfaceImage | null): void => {
-    if (target.kind === 'partition') actions.setInteriorWallImage(target.id, image, target.side);
-    else actions.setSurfaceImage(target.kind, image);
+  const missing = useUserImageMissing(current?.ref);
+
+  const apply = (image: SurfaceImage | null, floorId: string = floor.id): void => {
+    if (target.kind === 'partition') actions.setInteriorWallImage(target.id, image, target.side, floorId);
+    else actions.setSurfaceImage(target.kind, image, floorId);
   };
 
   const [width, setWidth] = useState('');
@@ -93,9 +95,11 @@ export function SurfaceImageRow({ target }: { target: SurfaceImageTarget }): JSX
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <UserImagePicker
           label={current ? t('photos.changeImage') : t('photos.chooseImage')}
-          onPicked={(ref, aspect) =>
-            apply({ ref, w: current?.w ?? FIRST_TILE, h: current?.h ?? clampTileSize(FIRST_TILE * aspect) ?? FIRST_TILE })
-          }
+          // A new image keeps the tile's width and takes its own shape.
+          onPicked={(ref, aspect, floorId) => {
+            const w = current?.w ?? FIRST_TILE;
+            apply({ ref, w, h: clampTileSize(w * aspect) ?? w }, floorId);
+          }}
         />
         {current && (
           <button type="button" className="pc-tile" disabled={exploring} style={PICKER_BUTTON_STYLE} onClick={() => apply(null)}>
@@ -103,6 +107,12 @@ export function SurfaceImageRow({ target }: { target: SurfaceImageTarget }): JSX
           </button>
         )}
       </div>
+      {missing && <MissingImageNote />}
+      {target.kind === 'walls' && (
+        <div className="pc-blurb" style={{ fontSize: 11 }}>
+          {t('photos.wallsNote')}
+        </div>
+      )}
       {current && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>

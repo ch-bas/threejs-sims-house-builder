@@ -179,11 +179,11 @@ export interface LayoutActions {
   /** The materials take-off's rates (#1105); null hands every rate back to its default. */
   setTakeoffRates(rates: TakeoffRatesEdit | null): void;
   /** A frame's, TV's or rug's own photo (#1111), by image ref; null takes it off. */
-  setItemPhoto(id: string, ref: string | null): void;
+  setItemPhoto(id: string, ref: string | null, floorId?: string): void;
   /** The active storey's floor or outer walls as the player's own image (#1111); null clears. */
-  setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null): void;
+  setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null, floorId?: string): void;
   /** A partition's own image finish (#1111); without a side, both faces. */
-  setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide): void;
+  setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide, floorId?: string): void;
 }
 
 export interface UseLayoutStateResult {

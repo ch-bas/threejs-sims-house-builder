@@ -88,6 +88,19 @@ describe('picking a room (#925)', () => {
     expect([copied.color, copied.colorB]).not.toContain('#00ff00');
   });
 
+  it("copies the player's image on that face, not the other one (#1111)", () => {
+    const own = { ref: `sha256-${'a'.repeat(64)}`, w: 0.5, h: 0.5 };
+    const theirs = { ref: `sha256-${'b'.repeat(64)}`, w: 0.5, h: 0.5 };
+    const split = [wall('mid', 0, -4, 0, 4, { image: own, imageB: theirs })];
+    const plain = house({ interiorWalls: split });
+    const layout = house({ interiorWalls: split, zones: [zoneAt(plain, 2.5, 0, 'right')] });
+    const room = roomArrangement(layout, 0, { x: -2.5, z: 0 });
+    if ('refusal' in room) throw new Error(room.refusal);
+    const copied = room.sides.find((side) => side.x1 === 0 && side.x2 === 0)!;
+    expect([copied.image, copied.imageB]).toContainEqual(own);
+    expect([copied.image?.ref, copied.imageB?.ref]).not.toContain(theirs.ref);
+  });
+
   it('takes the partition of an unnamed neighbour along', () => {
     const room = roomArrangement(house({ interiorWalls: [wall('mid', 0, -4, 0, 4)] }), 0, { x: -2.5, z: 0 });
     if ('refusal' in room) throw new Error(room.refusal);

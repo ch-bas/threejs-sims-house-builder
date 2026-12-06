@@ -153,4 +153,14 @@ describe('user images (#1111)', () => {
     expect(papered.layout.floors[0]!.interiorWalls![0]!.image?.ref).toBe(REF_B);
     expect(layoutReducer(state, { type: 'setInteriorWallImage', id: 'nope', image: null })).toBe(state);
   });
+
+  it('reducer: an image picked on one storey is refused once another is active', () => {
+    const state = { layout: house([floor({ items: [item()], interiorWalls: [wall] })]), activeFloorIndex: 0 };
+    const here = state.layout.floors[0]!.id;
+    const image = { ref: REF_B, w: 0.5, h: 1 };
+    expect(layoutReducer(state, { type: 'setItemPhoto', id: 'p', ref: REF_A, floorId: 'elsewhere' })).toBe(state);
+    expect(layoutReducer(state, { type: 'setSurfaceImage', target: 'floor', image, floorId: 'elsewhere' })).toBe(state);
+    expect(layoutReducer(state, { type: 'setInteriorWallImage', id: 'w', image, floorId: 'elsewhere' })).toBe(state);
+    expect(layoutReducer(state, { type: 'setSurfaceImage', target: 'floor', image, floorId: here }).layout.floors[0]!.floorImage).toEqual(image);
+  });
 });

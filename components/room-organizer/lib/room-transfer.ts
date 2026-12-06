@@ -11,6 +11,7 @@ import { floorRooms, onRing, pointInRing, type DetectedRoom } from './room-detec
 import { MAX_INTERIOR_WALLS_PER_FLOOR, MAX_ITEMS_PER_FLOOR } from './schema';
 import { storeyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entrancePlanOutline } from './street';
+import { imageWallSide } from './user-images';
 import { patternWallSide, paintWallSide, wallSideAt, wallSideColor, wallSidePattern } from './wall-sides';
 import { MIN_WALL_LENGTH } from './wall-snap';
 import { MAX_ZONES, clampZoneRect, isRoomZone, regionShape, zoneContains, zoneInPorch, zoneRings, zoneShapeFits } from './zones';
@@ -205,6 +206,9 @@ function withRoomFace(side: InteriorWall, source: InteriorWall, anchor: Vec2): I
   if (source.color !== undefined || source.colorB !== undefined) wall = paintWallSide(wall, wallSideColor(source, from), to);
   const pattern = wallSidePattern(source, from);
   if (pattern !== 'solid') wall = patternWallSide(wall, pattern, to);
+  // The player's own image on that face (#1111) comes along too.
+  const image = from === 'b' ? source.imageB : source.image;
+  if (image) wall = imageWallSide(wall, image, to);
   return wall;
 }
 

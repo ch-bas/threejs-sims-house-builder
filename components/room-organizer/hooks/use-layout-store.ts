@@ -213,9 +213,9 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     // Take-off rates (#1105).
     setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
     // The player's own images (#1111).
-    setItemPhoto: (id, ref) => dispatch({ type: 'setItemPhoto', id, ref }),
-    setSurfaceImage: (target, image) => dispatch({ type: 'setSurfaceImage', target, image }),
-    setInteriorWallImage: (id, image, side) => dispatch({ type: 'setInteriorWallImage', id, image, side }),
+    setItemPhoto: (id, ref, floorId) => dispatch({ type: 'setItemPhoto', id, ref, floorId }),
+    setSurfaceImage: (target, image, floorId) => dispatch({ type: 'setSurfaceImage', target, image, floorId }),
+    setInteriorWallImage: (id, image, side, floorId) => dispatch({ type: 'setInteriorWallImage', id, image, side, floorId }),
   };
 
   return {

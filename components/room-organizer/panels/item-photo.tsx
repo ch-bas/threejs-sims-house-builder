@@ -5,7 +5,7 @@ import { useRoomEditor } from '../contexts';
 import { useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
 import { itemPhotoRef } from '../lib/user-images';
-import { PICKER_BUTTON_STYLE, UserImagePicker } from './user-image-picker';
+import { MissingImageNote, PICKER_BUTTON_STYLE, UserImagePicker, useUserImageMissing } from './user-image-picker';
 import type { FurnitureItem } from '../lib/types';
 
 /**
@@ -18,20 +18,23 @@ export function ItemPhoto({ item }: { item: FurnitureItem }): JSX.Element {
   const { actions } = useRoomEditor();
   const exploring = useExploring();
   const headingId = useId();
-  const has = itemPhotoRef(item) !== null;
+  const ref = itemPhotoRef(item);
+  const has = ref !== null;
+  const missing = useUserImageMissing(ref);
   return (
     <div role="group" aria-labelledby={headingId} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div id={headingId} className="pc-hud-header" style={{ fontSize: 10, opacity: 0.85 }}>
         {t('photos.title')}
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <UserImagePicker label={has ? t('photos.change') : t('photos.choose')} onPicked={(ref) => actions.setItemPhoto(item.id, ref)} />
+        <UserImagePicker label={has ? t('photos.change') : t('photos.choose')} onPicked={(picked, _aspect, floorId) => actions.setItemPhoto(item.id, picked, floorId)} />
         {has && (
           <button type="button" className="pc-tile" disabled={exploring} style={PICKER_BUTTON_STYLE} onClick={() => actions.setItemPhoto(item.id, null)}>
             {t('photos.remove')}
           </button>
         )}
       </div>
+      {missing && <MissingImageNote />}
       {has && (
         <div className="pc-blurb" style={{ fontSize: 11 }}>
           {t('photos.shareNote')}
