@@ -82,10 +82,15 @@ describe('own images across tabs (#1163)', () => {
     const records = new Map<string, string>();
     let land: () => void = () => undefined;
     let landed = false;
+    let putCalled: () => void = () => undefined;
+    const putStarted = new Promise<void>((resolve) => {
+      putCalled = resolve;
+    });
     setUserImageBackendForTests({
       get: (ref) => Promise.resolve(landed ? (records.get(ref) ?? null) : null),
       put: (ref, image) =>
         new Promise<void>((resolve) => {
+          putCalled();
           land = () => {
             records.set(ref, image);
             landed = true;
@@ -95,6 +100,9 @@ describe('own images across tabs (#1163)', () => {
     });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const keeping = keepUserImage(IMAGE);
+    // Hashing is async and slow on a busy runner: the wait starts only once the
+    // write is under way, so advance the clock after the put has begun.
+    await putStarted;
     await vi.advanceTimersByTimeAsync(USER_IMAGE_WAIT_MS + 1);
     const kept = await keeping;
     vi.useRealTimers();
