@@ -920,8 +920,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         // Doors, windows and cameras belong to their wall and stay on it:
         // orbiting them and re-snapping to the nearest wall stacked every
         // opening of one wall on the same spot (#583).
+        // The electrical layer's wall fittings (#1112) stay on their wall the same way.
         const selected = floor.items.filter(
-          (item) => action.ids.has(item.id) && item.position && !isWallMounted(item.type)
+          (item) => action.ids.has(item.id) && item.position && !isWallMounted(item.type) && !isWallFitting(item.type)
         );
         if (selected.length === 0) return floor;
         let cx = 0;
@@ -1579,10 +1580,10 @@ function clampWall(wall: InteriorWall): InteriorWall | null {
 /**
  * Whether rotateSelection turns `item` when it is selected: not when locked
  * (#115, #209), not the porch's door (#357), and not a door, window or camera,
- * which stays on its wall (#583).
+ * which stays on its wall (#583), nor a socket or a switch (#1112).
  */
 function turnsInSelection(item: FurnitureItem): boolean {
-  return !item.locked && item.id !== ENTRANCE_DOOR_ID && !isWallMounted(item.type);
+  return !item.locked && item.id !== ENTRANCE_DOOR_ID && !isWallMounted(item.type) && !isWallFitting(item.type);
 }
 
 /** Whether rotateSelection over `ids` turns anything: if not, R is refused. */

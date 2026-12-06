@@ -1,5 +1,5 @@
 import { canopyBaseAgainst } from './canopy';
-import { isElectricalFitting } from './electrical-types';
+import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
@@ -218,12 +218,19 @@ function bandsOverlap(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
  * template (rug under sofa) red on load.
  */
 function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number | undefined): boolean {
-  // The electrical fittings (#1112) are thin plates on a wall or the ceiling:
-  // a sofa or a cupboard against the wall stands in front of a socket, not in
-  // it. They collide only with each other, where their bands meet.
-  const fittingA = isElectricalFitting(a.type);
-  const fittingB = isElectricalFitting(b.type);
-  if (fittingA || fittingB) return fittingA && fittingB && bandsOverlap(a, b, storeyHeight) && itemsOverlap(a, b);
+  // A socket or a switch (#1112) is a thin plate on a wall: a sofa or a
+  // cupboard against the wall stands in front of it, not in it. It collides
+  // with another plate where their bands meet, and with a door or a window
+  // it would sit in the gap of. The ceiling light point is hung like a
+  // pendant and takes the hung rules below.
+  const plateA = isWallFitting(a.type);
+  const plateB = isWallFitting(b.type);
+  if (plateA || plateB) {
+    if (plateA && plateB) return bandsOverlap(a, b, storeyHeight) && itemsOverlap(a, b);
+    if (plateA && isOpening(b.type)) return openingUnderDecor(a, [b], storeyHeight) !== null;
+    if (plateB && isOpening(a.type)) return openingUnderDecor(b, [a], storeyHeight) !== null;
+    return false;
+  }
   if (isWallMounted(a.type) !== isWallMounted(b.type)) return false;
   // Within the wall layer, a camera mounts at 2.4 m — clear of every door
   // (2.05 m) and window, so camera-over-the-entrance is intended use, not a

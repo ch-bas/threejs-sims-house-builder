@@ -2,6 +2,7 @@ import { activeWriteOff, budgetBlockedReason, furnitureSpend, hardBudgetLoss, is
 import { catalogFields } from './catalog-variants';
 import { CURRENCY_SYMBOL, FURNITURE_CATALOG } from './constants';
 import { notify } from './editor-notices';
+import { isElectricalFitting } from './electrical-types';
 import { floorKeepOut } from './floor-keep-out';
 import { entersCutout } from './footprint';
 import { formatNumber } from './format';
@@ -129,10 +130,11 @@ export function surpriseLayout(options: SurpriseOptions): FurnitureItem[] {
 
 /**
  * Structure and site, which Surprise keeps (#448): doors, windows and
- * cameras (the entrance door among them), stairs, and the garden.
+ * cameras (the entrance door among them), stairs, the garden, and the
+ * electrical fittings, which are wiring rather than furniture (#1112).
  */
 export function keptBySurprise(item: Pick<FurnitureItem, 'type' | 'category'>): boolean {
-  return isWallMounted(item.type) || item.type === 'stairs' || item.category === 'outdoor';
+  return isWallMounted(item.type) || isElectricalFitting(item.type) || item.type === 'stairs' || item.category === 'outdoor';
 }
 
 /** Whether Surprise would replace anything on this floor, i.e. whether to ask first. */
