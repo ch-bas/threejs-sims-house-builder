@@ -165,12 +165,12 @@ export interface RoofWing {
   slope: number;
   /**
    * A gable's side wing only: the stretch across it that lies between the
-   * main wing's gable walls, and where along it the eaves outside that
-   * stretch begin. Out past a main gable wall the side wing's eave runs only
-   * from the main wing's eave to its own gable, so it never shows as a ledge
-   * in front of the main gable.
+   * main wing's gable walls. Out past a main gable wall the side wing keeps
+   * only what stands above the main wing's slope (there just a verge), so it
+   * meets the verge along the valley line and never shows as a ledge in
+   * front of the main gable (#1143).
    */
-  under?: { across: [number, number]; eavesFrom: number };
+  under?: { across: [number, number] };
 }
 
 /** What an L roof depends on: `height` is the depth, as on `RoomLayout`. */
@@ -266,7 +266,7 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
         halfSpan: zHalf,
         peak: otherPeak,
         slope: otherPeak / zHalf,
-        under: { across: [xx0, xx1], eavesFrom: north ? ridgeAt - xHalf : ridgeAt + xHalf },
+        under: { across: [xx0, xx1] },
       },
     ];
   }
@@ -282,7 +282,7 @@ export function lRoofWings(roof: RoofShapeInput, building: LRoofBuilding): RoofW
       halfSpan: xHalf,
       peak: otherPeak,
       slope: otherPeak / xHalf,
-      under: { across: [zz0, zz1], eavesFrom: east ? ridgeAt + zHalf : ridgeAt - zHalf },
+      under: { across: [zz0, zz1] },
     },
   ];
 }
