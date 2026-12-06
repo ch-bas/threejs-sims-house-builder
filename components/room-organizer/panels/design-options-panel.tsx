@@ -21,6 +21,7 @@ import {
   makeOption,
   nextOptionLetter,
   optionLayout,
+  optionOpenElsewhere,
   subscribeOptions,
   type OptionLetter,
   type OptionRefusal,
@@ -56,6 +57,8 @@ function refusalText(reason: OptionRefusal): string {
       return translate('options.opening');
     case 'otherTab':
       return translate('options.otherTab');
+    case 'otherSave':
+      return translate('options.otherSave');
     case 'unsaved':
       return translate('options.unsaved');
     case 'newer':
@@ -129,9 +132,25 @@ export function DesignOptionsPanel(): JSX.Element | null {
   }, [attachedNow]);
   if (touring) return null;
 
-  const handleMake = () => {
+  /** Another tab has an option of this house open: go on here only when asked. Null: declined. */
+  const askTakeOver = async (houseId: string | undefined): Promise<boolean | null> => {
+    const elsewhere = optionOpenElsewhere(houseId);
+    if (elsewhere === null) return false;
+    const ok = await askConfirm({
+      title: translate('options.takeOverTitle', { letter: elsewhere }),
+      body: translate('options.takeOverBody', { letter: elsewhere }),
+      confirmLabel: translate('options.takeOverConfirm'),
+    });
+    return ok ? true : null;
+  };
+
+  const handleMake = async () => {
+    const asked = layoutStore.getState().layout;
+    const takeOver = isAttached(asked.id) ? false : await askTakeOver(asked.id);
+    if (takeOver === null) return;
     const current = layoutStore.getState().layout;
-    const result = makeOption(current);
+    if (current.id !== asked.id) return;
+    const result = makeOption(current, { takeOver });
     if (!result.ok) {
       setNote({ text: () => refusalText(result.reason), error: true });
       return;
@@ -157,6 +176,8 @@ export function DesignOptionsPanel(): JSX.Element | null {
     // The house on screen is none of the options: it is stored nowhere but
     // its restore point, so ask as any load over it asks.
     const attached = isAttached(asked.id);
+    const takeOver = attached ? false : await askTakeOver(asked.id);
+    if (takeOver === null) return;
     if (!attached && !(await confirmReplace(asked, { title: translate('options.openTitle', { letter }) }))) return;
     // The option's floor-plan image, when its copy names it by ref (#936),
     // before anything is stored: the switch itself must not wait.
@@ -167,7 +188,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
     if (openingHouseNow() !== null) return refuse('opening');
     const flushed = flushPendingSave();
     if (flushed !== 'saved') return refuse(flushed === 'newer' ? 'newer' : 'unsaved');
-    const result = commitOptionSwitch(layoutStore.getState().layout, letter, resolved, { expectAttached: attached });
+    const result = commitOptionSwitch(layoutStore.getState().layout, letter, resolved, { expectAttached: attached, takeOver });
     if (!result.ok) {
       // Another tab switched or forked meanwhile: the list shows this tab unattached now.
       if (result.reason === 'otherTab') refresh();
@@ -222,7 +243,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
             className="flex-1"
             disabled={exploring}
             {...(exploring ? lockTitle : { title: unattached ? t('options.keepAsHelp') : t('options.makeHelp') })}
-            onClick={handleMake}
+            onClick={() => void handleMake()}
           >
             {keepLetter !== null ? t('options.keepAs', { letter: keepLetter }) : t('options.make')}
           </Button>

@@ -57,4 +57,9 @@ export const options = {
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} design option, as a shared house is being toured', other: '{count} design options, as a shared house is being toured' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Its {count} design option is added beside yours; none of yours is replaced.', other: 'Its {count} design options are added beside yours; none of yours is replaced.' }),
   otherTab: 'Another tab changed these options, so the house on screen is no longer one of them. Keep it as an option, or open one in its place.',
+  otherSave: 'Another tab saved its house here since this one did. Take in that change first, then try again.',
+  letGoNotStored: 'Option {letter} couldn’t be stored: storage is full. The house as you left it is in Manage → Saved Layouts → History.',
+  takeOverTitle: 'Option {letter} is open in another tab',
+  takeOverBody: 'Go on here? The other tab then stops saving into option {letter}, and its house stays on its screen.',
+  takeOverConfirm: 'Go on here',
 } as const;

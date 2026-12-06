@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} tasarım seçeneği (paylaşılan bir ev geziliyor)' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: 'Dosyadaki {count} tasarım seçeneği sizinkilerin yanına eklenir; sizinkilerin hiçbiri değiştirilmez.' }),
   otherTab: 'Başka bir sekme bu seçenekleri değiştirdi, bu yüzden ekrandaki ev artık bunlardan biri değil. Onu bir seçenek olarak saklayın ya da yerine bir seçenek açın.',
+  otherSave: 'Başka bir sekme o zamandan beri kendi evini buraya kaydetti. Önce o değişikliği alın, sonra yeniden deneyin.',
+  letGoNotStored: 'Seçenek {letter} saklanamadı: depolama dolu. Evin bıraktığınız hali Yönet → Kayıtlı düzenler → Geçmiş bölümünde.',
+  takeOverTitle: 'Seçenek {letter} başka bir sekmede açık',
+  takeOverBody: 'Burada devam edilsin mi? Diğer sekme artık seçenek {letter} içine kaydetmez ve evi kendi ekranında kalır.',
+  takeOverConfirm: 'Burada devam et',
 };

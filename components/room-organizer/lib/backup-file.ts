@@ -125,8 +125,8 @@ function optionsNote(sets: ParsedBackup['designOptions']): string | null {
 }
 
 /** The file's design options added beside this browser's own (#1113): what happened, as a sentence, or null with none. */
-function addFileOptions(sets: ParsedBackup['designOptions'], current: RoomLayout): string | null {
-  if (!sets || sets.length === 0) return null;
+function addFileOptions(sets: ParsedBackup['designOptions'], current: RoomLayout): { text: string | null; added: number } {
+  if (!sets || sets.length === 0) return { text: null, added: 0 };
   const report = importOptionSets(sets, current);
   const lines = [
     report.added > 0 ? t('storage.restoreAdded', { list: t('options.countOptions', { count: report.added }) }) : null,
@@ -134,7 +134,7 @@ function addFileOptions(sets: ParsedBackup['designOptions'], current: RoomLayout
     report.inTour > 0 ? t('storage.restoreNotAdded', { list: t('options.skippedInTour', { count: report.inTour }) }) : null,
     report.noRoom > 0 ? t('storage.restoreDidntFit', { list: t('options.countOptions', { count: report.noRoom }) }) : null,
   ].filter((line): line is string => line !== null);
-  return lines.length > 0 ? sentences(lines) : null;
+  return { text: lines.length > 0 ? sentences(lines) : null, added: report.added };
 }
 
 /** What the backup holds that a Replace leaves out, as a sentence, or null. */
@@ -251,11 +251,12 @@ export async function offerBackupReplace(text: string, fileName: string, current
   if (asked.ops.length === 0) {
     const added = addFileOptions(parsed.bundle.designOptions, current());
     notify(
-      sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked), added].filter((line): line is string => line !== null)),
+      sentences([t('storage.replaceNothing', { file: fileName }), leftOutText(asked), added.text].filter((line): line is string => line !== null)),
       'info'
     );
-    if (added !== null) afterChange();
-    return added !== null;
+    // Only an option added changed anything.
+    if (added.added > 0) afterChange();
+    return added.added > 0;
   }
   const ok = await askConfirm({
     title: t('storage.replaceTitle', { file: fileName }),
@@ -285,7 +286,7 @@ export async function offerBackupReplace(text: string, fileName: string, current
   const done = t(outcome.undoOffered ? 'storage.replaceDone' : 'storage.replaceDoneNoUndo', { changes: describeChanges(plan.changes) });
   const addedOptions = addFileOptions(parsed.bundle.designOptions, current());
   notify(
-    sentences([done, left, addedOptions].filter((line): line is string => line !== null)),
+    sentences([done, left, addedOptions.text].filter((line): line is string => line !== null)),
     left ? 'info' : 'success'
   );
   afterChange();

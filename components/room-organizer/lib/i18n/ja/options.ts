@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { other: 'デザイン案 {count} 件（共有された家を見学中のため）' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: 'ファイルのデザイン案 {count} 件はお使いの案に追加され、どれも置き換えられません。' }),
   otherTab: '別のタブがこれらの案を変更したため、表示中の家はもうどの案でもありません。案として残すか、代わりに案を開いてください。',
+  otherSave: 'その後、別のタブがここに自分の家を保存しました。先にその変更を取り込んでから、もう一度お試しください。',
+  letGoNotStored: '案 {letter} を保存できませんでした。ストレージがいっぱいです。離れたときの家は「管理 → 保存したレイアウト → 履歴」にあります。',
+  takeOverTitle: '案 {letter} は別のタブで開いています',
+  takeOverBody: 'ここで続けますか？ 別のタブは案 {letter} に保存しなくなり、その家はそのタブの画面に残ります。',
+  takeOverConfirm: 'ここで続ける',
 };

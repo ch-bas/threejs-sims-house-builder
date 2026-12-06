@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} opsi desain, karena rumah yang dibagikan sedang dilihat' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: '{count} opsi desainnya ditambahkan di samping milik Anda; tidak ada milik Anda yang diganti.' }),
   otherTab: 'Tab lain mengubah opsi ini, jadi rumah di layar bukan lagi salah satunya. Simpan sebagai opsi, atau buka opsi sebagai gantinya.',
+  otherSave: 'Tab lain sudah menyimpan rumahnya di sini sejak itu. Ambil perubahan itu dulu, lalu coba lagi.',
+  letGoNotStored: 'Opsi {letter} tidak bisa disimpan: penyimpanan penuh. Rumah seperti yang Anda tinggalkan ada di Kelola → Tata letak tersimpan → Riwayat.',
+  takeOverTitle: 'Opsi {letter} terbuka di tab lain',
+  takeOverBody: 'Lanjutkan di sini? Tab lain lalu berhenti menyimpan ke opsi {letter}, dan rumahnya tetap di layarnya.',
+  takeOverConfirm: 'Lanjutkan di sini',
 };

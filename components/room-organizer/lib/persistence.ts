@@ -317,6 +317,21 @@ export { classifyStorageError };
 export type SaveResult = { ok: true; json: string } | { ok: false; reason: SaveFailureReason };
 
 
+type MainSavedListener = (layout: RoomLayout, storage: VersionHistoryStore) => void;
+const mainSavedListeners = new Set<MainSavedListener>();
+
+/**
+ * Calls `listener` after every main save written, with the house saved and
+ * the storage it went to: a note that must travel with the main save (the
+ * design options' attachment, #1113) is written beside it.
+ */
+export function onMainSaved(listener: MainSavedListener): () => void {
+  mainSavedListeners.add(listener);
+  return () => {
+    mainSavedListeners.delete(listener);
+  };
+}
+
 /**
  * Persist the layout, or say why it couldn't be (#472). Restore points are
  * the lowest-priority tenant of the quota: a failed write evicts them
@@ -367,6 +382,7 @@ export function saveLayout(layout: RoomLayout, storage?: VersionHistoryStore, ve
       );
     }
     stampSavedBy(target, version);
+    for (const listener of [...mainSavedListeners]) listener(layout, target);
     return { ok: true, json };
   } catch (error) {
     // Reported to the caller so the HUD never shows "Saved" for a layout that

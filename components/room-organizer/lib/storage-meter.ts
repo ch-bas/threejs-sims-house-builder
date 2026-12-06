@@ -1,6 +1,6 @@
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
-import { DESIGN_OPTIONS_KEY } from './design-options';
+import { DESIGN_OPTIONS_KEY, DESIGN_OPTIONS_SAVED_KEY } from './design-options';
 import { t } from './i18n';
 import { LIBRARY_KEY_PREFIX, libraryHouseSlot } from './library';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
@@ -92,7 +92,7 @@ export function tenantOfKey(key: string): StorageTenant {
   if (key === STORAGE_KEY) return 'main';
   if (key.startsWith(LIBRARY_KEY_PREFIX)) return 'library';
   // Design options (#1113) are whole houses kept like library copies.
-  if (key === DESIGN_OPTIONS_KEY) return 'library';
+  if (key === DESIGN_OPTIONS_KEY || key === DESIGN_OPTIONS_SAVED_KEY) return 'library';
   if (key === VERSION_HISTORY_STORAGE_KEY || key === VERSION_HISTORY_META_KEY) return 'restorePoints';
   if (key === VERSION_KEPT_STORAGE_KEY) return 'keptVersions';
   if (isRecoveryKey(key)) return 'recovery';

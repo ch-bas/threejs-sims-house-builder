@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { other: '{count} 个设计方案（正在浏览共享的房子）' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { other: '文件中的 {count} 个设计方案会添加到你的方案旁边，不会替换你的任何方案。' }),
   otherTab: '另一个标签页更改了这些方案，因此当前显示的房子已不属于其中。可将它保存为一个方案，或打开某个方案替换它。',
+  otherSave: '另一个标签页之后在这里保存了它的房子。请先载入该更改，然后再试一次。',
+  letGoNotStored: '方案 {letter} 无法保存：存储空间已满。你离开时的房子在“管理 → 已保存布局 → 历史”中。',
+  takeOverTitle: '方案 {letter} 已在另一个标签页中打开',
+  takeOverBody: '在这里继续吗？另一个标签页将不再保存到方案 {letter}，它的房子仍留在它的屏幕上。',
+  takeOverConfirm: '在这里继续',
 };

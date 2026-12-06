@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} opción de diseño, porque se está visitando una casa compartida', other: '{count} opciones de diseño, porque se está visitando una casa compartida' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Su {count} opción de diseño se añade junto a las tuyas; ninguna de las tuyas se reemplaza.', other: 'Sus {count} opciones de diseño se añaden junto a las tuyas; ninguna de las tuyas se reemplaza.' }),
   otherTab: 'Otra pestaña cambió estas opciones, así que la casa en pantalla ya no es una de ellas. Guárdala como opción, o abre una en su lugar.',
+  otherSave: 'Otra pestaña guardó aquí su casa desde entonces. Incorpora primero ese cambio y vuelve a intentarlo.',
+  letGoNotStored: 'No se pudo guardar la opción {letter}: el almacenamiento está lleno. La casa tal como la dejaste está en Gestionar → Distribuciones guardadas → Historial.',
+  takeOverTitle: 'La opción {letter} está abierta en otra pestaña',
+  takeOverBody: '¿Seguir aquí? La otra pestaña deja de guardar en la opción {letter}, y su casa se queda en su pantalla.',
+  takeOverConfirm: 'Seguir aquí',
 };

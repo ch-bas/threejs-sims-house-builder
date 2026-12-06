@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} Entwurfsvariante, da gerade ein geteiltes Haus angesehen wird', other: '{count} Entwurfsvarianten, da gerade ein geteiltes Haus angesehen wird' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Seine {count} Entwurfsvariante kommt zu deinen hinzu; keine von deinen wird ersetzt.', other: 'Seine {count} Entwurfsvarianten kommen zu deinen hinzu; keine von deinen wird ersetzt.' }),
   otherTab: 'Ein anderer Tab hat diese Varianten geändert, deshalb ist das Haus auf dem Bildschirm keine von ihnen mehr. Behalte es als Variante, oder öffne stattdessen eine.',
+  otherSave: 'Ein anderer Tab hat seitdem sein Haus hier gespeichert. Übernimm zuerst diese Änderung und versuche es dann noch einmal.',
+  letGoNotStored: 'Variante {letter} konnte nicht gespeichert werden: Der Speicher ist voll. Das Haus, wie du es verlassen hast, liegt unter Verwalten → Gespeicherte Layouts → Verlauf.',
+  takeOverTitle: 'Variante {letter} ist in einem anderen Tab geöffnet',
+  takeOverBody: 'Hier weitermachen? Der andere Tab speichert dann nicht mehr in Variante {letter}, und sein Haus bleibt auf seinem Bildschirm.',
+  takeOverConfirm: 'Hier weitermachen',
 };

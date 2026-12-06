@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} variante de conception, car une maison partagée est en visite', other: '{count} variantes de conception, car une maison partagée est en visite' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'Sa {count} variante de conception s’ajoute aux vôtres ; aucune des vôtres n’est remplacée.', other: 'Ses {count} variantes de conception s’ajoutent aux vôtres ; aucune des vôtres n’est remplacée.' }),
   otherTab: 'Un autre onglet a modifié ces variantes : la maison à l’écran n’en fait plus partie. Gardez-la comme variante, ou ouvrez-en une à sa place.',
+  otherSave: 'Un autre onglet a enregistré sa maison ici depuis. Reprenez d’abord ce changement, puis réessayez.',
+  letGoNotStored: 'La variante {letter} n’a pas pu être enregistrée : le stockage est plein. La maison telle que vous l’avez laissée est dans Gérer → Agencements enregistrés → Historique.',
+  takeOverTitle: 'La variante {letter} est ouverte dans un autre onglet',
+  takeOverBody: 'Continuer ici ? L’autre onglet n’enregistre plus dans la variante {letter}, et sa maison reste à son écran.',
+  takeOverConfirm: 'Continuer ici',
 };

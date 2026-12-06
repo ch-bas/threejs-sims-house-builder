@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { getShownMode, readModeStamp, readStoredModeChoice, setShownMode } from '../lib/career/mode-guard';
-import { claimOnLoad } from '../lib/design-options';
+import { claimOnLoad, noteOtherTabSave } from '../lib/design-options';
 import { notify, type RefusedCue } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { snapshotBeforeReplace } from '../lib/restore-point';
@@ -113,6 +113,9 @@ export function useHouseLoading({
       clearHistory(layoutStore.getState().layout);
     }
   }, [remoteLayout, layout, actions, commitHistoryNow, clearHistory, clearTransientSelection, clearRemoteLayout]);
+
+  // Design options (#1113): while another tab's save waits, no option attaches here.
+  useEffect(() => noteOtherTabSave(remoteLayout !== null), [remoteLayout]);
 
   return { saveStatus, remoteLayout, clearRemoteLayout, adoptRemoteLayout, tourHouse, keepTourCopy, leaveTour, flushSave };
 }

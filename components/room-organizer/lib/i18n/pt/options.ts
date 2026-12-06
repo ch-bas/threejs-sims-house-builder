@@ -57,4 +57,9 @@ export const options: Translation<typeof en> = {
   skippedInTour: (p: MessageParams) => plural(n(p), { one: '{count} opção de projeto, porque uma casa compartilhada está sendo visitada', other: '{count} opções de projeto, porque uma casa compartilhada está sendo visitada' }),
   replaceAddsOnly: (p: MessageParams) => plural(n(p), { one: 'A {count} opção de projeto dele é adicionada ao lado das suas; nenhuma das suas é substituída.', other: 'As {count} opções de projeto dele são adicionadas ao lado das suas; nenhuma das suas é substituída.' }),
   otherTab: 'Outra aba mudou estas opções, então a casa na tela não é mais uma delas. Guarde-a como opção, ou abra uma no lugar dela.',
+  otherSave: 'Outra aba salvou a casa dela aqui desde então. Traga essa mudança primeiro e tente de novo.',
+  letGoNotStored: 'Não foi possível guardar a opção {letter}: o armazenamento está cheio. A casa como você a deixou está em Gerenciar → Layouts salvos → Histórico.',
+  takeOverTitle: 'A opção {letter} está aberta em outra aba',
+  takeOverBody: 'Continuar aqui? A outra aba deixa de salvar na opção {letter}, e a casa dela continua na tela dela.',
+  takeOverConfirm: 'Continuar aqui',
 };
