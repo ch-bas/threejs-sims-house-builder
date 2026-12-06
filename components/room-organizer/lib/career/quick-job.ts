@@ -3,7 +3,8 @@
  * wishes, half built, so a new player reaches a rating within two minutes.
  * Pure: no React, no Three.js. The commission comes from the commissions
  * module (`generateCommission(…, { quick: true })`), always the same one;
- * the house is its lot with the shell, the openings and a bed already in,
+ * the house is its lot with the shell, the openings, a bed, a bathroom and
+ * a table already in,
  * and room left (money and floor) for what the wishes ask for.
  *
  * Funds: the hard budget holds the client's budget alone. What came built
@@ -14,7 +15,7 @@ import { DEFAULT_ROOF } from '../constants';
 import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { commissionRef, generateCommission } from './commissions';
 import { QUICK_JOB_HOUSE_NAME } from './names';
-import type { FurnitureItem, RoomLayout } from '../types';
+import type { FurnitureItem, InteriorWall, RoomLayout } from '../types';
 import type { Commission, CommissionRef } from './types';
 
 /** The quick job's seed: one fixed commission, the same for every player. */
@@ -53,19 +54,27 @@ export function quickJobLot(commission: Commission): { width: number; depth: num
   return usable(width) && usable(depth) ? { width, depth } : FALLBACK_LOT;
 }
 
+/** The studio's bathroom in the back corner (m): wide along the back wall, deep into the room. */
+const BATH_WIDTH = 1.8;
+const BATH_DEPTH = 1.6;
+
 /**
  * The half-built studio: the front door, a window front and back, a bed
- * with its nightstand in the corner and a toilet and basin at the back,
- * each priced at nothing (the
- * client paid for them before the job). Seating, a kitchen and anything
- * else the wishes want are left to the player. Positions follow the
- * opening snap (north wall z = −depth/2, rotation 0; south +depth/2, π);
- * the front door keeps clear of the porch's middle 1.4 m.
+ * with its nightstand in the corner, a small bathroom (two walls and a
+ * door) round a toilet and a basin at the back, and a table for two, each
+ * priced at nothing (the client paid for them before the job). A kitchen
+ * and anything else the wishes want are left to the player. The bathroom
+ * and the table are why following the hints earns a fair rating (#1131):
+ * the critic marks an open toilet and meals eaten standing. Positions
+ * follow the opening snap (north wall z = −depth/2, rotation 0; south
+ * +depth/2, π); the front door keeps clear of the porch's middle 1.4 m.
  */
 export function quickJobItems(width: number, depth: number): FurnitureItem[] {
   const halfW = width / 2;
   const halfD = depth / 2;
-  return [
+  const bathX = halfW - BATH_WIDTH;
+  const bathZ = halfD - BATH_DEPTH;
+  const items: FurnitureItem[] = [
     {
       id: 'quick-door', type: 'door', category: 'structure', name: 'Door', width: 0.9, depth: 0.12, height: 2.05,
       color: '#6D4C41', icon: '🚪', price: 0, position: { x: Math.min(halfW - 0.8, Math.max(1.2, halfW - 1.4)), z: -halfD }, rotation: 0,
@@ -75,16 +84,17 @@ export function quickJobItems(width: number, depth: number): FurnitureItem[] {
       color: '#90CAF9', icon: '🪟', price: 0, position: { x: -halfW + 1.3, z: -halfD }, rotation: 0,
     },
     {
+      // Clear of the bathroom's wall on a small lot.
       id: 'quick-window-back', type: 'window', category: 'structure', name: 'Window', width: 1.2, depth: 0.12, height: 1.2,
-      color: '#90CAF9', icon: '🪟', price: 0, position: { x: 0, z: halfD }, rotation: Math.PI,
+      color: '#90CAF9', icon: '🪟', price: 0, position: { x: Math.min(0, bathX - 0.8), z: halfD }, rotation: Math.PI,
     },
     {
       id: 'quick-bed', type: 'bed', category: 'bedroom', name: 'Double Bed', width: 2.0, depth: 1.6, height: 0.6,
       color: '#E8E8E8', icon: '🛏️', price: 0, position: { x: -halfW + 1.05, z: -halfD + 0.85 }, rotation: 0,
     },
-    // A toilet and a basin in the back corner: a home nobody can wash in is
-    // refused at the move-in (the critic's dealbreakers), and the quick job
-    // teaches the wishes, not that.
+    // A toilet and a basin in the back corner, behind the bathroom's walls:
+    // a home nobody can wash in is refused at the move-in (the critic's
+    // dealbreakers), and the quick job teaches the wishes, not that.
     {
       id: 'quick-toilet', type: 'toilet', category: 'bathroom', name: 'Toilet', width: 0.4, depth: 0.7, height: 0.8,
       color: '#FAFAFA', icon: '🚽', price: 0, position: { x: halfW - 0.35, z: halfD - 0.4 }, rotation: Math.PI,
@@ -94,9 +104,46 @@ export function quickJobItems(width: number, depth: number): FurnitureItem[] {
       color: '#FAFAFA', icon: '🪞', price: 0, position: { x: halfW - 1.1, z: halfD - 0.25 }, rotation: Math.PI,
     },
     {
+      // The bathroom's door, in its front wall, opening out into the room.
+      id: 'quick-bath-door', type: 'door', category: 'structure', name: 'Door', width: 0.9, depth: 0.12, height: 2.05,
+      color: '#6D4C41', icon: '🚪', price: 0, position: { x: halfW - BATH_WIDTH / 2, z: bathZ }, rotation: Math.PI,
+    },
+    {
       id: 'quick-nightstand', type: 'nightstand', category: 'bedroom', name: 'Nightstand', width: 0.5, depth: 0.4, height: 0.6,
       color: '#8B4513', icon: '🕯️', price: 0, position: { x: -halfW + 2.4, z: -halfD + 0.25 }, rotation: 0,
     },
+  ];
+  // A table for the two of them, past the foot of the bed, a chair at each end
+  // facing it. Only where the studio has the room (the brief's own lot does).
+  if (width >= FALLBACK_LOT.width && depth >= FALLBACK_LOT.depth) {
+    const table = { x: -halfW + 1.8, z: halfD - 2.1 };
+    items.push(
+      {
+        id: 'quick-table', type: 'table', category: 'tables', name: 'Table', width: 1.5, depth: 0.8, height: 0.75,
+        color: '#CD853F', icon: '🟫', price: 0, position: table, rotation: 0,
+      },
+      {
+        id: 'quick-chair-west', type: 'chair', category: 'seating', name: 'Chair', width: 0.5, depth: 0.5, height: 0.8,
+        color: '#8B4513', icon: '🪑', price: 0, position: { x: table.x - 1.0, z: table.z }, rotation: Math.PI / 2,
+      },
+      {
+        id: 'quick-chair-east', type: 'chair', category: 'seating', name: 'Chair', width: 0.5, depth: 0.5, height: 0.8,
+        color: '#8B4513', icon: '🪑', price: 0, position: { x: table.x + 1.0, z: table.z }, rotation: -Math.PI / 2,
+      }
+    );
+  }
+  return items;
+}
+
+/** The bathroom's two walls, closing off the back corner. */
+export function quickJobWalls(width: number, depth: number): InteriorWall[] {
+  const halfW = width / 2;
+  const halfD = depth / 2;
+  const bathX = halfW - BATH_WIDTH;
+  const bathZ = halfD - BATH_DEPTH;
+  return [
+    { id: 'quick-bath-wall-side', x1: bathX, z1: halfD, x2: bathX, z2: bathZ },
+    { id: 'quick-bath-wall-front', x1: bathX, z1: bathZ, x2: halfW, z2: bathZ },
   ];
 }
 
@@ -108,12 +155,13 @@ export function quickJobItems(width: number, depth: number): FurnitureItem[] {
 export function quickJobLayout(commission: Commission, startedAt: number): CommissionHouse {
   const { width, depth } = quickJobLot(commission);
   const items = quickJobItems(width, depth);
+  const interiorWalls = quickJobWalls(width, depth);
   const budget = Math.max(0, Math.round(commission.budget));
   return {
     name: QUICK_JOB_HOUSE_NAME,
     width,
     height: depth,
-    floors: [{ ...INITIAL_GROUND_FLOOR, items }],
+    floors: [{ ...INITIAL_GROUND_FLOOR, items, interiorWalls }],
     roof: DEFAULT_ROOF,
     floorPlanOpacity: 0.5,
     floorPlanFitMode: 'stretch',
