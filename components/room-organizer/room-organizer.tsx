@@ -60,6 +60,7 @@ import { CameraPad } from './panels/camera-pad';
 import { LazyCareerOffers, LazyCareerReveal, LazyCareerSceneCards, useCareerChunks } from './panels/career-lazy';
 import { ChallengeChip } from './panels/challenge-chip';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
+import { CozyPromptChip } from './panels/cozy-prompt-chip';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
 import { FirstRunCards } from './panels/first-run-cards';
@@ -814,6 +815,7 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      <CozyPromptChip onFit={stable.fitToRoom} />
       {/* Game mode (#1036): a client's commission (#1022) with its Hand over, else the
           daily brief and the clients' offers (#1027); a house has a commission or a brief */}
       {/* The quick job (#1029): the start chooser starts game mode and the job together */}
