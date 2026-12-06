@@ -1,4 +1,5 @@
 import { canopyBaseAgainst } from './canopy';
+import { isElectricalFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
@@ -217,6 +218,12 @@ function bandsOverlap(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
  * template (rug under sofa) red on load.
  */
 function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number | undefined): boolean {
+  // The electrical fittings (#1112) are thin plates on a wall or the ceiling:
+  // a sofa or a cupboard against the wall stands in front of a socket, not in
+  // it. They collide only with each other, where their bands meet.
+  const fittingA = isElectricalFitting(a.type);
+  const fittingB = isElectricalFitting(b.type);
+  if (fittingA || fittingB) return fittingA && fittingB && bandsOverlap(a, b, storeyHeight) && itemsOverlap(a, b);
   if (isWallMounted(a.type) !== isWallMounted(b.type)) return false;
   // Within the wall layer, a camera mounts at 2.4 m — clear of every door
   // (2.05 m) and window, so camera-over-the-entrance is intended use, not a

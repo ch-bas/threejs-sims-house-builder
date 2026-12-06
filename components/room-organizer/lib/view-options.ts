@@ -7,6 +7,7 @@ export type ViewOptionKey =
   | 'showItemLabels'
   | 'showHeatmap'
   | 'showFloorBelow'
+  | 'showElectrical'
   | 'showOutdoor'
   | 'snapToWall'
   | 'snapToItems';
@@ -16,6 +17,7 @@ export const VIEW_OPTION_KEYS: readonly ViewOptionKey[] = [
   'showItemLabels',
   'showHeatmap',
   'showFloorBelow',
+  'showElectrical',
   'showOutdoor',
   'snapToWall',
   'snapToItems',
@@ -26,15 +28,15 @@ export const VIEW_OPTION_KEYS: readonly ViewOptionKey[] = [
  * the tool works: the distance tool picks points on the 3D floor or on the
  * plan (#921), so it stays in the view it was picked in and parks the other
  * floor-click modes (wall and zone drawing), which would otherwise claim the
- * click first; the cost heatmap and the floor underlay only exist on the 2D
- * plan, so they switch to it. Switching off changes nothing else.
+ * click first; the cost heatmap, the floor underlay and the electrical layer
+ * (#1112) only exist on the 2D plan, so they switch to it. Switching off changes nothing else.
  */
 export function toggleViewOption(view: ViewSettings, key: ViewOptionKey): ViewSettings {
   const on = !view[key];
   if (on && key === 'measurementMode') {
     return { ...view, measurementMode: true, drawWallMode: false, drawZoneMode: false };
   }
-  if (on && (key === 'showHeatmap' || key === 'showFloorBelow')) {
+  if (on && (key === 'showHeatmap' || key === 'showFloorBelow' || key === 'showElectrical')) {
     return { ...view, [key]: true, view2D: true };
   }
   return { ...view, [key]: on };

@@ -4,6 +4,7 @@
  * with the professional planning tools left out unless the player asked for
  * every tool. Pure: callers pass the mode and the switch.
  */
+import { isElectricalFitting } from '../electrical-types';
 import type { AppMode } from './types';
 import type { CatalogItem } from '../types';
 
@@ -27,7 +28,9 @@ export type ModeTool =
   | 'floorPlanTracing'
   // The catalogue
   | 'cctv'
-  | 'wifi';
+  | 'wifi'
+  // The electrical layer (#1112): its fittings and the plan layer
+  | 'electrical';
 
 /** Who gets a tool: everyone, or the professional set (home builder, or game mode with every tool). */
 export type ToolAudience = 'everyone' | 'professional';
@@ -50,6 +53,7 @@ export const MODE_TOOLS: Readonly<Record<ModeTool, ToolAudience>> = {
   floorPlanTracing: 'professional',
   cctv: 'professional',
   wifi: 'professional',
+  electrical: 'professional',
 };
 
 /** Every tool, in the table's order. */
@@ -68,10 +72,11 @@ export function toolShown(tool: ModeTool, mode: AppMode | null, allTools: boolea
 export function catalogTool(item: Pick<CatalogItem, 'category' | 'type' | 'isWiFiAccessPoint'>): ModeTool | null {
   if (item.category === 'security' || item.type === 'security-camera') return 'cctv';
   if (item.isWiFiAccessPoint === true) return 'wifi';
+  if (isElectricalFitting(item.type)) return 'electrical';
   return null;
 }
 
-/** Whether a catalogue entry shows (CCTV cameras and Wi-Fi points are professional). */
+/** Whether a catalogue entry shows (CCTV cameras, Wi-Fi points and the electrical fittings are professional). */
 export function catalogItemShown(item: Pick<CatalogItem, 'category' | 'type' | 'isWiFiAccessPoint'>, mode: AppMode | null, allTools: boolean): boolean {
   const tool = catalogTool(item);
   return tool === null || toolShown(tool, mode, allTools);

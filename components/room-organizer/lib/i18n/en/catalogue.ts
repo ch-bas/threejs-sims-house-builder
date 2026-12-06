@@ -174,6 +174,11 @@ export const catalogue = {
   'exercise-bike': 'Exercise Bike',
   'hot-tub': 'Hot Tub',
   'car': 'Car',
+  // The electrical layer (#1112)
+  'socket': 'Socket',
+  'double-socket': 'Double Socket',
+  'light-switch': 'Light Switch',
+  'ceiling-light': 'Ceiling Light',
 
   // Names placed items carry that no catalogue entry has (templates, the camera menu).
   'lamp:desk': 'Desk Lamp',

@@ -155,6 +155,11 @@ export type FurnitureType =
   | 'exercise-bike'
   | 'hot-tub'
   | 'car'
+  // The electrical layer (#1112)
+  | 'socket'
+  | 'double-socket'
+  | 'light-switch'
+  | 'ceiling-light'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -291,6 +296,12 @@ export interface FurnitureItem {
    * unchanged for layouts that never used groups.
    */
   groupId?: string;
+  /**
+   * A light switch only (#1112): the ids of the lamps on its storey it
+   * switches in EXPLORE and links to on the plan's electrical layer. Absent
+   * is none; never empty.
+   */
+  controlsLamps?: string[];
 }
 
 export type CameraPreset = 'iso' | 'top' | 'front' | 'corner';
@@ -678,6 +689,8 @@ export interface ViewSettings {
   showNpcs: boolean;
   /** When true, security cameras project an animated vision cone on the floor. */
   showCameraVision: boolean;
+  /** When true, the 2D plan shows the electrical layer: fitting symbols, switch links and a legend (#1112). */
+  showElectrical: boolean;
 }
 
 export type ThemeKey = 'modern' | 'rustic' | 'minimalist' | 'cozy' | 'tropical';

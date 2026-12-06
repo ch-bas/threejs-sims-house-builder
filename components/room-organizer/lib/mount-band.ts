@@ -1,3 +1,4 @@
+import { CEILING_LIGHT_TYPE, DOUBLE_SOCKET_TYPE, LIGHT_SWITCH_TYPE, SOCKET_MOUNT_Y, SOCKET_TYPE, SWITCH_MOUNT_Y } from './electrical-types';
 import { windowSillHeight } from './street';
 import { FLOOR_HEIGHT_METERS, type FurnitureItem } from './types';
 
@@ -24,6 +25,11 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1035)
   'chandelier',
   'wall-light',
+  // The electrical fittings (#1112): flush on a wall, or on the ceiling.
+  SOCKET_TYPE,
+  DOUBLE_SOCKET_TYPE,
+  LIGHT_SWITCH_TYPE,
+  CEILING_LIGHT_TYPE,
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -43,7 +49,7 @@ export function isWallHung(type: string): boolean {
 
 /** Whether an item hangs from the ceiling rather than on a wall. */
 export function isCeilingHung(type: string): boolean {
-  return type === 'pendant-light' || type === 'ceiling-fan' || type === 'chandelier';
+  return type === 'pendant-light' || type === 'ceiling-fan' || type === 'chandelier' || type === CEILING_LIGHT_TYPE;
 }
 
 /** Vertical extent of an item's mesh above its floor, in metres. */
@@ -129,6 +135,10 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   boiler: { mount: BOILER_MOUNT_Y, below: BOILER_PIPE_DROP, above: 0 },
   // Catalogue II (#1035)
   'wall-light': { mount: WALL_LIGHT_MOUNT_Y, below: 0, above: 0 },
+  // The electrical fittings (#1112).
+  [SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
+  [DOUBLE_SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
+  [LIGHT_SWITCH_TYPE]: { mount: SWITCH_MOUNT_Y, below: 0, above: 0 },
 };
 
 /**
@@ -177,7 +187,11 @@ export function mountBand(
     case 'mirror':
     case 'wall-clock':
     // Catalogue II (#1035)
-    case 'wall-light': {
+    case 'wall-light':
+    // The electrical fittings (#1112)
+    case SOCKET_TYPE:
+    case DOUBLE_SOCKET_TYPE:
+    case LIGHT_SWITCH_TYPE: {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }
@@ -211,6 +225,8 @@ export function mountBand(
     case 'ceiling-fan':
     // Catalogue II (#1035): the chandelier hangs from its chain the same way.
     case 'chandelier':
+    // A ceiling light point (#1112) is a flush fitting: its height is its whole drop.
+    case CEILING_LIGHT_TYPE:
       return { bottom: storeyHeight - pendantDrop(item, storeyHeight), top: storeyHeight };
     case 'window': {
       const sill = windowSillHeight(item);

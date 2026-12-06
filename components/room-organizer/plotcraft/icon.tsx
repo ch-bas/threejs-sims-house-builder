@@ -1322,6 +1322,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   fireplace: 'fireplace', 'wood-stove': 'wood-stove', column: 'column', 'room-divider': 'screen',
   // #621
   treadmill: 'treadmill', 'exercise-bike': 'exercise-bike', 'hot-tub': 'hot-tub', car: 'car',
+  // The electrical layer (#1112)
+  socket: 'target', 'double-socket': 'target', 'light-switch': 'panels', 'ceiling-light': 'light',
 };
 
 /**

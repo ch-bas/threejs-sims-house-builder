@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEditorViewActions, useLengthUnit, useViewSettings } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { useToolShown } from '../hooks/use-app-mode';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { reopenFirstSteps } from '../hooks/use-first-steps';
 import { useScrollCue } from '../hooks/use-scroll-cue';
@@ -40,6 +41,8 @@ const GROUPS: ReadonlyArray<{ id: string; title: MessageId; options: readonly Vi
       { key: 'showItemLabels', label: 'settings.itemLabelsLabel', hint: 'settings.itemLabelsHint', icon: 'tag' },
       { key: 'showHeatmap', label: 'settings.heatmapLabel', hint: 'settings.heatmapHint', icon: 'coin' },
       { key: 'showFloorBelow', label: 'settings.floorBelowLabel', hint: 'settings.floorBelowHint', icon: 'stairs' },
+      // The electrical layer (#1112): a professional tool, left out of game mode (lib/career/mode-tools).
+      { key: 'showElectrical', label: 'electrical.viewLabel', hint: 'electrical.viewHint', icon: 'light' },
       { key: 'showOutdoor', label: 'settings.outdoorLabel', hint: 'settings.outdoorHint', icon: 'tree' },
     ],
   },
@@ -75,6 +78,7 @@ export interface ViewOptionsMenuProps {
 export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOptionsMenuProps): JSX.Element {
   const t = useT();
   const view = useViewSettings(...VIEW_OPTION_KEYS, 'renderQuality', 'view2D');
+  const electricalShown = useToolShown('electrical');
   const lengthUnit = useLengthUnit();
   const { setView, setLengthUnit } = useEditorViewActions();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -176,7 +180,7 @@ export function ViewOptionsMenu({ id, anchorRef, onClose, onShowCard }: ViewOpti
             </div>
           )}
           <div className="pc-glass--inset" style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {group.options.map((option) => (
+            {group.options.filter((option) => option.key !== 'showElectrical' || electricalShown).map((option) => (
               <ViewSwitch
                 key={option.key}
                 option={option}

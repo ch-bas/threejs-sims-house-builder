@@ -404,6 +404,13 @@ export const FURNITURE_CATALOG = [
     type: 'exercise-bike', category: 'electronics', name: 'Exercise Bike', width: 0.55, depth: 1.1, height: 1.3, color: '#37474F', icon: '🚴', price: 650,
     variants: [{ name: 'Charcoal', color: '#37474F' }, { name: 'White', color: '#F3EFE6' }, { name: 'Red', color: '#B23A3A' }],
   },
+  // The electrical layer (#1112): sockets and a switch set flush on a wall at
+  // standard heights (lib/mount-band), and a ceiling light point that lights
+  // like a lamp. The box is a little larger than the plate, so it can be picked.
+  { type: 'socket', category: 'electronics', name: 'Socket', width: 0.12, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🔌', price: 15 },
+  { type: 'double-socket', category: 'electronics', name: 'Double Socket', width: 0.2, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🔌', price: 25 },
+  { type: 'light-switch', category: 'electronics', name: 'Light Switch', width: 0.12, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🎚️', price: 12 },
+  { type: 'ceiling-light', category: 'electronics', name: 'Ceiling Light', width: 0.32, depth: 0.32, height: 0.12, color: '#F5F5F5', icon: '💡', price: 60 },
   {
     type: 'hot-tub', category: 'outdoor', name: 'Hot Tub', width: 2.1, depth: 2.1, height: 0.9, color: '#5D4037', icon: '♨️', price: 4800,
     variants: [{ name: 'Walnut', color: '#5D4037' }, { name: 'Grey', color: '#9AA5AE' }, { name: 'Oak', color: '#B5895A' }],

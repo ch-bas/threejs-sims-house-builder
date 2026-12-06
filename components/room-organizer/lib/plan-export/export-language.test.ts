@@ -118,11 +118,11 @@ describe('exports and the language (#1047)', () => {
   });
 });
 
-/** The English exports before they were translated. */
+/** The English exports before they were translated (the DXFs since: the ELECTRICAL layer in the table, #1112). */
 const ENGLISH_HASHES: Record<string, string> = {
   building: '7fd907fcfd3ecd136726a856545eb06e3e66c191bb5944745c9fc57ca46cdbaa',
-  dxf: '48ff6aef22aec5c601cc3f8419abb9c3980b5aa0197195b922305278467381b9',
-  dxfBuilding: '484657e4393353f5230554b0c04209882078c851dbaecc2f1b2a5b0cb2a2efec',
+  dxf: '608da458b88ae7c9637b4285fc9e40e179d6f2e21bf822a15936a70cea55092a',
+  dxfBuilding: '88ac6a7e20f644cb7b0423b5b934814a55404031a3146ae538c6f62cd163e493',
   print: 'c840874e1903d528660cb7d58e2e5291232a224d9135a9b67375dd8b583f8b6c',
   printAll: 'c583f21647a4881370e1acefed4b12eb030105248edd81f003613dc674946656',
   printHuge: 'ad6df988eed277f2b5c4934c20ab02c73f13f83730a67675e99362589c69c9f0',

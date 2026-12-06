@@ -66,7 +66,7 @@ components/
     │   └── index.ts                    Barrel
     ├── lib/                             Pure domain code, no React/Three
     │   ├── types.ts                     RoomLayout / FloorLayout / ViewSettings / etc.
-    │   ├── constants.ts                 Catalog (164 items in 12 categories) with colour variants, templates, MAX_FLOORS
+    │   ├── constants.ts                 Catalog (168 items in 12 categories) with colour variants, templates, MAX_FLOORS
     │   ├── schema.ts                    Type guards, legacy migration, caps that repair (never refuse)
     │   ├── geometry.ts                  Collision (items, keep-out, partitions), bounds, snap, auto-organize
     │   ├── collision-reason.ts          The sentence for why an item shows red (rules live in geometry.ts)
@@ -184,6 +184,8 @@ components/
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
+    │   ├── electrical-types.ts          The electrical fittings' types and mount heights (#1112), no imports
+    │   ├── electrical.ts                Switch→lamp links (clean, prune, remap on copies, EXPLORE switching) and the plan's symbols, links and legend (#1112)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
@@ -266,6 +268,7 @@ components/
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -295,6 +298,7 @@ components/
     │   │   ├── builders-kitchen-ii.ts   Catalogue II (#1033): island, cooker hood, wall cupboard, oven tower, American fridge, corner counter, double vanity, freestanding bath, corner shower, towel rail, mirror cabinet, tumble dryer, laundry basket, radiator, boiler, ironing board
     │   │   ├── builders-bathroom.ts     Toilet, bathtub, shower
     │   │   ├── builders-electronics.ts  TV, computer, WiFi, router, CCTV
+    │   │   ├── builders-electrical.ts   Socket, double socket and light switch plates on the wall; the ceiling light point (#1112)
     │   │   ├── builders-lighting.ts     Lamp, pendant, lamppost
     │   │   ├── builders-decor.ts        Rug, painting, vase, mirror, etc.
     │   │   ├── builders-plants.ts       Plant, tree, flowers, hedge, etc.
@@ -353,6 +357,7 @@ components/
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
     ├── canvas-2d/plan-zoom.ts           The on-screen plan's view zoom and pan (pinch, wheel, double tap back to the fit): view state over the fit, kept per canvas
+    ├── canvas-2d/electrical-plan.ts     The electrical layer on the plan (#1112): symbols with a halo, dashed switch links, the legend box
     ├── canvas-2d/stairs-symbol.ts       Stair treads + climb arrow, stairwell voids on the floor above
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
@@ -483,6 +488,7 @@ components/
         ├── placed-items-panel.tsx
         ├── item-resize-panel.tsx
         ├── stair-headroom-note.tsx      Warning in the stairs controls when a flight is short of headroom
+        ├── switch-links.tsx             A light switch's lights (#1112): a tick per lamp on the storey, in the item popover; off in EXPLORE
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)

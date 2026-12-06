@@ -4,6 +4,7 @@ import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
 import { fitFloorsToCutout } from './cutout';
 import { MAX_DORMERS, isDormerSpec } from './dormers';
+import { cleanLinkIds, pruneSwitchLinks } from './electrical';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
 import { cutoutFits, footprintOutline, isFootprintCutout } from './footprint';
 import { repairGrounds } from './grounds';
@@ -204,6 +205,8 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   if (!isOptionalBoolean(v.isCCTV)) return false;
   if (!isOptionalBoolean(v.isWiFiAccessPoint)) return false;
   if (!isOptionalBoolean(v.hasVisionCone)) return false;
+  // A switch's lamps (#1112): a list of ids; repairItem and the floor's repair keep it to real lamps.
+  if (v.controlsLamps !== undefined && (!Array.isArray(v.controlsLamps) || !v.controlsLamps.every((id) => typeof id === 'string'))) return false;
   return true;
 }
 
@@ -467,6 +470,7 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   stairsLeadIn: true,
   sillHeight: true,
   groupId: true,
+  controlsLamps: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
@@ -588,6 +592,11 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   };
   if (item.cctvModelId !== undefined) patch.cctvModelId = capText(item.cctvModelId, MAX_ID_LENGTH);
   if (item.groupId !== undefined) patch.groupId = capText(item.groupId, MAX_ID_LENGTH);
+  if (item.controlsLamps !== undefined) {
+    const ids = cleanLinkIds(item.controlsLamps, item.id);
+    const capped = ids.some((id) => id.length > MAX_ID_LENGTH) ? ids.map((id) => capText(id, MAX_ID_LENGTH)) : ids;
+    if (capped !== item.controlsLamps) patch.controlsLamps = [...capped];
+  }
   // A negative price turns the budget and every cost total upside down (#350).
   if (item.price !== undefined && item.price < 0) patch.price = 0;
   if (item.signalRange !== undefined && item.signalRange > MAX_RANGE_M) patch.signalRange = MAX_RANGE_M;
@@ -666,7 +675,8 @@ function repairFloor(floor: FloorLayout): FloorLayout {
     id: capText(floor.id, MAX_ID_LENGTH),
     name: capText(floor.name, MAX_NAME_LENGTH),
     floorColor: capText(floor.floorColor, MAX_COLOR_LENGTH),
-    items: mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem),
+    // A switch keeps only lamps on its own storey (#1112).
+    items: pruneSwitchLinks(mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem)),
   };
   if (floor.wallColors) patch.wallColors = repairWallColors(floor.wallColors);
   const facade = floor.facade ? repairFacade(floor.facade) : undefined;

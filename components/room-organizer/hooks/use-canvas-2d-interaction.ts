@@ -189,6 +189,8 @@ export interface UseCanvas2DInteractionParams {
     drawWallMode?: boolean;
     /** The measure tool (#921): a tap places a snapped point, a drag pans. */
     measurementMode?: boolean;
+    /** The electrical layer (#1112), repainted with the plan. */
+    showElectrical?: boolean;
   };
   selectedItemId: string | null;
   extraSelectedIds: ReadonlySet<string>;
@@ -556,6 +558,7 @@ export function useCanvas2DInteraction(
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
+        showElectrical: view.showElectrical,
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
         roomsToName,

@@ -1,3 +1,4 @@
+import { remapSwitchLinks } from './electrical';
 import { floorKeepOut } from './floor-keep-out';
 import { footprintOutline, isInsideBuilding } from './footprint';
 import { hasCollisions, openingUnderDecor, snapToWall, type KeepOutRect } from './geometry';
@@ -404,8 +405,9 @@ function layDown(
   if (strayed) return { refusal: strayed };
   const movedIds = new Set(idTag === null ? room.items.map((item) => item.id) : []);
   const byId = new Map(placedItems.map((item) => [item.id, item]));
+  // A copied switch controls the copied lamps (#1112).
   const items =
-    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...placedItems];
+    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...remapSwitchLinks(room.items, placedItems)];
   if (items.filter((item) => item.id !== ENTRANCE_DOOR_ID).length > MAX_ITEMS_PER_FLOOR - 1) {
     return { refusal: t('refusals.storeyItemsFull') };
   }

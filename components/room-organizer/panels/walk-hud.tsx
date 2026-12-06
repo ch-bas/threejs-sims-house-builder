@@ -19,7 +19,7 @@ export interface WalkHudProps {
   /** The seat in reach, while standing (#463b). */
   seatName: string | null;
   /** The lamp or TV in reach while standing, and whether it is on (#910). */
-  lamp?: { name: string; on: boolean; kind?: 'lamp' | 'tv' } | null;
+  lamp?: { name: string; on: boolean; kind?: 'lamp' | 'tv' | 'switch' } | null;
   seated: boolean;
   floorName: string;
   /** PgUp / PgDn have somewhere to go (#446). */
@@ -55,6 +55,8 @@ function interactPrompt({ seatName, seated, lamp }: Pick<WalkHudProps, 'seatName
   // By what it is, not its catalogue name ("TV Stand", "Floor Lamp"): the TV, the lamp.
   if (lamp) {
     if (lamp.kind === 'tv') return translate(lamp.on ? 'panelsBWalk.switchOffTv' : 'panelsBWalk.switchOnTv');
+    // A wall switch (#1112) switches its lights, all together.
+    if (lamp.kind === 'switch') return translate(lamp.on ? 'electrical.switchOffLights' : 'electrical.switchOnLights');
     return translate(lamp.on ? 'panelsBWalk.switchOffLamp' : 'panelsBWalk.switchOnLamp');
   }
   return seatName ? translate('panelsBWalk.sitOn', { seat: seatName }) : null;

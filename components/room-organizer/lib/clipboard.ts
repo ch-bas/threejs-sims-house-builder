@@ -6,6 +6,7 @@
  * (cross-floor paste is the point) but not a reload — deliberate MVP scope.
  */
 
+import { remapSwitchLinks } from './electrical';
 import { clampToFootprint } from './footprint';
 import { remapGroupIds } from './groups';
 import { settleWallMountedItem } from './opening-snap';
@@ -134,10 +135,11 @@ export function buildPasteItems(options: PasteOptions): FurnitureItem[] {
   const upperFloor = (options.floorIndex ?? 0) > 0;
   const entries = upperFloor ? content.items.filter((entry) => entry.category !== 'outdoor') : content.items;
 
-  return remapGroupIds(entries, `paste-${idTag}`).map((entry, index) => {
+  // A pasted switch controls the pasted lamps (#1112), not the originals.
+  const fresh = remapSwitchLinks(entries, entries.map((entry, index) => ({ ...entry, id: `${entry.type}-paste-${idTag}-${index}` })));
+  return remapGroupIds(fresh, `paste-${idTag}`).map((entry) => {
     const copy: FurnitureItem = {
       ...structuredClone(entry),
-      id: `${entry.type}-paste-${idTag}-${index}`,
       position: { x: target.x + entry.position!.x, z: target.z + entry.position!.z },
     };
     delete copy.locked;

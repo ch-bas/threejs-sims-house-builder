@@ -1,6 +1,7 @@
 import { ensureFloorPlanImageDecoded, render2DTopDown } from '../canvas-2d/render';
 import { furnitureSpend } from './budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from './constants';
+import { hasElectricalPlan } from './electrical';
 import { floorKeepOut } from './floor-keep-out';
 import { buildingArea } from './footprint';
 import { formatAmount, formatArea, formatMetres, formatSize, getDisplayUnit, localiseDecimal } from './format';
@@ -235,6 +236,8 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
       // planning Wi-Fi and camera placement, and hardcoding this off hid the
       // signal rings AND the camera FOV wedges from the printout (#134).
       showWiFiSignals: true,
+      // The electrical layer (#1112) whenever the storey has a fitting: the exports carry it too.
+      showElectrical: hasElectricalPlan(plan.floor),
       fitBounds: bounds,
       padding: BLUEPRINT_PADDING,
       pixelRatio,
