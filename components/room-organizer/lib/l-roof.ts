@@ -41,6 +41,14 @@ export interface FasciaRun {
   z1: number;
   x2: number;
   z2: number;
+  /**
+   * Where an end of the board meets another wing's verge (a gable's side
+   * wing running into the main gable, #1143): the verge's slope, rising away
+   * from that end. The board is mitred there to the verge's top, so the two
+   * trims meet in one line instead of the board's end standing beside it.
+   */
+  mitre1?: number;
+  mitre2?: number;
 }
 
 /** How deep a gable's verge is, measured plumb (the rectangle's, `three/roof.ts`). */
@@ -78,7 +86,7 @@ function wingPlane(axis: RoofWing['axis'], nu: number, ny: number, nv: number, d
  * ends are gable ends (an inner end lies inside the main wing), and on each
  * gable end the two halves of the verge, as thick as the rectangle's.
  */
-function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number], main: RoofWing | undefined): Solid[] {
+function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number], main: RoofWing): Solid[] {
   const { axis, ridgeAt: vc, halfSpan: s, slope: k } = wing;
   const left = (slot: LRoofSlot) => wingPlane(axis, 0, 1, -k, k * (s - vc), slot);
   const right = (slot: LRoofSlot) => wingPlane(axis, 0, 1, k, k * (vc + s), slot);
@@ -106,7 +114,7 @@ function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number], ma
     ...(across ? [wingPlane(axis, 0, 0, -1, -across[0], 'barge'), wingPlane(axis, 0, 0, 1, across[1], 'barge')] : []),
   ];
   const solids: Solid[] = [];
-  if (wing.under && main) {
+  if (wing.under) {
     // A side wing: its full body between the main gable walls, and past
     // them only its eave strips above the main wing's slope, which there is
     // just a verge. They run from the valley out, so the side wing's slope
@@ -215,10 +223,11 @@ function outside(points: Vec3[], face: Plane, solid: Solid, earlier: boolean): V
 /** The solids of the roof over an L, main wing first, or null for a rectangle or a roof that isn't pitched. */
 function lRoofSolids(roof: RoofShapeInput, building: LRoofBuilding): Solid[] | null {
   const wings = lRoofWings(roof, building);
-  if (!wings) return null;
+  const main = wings?.[0];
+  if (!wings || !main) return null;
   const hip = roofShapeOf(roof).style === 'hipped';
   const o = ROOF_EAVE_OVERHANG;
-  return wings.flatMap((wing) => wingSolids(wing, hip, [wing.along[0] - o, wing.along[1] + o], wings[0]));
+  return wings.flatMap((wing) => wingSolids(wing, hip, [wing.along[0] - o, wing.along[1] + o], main));
 }
 
 /** Every face of the roof over an L (see the module note), or null when there is none to build. */
@@ -271,27 +280,46 @@ export function lRoofFascia(roof: RoofShapeInput, building: LRoofBuilding): Fasc
         : { x0: wing.ridgeAt - wing.halfSpan, x1: wing.ridgeAt + wing.halfSpan, z0: from, z1: to };
     rects.forEach((rect, index) => {
       const others = rects.filter((_, at) => at !== index).map(box);
+      const otherWings = rects.filter((_, at) => at !== index).map((other) => other.wing);
       for (const sign of [-1, 1]) {
         const v = rect.wing.ridgeAt + sign * rect.wing.halfSpan;
-        let spans: Array<[number, number]> = [[rect.from, rect.to]];
-        for (const other of others) {
+        // Each span's ends: the slope of the verge it is mitred to, or null for a square end.
+        type Span = { a: number; b: number; ka: number | null; kb: number | null };
+        let spans: Span[] = [{ a: rect.from, b: rect.to, ka: null, kb: null }];
+        for (const [at, other] of others.entries()) {
           const [o0, o1, v0, v1] = rect.wing.axis === 'x' ? [other.x0, other.x1, other.z0, other.z1] : [other.z0, other.z1, other.x0, other.x1];
           // An eave on another wing's edge is under that wing's verge: covered too.
           if (v < v0 - 1e-9 || v > v1 + 1e-9) continue;
-          spans = spans.flatMap(([a, b]): Array<[number, number]> => {
-            const parts: Array<[number, number]> = [];
-            if (o0 > a) parts.push([a, Math.min(b, o0)]);
-            if (o1 < b) parts.push([Math.max(a, o1), b]);
-            return parts.filter(([p, q]) => q - p > 1e-6);
+          // There the board ends against the verge's foot, mitred to its slope.
+          const verge = Math.abs(v - v0) < 1e-9 || Math.abs(v - v1) < 1e-9 ? otherWings[at]!.slope : null;
+          spans = spans.flatMap((span): Span[] => {
+            const parts: Span[] = [];
+            if (o0 > span.a) parts.push({ ...span, b: Math.min(span.b, o0), kb: o0 < span.b ? verge : span.kb });
+            if (o1 < span.b) parts.push({ ...span, a: Math.max(span.a, o1), ka: o1 > span.a ? verge : span.ka });
+            return parts.filter((part) => part.b - part.a > 1e-6);
           });
         }
-        for (const [a, b] of spans) {
-          runs.push(rect.wing.axis === 'x' ? { x1: a, z1: v, x2: b, z2: v } : { x1: v, z1: a, x2: v, z2: b });
+        for (const { a, b, ka, kb } of spans) {
+          const mitres = { ...(ka === null ? {} : { mitre1: ka }), ...(kb === null ? {} : { mitre2: kb }) };
+          runs.push(rect.wing.axis === 'x' ? { x1: a, z1: v, x2: b, z2: v, ...mitres } : { x1: v, z1: a, x2: v, z2: b, ...mitres });
         }
       }
     });
   }
   return trimCorners(runs);
+}
+
+/** A mitred end runs this far under the verge's top, so its face never shares the verge's plane (#276). */
+export const L_ROOF_MITRE_GAP = 0.002;
+
+/**
+ * How far a mitred board end reaches past its run's end, at height `y` above
+ * the roof's base (negative: it stops short): the end follows the verge's top,
+ * `L_ROOF_MITRE_GAP` under it, so the board's top meets the verge's slope and
+ * its end face looks down into the verge, never out.
+ */
+export function mitreReach(y: number, slope: number): number {
+  return (y + L_ROOF_MITRE_GAP) / slope;
 }
 
 function ordered(a: Vec2, b: Vec2): FasciaRun {
