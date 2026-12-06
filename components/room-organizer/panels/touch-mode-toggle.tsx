@@ -98,14 +98,14 @@ export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggle
       <TouchButton
         icon="rotate"
         label={t('panelsBView.orbitRotation')}
-        caption={t('panelsBView.orbit')}
+        caption={t('fixReachMisc.orbitShort')}
         active={mode === 'orbit'}
         onClick={() => setMode('orbit')}
       />
       <TouchButton
         icon="target"
         label={t('panelsBView.panMode')}
-        caption={t('panelsBView.pan')}
+        caption={t('fixReachMisc.panShort')}
         active={mode === 'pan'}
         onClick={() => setMode('pan')}
       />
@@ -125,7 +125,7 @@ export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggle
       <TouchButton
         icon="home"
         label={t('panelsBView.fit')}
-        caption={t('panelsBView.fit')}
+        caption={t('fixReachMisc.fitShort')}
         onClick={onFit}
       />
     </div>
@@ -153,8 +153,8 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
   const color = active ? 'var(--pc-cyan-glow)' : 'var(--pc-paper-soft)';
   const buttonRef = useRef<HTMLButtonElement>(null);
   const captionRef = useRef<HTMLSpanElement>(null);
-  // A caption wider than the round button (a longer language, #1044) steps
-  // out of sight: the button keeps its size and its icon, and still says its
+  // Captions are short words that fit in every language (#1154); one still
+  // wider than the round button (a longer language, #1044) steps out of sight: the button keeps its size and its icon, and still says its
   // name through aria-label and the tooltip.
   useLayoutEffect(() => {
     const check = () => {

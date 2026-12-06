@@ -79,6 +79,24 @@ describe('the picker’s choice', () => {
   });
 });
 
+describe('the tab title (#1154)', () => {
+  it('follows the shown language, and English keeps the page\'s own', async () => {
+    const root = { lang: 'en', setAttribute: () => undefined, removeAttribute: () => undefined };
+    const doc = { title: 'Three.js Sims-like House Builder', documentElement: root, getElementsByTagName: () => [] };
+    vi.stubGlobal('document', doc);
+    try {
+      expect(await chooseLanguage('de', storage)).toBe(true);
+      expect(doc.title).toBe('Three.js Hausplaner');
+      expect(await chooseLanguage('hi', storage)).toBe(true);
+      expect(doc.title).toBe('Three.js घर निर्माता');
+      expect(await chooseLanguage('en', storage)).toBe(true);
+      expect(doc.title).toBe('Three.js Sims-like House Builder');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('the boot script', () => {
   it('names the key and the languages, and sets <html lang> without throwing', () => {
     expect(LANGUAGE_BOOT_SCRIPT).toContain(JSON.stringify(LANGUAGE_KEY));
