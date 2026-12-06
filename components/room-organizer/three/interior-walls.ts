@@ -261,7 +261,7 @@ function patternedMaterials(
   };
   const front = faceMaterial('a');
   const same =
-    wallSidePattern(wall, 'a') === wallSidePattern(wall, 'b') && wallSideColor(wall, 'a') === wallSideColor(wall, 'b') && images?.[0] === images?.[1];
+    wallSidePattern(wall, 'a') === wallSidePattern(wall, 'b') && wallSideColor(wall, 'a') === wallSideColor(wall, 'b') && sameFaceImage(images?.[0], images?.[1]);
   if (same) return front;
   const back = faceMaterial('b');
   return geometry.type === 'BoxGeometry' ? [front, front, front, front, front, back] : splitExtrudedFaces(geometry, front, back);
@@ -482,4 +482,10 @@ export function clearWallHandles(scene: ThreeNS.Scene): void {
   scene.children
     .filter((obj) => obj.userData.type === WALL_HANDLE_TAG)
     .forEach((obj) => removeAndDispose(scene, obj));
+}
+
+/** Whether two faces wear the same image at the same tile size (#1111): each face's texture is a fresh object. */
+function sameFaceImage(a: SurfaceTexture | null | undefined, b: SurfaceTexture | null | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.texture === b.texture && a.w === b.w && a.h === b.h;
 }

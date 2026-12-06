@@ -35,10 +35,13 @@ export function buildTV({ THREE, item, hasCollision, baseColor, opacity }: Build
   );
   bezel.position.set(0, item.height * 0.9, -item.depth * 0.36);
   group.add(bezel);
-  // The player's own photo (#1111) on the screen's face, which looks along −z.
+  // The player's own photo (#1111) over the screen, which looks along −z: on
+  // the bezel's front face (the screen box sits 1 cm behind it), framed by
+  // the bezel's rim. Only the part above the stand (0.6 × height) shows: the
+  // screen's lowest 10 % is inside the stand, which reaches further forward.
   if (item.photoRef) {
     markPhotoSurface(group, {
-      width: item.width * 0.7, height: item.height * 0.8, x: 0, y: item.height * 0.9, z: -item.depth * 0.4 + 0.01,
+      width: item.width * 0.7, height: item.height * 0.7, x: 0, y: item.height * 0.95, z: -item.depth * 0.4,
       facing: 'back', roughness: 0.3, opacity,
     });
   }

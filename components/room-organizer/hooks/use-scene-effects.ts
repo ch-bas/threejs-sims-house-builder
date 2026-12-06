@@ -35,7 +35,7 @@ import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/stre
 import { generateStreet } from '../lib/street-row';
 import { cachedRoomSunHours, planSunHours } from '../lib/sun-hours';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
-import { itemPhotoRef } from '../lib/user-images';
+import { itemPhotoRef, userImageRefs } from '../lib/user-images';
 import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
 import { zoneFinishesKey, zoneFloorPatches } from '../lib/zones';
@@ -74,7 +74,15 @@ import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../
 import { buildSunHoursOverlay, removeSunHoursOverlay, type SunTint } from '../three/sun-hours-overlay';
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
-import { dressItemPhoto, subscribeUserImages, surfaceTexture, userImageReady, userImagesVersion } from '../three/user-image-textures';
+import {
+  dressItemPhoto,
+  keepUserImageTextures,
+  resetUserImageScene,
+  subscribeUserImages,
+  surfaceTexture,
+  userImageReady,
+  userImagesVersion,
+} from '../three/user-image-textures';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { deliveryOverlay } from './delivery-store';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
@@ -383,6 +391,13 @@ export function useSceneEffects({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [layout.floors, userImagesTick]
   );
+  // The images the house names stay decoded, whatever their number; one it
+  // no longer names is freed. All of them at unmount.
+  const userImageRefsKey = useMemo(() => userImageRefs({ floors: layout.floors }).join(' '), [layout.floors]);
+  useEffect(() => {
+    keepUserImageTextures(userImageRefsKey === '' ? [] : userImageRefsKey.split(' '));
+  }, [userImageRefsKey]);
+  useEffect(() => () => resetUserImageScene(), []);
 
   // Which outer walls each storey builds: a door or window in one stands back
   // in its reveal (#758).

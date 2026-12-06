@@ -1,4 +1,5 @@
-import { DisposableLruCache, PATTERN_CACHE_CAPACITY } from './texture-lru';
+import { subscribePlanImageStored } from '../lib/plan-image-ref';
+import { subscribeUserImageStored } from '../lib/user-images';
 import { withMaxAnisotropy } from './texture-settings';
 import type { SurfaceImage } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -12,21 +13,33 @@ type ThreeModule = typeof import('./three-runtime');
  * `three/user-image-loader.ts`, loaded with `import()` the first time a house
  * names an image.
  *
- * Masters live in an LRU (texture-lru.ts): every surface gets a clone with its
- * own repeat, sharing the master's GPU image, so a disposed clone never frees
- * a picture another surface shows, and `clearTextureCaches` frees the masters
- * at unmount. Nothing here reaches the GLB or USDZ: `building-export` builds
- * the house without them, so a frame shows its painting and a floor its
- * pattern and colour there, as in a share link.
+ * Masters live in their own map, not the pattern LRU: the images the house
+ * on screen names are pinned (`keepUserImageTextures`) and never evicted, so
+ * a house with many images can't evict one it shows and rebuild the shell
+ * for it, over and over. A master the house no longer names is disposed;
+ * every surface wears a clone with its own repeat, sharing the master's GPU
+ * image (texture-lru.ts explains why disposing a master is safe for them).
+ * `resetUserImageScene` frees everything at unmount. Nothing here reaches
+ * the GLB or USDZ: `building-export` builds the house without them, so a
+ * frame shows its painting and a floor its pattern and colour there, as in
+ * a share link.
  */
-const masters = new DisposableLruCache<ThreeNS.Texture>(PATTERN_CACHE_CAPACITY);
+const masters = new Map<string, ThreeNS.Texture>();
+/** The refs the house on screen names: never evicted. */
+let pinned: ReadonlySet<string> = new Set();
 const loading = new Set<string>();
-/** Refs that couldn't be had this session (not stored here, not an image): their colour shows. */
-const failed = new Set<string>();
-/** Waiting for a ref: called with its master once it loads. */
+/** Refs that couldn't be had (not stored here, not an image), and when: their colour shows until a retry. */
+const failedAt = new Map<string, number>();
+/** A failed ref is tried again after this long, or at once when an image is stored under it. */
+export const USER_IMAGE_RETRY_MS = 15_000;
+/** Waiting for a ref: called with its master once it loads (kept through a failure, for a retry). */
 const waiting = new Map<string, Set<(texture: ThreeNS.Texture) => void>>();
 const listeners = new Set<() => void>();
 let version = 0;
+/** Bumped at unmount: a load that finishes after it is dropped. */
+let generation = 0;
+/** The engine the scene loaded, for a retry that no scene build asked for. */
+let engine: ThreeModule | null = null;
 
 /** Bumped each time an image is ready: the shell rebuilds the surfaces that wear one. */
 export function userImagesVersion(): number {
@@ -42,44 +55,92 @@ export function subscribeUserImages(listener: () => void): () => void {
 
 /** Whether `ref`'s texture is ready now (no load is started). */
 export function userImageReady(ref: string): boolean {
-  return masters.get(ref) !== undefined;
+  return masters.has(ref);
 }
 
 /** `ref`'s master texture, or null while it loads (a load starts) or when it can't be had. */
-export function userImageTexture(THREE: ThreeModule, ref: string): ThreeNS.Texture | null {
+export function userImageTexture(THREE: ThreeModule, ref: string, now: number = Date.now()): ThreeNS.Texture | null {
+  engine = THREE;
   const master = masters.get(ref);
   if (master) return master;
-  if (loading.has(ref) || failed.has(ref)) return null;
+  const failed = failedAt.get(ref);
+  if (loading.has(ref) || (failed !== undefined && now - failed < USER_IMAGE_RETRY_MS)) return null;
+  failedAt.delete(ref);
   loading.add(ref);
+  const started = generation;
+  const fail = (): void => {
+    if (started !== generation) return;
+    loading.delete(ref);
+    failedAt.set(ref, Date.now());
+  };
   import('./user-image-loader')
     .then((loader) => loader.loadUserImageTexture(THREE, ref))
-    .then(
-      (texture) => {
-        loading.delete(ref);
-        if (!texture) {
-          failed.add(ref);
-          waiting.delete(ref);
-          return;
-        }
-        masters.set(ref, texture);
-        version += 1;
-        const callbacks = waiting.get(ref);
-        waiting.delete(ref);
-        for (const callback of callbacks ?? []) callback(texture);
-        for (const listener of [...listeners]) listener();
-      },
-      () => {
-        loading.delete(ref);
-        failed.add(ref);
-        waiting.delete(ref);
+    .then((texture) => {
+      if (started !== generation) {
+        texture?.dispose();
+        return;
       }
-    );
+      if (!texture) {
+        fail();
+        return;
+      }
+      loading.delete(ref);
+      masters.set(ref, texture);
+      version += 1;
+      const callbacks = waiting.get(ref);
+      waiting.delete(ref);
+      for (const callback of callbacks ?? []) callback(texture);
+      for (const listener of [...listeners]) listener();
+    }, fail);
   return null;
 }
 
-/** `ref` was just stored (an import): try it again even if it couldn't be had before. */
+/** `ref` was just stored (an import, a restore, another file): try it again even if it couldn't be had before. */
 export function retryUserImage(ref: string): void {
-  failed.delete(ref);
+  failedAt.delete(ref);
+  if (engine && !masters.has(ref) && (pinned.has(ref) || waiting.has(ref))) userImageTexture(engine, ref);
+}
+
+// Any image stored in this tab, by the photo store or the plan store (a backup's restore) under the same ref.
+subscribeUserImageStored(retryUserImage);
+subscribePlanImageStored((ref) => {
+  if (ref) retryUserImage(ref);
+});
+
+/**
+ * The house on screen names `refs`: pin them, dispose any master it no
+ * longer names, and retry the pinned ones whose failure has expired (another
+ * tab may have stored them since).
+ */
+export function keepUserImageTextures(refs: Iterable<string>, now: number = Date.now()): void {
+  pinned = new Set(refs);
+  for (const ref of [...waiting.keys()]) if (!pinned.has(ref)) waiting.delete(ref);
+  for (const [ref, texture] of [...masters]) {
+    if (pinned.has(ref)) continue;
+    masters.delete(ref);
+    texture.dispose();
+  }
+  for (const ref of pinned) {
+    const failed = failedAt.get(ref);
+    if (engine && failed !== undefined && now - failed >= USER_IMAGE_RETRY_MS && waiting.has(ref)) userImageTexture(engine, ref, now);
+  }
+}
+
+/** The editor unmounts: free every master and forget every load, wait and failure. */
+export function resetUserImageScene(): void {
+  generation += 1;
+  for (const texture of masters.values()) texture.dispose();
+  masters.clear();
+  loading.clear();
+  failedAt.clear();
+  waiting.clear();
+  pinned = new Set();
+  engine = null;
+}
+
+/** Tests: put `texture` in as `ref`'s master. */
+export function setUserImageTextureForTests(ref: string, texture: ThreeNS.Texture): void {
+  masters.set(ref, texture);
 }
 
 // ── floors and walls ───────────────────────────────────────────────────
@@ -133,6 +194,11 @@ export interface PhotoSurface {
 /** Kept by group, never in `userData` (the GLB would carry it). */
 const photoSurfaces = new WeakMap<ThreeNS.Object3D, PhotoSurface>();
 
+/** Where `group`'s photo goes, if its builder marked one (tests). */
+export function photoSurfaceOf(group: ThreeNS.Object3D): PhotoSurface | undefined {
+  return photoSurfaces.get(group);
+}
+
 /** Called by the frame's, the TV's and the rug's builders. */
 export function markPhotoSurface(group: ThreeNS.Object3D, surface: PhotoSurface): void {
   photoSurfaces.set(group, surface);
@@ -161,7 +227,6 @@ export function dressItemPhoto(THREE: ThreeModule, group: ThreeNS.Object3D, ref:
     show(immediate);
     return;
   }
-  if (failed.has(ref)) return;
   let callbacks = waiting.get(ref);
   if (!callbacks) waiting.set(ref, (callbacks = new Set()));
   callbacks.add(show);
