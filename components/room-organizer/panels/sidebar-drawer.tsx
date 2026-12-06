@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
 import { openCommissionOffers } from '../hooks/commission-offers-store';
@@ -39,7 +39,6 @@ import { CameraPresetsPanel } from './camera-presets-panel';
 import { LazyCareerPanel } from './career-lazy';
 import { CozyPromptsPanel } from './cozy-prompts-panel';
 import { DesignOptionsPanel } from './design-options-panel';
-import { ExtensionsPanel } from './extensions-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -68,6 +67,8 @@ import type { AlignEdge, DistributeAxis } from '../lib/alignment';
 import type { CameraPreset, CatalogItem, RoomLayout } from '../lib/types';
 
 const SIDEBAR_TAB_KEY = 'standalone-room-organizer-sidebar-tab';
+/** Pergolas, carports and balconies (#1117): their own chunk, loaded when the Build tab first shows. */
+const LazyExtensionsPanel = lazy(() => import('./extensions-panel').then((module) => ({ default: module.ExtensionsPanel })));
 
 export interface SidebarDrawerProps {
   collapsed: boolean;
@@ -377,7 +378,9 @@ const DrawerBody = memo(function DrawerBody({
           {/* Garden surfaces (#924): drawn on the plan, so it folds away too. */}
           <ShowMeSection name="drawer.grounds">
             <GroundsPanel onDrawStart={onCollapse} />
-            <ExtensionsPanel />
+            <Suspense fallback={null}>
+              <LazyExtensionsPanel />
+            </Suspense>
           </ShowMeSection>
         </>
       )}
