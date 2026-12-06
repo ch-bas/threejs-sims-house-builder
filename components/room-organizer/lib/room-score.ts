@@ -66,6 +66,18 @@ export function classifyRoom(items: readonly Pick<FurnitureItem, 'type'>[]): Roo
   return rule?.type ?? null;
 }
 
+/**
+ * Whether a room's furniture holds what a room of the type needs (every
+ * group of its rule), whatever else stands there: a bathroom with a fridge
+ * in it is still somewhere a bathroom's fixtures are (#1107).
+ */
+export function roomHolds(type: RoomType, items: readonly Pick<FurnitureItem, 'type'>[]): boolean {
+  const rule = ROOM_RULES.find((entry) => entry.type === type);
+  if (!rule) return false;
+  const types = new Set(items.map((item) => item.type));
+  return rule.needs.every((group) => group.some((needed) => types.has(needed)));
+}
+
 export type RoomCheckKey = 'decor' | 'window' | 'lamp' | 'clear' | 'space';
 
 /** The checks a room is scored on, one star each, with what the player is told it wants ("For more stars: …"). */

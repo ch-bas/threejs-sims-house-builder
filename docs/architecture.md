@@ -205,6 +205,9 @@ components/
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
     │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
+    │   ├── access-check.ts              The access check (#1107): door clear widths, corridors measured along their spine (walls and furniture), turning circles and the step-free route from the front door on a clearance grid, measured once per storey and then held against a rule set (`access-rules.ts`); a guideline, never a collision; loaded on first use
+    │   ├── access-rules.ts              The access check's rule sets (#1107): simple, ISO-like and ADA-like door, corridor and turning-circle widths; loaded with the editor while the check itself loads on first use
+    │   ├── kitchen-triangle.ts          The kitchen work triangle (#1108): sink, hob and fridge legs and total, one-wall and galley kitchens, aisles between runs, appliance doors that clash
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
     │   ├── opening-walls.ts             The wall an opening is in (#1034): its outdoor side, barn and pocket door track refusals, barn and shutter placement
@@ -292,6 +295,7 @@ components/
     │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
+    │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -386,6 +390,7 @@ components/
     ├── canvas-2d/opening-symbol.ts      Door swings and window double lines on the plan, minimap and blueprint
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
+    ├── canvas-2d/plan-checks.ts         The plan checks on the editor's plan only (#1107, #1108): the kitchen triangle with its leg lengths, narrow aisles, door clashes, and while switched on the access marks and step-free routes
     ├── canvas-2d/plan-zoom.ts           The on-screen plan's view zoom and pan (pinch, wheel, double tap back to the fit): view state over the fit, kept per canvas
     ├── canvas-2d/electrical-plan.ts     The electrical layer on the plan (#1112): symbols with a halo, dashed switch links, the legend box
     ├── canvas-2d/stairs-symbol.ts       Stair treads + climb arrow, stairwell voids on the floor above
@@ -428,6 +433,7 @@ components/
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
     │   ├── delivery-store.ts            The delivery check on show (#1109): item, house and result in a module store; the plan reads its overlay at paint time
+    │   ├── plan-checks.ts               The plan checks' view state (#1107, #1108): access marks on or off (loaded on first use), the rule set, the kitchen triangle on or off, the line tapped (cleared on a storey change or a house load); frames a tapped finding (3D camera or plan zoom)
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
@@ -550,6 +556,7 @@ components/
         ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
         ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
         ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
+        ├── plan-checks-panel.tsx        Manage card (#1107, #1108): Check access (rule set, findings, step-free routes, tap to frame, guideline note) and the kitchen work triangle
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx

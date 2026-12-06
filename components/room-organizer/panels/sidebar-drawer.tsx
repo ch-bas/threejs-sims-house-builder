@@ -46,6 +46,7 @@ import { ItemResizePanel } from './item-resize-panel';
 import { LibraryPanel } from './library-panel';
 import { MyFurniturePanel } from './my-furniture-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
+import { PlanChecksPanel } from './plan-checks-panel';
 import { RoofPanel } from './roof-panel';
 import { RoomSettingsPanel } from './room-settings-panel';
 import { SetsPanel } from './sets-panel';
@@ -543,6 +544,9 @@ const DrawerBody = memo(function DrawerBody({
             <StatisticsPanel />
           </ShowMeSection>
           <PlanAndBuyPanels />
+          <ShowMeSection name="drawer.checks">
+            <PlanChecksPanel />
+          </ShowMeSection>
           <ShowMeSection name="drawer.achievements">
             <AchievementsPanel unlocked={unlockedAchievements} />
           </ShowMeSection>

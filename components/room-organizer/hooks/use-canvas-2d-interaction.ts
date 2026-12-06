@@ -25,6 +25,7 @@ import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../thre
 import { deliveryOverlay } from './delivery-store';
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { useLayoutActions } from './use-layout-store';
@@ -558,6 +559,9 @@ export function useCanvas2DInteraction(
         canvas,
         layout,
         swingWarnings: true,
+        // The checks measure the committed house: mid-gesture they would mark
+        // where things were, so they step aside until the release (#1107).
+        planChecks: session || edit || wallMove ? undefined : getPlanChecks(),
         floor: session || edit || wallMove ? { ...activeFloor, items, ...zones, ...(wallMove ? { interiorWalls: wallMove.walls } : {}) } : activeFloor,
         selectedItemId,
         extraSelectedIds,

@@ -76,6 +76,7 @@ import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { deliveryOverlay } from './delivery-store';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
@@ -1712,6 +1713,7 @@ export function useSceneEffects({
         canvas,
         layout,
         swingWarnings: true,
+        planChecks: getPlanChecks(),
         floor: activeFloor,
         selectedItemId,
         extraSelectedIds,

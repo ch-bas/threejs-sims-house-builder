@@ -7,6 +7,7 @@ import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
 import { useCaptureHost } from './hooks/capture-host';
 import { useGroundDrawKind } from './hooks/ground-draw';
+import { usePlanCheckFraming } from './hooks/plan-checks';
 import { useAchievements } from './hooks/use-achievements';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
@@ -504,6 +505,7 @@ export function RoomOrganizer(): JSX.Element {
     canvasRef,
     addFrameJob,
   });
+  usePlanCheckFraming({ focusOnItem, canvas2DRef, view2D: view.view2D, width: layout.width, depth: layout.height });
 
   const { handleScreenshot, handleExportGlb, handleShareLink, handleImport } = useImportExport({
     layout,
