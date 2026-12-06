@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-06
+
+**Plan & share** gives the builder the tools to plan a real home and show it off. A take-off counts materials and cost room by room, with a checklist, a shopping list and paper cut-outs to print. The true sun lights the house for its site and date, and checks flag tight doors, turning space and the kitchen triangle. Make your own furniture, put your own photos on frames, rugs, floors and walls, draw the wiring, keep A/B design options, and see if a sofa will make it through the door. Balconies, pergolas and carports join the house, small things stand on shelves and tables, and you can record a video, a 360° panorama, or place the house in AR. The house comes alive with seasons, a garden that grows, a pet, and a cosiness score for every room.
+
+### Added
+- A take-off lists the materials and their cost, room by room, with a checklist and a shopping list ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- Print the furniture as paper cut-outs at the plan's scale, to try layouts on paper ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- Set the site's latitude, compass and date for the true sun, and see each room's sun hours on the plan ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- Accessibility and kitchen checks mark tight doors, turning space and the work triangle on the plan ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- Will it fit? checks a piece's way in through the front door, the halls and the stairs ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- My furniture: make your own pieces with typed sizes and place them like any catalogue piece ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- Your own photos on frames, TVs and rugs, and images as floor and wall finishes with a real tile size ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- An electrical layer: sockets, switches and lights, with switches linked to their lamps, in plan and print ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- Design options: keep A/B versions of a house and compare them side by side ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- A wall bed, grab rails, a curbless shower and a ready-made house with an in-law suite ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- Small things stand on tables, counters, shelves and window sills, and move with them ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- A colour eyedropper, favourite pieces and recently used ones in the catalogue ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- Balconies, and pergolas or carports over a garden surface, drawn in every view and export ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- Record a walk or a turntable video, and take a 360° panorama of a room ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Place the house on a table, or a piece at full size, in AR on Android phones ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- Seasons on the lot from the site's date or today's, with seasonal pieces and a snowman to build ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- A garden that grows in EXPLORE: beds get thirsty, walkers water them and cook the harvest ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- A pet that walks in EXPLORE, with a pet bed, bowls, a cat tree and a pet flap ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- Cosy prompts: small rooms to decorate with a short list that always has a way to succeed ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- Each room's mood and cosiness, with the reasons, on the plan and in Statistics ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
+### Changed
+- A failed download of an optional part no longer reloads the page; the part is simply left out until it loads ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106), [#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- Release pages now carry the whole changelog for their version
+
 ## [2.2.0] - 2026-12-05
 
 **Follow-ups** finishes features earlier releases started. Six new pieces join the catalogue, among them sash and sliding windows, a hot tub and a car. Timber decks stand a step above the lawn or level with the floor against the house, and garden pieces stand on them. A calibrated floor plan can now set the house's size from two corners. Walkers switch on the TV they watch, and a walker's card shows everyone's mood. The photo album keeps a before and after of each house, two new challenge briefs and two new goals wait in the game, and What's new can take you straight to each feature. Rooms look more grounded, with soft shade along the walls' foot and trimmed, panelled outside doors, and the drawer's panels now use the same line icons as the rest of the screen. The app also comes in Hindi now, ten languages in all.
