@@ -183,6 +183,10 @@ function makeResidents(rand: Rand, shape: HouseholdShape, level: number): Reside
 /** Floor a resident wants, m², beyond a shared core. */
 const AREA_PER_RESIDENT = 14;
 const AREA_CORE = 24;
+/** Share of briefs that want three storeys, once a level opens them (#1134). */
+const TALL_HOUSE_SHARE = 0.35;
+/** Of those, the share that want four, once a level opens a fourth. */
+const FOURTH_STOREY_SHARE = 0.4;
 
 function makeLot(rand: Rand, spec: CareerLevel, residents: number): LotSpec {
   const kind = pick(rand, spec.lots);
@@ -216,6 +220,13 @@ function makeLot(rand: Rand, spec: CareerLevel, residents: number): LotSpec {
   let floors = Math.min(maxFloors, Math.max(1, Math.ceil(wanted / (width * depth))));
   // Now and then a small household gets a second storey anyway, where it may.
   if (floors === 1 && maxFloors > 1 && rand() < 0.3) floors = 2;
+  // Once a level opens a third storey, some clients want a tall house: three
+  // storeys, and where a fourth is open, now and then four (#1134). Levels
+  // that open no third storey draw nothing here, so their briefs stay as they were.
+  if (maxFloors >= 3 && rand() < TALL_HOUSE_SHARE) {
+    floors = Math.max(floors, 3);
+    if (maxFloors >= 4 && rand() < FOURTH_STOREY_SHARE) floors = 4;
+  }
   // Where no more storeys may be had, the lot grows instead.
   while (width * depth * floors < wanted) {
     if (kind === 'narrow') depth += 1;
