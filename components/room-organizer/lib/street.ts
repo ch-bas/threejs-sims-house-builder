@@ -282,20 +282,23 @@ function entranceCutGap(entrance: EntranceSpec, ctx: EntranceContext): number {
 
 /**
  * Whether an edit (the porch, the cut or the size) newly runs the porch's
- * back wall into the cut corner's wall (#1144): it builds, but stands less
- * than its own half thickness clear of the notch, and nearer than before.
- * A porch saved that close builds and loads as it was saved, and an edit
- * that leaves it no nearer is allowed; `before` is null for a new porch.
+ * back wall into the cut corner's wall (#1144): it stands clear of the
+ * notch, but by less than its own half thickness, and nearer than before.
+ * The gap is the plan's alone, so a porch another problem keeps unbuilt
+ * (a sloped street, a low storey) counts too: it builds once that is fixed.
+ * A porch that clashed before, or none (`before` null), was clear. A porch
+ * saved that close builds and loads as it was saved, and an edit that
+ * leaves it no nearer is allowed.
  */
 export function entranceNewlyNearCut(
   after: { entrance: EntranceSpec; ctx: EntranceContext },
   before: { entrance: EntranceSpec; ctx: EntranceContext } | null
 ): boolean {
-  if (fitEntrance(after.entrance, after.ctx).problem !== null) return false;
   const gap = entranceCutGap(after.entrance, after.ctx);
-  if (gap >= INTERIOR_WALL_THICKNESS / 2) return false;
+  // Below zero the plain clash rule keeps it unbuilt.
+  if (gap < 0 || gap >= INTERIOR_WALL_THICKNESS / 2) return false;
   const was = before ? entranceCutGap(before.entrance, before.ctx) : Infinity;
-  return gap < was - 1e-9;
+  return gap < (was < 0 ? Infinity : was) - 1e-9;
 }
 
 /**

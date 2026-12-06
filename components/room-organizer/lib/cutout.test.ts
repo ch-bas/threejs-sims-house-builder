@@ -652,9 +652,49 @@ describe('a porch back wall by the notch (#1144)', () => {
     const house = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 3 } });
     const built = run(house, { type: 'setEntrance', entrance: { ...entrance, depth: 2.9 } });
     expect(built.floors[0]!.interiorWalls?.some((wall) => wall.id === ENTRANCE_WALL_ID)).toBe(true);
-    expect(resizeRefusal(built, 7, 5.9)).toBe(ENTRANCE_CLASH_REFUSAL);
+    expect(resizeRefusal(built, 7, 5.9)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
     const current = state(built);
     expect(layoutReducer(current, { type: 'setHeight', height: 5.9 })).toBe(current);
+  });
+
+  describe('no way into the band through an unbuilt porch', () => {
+    const clash = (depth: number) => run(layout, { type: 'setEntrance', entrance: { ...entrance, depth } });
+    const refused = (from: RoomLayout, action: Parameters<typeof layoutReducer>[1]) => {
+      const current = state(from);
+      expect(layoutReducer(current, action)).toBe(current);
+    };
+
+    it('a porch edit from a clash', () => {
+      expect(clash(2.2).entrance!.depth).toBe(2.2);
+      expect(entranceRefusal(clash(2.2), { ...entrance, depth: 1.95 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(clash(2.2), { type: 'setEntrance', entrance: { ...entrance, depth: 1.95 } });
+      // The spinner: 2.0 is refused, 2.1 clashes, and 2.0 from there is refused too.
+      expect(entranceRefusal(layout, { ...entrance, depth: 2 })).not.toBeNull();
+      expect(entranceRefusal(clash(2.1), { ...entrance, depth: 2 })).not.toBeNull();
+    });
+
+    it('a resize from a clash', () => {
+      expect(resizeRefusal(clash(2.03), 7, 6.06)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(clash(2.03), { type: 'setHeight', height: 6.06 });
+    });
+
+    it('a deeper or shallower house that runs a built porch into the cut says so', () => {
+      const built = run(layout, { type: 'setEntrance', entrance: { ...entrance, depth: 1.8 } });
+      expect(resizeRefusal(built, 7, 6.3)).toBeNull();
+      const deep = makeLayout({ width: 7, height: 7, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 4 } });
+      const porch = run(deep, { type: 'setEntrance', entrance: { ...entrance, depth: 2.8 } });
+      expect(resizeRefusal(porch, 7, 6.6)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+    });
+
+    it('a cut from a clash', () => {
+      expect(cutoutRefusal(clash(2.03), { corner: 'sw', width: 2, depth: 3.95 })).toBe(ENTRANCE_CLASH_REFUSAL);
+    });
+
+    it('a porch set on a sloped street, then the street flattened', () => {
+      const sloped = run(layout, { type: 'setTerrain', terrain: { frontY: 0.5, backY: 0 } });
+      expect(entranceRefusal(sloped, { ...entrance, depth: 1.95 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+      refused(sloped, { type: 'setEntrance', entrance: { ...entrance, depth: 1.95 } });
+    });
   });
 
   it('an unrelated edit keeps it too', () => {

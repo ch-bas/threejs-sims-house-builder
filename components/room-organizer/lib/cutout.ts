@@ -72,9 +72,13 @@ interface SpotSearch {
 
 type Building = Pick<RoomLayout, 'width' | 'height'> & { cutout: FootprintCutout | undefined };
 
-/** Whether the porch is built on `before` and the shape of `after` stops it. */
-function clashesWithEntrance(before: RoomLayout, after: RoomLayout): boolean {
-  if (!before.entrance || !after.entrance) return false;
+/**
+ * 'clash' when the porch is built on `before` and the shape of `after` stops
+ * it, 'near' when `after` newly runs its back wall into the notch's wall,
+ * built or not, otherwise null.
+ */
+function clashesWithEntrance(before: RoomLayout, after: RoomLayout): 'clash' | 'near' | null {
+  if (!before.entrance || !after.entrance) return null;
   const context = (layout: RoomLayout) => ({
     width: layout.width,
     depth: layout.height,
@@ -82,10 +86,9 @@ function clashesWithEntrance(before: RoomLayout, after: RoomLayout): boolean {
     floors: layout.floors,
     ...(layout.terrain ? { terrain: layout.terrain } : {}),
   });
-  if (entranceProblem(before.entrance, context(before)) !== null) return false;
-  if (entranceProblem(after.entrance, context(after)) === 'cutout-clash') return true;
+  if (entranceProblem(before.entrance, context(before)) === null && entranceProblem(after.entrance, context(after)) === 'cutout-clash') return 'clash';
   // Nor may the shape newly run its back wall into the notch's wall (#1144).
-  return entranceNewlyNearCut({ entrance: after.entrance, ctx: context(after) }, { entrance: before.entrance, ctx: context(before) });
+  return entranceNewlyNearCut({ entrance: after.entrance, ctx: context(after) }, { entrance: before.entrance, ctx: context(before) }) ? 'near' : null;
 }
 
 /**
@@ -225,6 +228,7 @@ function standsInside(item: FurnitureItem, position: Vec2, building: Building): 
 }
 
 const FAR = 1e6;
+
 
 /**
  * A partition cut back to the outer walls of a `width` × `height` house
@@ -415,7 +419,15 @@ function movedLockedItem(before: RoomLayout, after: RoomLayout): FurnitureItem |
  * layout with every storey fitted, and the reason when it can't be done.
  */
 export function fitNewShape(before: RoomLayout, next: RoomLayout, options: FitOptions = {}): { layout: RoomLayout; refusal: string | null } {
-  if (clashesWithEntrance(before, next)) return { layout: before, refusal: t('refusals.cutoutThroughEntrance') };
+  const entranceClash = clashesWithEntrance(before, next);
+  if (entranceClash) {
+    // A resize that brings the porch's back wall to the cut's wall, or changes
+    // the depth the porch is measured from: the porch is what runs into the
+    // cut. A wider or narrower house brings the corner to it (M3).
+    const from = options.resizedFrom;
+    const porchMoves = from !== undefined && (entranceClash === 'near' || from.height !== next.height);
+    return { layout: before, refusal: porchMoves ? t('refusals.entranceCutoutClash') : t('refusals.cutoutThroughEntrance') };
+  }
   const building = { width: next.width, height: next.height, cutout: next.cutout };
   const from = options.resizedFrom;
   const outside = from && next.floors
