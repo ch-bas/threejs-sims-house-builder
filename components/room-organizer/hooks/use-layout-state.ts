@@ -111,6 +111,8 @@ export interface LayoutActions {
   setHardBudget(on: boolean): void;
   /** Set the house's funds (#609); clamped to whole units in range. */
   setFunds(amount: number): void;
+  /** Leave the cosy prompt (#1124): the room stays, a free house again. */
+  clearCozy(): void;
   duplicateItem(id: string): string;
   rotateItem(id: string): void;
   moveItem(id: string, x: number, z: number): void;

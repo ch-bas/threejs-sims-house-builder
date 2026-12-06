@@ -5,7 +5,7 @@ import { useLengthUnit } from '../contexts';
 import { useLayout } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useLanguage, useT } from '../hooks/use-t';
-import { budgetOf, budgetSpent } from '../lib/budget';
+import { budgetOf, budgetSpent, isHardBudgetOn } from '../lib/budget';
 import { formatAge, formatMoney, formatSizeCompact } from '../lib/format';
 import { HEADER_HIDDEN_QUERY } from '../lib/overlay-queue';
 import { chooseSaveHere } from '../lib/saved-by';
@@ -84,6 +84,8 @@ export function HeaderStats({
   const room = formatSizeCompact(layout.width, layout.height, unit);
   const costText = `${formatMoney(cost, { compact: true })} / ${formatMoney(budget, { compact: true })}`;
   const saveFailed = saveError !== null;
+  // A cosy prompt (#1124) is relaxed: no cost chip, unless the hard budget is on.
+  const costShown = !layout.cozy || isHardBudgetOn(layout);
 
   // One row at 1440 px whatever the unit (#939): render in full, and while
   // the row wraps, give way one step at a time, before the frame paints. What
@@ -92,7 +94,7 @@ export function HeaderStats({
   // words growing ("Saved 12 min ago") step on through the ResizeObserver.
   const rowRef = useRef<HTMLDivElement>(null);
   const [resizes, setResizes] = useState(0);
-  const fitKey = [allItems.length, layout.floors.length, room, layout.cozy ? '' : costText, layout.name, saveError, remoteChange, resizes, language].join('|');
+  const fitKey = [allItems.length, layout.floors.length, room, costShown ? costText : '', layout.name, saveError, remoteChange, resizes, language].join('|');
   // The level holds for the key it was found under; a new key starts at 0.
   // State changes only when a step is taken, so a row that fits renders once.
   const [fit, setFit] = useState({ key: fitKey, level: 0 });
@@ -133,8 +135,7 @@ export function HeaderStats({
       <Chip icon="box" label={t('aHeader.items')} value={allItems.length.toString()} caption={captions} />
       <Chip icon="stairs" label={t('aHeader.floors')} value={layout.floors.length.toString()} caption={captions} />
       <Chip icon="ruler" label={t('aHeader.room')} value={room} caption={captions} />
-      {/* A cosy prompt (#1124) is relaxed: no money shown. */}
-      {!layout.cozy && (
+      {costShown && (
         <Chip
           icon="coin"
           label={t('aHeader.cost')}
