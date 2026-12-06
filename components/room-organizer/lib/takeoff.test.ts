@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { CURRENCY_SYMBOL } from './constants';
 import { floorKeepOut } from './floor-keep-out';
+import { formatUnitMoney } from './format';
 import { parseStoredLayout } from './schema';
-import {
-  DEFAULT_RATES,
-  houseTakeoff,
-  measureFacades,
-  measureRooms,
-  repairTakeoffRates,
-  resolveRates,
-  withTakeoffRates,
-} from './takeoff';
+import { houseTakeoff, measureFacades, measureRooms } from './takeoff';
+import { DEFAULT_RATES, repairTakeoffRates, resolveRates, withTakeoffRates } from './takeoff-rates';
+import { parseRate } from './takeoff-sheet';
 import type { FurnitureItem, InteriorWall } from './types';
 
 const partition = (extra: Partial<InteriorWall> = {}): InteriorWall => ({ id: 'w1', x1: 0, z1: -4, x2: 0, z2: 4, ...extra });
@@ -108,6 +104,54 @@ describe('measureRooms (#1105)', () => {
     expect(rooms.find((room) => room !== kitchen)?.floorMaterial).toBe('woodFloor');
   });
 
+  it('gives two rooms under one zone names of their own', () => {
+    const layout = makeLayout({
+      floors: [makeFloor({ interiorWalls: [partition()], zones: [{ id: 'z', name: 'Kitchen', color: '#fff', x: -3.8, z: -3.8, w: 7.6, d: 7.6 }] })],
+    });
+    expect(measureRooms(layout).map((room) => room.zoneName)).toEqual(['Kitchen', 'Kitchen (2)']);
+  });
+
+  it('costs both faces of a stub and its skirting in the room it stands in', () => {
+    const layout = makeLayout({ floors: [makeFloor({ interiorWalls: [{ id: 'stub', x1: 0, z1: -4, x2: 0, z2: 0, patternB: 'tile' }] })] });
+    const rooms = measureRooms(layout);
+    expect(rooms).toHaveLength(1);
+    // 96 m² of shell, plus the stub's 4 m × 3 m on each face: paint on one, tiles on the other.
+    expect(rooms[0]!.wallAreas.paint).toBeCloseTo(96 + 12);
+    expect(rooms[0]!.wallAreas.wallTiles).toBeCloseTo(12);
+    expect(rooms[0]!.skirting).toBeCloseTo(32 + 8);
+  });
+
+  it('costs the part of a partition that runs on past the room it closes', () => {
+    // A wall across the house, and one from it running 2 m into the south room.
+    const across = { id: 'across', x1: -4, z1: 0, x2: 4, z2: 0 };
+    const spur = { id: 'spur', x1: 0, z1: 0, x2: 0, z2: 2 };
+    const rooms = measureRooms(makeLayout({ floors: [makeFloor({ interiorWalls: [across, spur] })] }));
+    expect(rooms).toHaveLength(2);
+    const paint = rooms.reduce((sum, room) => sum + (room.wallAreas.paint ?? 0), 0);
+    // Shell 96, the cross wall's two faces 48, the spur's two faces 12.
+    expect(paint).toBeCloseTo(96 + 48 + 12);
+  });
+
+  it('costs every partition past the room-detection cap on both faces', () => {
+    const walls: InteriorWall[] = Array.from({ length: 130 }, (_, i) => ({ id: `w${i}`, x1: -3.5 + (i % 10) * 0.7, z1: -3.5 + Math.floor(i / 10) * 0.5, x2: -3.3 + (i % 10) * 0.7, z2: -3.5 + Math.floor(i / 10) * 0.5 }));
+    const rooms = measureRooms(makeLayout({ floors: [makeFloor({ interiorWalls: walls })] }));
+    expect(rooms).toHaveLength(1);
+    expect(rooms[0]!.wallAreas.paint).toBeCloseTo(96 + 130 * 0.2 * 3 * 2);
+    expect(rooms[0]!.skirting).toBeCloseTo(32 + 130 * 0.4);
+  });
+
+  it('puts no finish or skirting on the strip between a wall and a stairwell', () => {
+    // The stairwell stands 5 cm off the west wall upstairs.
+    const stairs = makeItem({ id: 's', type: 'stairs', name: 'Stairs', width: 1.2, depth: 2.4, height: 3, position: { x: -3.3, z: 0 } });
+    const layout = makeLayout({ floors: [makeFloor({ items: [stairs] }), makeFloor({ id: 'up', name: 'First Floor' })] });
+    const well = floorKeepOut(layout, 1).find((rect) => rect.hole)!;
+    expect(well.x0 + 4).toBeGreaterThan(0);
+    const [upstairs] = measureRooms(layout).filter((room) => room.floorIndex === 1);
+    const behind = well.z1 - well.z0;
+    expect(upstairs!.skirting).toBeCloseTo(32 - behind);
+    expect(upstairs!.wallAreas.paint).toBeCloseTo((32 - behind) * 3);
+  });
+
   it('measures a storey of many walls quickly', () => {
     const walls: InteriorWall[] = [];
     for (let i = 1; i < 8; i++) {
@@ -128,6 +172,13 @@ describe('measureFacades', () => {
     expect(facade!.area).toBeCloseTo(72);
     expect(facade!.finish).toBeNull();
     expect(houseTakeoff(layout).lines.some((line) => line.surface === 'outside')).toBe(false);
+  });
+  it('follows a recessed entrance: no mouth, the porch walls, the porch door off', () => {
+    const layout = makeLayout({ entrance: { width: 2, depth: 1.5 }, floors: [makeFloor({ items: [door('entrance-door', 0, -2.5)] })] });
+    const [facade] = measureFacades(layout);
+    // 30 m of front less the 2 m mouth, the 2 m back and two 1.5 m sides, 3 m high, less the door.
+    expect(facade!.area).toBeCloseTo(35 * 3 - 0.9 * 2.05);
+    expect(facade!.area.toFixed(1)).toBe('103.2');
   });
 });
 
@@ -182,5 +233,27 @@ describe('rates', () => {
     const broken = parseStoredLayout({ ...makeLayout(), takeoff: [1, 2] });
     expect(broken).not.toBeNull();
     expect(broken && 'takeoff' in broken).toBe(false);
+  });
+});
+
+describe('rate entry and unit prices', () => {
+  it('reads a typed rate as the language writes numbers', () => {
+    expect(parseRate('12.5', 'en')).toBe(12.5);
+    expect(parseRate('1,250', 'en')).toBe(1250);
+    expect(parseRate('12,5', 'de')).toBe(12.5);
+    expect(parseRate('1.250,5', 'de')).toBe(1250.5);
+    expect(parseRate('1 250,5', 'fr')).toBe(1250.5);
+    expect(parseRate('１２．５', 'ja')).toBe(12.5);
+    expect(parseRate(`${CURRENCY_SYMBOL}30`, 'en')).toBe(30);
+    expect(parseRate('3 m', 'en')).toBeNull();
+    expect(parseRate('', 'en')).toBeNull();
+    expect(parseRate('abc', 'en')).toBeNull();
+  });
+
+  it('writes unit prices through the money format, with cents only when there are some', () => {
+    expect(formatUnitMoney(12, 'en')).toBe(`${CURRENCY_SYMBOL}12`);
+    expect(formatUnitMoney(1250.5, 'en')).toBe(`${CURRENCY_SYMBOL}1,250.50`);
+    expect(formatUnitMoney(1250.5, 'de')).toBe(`${CURRENCY_SYMBOL}1.250,50`);
+    expect(formatUnitMoney(0.05, 'en')).toBe(`${CURRENCY_SYMBOL}0.05`);
   });
 });

@@ -15,7 +15,7 @@ import { NEIGHBOUR_FLAGS, isStreetSeed, isTerrainY } from './site';
 import { isStairsLeadIn, isStairsShape } from './stairs';
 import { isStoreyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceProblem, entranceWithinStorey, isEntranceSpec, isSillHeight } from './street';
-import { repairTakeoffRates } from './takeoff';
+import { repairTakeoffRates } from './takeoff-rates';
 import { MAX_ZONES, isRoomZone, plainZone, zoneShapeFits } from './zones';
 import type {
   DormerOpening,

@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Estimation des matériaux',
-  estimateNote: 'Une estimation tirée du plan, pas un devis. Vérifiez les mesures et les prix avant d’acheter.',
+  estimateNote: 'Une estimation tirée du plan, pas un devis. Les murs sont mesurés sur toute la hauteur de l’étage. Vérifiez les mesures et les prix avant d’acheter.',
   wholeFloor: 'Étage entier',
   roomNumber: 'Pièce {number}',
   outsideWalls: 'Murs extérieurs',
+  otherWalls: 'Autres murs',
   surfaceFloor: 'Sol',
   surfaceWalls: 'Murs',
   surfaceSkirting: 'Plinthes',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material} : prix par {unit}',
   resetRates: 'Revenir aux tarifs par défaut',
   total: 'Total (estimation)',
+  totalSaid: 'Total estimé {amount}.',
   csvHint: 'Télécharger l’estimation sous forme de tableau, en mètres.',
   print: 'Imprimer',
   printEstimateHint: 'Imprimer l’estimation sur une feuille à emporter au magasin.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Prix unitaire',
   colCost: 'Coût',
   sheetTitle: 'Estimation des matériaux : {house}',
-  ratesSummary: 'Un litre de peinture couvre {coverage}, en {coats} couches. Carrelage et revêtements comptent {waste} % de marge de coupe.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Un litre de peinture couvre {coverage}, en {coats} couche. Carrelage et revêtements comptent {waste} % de marge de coupe.', other: 'Un litre de peinture couvre {coverage}, en {coats} couches. Carrelage et revêtements comptent {waste} % de marge de coupe.' }, 'fr'), p),
   printedOn: 'Imprimé le {date}',
   stepRates: 'modifier les tarifs de l’estimation',
   popupBlockedEstimate: 'Les fenêtres pop-up sont bloquées — autorisez-les pour ce site afin d’imprimer l’estimation.',

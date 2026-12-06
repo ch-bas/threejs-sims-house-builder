@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'सामग्री का अनुमान',
-  estimateNote: 'यह नक्शे से निकाला गया अनुमान है, कोटेशन नहीं। खरीदने से पहले नाप और दाम जाँच लें।',
+  estimateNote: 'यह नक्शे से निकाला गया अनुमान है, कोटेशन नहीं। दीवारें मंज़िल की पूरी ऊँचाई तक नापी गई हैं। खरीदने से पहले नाप और दाम जाँच लें।',
   wholeFloor: 'पूरी मंज़िल',
   roomNumber: 'कमरा {number}',
   outsideWalls: 'बाहरी दीवारें',
+  otherWalls: 'अन्य दीवारें',
   surfaceFloor: 'फ़र्श',
   surfaceWalls: 'दीवारें',
   surfaceSkirting: 'स्कर्टिंग',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: प्रति {unit} दाम',
   resetRates: 'डिफ़ॉल्ट दरों पर लौटें',
   total: 'कुल (अनुमान)',
+  totalSaid: 'अनुमानित कुल {amount}।',
   csvHint: 'अनुमान को स्प्रेडशीट के रूप में डाउनलोड करें, मीटर में।',
   print: 'प्रिंट करें',
   printEstimateHint: 'दुकान ले जाने के लिए अनुमान को एक शीट पर प्रिंट करें।',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'इकाई दाम',
   colCost: 'लागत',
   sheetTitle: 'सामग्री का अनुमान: {house}',
-  ratesSummary: 'एक लीटर पेंट {coverage} ढकता है, {coats} परतें। टाइलों और फ़र्श में {waste}% कटाई की छूट जोड़ी गई है।',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'एक लीटर पेंट {coverage} ढकता है, {coats} परत। टाइलों और फ़र्श में {waste}% कटाई की छूट जोड़ी गई है।', other: 'एक लीटर पेंट {coverage} ढकता है, {coats} परतें। टाइलों और फ़र्श में {waste}% कटाई की छूट जोड़ी गई है।' }, 'hi'), p),
   printedOn: '{date} को प्रिंट किया गया',
   stepRates: 'अनुमान की दरें बदलें',
   popupBlockedEstimate: 'पॉप-अप ब्लॉक हैं — अनुमान प्रिंट करने के लिए इस साइट के पॉप-अप चालू करें।',

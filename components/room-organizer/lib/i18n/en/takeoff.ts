@@ -1,11 +1,15 @@
+import { fill, plural, type MessageParams } from '../core';
+
 /** The materials estimate (#1105), the shopping list (#1127) and the furniture cut-outs (#1126). */
 export const takeoff = {
   // panels/takeoff-panel.tsx, lib/takeoff-sheet.ts
   title: 'Materials estimate',
-  estimateNote: 'An estimate from the plan, not a quote. Check sizes and prices before you buy.',
+  estimateNote: 'An estimate from the plan, not a quote. Walls are measured at the full storey height. Check sizes and prices before you buy.',
   wholeFloor: 'Whole floor',
   roomNumber: 'Room {number}',
   outsideWalls: 'Outside walls',
+  /** Partitions that bound no room: stubs, free-standing dividers. */
+  otherWalls: 'Other walls',
   surfaceFloor: 'Floor',
   surfaceWalls: 'Walls',
   surfaceSkirting: 'Skirting',
@@ -29,6 +33,8 @@ export const takeoff = {
   priceLabel: '{material}: price per {unit}',
   resetRates: 'Back to the default rates',
   total: 'Total (estimate)',
+  /** Said when a rate changes. amount: an amount of money. */
+  totalSaid: 'Estimate total {amount}.',
   csvHint: 'Download the estimate as a spreadsheet, in metres.',
   print: 'Print',
   printEstimateHint: 'Print the estimate as a sheet to take to the shop.',
@@ -42,7 +48,7 @@ export const takeoff = {
   colCost: 'Cost',
   sheetTitle: 'Materials estimate: {house}',
   /** coverage: an area such as "10 m²"; coats: a whole number; waste: a percentage number. */
-  ratesSummary: 'One litre of paint covers {coverage}, {coats} coats. Tiles and coverings include a {waste}% cutting allowance.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'One litre of paint covers {coverage}, {coats} coat. Tiles and coverings include a {waste}% cutting allowance.', other: 'One litre of paint covers {coverage}, {coats} coats. Tiles and coverings include a {waste}% cutting allowance.' }, 'en'), p),
   printedOn: 'Printed {date}',
   stepRates: 'change the estimate rates',
   // lib/plan-export/print-popup.ts: the three new sheets

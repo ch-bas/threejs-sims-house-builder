@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: '材料の見積もり',
-  estimateNote: '間取り図から出した概算で、正式な見積書ではありません。購入前に寸法と価格を確認してください。',
+  estimateNote: '間取り図から出した概算で、正式な見積書ではありません。壁は階の高さいっぱいで計算しています。購入前に寸法と価格を確認してください。',
   wholeFloor: 'フロア全体',
   roomNumber: '部屋 {number}',
   outsideWalls: '外壁',
+  otherWalls: 'その他の壁',
   surfaceFloor: '床',
   surfaceWalls: '壁',
   surfaceSkirting: '幅木',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}：{unit} あたりの価格',
   resetRates: '既定の値に戻す',
   total: '合計（概算）',
+  totalSaid: '概算の合計 {amount}。',
   csvHint: '見積もりを表形式でダウンロードします（メートル単位）。',
   print: '印刷',
   printEstimateHint: '見積もりを 1 枚に印刷して、お店に持っていけます。',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: '単価',
   colCost: '費用',
   sheetTitle: '材料の見積もり：{house}',
-  ratesSummary: '塗料 1 リットルで {coverage}、{coats} 回塗り。タイルと床材には {waste}% のロスを含みます。',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: '塗料 1 リットルで {coverage}、{coats} 回塗り。タイルと床材には {waste}% のロスを含みます。', other: '塗料 1 リットルで {coverage}、{coats} 回塗り。タイルと床材には {waste}% のロスを含みます。' }, 'ja'), p),
   printedOn: '印刷日 {date}',
   stepRates: '見積もりの単価を変更',
   popupBlockedEstimate: 'ポップアップがブロックされています。見積もりを印刷するには、このサイトのポップアップを許可してください。',

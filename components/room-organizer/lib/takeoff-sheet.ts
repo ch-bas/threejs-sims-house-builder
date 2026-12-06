@@ -5,14 +5,16 @@
  */
 
 import { CURRENCY_SYMBOL } from './constants';
-import { areaInUnit, areaUnitSymbol, formatArea, formatDate, formatMetres, formatMoney, lengthUnitSymbol, localiseDecimal, type LengthUnit } from './format';
+import { areaInUnit, areaUnitSymbol, formatArea, formatDate, formatMetres, formatMoney, formatUnitMoney, lengthUnitSymbol, localiseDecimal, parseLength, type LengthUnit } from './format';
 import { escapeHtml } from './html-escape';
+import { getLanguage, type Lang } from './i18n';
 import { t } from './i18n';
 import { floorLabel, shownHouseName } from './i18n/names';
 import { downloadTextFile, exportFileName } from './plan-export/download';
 import { printWhenLoaded } from './plan-export/print-popup';
 import { sheetDocument } from './plan-export/sheet-html';
-import { houseTakeoff, MATERIAL_UNIT, type Takeoff, type TakeoffLine, type TakeoffMaterial, type TakeoffUnit } from './takeoff';
+import { houseTakeoff, LOOSE_WALLS, type Takeoff, type TakeoffLine } from './takeoff';
+import { MATERIAL_UNIT, type TakeoffMaterial, type TakeoffUnit } from './takeoff-rates';
 import type { RoomLayout } from './types';
 
 /** Metres per foot: rates per m or m² shown per ft or sq ft. */
@@ -41,11 +43,25 @@ export function materialLabel(material: TakeoffMaterial): string {
   }
 }
 
-/** The room a line is for: the zone's name as typed, else "Room 2", "Whole floor" or "Outside walls". */
+/** The room a line is for: the zone's name as typed, else "Room 2", "Whole floor", "Other walls" or "Outside walls". */
 export function lineRoomLabel(line: Pick<TakeoffLine, 'roomNumber' | 'zoneName' | 'wholeFloor'>): string {
   if (line.roomNumber === 0) return t('takeoff.outsideWalls');
+  if (line.roomNumber === LOOSE_WALLS) return t('takeoff.otherWalls');
   if (line.zoneName !== null) return line.zoneName;
   return line.wholeFloor ? t('takeoff.wholeFloor') : t('takeoff.roomNumber', { number: line.roomNumber });
+}
+
+/**
+ * A typed rate or price, read as the shown language writes numbers: "12,5"
+ * in German, "1.250,5", "1 250,5" in French, "1,250" in English,
+ * full-width digits in Chinese and Japanese (the number reading of
+ * `parseLength`). A currency symbol is allowed; letters, units and anything
+ * else make it no number (null).
+ */
+export function parseRate(text: string, lang: Lang = getLanguage()): number | null {
+  const bare = text.split(CURRENCY_SYMBOL).join('').trim();
+  if (bare === '' || /[\p{L}'"′″]/u.test(bare)) return null;
+  return parseLength(bare, 'metric', lang);
 }
 
 /** "L", "m²" / "sq ft", "m" / "ft": what a quantity or a unit price is counted in, shown. */
@@ -96,12 +112,6 @@ export function coverageFromUnit(coverage: number, lengthUnit: LengthUnit): numb
   return coverage / areaInUnit(1, lengthUnit);
 }
 
-/** "$12", or "$12.50" for a price with cents. */
-export function formatUnitPrice(price: number): string {
-  if (Number.isInteger(price)) return formatMoney(price);
-  return `${CURRENCY_SYMBOL}${localiseDecimal(price.toFixed(2))}`;
-}
-
 // --- CSV ---------------------------------------------------------------------
 
 const CSV_BOM = '﻿';
@@ -143,7 +153,7 @@ export function takeoffCsv(layout: RoomLayout, takeoff: Takeoff = houseTakeoff(l
   ];
   for (const line of takeoff.lines) {
     const floor = layout.floors[line.floorIndex];
-    const room = line.roomNumber === 0 ? 'Outside walls' : line.zoneName ?? (line.wholeFloor ? 'Whole floor' : `Room ${line.roomNumber}`);
+    const room = line.roomNumber === 0 ? 'Outside walls' : line.roomNumber === LOOSE_WALLS ? 'Other walls' : line.zoneName ?? (line.wholeFloor ? 'Whole floor' : `Room ${line.roomNumber}`);
     const measuredUnit = line.surface === 'skirting' ? 'm' : 'm2';
     rows.push(
       [
@@ -187,7 +197,7 @@ export function takeoffSheetHtml(layout: RoomLayout, lengthUnit: LengthUnit, dat
     const rows = lines
       .map((line) => {
         const measuredUnit: TakeoffUnit = line.surface === 'skirting' ? 'm' : 'm2';
-        const unitPrice = `${formatUnitPrice(Math.round(priceInUnit(line.unitPrice, line.material, lengthUnit) * 100) / 100)} / ${unitSymbol(line.unit, lengthUnit)}`;
+        const unitPrice = `${formatUnitMoney(Math.round(priceInUnit(line.unitPrice, line.material, lengthUnit) * 100) / 100)} / ${unitSymbol(line.unit, lengthUnit)}`;
         return `<tr><td>${escapeHtml(lineRoomLabel(line))}</td><td>${escapeHtml(materialLabel(line.material))}</td><td class="n">${escapeHtml(
           formatQuantity(line.measured, measuredUnit, lengthUnit)
         )}</td><td class="n">${escapeHtml(formatQuantity(line.quantity, line.unit, lengthUnit))}</td><td class="n">${escapeHtml(unitPrice)}</td><td class="n">${escapeHtml(

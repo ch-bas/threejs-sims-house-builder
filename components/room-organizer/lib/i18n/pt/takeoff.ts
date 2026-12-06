@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Estimativa de materiais',
-  estimateNote: 'Uma estimativa feita a partir da planta, não um orçamento. Confira medidas e preços antes de comprar.',
+  estimateNote: 'Uma estimativa feita a partir da planta, não um orçamento. As paredes são medidas na altura total do andar. Confira medidas e preços antes de comprar.',
   wholeFloor: 'Andar inteiro',
   roomNumber: 'Cômodo {number}',
   outsideWalls: 'Paredes externas',
+  otherWalls: 'Outras paredes',
   surfaceFloor: 'Piso',
   surfaceWalls: 'Paredes',
   surfaceSkirting: 'Rodapé',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: preço por {unit}',
   resetRates: 'Voltar aos valores padrão',
   total: 'Total (estimado)',
+  totalSaid: 'Total estimado {amount}.',
   csvHint: 'Baixe a estimativa como planilha, em metros.',
   print: 'Imprimir',
   printEstimateHint: 'Imprima a estimativa em uma folha para levar à loja.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Preço unitário',
   colCost: 'Custo',
   sheetTitle: 'Estimativa de materiais: {house}',
-  ratesSummary: 'Um litro de tinta cobre {coverage}, {coats} demãos. Pisos e revestimentos incluem {waste}% de perda de corte.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Um litro de tinta cobre {coverage}, {coats} demão. Pisos e revestimentos incluem {waste}% de perda de corte.', other: 'Um litro de tinta cobre {coverage}, {coats} demãos. Pisos e revestimentos incluem {waste}% de perda de corte.' }, 'pt'), p),
   printedOn: 'Impresso em {date}',
   stepRates: 'alterar os valores da estimativa',
   popupBlockedEstimate: 'Os pop-ups estão bloqueados — permita pop-ups neste site para imprimir a estimativa.',

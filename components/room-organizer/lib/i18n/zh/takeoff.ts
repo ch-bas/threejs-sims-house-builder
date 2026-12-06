@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: '材料估算',
-  estimateNote: '根据平面图得出的估算，并非报价。购买前请核对尺寸和价格。',
+  estimateNote: '根据平面图得出的估算，并非报价。墙面按整层层高计算。购买前请核对尺寸和价格。',
   wholeFloor: '整层',
   roomNumber: '房间 {number}',
   outsideWalls: '外墙',
+  otherWalls: '其他墙体',
   surfaceFloor: '地面',
   surfaceWalls: '墙面',
   surfaceSkirting: '踢脚线',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}：每{unit}价格',
   resetRates: '恢复默认参数',
   total: '合计（估算）',
+  totalSaid: '估算总计 {amount}。',
   csvHint: '以表格形式下载估算，单位为米。',
   print: '打印',
   printEstimateHint: '将估算打印成一页，带去商店。',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: '单价',
   colCost: '费用',
   sheetTitle: '材料估算：{house}',
-  ratesSummary: '每升涂料可涂刷 {coverage}，共 {coats} 遍。瓷砖和铺装已计入 {waste}% 的损耗。',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: '每升涂料可涂刷 {coverage}，共 {coats} 遍。瓷砖和铺装已计入 {waste}% 的损耗。', other: '每升涂料可涂刷 {coverage}，共 {coats} 遍。瓷砖和铺装已计入 {waste}% 的损耗。' }, 'zh'), p),
   printedOn: '打印于 {date}',
   stepRates: '修改估算参数',
   popupBlockedEstimate: '弹出窗口被拦截——请允许本站弹出窗口以打印估算。',

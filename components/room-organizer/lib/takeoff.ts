@@ -22,202 +22,15 @@ import { onFootprintEdge, footprintOutline, shellWalls } from './footprint';
 import { isOpening } from './opening-snap';
 import { detectRooms, floorRooms, hasTooManyWalls, keepOutRing, onRing, pointInRing, type DetectedRoom } from './room-detect';
 import { fitOpeningToStorey, storeyHeight } from './storeys';
+import { entrancePlanOutline } from './street';
+import { MATERIAL_UNIT, resolveRates, type ResolvedRates, type TakeoffMaterial, type TakeoffUnit } from './takeoff-rates';
 import { wallSideAt, wallSidePattern } from './wall-sides';
 import { zoneContains } from './zones';
+import type { KeepOutRect } from './geometry';
 import type { FloorLayout, FloorPattern, FurnitureItem, InteriorWall, RoomLayout, Vec2, WallPattern } from './types';
-
-// --- Rates -----------------------------------------------------------------
-
-/** What a line is bought as. Each has one price unit: per litre, per m² or per metre. */
-export type TakeoffMaterial =
-  | 'paint'
-  | 'wallTiles'
-  | 'wallpaper'
-  | 'floorTiles'
-  | 'woodFloor'
-  | 'carpet'
-  | 'concrete'
-  | 'plainFloor'
-  | 'skirting';
-
-export const TAKEOFF_MATERIALS: readonly TakeoffMaterial[] = [
-  'paint',
-  'wallTiles',
-  'wallpaper',
-  'floorTiles',
-  'woodFloor',
-  'carpet',
-  'concrete',
-  'plainFloor',
-  'skirting',
-];
-
-export type TakeoffUnit = 'L' | 'm2' | 'm';
-
-/** The unit a material is counted and priced in. */
-export const MATERIAL_UNIT: Readonly<Record<TakeoffMaterial, TakeoffUnit>> = {
-  paint: 'L',
-  wallTiles: 'm2',
-  wallpaper: 'm2',
-  floorTiles: 'm2',
-  woodFloor: 'm2',
-  carpet: 'm2',
-  concrete: 'm2',
-  plainFloor: 'm2',
-  skirting: 'm',
-};
 
 /** Materials bought by the square metre with a cutting allowance on top. */
 const WITH_WASTE: ReadonlySet<TakeoffMaterial> = new Set(['wallTiles', 'wallpaper', 'floorTiles', 'woodFloor', 'carpet', 'plainFloor']);
-
-/** The house's own rates (`RoomLayout.takeoff`); a field left out takes the default. */
-export interface TakeoffRates {
-  /** Square metres one litre of paint covers, one coat. */
-  coverage?: number;
-  coats?: number;
-  /** Cutting allowance on tiles and coverings, in per cent. */
-  waste?: number;
-  /** Unit prices, per the material's unit. */
-  prices?: Partial<Record<TakeoffMaterial, number>>;
-}
-
-export interface ResolvedRates {
-  coverage: number;
-  coats: number;
-  waste: number;
-  prices: Readonly<Record<TakeoffMaterial, number>>;
-}
-
-export const DEFAULT_RATES: ResolvedRates = {
-  coverage: 10,
-  coats: 2,
-  waste: 10,
-  prices: {
-    paint: 12,
-    wallTiles: 35,
-    wallpaper: 15,
-    floorTiles: 30,
-    woodFloor: 45,
-    carpet: 25,
-    concrete: 20,
-    plainFloor: 18,
-    skirting: 8,
-  },
-};
-
-/** The bounds a rate may take: anything outside is clamped on input and refused on load. */
-export const RATE_LIMITS = {
-  coverage: { min: 1, max: 30 },
-  coats: { min: 1, max: 5 },
-  waste: { min: 0, max: 50 },
-  price: { min: 0, max: 100_000 },
-} as const;
-
-export function resolveRates(rates: TakeoffRates | undefined): ResolvedRates {
-  return {
-    coverage: rates?.coverage ?? DEFAULT_RATES.coverage,
-    coats: rates?.coats ?? DEFAULT_RATES.coats,
-    waste: rates?.waste ?? DEFAULT_RATES.waste,
-    prices: { ...DEFAULT_RATES.prices, ...rates?.prices },
-  };
-}
-
-function inRange(value: unknown, limits: { min: number; max: number }): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= limits.min && value <= limits.max;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * Stored rates as this version reads them, for `parseStoredLayout`: a field
- * out of range or of the wrong kind is dropped (its default stands in), an
- * unknown one ignored. Undefined when nothing is left, so the house loads
- * without the key.
- */
-export function repairTakeoffRates(value: unknown): TakeoffRates | undefined {
-  if (!isPlainObject(value)) return undefined;
-  const prices: Partial<Record<TakeoffMaterial, number>> = {};
-  if (isPlainObject(value.prices)) {
-    for (const material of TAKEOFF_MATERIALS) {
-      const price = Object.hasOwn(value.prices, material) ? value.prices[material] : undefined;
-      if (inRange(price, RATE_LIMITS.price)) prices[material] = price;
-    }
-  }
-  const rates: TakeoffRates = {
-    ...(inRange(value.coverage, RATE_LIMITS.coverage) ? { coverage: value.coverage } : {}),
-    ...(inRange(value.coats, RATE_LIMITS.coats) && Number.isInteger(value.coats) ? { coats: value.coats } : {}),
-    ...(inRange(value.waste, RATE_LIMITS.waste) ? { waste: value.waste } : {}),
-    ...(Object.keys(prices).length > 0 ? { prices } : {}),
-  };
-  return Object.keys(rates).length > 0 ? rates : undefined;
-}
-
-/** A rate edit: a number sets the field, null hands it back to the default. */
-export interface TakeoffRatesEdit {
-  coverage?: number | null;
-  coats?: number | null;
-  waste?: number | null;
-  prices?: Partial<Record<TakeoffMaterial, number | null>>;
-}
-
-function sameRates(a: TakeoffRates | undefined, b: TakeoffRates | undefined): boolean {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-}
-
-/**
- * The layout with an edit to its rates applied, for the reducer: clamped
- * into range, a field equal to the default stored as nothing, and the same
- * object when nothing changes (no undo step, no autosave).
- */
-export function withTakeoffRates(layout: RoomLayout, edit: TakeoffRatesEdit | null): RoomLayout {
-  if (edit === null) {
-    if (layout.takeoff === undefined) return layout;
-    const { takeoff: _dropped, ...rest } = layout;
-    return rest;
-  }
-  const current = layout.takeoff ?? {};
-  const clamp = (value: number, limits: { min: number; max: number }): number => Math.min(limits.max, Math.max(limits.min, value));
-  const field = (
-    key: 'coverage' | 'coats' | 'waste',
-    given: number | null | undefined,
-    limits: { min: number; max: number }
-  ): number | undefined => {
-    if (given === undefined) return current[key];
-    if (given === null || !Number.isFinite(given)) return undefined;
-    const value = key === 'coats' ? Math.round(clamp(given, limits)) : clamp(given, limits);
-    return value === DEFAULT_RATES[key] ? undefined : value;
-  };
-  const prices: Partial<Record<TakeoffMaterial, number>> = { ...current.prices };
-  for (const material of TAKEOFF_MATERIALS) {
-    if (!edit.prices || !Object.hasOwn(edit.prices, material)) continue;
-    const given = edit.prices[material];
-    if (given === null || given === undefined || !Number.isFinite(given)) {
-      delete prices[material];
-      continue;
-    }
-    const price = Math.round(clamp(given, RATE_LIMITS.price) * 100) / 100;
-    if (price === DEFAULT_RATES.prices[material]) delete prices[material];
-    else prices[material] = price;
-  }
-  const coverage = field('coverage', edit.coverage, RATE_LIMITS.coverage);
-  const coats = field('coats', edit.coats, RATE_LIMITS.coats);
-  const waste = field('waste', edit.waste, RATE_LIMITS.waste);
-  const next: TakeoffRates = {
-    ...(coverage !== undefined ? { coverage } : {}),
-    ...(coats !== undefined ? { coats } : {}),
-    ...(waste !== undefined ? { waste } : {}),
-    ...(Object.keys(prices).length > 0 ? { prices } : {}),
-  };
-  const empty = Object.keys(next).length === 0;
-  if (sameRates(empty ? undefined : next, layout.takeoff)) return layout;
-  if (empty) {
-    const { takeoff: _dropped, ...rest } = layout;
-    return rest;
-  }
-  return { ...layout, takeoff: next };
-}
 
 // --- Measuring ---------------------------------------------------------------
 
@@ -227,6 +40,8 @@ const OPENING_REACH = 0.25;
 const EDGE_TOLERANCE = 0.02;
 /** How far into a room the side of a partition is tested from (m). */
 const SIDE_PROBE = 0.05;
+/** A stairwell this close to a wall face leaves a strip too narrow to stand in (m). */
+const STRIP_WIDTH = 0.3;
 
 /** What a wall face is finished in, for buying. */
 type FaceFinish = 'paint' | 'wallTiles' | 'wallpaper' | null;
@@ -297,8 +112,14 @@ function insidePoint(room: DetectedRoom, edge: Segment): Vec2 {
   const length = Math.hypot(edge.b.x - edge.a.x, edge.b.z - edge.a.z) || 1;
   const nx = -(edge.b.z - edge.a.z) / length;
   const nz = (edge.b.x - edge.a.x) / length;
-  const left = { x: mid.x + nx * SIDE_PROBE, z: mid.z + nz * SIDE_PROBE };
-  return inRoom(room, left) ? left : { x: mid.x - nx * SIDE_PROBE, z: mid.z - nz * SIDE_PROBE };
+  // A shorter probe too: a stairwell a few centimetres off the wall swallows the first.
+  for (const reach of [SIDE_PROBE, SIDE_PROBE / 10]) {
+    for (const sign of [1, -1]) {
+      const probe = { x: mid.x + sign * nx * reach, z: mid.z + sign * nz * reach };
+      if (inRoom(room, probe)) return probe;
+    }
+  }
+  return { x: mid.x + nx * SIDE_PROBE, z: mid.z + nz * SIDE_PROBE };
 }
 
 /** One opening on a face: its area there, and whether it is a door (which also breaks the skirting). */
@@ -322,31 +143,6 @@ function openingsOnEdge(edge: Segment, openings: readonly FurnitureItem[], heigh
   });
 }
 
-/** One room of a storey, measured. Areas in m², lengths in m. */
-export interface RoomMeasure {
-  floorIndex: number;
-  /** The room's place among its storey's rooms, from 1: names an unnamed room. */
-  number: number;
-  /** The zone drawn over it, if any. */
-  zoneName: string | null;
-  /** The only room of a storey without partitions. */
-  wholeFloor: boolean;
-  floorArea: number;
-  floorMaterial: TakeoffMaterial;
-  /** Net wall area per finish, openings taken off. */
-  wallAreas: Readonly<Partial<Record<'paint' | 'wallTiles' | 'wallpaper', number>>>;
-  /** Wall faces left as they are (brick, panelling, siding). */
-  bareWallArea: number;
-  skirting: number;
-}
-
-/** The outside of one storey's outer walls. */
-export interface FacadeMeasure {
-  floorIndex: number;
-  area: number;
-  finish: FaceFinish;
-}
-
 /** The name of the zone drawn over a room, or null. */
 function zoneNameAt(floor: FloorLayout, room: DetectedRoom): string | null {
   return floor.zones?.find((zone) => zoneContains(zone, room.anchor.x, room.anchor.z))?.name ?? null;
@@ -366,21 +162,159 @@ function storeyRooms(layout: RoomLayout, floorIndex: number): DetectedRoom[] {
   return detectRooms([], footprintOutline(layout), keepOut);
 }
 
-/** Every room of every storey, measured. */
+/** The total length of a set of intervals, overlaps counted once. */
+function unionLength(intervals: readonly (readonly [number, number])[]): number {
+  let total = 0;
+  let end = -Infinity;
+  for (const [lo, hi] of [...intervals].sort((p, q) => p[0] - q[0])) {
+    if (hi <= end) continue;
+    total += hi - Math.max(lo, end);
+    end = hi;
+  }
+  return total;
+}
+
+/** The parts of [0, 1] no interval covers. */
+function uncovered(intervals: readonly (readonly [number, number])[]): [number, number][] {
+  const gaps: [number, number][] = [];
+  let at = 0;
+  for (const [lo, hi] of [...intervals].sort((p, q) => p[0] - q[0])) {
+    if (lo > at) gaps.push([at, lo]);
+    at = Math.max(at, hi);
+  }
+  if (at < 1) gaps.push([at, 1]);
+  return gaps;
+}
+
+/**
+ * How much of a room edge runs along a stairwell that stands closer to it
+ * than `STRIP_WIDTH`, on the room's side. Nobody stands in that strip, so
+ * that stretch of the face gets neither finish nor skirting, as when the
+ * stairwell touches the wall (#1105). Only straight-on edges are trimmed.
+ */
+function stripBesideWells(edge: Segment, inside: Vec2, wells: readonly KeepOutRect[]): number {
+  const alongX = Math.abs(edge.a.z - edge.b.z) < 1e-6;
+  const alongZ = Math.abs(edge.a.x - edge.b.x) < 1e-6;
+  if (!alongX && !alongZ) return 0;
+  const line = alongX ? edge.a.z : edge.a.x;
+  const towards = (alongX ? inside.z : inside.x) > line ? 1 : -1;
+  const lo = alongX ? Math.min(edge.a.x, edge.b.x) : Math.min(edge.a.z, edge.b.z);
+  const hi = alongX ? Math.max(edge.a.x, edge.b.x) : Math.max(edge.a.z, edge.b.z);
+  const spans: [number, number][] = [];
+  for (const well of wells) {
+    if (well.rotation) continue;
+    const near = towards > 0 ? (alongX ? well.z0 : well.x0) - line : line - (alongX ? well.z1 : well.x1);
+    if (near < -EDGE_TOLERANCE || near > STRIP_WIDTH) continue;
+    const from = Math.max(lo, alongX ? well.x0 : well.z0);
+    const to = Math.min(hi, alongX ? well.x1 : well.z1);
+    if (to > from) spans.push([from, to]);
+  }
+  return unionLength(spans);
+}
+
+/** What one room (or a storey's loose walls) adds up to while its faces are walked. */
+interface Tally {
+  wallAreas: Partial<Record<'paint' | 'wallTiles' | 'wallpaper', number>>;
+  bareWallArea: number;
+  skirting: number;
+}
+
+function addFace(tally: Tally, pattern: WallPattern, area: number, skirting: number): void {
+  const finish = wallFinishMaterial(pattern);
+  if (finish) tally.wallAreas[finish] = (tally.wallAreas[finish] ?? 0) + area;
+  else tally.bareWallArea += area;
+  tally.skirting += skirting;
+}
+
+/** Which stretches (0–1 along the wall) of a partition's two sides a room edge already costs. */
+type Covered = Map<InteriorWall, { a: [number, number][]; b: [number, number][] }>;
+
+/** Marks the stretch of every partition an edge lies on as costed, on the side the room sees. */
+function coverWalls(covered: Covered, walls: readonly InteriorWall[], edge: Segment, inside: Vec2): void {
+  for (const wall of walls) {
+    const segment = wallSegment(wall);
+    const from = toSegment(segment, edge.a);
+    const to = toSegment(segment, edge.b);
+    // Both ends on the wall's line, and some of the edge on the wall itself.
+    const length = Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z);
+    if (length === 0) continue;
+    const off = (p: Vec2): number => Math.abs((p.x - segment.a.x) * (segment.b.z - segment.a.z) - (p.z - segment.a.z) * (segment.b.x - segment.a.x)) / length;
+    if (off(edge.a) > EDGE_TOLERANCE || off(edge.b) > EDGE_TOLERANCE) continue;
+    const lo = Math.max(0, Math.min(from.along, to.along));
+    const hi = Math.min(1, Math.max(from.along, to.along));
+    if (hi <= lo) continue;
+    const entry = covered.get(wall) ?? { a: [], b: [] };
+    entry[wallSideAt(wall, inside)].push([lo, hi]);
+    covered.set(wall, entry);
+  }
+}
+
+/** One room of a storey, measured. Areas in m², lengths in m. */
+export interface RoomMeasure {
+  floorIndex: number;
+  /**
+   * The room's place among its storey's rooms, from 1: names an unnamed room.
+   * `LOOSE_WALLS` for the partitions that stand in no room of the storey.
+   */
+  number: number;
+  /** The zone drawn over it, if any; a second room under the same zone is "Kitchen (2)". */
+  zoneName: string | null;
+  /** The only room of a storey without partitions. */
+  wholeFloor: boolean;
+  floorArea: number;
+  floorMaterial: TakeoffMaterial;
+  /** Net wall area per finish, openings taken off. */
+  wallAreas: Readonly<Partial<Record<'paint' | 'wallTiles' | 'wallpaper', number>>>;
+  /** Wall faces left as they are (brick, panelling, siding). */
+  bareWallArea: number;
+  skirting: number;
+}
+
+/** The "room" number of a storey's partitions that stand in none of its rooms. */
+export const LOOSE_WALLS = -1;
+
+/** The outside of one storey's outer walls. */
+export interface FacadeMeasure {
+  floorIndex: number;
+  area: number;
+  finish: FaceFinish;
+}
+
+/** Zone names made unique within a storey: the second room under "Kitchen" is "Kitchen (2)". */
+function uniqueZoneNames(names: readonly (string | null)[]): (string | null)[] {
+  const total = new Map<string, number>();
+  for (const name of names) if (name !== null) total.set(name, (total.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return names.map((name) => {
+    if (name === null || (total.get(name) ?? 0) < 2) return name;
+    const count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    return count === 1 ? name : `${name} (${count})`;
+  });
+}
+
+/**
+ * Every room of every storey, measured. Walls are taken at the storey's full
+ * height, floor to ceiling: the estimate doesn't take off a ceiling void or
+ * a cornice. A partition, or the part of one, that bounds no room (a stub, a
+ * divider standing free, every partition past the room-detection cap) is
+ * costed on both faces in the room it stands in, or on the storey.
+ */
 export function measureRooms(layout: RoomLayout): RoomMeasure[] {
   return layout.floors.flatMap((floor, floorIndex) => {
     const height = storeyHeight(floor);
     const keepOut = floorKeepOut(layout, floorIndex);
     // A stairwell's edge is a rail, not a wall: no paint, no skirting.
-    const stairwells = keepOut.filter((rect) => rect.hole === true).map(keepOutRing);
+    const wells = keepOut.filter((rect) => rect.hole === true);
+    const stairwells = wells.map(keepOutRing);
     const walls = floor.interiorWalls ?? [];
     const openings = floor.items.filter((item) => isOpening(item.type));
     const insidePattern: WallPattern = floor.wallPattern ?? 'solid';
     const rooms = storeyRooms(layout, floorIndex);
-    return rooms.map((room, index): RoomMeasure => {
-      const wallAreas: Partial<Record<'paint' | 'wallTiles' | 'wallpaper', number>> = {};
-      let bareWallArea = 0;
-      let skirting = 0;
+    const covered: Covered = new Map();
+    const outline = footprintOutline(layout);
+    const tallies = rooms.map((room): Tally => {
+      const tally: Tally = { wallAreas: {}, bareWallArea: 0, skirting: 0 };
       const seen = new Set<string>();
       for (const ring of [room.outline, ...(room.holes ?? [])]) {
         for (const edge of ringEdges(ring)) {
@@ -388,54 +322,119 @@ export function measureRooms(layout: RoomLayout): RoomMeasure[] {
           if (length < EDGE_TOLERANCE) continue;
           const mid = { x: (edge.a.x + edge.b.x) / 2, z: (edge.a.z + edge.b.z) / 2 };
           if (stairwells.some((well) => onRing(well, mid.x, mid.z, EDGE_TOLERANCE))) continue;
+          const inside = insidePoint(room, edge);
           // The face's finish: a partition's own side, else the storey's (shell and porch walls).
           let pattern = insidePattern;
           if (!onFootprintEdge(layout, mid.x, mid.z, EDGE_TOLERANCE)) {
+            coverWalls(covered, walls, edge, inside);
             const wall = walls.find((candidate) => toSegment(wallSegment(candidate), mid).distance <= EDGE_TOLERANCE);
-            if (wall) pattern = wallSidePattern(wall, wallSideAt(wall, insidePoint(room, edge)));
+            if (wall) pattern = wallSidePattern(wall, wallSideAt(wall, inside));
           }
+          const open = length - stripBesideWells(edge, inside, wells);
+          if (open < EDGE_TOLERANCE) continue;
           // An opening counts once per room, on the first face it sits in.
           const onFace = openingsOnEdge(edge, openings, height).filter((opening) => !seen.has(opening.id));
           for (const opening of onFace) seen.add(opening.id);
-          const net = Math.max(0, length * height - onFace.reduce((sum, opening) => sum + opening.area, 0));
-          const finish = wallFinishMaterial(pattern);
-          if (finish) wallAreas[finish] = (wallAreas[finish] ?? 0) + net;
-          else bareWallArea += net;
+          const net = Math.max(0, open * height - onFace.reduce((sum, opening) => sum + opening.area, 0));
           const doorWidth = onFace.filter((opening) => opening.door).reduce((sum, opening) => sum + opening.width, 0);
-          skirting += Math.max(0, length - doorWidth);
+          addFace(tally, pattern, net, Math.max(0, open - doorWidth));
         }
       }
-      return {
+      return tally;
+    });
+
+    // What no room edge costed: both faces of stubs and free-standing partitions.
+    const loose: Tally = { wallAreas: {}, bareWallArea: 0, skirting: 0 };
+    for (const wall of walls) {
+      const segment = wallSegment(wall);
+      const length = Math.hypot(segment.b.x - segment.a.x, segment.b.z - segment.a.z);
+      if (length < EDGE_TOLERANCE) continue;
+      const normal = { x: -(segment.b.z - segment.a.z) / length, z: (segment.b.x - segment.a.x) / length };
+      for (const side of ['a', 'b'] as const) {
+        const towards = side === 'a' ? SIDE_PROBE : -SIDE_PROBE;
+        for (const [lo, hi] of uncovered(covered.get(wall)?.[side] ?? [])) {
+          const piece = (hi - lo) * length;
+          if (piece < EDGE_TOLERANCE) continue;
+          const at = (lo + hi) / 2;
+          const probe = {
+            x: segment.a.x + at * (segment.b.x - segment.a.x) + normal.x * towards,
+            z: segment.a.z + at * (segment.b.z - segment.a.z) + normal.z * towards,
+          };
+          // Off the floor altogether (in the porch, a stairwell or beyond the walls): nothing to finish.
+          if (!pointInRing(outline, probe.x, probe.z) || keepOut.some((rect) => pointInRing(keepOutRing(rect), probe.x, probe.z))) continue;
+          const index = rooms.findIndex((room) => inRoom(room, probe));
+          const gaps = openings.flatMap((item) => {
+            if (!item.position) return [];
+            const { distance, along } = toSegment(segment, item.position);
+            if (distance > OPENING_REACH || along < lo || along > hi) return [];
+            const width = Math.min(item.width, piece);
+            return [{ area: width * fitOpeningToStorey(item, height).height, width: item.type === 'door' ? width : 0 }];
+          });
+          const net = Math.max(0, piece * height - gaps.reduce((sum, gap) => sum + gap.area, 0));
+          const skirting = Math.max(0, piece - gaps.reduce((sum, gap) => sum + gap.width, 0));
+          addFace(tallies[index] ?? loose, wallSidePattern(wall, side), net, skirting);
+        }
+      }
+    }
+
+    const names = uniqueZoneNames(rooms.map((room) => zoneNameAt(floor, room)));
+    const measures = rooms.map(
+      (room, index): RoomMeasure => ({
         floorIndex,
         number: index + 1,
-        zoneName: zoneNameAt(floor, room),
+        zoneName: names[index] ?? null,
         wholeFloor: rooms.length === 1 && walls.length === 0,
         floorArea: room.area,
         floorMaterial: floorFinishMaterial(roomFloorPattern(floor, room)),
-        wallAreas,
-        bareWallArea,
-        skirting,
-      };
-    });
+        ...tallies[index]!,
+      })
+    );
+    if (loose.skirting > 0 || loose.bareWallArea > 0 || Object.keys(loose.wallAreas).length > 0) {
+      measures.push({ floorIndex, number: LOOSE_WALLS, zoneName: null, wholeFloor: false, floorArea: 0, floorMaterial: 'plainFloor', ...loose });
+    }
+    return measures;
   });
 }
 
 /**
  * The outside of each storey's outer walls, net of the doors and windows in
- * them. A party wall (a neighbour against it) has no outside to finish.
+ * them. A party wall (a neighbour against it) has no outside to finish. A
+ * recessed entrance takes its mouth out of the front wall and adds the
+ * porch's back and side walls, whose outside faces the porch.
  */
 export function measureFacades(layout: RoomLayout): FacadeMeasure[] {
   const walls = shellWalls(layout);
   return layout.floors.map((floor, floorIndex) => {
     const height = storeyHeight(floor);
     const openings = floor.items.filter((item) => isOpening(item.type));
-    let area = 0;
+    const recess = entrancePlanOutline(layout, floorIndex);
+    const faces: { edge: Segment; length: number }[] = [];
     for (const wall of walls) {
       if ((wall.side === 'west' || wall.side === 'east') && layout.neighbours?.[wall.side] === true) continue;
       const edge = { a: { x: wall.x1, z: wall.z1 }, b: { x: wall.x2, z: wall.z2 } };
-      const length = Math.hypot(edge.b.x - edge.a.x, edge.b.z - edge.a.z);
-      const gaps = openingsOnEdge(edge, openings, height).reduce((sum, opening) => sum + opening.area, 0);
-      area += Math.max(0, length * height - gaps);
+      let length = Math.hypot(edge.b.x - edge.a.x, edge.b.z - edge.a.z);
+      if (recess && wall.z1 === wall.z2 && Math.abs(wall.z1 - recess.frontZ) <= EDGE_TOLERANCE) {
+        const mouth = Math.min(Math.max(wall.x1, wall.x2), recess.x1) - Math.max(Math.min(wall.x1, wall.x2), recess.x0);
+        length -= Math.max(0, mouth);
+      }
+      faces.push({ edge, length });
+    }
+    if (recess) {
+      const back = { a: { x: recess.x0, z: recess.backZ }, b: { x: recess.x1, z: recess.backZ } };
+      const depth = Math.abs(recess.backZ - recess.frontZ);
+      faces.push(
+        { edge: back, length: recess.x1 - recess.x0 },
+        { edge: { a: { x: recess.x0, z: recess.frontZ }, b: { x: recess.x0, z: recess.backZ } }, length: depth },
+        { edge: { a: { x: recess.x1, z: recess.frontZ }, b: { x: recess.x1, z: recess.backZ } }, length: depth }
+      );
+    }
+    // An opening counts once, on the first face it sits in.
+    const seen = new Set<string>();
+    let area = 0;
+    for (const { edge, length } of faces) {
+      const onFace = openingsOnEdge(edge, openings, height).filter((opening) => !seen.has(opening.id));
+      for (const opening of onFace) seen.add(opening.id);
+      area += Math.max(0, length * height - onFace.reduce((sum, opening) => sum + opening.area, 0));
     }
     return { floorIndex, area, finish: wallFinishMaterial(outsidePattern(floor)) };
   });

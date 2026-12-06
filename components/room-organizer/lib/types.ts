@@ -1,6 +1,6 @@
 import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
-import type { TakeoffRates } from './takeoff';
+import type { TakeoffRates } from './takeoff-rates';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
 

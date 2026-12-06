@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Malzeme tahmini',
-  estimateNote: 'Plandan çıkarılmış bir tahmin, teklif değildir. Satın almadan önce ölçüleri ve fiyatları kontrol edin.',
+  estimateNote: 'Plandan çıkarılmış bir tahmin, teklif değildir. Duvarlar kat yüksekliğinin tamamıyla ölçülür. Satın almadan önce ölçüleri ve fiyatları kontrol edin.',
   wholeFloor: 'Tüm kat',
   roomNumber: 'Oda {number}',
   outsideWalls: 'Dış duvarlar',
+  otherWalls: 'Diğer duvarlar',
   surfaceFloor: 'Zemin',
   surfaceWalls: 'Duvarlar',
   surfaceSkirting: 'Süpürgelik',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: {unit} başına fiyat',
   resetRates: 'Varsayılan değerlere dön',
   total: 'Toplam (tahmini)',
+  totalSaid: 'Tahmini toplam {amount}.',
   csvHint: 'Tahmini metre cinsinden tablo olarak indirin.',
   print: 'Yazdır',
   printEstimateHint: 'Tahmini, mağazaya götürmek için bir sayfa olarak yazdırın.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Birim fiyat',
   colCost: 'Tutar',
   sheetTitle: 'Malzeme tahmini: {house}',
-  ratesSummary: 'Bir litre boya {coverage} kaplar, {coats} kat. Fayans ve kaplamalara %{waste} fire payı eklenmiştir.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Bir litre boya {coverage} kaplar, {coats} kat. Fayans ve kaplamalara %{waste} fire payı eklenmiştir.', other: 'Bir litre boya {coverage} kaplar, {coats} kat. Fayans ve kaplamalara %{waste} fire payı eklenmiştir.' }, 'tr'), p),
   printedOn: 'Yazdırma tarihi: {date}',
   stepRates: 'tahmin değerlerini değiştir',
   popupBlockedEstimate: 'Açılır pencereler engellendi — tahmini yazdırmak için bu siteye açılır pencere izni verin.',

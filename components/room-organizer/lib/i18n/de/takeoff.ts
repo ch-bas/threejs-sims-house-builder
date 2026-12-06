@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Materialschätzung',
-  estimateNote: 'Eine Schätzung aus dem Grundriss, kein Angebot. Prüfe Maße und Preise, bevor du kaufst.',
+  estimateNote: 'Eine Schätzung aus dem Grundriss, kein Angebot. Wände werden über die volle Geschosshöhe gemessen. Prüfe Maße und Preise, bevor du kaufst.',
   wholeFloor: 'Ganze Etage',
   roomNumber: 'Raum {number}',
   outsideWalls: 'Außenwände',
+  otherWalls: 'Weitere Wände',
   surfaceFloor: 'Boden',
   surfaceWalls: 'Wände',
   surfaceSkirting: 'Sockelleisten',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: Preis pro {unit}',
   resetRates: 'Zurück zu den Standardwerten',
   total: 'Summe (geschätzt)',
+  totalSaid: 'Geschätzte Summe {amount}.',
   csvHint: 'Die Schätzung als Tabelle herunterladen, in Metern.',
   print: 'Drucken',
   printEstimateHint: 'Die Schätzung als Blatt drucken, für den Baumarkt.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Stückpreis',
   colCost: 'Kosten',
   sheetTitle: 'Materialschätzung: {house}',
-  ratesSummary: 'Ein Liter Farbe reicht für {coverage}, {coats} Anstriche. Fliesen und Beläge enthalten {waste} % Verschnitt.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Ein Liter Farbe reicht für {coverage}, {coats} Anstrich. Fliesen und Beläge enthalten {waste} % Verschnitt.', other: 'Ein Liter Farbe reicht für {coverage}, {coats} Anstriche. Fliesen und Beläge enthalten {waste} % Verschnitt.' }, 'de'), p),
   printedOn: 'Gedruckt am {date}',
   stepRates: 'Schätzwerte ändern',
   popupBlockedEstimate: 'Pop-ups sind blockiert – erlaube Pop-ups für diese Seite, um die Schätzung zu drucken.',

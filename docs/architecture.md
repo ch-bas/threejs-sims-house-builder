@@ -141,7 +141,8 @@ components/
     │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
-    │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, openings off), skirting, outside walls; the house's rates (`RoomLayout.takeoff`, repaired on load) and priced lines with a total
+    │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, stubs and walls off a room edge, openings off), skirting, outside walls (recessed entrance aware); priced lines with a total
+    │   ├── takeoff-rates.ts             The estimate's materials, units and rates (`RoomLayout.takeoff`): defaults, the load repair and the reducer's edit, apart so the measuring stays in the lazy chunk (#1105)
     │   ├── takeoff-sheet.ts             The estimate as people read it: line labels, quantities in the shown unit, the CSV (metric) and the printed sheet (#1105)
     │   ├── shopping-list.ts             Room-by-room checklist and shopping list (#1127): bought ticks and notes per house id under their own key (never the layout, never in a tour), grouping by zone/room, totals, plain text and the printed list
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)

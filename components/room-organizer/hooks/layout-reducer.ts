@@ -52,7 +52,7 @@ import {
   entranceWithinStorey,
   sameEntrance,
 } from '../lib/street';
-import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff';
+import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';

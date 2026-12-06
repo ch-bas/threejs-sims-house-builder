@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Perkiraan bahan',
-  estimateNote: 'Perkiraan dari denah, bukan penawaran harga. Periksa ukuran dan harga sebelum membeli.',
+  estimateNote: 'Perkiraan dari denah, bukan penawaran harga. Dinding diukur setinggi lantai penuh. Periksa ukuran dan harga sebelum membeli.',
   wholeFloor: 'Seluruh lantai',
   roomNumber: 'Ruangan {number}',
   outsideWalls: 'Dinding luar',
+  otherWalls: 'Dinding lain',
   surfaceFloor: 'Lantai',
   surfaceWalls: 'Dinding',
   surfaceSkirting: 'Plint',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: harga per {unit}',
   resetRates: 'Kembalikan ke tarif bawaan',
   total: 'Total (perkiraan)',
+  totalSaid: 'Perkiraan total {amount}.',
   csvHint: 'Unduh perkiraan sebagai tabel, dalam meter.',
   print: 'Cetak',
   printEstimateHint: 'Cetak perkiraan dalam satu lembar untuk dibawa ke toko.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Harga satuan',
   colCost: 'Biaya',
   sheetTitle: 'Perkiraan bahan: {house}',
-  ratesSummary: 'Satu liter cat menutup {coverage}, {coats} lapis. Keramik dan penutup lantai sudah termasuk sisa potongan {waste}%.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Satu liter cat menutup {coverage}, {coats} lapis. Keramik dan penutup lantai sudah termasuk sisa potongan {waste}%.', other: 'Satu liter cat menutup {coverage}, {coats} lapis. Keramik dan penutup lantai sudah termasuk sisa potongan {waste}%.' }, 'id'), p),
   printedOn: 'Dicetak {date}',
   stepRates: 'ubah tarif perkiraan',
   popupBlockedEstimate: 'Pop-up diblokir — izinkan pop-up untuk situs ini agar dapat mencetak perkiraan.',

@@ -1,12 +1,13 @@
-import type { Translation } from '../core';
+import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { takeoff as en } from '../en/takeoff';
 
 export const takeoff: Translation<typeof en> = {
   title: 'Estimación de materiales',
-  estimateNote: 'Una estimación a partir del plano, no un presupuesto. Revisa medidas y precios antes de comprar.',
+  estimateNote: 'Una estimación a partir del plano, no un presupuesto. Las paredes se miden a toda la altura de la planta. Revisa medidas y precios antes de comprar.',
   wholeFloor: 'Planta entera',
   roomNumber: 'Habitación {number}',
   outsideWalls: 'Paredes exteriores',
+  otherWalls: 'Otras paredes',
   surfaceFloor: 'Suelo',
   surfaceWalls: 'Paredes',
   surfaceSkirting: 'Rodapié',
@@ -27,6 +28,7 @@ export const takeoff: Translation<typeof en> = {
   priceLabel: '{material}: precio por {unit}',
   resetRates: 'Volver a las tarifas predeterminadas',
   total: 'Total (estimado)',
+  totalSaid: 'Total estimado {amount}.',
   csvHint: 'Descarga la estimación como hoja de cálculo, en metros.',
   print: 'Imprimir',
   printEstimateHint: 'Imprime la estimación en una hoja para llevarla a la tienda.',
@@ -39,7 +41,7 @@ export const takeoff: Translation<typeof en> = {
   colUnitPrice: 'Precio unitario',
   colCost: 'Coste',
   sheetTitle: 'Estimación de materiales: {house}',
-  ratesSummary: 'Un litro de pintura cubre {coverage}, {coats} manos. Baldosas y revestimientos incluyen un {waste} % de margen de corte.',
+  ratesSummary: (p: MessageParams) => fill(plural(Number(p.coats), { one: 'Un litro de pintura cubre {coverage}, {coats} mano. Baldosas y revestimientos incluyen un {waste} % de margen de corte.', other: 'Un litro de pintura cubre {coverage}, {coats} manos. Baldosas y revestimientos incluyen un {waste} % de margen de corte.' }, 'es'), p),
   printedOn: 'Impreso el {date}',
   stepRates: 'cambiar las tarifas de la estimación',
   popupBlockedEstimate: 'Las ventanas emergentes están bloqueadas: permítelas para este sitio para imprimir la estimación.',

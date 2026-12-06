@@ -8,10 +8,12 @@ import { Label } from '@/components/ui/label';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
+import { announce } from '../lib/announce';
 import { areaUnitSymbol, formatMoney, localiseDecimal, type LengthUnit } from '../lib/format';
 import { floorLabel } from '../lib/i18n/names';
 import { printInPopup } from '../lib/plan-export/print-popup';
-import { houseTakeoff, MATERIAL_UNIT, RATE_LIMITS, TAKEOFF_MATERIALS, type TakeoffLine, type TakeoffMaterial } from '../lib/takeoff';
+import { houseTakeoff, type TakeoffLine } from '../lib/takeoff';
+import { MATERIAL_UNIT, RATE_LIMITS, TAKEOFF_MATERIALS, withTakeoffRates, type TakeoffMaterial, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import {
   coverageFromUnit,
   coverageInUnit,
@@ -19,6 +21,7 @@ import {
   formatQuantity,
   lineRoomLabel,
   materialLabel,
+  parseRate,
   priceFromUnit,
   priceInUnit,
   unitSymbol,
@@ -29,12 +32,6 @@ import { InlineIcon } from '../plotcraft/icon';
 /** A number as an input shows it: at most two decimals, the shown decimal mark. */
 function inputText(value: number): string {
   return localiseDecimal(String(Math.round(value * 100) / 100));
-}
-
-/** A typed number, with either decimal mark; null when it isn't one. */
-function parseTyped(text: string): number | null {
-  const value = Number(text.trim().replace(',', '.'));
-  return text.trim() !== '' && Number.isFinite(value) ? value : null;
 }
 
 interface RateInputProps {
@@ -54,9 +51,10 @@ function RateInput({ label, value, disabled, hint, onCommit }: RateInputProps): 
   const [text, setText] = useState(() => inputText(value));
   useEffect(() => setText(inputText(value)), [value]);
   const commit = (): void => {
-    const typed = parseTyped(text);
-    if (typed === null) setText(inputText(value));
-    else if (typed !== Math.round(value * 100) / 100) onCommit(typed);
+    const typed = parseRate(text);
+    if (typed !== null && typed !== Math.round(value * 100) / 100) onCommit(typed);
+    // The stored value, as stored: a clamped or refused entry shows what holds (a change arrives through `value`).
+    setText(inputText(value));
   };
   return (
     <div className="flex items-center justify-between gap-2">
@@ -76,7 +74,11 @@ function RateInput({ label, value, disabled, hint, onCommit }: RateInputProps): 
         onKeyDown={(event) => {
           if (event.repeat) return;
           if (event.key === 'Enter') commit();
-          if (event.key === 'Escape') setText(inputText(value));
+          // Escape takes back an edit first (the drawer leaves it alone); with none, it closes the drawer.
+          if (event.key === 'Escape' && text !== inputText(value)) {
+            event.preventDefault();
+            setText(inputText(value));
+          }
         }}
       />
     </div>
@@ -127,6 +129,13 @@ export function TakeoffPanel(): JSX.Element {
   }, [takeoff]);
 
   const rates = takeoff.rates;
+  // A rate edit is one reducer step; the new total is said once, not live on every repaint.
+  const setRates = (edit: TakeoffRatesEdit | null): void => {
+    const next = withTakeoffRates(layout, edit);
+    if (next === layout) return;
+    actions.setTakeoffRates(edit);
+    announce(t('takeoff.totalSaid', { amount: formatMoney(houseTakeoff(next).total) }), { tag: 'takeoff-total' });
+  };
   const priceUnit = (material: TakeoffMaterial): string => unitSymbol(MATERIAL_UNIT[material], unit);
 
   return (
@@ -164,21 +173,21 @@ export function TakeoffPanel(): JSX.Element {
               value={coverageInUnit(rates.coverage, unit)}
               disabled={exploring}
               hint={hint}
-              onCommit={(value) => actions.setTakeoffRates({ coverage: coverageFromUnit(value, unit) })}
+              onCommit={(value) => setRates({ coverage: coverageFromUnit(value, unit) })}
             />
             <RateInput
               label={t('takeoff.coats')}
               value={rates.coats}
               disabled={exploring}
               hint={hint}
-              onCommit={(value) => actions.setTakeoffRates({ coats: value })}
+              onCommit={(value) => setRates({ coats: value })}
             />
             <RateInput
               label={t('takeoff.waste')}
               value={rates.waste}
               disabled={exploring}
               hint={hint}
-              onCommit={(value) => actions.setTakeoffRates({ waste: value })}
+              onCommit={(value) => setRates({ waste: value })}
             />
             {TAKEOFF_MATERIALS.map((material) => (
               <RateInput
@@ -188,7 +197,7 @@ export function TakeoffPanel(): JSX.Element {
                 disabled={exploring}
                 hint={hint}
                 onCommit={(value) =>
-                  actions.setTakeoffRates({
+                  setRates({
                     prices: { [material]: Math.min(RATE_LIMITS.price.max, priceFromUnit(value, material, unit)) },
                   })
                 }
@@ -200,7 +209,7 @@ export function TakeoffPanel(): JSX.Element {
               className="w-full text-xs"
               disabled={exploring || layout.takeoff === undefined}
               title={hint}
-              onClick={() => actions.setTakeoffRates(null)}
+              onClick={() => setRates(null)}
             >
               {t('takeoff.resetRates')}
             </Button>
