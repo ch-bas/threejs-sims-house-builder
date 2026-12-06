@@ -98,14 +98,14 @@ export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggle
       <TouchButton
         icon="rotate"
         label={t('panelsBView.orbitRotation')}
-        caption={t('panelsBView.orbit')}
+        caption={t('panelsBView.orbitShort')}
         active={mode === 'orbit'}
         onClick={() => setMode('orbit')}
       />
       <TouchButton
         icon="target"
         label={t('panelsBView.panMode')}
-        caption={t('panelsBView.pan')}
+        caption={t('panelsBView.panShort')}
         active={mode === 'pan'}
         onClick={() => setMode('pan')}
       />
@@ -125,7 +125,7 @@ export function TouchModeToggle({ controlsRef, isReady, onFit }: TouchModeToggle
       <TouchButton
         icon="home"
         label={t('panelsBView.fit')}
-        caption={t('panelsBView.fit')}
+        caption={t('panelsBView.fitShort')}
         onClick={onFit}
       />
     </div>
@@ -155,7 +155,8 @@ function TouchButton({ icon, glyph, label, caption, active, onClick }: {
   const captionRef = useRef<HTMLSpanElement>(null);
   // A caption wider than the round button (a longer language, #1044) steps
   // out of sight: the button keeps its size and its icon, and still says its
-  // name through aria-label and the tooltip.
+  // name through aria-label and the tooltip. The captions are short words
+  // (`…Short` keys) that fit in every language (#1154).
   useLayoutEffect(() => {
     const check = () => {
       const button = buttonRef.current;

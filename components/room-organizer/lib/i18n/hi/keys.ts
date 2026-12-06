@@ -47,6 +47,6 @@ export const keys: Translation<typeof en> = {
   namePageUp: 'PgUp',
   namePageDown: 'PgDn',
   nameArrows: 'तीर कुंजियाँ',
-  nameSpace: 'Space',
+  nameSpace: 'स्पेस',
   nameClick: 'क्लिक',
 };
