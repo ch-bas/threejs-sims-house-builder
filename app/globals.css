@@ -3031,16 +3031,17 @@ html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button {
 html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button > svg {
   margin: 0 !important;
 }
-/* Floors card on the narrowest phones (#1150): the tile's count and height
-   go under the name, and the heading's buttons under the title. */
-@media (max-width: 359px) {
-  .pc-floor-head {
-    flex-wrap: wrap;
-    gap: 6px 8px;
-  }
-  .pc-floor-head > div {
-    margin-left: auto;
-  }
+/* Floors card (#1150): a heading that doesn't fit its row puts its buttons
+   under the title; on the narrowest phones the tile's count and height go
+   under the name. */
+.pc-floor-head {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.pc-floor-head > div {
+  margin-left: auto;
+}
+@media (pointer: coarse) and (max-width: 359px) {
   .pc-floor-row > button.pc-tile {
     height: auto !important;
     min-height: 44px;
