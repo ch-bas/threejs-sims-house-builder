@@ -3005,3 +3005,29 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 html[data-eyedropper] canvas {
   cursor: crosshair !important;
 }
+
+/* v24-reach-fit */
+/* Layout actions (#1149): a label wraps inside its button, only between
+   words (no "Ta-maño", no "サイ / ズ別"). In the Arrange row the icon goes
+   above the label, and a label that still needs more room takes it from its
+   neighbours. English keeps its rows. */
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-fit-row > button {
+  white-space: normal;
+  height: auto;
+  min-height: 2.25rem;
+  padding: 4px 8px;
+  line-height: 1.2;
+  hyphens: manual;
+  word-break: keep-all;
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row {
+  grid-template-columns: repeat(3, minmax(min-content, 1fr));
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}
+html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button > svg {
+  margin: 0 !important;
+}
