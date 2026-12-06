@@ -21,21 +21,42 @@ const LazyButtons = lazy((): Promise<{ default: () => JSX.Element | null }> =>
   )
 );
 
+// The probe's answer for the page: a device's support doesn't change between
+// openings of the Manage tab, so the buttons don't pop in on each one.
+let probe: Promise<boolean> | null = null;
+let known: boolean | null = null;
+
+function probeImmersiveAr(): Promise<boolean> {
+  probe ??= import('../lib/webxr-ar')
+    .then((ar) => ar.immersiveArSupported())
+    .catch(() => {
+      // A chunk that didn't load (offline) is asked again next time.
+      probe = null;
+      return false;
+    })
+    .then((yes) => {
+      if (probe) known = yes;
+      return yes;
+    });
+  return probe;
+}
+
+/** Tests only: forget the probe's answer. */
+export function resetArProbeForTests(): void {
+  probe = null;
+  known = null;
+}
+
 /** Whether this browser can start an `immersive-ar` session; false until the probe says yes. */
 export function useImmersiveArSupported(): boolean {
-  const [supported, setSupported] = useState(false);
+  const [supported, setSupported] = useState(() => known === true);
   useEffect(() => {
     // Read after mount: the static export prerenders without a navigator.
-    if (typeof navigator === 'undefined' || !navigator.xr) return;
+    if (known !== null || typeof navigator === 'undefined' || !navigator.xr) return;
     let live = true;
-    import('../lib/webxr-ar')
-      .then((ar) => ar.immersiveArSupported())
-      .then(
-        (yes) => {
-          if (live) setSupported(yes);
-        },
-        () => {}
-      );
+    void probeImmersiveAr().then((yes) => {
+      if (live) setSupported(yes);
+    });
     return () => {
       live = false;
     };

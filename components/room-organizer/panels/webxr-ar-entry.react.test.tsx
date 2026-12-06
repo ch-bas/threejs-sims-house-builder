@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useImmersiveArSupported, WebXrArEntry } from './webxr-ar-entry';
+import { resetArProbeForTests, useImmersiveArSupported, WebXrArEntry } from './webxr-ar-entry';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,6 +19,7 @@ function setXr(xr: Partial<XRSystem> | undefined): void {
 
 afterEach(() => {
   cleanup();
+  resetArProbeForTests();
   if (navigatorXr) Object.defineProperty(navigator, 'xr', navigatorXr);
   else delete (navigator as { xr?: unknown }).xr;
 });
@@ -67,5 +68,18 @@ describe('WebXrArEntry', () => {
     unmount();
     await act(async () => answer(true));
     expect(result.current).toBe(false);
+  });
+
+  it('asks once per page: a second opening shows the buttons at once', async () => {
+    const isSessionSupported = vi.fn(async () => true);
+    setXr({ isSessionSupported });
+    const first = render(<WebXrArEntry />);
+    await settle();
+    first.unmount();
+    const { result } = renderHook(() => useImmersiveArSupported());
+    // Already true on the first render: no pop-in.
+    expect(result.current).toBe(true);
+    await settle();
+    expect(isSessionSupported).toHaveBeenCalledTimes(1);
   });
 });

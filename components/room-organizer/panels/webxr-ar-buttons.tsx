@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRoomEditor, useSelection } from '../contexts';
 import { useT } from '../hooks/use-t';
@@ -18,11 +19,17 @@ export function WebXrArButtons(): JSX.Element {
   const { layout, activeFloorIndex, isReady } = useRoomEditor();
   const { allSelectedIds } = useSelection();
   const ar = useWebXrAr();
+  // The session's code, fetched while the player reads the buttons: a tap
+  // that waits on the network may lose its activation before the session is
+  // asked for (#1119). Its model code still loads after the session starts.
+  useEffect(() => {
+    import('../three/webxr-session').catch(() => {});
+  }, []);
   const pick = arItemFor(layout, activeFloorIndex, allSelectedIds);
   return (
     <>
       <Button
-        onClick={() => ar.start(layout, 'house', null)}
+        onClick={(event) => ar.start(layout, 'house', null, event.currentTarget)}
         variant="outline"
         size="sm"
         className="col-span-2 text-xs"
@@ -36,7 +43,7 @@ export function WebXrArButtons(): JSX.Element {
       </Button>
       {pick && (
         <Button
-          onClick={() => ar.start(layout, 'item', pick)}
+          onClick={(event) => ar.start(layout, 'item', pick, event.currentTarget)}
           variant="outline"
           size="sm"
           className="col-span-2 text-xs"

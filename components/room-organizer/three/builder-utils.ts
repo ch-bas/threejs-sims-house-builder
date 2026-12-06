@@ -28,7 +28,7 @@ export function markSharedGeometry(geometry: ThreeNS.BufferGeometry): void {
   sharedGeometries.add(geometry);
 }
 
-function isSharedGeometry(geometry: ThreeNS.BufferGeometry): boolean {
+export function isSharedGeometry(geometry: ThreeNS.BufferGeometry): boolean {
   return sharedGeometries.has(geometry);
 }
 
@@ -43,6 +43,10 @@ const sharedTextures = new WeakSet<ThreeNS.Texture>();
 export function markSharedTexture<T extends ThreeNS.Texture>(texture: T): T {
   sharedTextures.add(texture);
   return texture;
+}
+
+export function isSharedTexture(texture: ThreeNS.Texture): boolean {
+  return sharedTextures.has(texture);
 }
 
 /**

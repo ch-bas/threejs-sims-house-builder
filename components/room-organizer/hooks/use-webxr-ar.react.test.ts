@@ -115,4 +115,19 @@ describe('useWebXrAr', () => {
     expect(arStartFailureMessage(chunk)).toBe(t('notices.arMakerNotLoaded'));
     expect(arStartFailureMessage(new Error('NotSupportedError'))).toBe(t('webxr.startFailed'));
   });
+
+  it('gives the focus back to the button pressed when the session ends', async () => {
+    setXr({ isSessionSupported: async () => true });
+    const button = document.createElement('button');
+    document.body.append(button);
+    const { result } = await setup();
+    act(() => result.current.start(house, 'house', null, button));
+    await act(async () => {});
+    await act(async () => sessions.started[0]!.resolve({ end: () => {} }));
+    // The overlay had the focus while the session ran.
+    button.blur();
+    act(() => sessions.started[0]!.options.onEnded());
+    expect(document.activeElement).toBe(button);
+    button.remove();
+  });
 });

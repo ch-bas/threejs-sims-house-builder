@@ -11,8 +11,12 @@ import type { ArSessionHandle } from '../three/webxr-session';
 export interface UseWebXrArResult {
   /** A session is starting or running. */
   running: boolean;
-  /** Start a session for the house at table scale, or one item at 1:1. */
-  start(layout: RoomLayout, mode: ArMode, pick: ArItemPick | null): void;
+  /**
+   * Start a session for the house at table scale, or one item at 1:1.
+   * `returnFocus`: the button pressed, which takes the focus back when the
+   * session ends (the overlay that had it is gone).
+   */
+  start(layout: RoomLayout, mode: ArMode, pick: ArItemPick | null, returnFocus?: HTMLElement | null): void;
 }
 
 /** What a session that didn't start tells the player: the connection only when a chunk didn't load. */
@@ -42,15 +46,20 @@ export function useWebXrAr(): UseWebXrArResult {
     };
   }, []);
 
-  const start = useEvent((layout: RoomLayout, mode: ArMode, pick: ArItemPick | null) => {
+  const start = useEvent((layout: RoomLayout, mode: ArMode, pick: ArItemPick | null, returnFocus?: HTMLElement | null) => {
     const xr = navigator.xr;
     if (busy.current || !xr) return;
     busy.current = true;
     setRunning(true);
+    let done = false;
     const finished = () => {
+      if (done) return;
+      done = true;
       busy.current = false;
       handle.current = null;
-      if (mounted.current) setRunning(false);
+      if (!mounted.current) return;
+      setRunning(false);
+      if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
     };
     Promise.all([import('../three/three-runtime'), import('../three/webxr-session')])
       .then(([THREE, session]) =>

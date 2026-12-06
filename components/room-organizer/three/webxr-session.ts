@@ -1,7 +1,7 @@
 import { t, type MessageId } from '../lib/i18n';
 import { AR_TURN_STEP, arSessionInit, isUpwardSurface, placeAt, type ArItemPick, type ArMode, type ArPoint } from '../lib/webxr-ar';
 import { disposeObject } from './builder-utils';
-import { buildArLights, buildArModel, buildReticle } from './webxr-model';
+import { pauseDecorativeSteps } from './frame-budget';
 import type { RoomLayout } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -78,8 +78,14 @@ function buildOverlay(doc: Document, mode: ArMode): { root: HTMLElement; hint: H
  * to face the player; another tap moves it; Turn turns it by an eighth.
  * Everything built is disposed when the session ends.
  *
+ * The model's code (the building and furniture builders) loads only once
+ * the session is granted: nothing slow stands between the tap and
+ * `requestSession`. The editor's decorative steps (walkers, weather) pause
+ * while the session runs: nobody sees them.
+ *
  * Rejects when the session doesn't start (no activation, refused, no hit
- * test): nothing is left behind.
+ * test): nothing is left behind. A player who leaves while it starts (the
+ * system back) gets no error: the session simply ends.
  */
 export async function startArSession(THREE: ThreeModule, xr: XRSystem, options: ArSessionOptions): Promise<ArSessionHandle> {
   const doc = document;
@@ -92,21 +98,26 @@ export async function startArSession(THREE: ThreeModule, xr: XRSystem, options: 
     overlay.root.remove();
     throw error;
   }
+  // The tap's activation was spent on the request above; the rest may take its time.
+  const models = import('./webxr-model');
+  // Awaited below; a failure before that point must not be an unhandled rejection.
+  models.catch(() => {});
 
   let ended = false;
   // The session is over; the clean-up follows.
   let over = false;
+  // The session was given to three, whose own 'end' handler then runs before the clean-up.
+  let handed = false;
   let renderer: ThreeNS.WebGLRenderer | null = null;
   let hitSource: XRHitTestSource | undefined;
   let model: ThreeNS.Group | null = null;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 40);
-  const reticle = buildReticle(THREE);
-  scene.add(reticle, ...buildArLights(THREE));
   let hint: ArHint | null = null;
   let turns = 0;
   let lastHit: Float32Array | null = null;
   let viewer: ArPoint = { x: 0, y: 0, z: 0 };
+  const resumeDecoration = pauseDecorativeSteps();
 
   const setHint = (next: ArHint) => {
     if (next === hint) return;
@@ -132,6 +143,7 @@ export async function startArSession(THREE: ThreeModule, xr: XRSystem, options: 
       renderer = null;
     }
     overlay.root.remove();
+    resumeDecoration();
     options.onEnded();
   };
   const end = () => {
@@ -151,22 +163,31 @@ export async function startArSession(THREE: ThreeModule, xr: XRSystem, options: 
     model.rotation.y += AR_TURN_STEP;
   });
 
+  let reticle: ThreeNS.Mesh;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local');
+    handed = true;
     await renderer.xr.setSession(session);
+    const { buildArLights, buildReticle } = await models;
+    reticle = buildReticle(THREE);
+    scene.add(reticle, ...buildArLights(THREE));
     const viewerSpace = await session.requestReferenceSpace('viewer');
     if (!session.requestHitTestSource) throw new Error('No hit test');
     hitSource = await session.requestHitTestSource({ space: viewerSpace });
   } catch (error) {
+    // The player left while it started (the system back): nothing went wrong.
+    if (over || ended) return { end };
     end();
-    cleanUp();
+    // Before three has the session, nothing else will clean up; after, its
+    // 'end' handler runs first and the deferred clean-up follows.
+    if (!handed) cleanUp();
     throw error;
   }
-  if (ended) return { end };
+  if (ended || over) return { end };
 
   overlay.root.style.display = 'block';
   setHint('preparing');
@@ -202,22 +223,24 @@ export async function startArSession(THREE: ThreeModule, xr: XRSystem, options: 
     activeRenderer.render(scene, camera);
   });
 
-  buildArModel(THREE, options.layout, options.mode, options.pick).then(
-    (built) => {
-      if (ended) {
-        disposeObject(built);
-        return;
+  models
+    .then((module) => module.buildArModel(THREE, options.layout, options.mode, options.pick))
+    .then(
+      (built) => {
+        if (ended || over) {
+          disposeObject(built);
+          return;
+        }
+        model = built;
+        scene.add(built);
+        setHint(lastHit ? 'tapToPlace' : 'searching');
+      },
+      (error: unknown) => {
+        if (ended || over) return;
+        end();
+        options.onModelFailed(error);
       }
-      model = built;
-      scene.add(built);
-      setHint(lastHit ? 'tapToPlace' : 'searching');
-    },
-    (error: unknown) => {
-      if (ended) return;
-      end();
-      options.onModelFailed(error);
-    }
-  );
+    );
 
   return { end };
 }

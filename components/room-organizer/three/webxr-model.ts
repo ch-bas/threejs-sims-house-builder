@@ -1,5 +1,6 @@
 import { itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { arModeScale, type ArItemPick, type ArMode } from '../lib/webxr-ar';
+import { isSharedGeometry, isSharedTexture } from './builder-utils';
 import { buildExportBuilding, prepareExportBuilding } from './building-export';
 import { createFurnitureModel } from './furniture-builders';
 import { stripDetailMaps } from './furniture-materials';
@@ -33,6 +34,53 @@ export function standOnOrigin(THREE: ThreeModule, object: ThreeNS.Object3D, scal
 }
 
 /**
+ * Give the AR model its own copies of every shared geometry and texture (the
+ * cached people model, the furniture detail maps, …), in place. The AR
+ * session draws with a renderer of its own, and a renderer that uploads a
+ * resource hangs a 'dispose' listener on it; a shared resource is never
+ * disposed with the model (`disposeObject` skips it), so its listener would
+ * keep the dead AR renderer, its GL state and the whole session alive for as
+ * long as the editor holds the resource. Copies are the model's own: they are
+ * disposed with it, and their listeners go with them. (three's
+ * `renderer.dispose()` also detaches what it tracked; this doesn't rely on it.)
+ * A copied texture shares its image source, so nothing is decoded twice.
+ */
+export function ownSharedResources(root: ThreeNS.Object3D): void {
+  const geometries = new Map<ThreeNS.BufferGeometry, ThreeNS.BufferGeometry>();
+  const textures = new Map<ThreeNS.Texture, ThreeNS.Texture>();
+  const seen = new Set<ThreeNS.Material>();
+  root.traverse((node) => {
+    const mesh = node as ThreeNS.Mesh;
+    if (mesh.geometry && isSharedGeometry(mesh.geometry)) {
+      let copy = geometries.get(mesh.geometry);
+      if (!copy) {
+        copy = mesh.geometry.clone();
+        geometries.set(mesh.geometry, copy);
+      }
+      mesh.geometry = copy;
+    }
+    const material = mesh.material as ThreeNS.Material | ThreeNS.Material[] | undefined;
+    if (!material) return;
+    for (const m of Array.isArray(material) ? material : [material]) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      // Every texture slot, as `disposeObject` finds them. The materials belong to this build.
+      const slots = m as unknown as Record<string, unknown>;
+      for (const [key, value] of Object.entries(slots)) {
+        const texture = value as ThreeNS.Texture | null;
+        if (!texture || typeof texture !== 'object' || !texture.isTexture || !isSharedTexture(texture)) continue;
+        let copy = textures.get(texture);
+        if (!copy) {
+          copy = texture.clone();
+          textures.set(texture, copy);
+        }
+        slots[key] = copy;
+      }
+    }
+  });
+}
+
+/**
  * The model an AR session places (#1119): the whole building at table size
  * (the GLB's layout-built graph, detail and relief maps already stripped),
  * or one item life-size, built as the storey it stands on builds it (its
@@ -42,7 +90,9 @@ export function standOnOrigin(THREE: ThreeModule, object: ThreeNS.Object3D, scal
 export async function buildArModel(THREE: ThreeModule, layout: RoomLayout, mode: ArMode, pick: ArItemPick | null): Promise<ThreeNS.Group> {
   if (mode === 'house' || !pick) {
     await prepareExportBuilding(THREE, layout);
-    return standOnOrigin(THREE, buildExportBuilding(THREE, layout), arModeScale('house'));
+    const building = buildExportBuilding(THREE, layout);
+    ownSharedResources(building);
+    return standOnOrigin(THREE, building, arModeScale('house'));
   }
   const floor = layout.floors[pick.floorIndex]!;
   const item = itemForStorey(pick.item, floor, underRoof(layout, pick.floorIndex));
@@ -50,6 +100,7 @@ export async function buildArModel(THREE: ThreeModule, layout: RoomLayout, mode:
   stripDetailMaps(group);
   group.name = pick.item.name;
   group.scale.x = pick.item.mirrored ? -1 : 1;
+  ownSharedResources(group);
   return standOnOrigin(THREE, group, arModeScale('item'));
 }
 

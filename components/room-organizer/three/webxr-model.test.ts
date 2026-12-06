@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { arItemFor } from '../lib/webxr-ar';
-import { disposeObject } from './builder-utils';
+import { disposeObject, markSharedGeometry, markSharedTexture } from './builder-utils';
 import { buildExportBuilding } from './building-export';
-import { AR_MODEL_NAME, buildArLights, buildArModel, buildReticle, standOnOrigin } from './webxr-model';
+import { AR_MODEL_NAME, buildArLights, buildArModel, buildReticle, ownSharedResources, standOnOrigin } from './webxr-model';
 
 function worldBox(object: THREE.Object3D): THREE.Box3 {
   object.updateMatrixWorld(true);
@@ -104,5 +104,36 @@ describe('session parts', () => {
     const lights = buildArLights(THREE);
     expect(lights).toHaveLength(2);
     for (const light of lights) expect(light.castShadow).toBe(false);
+  });
+});
+
+describe('ownSharedResources', () => {
+  it('gives the model its own copies of shared geometry and textures, so the AR renderer never holds the originals', () => {
+    const sharedGeometry = new THREE.BoxGeometry(1, 1, 1);
+    markSharedGeometry(sharedGeometry);
+    const sharedMap = markSharedTexture(new THREE.Texture());
+    const ownMap = new THREE.Texture();
+    const material = new THREE.MeshStandardMaterial({ map: sharedMap, normalMap: ownMap });
+    const root = new THREE.Group();
+    const a = new THREE.Mesh(sharedGeometry, material);
+    const b = new THREE.Mesh(sharedGeometry, [material]);
+    root.add(a, b);
+    ownSharedResources(root);
+    expect(a.geometry).not.toBe(sharedGeometry);
+    // One copy per shared resource, however many users.
+    expect(b.geometry).toBe(a.geometry);
+    expect(material.map).not.toBe(sharedMap);
+    expect(material.map!.source).toBe(sharedMap.source);
+    expect(material.normalMap).toBe(ownMap);
+    // Freeing the model frees the copies, never the editor's originals.
+    const disposed: string[] = [];
+    sharedGeometry.addEventListener('dispose', () => disposed.push('shared geometry'));
+    sharedMap.addEventListener('dispose', () => disposed.push('shared map'));
+    a.geometry.addEventListener('dispose', () => disposed.push('copy geometry'));
+    material.map!.addEventListener('dispose', () => disposed.push('copy map'));
+    disposeObject(root);
+    expect([...new Set(disposed)].sort()).toEqual(['copy geometry', 'copy map']);
+    sharedGeometry.dispose();
+    sharedMap.dispose();
   });
 });
