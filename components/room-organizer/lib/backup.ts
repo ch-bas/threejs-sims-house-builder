@@ -2,6 +2,7 @@ import { APP_MODE_KEY, parseStoredAppMode, readAppMode } from './career/app-mode
 import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } from './career/career-store';
 import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
+import { FAVOURITES_KEY, RECENT_PIECES_KEY } from './catalogue-picks';
 import { STORAGE_KEY } from './constants';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { t } from './i18n';
@@ -69,6 +70,9 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   'standalone-room-organizer-recent-colors',
   'standalone-room-organizer-sidebar-tab',
   'standalone-room-organizer-welcome-dismissed',
+  // The catalogue's favourites and recent pieces (#1116), validated where they are read.
+  FAVOURITES_KEY,
+  RECENT_PIECES_KEY,
 ];
 
 /**

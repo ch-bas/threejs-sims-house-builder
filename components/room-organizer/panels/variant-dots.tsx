@@ -13,11 +13,12 @@ import type { CatalogItem } from '../lib/types';
  * nobody has touched places its first colour, the entry's own.
  */
 export function useVariantPicks(): {
-  pickOf(entry: CatalogItem): number;
+  /** `fallback`: the colour shown until the tile's dots pick one (a Recent tile's own, #1116). */
+  pickOf(entry: CatalogItem, fallback?: number): number;
   setPick(entry: CatalogItem, index: number): void;
 } {
   const [picks, setPicks] = useState<Readonly<Record<string, number>>>({});
-  const pickOf = useCallback((entry: CatalogItem) => picks[catalogKey(entry)] ?? 0, [picks]);
+  const pickOf = useCallback((entry: CatalogItem, fallback = 0) => picks[catalogKey(entry)] ?? fallback, [picks]);
   const setPick = useCallback((entry: CatalogItem, index: number) => {
     setPicks((current) => (current[catalogKey(entry)] === index ? current : { ...current, [catalogKey(entry)]: index }));
   }, []);

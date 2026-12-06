@@ -1,0 +1,15 @@
+'use client';
+
+import { useEyedropperLayer, type UseEyedropperLayerOptions } from './hooks/eyedropper';
+
+export type EyedropperLayerProps = UseEyedropperLayerOptions;
+
+/**
+ * Renders nothing: while a colour picker's pipette is armed, it takes the
+ * next press on the 3D scene or the 2D plan and hands back that surface's
+ * colour (#1116). Mounted once by the editor, beside the scene effects.
+ */
+export function EyedropperLayer(props: EyedropperLayerProps): null {
+  useEyedropperLayer(props);
+  return null;
+}

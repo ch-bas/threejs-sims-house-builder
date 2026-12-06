@@ -57,6 +57,7 @@ components/
 └── room-organizer/
     ├── room-organizer.tsx               Orchestrator: wires the hooks into the contexts and composes the panels
     ├── scene-effects.tsx                Renders nothing: the scene effects and the storey camera target, subscribed to the whole view and the catalogue highlight so a clock tick re-renders it alone (#148)
+    ├── eyedropper-layer.tsx             Renders nothing: while a colour picker's pipette is armed, takes the next press on the scene or the plan (#1116)
     ├── index.ts                         Barrel export
     ├── contexts/                        React Context (eliminates prop drilling)
     │   ├── room-editor-context.tsx      Layout, actions, history, collisions, engine state
@@ -117,6 +118,8 @@ components/
     │   ├── blueprint.ts                 Print-friendly 2D blueprint HTML, canvas fitted to the plan content (#377)
     │   ├── catalog-drag.ts              HTML5 drag MIME + catalogue keys, tile blocked reasons
     │   ├── catalog-variants.ts          Colour variants (#621): the entry in a picked colour, drag keys, a placed item's colours
+    │   ├── catalogue-picks.ts           Favourites and recent pieces (#1116): one validated key each, toggle/push, the tiles they show
+    │   ├── eyedropper.ts                The colour eyedropper (#1116): what a scene pick or a plan tap samples, and the colour the house stores for it
     │   ├── budget.ts                    Hard budget (#463e): the house's funds (#609), spend, funds left, 80 % sell-back, purchase refusal, over-budget tile reason, schema repair
     │   ├── challenge-keys.ts            Each challenge brief's message key by id (#909): lets the shown-names module name a brief's house without importing the briefs
     │   ├── challenges.ts                Challenge briefs (#909): eight lots with funds and goals read from the room scores, spend, storeys and the walkers' needs per storey; the starting house, live progress, `layout.challenge` repair, each brief's completion badge (an achievement, earned on edits only and only within the brief's terms: hard budget on, its funds, its lot)
@@ -255,6 +258,7 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -318,6 +322,7 @@ components/
     │   ├── stairwell-rail.ts            The stairwell guard rail mesh: posts, handrail, bottom rail and balusters merged per storey; hides with the partitions (#923)
     │   ├── measurement.ts               Distance-tool spheres + line (3D; the plan draws its own, canvas-2d/plan-measure.ts)
     │   ├── item-labels.ts               Floating sprite labels above items
+    │   ├── eyedropper-pick.ts           The eyedropper's raycast (#1116): the first shown, solid surface under the pointer, as a piece, wall or floor
     │   ├── need-bubbles.ts              Walkers' thought bubbles: one canvas atlas (a cell per need, views marked shared) and a sprite per walker, toggled in the step (#906)
     │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts), over an L as two wings (lib/l-roof.ts, #785); walkthrough attic ceiling (#487)
     │   ├── ceiling.ts                   Walkthrough ceiling + stairwell shafts up and down (#359)
@@ -390,6 +395,8 @@ components/
     │   ├── use-editor-camera.ts         The orbit camera as the editor frames it: the presets, Fit and Focus with the roof in view while it shows, and F looking past what covers the item (#783)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
+    │   ├── catalogue-picks-store.ts     Favourites and recent pieces (#1116): one store, written only after a change and never in a tour
+    │   ├── eyedropper.ts                The pipette (#1116): who holds it, and the capture-phase press that takes a colour from the scene or the plan
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
@@ -471,6 +478,7 @@ components/
         ├── view-options.tsx             View menu: distance tool, labels, heatmap, outdoor, snapping
         ├── item-context-popover.tsx     Floating per-item editor on selection; a bottom sheet on small screens
         ├── color-swatch-picker.tsx      Shared swatch + recent-colours picker
+        ├── eyedropper-button.tsx        The colour picker's pipette (#1116)
         ├── variant-dots.tsx             Colour dots on a catalogue tile, and the per-tile colour picks (#621)
         ├── slider-row.tsx               Shared label + range + readout row
         ├── floor-switcher.tsx
