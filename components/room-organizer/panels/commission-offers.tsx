@@ -9,7 +9,7 @@ import { useRefusal } from '../hooks/use-refusal';
 import { useStartCommission } from '../hooks/use-start-commission';
 import { useLanguage, useT } from '../hooks/use-t';
 import { announce } from '../lib/announce';
-import { EMPTY_CAREER, REROLL_FEE, careerSaveFailureMessage, hasFinishedId, loadCareer, offersRound, rerollOffers, rerollPrice, subscribeCareer } from '../lib/career/career-store';
+import { EMPTY_CAREER, REROLL_FEE, careerSaveFailureMessage, hasFinishedId, loadCareer, offerSetSeed, offersRound, rerollOffers, rerollPrice, subscribeCareer } from '../lib/career/career-store';
 import { offersFor } from '../lib/career/commissions';
 import { levelFor } from '../lib/career/levels';
 import { householdLabel, lotLabel, residentLine, residentNames, traitLabel } from '../lib/career/names';
@@ -55,7 +55,7 @@ function CommissionOffers({ request }: { request: OffersRequest }): JSX.Element 
   // Never a client already handed over (#1022): the career history, read as the offers are made.
   const offers = useMemo(() => {
     const held = loadCareer();
-    return offersFor(base.level, base.seed + round, (id) => hasFinishedId(held, id));
+    return offersFor(base.level, offerSetSeed(base.seed, round), (id) => hasFinishedId(held, id));
   }, [base, round]);
 
   // The first new set is free, the rest are paid from the career's earnings (#1133).

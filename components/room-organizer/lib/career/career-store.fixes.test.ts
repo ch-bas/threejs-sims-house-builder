@@ -8,6 +8,7 @@ import {
   REROLL_FEE,
   loadCareer,
   mergeCareer,
+  offerSetSeed,
   offersRound,
   rerollOffers,
   rerollPrice,
@@ -93,13 +94,34 @@ describe('re-rolling the offers (#1133, #1137)', () => {
   it('leaves this browser’s rounds alone on a restore, and never adopts a backup’s', () => {
     const incoming: CareerState = { ...EMPTY_CAREER, money: 4_000, reputation: 20, history: [finished()], offers: { seed: 1, round: 4 } };
     expect(mergeCareer(EMPTY_CAREER, incoming).state.offers).toBeUndefined();
+    // A browser whose career holds only its re-rolls keeps them when it takes a backup's.
+    const rerolledOnly: CareerState = { ...EMPTY_CAREER, offers: { seed: 7, round: 1 } };
+    const merged = mergeCareer(rerolledOnly, incoming);
+    expect(merged.added).toBe(1);
+    expect(merged.state.offers).toEqual({ seed: 7, round: 1 });
+    expect(merged.state.money).toBe(4_000);
+  });
+
+  it('makes each round of a set from its own seed: no round lands on another set’s clients', () => {
+    expect(offerSetSeed(500, 0)).toBe(500);
+    // The base seeds of the offers sit 7 (a finished job) and 131 (a day) apart.
+    const seeds = new Set<number>();
+    for (let base = 1_000; base < 1_000 + 131 * 3; base += 7) {
+      for (let round = 0; round < 20; round++) {
+        const seed = offerSetSeed(base, round);
+        expect(seed).toBeGreaterThanOrEqual(0);
+        expect(seed).toBeLessThan(2 ** 29);
+        seeds.add(seed);
+      }
+    }
+    expect(seeds.size).toBe(57 * 20);
   });
 });
 
 describe('a level change at hand-over is said (#1136)', () => {
   it('names what a lost level locks again, and what a new one opens', () => {
     expect(levelChangeText(2, 2)).toBeNull();
-    expect(levelChangeText(3, 2)).toBe('Back to architect level 2: corner lots, more of the catalogue locked again.');
+    expect(levelChangeText(3, 2)).toBe('Back to architect level 2. Reach level 3 again to unlock: corner lots, more of the catalogue.');
     expect(levelChangeText(1, 2)).toMatch(/^Architect level 2! New: /);
   });
 });

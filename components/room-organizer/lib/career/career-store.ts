@@ -720,6 +720,20 @@ export function rerollPrice(state: CareerState, seed: number): number {
   return offersRound(state, seed) < FREE_REROLLS ? 0 : REROLL_FEE;
 }
 
+/**
+ * The seed the offers of round `round` of the set of `seed` are made from:
+ * the set's own seed first, then a mix of both, so no round of one set
+ * lands on another set's clients (the base seeds sit a few apart, #1137).
+ * Kept under 2^29, as `offersFor` multiplies it.
+ */
+export function offerSetSeed(seed: number, round: number): number {
+  if (round <= 0) return seed;
+  let h = Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(round, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return (h ^ (h >>> 16)) >>> 3;
+}
+
 /** The career after one re-roll of the set of `seed` (pure), or null when its money can't pay for it. */
 export function rerolled(state: CareerState, seed: number): CareerState | null {
   const price = rerollPrice(state, seed);
@@ -800,7 +814,7 @@ export function mergeCareer(local: CareerState, incoming: CareerState): { state:
   if (isEmptyCareer(ours)) {
     // Which offers were re-rolled is this browser's own (#1137).
     const { offers: _offers, ...rest } = theirs;
-    const state: CareerState = rest;
+    const state: CareerState = { ...rest, ...(ours.offers ? { offers: ours.offers } : {}) };
     return isEmptyCareer(state) ? { state: local, added: 0 } : { state, added: state.history.length };
   }
   // A commission is paid once by id (#1137): the same brief handed over in
