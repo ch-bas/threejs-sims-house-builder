@@ -1,3 +1,4 @@
+import { NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT, bootTextScript } from '@/components/room-organizer/lib/boot-text';
 import type { Metadata } from 'next';
 
 // The static export writes this as out/404.html, which GitHub Pages serves
@@ -12,6 +13,11 @@ export const metadata: Metadata = {
   title: 'Page not found · Three.js Sims-like House Builder',
 };
 
+// In the visitor's language (#1159): the script after the box swaps its
+// texts and the tab title before the first paint, from a table keyed by the
+// `<html lang>` the head script set. suppressHydrationWarning keeps them.
+const BOOT_SCRIPT = bootTextScript(NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT);
+
 export default function NotFound(): JSX.Element {
   return (
     <main
@@ -22,11 +28,14 @@ export default function NotFound(): JSX.Element {
     >
       <div
         className="pc-glass pc-glass--dark"
-        // English text: uppercased by English rules under any page language (#1147).
+        // Its text's language (the script below sets it): capitals follow its rules (#1147).
         lang="en"
+        suppressHydrationWarning
         style={{ padding: '28px 32px', textAlign: 'center', maxWidth: 440 }}
       >
         <h1
+          data-boot="0"
+          suppressHydrationWarning
           style={{
             margin: '0 0 8px',
             fontFamily: 'var(--pc-font-display)',
@@ -40,6 +49,8 @@ export default function NotFound(): JSX.Element {
           Nothing built here
         </h1>
         <p
+          data-boot="1"
+          suppressHydrationWarning
           style={{
             margin: '0 0 16px',
             fontFamily: 'var(--pc-font-body)',
@@ -51,6 +62,8 @@ export default function NotFound(): JSX.Element {
           This page doesn’t exist. Head back to the builder to carry on with your house.
         </p>
         <a
+          data-boot="2"
+          suppressHydrationWarning
           href={HOME}
           style={{
             display: 'inline-block',
@@ -70,6 +83,7 @@ export default function NotFound(): JSX.Element {
           Back to the builder
         </a>
       </div>
+      <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
     </main>
   );
 }

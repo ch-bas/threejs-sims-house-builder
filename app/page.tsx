@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { BOOT_LINE, bootLine, bootTextScript } from '@/components/room-organizer/lib/boot-text';
 import { reloadOnceForChunkError } from '@/components/room-organizer/lib/chunk-reload';
 
 // Start the 3D engine download together with the editor chunk instead of
@@ -43,40 +44,53 @@ const RoomOrganizer = dynamic(
   },
   {
     ssr: false,
-    loading: () => (
-      <div
-        className="pc-world"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          display: 'grid',
-          placeItems: 'center',
-        }}
-      >
-        <div
-          className="pc-glass pc-glass--dark"
-          // English text: uppercased by English rules under any page language (#1147).
-          lang="en"
-          style={{ padding: '18px 28px', textAlign: 'center' }}
-        >
-          <p
-            style={{
-              margin: 0,
-              fontFamily: 'var(--pc-font-display)',
-              fontWeight: 700,
-              color: 'var(--pc-paper)',
-              letterSpacing: 'var(--pc-tr-caps)',
-              textTransform: 'uppercase',
-              fontSize: 14,
-            }}
-          >
-            Loading the lot…
-          </p>
-        </div>
-      </div>
-    ),
+    loading: () => <BootBox />,
   }
 );
+
+// The loading line in the visitor's language (#1159). The prerendered box
+// says English; the script after it swaps the text before the first paint.
+// React renders this fallback again on the client (it sits in a boundary
+// the prerender left to the client), where it reads the language itself.
+const BOOT_SCRIPT = bootTextScript(BOOT_LINE);
+
+function BootBox(): JSX.Element {
+  const { lang, text } = bootLine();
+  return (
+    <div
+      className="pc-world"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        display: 'grid',
+        placeItems: 'center',
+      }}
+    >
+      <div
+        className="pc-glass pc-glass--dark"
+        // The text's own language: capitals follow its rules under any page language (#1147).
+        lang={lang}
+        style={{ padding: '18px 28px', textAlign: 'center' }}
+      >
+        <p
+          data-boot="0"
+          style={{
+            margin: 0,
+            fontFamily: 'var(--pc-font-display)',
+            fontWeight: 700,
+            color: 'var(--pc-paper)',
+            letterSpacing: 'var(--pc-tr-caps)',
+            textTransform: 'uppercase',
+            fontSize: 14,
+          }}
+        >
+          {text}
+        </p>
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
+    </div>
+  );
+}
 
 export default function Page(): JSX.Element {
   return <RoomOrganizer />;
