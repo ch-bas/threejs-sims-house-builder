@@ -1,4 +1,5 @@
 import { askConfirm } from './confirm-dialog';
+import { isUntouchedCozyShell } from './cozy-prompts';
 import { createChannel } from './editor-notices';
 import { t } from './i18n';
 import { INITIAL_LAYOUT } from './initial-layout';
@@ -101,7 +102,8 @@ export function snapshotBeforeReplace(shownOutgoing: RoomLayout | null | undefin
   houseReplaced.emit();
   if (!outgoing) return;
   try {
-    if (isUntouched(outgoing)) return;
+    // A cosy prompt's shell nothing was done in (#1124) is rebuilt from its prompt: nothing to keep.
+    if (isUntouched(outgoing) || isUntouchedCozyShell(outgoing)) return;
     recordSnapshot(outgoing, { force: true });
   } catch (error) {
     console.warn('Failed to record a restore point:', error);

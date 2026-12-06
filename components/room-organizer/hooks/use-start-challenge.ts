@@ -1,5 +1,6 @@
 import { useRoomEditor, useSelection } from '../contexts';
 import { challengeLayout, isUntouchedChallengeLot, type Challenge } from '../lib/challenges';
+import { isUntouchedCozyShell } from '../lib/cozy-prompts';
 import { formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
@@ -24,7 +25,8 @@ export function useStartChallenge(): (challenge: Challenge) => Promise<boolean> 
     // Otherwise the question says the funds change with the house: nothing
     // is sold back, the old house and its funds come back on undo.
     const note = t('notices.challengeFundsNote', { funds: formatMoney(challenge.funds) });
-    if (!isUntouchedChallengeLot(house) && !(await confirmReplace(house, { title: t('notices.replaceTitleChallenge', { challenge: challenge.name }) }, { note }))) return false;
+    // A cosy prompt's shell nothing was done in (#1124) is as good as the starting house too.
+    if (!isUntouchedChallengeLot(house) && !isUntouchedCozyShell(house) && !(await confirmReplace(house, { title: t('notices.replaceTitleChallenge', { challenge: challenge.name }) }, { note }))) return false;
     // The house on screen now: asking takes time, and another tab's
     // version may have been adopted meanwhile.
     snapshotBeforeReplace(layoutStore.getState().layout);

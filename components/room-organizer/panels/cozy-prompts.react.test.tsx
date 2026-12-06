@@ -5,7 +5,11 @@ import { EditorViewProvider } from '../contexts/editor-view-context';
 import { RoomEditorProvider, type RoomEditorContextValue } from '../contexts/room-editor-context';
 import { SelectionProvider, type SelectionContextValue } from '../contexts/selection-context';
 import { createEditorViewStore } from '../hooks/editor-view-store';
-import { makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
+import { layoutStore } from '../hooks/use-layout-store';
+import { useStartChallenge } from '../hooks/use-start-challenge';
+import { autoAnswerConfirms } from '../lib/__testfixtures__/confirm';
+import { makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
+import { CHALLENGES } from '../lib/challenges';
 import { COZY_FINISHED_KEY, clearCozyPhotoMoment, isCozyPhotoMoment, resetCozyFinishedCache, setCozyPhotoMoment } from '../lib/cozy-finished';
 import { COZY_PROMPT_LIST, cozyLayout, cozyPromptById } from '../lib/cozy-prompts';
 import { isPhotoMode, leavePhotoMode } from '../lib/photo-mode';
@@ -124,6 +128,43 @@ describe('cosy prompts panel (#1124)', () => {
     expect(screen.getByRole('button', { name: /Guest room/ }).textContent).toContain('Finished');
     expect(screen.getByRole('button', { name: /Home office/ }).textContent).not.toContain('Finished');
     expect(screen.getByText('1 of 10 finished')).toBeTruthy();
+  });
+});
+
+describe('an untouched cosy shell (#1124)', () => {
+  function StartChallenge(): JSX.Element {
+    const start = useStartChallenge();
+    return (
+      <button type="button" onClick={() => void start(CHALLENGES[0]!)}>
+        start
+      </button>
+    );
+  }
+
+  it('is replaced by a challenge without a question; a furnished one asks', async () => {
+    const answers = autoAnswerConfirms(true);
+    try {
+      const shell = cozyLayout(cozyPromptById('guest-room')!);
+      layoutStore.getState().actions.applyLayout(shell);
+      renderWith(layoutStore.getState().layout, <StartChallenge />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'start' }));
+      });
+      expect(answers.asked).toHaveLength(0);
+      expect(calls).toEqual(['snapshot', 'commit', 'apply', 'markLoaded']);
+      cleanup();
+      calls.length = 0;
+      const floor = shell.floors[0]!;
+      layoutStore.getState().actions.applyLayout({ ...shell, floors: [{ ...floor, items: [...floor.items, makeItem()] }] });
+      renderWith(layoutStore.getState().layout, <StartChallenge />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'start' }));
+      });
+      expect(answers.asked).toHaveLength(1);
+      expect(calls).toEqual(['snapshot', 'commit', 'apply', 'markLoaded']);
+    } finally {
+      answers.stop();
+    }
   });
 });
 
