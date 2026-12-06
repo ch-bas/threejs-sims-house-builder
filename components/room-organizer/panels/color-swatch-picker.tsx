@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useT } from '../hooks/use-t';
 import { t } from '../lib/i18n';
 import { variantLabel } from '../lib/i18n/names';
+import { EyedropperButton } from './eyedropper-button';
 
 /** Preset colours offered by the item colour pickers. */
 export const COLOR_SWATCHES: readonly string[] = [
@@ -110,6 +111,8 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
             padding: 0,
           }}
         />
+        {/* The pipette (#1116): takes a colour from the house, as a pick from the input would. */}
+        <EyedropperButton onTake={(colour) => { onChange(colour); onCommit(colour); }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, flex: 1 }}>
           {presets(swatches, named).map(({ color: swatch, label, title, plain }) => {
             const selected = isSelected(value, swatch);

@@ -18,7 +18,7 @@ export const COOKERS: readonly string[] = ['stove', 'oven-tower'];
 export const WORKTOPS: readonly string[] = ['counter', 'kitchen-sink', 'kitchen-island', 'corner-counter'];
 export const DESKS: readonly string[] = ['desk'];
 export const DESK_SEATS: readonly string[] = ['chair', 'office-chair', 'dining-chair'];
-export const BEDS: readonly string[] = ['bed', 'single-bed', 'bunk-bed', 'cot', 'day-bed'];
+export const BEDS: readonly string[] = ['bed', 'single-bed', 'bunk-bed', 'cot', 'day-bed', 'wall-bed'];
 /** Children's beds, two to a shared room; a bunk bed is a shared room on its own. */
 export const KID_BEDS: readonly string[] = ['single-bed', 'cot', 'day-bed'];
 export const TABLES: readonly string[] = ['dining-table', 'round-dining-table', 'farmhouse-table', 'table'];

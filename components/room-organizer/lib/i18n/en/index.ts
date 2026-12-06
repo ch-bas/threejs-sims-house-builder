@@ -17,6 +17,7 @@ import { careerProgress } from './career-progress';
 import { careerQuick } from './career-quick';
 import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
+import { catalogueThree } from './catalogue-three';
 import { checks } from './checks';
 import { common } from './common';
 import { cozy } from './cozy';
@@ -61,6 +62,7 @@ export const EN = {
   careerProgress,
   careerQuick,
   careerReveal,
+  catalogueThree,
   catalogue,
   checks,
   common,

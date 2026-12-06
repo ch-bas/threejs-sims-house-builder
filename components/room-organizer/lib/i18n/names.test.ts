@@ -54,7 +54,7 @@ describe('catalogue names (#1041)', () => {
   });
 
   it('gives every catalogue entry an English name equal to the catalogue, and a German and Turkish one', () => {
-    expect(ENTRIES).toHaveLength(168);
+    expect(ENTRIES).toHaveLength(172);
     const keys = new Set<string>();
     for (const entry of ENTRIES) {
       const key = catalogueEntryKey(entry);

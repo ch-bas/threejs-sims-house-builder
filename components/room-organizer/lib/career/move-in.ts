@@ -76,6 +76,7 @@ const DECAY_PER_HOUR: Readonly<Record<NeedKind, number>> = { hunger: 0.2, energy
 const USE_HOURS: Readonly<Record<string, number>> = {
   shower: 0.3,
   'corner-shower': 0.3,
+  'level-access-shower': 0.3,
   bathtub: 0.45,
   'freestanding-bath': 0.45,
   toilet: 0.1,
@@ -84,8 +85,8 @@ const USE_HOURS: Readonly<Record<string, number>> = {
 };
 const USE_DEFAULT = 0.6;
 /** Washing types: the toilet is not one (lib/npc-needs `unmetNeeds`). */
-const WASH_TYPES: ReadonlySet<string> = new Set(['shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity']);
-const BATH_TYPES: ReadonlySet<string> = new Set(['shower', 'corner-shower', 'bathtub', 'freestanding-bath']);
+const WASH_TYPES: ReadonlySet<string> = new Set(['shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity', 'level-access-shower']);
+const BATH_TYPES: ReadonlySet<string> = new Set(['shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'level-access-shower']);
 const DESK_TYPES: ReadonlySet<string> = new Set(['desk']);
 const DESK_CHAIRS: ReadonlySet<string> = new Set(['chair', 'office-chair', 'dining-chair']);
 

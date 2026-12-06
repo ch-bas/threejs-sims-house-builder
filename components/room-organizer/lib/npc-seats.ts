@@ -49,6 +49,8 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
   'single-bed', 'day-bed',
   // Catalogue II (#1035)
   'sun-lounger', 'hammock',
+  // #1114: the fold-down wall bed, folded down, is a bed.
+  'wall-bed',
 ]);
 
 /**
@@ -57,7 +59,7 @@ const NPC_SEAT_TYPES: ReadonlySet<string> = new Set([
  * so the bunk bed is furniture only: upright on the lower bunk, a head goes
  * through the top one. The cot is a baby's, not a walker's.
  */
-const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'day-bed']);
+const BED_TYPES: ReadonlySet<string> = new Set(['bed', 'single-bed', 'day-bed', 'wall-bed']);
 
 /**
  * Beds slept in along their width, the back against the wall: a day bed's

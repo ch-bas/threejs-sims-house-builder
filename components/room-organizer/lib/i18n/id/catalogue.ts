@@ -317,4 +317,12 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Siang',
   'time:dusk': 'Senja',
   'time:midnight': 'Malam',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Ranjang lipat dinding',
+  'grab-rail': 'Pegangan pengaman',
+  'level-access-shower': 'Shower tanpa ambang',
+  'stair-lift': 'Kursi lift tangga',
+  'template:officeGuest': 'Ruang kerja dan kamar tamu',
+  'template:inLawSuite': 'Suite orang tua di lantai dasar',
 };

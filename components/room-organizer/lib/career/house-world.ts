@@ -167,7 +167,7 @@ export function walkableFootprint(layout: Pick<RoomLayout, 'width' | 'height'>):
 }
 
 const SEAT_ONLY: ReadonlySet<string> = new Set(['sofa', 'loveseat', 'corner-sofa']);
-const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity']);
+const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity', 'level-access-shower']);
 
 function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
   const floor = layout.floors[index]!;

@@ -74,6 +74,8 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'fireplace', 'column', 'room-divider',
   // #621: the treadmill's deck lies on the floor.
   'treadmill',
+  // #1114: the wall bed's cabinet stands on the floor.
+  'wall-bed',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
@@ -91,6 +93,8 @@ const RAISED_TYPES: ReadonlySet<string> = new Set([
   'wood-stove',
   // #621: the exercise bike stands on its two stabilisers.
   'exercise-bike',
+  // #1114: the stair lift's rail stands on posts.
+  'stair-lift',
 ]);
 
 /**

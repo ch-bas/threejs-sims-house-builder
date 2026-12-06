@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
+import { useExploring } from '../hooks/use-exploring';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { FURNITURE_CATALOG } from '../lib/constants';
@@ -77,6 +78,8 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
   const { selectedItem } = useSelection();
   const t = useT();
   const refuseTurn = useRefusal();
+  // EXPLORE never edits the house (#643): the colour too, even from a dispatched event.
+  const exploring = useExploring();
   if (!selectedItem) return <></>;
   const item = selectedItem;
   // Stored rotations can be negative (the studio sofa is -π/2); the input is
@@ -175,8 +178,12 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           value={item.color}
           swatches={COLOR_SWATCHES}
           recent={recentColors}
-          onChange={(color) => actions.setColor(item.id, color)}
-          onCommit={(color) => pushColor(color)}
+          onChange={(color) => {
+            if (!exploring) actions.setColor(item.id, color);
+          }}
+          onCommit={(color) => {
+            if (!exploring) pushColor(color);
+          }}
         />
         <Button
           size="sm"

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { budgetOf, furnitureSpend } from '../lib/budget';
 import { createSnapTicker, haptic } from '../lib/haptics';
+import { noteRecentPiece } from './catalogue-picks-store';
 import { setGroundDrawKind } from './ground-draw';
 import { useItemPlacement, type UseItemPlacementParams, type UseItemPlacementResult } from './use-item-placement';
 import { useKeyboardPlacement, type UseKeyboardPlacementParams, type UseKeyboardPlacementResult } from './use-keyboard-placement';
@@ -141,7 +142,10 @@ export function usePlacementFlow({
   const placeDiscrete = useCallback(
     (catalogItem: CatalogItem, position?: { x: number; z: number }, rotation?: number): string => {
       commitHistoryNow();
-      return chimePlacement(placeCatalogItem(catalogItem, position, rotation));
+      const placed = chimePlacement(placeCatalogItem(catalogItem, position, rotation));
+      // The catalogue's Recent strip (#1116).
+      if (placed) noteRecentPiece(catalogItem);
+      return placed;
     },
     [commitHistoryNow, placeCatalogItem, chimePlacement]
   );
@@ -194,6 +198,7 @@ export function usePlacementFlow({
   placedAfterConfirmRef.current = (id, catalogItem) => {
     const placed = chimePlacement(id);
     if (!placed) return;
+    noteRecentPiece(catalogItem);
     if (ghost) return;
     selectOnly(placed);
     adoptDeferredPlacement(placed, catalogItem);

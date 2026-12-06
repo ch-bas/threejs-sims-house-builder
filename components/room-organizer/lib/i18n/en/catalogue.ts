@@ -336,4 +336,12 @@ export const catalogue = {
   'time:noon': 'Noon',
   'time:dusk': 'Dusk',
   'time:midnight': 'Night',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Fold-down Wall Bed',
+  'grab-rail': 'Grab Rail',
+  'level-access-shower': 'Level-access Shower',
+  'stair-lift': 'Stair Lift',
+  'template:officeGuest': 'Home Office / Guest Room',
+  'template:inLawSuite': 'Ground-Floor In-Law Suite',
 } as const;

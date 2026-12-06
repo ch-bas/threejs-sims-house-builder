@@ -30,6 +30,8 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   DOUBLE_SOCKET_TYPE,
   LIGHT_SWITCH_TYPE,
   CEILING_LIGHT_TYPE,
+  // #1114
+  'grab-rail',
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -81,6 +83,8 @@ export const RADIATOR_MOUNT_Y = 0.15;
 export const RADIATOR_VALVE_DROP = 0.08;
 export const BOILER_MOUNT_Y = 1.35;
 export const BOILER_PIPE_DROP = 0.15;
+/** #1114: a grab rail's bar at about the height of a hand pushing up from a seat. */
+export const GRAB_RAIL_MOUNT_Y = 0.8;
 /** Curtain panels hang from just under the rod for 95 % of the item height. */
 export const CURTAIN_PANEL_TOP_OFFSET = 0.06;
 export const CURTAIN_PANEL_FRACTION = 0.95;
@@ -139,6 +143,8 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   [SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
   [DOUBLE_SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
   [LIGHT_SWITCH_TYPE]: { mount: SWITCH_MOUNT_Y, below: 0, above: 0 },
+  // #1114
+  'grab-rail': { mount: GRAB_RAIL_MOUNT_Y, below: 0, above: 0 },
 };
 
 /**
@@ -191,7 +197,9 @@ export function mountBand(
     // The electrical fittings (#1112)
     case SOCKET_TYPE:
     case DOUBLE_SOCKET_TYPE:
-    case LIGHT_SWITCH_TYPE: {
+    case LIGHT_SWITCH_TYPE:
+    // #1114
+    case 'grab-rail': {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }

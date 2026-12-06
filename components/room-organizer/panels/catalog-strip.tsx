@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useEditorView } from '../contexts';
+import { toggleFavouritePiece, useFavouritePieces, useRecentPieces } from '../hooks/catalogue-picks-store';
 import { useCatalogShown } from '../hooks/use-app-mode';
 import { useCareerLocks } from '../hooks/use-career';
 import { armGhostPlacement, useRovingTiles, type RovingTileProps } from '../hooks/use-keyboard-placement';
@@ -13,6 +14,7 @@ import { useT } from '../hooks/use-t';
 import { budgetBlockedReason } from '../lib/budget';
 import { CATALOG_DRAG_MIME, catalogKey, catalogTileBlockedReason } from '../lib/catalog-drag';
 import { catalogDragKey, withVariant } from '../lib/catalog-variants';
+import { favouriteTiles, recentTiles } from '../lib/catalogue-picks';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogFitsItsTiles, catalogPageSize, COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
@@ -21,6 +23,7 @@ import { buildToolLabel, buildToolsTitle } from '../lib/modes';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { CctvMenu } from './cctv-menu';
 import { useVariantPicks, VariantDots } from './variant-dots';
+import type { PickedTile } from '../lib/catalogue-picks';
 import type { CatalogItem, FurnitureCategory } from '../lib/types';
 
 const PAGE_SIZE = 8;
@@ -42,6 +45,15 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
   const { lockedLevel, lockReason } = useCareerLocks();
   const { pickOf, setPick } = useVariantPicks();
   const [page, setPage] = useState(0);
+  // Favourites and Recent (#1116): the strip's own two lists, over the
+  // category the tool picked; a new category opens on its own list.
+  const [pickView, setPickView] = useState<PickView>('category');
+  const favourites = useFavouritePieces();
+  const recent = useRecentPieces();
+  const choosePickView = (next: PickView) => {
+    setPickView((current) => (current === next ? 'category' : next));
+    setPage(0);
+  };
   const [collapsed, setCollapsed] = useState(false);
   // Docked on a phone (#395): one row of every item, scrolled sideways,
   // instead of a two-row page with a pager.
@@ -52,27 +64,65 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
 
   // Game mode leaves CCTV and Wi-Fi out (#1028).
   const shown = useCatalogShown();
-  const items = (
-    category === 'all'
-      ? FURNITURE_CATALOG
-      : FURNITURE_CATALOG.filter((item) => item.category === category)
-  ).filter((item) => shown.item(item));
+  const listed: readonly PickedTile[] =
+    pickView === 'favourites'
+      ? favouriteTiles(FURNITURE_CATALOG, favourites)
+      : pickView === 'recent'
+        ? recentTiles(FURNITURE_CATALOG, recent)
+        : (category === 'all' ? FURNITURE_CATALOG : FURNITURE_CATALOG.filter((item) => item.category === category)).map((entry) => ({ entry, variant: 0 }));
+  const items = listed.filter((tile) => shown.item(tile.entry));
   const pageSize = catalogPageSize(items.length, compact, PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, pages - 1);
   const visible = items.slice(safePage * pageSize, (safePage + 1) * pageSize);
   // No empty slots, no pager with nowhere to go (#684). The strip keeps its
   // frame: a resize per category would move the tool row under the finger and
-  // reframe the scene on every tap.
-  const fitted = catalogFitsItsTiles(pages, touch);
+  // reframe the scene on every tap. Favourites and Recent always show a full
+  // page, so a short list never changes the strip's height (#1116).
+  const fitted = pickView === 'category' && catalogFitsItsTiles(pages, touch);
+  const emptyHint =
+    items.length > 0 ? null : pickView === 'favourites' ? t('catalogueThree.favouritesEmpty') : pickView === 'recent' ? t('catalogueThree.recentEmpty') : null;
 
   // Keyboard placement (#168): one tile in the Tab order, arrows rove the grid.
   const { gridRef, tileProps } = useRovingTiles(visible.length, compact ? visible.length : COLUMNS);
   // The docked row scrolls sideways; its edges fade while it does.
-  useScrollCue(gridRef, `${compact}:${category}`, 'x');
+  useScrollCue(gridRef, `${compact}:${category}:${pickView}`, 'x');
+
+  const tileFor = (tile: PickedTile, index: number, docked: boolean) => {
+    const { entry } = tile;
+    // The tile places the colour its dots picked (#621). A Recent tile is the
+    // piece in the colour it was placed in, its dots its own (#1116).
+    const pickKey = pickView === 'recent' ? `recent:${catalogDragKey(entry, tile.variant)}` : catalogKey(entry);
+    const picked = pickOf(entry, tile.variant, pickKey);
+    const item = withVariant(entry, picked);
+    const blockedReason =
+      catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
+    const add = () => {
+      // A greyed tile says why rather than doing nothing (#642).
+      if (blockedReason) refuse(blockedReason);
+      else onAdd(item);
+    };
+    return (
+      <CatalogTile
+        key={pickView === 'recent' ? catalogDragKey(entry, tile.variant) : catalogKey(entry)}
+        item={item}
+        entry={entry}
+        picked={picked}
+        onPick={(pick) => setPick(entry, pick, pickKey)}
+        blockedReason={blockedReason}
+        onAdd={add}
+        roving={tileProps(index, add)}
+        lockedLevel={lockedLevel(item.type)}
+        overBudget={budgetBlockedReason(item.price, remaining) !== null}
+        favourite={favourites.includes(catalogKey(entry))}
+        showName={docked || showNames}
+        {...(docked ? { docked: true } : {})}
+      />
+    );
+  };
 
   // Cameras get a dedicated, type-grouped menu rather than the paged grid.
-  if (category === 'security' && shown.category('security')) {
+  if (category === 'security' && pickView === 'category' && shown.category('security')) {
     return (
       <div
         className={`pointer-events-auto pc-glass pc-catalog-strip${collapsed ? '' : ' pc-catalog-strip--menu'}`}
@@ -86,6 +136,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
             onToggle={() => setCollapsed((c) => !c)}
           />
           <div style={{ flex: 1, height: 1, background: 'var(--pc-glass-inner)' }} />
+          <PickViewSwitch view={pickView} onChoose={choosePickView} />
         </div>
         {!collapsed && (
         <div
@@ -115,39 +166,22 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
           className="pc-catalog-row"
           style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}
         >
-          {visible.map((entry, index) => {
-            // The tile places the colour its dots picked (#621).
-            const item = withVariant(entry, pickOf(entry));
-            const blockedReason =
-              catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
-            const add = () => {
-              // A greyed tile says why rather than doing nothing (#642).
-              if (blockedReason) refuse(blockedReason);
-              else onAdd(item);
-            };
-            return (
-              <CatalogTile
-                key={catalogKey(entry)}
-                item={item}
-                entry={entry}
-                picked={pickOf(entry)}
-                onPick={(pick) => setPick(entry, pick)}
-                blockedReason={blockedReason}
-                onAdd={add}
-                roving={tileProps(index, add)}
-                lockedLevel={lockedLevel(item.type)}
-                overBudget={budgetBlockedReason(item.price, remaining) !== null}
-                showName
-                docked
-              />
-            );
-          })}
+          <PickViewSwitch view={pickView} onChoose={choosePickView} docked />
+          {emptyHint && <EmptyHint text={emptyHint} docked />}
+          {visible.map((tile, index) => tileFor(tile, index, true))}
         </div>
       </div>
     );
   }
 
-  const categoryLabel = category === 'all' ? t('aCatalogue.all') : buildToolLabel(category);
+  const categoryLabel =
+    pickView === 'favourites'
+      ? t('catalogueThree.favourites')
+      : pickView === 'recent'
+        ? t('catalogueThree.recent')
+        : category === 'all'
+          ? t('aCatalogue.all')
+          : buildToolLabel(category);
 
   return (
     <div
@@ -171,6 +205,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         <div
           style={{ flex: 1, height: 1, background: 'var(--pc-glass-inner)' }}
         />
+        <PickViewSwitch view={pickView} onChoose={choosePickView} />
         {!fitted && (
         <div
           className="pc-blurb"
@@ -235,9 +270,11 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
               gap: 6,
             }}
           >
-            {Array.from({ length: fitted ? visible.length : PAGE_SIZE }).map((_, index) => {
-              const entry = visible[index];
-              if (!entry) {
+            {/* An empty Favourites or Recent says how to fill it, in the first row's place. */}
+            {emptyHint && <EmptyHint text={emptyHint} />}
+            {Array.from({ length: fitted ? visible.length : emptyHint ? COLUMNS : PAGE_SIZE }).map((_, index) => {
+              const tile = visible[index];
+              if (!tile) {
                 return (
                   <div
                     key={index}
@@ -247,30 +284,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
                   />
                 );
               }
-              // The tile places the colour its dots picked (#621).
-              const item = withVariant(entry, pickOf(entry));
-              const blockedReason =
-                catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
-              const add = () => {
-                // A greyed tile says why rather than doing nothing (#642).
-                if (blockedReason) refuse(blockedReason);
-                else onAdd(item);
-              };
-              return (
-                <CatalogTile
-                  key={catalogKey(entry)}
-                  item={item}
-                  entry={entry}
-                  picked={pickOf(entry)}
-                  onPick={(pick) => setPick(entry, pick)}
-                  blockedReason={blockedReason}
-                  onAdd={add}
-                  roving={tileProps(index, add)}
-                  lockedLevel={lockedLevel(item.type)}
-                  overBudget={budgetBlockedReason(item.price, remaining) !== null}
-                  showName={showNames}
-                />
-              );
+              return tileFor(tile, index, false);
             })}
           </div>
         </div>
@@ -386,9 +400,11 @@ interface CatalogTileProps {
   overBudget?: boolean;
   /** Locked by the career (#1026): the level that opens it, shown on the tile. */
   lockedLevel?: number | null;
+  /** Starred into Favourites (#1116). */
+  favourite?: boolean;
 }
 
-function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, showName, docked, overBudget, lockedLevel = null }: CatalogTileProps): JSX.Element {
+function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving, showName, docked, overBudget, lockedLevel = null, favourite = false }: CatalogTileProps): JSX.Element {
   const t = useT();
   const icon = iconForItem(item.type, item.category, item.openingStyle);
   const blocked = blockedReason !== null;
@@ -478,13 +494,96 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
   );
   // Locked by the career (#1026): the badge sits outside the tile's fade.
   const badge = lockedLevel === null ? null : <CareerLockBadge level={lockedLevel} />;
-  if (!entry.variants && !badge) return tile;
   return (
     <div className="pc-variant-tile" style={docked ? { flexShrink: 0 } : undefined}>
       {tile}
       {badge}
       {entry.variants && <VariantDots entry={entry} picked={picked} onPick={onPick} />}
+      <FavouriteStar entry={entry} name={name} favourite={favourite} />
     </div>
+  );
+}
+
+type PickView = 'category' | 'favourites' | 'recent';
+
+/**
+ * The star in a tile's bottom-right corner (#1116). Beside the tile button,
+ * not in it, so starring never picks the item up; like the colour dots it
+ * stays out of the Tab order, the grid's arrows rove the tiles.
+ */
+function FavouriteStar({ entry, name, favourite }: { entry: CatalogItem; name: string; favourite: boolean }): JSX.Element {
+  const t = useT();
+  const label = t(favourite ? 'catalogueThree.removeFavourite' : 'catalogueThree.addFavourite', { item: name });
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className="pc-fav-star"
+      aria-pressed={favourite}
+      aria-label={label}
+      title={label}
+      onClick={() => toggleFavouritePiece(catalogKey(entry))}
+    >
+      <Icon name={favourite ? 'star-filled' : 'star'} size={12} />
+    </button>
+  );
+}
+
+/** The Favourites and Recent switches (#1116): each shows its list, pressed again the category. */
+function PickViewSwitch({ view, onChoose, docked = false }: { view: PickView; onChoose(view: PickView): void; docked?: boolean }): JSX.Element {
+  const t = useT();
+  const switches: ReadonlyArray<{ key: Exclude<PickView, 'category'>; icon: PlotcraftIconName; label: string; title: string }> = [
+    { key: 'favourites', icon: 'star', label: t('catalogueThree.favourites'), title: t('catalogueThree.showFavourites') },
+    { key: 'recent', icon: 'clock', label: t('catalogueThree.recent'), title: t('catalogueThree.showRecent') },
+  ];
+  return (
+    <div style={{ display: 'flex', gap: docked ? 6 : 4, flexShrink: 0 }}>
+      {switches.map(({ key, icon, label, title }) => (
+        <button
+          key={key}
+          type="button"
+          className="pc-tile"
+          aria-pressed={view === key}
+          aria-label={label}
+          title={title}
+          onClick={() => onChoose(key)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: docked ? 40 : 24,
+            height: docked ? 64 : 24,
+            borderRadius: 6,
+            padding: 0,
+            cursor: 'pointer',
+            color: view === key ? 'var(--pc-cyan-glow)' : 'inherit',
+          }}
+        >
+          <Icon name={view === key && key === 'favourites' ? 'star-filled' : icon} size={docked ? 18 : 14} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What an empty Favourites or Recent says, in a tile row's height. */
+function EmptyHint({ text, docked = false }: { text: string; docked?: boolean }): JSX.Element {
+  return (
+    <p
+      className="pc-blurb"
+      style={{
+        ...(docked ? { width: 200, flexShrink: 0 } : { gridColumn: `1 / span ${COLUMNS}` }),
+        height: docked ? 64 : 56,
+        margin: 0,
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 8px',
+        fontSize: 11,
+        lineHeight: 1.3,
+      }}
+    >
+      {text}
+    </p>
   );
 }
 

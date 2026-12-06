@@ -5,6 +5,7 @@ import { useStore } from 'zustand';
 import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { EyedropperLayer } from './eyedropper-layer';
 import { useCaptureHost } from './hooks/capture-host';
 import { useGroundDrawKind } from './hooks/ground-draw';
 import { usePlanCheckFraming } from './hooks/plan-checks';
@@ -640,6 +641,7 @@ export function RoomOrganizer(): JSX.Element {
   return (
     <EditorViewProvider store={viewStore}>
     <SceneEffects {...sceneEffectsProps} />
+    <EyedropperLayer canvasRef={canvasRef} canvas2DRef={canvas2DRef} threeModuleRef={threeModuleRef} sceneRef={sceneRef} cameraRef={cameraRef} clientToWorld2D={clientToWorld2D} sidebarCollapsed={sidebarCollapsed} />
     <RoomEditorProvider value={roomEditorValue}>
     <SelectionProvider value={selectionValue}>
     <div

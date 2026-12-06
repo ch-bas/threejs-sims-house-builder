@@ -161,6 +161,11 @@ export type FurnitureType =
   | 'double-socket'
   | 'light-switch'
   | 'ceiling-light'
+  // #1114
+  | 'wall-bed'
+  | 'grab-rail'
+  | 'level-access-shower'
+  | 'stair-lift'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});

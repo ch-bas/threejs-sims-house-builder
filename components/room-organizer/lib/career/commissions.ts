@@ -304,8 +304,9 @@ export function basicShopping(commission: Pick<Commission, 'residents' | 'lot' |
   const doubles = SHARED_BED.has(commission.householdKey) && residents - children >= 2 ? 1 : 0;
   const singles = residents - children - 2 * doubles;
   return [
-    { types: ['bed'], count: doubles },
-    { types: ['single-bed', 'bed'], count: singles },
+    // A fold-down wall bed is a double too (#1114).
+    { types: ['bed', 'wall-bed'], count: doubles },
+    { types: ['single-bed', 'bed', 'wall-bed'], count: singles },
     { types: ['single-bed'], count: children },
     { types: FRIDGES, count: 1 },
     { types: COOKERS, count: 1 },
@@ -313,7 +314,7 @@ export function basicShopping(commission: Pick<Commission, 'residents' | 'lot' |
     { types: ['kitchen-sink'], count: 1 },
     { types: TOILETS, count: 1 },
     { types: BASINS, count: 1 },
-    { types: ['shower', 'bathtub'], count: 1 },
+    { types: ['shower', 'bathtub', 'level-access-shower'], count: 1 },
     { types: TABLES, count: 1 },
     { types: ['chair', 'dining-chair'], count: residents },
     { types: LIVING.filter((type) => type !== 'tv'), count: 1 },
