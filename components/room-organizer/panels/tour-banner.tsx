@@ -97,7 +97,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
           <span className="pc-tour-bar__name" role="status">
             <span
               className="pc-hud-header"
-              style={{ display: 'block', fontSize: 9, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis' }}
+              style={{ display: 'block', fontSize: smallText(9), opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis' }}
             >
               {t('panelsBView.sharedLookAround')}
             </span>
