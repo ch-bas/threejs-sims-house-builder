@@ -214,6 +214,12 @@ interface FitOptions {
    * new walls, and what stood inside and wouldn't is brought in.
    */
   resizedFrom?: Building;
+  /**
+   * The shape the house had before a cut or resize (#1158): furniture that
+   * didn't stand wholly inside it, in the corner or past the walls, stays
+   * where it is, as items outside do.
+   */
+  shapedFrom?: Building;
 }
 
 /** Whether an item's rotated footprint at `position` stands wholly on the building. */
@@ -278,7 +284,7 @@ function openingsOverlap(a: FurnitureItem, b: FurnitureItem): boolean {
   return across < INTERIOR_WALL_THICKNESS && along < (a.width + b.width) / 2 - 1e-6;
 }
 
-function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loading = false, polygonsFollow = false, resizedFrom }: FitOptions = {}): FloorFit {
+function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loading = false, polygonsFollow = false, resizedFrom, shapedFrom }: FitOptions = {}): FloorFit {
   const { width, height, cutout } = layout;
   const building = { width, height, cutout };
   const notch = cutoutRect(building);
@@ -305,7 +311,8 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   // A load moves no free-standing item (#1139): the editor lets one stand in
   // the corner, flagged as outside like one past the walls, and a save loads
   // as it was stored. After a resize, what stood inside and wouldn't comes in
-  // the same way (#1138).
+  // the same way (#1138); what already stood outside, in the corner too,
+  // stays (#1158).
   const frontGap = entrancePlanOutline(layout, index);
   const context: CollisionContext = { keepOut: floorKeepOut(layout, index), interiorWalls: walls ?? [], storeyHeight: storeyHeight(floor) };
   let itemsChanged = false;
@@ -334,6 +341,7 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
   items.forEach((item, at) => {
     if (loading || item.id === ENTRANCE_DOOR_ID || !item.position || isWallMounted(item.type)) return;
     if (item.type === 'stairs' || item.category === 'outdoor') return;
+    if (shapedFrom && !standsInside(item, item.position, shapedFrom)) return;
     const leaves = resizedFrom !== undefined && standsInside(item, item.position, resizedFrom) && !standsInside(item, item.position, building);
     if (!leaves && !entersCutout(item, item.position, building)) return;
     const position = clearSpot(item, items, building, context, search);
@@ -453,7 +461,7 @@ export function fitNewShape(before: RoomLayout, next: RoomLayout, options: FitOp
     .find((item) => item.type === 'stairs' && item.position && entersCutout(item, item.position, building));
   // Moving a flight drags the stairwell under what stands upstairs.
   if (stairs) return { layout: before, refusal: t('refusals.stairsInCorner', { item: itemLabel(stairs) }) };
-  const fitted = fitFloors(next, options);
+  const fitted = fitFloors(next, { ...options, shapedFrom: { width: before.width, height: before.height, cutout: before.cutout } });
   if (fitted.stuck) return { layout: before, refusal: t('refusals.noClearSpot', { item: itemLabel(fitted.stuck) }) };
   if (fitted.clash) {
     const [moved, other] = fitted.clash;
@@ -489,10 +497,12 @@ function inCorner(item: FurnitureItem, building: Building): boolean {
   return x >= notch.x0 && x <= notch.x1 && z >= notch.z0 && z <= notch.z1;
 }
 
-/** The indoor items a cut would move, across every storey: the panel tells the user. */
+/** The indoor items a cut would move, across every storey: the panel tells the user. Furniture already outside stays (#1158). */
 export function itemsInCorner(layout: RoomLayout, cutout: FootprintCutout): FurnitureItem[] {
   const building = { width: layout.width, height: layout.height, cutout };
-  return layout.floors.flatMap((floor) => floor.items.filter((item) => item.id !== ENTRANCE_DOOR_ID && inCorner(item, building)));
+  const now = { width: layout.width, height: layout.height, cutout: layout.cutout };
+  const stays = (item: FurnitureItem): boolean => !isWallMounted(item.type) && item.position !== undefined && !standsInside(item, item.position, now);
+  return layout.floors.flatMap((floor) => floor.items.filter((item) => item.id !== ENTRANCE_DOOR_ID && inCorner(item, building) && !stays(item)));
 }
 
 /** The zones a cut leaves nothing of, across every storey: the panel tells the user. */

@@ -207,7 +207,8 @@ describe('what a cut may not do (review)', () => {
     const sofa = makeItem({ id: 's', name: 'Sofa', locked: true, width: 2, depth: 1, position: { x: 2, z: -1.5 } });
     const current = state(house({ cutout, floors: [makeFloor({ items: [sofa] })] }));
     expect(layoutReducer(current, { type: 'setHeight', height: 10 }).layout.height).toBe(10);
-    const shrunk = state(house({ width: 12, cutout, floors: [makeFloor({ items: [{ ...sofa, position: { x: 1.2, z: -2.5 } }] })] }));
+    // Clear of the corner before (x 2..6 at 12 m wide): one already reaching into it would stay put (#1158).
+    const shrunk = state(house({ width: 12, cutout, floors: [makeFloor({ items: [{ ...sofa, position: { x: 0.9, z: -2.5 } }] })] }));
     expect(layoutReducer(shrunk, { type: 'setWidth', width: 9 })).toBe(shrunk);
     expect(resizeRefusal(shrunk.layout, 9, 8)).toContain('Sofa');
   });
@@ -709,5 +710,41 @@ describe('a porch back wall by the notch (#1144)', () => {
     const old = saved();
     const edited = run(old, { type: 'setName', name: 'Renamed' });
     expect(edited.floors).toBe(old.floors);
+  });
+});
+
+describe('an item already in the notch stays put on a resize (#1158)', () => {
+  const inNotch = (locked: boolean) => makeItem({ id: 'chair', name: 'Chair', width: 0.8, depth: 0.8, position: { x: 3, z: -3 }, ...(locked ? { locked } : {}) });
+  const onL = (locked: boolean) => house({ cutout, floors: [makeFloor({ items: [inNotch(locked)] })] });
+
+  it('lets a locked chair in the corner stand through any resize', () => {
+    for (const [width, depth] of [[12, 8], [9.5, 8], [10, 9], [10, 7.5]] as const) {
+      expect(resizeRefusal(onL(true), width, depth)).toBeNull();
+    }
+    const grown = run(onL(true), { type: 'setWidth', width: 12 });
+    expect(grown.width).toBe(12);
+    expect(grown.floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+  });
+
+  it('leaves an unlocked chair in the corner where it stands', () => {
+    for (const action of [{ type: 'setWidth', width: 12 }, { type: 'setWidth', width: 9.5 }, { type: 'setHeight', height: 9 }, { type: 'setHeight', height: 7.5 }] as const) {
+      expect(run(onL(false), action).floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+    }
+  });
+
+  it('still moves, or refuses for, an item the resize runs the corner into', () => {
+    // Inside the house, just west of the notch: a narrower house brings the corner onto it.
+    const chair = makeItem({ id: 'chair', name: 'Chair', width: 0.8, depth: 0.8, position: { x: 0.5, z: -3 } });
+    const narrower = run(house({ cutout, floors: [makeFloor({ items: [chair] })] }), { type: 'setWidth', width: 8 });
+    expect(narrower.floors[0]!.items[0]!.position).not.toEqual(chair.position);
+    expect(resizeRefusal(house({ cutout, floors: [makeFloor({ items: [{ ...chair, locked: true }] })] }), 8, 8)).toBe(
+      'The Chair is locked and would have to move. Unlock it first.'
+    );
+  });
+
+  it('a deeper cut leaves a chair already in the corner alone', () => {
+    expect(cutoutRefusal(onL(true), { ...cutout, depth: 4 })).toBeNull();
+    expect(withCutout(onL(false), { ...cutout, depth: 4 }).floors[0]!.items[0]!.position).toEqual({ x: 3, z: -3 });
+    expect(itemsInCorner(onL(false), { ...cutout, depth: 4 })).toEqual([]);
   });
 });
