@@ -10,7 +10,7 @@ import { getLanguage, t, type Lang } from './i18n';
  *
  * Languages (#1042): numbers follow the shown language (`getLanguage()`, the
  * translation core's own mirror), German and Turkish as `1.234,5`, French
- * as `1 234,5` (a narrow no-break space groups, #1048), Chinese and Japanese
+ * as `1 234,5` (a no-break space groups, #1048, #1152), Chinese and Japanese
  * as English writes them (`1,234.5`, #1049, #1050), Hindi with the Indian
  * grouping (`12,34,567.5`, Western digits); English is written
  * exactly as before. Saved data, DXF, CSV and backups never come
@@ -21,7 +21,7 @@ import { getLanguage, t, type Lang } from './i18n';
  * How each language writes and reads numbers (#1042, #1048–#1050), in one
  * table: a new language adds one row.
  * - `group`: what groups thousands where a comma is the decimal mark (a
- *   point, or French's narrow no-break space); absent, the language writes
+ *   point, or French's no-break space); absent, the language writes
  *   a decimal point as English does.
  * - `locales`: the locale dates (and the decimal-point languages' numbers)
  *   are written in; none in English, which keeps the browser's own.
@@ -40,7 +40,9 @@ const LANGUAGE_FORMATS: Readonly<Record<Lang, LanguageFormat>> = {
   en: { locales: [] },
   de: { group: '.', locales: ['de-DE'] },
   tr: { group: '.', locales: ['tr-TR'] },
-  fr: { group: '\u202f', locales: ['fr-FR'] },
+  // A no-break space, not the narrow one Intl writes (#1152): the display
+  // font draws U+202F at almost nothing, so "25 000" read as "25000".
+  fr: { group: '\u00a0', locales: ['fr-FR'] },
   // "10月28日 14:05" and "1,234.5" whatever the browser's locale.
   zh: { locales: ['zh-CN'], wideInput: true },
   ja: { locales: ['ja-JP'], wideInput: true },

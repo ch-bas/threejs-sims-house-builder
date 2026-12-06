@@ -181,9 +181,10 @@ describe('readFunds in German, Turkish and French (#1042, #1048)', () => {
     }
   });
 
-  it('reads French funds grouped with the narrow no-break space it writes (#1048)', async () => {
+  it('reads French funds grouped with the no-break space it writes, or the narrow one (#1048, #1152)', async () => {
     await setLanguage('fr');
-    expect(formatMoney(25000)).toBe('$25\u202f000');
+    expect(formatMoney(25000)).toBe('$25\u00a0000');
+    expect(readFunds(formatMoney(25000))).toEqual({ funds: 25000, note: null });
     expect(readFunds('25\u202f000')).toEqual({ funds: 25000, note: null });
     expect(readFunds('$25\u202f000')).toEqual({ funds: 25000, note: null });
     expect(readFunds('25\u00a0000')).toEqual({ funds: 25000, note: null });

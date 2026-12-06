@@ -3,7 +3,7 @@ import type { careerReveal as en } from '../en/career-reveal';
 
 export const careerReveal: Translation<typeof en> = {
   region: 'Jour de l’emménagement',
-  titleFor: 'Jour de l’emménagement : {household}',
+  titleFor: 'Jour de l’emménagement : {household}',
   arriving: 'Ils sont à la porte d’entrée…',
   clock: 'Il est {time}',
   dayProgress: 'Leur premier jour',
@@ -18,7 +18,7 @@ export const careerReveal: Translation<typeof en> = {
   rested: '{resident} se repose.',
   slept: '{resident} va se coucher.',
   wentOutside: '{resident} sort prendre l’air.',
-  said: '{resident} : « {text} »',
+  said: '{resident} : « {text} »',
   residentFallback: 'Habitant {n}',
   householdFallback: 'votre client',
   findingGood: 'Une chose qui leur a plu.',
@@ -27,5 +27,5 @@ export const careerReveal: Translation<typeof en> = {
   photoAfter: 'Après',
   photoKept: 'Une photo avant-après est dans l’album.',
   photoAlbumFull: 'L’album est plein, cette remise n’a donc pas de photo avant-après.',
-  announce: (p: MessageParams) => plural(Number(p.stars), { one: 'Note : {count} étoile sur 3.', other: 'Note : {count} étoiles sur 3.' }, 'fr'),
+  announce: (p: MessageParams) => plural(Number(p.stars), { one: 'Note : {count} étoile sur 3.', other: 'Note : {count} étoiles sur 3.' }, 'fr'),
 };

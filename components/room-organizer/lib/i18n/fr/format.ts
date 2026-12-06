@@ -10,6 +10,6 @@ export const format: Translation<typeof en> = {
   millions: '{amount} M',
   unitNameMetric: 'mètres',
   unitNameImperial: 'pieds',
-  lengthRefusalMetric: '« {text} » n’est pas une longueur lisible par ce champ : essayez 3,8 m, 380 cm ou 12\' 6".',
-  lengthRefusalImperial: '« {text} » n’est pas une longueur lisible par ce champ : essayez 12\' 6", 12,5 ft ou 3,8 m.',
+  lengthRefusalMetric: '« {text} » n’est pas une longueur lisible par ce champ : essayez 3,8 m, 380 cm ou 12\' 6".',
+  lengthRefusalImperial: '« {text} » n’est pas une longueur lisible par ce champ : essayez 12\' 6", 12,5 ft ou 3,8 m.',
 };

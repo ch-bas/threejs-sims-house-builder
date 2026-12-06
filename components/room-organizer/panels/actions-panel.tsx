@@ -125,7 +125,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
       </CardHeader>
       <CardContent className="space-y-3">
         <Section title={t('aTools.arrange')}>
-          <div className="grid grid-cols-3 gap-1">
+          <div className="pc-fit-row pc-arrange-row grid grid-cols-3 gap-1">
             <Button onClick={() => organize('shelf')} disabled={!hasItems || exploring} title={editHint} size="sm" className="text-xs">
               <InlineIcon name="target" />{t('aTools.pack')}
             </Button>
@@ -181,7 +181,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
         </Section>
 
         <Section title={t('aTools.floor')}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="pc-fit-row grid grid-cols-2 gap-2">
             <Button
               onClick={() => actions.setLockAll(!allLocked)}
               variant="outline"
@@ -251,7 +251,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
         </Section>
 
         <Section title={t('aTools.exportShare')}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="pc-fit-row grid grid-cols-2 gap-2">
             <Button onClick={() => downloadLayoutAsJson(layout)} variant="outline" size="sm" className="text-xs">
               <InlineIcon name="save" />JSON
             </Button>

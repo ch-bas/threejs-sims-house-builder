@@ -71,7 +71,7 @@ describe('career clients and offers in ten languages (#1022)', () => {
     expect((enClients.lotLine as (p: object) => string)({ lot: 'Starter lot', size: '9 m × 7 m', floors: 2 })).toBe('Starter lot · 9 m × 7 m · 2 storeys');
   });
 
-  it('set French high punctuation after a narrow no-break space, and Chinese and Japanese full-width', () => {
+  it('set French high punctuation after a no-break space, and Chinese and Japanese full-width', () => {
     for (const ns of LANGS.fr!) for (const [key, message] of Object.entries(ns)) if (typeof message === 'string') expect(message, key).not.toMatch(/ [:;!?»]|« /);
     for (const lang of ['zh', 'ja']) {
       for (const ns of LANGS[lang]!) for (const [key, message] of Object.entries(ns)) if (typeof message === 'string') expect(message, `${lang}.${key}`).not.toMatch(/[一-鿿ぁ-ヿ][,.:;!?]/);

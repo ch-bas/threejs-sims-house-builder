@@ -44,18 +44,18 @@ export const game: Translation<typeof en> = {
   achOpenPlanName: 'Espace ouvert',
   achOpenPlanDesc: 'Vous avez construit un agencement à moins de {amount} avec au moins 5 objets.',
   achKitchenName: 'Une vraie cuisine',
-  achKitchenDesc: 'Vous avez meublé une zone en cuisine : un réfrigérateur, une cuisinière et un plan de travail ou un évier.',
+  achKitchenDesc: 'Vous avez meublé une zone en cuisine : un réfrigérateur, une cuisinière et un plan de travail ou un évier.',
   achFiveStarsName: 'Cinq étoiles',
-  achFiveStarsDesc: 'Vous avez créé une pièce qui remplit tous les critères : {count} étoiles.',
+  achFiveStarsDesc: 'Vous avez créé une pièce qui remplit tous les critères : {count} étoiles.',
   achBedroomFiveName: 'Chambre cinq étoiles',
-  achBedroomFiveDesc: 'Vous avez créé une chambre qui remplit tous les critères : {count} étoiles.',
+  achBedroomFiveDesc: 'Vous avez créé une chambre qui remplit tous les critères : {count} étoiles.',
   achChefName: 'Cuisine de chef',
-  achChefDesc: 'Vous avez créé une cuisine qui remplit tous les critères : {count} étoiles.',
+  achChefDesc: 'Vous avez créé une cuisine qui remplit tous les critères : {count} étoiles.',
   achHomeName: 'Home sweet home',
   achHomeDesc: 'Une chambre, une cuisine, une salle de bain et un salon, chacun avec {stars} étoiles ou plus.',
   achNightOwlName: 'Oiseau de nuit',
   achNightOwlDesc: 'Vous avez donné une lampe pour la nuit à chaque pièce meublée.',
-  achChallengeDesc: 'Vous avez atteint tous les objectifs du défi « {name} ».',
+  achChallengeDesc: 'Vous avez atteint tous les objectifs du défi « {name} ».',
 
   // lib/challenges.ts
   zoneHint: 'Tracez une zone autour de chaque pièce pour la noter.',
@@ -107,14 +107,14 @@ export const game: Translation<typeof en> = {
   tipWallsPointer: 'Cliquez d’angle en angle pour tracer des murs, ou posez une forme de pièce toute faite.',
   tipWallsTouch: 'Touchez d’angle en angle pour tracer des murs, ou posez une forme de pièce toute faite.',
   tipShareTitle: 'Partager',
-  tipShareBody: 'Le lien contient toute la maison : quiconque l’ouvre peut la visiter.',
+  tipShareBody: 'Le lien contient toute la maison : quiconque l’ouvre peut la visiter.',
 
   // lib/hud-layout.ts
   tipDragTitle: 'Glisser depuis le catalogue',
   tipDragBody: 'Déposez n’importe quel objet du catalogue sur le terrain pour le placer exactement là où vous le lâchez.',
   tipMoveTitle: 'Déplacer en 3D',
   tipMoveBody:
-    'Les objets se verrouillent une fois placés : appuyez sur U, puis faites-les glisser ou décalez-les avec les flèches — maintenez Maj pour des pas de {step}.',
+    'Les objets se verrouillent une fois placés : appuyez sur U, puis faites-les glisser ou décalez-les avec les flèches — maintenez Maj pour des pas de {step}.',
   tipGridTitle: 'Grille magnétique',
   tipGridPointer: 'Appuyez sur G pour aimanter à une grille de {grid} les objets que vous déplacez. Les portes et fenêtres s’aimantent seules aux murs.',
   tipGridTouch:
@@ -130,10 +130,10 @@ export const game: Translation<typeof en> = {
   tipTapBody: 'Touchez une vignette du catalogue pour déposer l’objet sur le terrain.',
   tipDragMoveTitle: 'Glisser pour déplacer',
   tipDragMoveBody:
-    'Les objets se verrouillent une fois placés : touchez-en un, touchez Déverrouiller, puis faites-le glisser. Le même panneau le tourne, le copie et le supprime.',
+    'Les objets se verrouillent une fois placés : touchez-en un, touchez Déverrouiller, puis faites-le glisser. Le même panneau le tourne, le copie et le supprime.',
   tipLookTitle: 'Regarder autour',
   tipLookBody:
-    'Un doigt pour tourner, pincer pour zoomer, deux doigts pour déplacer la vue. Avec Dépl., un doigt déplace la vue ; Cadrer recadre la maison.',
+    'Un doigt pour tourner, pincer pour zoomer, deux doigts pour déplacer la vue. Avec Dépl., un doigt déplace la vue ; Cadrer recadre la maison.',
 
   // lib/room-score.ts
   roomBathroom: 'Salle de bain',
@@ -142,16 +142,16 @@ export const game: Translation<typeof en> = {
   roomLiving: 'Salon',
   roomDining: 'Salle à manger',
   roomStudy: 'Bureau',
-  checkDecor: 'plus de déco (un objet par 10 m²)',
+  checkDecor: 'plus de déco (un objet par 10 m²)',
   checkDecorArea: 'plus de déco (un objet par {area})',
   checkWindow: 'une fenêtre dans ses murs',
   checkLamp: 'une lampe pour la nuit',
   checkClear: 'aucune collision',
-  checkSpace: 'des meubles sur moins de 70 % du sol, hors du débattement des portes',
-  spaceCrowded: 'des meubles sur moins de 70 % du sol',
+  checkSpace: 'des meubles sur moins de 70 % du sol, hors du débattement des portes',
+  spaceCrowded: 'des meubles sur moins de 70 % du sol',
   spaceSwing: 'des meubles hors du débattement des portes',
   roomScoreLine: '{room} · {stars}',
-  moreStars: 'Pour plus d’étoiles : {checks}',
+  moreStars: 'Pour plus d’étoiles : {checks}',
 
   // lib/walker-card-text.ts and lib/npc-needs.ts
   walkerAsleep: 'Dort',

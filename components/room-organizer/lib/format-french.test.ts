@@ -9,6 +9,7 @@ import {
   formatMoney,
   formatNumber,
   formatSize,
+  formatUnitMoney,
   lengthInputValue,
   lengthRefusal,
   lengthUnitName,
@@ -17,39 +18,46 @@ import {
 } from './format';
 import { setLanguage } from './i18n';
 
-// French numbers, money, lengths and ages (#1048): a decimal comma, a narrow
-// no-break space between thousands. English, German and Turkish are covered,
-// unchanged, by format.test.ts and format-languages.test.ts.
+// French numbers, money, lengths and ages (#1048): a decimal comma, a
+// no-break space between thousands (#1152: the narrow one, U+202F, drew as
+// almost nothing in the display font). English, German and Turkish are
+// covered, unchanged, by format.test.ts and format-languages.test.ts.
 
-const NNBSP = ' ';
+const NBSP = '\u00a0';
+// The narrow no-break space Intl writes, which French input may still carry.
+const NNBSP = '\u202f';
 
 afterEach(async () => {
   await setLanguage('en');
 });
 
 describe('in French', () => {
-  it('writes a decimal comma and groups with a narrow no-break space', async () => {
+  it('writes a decimal comma and groups with a no-break space', async () => {
     await setLanguage('fr');
     expect(usesDecimalComma()).toBe(true);
     expect(formatMetres(2, 2)).toBe('2,00 m');
     expect(formatMetres(2.5)).toBe('2,5 m');
     expect(formatSize(8, 6.25)).toBe('8 m × 6,25 m');
     expect(formatArea(12.46)).toBe('12,5 m²');
-    expect(formatAmount(1234567)).toBe(`1${NNBSP}234${NNBSP}567`);
-    expect(formatAmount(-1200)).toBe(`-1${NNBSP}200`);
+    expect(formatAmount(1234567)).toBe(`1${NBSP}234${NBSP}567`);
+    expect(formatAmount(-1200)).toBe(`-1${NBSP}200`);
     expect(formatAmount(999)).toBe('999');
-    expect(formatMoney(1200)).toBe(`$1${NNBSP}200`);
+    expect(formatMoney(1200)).toBe(`$1${NBSP}200`);
     expect(formatMoney(1_250_000, { compact: true })).toBe('$1,25 M');
-    expect(formatNumber(1234.5)).toBe(`1${NNBSP}234,5`);
-    expect(formatNumber(-1234567)).toBe(`-1${NNBSP}234${NNBSP}567`);
+    expect(formatNumber(1234.5)).toBe(`1${NBSP}234,5`);
+    expect(formatNumber(-1234567)).toBe(`-1${NBSP}234${NBSP}567`);
     expect(lengthInputValue(2.5, 'metric')).toBe('2,5');
     expect(formatMetres(2.4892, 2, 'imperial')).toBe('8\' 2"');
   });
 
-  it('groups the way Intl writes French', async () => {
+  it('groups where Intl groups French, with a space the display font draws (#1152)', async () => {
     await setLanguage('fr');
-    expect(formatNumber(1234.5)).toBe(new Intl.NumberFormat('fr-FR').format(1234.5));
-    expect(formatAmount(25000)).toBe(new Intl.NumberFormat('fr-FR').format(25000));
+    const intl = (value: number) => new Intl.NumberFormat('fr-FR').format(value).replace(/ /g, NBSP);
+    expect(formatNumber(1234.5)).toBe(intl(1234.5));
+    expect(formatAmount(25000)).toBe(intl(25000));
+    for (const text of [formatMoney(25000), formatUnitMoney(1250.75), formatAmount(1234567), formatNumber(-1234.5)]) {
+      expect(text, text).not.toContain(NNBSP);
+    }
   });
 
   it('reads a decimal comma, grouped thousands and still a decimal point', async () => {
@@ -83,7 +91,7 @@ describe('in French', () => {
     expect(formatAge(4 * 86_400_000)).toBe('il y a 4 jours');
     expect(lengthUnitName('metric')).toBe('mètres');
     expect(lengthUnitName('imperial')).toBe('pieds');
-    expect(lengthRefusal('abc', 'metric')).toBe(`«${NNBSP}abc${NNBSP}» n’est pas une longueur lisible par ce champ${NNBSP}: essayez 3,8 m, 380 cm ou 12' 6".`);
+    expect(lengthRefusal('abc', 'metric')).toBe(`«${NBSP}abc${NBSP}» n’est pas une longueur lisible par ce champ${NBSP}: essayez 3,8 m, 380 cm ou 12' 6".`);
   });
 
   it('writes dates the French way', () => {

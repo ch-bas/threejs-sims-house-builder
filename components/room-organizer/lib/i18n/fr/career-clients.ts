@@ -67,7 +67,7 @@ export const careerClients: Translation<typeof en> = {
   wishBathroomEveryFloorUnmet: '{have} étages sur {need} ont les deux',
   wishBedroomAwayFromLiving: 'Les lits à au moins {length} du canapé et de la télévision',
   wishBedroomAwayFromLivingUnmet: 'Le lit le plus proche est à {have} du canapé ou de la télévision',
-  wishReadingCorner: 'Un coin lecture : étagère, fauteuil confortable et lampe ensemble',
+  wishReadingCorner: 'Un coin lecture : étagère, fauteuil confortable et lampe ensemble',
   wishReadingCornerUnmet: 'Pas encore d’étagère avec un fauteuil confortable et une lampe à côté',
   wishMusicCorner: 'Un piano ou une chaîne hi-fi pour la musique',
   wishMusicCornerUnmet: 'Pas encore de piano ni de chaîne hi-fi',
@@ -75,5 +75,5 @@ export const careerClients: Translation<typeof en> = {
   wishBrightRoomsUnmet: 'L’étage le plus sombre a {have} fenêtres sur {need}',
   wishUnderBudget: 'Ne pas dépenser plus de {amount}',
   wishUnderBudgetUnmet: '{have} dépensés, {need} au plus',
-  wishFor: '{name} : {trait}',
+  wishFor: '{name} : {trait}',
 };
