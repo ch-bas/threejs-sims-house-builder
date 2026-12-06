@@ -57,8 +57,10 @@ import {
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
+import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
+import type { ZoneMoodShift } from '../lib/room-mood';
 import type { FurnitureItem, InteriorWall, SunSite, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
 import type * as ThreeNS from 'three';
@@ -148,6 +150,8 @@ export interface NpcState {
   tvFor?: string | null;
   /** #910: the TV it is watching now, lit while it does; null when it isn't. */
   watching?: string | null;
+  /** #1125: how the room it last stopped in moves its mood (`walkerMoodShift`); 0 outside every zone. */
+  roomMood?: number;
 }
 
 export interface NpcAnimation {
@@ -356,6 +360,8 @@ export function useNpcs(options: UseNpcsOptions): void {
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
   const spawnCount = arrival ? 0 : count;
   const reducedMotion = useReducedMotion();
+  // #1125: the rooms' cosiness, loaded with the walkers; it syncs them again once here.
+  const moodModule = useRoomMoodModule(enabled);
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
   const stageRef = useRef<NpcStage | null>(null);
   // Photo mode (#906): read as the bubbles' atlas is made.
@@ -534,7 +540,7 @@ export function useNpcs(options: UseNpcsOptions): void {
   // arriving) has already happened when this runs.
   useEffect(() => {
     syncRef.current();
-  }, [building, shownFrom, shownTo, spawnCount]);
+  }, [building, shownFrom, shownTo, spawnCount, moodModule]);
 
   // The household walks in (#1030): after the lifecycle and sync effects,
   // and on the lifecycle's own keys too, so a re-spawn (the rigged model
@@ -633,7 +639,7 @@ export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, MoodS
         let top = y + (seated ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale);
         const ceiling = storey.moodCeilingY ?? Number.POSITIVE_INFINITY;
         if (top > ceiling && !(storey.nav?.outdoor && onTheLot(storey.nav, x, z))) top = ceiling;
-        const mood = walkerMood(npc.needs);
+        const mood = walkerMood(npc.needs, npc.roomMood ?? 0);
         moods.put(x, top, z, moodColour(mood), moodSize(mood) * (npc.id === selected ? SELECTED_MOOD_SIZE : 1));
       }
     }
@@ -674,6 +680,16 @@ function lightWatchedTvs(scene: ThreeNS.Scene, storeys: ReadonlyMap<string, Stor
   watchedScratch.clear();
   for (const storey of storeys.values()) if (storey.shown || storey.outdoorsOnly) collectWatchedTvs(storey.npcs, watchedScratch);
   return setWatchedTvs(scene, watchedScratch);
+}
+
+/** #1125: a storey's zones and how each moves a walker's mood, kept by the storey's nav. */
+const navMoodShifts = new WeakMap<NpcNav, readonly ZoneMoodShift[]>();
+
+/** #1125: how the room at (x, z) moves the mood of a walker who stops there; 0 outside every zone or before the reading loads. */
+function moodShiftHere(nav: NpcNav, x: number, z: number): number {
+  const shifts = navMoodShifts.get(nav);
+  const moods = roomMoodModule();
+  return shifts && moods ? moods.moodShiftAt(shifts, x, z) : 0;
 }
 
 /** Show or hide a walker's bubble for what it needs now (#906); true when what is drawn changed. */
@@ -836,6 +852,9 @@ function syncNpcStoreys(
 
     const nav = storey.nav;
     if (nav) nav.outdoorOpen = open;
+    // #1125: each room's pull on the mood of a walker who stops in it (cached per storey, no collisions).
+    const moods = roomMoodModule();
+    if (nav && moods) navMoodShifts.set(nav, moods.storeyMoodShifts(building, index));
     // Garden walkers (#913): the seats and spots they can use now.
     const usable = open ? storey : storey.indoor;
     const here = player && player.floorIndex === index ? player : null;
@@ -1765,6 +1784,8 @@ function arriveAtStop(
 ): void {
   npc.standHeading = npc.arrivalHeading;
   refreshStranded(npc, nav, spots);
+  // #1125: the room it stopped in colours its mood a little.
+  npc.roomMood = moodShiftHere(nav, npc.position.x, npc.position.z);
   // Arrived where it set out for (not dropped short of a seat it lost).
   npc.using = npc.destination >= 0 ? npc.seeking : null;
   // #910: the TV it came to watch standing, before the next trip is planned.

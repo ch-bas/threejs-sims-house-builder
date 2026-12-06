@@ -140,8 +140,9 @@ export interface Render2DOptions {
    * The active storey's room scores by zone id (`activeStoreyRoomScores`, #905):
    * the on-screen plan writes "Kitchen · ★★★☆☆" under a scored zone's name.
    * Game state, not drawing data: thumbnails, the blueprint and the exports never pass it.
+   * `moodLine` (#1125) is the room's cosiness reading ("Cosy ♥♥♥♥♡"), drawn on a tag of its own under the stars.
    */
-  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'>> | undefined;
+  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'> & { moodLine?: string }> | undefined;
   /** The sun-hours overlay (#1106): the active storey's rooms with their hours, and the site's day. The editor's plan only. */
   sunHours?: { rooms: readonly RoomSunHours[]; day: number } | undefined;
   /** The delivery check's route and pinch point (#1109): the editor's plan, never prints, thumbnails or exports. */
@@ -771,6 +772,14 @@ function drawZoneLabels(
       const width = ctx.measureText(line).width;
       if (width + 2 * ROOM_SCORE_PAD_PX > w - 4) continue;
       lines.push({ text: line, x: cx, y: lineY, width });
+      lineY += 16;
+    }
+    // Its cosiness (#1125), on a tag of its own under the stars, when it fits too.
+    const mood = score?.moodLine;
+    if (mood && lineY + 7 <= y + h) {
+      ctx.font = ROOM_SCORE_FONT;
+      const width = ctx.measureText(mood).width;
+      if (width + 2 * ROOM_SCORE_PAD_PX <= w - 4) lines.push({ text: mood, x: cx, y: lineY, width });
     }
   }
   ctx.restore();

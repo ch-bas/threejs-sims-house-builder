@@ -76,9 +76,11 @@ export const MOOD_STEP = 0.05;
 /**
  * How a walker feels (#617), 0 (miserable) to 1 (content): its lowest need
  * counts twice as much as the average of all four, so one empty need sours
- * the mood however well the rest are met. In `MOOD_STEP`s. Allocation-free.
+ * the mood however well the rest are met. `room` (#1125) nudges it by the
+ * cosiness of the room the walker last stopped in (lib/room-mood
+ * `walkerMoodShift`, a tenth either way at most). In `MOOD_STEP`s. Allocation-free.
  */
-export function walkerMood(needs: Readonly<NpcNeeds>): number {
+export function walkerMood(needs: Readonly<NpcNeeds>, room = 0): number {
   let lowest = 1;
   let sum = 0;
   for (const need of NEED_KINDS) {
@@ -86,7 +88,7 @@ export function walkerMood(needs: Readonly<NpcNeeds>): number {
     lowest = Math.min(lowest, level);
     sum += level;
   }
-  const mood = (2 * lowest + sum / NEED_KINDS.length) / 3;
+  const mood = Math.min(1, Math.max(0, (2 * lowest + sum / NEED_KINDS.length) / 3 + (Number.isFinite(room) ? room : 0)));
   return Math.round(mood / MOOD_STEP) * MOOD_STEP;
 }
 
