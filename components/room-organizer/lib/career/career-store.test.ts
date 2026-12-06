@@ -22,7 +22,6 @@ import {
   payFor,
   resetCareerStoreForTests,
   saveCareer,
-  setActiveCommission,
   settle,
   subscribeCareer,
   updateCareer,
@@ -142,7 +141,6 @@ describe('the career record', () => {
     setTourPhase('touring');
     expect(saveCareer({ ...EMPTY_CAREER, money: 5 })).toBe(false);
     expect(lastCareerSaveFailure()).toBe('touring');
-    expect(setActiveCommission(ref())).toBe(false);
     expect(localStorage.getItem(CAREER_STORAGE_KEY)).toBeNull();
     const outcome = finishCommission({ layout: makeLayout(), commission: COMMISSION, ref: ref(), result: result(3), name: 'Job' });
     expect(outcome.ok).toBe(false);
@@ -171,11 +169,9 @@ describe('the career record', () => {
     expect(after).toEqual({ ...EMPTY_CAREER, money: 300, reputation: 1 });
   });
 
-  it('marks and clears the commission being played', () => {
-    expect(setActiveCommission(ref())).toBe(true);
-    expect(loadCareer().active).toEqual(ref());
-    expect(setActiveCommission(null)).toBe(true);
-    expect(loadCareer().active).toBeUndefined();
+  it('drops the old `active` field, which nothing ever set (#1137)', () => {
+    localStorage.setItem(CAREER_STORAGE_KEY, JSON.stringify({ ...EMPTY_CAREER, money: 5, active: ref() }));
+    expect(loadCareer()).toEqual({ ...EMPTY_CAREER, money: 5 });
   });
 });
 
@@ -291,14 +287,9 @@ describe('settling a hand-over', () => {
     expect(floor.history[0]?.reputationDelta).toBe(0);
   });
 
-  it('pays a commission once, and clears it as the one being played', () => {
-    const playing: CareerState = { ...EMPTY_CAREER, active: ref(1) };
-    const once = settle(playing, COMMISSION, ref(1), result(3), 'a', 10);
-    expect(once.active).toBeUndefined();
+  it('pays a commission once', () => {
+    const once = settle(EMPTY_CAREER, COMMISSION, ref(1), result(3), 'a', 10);
     expect(settle(once, COMMISSION, ref(1), result(3), 'a2', 11)).toBe(once);
-    // Another commission being played stays.
-    const other = settle({ ...EMPTY_CAREER, active: ref(9, 'c-9-1') }, COMMISSION, ref(1), result(3), 'a', 10);
-    expect(other.active).toEqual(ref(9, 'c-9-1'));
   });
 
   it('keeps the newest history only, with every coin earned', () => {
@@ -377,22 +368,22 @@ describe('backups', () => {
   const current = makeLayout({ id: 'open', name: 'Open' });
 
   it('a browser without a career takes the backup’s, without its commission in progress', () => {
-    const incoming: CareerState = { ...EMPTY_CAREER, money: 50, reputation: 20, history: [finished()], active: ref(9) };
+    const incoming: CareerState = { ...EMPTY_CAREER, money: 50, reputation: 20, history: [finished()], offers: { seed: 9, round: 2 } };
     const { state, added } = mergeCareer(EMPTY_CAREER, incoming);
     expect(state).toEqual({ ...EMPTY_CAREER, money: 50, reputation: 20, history: [finished()] });
     expect(added).toBe(1);
   });
 
   it('adds only the finished houses this browser lacks, with their pay and reputation', () => {
-    const local: CareerState = { ...EMPTY_CAREER, money: 4_000, reputation: 20, history: [finished()], active: ref(50) };
-    const extra = finished({ ref: ref(3_000), paid: 1_500, reputationDelta: 10, finishedAt: 1_500 });
+    const local: CareerState = { ...EMPTY_CAREER, money: 4_000, reputation: 20, history: [finished()], offers: { seed: 50, round: 1 } };
+    const extra = finished({ ref: ref(3_000, 'c-30-1'), paid: 1_500, reputationDelta: 10, finishedAt: 1_500 });
     const incoming: CareerState = { ...EMPTY_CAREER, money: 5_500, reputation: 30, history: [finished(), extra] };
     const { state, added } = mergeCareer(local, incoming);
     expect(added).toBe(1);
     expect(state.money).toBe(5_500);
     expect(state.reputation).toBe(30);
     expect(state.history.map((entry) => entry.ref.startedAt)).toEqual([3_000, 1_000]);
-    expect(state.active).toEqual(ref(50));
+    expect(state.offers).toEqual({ seed: 50, round: 1 });
     expect(mergeCareer(state, incoming).state).toBe(state);
   });
 

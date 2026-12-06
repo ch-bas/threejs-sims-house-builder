@@ -1,14 +1,15 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLengthUnit } from '../contexts';
 import { closeCommissionOffers, useCommissionOffers, type OffersRequest } from '../hooks/commission-offers-store';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
+import { useRefusal } from '../hooks/use-refusal';
 import { useStartCommission } from '../hooks/use-start-commission';
 import { useLanguage, useT } from '../hooks/use-t';
 import { announce } from '../lib/announce';
-import { hasFinishedId, loadCareer } from '../lib/career/career-store';
+import { EMPTY_CAREER, REROLL_FEE, careerSaveFailureMessage, hasFinishedId, loadCareer, offersRound, rerollOffers, rerollPrice, subscribeCareer } from '../lib/career/career-store';
 import { offersFor } from '../lib/career/commissions';
 import { levelFor } from '../lib/career/levels';
 import { householdLabel, lotLabel, residentLine, residentNames, traitLabel } from '../lib/career/names';
@@ -45,13 +46,25 @@ function CommissionOffers({ request }: { request: OffersRequest }): JSX.Element 
   const dialogRef = useRef<HTMLDivElement>(null);
   const backdropPressRef = useRef(false);
   const [base] = useState(() => ({ level: request.level ?? levelFor(loadCareer().reputation).level, seed: request.seed ?? defaultSeed() }));
-  const [round, setRound] = useState(0);
+  const career = useSyncExternalStore(subscribeCareer, loadCareer, () => EMPTY_CAREER);
+  const refuse = useRefusal();
+  // The round is stored with the career (#1137): closing and opening the offers shows the same clients.
+  const round = offersRound(career, base.seed);
+  const price = rerollPrice(career, base.seed);
   const [busy, setBusy] = useState(false);
   // Never a client already handed over (#1022): the career history, read as the offers are made.
   const offers = useMemo(() => {
-    const career = loadCareer();
-    return offersFor(base.level, base.seed + round, (id) => hasFinishedId(career, id));
+    const held = loadCareer();
+    return offersFor(base.level, base.seed + round, (id) => hasFinishedId(held, id));
   }, [base, round]);
+
+  // The first new set is free, the rest are paid from the career's earnings (#1133).
+  const reroll = () => {
+    const outcome = rerollOffers(base.seed);
+    if (outcome.ok) return;
+    if (outcome.reason === 'money') refuse(t('fixCareerA.rerollTooPoor', { amount: formatMoney(outcome.price), money: formatMoney(loadCareer().money) }));
+    else refuse(careerSaveFailureMessage(outcome.failure));
+  };
 
   useDialogFocus(true, dialogRef, { onEscape: closeCommissionOffers, trap: true, takeFocus: true, returnHome: 'keyboard' });
 
@@ -115,8 +128,8 @@ function CommissionOffers({ request }: { request: OffersRequest }): JSX.Element 
           ))}
         </ul>
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" className="pc-tile" style={SECONDARY} onClick={() => setRound(round + 1)}>
-            {t('careerOffers.otherClients')}
+          <button type="button" className="pc-tile" style={SECONDARY} title={t('fixCareerA.otherClientsHelp', { amount: formatMoney(REROLL_FEE) })} onClick={reroll}>
+            {price === 0 ? t('careerOffers.otherClients') : t('fixCareerA.otherClientsPrice', { amount: formatMoney(price) })}
           </button>
         </div>
       </div>
