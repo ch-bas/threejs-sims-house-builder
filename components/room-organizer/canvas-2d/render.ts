@@ -407,7 +407,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
   const electrical = options.showElectrical && drawers?.drawElectricalLayer ? drawers.drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
-  if (planChecks) planChecks.draw(ctx, layout, planFloorIndex(layout.floors, floor), planChecks.overlay, { scale, offsetX, offsetY }, unit, [...keepClear, ...zoneTags, ...scoreLines.map(tagBox)]);
+  if (planChecks) planChecks.draw(ctx, layout, planFloorIndex(layout.floors, floor), planChecks.overlay, { scale, offsetX, offsetY, area: { left: 0, top: 0, right: viewWidth, bottom: viewHeight } }, unit, [...keepClear, ...zoneTags, ...scoreLines.map(tagBox)]);
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);

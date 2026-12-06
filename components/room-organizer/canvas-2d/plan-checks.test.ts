@@ -122,4 +122,36 @@ describe('kitchen labels keep clear of room tags (#1162)', () => {
     expect(clearLabelSpot(0, 20, { w: 5, h: 5 }, { x: 0, y: -1 }, wall)).toEqual({ x: 0, y: 20 });
     expect(clearLabelSpot(0, 0, { w: 5, h: 5 }, { x: 0, y: 1 }, [{ left: -10, right: 10, top: -100, bottom: 100 }])).toEqual({ x: 0, y: 0 });
   });
+
+  it('never steps a label off the canvas', () => {
+    const tag = [{ left: -10, right: 10, top: 0, bottom: 10 }];
+    const canvas = { left: -100, right: 100, top: 0, bottom: 100 };
+    // Stepping up would leave the canvas: it steps down instead, past the tag.
+    expect(clearLabelSpot(0, 5, { w: 5, h: 5 }, { x: 0, y: -1 }, tag, canvas)).toEqual({ x: 0, y: 21 });
+    expect(clearLabelSpot(0, 5, { w: 5, h: 5 }, { x: 0, y: -1 }, tag)).toEqual({ x: 0, y: -11 });
+  });
+
+  it('keeps the kitchen’s own labels clear of each other', () => {
+    // A fridge beside the hob on a wide plan: two legs' middles land 0.35 m apart, about 20 px.
+    const wide = makeLayout({
+      width: 8,
+      height: 8,
+      floors: [
+        makeFloor({
+          items: [
+            unit('sink', 'kitchen-sink', 1.5, -3.7, 0.9, 0.6),
+            unit('hob', 'stove', -1, -3.675, 0.7, 0.65),
+            unit('fridge', 'fridge', -1.7, -3.65, 0.7, 0.7),
+            makeItem({ id: 'door', type: 'door', name: 'Door', width: 0.9, depth: 0.12, height: 2.05, position: { x: 0, z: 4 }, rotation: 0 }),
+          ],
+        }),
+      ],
+    });
+    const { canvas, fills } = placingCanvas(800, 600);
+    const planChecks = { access: false, ruleSet: 'simple', triangle: true, focus: null, report: accessReport } as const;
+    render2DTopDown({ canvas, layout: wide, floor: wide.floors[0]!, selectedItemId: null, showMeasurements: false, showWiFiSignals: false, hasCollision: () => false, unit: 'metric', overlayDrawers, planChecks });
+    const legs = fills.filter((fill) => / m$/.test(fill.text) && !fill.text.includes('×'));
+    expect(legs).toHaveLength(3);
+    for (const [i, a] of legs.entries()) for (const b of legs.slice(i + 1)) expect(overlaps(box(a, 8), box(b, 8))).toBe(false);
+  });
 });
