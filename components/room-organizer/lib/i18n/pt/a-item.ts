@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Personalizada',
   customSpec: 'Personalizada — ajuste o FOV e o alcance abaixo',
   position: '({x}; {z})',
+  petFlapUpstairs: 'Uma portinhola para animais só leva para fora a partir do rés do chão.',
+  petFlapNoWall: 'Coloque a portinhola contra uma parede exterior para o animal poder sair.',
+  petFlapNoGarden: 'A portinhola ainda não leva a lado nenhum: acrescente coisas de jardim ou uma superfície de jardim lá fora.',
 };

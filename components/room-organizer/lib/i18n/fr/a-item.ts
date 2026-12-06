@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Perso',
   customSpec: 'Personnalisée — réglez le champ et la portée ci-dessous',
   position: '({x} ; {z})',
+  petFlapUpstairs: 'Une chatière ne mène dehors que depuis le rez-de-chaussée.',
+  petFlapNoWall: 'Placez la chatière contre un mur extérieur pour que l\'animal puisse sortir.',
+  petFlapNoGarden: 'La chatière ne mène encore nulle part : ajoutez des éléments de jardin ou une surface de jardin dehors.',
 };

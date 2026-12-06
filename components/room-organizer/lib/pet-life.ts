@@ -11,6 +11,7 @@
  */
 
 import { isInsideBuilding, shellWalls, type FootprintBuilding } from './footprint';
+import { t } from './i18n';
 import { isSleepHour } from './npc-schedule';
 import { openingOutsideSide } from './opening-walls';
 import { windowSillHeight } from './street';
@@ -339,16 +340,19 @@ export function petFlapDoors(items: readonly FurnitureItem[], building: Footprin
       const along = alongX ? x : z;
       const gap = alongX ? Math.abs(z - wall.z1) : Math.abs(x - wall.x1);
       if (gap > FLAP_WALL_REACH || along < low || along > high) continue;
+      // The gap stays within the wall: a flap by a corner opens along the wall, not round it.
+      const width = Math.min(PET_FLAP_GAP, high - low);
+      const middle = Math.max(low + width / 2, Math.min(high - width / 2, along));
       doors.push({
         id: `${item.id}:way-out`,
         type: 'door',
         name: 'Pet flap',
-        width: Math.min(PET_FLAP_GAP, high - low),
+        width,
         depth: 0.12,
         height: 2,
         color: item.color,
         icon: item.icon,
-        position: alongX ? { x, z: wall.z1 } : { x: wall.x1, z },
+        position: alongX ? { x: middle, z: wall.z1 } : { x: wall.x1, z: middle },
         rotation: alongX ? 0 : Math.PI / 2,
       });
       break;
@@ -365,6 +369,18 @@ export function petFlapDoors(items: readonly FurnitureItem[], building: Footprin
 export function petNavItems(items: readonly FurnitureItem[], floorIndex: number, building: FootprintBuilding): FurnitureItem[] {
   const kept = items.filter((item) => item.type !== PET_TYPE && item.type !== PET_FLAP_TYPE);
   return floorIndex === 0 ? [...kept, ...petFlapDoors(items, building)] : kept;
+}
+
+/**
+ * The selected pet flap's note for the popover (#1123), or null when it
+ * leads out: it must stand against an outside wall of the ground storey,
+ * with something in the garden to go out for (`gardenThere`, `hasGarden`).
+ */
+export function petFlapNote(item: FurnitureItem, building: FootprintBuilding, floorIndex: number, gardenThere: boolean): string | null {
+  if (item.type !== PET_FLAP_TYPE || !item.position) return null;
+  if (floorIndex !== 0) return t('aItem.petFlapUpstairs');
+  if (petFlapDoors([item], building).length === 0) return t('aItem.petFlapNoWall');
+  return gardenThere ? null : t('aItem.petFlapNoGarden');
 }
 
 /** Whether the ground storey's items include a flap the pet can go out by. */

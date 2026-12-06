@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Kustom',
   customSpec: 'Kustom — atur FOV dan jarak di bawah',
   position: '({x}; {z})',
+  petFlapUpstairs: 'Pintu hewan peliharaan hanya mengarah ke luar dari lantai dasar.',
+  petFlapNoWall: 'Pasang pintu hewan peliharaan di dinding luar agar hewan bisa keluar.',
+  petFlapNoGarden: 'Pintu hewan peliharaan belum mengarah ke mana pun: tambahkan barang taman atau permukaan taman di luar.',
 };

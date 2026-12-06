@@ -3,7 +3,8 @@ import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { isPeoplesBed } from './career/house-world';
 import { FURNITURE_CATALOG, isFigureItem } from './constants';
 import { floorKeepOut } from './floor-keep-out';
-import { gardenNavInput } from './npc-garden';
+import { t } from './i18n';
+import { gardenNavInput, hasGarden } from './npc-garden';
 import { MAX_PATH_POINTS, buildNpcNav, cellAt, findNpcPath, isOutdoorCell } from './npc-path';
 import {
   CAT_TREE_PERCH,
@@ -18,6 +19,7 @@ import {
   headingTo,
   livingPetOf,
   petFlapDoors,
+  petFlapNote,
   petNavItems,
   refillPetNeed,
   sunnySpots,
@@ -161,6 +163,23 @@ describe('the pet flap (#1123)', () => {
     expect(east[0]).toMatchObject({ position: { x: 4, z: -1 }, rotation: Math.PI / 2 });
     expect(petFlapDoors([flap(0, 0)], FOOTPRINT)).toEqual([]);
     expect(hasPetFlapOut([flap(0, 0)], FOOTPRINT)).toBe(false);
+  });
+
+  it('keeps the way out within the wall by a corner', () => {
+    const [door] = petFlapDoors([flap(3.9, 3.975)], FOOTPRINT);
+    expect(door!.position!.x + door!.width / 2).toBeCloseTo(4);
+    expect(door!.position!.z).toBe(4);
+  });
+
+  it('says why a flap leads nowhere: upstairs, off an outside wall, or no garden', () => {
+    expect(petFlapNote(flap(1, 3.975), FOOTPRINT, 1, true)).toBe(t('aItem.petFlapUpstairs'));
+    expect(petFlapNote(flap(0, 0), FOOTPRINT, 0, true)).toBe(t('aItem.petFlapNoWall'));
+    expect(petFlapNote(flap(1, 3.975), FOOTPRINT, 0, false)).toBe(t('aItem.petFlapNoGarden'));
+    expect(petFlapNote(flap(1, 3.975), FOOTPRINT, 0, true)).toBeNull();
+    expect(petFlapNote(bed(0, 0), FOOTPRINT, 0, false)).toBeNull();
+    const layout: RoomLayout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: [flap(1, 3.975)] })] });
+    expect(hasGarden(layout)).toBe(false);
+    expect(hasGarden({ ...layout, floors: [makeFloor({ items: [flap(1, 3.975), bbq] })] })).toBe(true);
   });
 
   it('leaves the pets and flaps out of the pet nav and adds the way out on the ground storey only', () => {

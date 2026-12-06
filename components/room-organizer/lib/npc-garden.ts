@@ -106,6 +106,13 @@ export function gardenSignature(building: GardenBuilding): string {
   ]);
 }
 
+/** Whether the lot has anything to go out for: garden things or a garden surface (as `gardenNavInput` asks). */
+export function hasGarden(building: GardenBuilding): boolean {
+  const floor = building.floors[0];
+  if (floor && gardenItems(building, floor.items).length > 0) return true;
+  return shownGrounds({ ...building, frontage: building.frontage }).length > 0;
+}
+
 /**
  * The ground storey's lot for the walkers (#913), or null: on any other
  * storey, and where there is nothing in the garden to go out for (no
