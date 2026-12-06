@@ -122,6 +122,8 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
   const commission = useLayoutStore((s) => s.layout.commission);
   // A challenge house is named by its brief in the language shown (#909).
   const challenge = useLayoutStore((s) => s.layout.challenge);
+  // So is a cosy prompt's room (#1124).
+  const cozy = useLayoutStore((s) => s.layout.cozy);
   const floorCount = useLayoutStore((s) => s.layout.floors.length);
   const activeFloor = useActiveFloor();
   const t = useT();
@@ -200,7 +202,7 @@ export function LotBadge({ sidebarCollapsed, onToggleSidebar }: LotBadgeProps): 
               whiteSpace: 'nowrap',
             }}
           >
-            {name ? shownHouseName(name, commission, challenge) : t('panelsBEdit.untitledHome')}
+            {name ? shownHouseName(name, commission, challenge, cozy) : t('panelsBEdit.untitledHome')}
           </p>
           <p
             className="pc-hud-header"

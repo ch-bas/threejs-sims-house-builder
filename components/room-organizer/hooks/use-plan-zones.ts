@@ -50,7 +50,8 @@ export function usePlanZones({ layout, activeFloorIndex, drawZoneMode, view2D, e
   // The active storey's room types and stars, written on the plan under each
   // zone's name (#905). Only while the plan shows; the collisions are the editor's.
   const planRoomScores = useMemo(
-    () => (view2D ? activeStoreyRoomScores(layout, { floorIndex: activeFloorIndex, ids: collidingIds }) : undefined),
+    // A cosy prompt (#1124) is relaxed: no stars.
+    () => (view2D && !layout.cozy ? activeStoreyRoomScores(layout, { floorIndex: activeFloorIndex, ids: collidingIds }) : undefined),
     [view2D, layout, activeFloorIndex, collidingIds]
   );
 

@@ -115,6 +115,8 @@ async function encodeShareable(layout: RoomLayout, origin: string, daily: DailyR
   const shareable: RoomLayout = { ...withoutSharedPlans(layout) };
   // A client's commission (#1022) is the player's own game, not the house's.
   delete shareable.commission;
+  // So is a cosy prompt (#1124): the link shares the room, a free house.
+  delete shareable.cozy;
   // Last, after every layout key, so the layout's part of the JSON is the same as without it.
   const json = JSON.stringify(daily ? { ...shareable, [DAILY_RESULT_KEY]: daily } : shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));

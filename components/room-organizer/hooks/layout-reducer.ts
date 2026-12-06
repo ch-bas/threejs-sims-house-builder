@@ -191,7 +191,9 @@ export type LayoutAction =
   // the true sun's site (#1106) — on the building
   | { type: 'setSunSite'; site: SunSite | null }
   // the electrical layer (#1112) — target the active floor
-  | { type: 'setSwitchLinks'; id: string; lampIds: readonly string[] };
+  | { type: 'setSwitchLinks'; id: string; lampIds: readonly string[] }
+  // cosy prompts (#1124) — on the building: leave the prompt, keep the room
+  | { type: 'clearCozy' };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -661,6 +663,15 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // Off keeps the field, write-off and funds, so off-and-on can't wipe
       // sale losses and a sale while off is still booked (#609).
       return withLayout(state, (layout) => switchHardBudget(layout, action.on));
+
+    case 'clearCozy':
+      // Leaving a cosy prompt keeps everything built; costs and room stars
+      // come back with the free house. Undoable like any edit.
+      return withLayout(state, (layout) => {
+        if (!layout.cozy) return layout;
+        const { cozy: _left, ...free } = layout;
+        return free;
+      });
 
     case 'setFunds':
       // Lowering the funds under what is already spent is allowed, like

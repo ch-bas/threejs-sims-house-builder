@@ -115,6 +115,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     sellItems: (ids) => dispatch({ type: 'sellItems', ids }),
     setHardBudget: (on) => dispatch({ type: 'setHardBudget', on }),
     setFunds: (amount) => dispatch({ type: 'setFunds', amount }),
+    clearCozy: () => dispatch({ type: 'clearCozy' }),
     duplicateItem: (id) => {
       const newId = nextId('copy');
       dispatch({ type: 'duplicateItem', sourceId: id, newId });

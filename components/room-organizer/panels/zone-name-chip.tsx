@@ -41,7 +41,8 @@ export function ZoneNameChip({
   useEffect(() => subscribeZoneNameRequests(setZoneId), []);
 
   const unit = useLengthUnit();
-  const showScore = view.drawZoneMode && view.view2D && selectedZoneId !== null;
+  // A cosy prompt (#1124) is relaxed: no stars.
+  const showScore = view.drawZoneMode && view.view2D && selectedZoneId !== null && !layout.cozy;
   const score = useMemo(
     () => (showScore ? activeStoreyRoomScores(layout, { floorIndex: activeFloorIndex, ids: collidingIds }).get(selectedZoneId) : undefined),
     [showScore, layout, activeFloorIndex, collidingIds, selectedZoneId]

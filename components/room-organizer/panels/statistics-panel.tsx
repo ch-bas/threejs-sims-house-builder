@@ -81,7 +81,8 @@ export function StatisticsPanel(): JSX.Element {
   // cost a collision pass, and those are cached.
   const scoreRows = useMemo(
     () =>
-      houseRoomScores(heldLayout, { floorIndex: heldFloorIndex, ids: collidingIds }).map((score) => ({
+      // A cosy prompt (#1124) is relaxed: no stars.
+      (heldLayout.cozy ? [] : houseRoomScores(heldLayout, { floorIndex: heldFloorIndex, ids: collidingIds })).map((score) => ({
         key: `${heldLayout.floors[score.floorIndex]?.id ?? score.floorIndex}:${score.zone.id}`,
         label: score.zone.name,
         storeyName: heldLayout.floors.length > 1 ? (heldLayout.floors[score.floorIndex]?.name ?? '') : null,

@@ -14,6 +14,7 @@ import { careerQuick } from './career-quick';
 import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
 import { common } from './common';
+import { cozy } from './cozy';
 import { delivery } from './delivery';
 import { editor } from './editor';
 import { electrical } from './electrical';
@@ -56,6 +57,7 @@ const HI: LanguageCatalogue = {
   careerReveal,
   catalogue,
   common,
+  cozy,
   delivery,
   editor,
   electrical,

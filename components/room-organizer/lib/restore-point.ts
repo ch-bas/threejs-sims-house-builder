@@ -1,4 +1,5 @@
 import { askConfirm } from './confirm-dialog';
+import { isUntouchedCozyShell } from './cozy-prompts';
 import { createChannel } from './editor-notices';
 import { t } from './i18n';
 import { INITIAL_LAYOUT } from './initial-layout';
@@ -58,6 +59,15 @@ export function isUntouched(layout: RoomLayout): boolean {
   return true;
 }
 
+/**
+ * Whether a restore point of `layout` keeps anything: not for an untouched
+ * house, nor for a cosy prompt's shell nothing was done in (#1124), which
+ * its prompt rebuilds as it was.
+ */
+export function worthARestorePoint(layout: RoomLayout): boolean {
+  return !isUntouched(layout) && !isUntouchedCozyShell(layout);
+}
+
 const houseReplaced = createChannel<void>();
 
 // --- #936 plan image store ---
@@ -101,7 +111,7 @@ export function snapshotBeforeReplace(shownOutgoing: RoomLayout | null | undefin
   houseReplaced.emit();
   if (!outgoing) return;
   try {
-    if (isUntouched(outgoing)) return;
+    if (!worthARestorePoint(outgoing)) return;
     recordSnapshot(outgoing, { force: true });
   } catch (error) {
     console.warn('Failed to record a restore point:', error);

@@ -3,6 +3,7 @@ import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } fro
 import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
 import { STORAGE_KEY } from './constants';
+import { COZY_FINISHED_KEY, resetCozyFinishedCache } from './cozy-finished';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
@@ -66,6 +67,8 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   'standalone-room-organizer-achievements',
   // Game or Home builder (#1036); restored only where none is stored.
   APP_MODE_KEY,
+  // The cosy prompts finished (#1124); read back validated.
+  COZY_FINISHED_KEY,
   'standalone-room-organizer-first-steps',
   'standalone-room-organizer-recent-colors',
   'standalone-room-organizer-sidebar-tab',
@@ -893,6 +896,7 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
         storage.setItem(MAIN_MODE_KEY, getShownMode() ?? readAppMode()?.mode ?? 'home');
       }
       storage.setItem(key, value);
+      if (key === COZY_FINISHED_KEY) resetCozyFinishedCache();
       report.settings += 1;
     } catch {
       report.failed.push(t('storage.failedSetting'));

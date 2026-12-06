@@ -12,13 +12,14 @@
 import { houseNameEnglish, houseNameShown, parseHouseName } from '../career/names';
 import { challengeNameKey } from '../challenge-keys';
 import { FURNITURE_CATALOG } from '../constants';
+import { cozyHouseName } from '../cozy-prompts';
 import { catalogue } from './en/catalogue';
 import { ENGLISH, getLanguage, t, type MessageId } from './index';
 import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
 import type { QualityChoice } from '../render-quality';
 import type { RoomShapeId } from '../room-shapes';
-import type { CatalogItem, FurnitureItem, GroundKind, LayoutChallenge, ThemeKey } from '../types';
+import type { CatalogItem, FurnitureItem, GroundKind, LayoutChallenge, LayoutCozy, ThemeKey } from '../types';
 
 type CatalogueKey = keyof typeof catalogue;
 
@@ -234,9 +235,16 @@ export function houseLabel(name: string): string {
 export function shownHouseName(
   name: string,
   commission?: Pick<CommissionRef, 'quick' | 'brief'> | null,
-  challenge?: Pick<LayoutChallenge, 'id'> | null
+  challenge?: Pick<LayoutChallenge, 'id'> | null,
+  cozy?: Pick<LayoutCozy, 'id'> | null
 ): string {
   if (getLanguage() === 'en') return name;
+  // A cosy prompt's house (#1124), still under the English name its prompt gave it.
+  if (cozy) {
+    const { base, suffix } = splitCopySuffix(name);
+    const shown = cozyHouseName(base);
+    if (shown !== null) return `${shown}${suffix}`;
+  }
   // A challenge house (#909) still under the English name its brief gave it.
   const brief = challenge ? challengeNameKey(challenge.id) : null;
   if (brief) {
