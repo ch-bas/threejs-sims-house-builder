@@ -31,6 +31,12 @@ describe('the garden kept beside the house (#1122)', () => {
     advanceGardenClock(0.5, false);
     flushGarden();
     expect(stored().get('home')!.day).toBe(0.5);
+    // A house with nothing planted is not kept.
+    syncGarden('bare', []);
+    advanceGardenClock(1, false);
+    flushGarden();
+    expect(stored().has('bare')).toBe(false);
+    expect(stored().has('home')).toBe(true);
   });
 
   it('never writes a tour, and leaving the tour forgets its garden and keeps the stored ones (review repro)', () => {

@@ -117,7 +117,8 @@ function flush(): void {
     const garden = gardens.get(id);
     if (!garden) continue;
     stored.delete(id);
-    stored.set(id, garden);
+    // A house with no planting has nothing worth keeping.
+    if (garden.plants.size > 0) stored.set(id, garden);
   }
   touched.clear();
   // A small key: when the quota refuses it, the garden is simply not kept.
