@@ -160,7 +160,7 @@ interface LoadedNote {
 function LoadedStatus({ note, section }: { note: LoadedNote | null; section: LoadSection }): JSX.Element | null {
   if (note?.section !== section) return null;
   return (
-    <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-destructive' : 'text-muted-foreground'}`}>
+    <p role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'pc-danger-ink' : 'text-muted-foreground'}`}>
       {note.text()}
     </p>
   );
@@ -589,7 +589,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
           {pasteStatus && (
             <p
               role={pasteStatus.kind === 'error' ? 'alert' : 'status'}
-              className={`text-xs ${pasteStatus.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
+              className={`text-xs ${pasteStatus.kind === 'error' ? 'pc-danger-ink' : 'text-muted-foreground'}`}
             >
               {pasteStatus.text()}
             </p>

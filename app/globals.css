@@ -3005,3 +3005,30 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
 html[data-eyedropper] canvas {
   cursor: crosshair !important;
 }
+
+/* v24-reach-contrast */
+/* Red text on the dark drawer (#1151): the demolish ink; a dark red wash under
+   a note, and on a button's hover only. */
+.pc-danger-ink {
+  color: var(--pc-demolish-ink);
+}
+button.pc-danger-ink:hover:not(:disabled) {
+  color: var(--pc-demolish-ink);
+}
+.pc-danger-wash,
+button.pc-danger-ink:hover:not(:disabled) {
+  background: rgba(228, 82, 72, 0.15);
+}
+/* Colour swatches show a keyboard ring (#1146), the selected one too (over
+   its inline outline); named ones take the touch size too. */
+.pc-swatch:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow) !important;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .pc-item-popover button.pc-swatch {
+    width: 36px !important;
+    height: 36px !important;
+    margin: 2px;
+  }
+}

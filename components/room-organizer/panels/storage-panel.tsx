@@ -265,7 +265,7 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             )}
           </div>
           {fill > 0.85 && (
-            <p className="text-xs text-red-600">{t('panelsBHouse.nearlyFull')}</p>
+            <p className="text-xs pc-danger-ink">{t('panelsBHouse.nearlyFull')}</p>
           )}
         </div>
 

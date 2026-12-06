@@ -222,7 +222,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               }}
               variant="outline"
               size="sm"
-              className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="text-xs pc-danger-ink"
               disabled={!hasItems || exploring}
               title={editHint}
             >
