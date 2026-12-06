@@ -133,7 +133,10 @@ describe('item editors: the size sliders reach tall catalogue items (#547)', () 
 describe('item popover in EXPLORE (#699)', () => {
   const editable = (): HTMLElement[] =>
     [...screen.getByRole('dialog').querySelectorAll<HTMLElement>('button, input, select')].filter(
-      (el) => !['Close', 'Show all options', 'Show fewer options'].includes(el.getAttribute('aria-label') ?? '')
+      (el) =>
+        !['Close', 'Show all options', 'Show fewer options'].includes(el.getAttribute('aria-label') ?? '') &&
+        // The delivery check only reads the house (#1109).
+        el.textContent !== 'Check delivery'
     );
 
   it.each([

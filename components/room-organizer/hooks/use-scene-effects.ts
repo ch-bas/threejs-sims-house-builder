@@ -74,6 +74,7 @@ import { buildSunHoursOverlay, removeSunHoursOverlay, type SunTint } from '../th
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
+import { deliveryOverlay } from './delivery-store';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
@@ -1734,6 +1735,7 @@ export function useSceneEffects({
         zoom: planZoomOf(canvas),
         unit: lengthUnit,
         roomScores,
+        deliveryRoute: deliveryOverlay(),
       });
     };
 

@@ -17,6 +17,7 @@ import { careerQuick } from './career-quick';
 import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
 import { common } from './common';
+import { delivery } from './delivery';
 import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
@@ -57,6 +58,7 @@ export const EN = {
   careerReveal,
   catalogue,
   common,
+  delivery,
   editor,
   electrical,
   exports,

@@ -191,6 +191,8 @@ components/
     │   ├── electrical-types.ts          The electrical fittings' types and mount heights (#1112), no imports
     │   ├── electrical.ts                Switch→lamp links (clean, prune, remap on copies, EXPLORE switching) and the plan's symbols, links and legend (#1112)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
+    │   ├── delivery-candidate.ts        Which items "Check delivery" is offered for (#1109): placed, indoors, large; apart so the route check loads on the first press
+    │   ├── delivery-route.ts            "Will it fit?" (#1109): a large item's carry route from the front door on a grid inflated by its thinnest side, each door checked every way (diagonal depth, turn space), stairs (width, headroom, winder turn); first pinch point
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
     │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
@@ -275,6 +277,7 @@ components/
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
     │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
+    │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -361,6 +364,7 @@ components/
     │   └── sky.ts                       World-space sky dome, clouds and sun disc, painted from the sky profile (#761)
     ├── canvas-2d/render.ts              Pure 2D top-down renderer
     ├── canvas-2d/ground-plan.ts         Garden surfaces on the ground floor's plan, minimap and blueprint, behind the house; the draw gesture's draft (#924)
+    ├── canvas-2d/delivery-overlay.ts    The delivery route on the editor's plan (#1109): the way in per storey, tight spots amber, the pinch point red; never prints or exports
     ├── canvas-2d/opening-symbol.ts      Door swings and window double lines on the plan, minimap and blueprint
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
@@ -403,6 +407,7 @@ components/
     │   ├── use-editor-camera.ts         The orbit camera as the editor frames it: the presets, Fit and Focus with the roof in view while it shows, and F looking past what covers the item (#783)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
+    │   ├── delivery-store.ts            The delivery check on show (#1109): item, house and result in a module store; the plan reads its overlay at paint time
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
@@ -499,6 +504,7 @@ components/
         ├── item-resize-panel.tsx
         ├── stair-headroom-note.tsx      Warning in the stairs controls when a flight is short of headroom
         ├── switch-links.tsx             A light switch's lights (#1112): a tick per lamp on the storey, in the item popover; off in EXPLORE
+        ├── delivery-check.tsx           "Check delivery" on a large item's card: runs the route check, opens the plan, says "likely fits" or names the first pinch point (#1109)
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
