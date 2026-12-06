@@ -303,7 +303,9 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
     }
   }
 
-  // Every doorway is a way through, one cell wide, square to its wall and out past the faces.
+  // Every doorway is a way through: its clear span square to its wall and out
+  // past the faces, so any route through it is seen crossing it, and its
+  // middle line even where the item is wider than the gap.
   for (const item of floor.items) {
     if (item.type !== 'door' || !item.position) continue;
     const onPartition = interiorWalls.some((wall) => segmentDistance(item.position!.x, item.position!.z, wall.x1, wall.z1, wall.x2, wall.z2) <= 0.4);
@@ -311,6 +313,25 @@ function buildGrid(building: DeliveryBuilding, floorIndex: number, outsideOpen: 
     const index = grid.doors.length;
     grid.doors.push(door);
     const reach = door.wallHalf + radius + 2 * cell;
+    const [from, to] = doorWalkSpan(item);
+    const half = (to - from) / 2;
+    // The door's own x axis: along the wall.
+    const ux = door.nz;
+    const uz = -door.nx;
+    const extent = half + reach;
+    const c0 = Math.max(0, Math.floor((door.x - extent - x0) / cell));
+    const c1 = Math.min(cols - 1, Math.floor((door.x + extent - x0) / cell));
+    const r0 = Math.max(0, Math.floor((door.z - extent - z0) / cell));
+    const r1 = Math.min(rows - 1, Math.floor((door.z + extent - z0) / cell));
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        const at = row * cols + col;
+        const dx = x0 + (col + 0.5) * cell - door.x;
+        const dz = z0 + (row + 0.5) * cell - door.z;
+        if (Math.abs(dx * ux + dz * uz) > half || Math.abs(dx * door.nx + dz * door.nz) > reach) continue;
+        if (grid.clear[at]! >= SOLID_CLEARANCE) grid.doorway[at] = index + 1;
+      }
+    }
     for (const sign of [1, -1]) {
       for (let s = 0; s <= reach; s += cell / 2) {
         const at = cellIndex(grid, door.x + door.nx * s * sign, door.z + door.nz * s * sign);
@@ -678,9 +699,11 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
   const steps: Step[] = [];
   const nowhere = (index: number, x: number, z: number, reason: DeliveryReason): DeliveryResult => {
     steps.push({ spot: { floorIndex: index, floorId: building.floors[index]!.id, x, z, kind: 'nowhere', reason }, level: 'blocked' });
-    return finish(building, steps, radius, carries);
+    return finish(building, steps, radius, carries, doorstep);
   };
 
+  // The search starts out on the path; the route is drawn from the doorstep.
+  const doorstep: [number, number] = [front.door.x + front.out[0] * (front.door.wallHalf + 0.3), front.door.z + front.out[1] * (front.door.wallHalf + 0.3)];
   const reach = front.door.wallHalf + radius + 0.4;
   let at: [number, number] = [front.door.x + front.out[0] * reach, front.door.z + front.out[1] * reach];
   let current = entry;
@@ -723,7 +746,7 @@ export function checkDelivery(building: DeliveryBuilding, itemId: string): Deliv
   const last = legBetween(grid, at, [item.position!.x, item.position!.z], radius);
   if (!last) return nowhere(current, at[0], at[1], 'no-way');
   steps.push({ leg: { grid, cells: last.cells } });
-  return finish(building, steps, radius, carries);
+  return finish(building, steps, radius, carries, doorstep);
 }
 
 function legBetween(grid: Grid, from: [number, number], to: [number, number], radius: number): { cells: number[]; cost: number } | null {
@@ -738,7 +761,13 @@ function legBetween(grid: Grid, from: [number, number], to: [number, number], ra
  * of cells narrower than the item is a passage pinch, and the spots found
  * between legs (the stairs) keep their place. The first blocked spot is the pinch.
  */
-function finish(building: DeliveryBuilding, steps: readonly Step[], radius: number, carries: readonly Carry[]): DeliveryResult {
+function finish(
+  building: DeliveryBuilding,
+  steps: readonly Step[],
+  radius: number,
+  carries: readonly Carry[],
+  doorstep: [number, number]
+): DeliveryResult {
   const ordered: Array<{ spot: DeliverySpot; level: 'tight' | 'blocked' }> = [];
   const drawn: DeliveryLeg[] = [];
   for (const step of steps) {
@@ -750,34 +779,48 @@ function finish(building: DeliveryBuilding, steps: readonly Step[], radius: numb
     const floor = building.floors[grid.floorIndex]!;
     const ceiling = storeyHeight(floor);
     const keep = new Set<number>();
-    let lastDoor = 0;
     let narrow = false;
+    // The doorway region the route is in, the side it came in on, and where.
+    let run = 0;
+    let runSide = 0;
+    let runAt = 0;
+    const side = (door: Doorway, cell: number): number => Math.sign((cellX(grid, cell) - door.x) * door.nx + (cellZ(grid, cell) - door.z) * door.nz) || 1;
+    // A doorway counts when the route comes out on its other side, not when it only passes in front of it.
+    const leave = (lastCell: number): void => {
+      if (run === 0) return;
+      const doorway = grid.doors[run - 1]!;
+      run = 0;
+      if (side(doorway, lastCell) === runSide) return;
+      keep.add(runAt);
+      const depths: [number, number] = [depthInFront(grid, building, doorway, 1), depthInFront(grid, building, doorway, -1)];
+      const verdict = doorVerdict(carries, doorway.item, depths, ceiling);
+      if (verdict.level === 'clear') return;
+      ordered.push({
+        spot: {
+          floorIndex: grid.floorIndex,
+          floorId: floor.id,
+          x: doorway.x,
+          z: doorway.z,
+          kind: 'door',
+          reason: verdict.level === 'blocked' ? verdict.reason : 'door-width',
+          itemId: doorway.item.id,
+          ...(verdict.level === 'blocked' && verdict.need !== undefined ? { need: verdict.need } : {}),
+          ...(verdict.level === 'blocked' && verdict.have !== undefined && Number.isFinite(verdict.have) ? { have: verdict.have } : {}),
+        },
+        level: verdict.level,
+      });
+    };
     for (let i = 0; i < cells.length; i++) {
       const cell = cells[i]!;
       const door = grid.doorway[cell]!;
-      if (door > 0 && door !== lastDoor) {
-        keep.add(i);
-        const doorway = grid.doors[door - 1]!;
-        const depths: [number, number] = [depthInFront(grid, building, doorway, 1), depthInFront(grid, building, doorway, -1)];
-        const verdict = doorVerdict(carries, doorway.item, depths, ceiling);
-        if (verdict.level !== 'clear') {
-          ordered.push({
-            spot: {
-              floorIndex: grid.floorIndex,
-              floorId: floor.id,
-              x: doorway.x,
-              z: doorway.z,
-              kind: 'door',
-              reason: verdict.level === 'blocked' ? verdict.reason : 'door-width',
-              itemId: doorway.item.id,
-              ...(verdict.level === 'blocked' && verdict.need !== undefined ? { need: verdict.need } : {}),
-              ...(verdict.level === 'blocked' && verdict.have !== undefined && Number.isFinite(verdict.have) ? { have: verdict.have } : {}),
-            },
-            level: verdict.level,
-          });
+      if (door !== run) {
+        leave(cells[i - 1] ?? cell);
+        if (door > 0) {
+          run = door;
+          runSide = side(grid.doors[door - 1]!, cell);
+          runAt = i;
         }
       }
-      lastDoor = door;
       const tooNarrow = door === 0 && grid.clear[cell]! < radius;
       if (tooNarrow && !narrow) {
         keep.add(i);
@@ -788,7 +831,10 @@ function finish(building: DeliveryBuilding, steps: readonly Step[], radius: numb
       }
       narrow = tooNarrow;
     }
-    drawn.push({ floorIndex: grid.floorIndex, floorId: floor.id, points: polyline(grid, cells, keep, radius) });
+    leave(cells[cells.length - 1] ?? 0);
+    const points = polyline(grid, cells, keep, radius);
+    if (drawn.length === 0 && points.length > 0) points[0] = doorstep;
+    drawn.push({ floorIndex: grid.floorIndex, floorId: floor.id, points });
   }
   const pinchAt = ordered.findIndex((entry) => entry.level === 'blocked');
   const before = pinchAt >= 0 ? ordered.slice(0, pinchAt) : ordered;

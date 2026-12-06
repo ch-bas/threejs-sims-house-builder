@@ -108,6 +108,22 @@ describe('checkDelivery', () => {
     expect(result.pinch.reason).toBe('door-width');
   });
 
+  it('rings every door the sofa only passes tilted, front and inner, however wide the gap looks on the grid', () => {
+    const walls = [wall('w1', -4, -1, 4, -1)];
+    const result = expectFits(checkDelivery(house([door('front', -2, -4), door('inner', 2.5, -1), sofa(0, 1.5)], walls), 'sofa'));
+    expect(result.tight.map((spot) => spot.itemId)).toEqual(['front', 'inner']);
+  });
+
+  it('checks only the doors the route goes through, not one it passes in front of', () => {
+    // A 1.2 m hall along the partition, open at its east end; a cupboard door
+    // 0.6 m wide off the hall, which the way to the sofa at the hall's west end passes.
+    const walls = [wall('w1', -4, -1, 4, -1), wall('hall', -4, -2.2, 2.5, -2.2)];
+    const items = [door('front', -3, -4, 0, { width: 1.6, openingStyle: 'arch' }), door('cupboard', 0, -1, 0, { width: 0.6 }), sofa(-2.5, -1.6)];
+    const result = expectFits(checkDelivery(house(items, walls), 'sofa'));
+    // The route really runs along the hall, past the cupboard.
+    expect(result.legs[0]!.points.some(([x, z]) => x > 2.5 && z > -2.2)).toBe(true);
+  });
+
   it('lets a wardrobe through on its side, where it stands taller than the door', () => {
     const walls = [wall('w1', -4, 1, 4, 1)];
     const wardrobe = makeItem({ id: 'wardrobe', type: 'wardrobe', width: 1, depth: 0.6, height: 2.1, position: { x: 0, z: 3 } });

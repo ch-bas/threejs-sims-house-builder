@@ -41,28 +41,30 @@ export function DeliveryCheck({ item }: { item: FurnitureItem }): JSX.Element | 
   const check = useDeliveryCheck();
   const shown = check && check.itemId === item.id && check.layout === layout ? check : null;
   // What a press reads once the check has loaded: the house and the view as they are then.
-  const latest = useRef({ layout, view2D, alive: true });
-  latest.current = { layout, view2D, alive: true };
+  const latest = useRef({ layout, view2D });
+  latest.current = { layout, view2D };
+  // Whether the card is still open when the check has loaded.
+  const open = useRef(false);
 
   // Stale: another item, or the house changed under it.
   useEffect(() => {
     if (check && (check.itemId !== item.id || check.layout !== layout)) setDeliveryCheck(null);
   }, [check, item.id, layout]);
   // The card closed: the route goes with it.
-  useEffect(
-    () => () => {
-      latest.current.alive = false;
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
       if (getDeliveryCheck()?.itemId === item.id) setDeliveryCheck(null);
-    },
-    [item.id]
-  );
+    };
+  }, [item.id]);
 
   if (!deliveryCandidate(item)) return null;
 
   const run = (): void => {
     void import('../lib/delivery-route').then(({ checkDelivery }) => {
       const now = latest.current;
-      if (!now.alive) return;
+      if (!open.current) return;
       setDeliveryCheck({ itemId: item.id, layout: now.layout, result: checkDelivery(now.layout, item.id) });
       // The route is drawn on the plan.
       if (!now.view2D) toggle('view2D');
