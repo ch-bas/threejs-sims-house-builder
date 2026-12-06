@@ -139,14 +139,24 @@ describe('with a Chinese or Japanese input method (#1049)', () => {
 });
 
 // Layouts that write another script (#1161): the letters by their place.
+describe('on a Mac with Option held', () => {
+  it('⌘⌥Z (Ω) is not undo, and ⌥R (®) does not rotate', () => {
+    const handlers = setup();
+    press('Ω', 'KeyZ', { metaKey: true, altKey: true });
+    press('®', 'KeyR', { altKey: true });
+    expect(handlers.undo).not.toHaveBeenCalled();
+    expect(handlers.rotateItem).not.toHaveBeenCalled();
+  });
+});
+
 describe('on a Hindi InScript keyboard', () => {
   it('rotates, locks, focuses and undoes with the keys where R, U, F and Z are', () => {
     const handlers = setup();
-    press('र', 'KeyR');
+    press('ी', 'KeyR');
     press('ह', 'KeyU');
     press('ि', 'KeyF');
     press('ॆ', 'KeyZ', { ctrlKey: true });
-    press('ग', 'KeyY', { ctrlKey: true });
+    press('ब', 'KeyY', { ctrlKey: true });
     expect(handlers.rotateItem).toHaveBeenCalledTimes(1);
     expect(handlers.toggleLock).toHaveBeenCalledTimes(1);
     expect(handlers.focusOnSelection).toHaveBeenCalledTimes(1);
@@ -156,9 +166,16 @@ describe('on a Hindi InScript keyboard', () => {
 
   it('still leaves a composition alone', () => {
     const handlers = setup();
-    press('र', 'KeyR', { isComposing: true });
-    press('र', 'KeyR', { keyCode: 229 } as KeyboardEventInit);
+    press('ी', 'KeyR', { isComposing: true });
+    press('ी', 'KeyR', { keyCode: 229 } as KeyboardEventInit);
     expect(handlers.rotateItem).not.toHaveBeenCalled();
+  });
+
+  it('opens the shortcuts with Shift+/, which types य़', () => {
+    const handlers = setup();
+    expect(press('य़', 'Slash', { shiftKey: true }).defaultPrevented).toBe(true);
+    press('य', 'Slash');
+    expect(handlers.toggleShortcuts).toHaveBeenCalledTimes(1);
   });
 });
 

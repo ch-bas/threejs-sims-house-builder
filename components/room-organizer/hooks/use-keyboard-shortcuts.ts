@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { EDIT_KEYS as K, isPlanKey, shortcutKey, timeKeyStep } from '../lib/keymap';
+import { EDIT_KEYS as K, isPlanKey, isShortcutsKey, shortcutKey, timeKeyStep } from '../lib/keymap';
 import { isPhotoMode } from '../lib/photo-mode';
 import { isComposingKey, isTypingTarget } from '../lib/walk-input';
 import type { FurnitureItem } from '../lib/types';
@@ -208,7 +208,7 @@ export function useKeyboardShortcuts({
       // The shortcut overlay (#932): view-only, so EXPLORE and a tour get it
       // too. Photo mode's key guard stops it before here; the check holds
       // should that guard ever let a key by.
-      if (event.key === K.shortcuts) {
+      if (isShortcutsKey(event)) {
         event.preventDefault();
         if (!event.repeat && !isPhotoMode()) handlers.toggleShortcuts();
         return;
