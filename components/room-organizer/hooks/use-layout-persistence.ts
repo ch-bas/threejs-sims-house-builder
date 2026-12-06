@@ -36,7 +36,7 @@ import {
   storedPlanImageRef,
   subscribePlanImageStored,
 } from '../lib/plan-image-ref';
-import { isUntouched, setOpeningHouse, snapshotBeforeReplace, subscribeHouseReplaced } from '../lib/restore-point';
+import { setOpeningHouse, snapshotBeforeReplace, subscribeHouseReplaced, worthARestorePoint } from '../lib/restore-point';
 import { subscribeSaveHereChosen } from '../lib/saved-by';
 import { takeTourCrashNote } from '../lib/saved-house';
 import { parseStoredLayout } from '../lib/schema';
@@ -560,8 +560,8 @@ export function useLayoutPersistence({
         // ring gates its own cadence and swallows quota failures, so this
         // can never break the save that just happened. A blank lot isn't
         // worth a point — and since #342 each one is a new house, so each
-        // fresh start would add one.
-        if (!isUntouched(layout)) recordSnapshot(layout);
+        // fresh start would add one (an untouched cosy shell neither, #1124).
+        if (worthARestorePoint(layout)) recordSnapshot(layout);
         // Storage may have become persistent (the storage-care ask): then
         // the stored image's inline copy can go (#936).
         if (heldPlanImages(layout).length > 0) refreshPlanStoragePersisted();
@@ -660,7 +660,7 @@ export function useLayoutPersistence({
         }
         pointOwed = true;
       }
-      if (!pointOwed || isUntouched(layout)) return failed;
+      if (!pointOwed || !worthARestorePoint(layout)) return failed;
       if (leaving) {
         // The page is going away — capture a restore point regardless of
         // the ring's 5-minute cadence (#231).
