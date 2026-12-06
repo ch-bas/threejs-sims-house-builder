@@ -199,10 +199,10 @@ export interface CareerState {
   readonly money: number;
   readonly reputation: number;
   readonly history: readonly FinishedCommission[];
-  /** The commission being played, if any. */
-  readonly active?: CommissionRef;
   /** Daily brief streak (#1027). */
   readonly daily?: { readonly lastDate: string; readonly streak: number };
+  /** How often the offer set of `seed` was re-rolled (#1133, #1137): the first is free, the rest cost money. */
+  readonly offers?: { readonly seed: number; readonly round: number };
 }
 
 /** What a reputation level opens (#1026). */

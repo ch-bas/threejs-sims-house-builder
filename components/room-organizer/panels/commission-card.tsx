@@ -112,8 +112,17 @@ export function CommissionCard({ onHandOver }: CommissionCardProps): JSX.Element
             type="button"
             className="pc-tile"
             style={HAND_OVER}
-            disabled={!onHandOver || exploring}
-            title={exploring ? notWhileExploring() : onHandOver ? t('careerOffers.handOver') : t('careerOffers.handOverLater')}
+            // Outside the client's terms nothing is handed over (#1129): the button says why.
+            disabled={!onHandOver || exploring || terms !== null}
+            title={
+              exploring
+                ? notWhileExploring()
+                : terms !== null
+                  ? t('careerOffers.outsideTerms', { terms })
+                  : onHandOver
+                    ? t('careerOffers.handOver')
+                    : t('careerOffers.handOverLater')
+            }
             onClick={onHandOver}
           >
             {t('careerOffers.handOver')}

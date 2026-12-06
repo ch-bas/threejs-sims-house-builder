@@ -73,7 +73,6 @@ export const careerMoveIn: Translation<typeof en> = {
   bedInOpenSpaceSay: 'Dormir à côté du frigo…',
 
   ateAtTable: 'Tout le monde a mangé à table',
-  ateStanding: (p) => fill(plural(Number(p.count), { one: '{count} repas pris debout', other: '{count} repas pris debout' }, 'fr'), p),
   ateStandingSay: 'Encore manger debout…',
   queuedBathroom: '{resident} : {minutes} min d’attente pour la salle de bain',
   queuedBathroomSay: 'Quelqu’un va-t-il enfin sortir de cette salle de bain ?',
@@ -85,11 +84,6 @@ export const careerMoveIn: Translation<typeof en> = {
   couldNotEat: 'Rien pour cuisiner ni manger',
   couldNotWash: 'Nulle part où se laver',
   nothingToDo: 'Rien à faire de la journée',
-  stairsForAvoider: (p) =>
-    fill(
-      plural(Number(p.count), { one: '{resident} : a dû prendre l’escalier malgré tout', other: '{resident} : a dû prendre l’escalier {count} fois malgré tout' }, 'fr'),
-      p
-    ),
   enjoyedGarden: '{resident} : a adoré le jardin',
   noGarden: '{resident} : aurait aimé un jardin',
   workedAtDesk: '{resident} : a travaillé à un vrai bureau',

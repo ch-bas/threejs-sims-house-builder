@@ -26,6 +26,7 @@ import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
 import { extensions } from './extensions';
+import { fixCareerA } from './fix-career-a';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
@@ -79,6 +80,7 @@ export const EN = {
   electrical,
   exports,
   extensions,
+  fixCareerA,
   format,
   furniture,
   game,

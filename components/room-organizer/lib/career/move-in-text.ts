@@ -11,6 +11,7 @@ import { FURNITURE_CATALOG } from '../constants';
 import { formatMetres, formatNumber } from '../format';
 import { t, type MessageId } from '../i18n';
 import { catalogueName } from '../i18n/names';
+import { unlockList, unlocksAt } from './unlocks';
 import type { CriticKind } from './critic';
 import type { DayKind } from './move-in';
 import type { HouseFinding, Resident, WishId } from './types';
@@ -47,7 +48,8 @@ const REASONS = {
   noFrontDoor: 'careerMoveIn.noFrontDoor',
   bedInOpenSpace: 'careerMoveIn.bedInOpenSpace',
   ateAtTable: 'careerMoveIn.ateAtTable',
-  ateStanding: 'careerMoveIn.ateStanding',
+  // Means over the days lived (#1137): said per day.
+  ateStanding: 'fixCareerA.ateStandingPerDay',
   queuedBathroom: 'careerMoveIn.queuedBathroom',
   noBathroomQueue: 'careerMoveIn.noBathroomQueue',
   longTrip: 'careerMoveIn.longTrip',
@@ -57,7 +59,7 @@ const REASONS = {
   couldNotEat: 'careerMoveIn.couldNotEat',
   couldNotWash: 'careerMoveIn.couldNotWash',
   nothingToDo: 'careerMoveIn.nothingToDo',
-  stairsForAvoider: 'careerMoveIn.stairsForAvoider',
+  stairsForAvoider: 'fixCareerA.stairsForAvoiderPerDay',
   enjoyedGarden: 'careerMoveIn.enjoyedGarden',
   noGarden: 'careerMoveIn.noGarden',
   workedAtDesk: 'careerMoveIn.workedAtDesk',
@@ -167,4 +169,22 @@ export function saidBy(finding: HouseFinding, nameOf: ResidentNamer): string {
 
 export function wishLabel(id: WishId): string {
   return Object.hasOwn(WISHES, id) ? t(WISHES[id]) : id;
+}
+
+/**
+ * What a level change says (#1136): a new level and what it opens, or a
+ * level lost and what is locked again; null when the level stayed. A
+ * hand-over moves reputation by less than any level's span, so by one
+ * level at most.
+ */
+export function levelChangeText(levelBefore: number, levelAfter: number): string | null {
+  if (levelAfter > levelBefore) {
+    const opens = unlocksAt(levelAfter);
+    return t('careerProgress.levelReached', { level: levelAfter, list: opens ? unlockList(opens) : '' });
+  }
+  if (levelAfter < levelBefore) {
+    const lost = unlocksAt(levelBefore);
+    return t('fixCareerA.levelLost', { level: levelAfter, next: levelBefore, list: lost ? unlockList(lost) : '' });
+  }
+  return null;
 }

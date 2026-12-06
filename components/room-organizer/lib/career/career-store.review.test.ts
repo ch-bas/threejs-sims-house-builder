@@ -51,7 +51,7 @@ const REF_B: CommissionRef = { id: 'c-8-1', seed: 8, level: 1, startedAt: 2 };
 const result = (stars: 1 | 2 | 3, extra: Partial<MoveInResult> = {}): MoveInResult => ({ stars, score: stars * 30, wishes: [], findings: [], events: [], leftover: 0, ...extra });
 const finished = (o: Partial<FinishedCommission> = {}): FinishedCommission => ({ ref: ref(), stars: 3, score: 90, paid: 4_000, reputationDelta: 20, libraryId: 'lib', finishedAt: 2_000, ...o });
 const fullHistory = (): FinishedCommission[] =>
-  Array.from({ length: MAX_CAREER_HISTORY }, (_, i) => finished({ ref: ref(10_000 + i), finishedAt: 10_000 + i, libraryId: `l${i}` }));
+  Array.from({ length: MAX_CAREER_HISTORY }, (_, i) => finished({ ref: ref(10_000 + i, `c-${100 + i}-1`), finishedAt: 10_000 + i, libraryId: `l${i}` }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -88,7 +88,7 @@ describe('R1: a restore is idempotent at any history size', () => {
   it('through restoreBackup twice at the cap', () => {
     const current = makeLayout({ id: 'open', name: 'Open' });
     saveCareer({ ...EMPTY_CAREER, money: 800_000, reputation: 4_000, history: fullHistory() });
-    const career = { ...EMPTY_CAREER, money: 8_000, reputation: 40, history: [finished({ ref: ref(5), finishedAt: 5 }), finished({ ref: ref(99_999), finishedAt: 99_999 })] };
+    const career = { ...EMPTY_CAREER, money: 8_000, reputation: 40, history: [finished({ ref: ref(5, 'c-5-1'), finishedAt: 5 }), finished({ ref: ref(99_999, 'c-9-1'), finishedAt: 99_999 })] };
     const parsed = parseBackup(JSON.stringify({ ...createBackup(current), career }));
     if (!parsed.ok) throw new Error('parse');
     expect(restoreBackup(parsed.bundle, current).career).toBe(1);

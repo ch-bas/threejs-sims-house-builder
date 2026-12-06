@@ -5,9 +5,11 @@ import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import { useT } from '../hooks/use-t';
 import { payFor } from '../lib/career/career-store';
+import { levelProgress } from '../lib/career/levels';
 import { rankedReasons } from '../lib/career/move-in';
-import { findingText, residentNamer, wishLabel } from '../lib/career/move-in-text';
+import { findingText, levelChangeText, residentNamer, wishLabel } from '../lib/career/move-in-text';
 import { formatMoney } from '../lib/format';
+import type { MoveInSettlement } from '../hooks/move-in-reveal-store';
 import type { Commission, HouseFinding, MoveInResult, Resident } from '../lib/career/types';
 
 /** How many reasons each list shows: the weightiest, as the result orders them. */
@@ -25,6 +27,8 @@ export interface MoveInCardProps {
    * one by one, each with a cue); all of them when absent.
    */
   readonly starsLanded?: number;
+  /** What the career recorded (#1136): the reputation change and the level; absent for a practice run. */
+  readonly settled?: MoveInSettlement;
 }
 
 /** The best and the worst points the card lists: findings that move the rating, most important first. */
@@ -45,7 +49,7 @@ export function cardReasons(findings: readonly HouseFinding[]): { loved: HouseFi
  * (`starsLanded`; at once under reduced motion). It is the reveal's one
  * rating screen (#1030).
  */
-export function MoveInCard({ result, commission, onDone, residentName, starsLanded = 3 }: MoveInCardProps): JSX.Element {
+export function MoveInCard({ result, commission, onDone, residentName, starsLanded = 3, settled }: MoveInCardProps): JSX.Element {
   const t = useT();
   const reduced = useReducedMotion();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -155,11 +159,47 @@ export function MoveInCard({ result, commission, onDone, residentName, starsLand
             </div>
           </dl>
         )}
+        {settled && !commission.practice && <Reputation settled={settled} />}
 
         <button ref={continueRef} type="button" className="pc-tile pc-tile--active" onClick={onDone} style={BUTTON}>
           {t('careerMoveIn.continue')}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** The reputation the hand-over earned or cost, the level bar after it, and a level won or lost (#1136). */
+function Reputation({ settled }: { settled: MoveInSettlement }): JSX.Element {
+  const t = useT();
+  const progress = levelProgress(settled.reputation);
+  const towards = progress.next
+    ? t('careerProgress.progressText', { into: progress.into, span: progress.span, level: progress.next.level })
+    : t('careerProgress.topLevel');
+  const change = levelChangeText(settled.levelBefore, settled.levelAfter);
+  return (
+    <div data-move-in-reputation="" style={REPUTATION}>
+      <div style={MONEY_ROW}>
+        <span style={{ fontWeight: 700 }}>{t('careerProgress.level', { level: settled.levelAfter })}</span>
+        <span style={{ ...MONEY_VALUE, color: settled.reputationDelta < 0 ? BAD : settled.reputationDelta > 0 ? GOOD : 'var(--pc-paper)' }}>
+          {t('careerProgress.reputationChange', { delta: settled.reputationDelta })}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label={t('careerProgress.towardsNext')}
+        aria-valuemin={0}
+        aria-valuemax={progress.span || 1}
+        aria-valuenow={progress.next ? progress.into : 1}
+        aria-valuetext={towards}
+        style={BAR}
+      >
+        <div style={{ ...BAR_FILL, width: `${progress.fraction * 100}%` }} />
+      </div>
+      <span style={{ fontSize: 12, color: 'var(--pc-paper-soft)' }}>{towards}</span>
+      {change !== null && (
+        <span style={{ fontSize: 12, fontWeight: 700, color: settled.levelAfter < settled.levelBefore ? BAD : GOOD }}>{change}</span>
+      )}
     </div>
   );
 }
@@ -223,6 +263,9 @@ const REFUSED: CSSProperties = { margin: '4px 0 0', fontSize: 13, lineHeight: 1.
 const MONEY: CSSProperties = { margin: '4px 0 0', display: 'flex', flexDirection: 'column', gap: 2, fontSize: 13 };
 const MONEY_ROW: CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12 };
 const MONEY_VALUE: CSSProperties = { margin: 0, fontVariantNumeric: 'tabular-nums', fontWeight: 700 };
+const REPUTATION: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 };
+const BAR: CSSProperties = { height: 6, borderRadius: 3, overflow: 'hidden', background: 'rgba(255, 255, 255, 0.18)' };
+const BAR_FILL: CSSProperties = { height: '100%', background: GOOD };
 const PRACTICE: CSSProperties = { margin: '4px 0 0', fontSize: 13, fontWeight: 700, color: 'var(--pc-sky)' };
 const BUTTON: CSSProperties = {
   marginTop: 6,
