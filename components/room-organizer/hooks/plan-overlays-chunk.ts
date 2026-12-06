@@ -2,7 +2,9 @@
  * The editor's own overlays (#1106, #1107, #1108, #1109, #1112), one chunk
  * loaded on first use through `hooks/plan-overlays.ts`: the plan's sun
  * hours, electrical layer, plan checks and delivery route, and the sun
- * hours' tint in 3D. Prints, exports and thumbnails draw none of them.
+ * hours' tint in 3D. Of these, only the electrical layer is ever printed or
+ * exported: the blueprint imports these drawers itself, SVG and DXF draw it
+ * from lib/electrical.
  */
 export { drawDeliveryRoute } from '../canvas-2d/delivery-overlay';
 export { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from '../canvas-2d/electrical-plan';
