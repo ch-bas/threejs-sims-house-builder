@@ -191,6 +191,17 @@ export function challengeById(id: string): Challenge | undefined {
   return CHALLENGES.find((challenge) => challenge.id === id);
 }
 
+/**
+ * The storeys a brief asks for (#1157): what its shell starts with, or the
+ * most a goal of its asks for. A challenge house may have that many in game
+ * mode whatever the career level (`careerFloorLimit`).
+ */
+export function challengeFloors(challenge: Pick<Challenge, 'floors' | 'goals'>): number {
+  let floors = challenge.floors;
+  for (const goal of challenge.goals) if (goal.kind === 'floors') floors = Math.max(floors, goal.count);
+  return floors;
+}
+
 /** The achievement a brief's completion records (#909): one per brief, earned once. */
 export function challengeAchievementId(id: string): string {
   return `challenge-${id}`;
