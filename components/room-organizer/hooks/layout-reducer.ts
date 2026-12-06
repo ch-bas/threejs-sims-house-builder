@@ -56,6 +56,7 @@ import {
   sameEntrance,
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
+import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
 import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
@@ -82,6 +83,7 @@ import type {
   SofaShape,
   StairsShape,
   SunSite,
+  SurfaceImage,
   TerrainSpec,
   Vec2,
   WallId,
@@ -196,7 +198,11 @@ export type LayoutAction =
   // cosy prompts (#1124) — on the building: leave the prompt, keep the room
   | { type: 'clearCozy' }
   // materials take-off rates (#1105) — on the building
-  | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null };
+  | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null }
+  // the player's own images (#1111) — target the active floor
+  | { type: 'setItemPhoto'; id: string; ref: string | null }
+  | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null }
+  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1357,6 +1363,31 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         const dimensions = floor.dimensions ?? [];
         if (!dimensions.some((entry) => entry.id === action.id)) return floor;
         return withDimensions(floor, dimensions.filter((entry) => entry.id !== action.id));
+      });
+
+    // The player's own images (#1111): refs and tile sizes only. A photo
+    // isn't geometry, so a lock doesn't stop it.
+    case 'setItemPhoto':
+      return withActiveFloor(state, (floor) => {
+        let changed = false;
+        const items = floor.items.map((item) => {
+          if (item.id !== action.id) return item;
+          const next = withItemPhoto(item, action.ref);
+          if (next !== item) changed = true;
+          return next;
+        });
+        return changed ? { ...floor, items } : floor;
+      });
+    case 'setSurfaceImage':
+      return withActiveFloor(state, (floor) => withSurfaceImage(floor, action.target, action.image));
+    case 'setInteriorWallImage':
+      return withActiveFloor(state, (floor) => {
+        const walls = floor.interiorWalls;
+        const index = walls?.findIndex((wall) => wall.id === action.id) ?? -1;
+        const wall = walls?.[index];
+        if (!walls || !wall) return floor;
+        const next = imageWallSide(wall, action.image, action.side);
+        return next === wall ? floor : { ...floor, interiorWalls: walls.map((each, i) => (i === index ? next : each)) };
       });
 
     default:

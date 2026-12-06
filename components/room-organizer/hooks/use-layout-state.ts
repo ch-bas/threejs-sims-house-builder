@@ -38,12 +38,14 @@ import type {
   SofaShape,
   StairsShape,
   SunSite,
+  SurfaceImage,
   TerrainSpec,
   Vec2,
   WallId,
   WallPattern,
   FootprintCutout,
 } from '../lib/types';
+import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -176,6 +178,12 @@ export interface LayoutActions {
   setSwitchLinks(id: string, lampIds: readonly string[]): void;
   /** The materials take-off's rates (#1105); null hands every rate back to its default. */
   setTakeoffRates(rates: TakeoffRatesEdit | null): void;
+  /** A frame's, TV's or rug's own photo (#1111), by image ref; null takes it off. */
+  setItemPhoto(id: string, ref: string | null): void;
+  /** The active storey's floor or outer walls as the player's own image (#1111); null clears. */
+  setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null): void;
+  /** A partition's own image finish (#1111); without a side, both faces. */
+  setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide): void;
 }
 
 export interface UseLayoutStateResult {

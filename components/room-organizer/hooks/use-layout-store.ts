@@ -212,6 +212,10 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setSwitchLinks: (id, lampIds) => dispatch({ type: 'setSwitchLinks', id, lampIds }),
     // Take-off rates (#1105).
     setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
+    // The player's own images (#1111).
+    setItemPhoto: (id, ref) => dispatch({ type: 'setItemPhoto', id, ref }),
+    setSurfaceImage: (target, image) => dispatch({ type: 'setSurfaceImage', target, image }),
+    setInteriorWallImage: (id, image, side) => dispatch({ type: 'setInteriorWallImage', id, image, side }),
   };
 
   return {

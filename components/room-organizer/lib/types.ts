@@ -310,6 +310,8 @@ export interface FurnitureItem {
    * is none; never empty.
    */
   controlsLamps?: string[];
+  /** The player's own photo on a frame, a TV or a rug (#1111): its image store ref; see lib/user-images.ts. */
+  photoRef?: string;
 }
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */
@@ -405,6 +407,21 @@ export interface InteriorWall {
   pattern?: WallPattern;
   /** The second face's pattern, when it differs from `pattern`. */
   patternB?: WallPattern;
+  /** Side 'a''s own image finish (#1111); wins over `pattern` in 3D. */
+  image?: SurfaceImage;
+  /** The second face's image finish (#1111). */
+  imageB?: SurfaceImage;
+}
+
+/**
+ * The player's own image as a finish (#1111): the image store ref and the
+ * real size of one tile in metres, so a 60 × 60 cm tile repeats at its size.
+ * See lib/user-images.ts.
+ */
+export interface SurfaceImage {
+  ref: string;
+  w: number;
+  h: number;
 }
 
 /**
@@ -482,6 +499,10 @@ export interface FloorLayout extends FloorPlanFields {
    * floor's elevation is the sum of the storeys below it (lib/storeys.ts).
    */
   height?: number;
+  /** The storey's floor as the player's own image (#1111); the pattern and colour show where it can't. */
+  floorImage?: SurfaceImage;
+  /** The outer walls' inside face as the player's own image (#1111). */
+  wallImage?: SurfaceImage;
 }
 
 /**

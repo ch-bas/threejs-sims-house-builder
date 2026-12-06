@@ -20,6 +20,7 @@ import { isStairsLeadIn, isStairsShape } from './stairs';
 import { isStoreyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceProblem, entranceWithinStorey, isEntranceSpec, isSillHeight } from './street';
 import { repairTakeoffRates } from './takeoff-rates';
+import { repairSurfaceImage } from './user-images';
 import { MAX_ZONES, isRoomZone, plainZone, zoneShapeFits } from './zones';
 import type {
   DormerOpening,
@@ -447,6 +448,8 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   floorPlanFitMode: true,
   floorPlanTransform: true,
   floorPlanMode: true,
+  floorImage: true,
+  wallImage: true,
 });
 const ITEM_KEYS = keysOf<FurnitureItem>({
   id: true,
@@ -481,10 +484,11 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   groupId: true,
   customShape: true,
   controlsLamps: true,
+  photoRef: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
-const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true });
+const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true, image: true, imageB: true });
 const DIMENSION_KEYS = keysOf<PinnedDimension>({ id: true, a: true, b: true, offset: true });
 const ZONE_KEYS = keysOf<RoomZone>({ id: true, name: true, color: true, x: true, z: true, w: true, d: true, outline: true, holes: true, floorPattern: true, floorColor: true });
 const ROOF_KEYS = keysOf<RoofSpec>({ style: true, color: true, pitch: true, ridge: true, dormers: true });
@@ -623,7 +627,9 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   // `swingOut` is only ever `true`; a stored `false` means the default (#917).
   const swung = (rebuilt.swingOut as boolean | undefined) === false ? withoutSwingOut(rebuilt) : rebuilt;
   // A style no door or window comes in is no style (#922); readers ignore one on the wrong type.
-  const repaired = swung.openingStyle !== undefined && !isOpeningStyle(swung.openingStyle) ? withoutOpeningStyle(swung) : swung;
+  const styled = swung.openingStyle !== undefined && !isOpeningStyle(swung.openingStyle) ? withoutOpeningStyle(swung) : swung;
+  // A photo names its image by ref (#1111): anything else is dropped, never the item.
+  const repaired = styled.photoRef !== undefined && !isPlanImageRef(styled.photoRef) ? withoutPhoto(styled) : styled;
   if (knownCategory || catalogCategory || repaired.category === undefined) return repaired;
   const { category: _unknown, ...rest } = repaired;
   return rest;
@@ -632,6 +638,26 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
 function withoutSwingOut(item: FurnitureItem): FurnitureItem {
   const { swingOut: _default, ...rest } = item;
   return rest;
+}
+
+function withoutPhoto(item: FurnitureItem): FurnitureItem {
+  const { photoRef: _bad, ...rest } = item;
+  return rest;
+}
+
+/** `holder` with its image finishes (#1111) repaired: a bad one is dropped, never the storey or the wall. */
+function repairSurfaceImages<T extends object>(holder: T, keys: readonly (keyof T & string)[]): T {
+  let next: T = holder;
+  for (const key of keys) {
+    const value = holder[key];
+    if (value === undefined) continue;
+    const repaired = repairSurfaceImage(value);
+    if (repaired === value) continue;
+    if (next === holder) next = { ...holder };
+    if (repaired) (next as Record<string, unknown>)[key] = repaired;
+    else delete (next as Record<string, unknown>)[key];
+  }
+  return next;
 }
 
 function withoutOpeningStyle(item: FurnitureItem): FurnitureItem {
@@ -649,7 +675,7 @@ function repairWall(wall: InteriorWall): InteriorWall {
   };
   if (wall.color !== undefined) patch.color = capText(wall.color, MAX_COLOR_LENGTH);
   if (wall.colorB !== undefined) patch.colorB = capText(wall.colorB, MAX_COLOR_LENGTH);
-  return rebuild(wall, WALL_KEYS, patch);
+  return repairSurfaceImages(rebuild(wall, WALL_KEYS, patch), ['image', 'imageB']);
 }
 
 /** An empty floor colour means none: the storey's stands in (#720). */
@@ -721,7 +747,7 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   // Pinned dimensions (#921) are notes on the plan: a bad one is dropped, never the house.
   const dimensions = floor.dimensions === undefined ? undefined : repairDimensions(floor.dimensions as unknown);
   if (dimensions) patch.dimensions = dimensions;
-  let repaired = repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch));
+  let repaired = repairSurfaceImages(repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch)), ['floorImage', 'wallImage']);
   if (facade === null) {
     const { facade: _empty, ...rest } = repaired;
     repaired = rest;

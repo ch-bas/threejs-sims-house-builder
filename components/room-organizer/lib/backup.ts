@@ -33,6 +33,7 @@ import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, heldPlanImages, isPlanImageRef
 import { isUntouched } from './restore-point';
 import { parseStoredLayout } from './schema';
 import { parseBackupShoppingLists, restoreShoppingLists, shoppingListsForBackup, type StoredLists } from './shopping-marks';
+import { userImageRefsInJson } from './user-images';
 import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_STORAGE_KEY,
@@ -286,7 +287,26 @@ function designOptionsPart(current: RoomLayout | null, storage: Storage | null):
  * stays, as stored.
  */
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
-  if (!backupNamesPlanImages(bundle)) return bundle;
+  return withBackupUserImages(backupNamesPlanImages(bundle) ? await inlinePlanImages(bundle) : bundle);
+}
+
+/**
+ * The player's own photos and finishes (#1111) that any house in the backup
+ * names, carried once each in `planImages`: they live in the same image store
+ * under the same ref, so a restore (`storeBackupPlanImages`) puts them back
+ * unchanged. One that can't be read stays out: the house then shows its
+ * colours, and the backup still counts, as a photo is decoration.
+ */
+async function withBackupUserImages(bundle: BackupBundle): Promise<BackupBundle> {
+  const carried = bundle.planImages ?? {};
+  const refs = userImageRefsInJson(JSON.stringify({ ...bundle, planImages: undefined })).filter((ref) => carried[ref] === undefined);
+  if (refs.length === 0) return bundle;
+  const images = await import('./user-image-store').then(({ userImagesFor }) => userImagesFor(refs)).catch(() => ({}));
+  const kept = Object.fromEntries(Object.entries(images).filter(([, image]) => image.length <= MAX_STORAGE_ENTRY_CHARS));
+  return Object.keys(kept).length === 0 ? bundle : { ...bundle, planImages: { ...carried, ...kept } };
+}
+
+async function inlinePlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   const { inlinePlanImageRefs, inlineRawPlanImages, loadPlanImage } = await import('./plan-image-store');
   const [main, library, received, recoveryCopies, modeHouses, designOptions, planImages] = await Promise.all([
     inlinePlanImageRefs(bundle.main),

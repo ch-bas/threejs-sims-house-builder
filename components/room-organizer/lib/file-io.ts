@@ -4,12 +4,27 @@ import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
 import { anyPlanImagePending, resolvePlanImage } from './plan-image-ref';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
+import { USER_IMAGES_KEY, userImageRefs } from './user-images';
 import { zoneContains } from './zones';
 import type { FurnitureItem, RoomLayout, RoomZone } from './types';
 
 export function downloadLayoutAsJson(layout: RoomLayout): void {
-  const write = (house: RoomLayout): void =>
-    downloadTextFile(exportFileName(house.name, 'json'), 'application/json', JSON.stringify(house, null, 2));
+  // The player's own images go beside the house (#1111), so the file stands alone.
+  const refs = userImageRefs(layout);
+  const write = (house: RoomLayout): void => {
+    const save = (images: Record<string, string>): void =>
+      downloadTextFile(
+        exportFileName(house.name, 'json'),
+        'application/json',
+        JSON.stringify(Object.keys(images).length > 0 ? { ...house, [USER_IMAGES_KEY]: images } : house, null, 2)
+      );
+    if (refs.length === 0) save({});
+    else
+      void import('./user-image-store')
+        .then(({ userImagesFor }) => userImagesFor(refs))
+        .catch(() => ({}))
+        .then(save);
+  };
   // The file stands alone: an image still only named by ref is fetched (#936).
   if (!anyPlanImagePending(layout)) {
     write(layout);
@@ -36,6 +51,9 @@ export async function readLayoutFromFile(file: File): Promise<RoomLayout> {
   if (!layout) {
     throw new Error(t('storage.fileNotLayout'));
   }
+  // The images the file carries (#1111) go to the image store before the house opens.
+  const images = (parsed as Record<string, unknown>)[USER_IMAGES_KEY];
+  if (images !== undefined) await import('./user-image-store').then(({ adoptUserImages }) => adoptUserImages(images)).catch(() => 0);
   return layout;
 }
 
