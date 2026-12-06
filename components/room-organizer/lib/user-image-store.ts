@@ -94,8 +94,8 @@ export async function keepUserImage(image: string): Promise<{ ref: string; store
     USER_IMAGE_WAIT_MS,
     () => false
   );
-  // Shown wherever it waited, this tab's scene included.
-  noteUserImageStored(ref);
+  // Shown wherever it waited, this tab's scene included, and other tabs' once stored (#1163).
+  noteUserImageStored(ref, stored);
   return { ref, stored };
 }
 

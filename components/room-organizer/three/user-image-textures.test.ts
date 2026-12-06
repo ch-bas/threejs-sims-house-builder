@@ -85,6 +85,22 @@ describe('user image textures (#1111)', () => {
     expect(load).toHaveBeenCalledTimes(4);
   });
 
+  it('tries a failed image again as soon as another tab stored it (#1163)', async () => {
+    load.mockResolvedValue(null);
+    keepUserImageTextures([ref(5)]);
+    expect(userImageTexture(engine, ref(5))).toBeNull();
+    await settle();
+    expect(load).toHaveBeenCalledTimes(1);
+    const texture = new THREE.Texture();
+    load.mockResolvedValue(texture);
+    const otherTab = new BroadcastChannel('standalone-room-organizer-user-images');
+    otherTab.postMessage(ref(5));
+    otherTab.close();
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(userImageReady(ref(5))).toBe(true);
+  });
+
   it('drops a load that finishes after the editor unmounted', async () => {
     let finish: (texture: THREE.Texture) => void = () => undefined;
     load.mockReturnValue(new Promise((resolve) => (finish = resolve)));

@@ -101,8 +101,17 @@ export function retryUserImage(ref: string): void {
   if (engine && !masters.has(ref) && (pinned.has(ref) || waiting.has(ref))) userImageTexture(engine, ref);
 }
 
-// Any image stored in this tab, by the photo store or the plan store (a backup's restore) under the same ref.
-subscribeUserImageStored(retryUserImage);
+/** Any image may have been stored in another tab: try every failed one the house names again. */
+function retryFailedUserImages(): void {
+  for (const ref of [...failedAt.keys()]) if (pinned.has(ref) || waiting.has(ref)) retryUserImage(ref);
+}
+
+// Any image stored in this tab, by the photo store or the plan store (a backup's restore) under the
+// same ref, or in another tab (#1163).
+subscribeUserImageStored((ref) => {
+  if (ref) retryUserImage(ref);
+  else retryFailedUserImages();
+});
 subscribePlanImageStored((ref) => {
   if (ref) retryUserImage(ref);
 });
