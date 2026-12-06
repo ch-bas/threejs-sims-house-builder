@@ -20,6 +20,8 @@ import { isElectricalFitting, SOCKET_MOUNT_Y, SWITCH_MOUNT_Y } from './electrica
 import { hasCollisions } from './geometry';
 import { mountBand } from './mount-band';
 import { seatWallFitting, settleWallMountedItem } from './opening-snap';
+import { layoutToDxf } from './plan-export/dxf';
+import { layoutToSvg } from './plan-export/svg';
 import { parseStoredLayout } from './schema';
 import { buildShellColliders } from './walk-collision';
 import { findInteractable } from './walk-interact';
@@ -239,5 +241,31 @@ describe('the electrical plan (#1112)', () => {
   it('has nothing to draw on a storey without fittings', () => {
     expect(hasElectricalPlan(makeFloor({ items: [lamp('l1')] }))).toBe(false);
     expect(electricalPlan(makeFloor({ items: [] })).legend).toEqual([]);
+  });
+});
+
+describe('the electrical layer in the exports (#1112)', () => {
+  const wired = (): RoomLayout => house([lightSwitch(['l1', 'c1']), lamp('l1'), light('c1'), fitting('socket', { id: 's', position: { x: 2, z: -2.97 } })]);
+  const electricalEntities = (dxf: string): number =>
+    dxf.split('\n').filter((line, index, lines) => line.trim() === 'ELECTRICAL' && lines[index - 1]?.trim() === '8').length;
+
+  it('draws symbols, links and a legend on the SVG sheet, and nothing without fittings', () => {
+    const layout = wired();
+    const svg = layoutToSvg(layout, layout.floors[0]!);
+    expect(svg).toContain('class="electrical"');
+    expect(svg).toContain('class="electrical-legend"');
+    expect(svg).toContain('Switch to light');
+    expect(layoutToSvg(layout, layout.floors[0]!, { electrical: false })).not.toContain('class="electrical');
+    const bare = house([lamp('l1')]);
+    expect(layoutToSvg(bare, bare.floors[0]!)).not.toContain('class="electrical');
+  });
+
+  it('puts the marks and the legend on the DXF ELECTRICAL layer', () => {
+    const layout = wired();
+    const dxf = layoutToDxf(layout, layout.floors[0]!);
+    expect(electricalEntities(dxf)).toBeGreaterThan(10);
+    expect(dxf).toContain('Light point');
+    const bare = house([lamp('l1')]);
+    expect(electricalEntities(layoutToDxf(bare, bare.floors[0]!))).toBe(0);
   });
 });
