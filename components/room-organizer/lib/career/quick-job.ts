@@ -16,7 +16,7 @@ import { INITIAL_GROUND_FLOOR } from '../initial-layout';
 import { commissionRef, generateCommission } from './commissions';
 import { QUICK_JOB_HOUSE_NAME } from './names';
 import type { FurnitureItem, InteriorWall, RoomLayout } from '../types';
-import type { Commission, CommissionRef } from './types';
+import type { Commission, CommissionRef, HouseFinding } from './types';
 
 /** The quick job's seed: one fixed commission, the same for every player. */
 export const QUICK_JOB_SEED = 1029;
@@ -172,6 +172,24 @@ export function quickJobLayout(commission: Commission, startedAt: number): Commi
 
 /** How many items the player added to a quick-job house (never below 0). */
 export function quickJobAdded(layout: RoomLayout): number {
-  const placed = layout.floors.reduce((sum, floor) => sum + floor.items.filter((item) => !item.id.startsWith('quick-')).length, 0);
+  const placed = layout.floors.reduce((sum, floor) => sum + floor.items.filter((item) => !isQuickJobPiece(item.id)).length, 0);
   return Math.max(0, placed);
+}
+
+/** Whether an item is one the quick job's studio came with (its ids start `quick-`; copies get fresh ids). */
+export function isQuickJobPiece(id: string): boolean {
+  return id.startsWith('quick-');
+}
+
+/**
+ * The critic's findings with what the quick job's own pieces cost taken out
+ * (#1131): a fault that names only pieces the studio came with (the bath
+ * door opening onto the living space, the bed beside the player's kitchen)
+ * is the job's, not the player's. Good findings and findings naming anything
+ * the player placed stay; so do findings naming no item (dealbreakers among
+ * them). Any other commission's findings pass unchanged. Pure, deterministic.
+ */
+export function forgiveQuickJobPieces<T extends Pick<HouseFinding, 'weight' | 'itemIds'>>(findings: readonly T[], commission: Pick<Commission, 'quick'>): T[] {
+  if (commission.quick !== true) return [...findings];
+  return findings.filter((finding) => finding.weight >= 0 || !finding.itemIds || finding.itemIds.length === 0 || !finding.itemIds.every(isQuickJobPiece));
 }

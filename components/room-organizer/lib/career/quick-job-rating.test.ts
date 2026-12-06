@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { item } from './__testfixtures__/houses';
-import { runMoveIn } from './move-in';
-import { quickJobCommission, quickJobLayout } from './quick-job';
+import { runMoveIn, scoreOf, starsFor } from './move-in';
+import { forgiveQuickJobPieces, quickJobCommission, quickJobLayout } from './quick-job';
 import { checkWishes } from './wishes';
 import type { FurnitureItem, RoomLayout } from '../types';
 
@@ -52,5 +52,29 @@ describe('the quick job rating (#1131)', () => {
     // What the job came with is not what the household complains of first.
     const kinds = result.findings.map((finding) => finding.kind);
     for (const kind of ['openToilet', 'ateStanding', 'noTable', 'doorsClash', 'doorBlocked', 'crampedRoom']) expect(kinds, kind).not.toContain(kind);
+  });
+
+  it.each([
+    ['at the back', kitchenAtTheBack],
+    ['on the side', kitchenOnTheSide],
+  ])('the studio’s own pieces cost the player nothing (kitchen %s)', (_where, follow) => {
+    const commission = quickJobCommission();
+    const result = runMoveIn(follow(quickJobLayout(commission, 1)), commission, { wishes: checkWishes });
+    const kept = forgiveQuickJobPieces(result.findings, commission);
+    const gone = result.findings.filter((finding) => !kept.includes(finding)).map((finding) => finding.kind).sort();
+    expect(gone).toEqual(['bathroomOffLiving', 'bedInOpenSpace']);
+    // Good findings about the studio's pieces stay, and so does every finding naming the player's.
+    expect(kept.map((finding) => finding.kind)).toContain('tableSeatsEveryone');
+    const score = scoreOf(kept, result.wishes);
+    expect(score).toBe(result.score + 8);
+    expect(starsFor(score)).toBe(3);
+  });
+
+  it('forgives nothing outside the quick job, and never a fault that names the player’s own piece', () => {
+    const fault = { kind: 'bedInOpenSpace', tone: 'bad' as const, weight: -4, params: {}, itemIds: ['quick-bed'] };
+    const mixed = { ...fault, kind: 'doorsClash', itemIds: ['quick-door', 'p-door'] };
+    const bare = { kind: 'noToilet', tone: 'bad' as const, weight: -15, params: {} };
+    expect(forgiveQuickJobPieces([fault, mixed, bare], { quick: true })).toEqual([mixed, bare]);
+    expect(forgiveQuickJobPieces([fault, mixed, bare], {})).toEqual([fault, mixed, bare]);
   });
 });
