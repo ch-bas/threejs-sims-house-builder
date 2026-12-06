@@ -388,8 +388,11 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);
   // The cosiness tag (#1125) keeps clear of the sun hours written in each room.
-  const keepClear = options.sunHours && options.roomScores && drawers?.sunHoursLabelBoxes ? drawers.sunHoursLabelBoxes(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY }) : [];
-  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores, keepClear);
+  const planChecks = options.planChecks && drawers?.drawPlanChecks && !options.thumbnail ? { overlay: options.planChecks, draw: drawers.drawPlanChecks } : null;
+  const keepClear = options.sunHours && (options.roomScores || planChecks) && drawers?.sunHoursLabelBoxes ? drawers.sunHoursLabelBoxes(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY }) : [];
+  // The rooms' names and areas, for the kitchen check's labels to keep clear of (#1162).
+  const zoneTags: Rect[] = [];
+  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores, keepClear, zoneTags);
 
   const heatmapPeak = options.showHeatmap ? drawHeatmap(ctx, layout, floor.items, offsetX, offsetY, scale) : 0;
 
@@ -404,7 +407,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
   const electrical = options.showElectrical && drawers?.drawElectricalLayer ? drawers.drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
-  if (options.planChecks && drawers?.drawPlanChecks && !options.thumbnail) drawers.drawPlanChecks(ctx, layout, planFloorIndex(layout.floors, floor), options.planChecks, { scale, offsetX, offsetY }, unit);
+  if (planChecks) planChecks.draw(ctx, layout, planFloorIndex(layout.floors, floor), planChecks.overlay, { scale, offsetX, offsetY }, unit, [...keepClear, ...zoneTags, ...scoreLines.map(tagBox)]);
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);
@@ -755,7 +758,9 @@ function drawZoneLabels(
   thumbnail: boolean,
   unit: LengthUnit,
   roomScores: Render2DOptions['roomScores'],
-  keepClear: readonly Rect[] = []
+  keepClear: readonly Rect[] = [],
+  /** Filled with the boxes the names and areas take. */
+  tagBoxes: Rect[] = []
 ): RoomScoreLine[] {
   const lines: RoomScoreLine[] = [];
   const zones = floor.zones ?? [];
@@ -782,6 +787,7 @@ function drawZoneLabels(
     if (ctx.measureText(zone.name).width > w - 4) continue;
     ctx.strokeText(zone.name, cx, y + 11);
     ctx.fillText(zone.name, cx, y + 11);
+    tagBoxes.push(textBox(ctx, zone.name, cx, y + 11, 8));
     let lineY = y + 25;
     if (area) {
       ctx.font = '10px Arial';
@@ -789,6 +795,7 @@ function drawZoneLabels(
       if (unit === 'imperial' && ctx.measureText(area).width > w - 4) continue;
       ctx.strokeText(area, cx, lineY);
       ctx.fillText(area, cx, lineY);
+      tagBoxes.push(textBox(ctx, area, cx, lineY, 7));
       lineY += 14;
     }
     // The room the furniture makes and its stars (#905), when they fit inside the zone.
@@ -834,6 +841,12 @@ const ROOM_SCORE_FONT = 'bold 10px Arial';
 const ROOM_SCORE_PAD_PX = 4;
 /** How far a cosiness tag moves down at a time to get clear of a label (#1125). */
 const ROOM_TAG_STEP_PX = 8;
+
+/** The box centred text takes in the current font, with its halo: `half` is half its height. */
+function textBox(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, half: number): Rect {
+  const w = ctx.measureText(text).width / 2 + 2;
+  return { left: x - w, top: y - half, right: x + w, bottom: y + half };
+}
 
 /** The box a tag takes, as drawRoomScoreLines draws it. */
 function tagBox(line: RoomScoreLine): Rect {

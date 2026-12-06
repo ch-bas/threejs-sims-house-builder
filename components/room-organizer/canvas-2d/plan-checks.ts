@@ -2,6 +2,7 @@ import { formatMetres, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { storeyKitchens, type KitchenCheck } from '../lib/kitchen-triangle';
 import type { AccessMark, AccessReporter } from '../lib/access-check';
 import type { AccessRuleSetId } from '../lib/access-rules';
+import type { Rect } from '../lib/scene-insets';
 import type { RoomLayout, Vec2 } from '../lib/types';
 
 /**
@@ -42,6 +43,41 @@ interface View {
 
 type ToCanvas = (point: Vec2) => { x: number; y: number };
 
+/** How far a kitchen label steps sideways off its line, and how many steps each way it may take, to get clear of a room tag (#1162). */
+const LABEL_STEP_PX = 8;
+const LABEL_STEPS = 5;
+/** Half a label's height, with its halo: the checks write in bold 11 px. */
+const LABEL_HALF_HEIGHT = 8;
+
+/**
+ * Where a label of half size `half` centred on (x, y) keeps clear of every
+ * box (#1162): there when it is clear, else stepped along `normal` (a unit
+ * vector, across the line it measures), one way then the other, nearest
+ * first. Where it was asked for when no step is clear.
+ */
+export function clearLabelSpot(x: number, y: number, half: { w: number; h: number }, normal: { x: number; y: number }, boxes: readonly Rect[]): { x: number; y: number } {
+  const clear = (cx: number, cy: number): boolean =>
+    !boxes.some((box) => cx - half.w < box.right && cx + half.w > box.left && cy - half.h < box.bottom && cy + half.h > box.top);
+  for (let step = 0; step <= LABEL_STEPS; step++) {
+    for (const side of step === 0 ? [0] : [1, -1]) {
+      const cx = x + normal.x * side * step * LABEL_STEP_PX;
+      const cy = y + normal.y * side * step * LABEL_STEP_PX;
+      if (clear(cx, cy)) return { x: cx, y: cy };
+    }
+  }
+  return { x, y };
+}
+
+/** A label on a line from a to b, at its middle or stepped off it clear of `boxes`; its own box joins them. */
+function lineLabel(ctx: CanvasRenderingContext2D, text: string, a: { x: number; y: number }, b: { x: number; y: number }, ink: string, boxes: Rect[]): void {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const normal = length > 0 ? { x: -(b.y - a.y) / length, y: (b.x - a.x) / length } : { x: 0, y: 1 };
+  const half = { w: ctx.measureText(text).width / 2 + 2, h: LABEL_HALF_HEIGHT };
+  const spot = clearLabelSpot((a.x + b.x) / 2, (a.y + b.y) / 2, half, normal, boxes);
+  boxes.push({ left: spot.x - half.w, top: spot.y - half.h, right: spot.x + half.w, bottom: spot.y + half.h });
+  haloText(ctx, text, spot.x, spot.y, ink);
+}
+
 function haloText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, ink: string): void {
   ctx.lineWidth = 3;
   ctx.strokeStyle = HALO;
@@ -56,19 +92,22 @@ export function drawPlanChecks(
   floorIndex: number,
   overlay: PlanChecksOverlay,
   view: View,
-  unit: LengthUnit = getDisplayUnit()
+  unit: LengthUnit = getDisplayUnit(),
+  /** The room tags already on the plan: the kitchen's labels keep clear of them (#1162). */
+  keepClear: readonly Rect[] = []
 ): void {
   const at: ToCanvas = (point) => ({ x: view.offsetX + (point.x + layout.width / 2) * view.scale, y: view.offsetY + (point.z + layout.height / 2) * view.scale });
   ctx.save();
   ctx.font = 'bold 11px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if (overlay.triangle) for (const kitchen of storeyKitchens(layout, floorIndex)) drawKitchen(ctx, kitchen, at, unit);
+  const boxes = [...keepClear];
+  if (overlay.triangle) for (const kitchen of storeyKitchens(layout, floorIndex)) drawKitchen(ctx, kitchen, at, unit, boxes);
   if (overlay.access && overlay.report) drawAccess(ctx, layout, floorIndex, overlay, at, view.scale, unit);
   ctx.restore();
 }
 
-function drawKitchen(ctx: CanvasRenderingContext2D, kitchen: KitchenCheck, at: ToCanvas, unit: LengthUnit): void {
+function drawKitchen(ctx: CanvasRenderingContext2D, kitchen: KitchenCheck, at: ToCanvas, unit: LengthUnit, boxes: Rect[]): void {
   for (const aisle of kitchen.aisles) {
     if (aisle.verdict === 'ok') continue;
     const a = at(aisle.a);
@@ -81,7 +120,7 @@ function drawKitchen(ctx: CanvasRenderingContext2D, kitchen: KitchenCheck, at: T
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
     ctx.setLineDash([]);
-    haloText(ctx, formatMetres(aisle.width, undefined, unit), (a.x + b.x) / 2, (a.y + b.y) / 2, WARN_INK);
+    lineLabel(ctx, formatMetres(aisle.width, undefined, unit), a, b, WARN_INK, boxes);
   }
   for (const clash of kitchen.clashes) {
     const p = at(clash.at);
@@ -113,7 +152,7 @@ function drawKitchen(ctx: CanvasRenderingContext2D, kitchen: KitchenCheck, at: T
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
     ctx.setLineDash([]);
-    haloText(ctx, formatMetres(leg.length, undefined, unit), (a.x + b.x) / 2, (a.y + b.y) / 2, ok ? OK_INK : WARN_INK);
+    lineLabel(ctx, formatMetres(leg.length, undefined, unit), a, b, ok ? OK_INK : WARN_INK, boxes);
   }
   for (const p of corners) {
     ctx.beginPath();
