@@ -91,9 +91,10 @@ const TYPE_TIERS: Readonly<Record<string, 2 | 3>> = {
   // #621
   treadmill: 2,
   'exercise-bike': 2,
-  // #1114: the grab rail stays a basic; the wall bed, the shower and the lift come with experience.
-  'wall-bed': 2,
-  'level-access-shower': 2,
+  // #1114: the grab rail, the wall bed and the level-access shower are
+  // basics (a guest room and a step-free bathroom from the first job, and
+  // the two templates that show them load in game mode as they are); the
+  // stair lift comes with experience.
   'stair-lift': 2,
 };
 

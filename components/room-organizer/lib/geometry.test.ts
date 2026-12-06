@@ -216,7 +216,8 @@ describe('hasCollisions', () => {
       for (const floor of template.floors) {
         for (const item of floor.items) {
           expect(
-            hasCollisions(item, floor.items, template.width, template.height),
+            // Partitions count (#1114): a piece must not stand in one.
+            hasCollisions(item, floor.items, template.width, template.height, { interiorWalls: ('interiorWalls' in floor ? floor.interiorWalls : undefined) ?? [] }),
             `${key}: ${item.id}`
           ).toBe(false);
         }

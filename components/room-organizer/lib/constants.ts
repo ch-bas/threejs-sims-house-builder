@@ -617,7 +617,8 @@ export const ROOM_TEMPLATES = {
     templatePiece('wall-bed-1', 'wall-bed', { x: -1.1, z: -0.65 }),
     templatePiece('desk-1', 'desk', { x: 1.2, z: -1.45 }),
     templatePiece('computer-1', 'computer', { x: 1.2, z: -1.45 }),
-    templatePiece('chair-1', 'office-chair', { x: 1.2, z: -0.75 }, Math.PI),
+    // A plain chair: every template piece is in the starter catalogue (game mode, #1026).
+    templatePiece('chair-1', 'chair', { x: 1.2, z: -0.75 }, Math.PI),
     templatePiece('lamp-1', 'lamp', { x: 0.15, z: -1.55 }),
     templatePiece('bookshelf-1', 'bookshelf', { x: 1.85, z: 0.9 }, -Math.PI / 2),
     templatePiece('plant-1', 'plant', { x: -1.7, z: 1.45 }),
@@ -652,7 +653,8 @@ export const ROOM_TEMPLATES = {
           templatePiece('shower-1', 'level-access-shower', { x: 2.7, z: -2.0 }),
           templatePiece('toilet-1', 'toilet', { x: 3.15, z: -0.6 }, -Math.PI / 2),
           templatePiece('grab-rail-1', 'grab-rail', { x: 3.45, z: -1.15 }, -Math.PI / 2),
-          templatePiece('sink-1', 'bathroom-sink', { x: 2.3, z: 0.2 }, Math.PI),
+          // Back against the partition at z = 0.5 (0.16 thick), clear of it.
+          templatePiece('sink-1', 'bathroom-sink', { x: 2.3, z: 0.17 }, Math.PI),
           templateOpening('door-1', 'door', 'south', 0.3, IN_LAW_SUITE),
           templateOpening('window-1', 'window', 'west', -1.5, IN_LAW_SUITE),
           templateOpening('window-2', 'window', 'east', 1.5, IN_LAW_SUITE),

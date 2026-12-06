@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { iconForItem } from '../plotcraft/icon';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { makeItem } from './__testfixtures__/fixtures';
+import { basicShopping, generateCommission } from './career/commissions';
 import { catalogueTier } from './career/unlocks';
 import { CATEGORIES, FURNITURE_CATALOG, ROOM_TEMPLATES } from './constants';
 import { contactBlob } from './contact-shadow';
@@ -14,6 +15,7 @@ import { findNpcSeats, isBedType } from './npc-seats';
 import { classifyRoom } from './room-score';
 import { parseStoredLayout } from './schema';
 import { seatSurfaceHeight } from './seat-surface';
+import { itemForStorey } from './storeys';
 import type { CatalogItem, FurnitureItem } from './types';
 
 /** #1114: flex and multigenerational pieces, and two templates. */
@@ -91,11 +93,18 @@ describe('the #1114 catalogue entries', () => {
     }
   });
 
-  it('opens the wall bed, the shower and the stair lift at career tier 2, the grab rail from the start', () => {
-    expect(catalogueTier('wall-bed')).toBe(2);
-    expect(catalogueTier('level-access-shower')).toBe(2);
+  it('opens the stair lift at career tier 2; the grab rail, the wall bed and the shower from the start', () => {
     expect(catalogueTier('stair-lift')).toBe(2);
     expect(catalogueTier('grab-rail')).toBe(1);
+    expect(catalogueTier('wall-bed')).toBe(1);
+    expect(catalogueTier('level-access-shower')).toBe(1);
+  });
+
+  it('keeps every template in the starter catalogue, so it loads whole in game mode', () => {
+    for (const [key, template] of Object.entries(ROOM_TEMPLATES)) {
+      const locked = template.floors.flatMap((floor) => floor.items).filter((item) => catalogueTier(item.type) > 1);
+      expect(locked.map((item) => item.type), key).toEqual([]);
+    }
   });
 });
 
@@ -182,5 +191,20 @@ describe('the #1114 pieces in the house', () => {
       expect(loaded!.floors[0]!.interiorWalls?.length).toBe(2);
     }
     for (const item of loaded!.floors.flatMap((floor) => floor.items)) expect('variants' in item, item.id).toBe(false);
+  });
+
+  it('counts the wall bed as a bed and the shower as a wash in the basics of every brief', () => {
+    const lines = basicShopping(generateCommission(7, 1));
+    expect(lines.some((line) => line.types.includes('wall-bed'))).toBe(true);
+    expect(lines.some((line) => line.types.includes('level-access-shower'))).toBe(true);
+  });
+
+  it('runs the stair lift up the same rise as the stairs, whatever the storey height', () => {
+    const lift = placed('stair-lift');
+    const stairs = makeItem({ id: 's', type: 'stairs', height: 3 });
+    for (const height of [2.4, 3, 3.6]) {
+      expect(itemForStorey(lift, { height }).height).toBe(itemForStorey(stairs, { height }).height);
+    }
+    expect(itemForStorey(lift, { height: 3.6 }).height).toBeCloseTo(3.6);
   });
 });
