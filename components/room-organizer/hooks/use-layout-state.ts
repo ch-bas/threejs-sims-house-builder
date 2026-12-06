@@ -13,10 +13,12 @@ import {
   useLayoutActions,
 } from './use-layout-store';
 import type { DormerInput, DormerPatch } from '../lib/dormers';
+import type { BalconyPatch } from '../lib/extensions';
 import type { GroundPatchEdit } from '../lib/grounds';
 import type { RoomTransfer } from '../lib/room-transfer';
 import type { TakeoffRatesEdit } from '../lib/takeoff-rates';
 import type {
+  Balcony,
   CatalogItem,
   EntranceSpec,
   FloorLayout,
@@ -26,6 +28,7 @@ import type {
   FloorPlanTransform,
   Frontage,
   FurnitureItem,
+  GroundCover,
   GroundPatch,
   InteriorWall,
   NeighbourFlag,
@@ -176,6 +179,12 @@ export interface LayoutActions {
   setSwitchLinks(id: string, lampIds: readonly string[]): void;
   /** The materials take-off's rates (#1105); null hands every rate back to its default. */
   setTakeoffRates(rates: TakeoffRatesEdit | null): void;
+  /** A garden surface's pergola or carport (#1117); null takes it away. */
+  setGroundCover(id: string, cover: GroundCover | null): void;
+  /** Balconies on the active storey (#1117). `addBalcony` returns the new balcony's id. */
+  addBalcony(balcony: Omit<Balcony, 'id'>): string;
+  updateBalcony(id: string, patch: BalconyPatch): void;
+  removeBalcony(id: string): void;
 }
 
 export interface UseLayoutStateResult {

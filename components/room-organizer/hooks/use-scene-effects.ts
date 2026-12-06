@@ -4,6 +4,7 @@ import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes
 import { useLengthUnit } from '../contexts';
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { planContactShadow } from '../lib/contact-shadow';
+import { balconiesSceneKey, coversFromSceneKey, coversSceneKey, withCoverPosts } from '../lib/extensions';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut, type KeepOutBuilding } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
@@ -44,6 +45,7 @@ import { applyCollisionTint, fadeGroup } from '../three/collision-tint';
 import { buildContactShadow, removeContactShadows } from '../three/contact-shadow';
 import { FURNITURE_REVISION_KEY } from '../three/drag-handlers';
 import { buildEntrance } from '../three/entrance';
+import { addBalconies } from '../three/extensions';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { releaseDetailTextures } from '../three/furniture-materials';
 import {
@@ -448,6 +450,10 @@ export function useSceneEffects({
   // Garden surfaces (#924): what the lot draws of them, as a value; and of
   // those the decks garden items stand on, all their heights read.
   const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
+  // The pergolas and carports as they stand (#1117): posts, height under a balcony or the eaves.
+  const coversKey = useMemo(() => coversSceneKey(layout), [layout]);
+  // Balconies (#1117): what the shell builds of them, as a value.
+  const balconiesKey = useMemo(() => balconiesSceneKey(layout), [layout]);
   const raisedKey = useMemo(() => raisedGroundsKey(groundsKey), [groundsKey]);
   const lampsKeys = useMemo(() => {
     const rendered = { activeFloorIndex: litStorey, showAllFloors: litAllFloors };
@@ -603,6 +609,8 @@ export function useSceneEffects({
           else scene.add(group);
         }
       }
+      // Balconies (#1117) out from the storey's outer walls.
+      addBalconies(THREE, scene, layout, index, ROOM_OBJECT_TAGS.Floor, ghostOpacity);
       tagStorey(scene, firstChild, index);
     }
 
@@ -631,6 +639,8 @@ export function useSceneEffects({
     shellActiveKey,
     // Linings and room corners (#754, #758).
     lowShellDetail, roofClosesTop, layout.floors.length,
+    // Balconies (#1117).
+    balconiesKey,
   ]);
 
   // The rooms' head strips (#754) show only while walking, under a drawn ceiling.
@@ -1186,11 +1196,12 @@ export function useSceneEffects({
       ...(layout.neighbours ? { neighbours: layout.neighbours } : {}),
       ...(layout.frontage ? { frontage: layout.frontage } : {}),
       ...(groundsKey ? { grounds: groundsFromSceneKey(groundsKey) } : {}),
+      ...(coversKey ? { covers: coversFromSceneKey(coversKey) } : {}),
     });
     // Trees/shrubs are shadow casters; the shadow map is static (autoUpdate off)
     // so it must be told the caster set changed.
     requestShadowUpdate();
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.showOutdoor, layout.width, layout.height, layout.cutout, layout.terrain, layout.neighbours, layout.frontage, groundTile, richScenery, groundsKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.showOutdoor, layout.width, layout.height, layout.cutout, layout.terrain, layout.neighbours, layout.frontage, groundTile, richScenery, groundsKey, coversKey]);
 
   // The street of neighbours (#202, #310). Never touched by applyWallDisplay,
   // so they stay put in every wall-display mode (#201). Keyed on exactly what
@@ -1692,7 +1703,7 @@ export function useSceneEffects({
     const canvas = canvas2DRef.current;
     if (!canvas) return undefined;
 
-    const keepOut = floorKeepOut(entranceBuilding, activeFloorIndex);
+    const keepOut = withCoverPosts(floorKeepOut(entranceBuilding, activeFloorIndex), layout, activeFloorIndex);
     const viewFit = planViewFit(layout, activeFloor);
     const { offPlan } = viewFit;
     // Marking the house's corners (#726), the whole calibrated image fits.

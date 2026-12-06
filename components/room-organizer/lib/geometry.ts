@@ -331,6 +331,8 @@ export interface KeepOutRect {
   hole?: boolean;
   /** Set on the corner cut out of the building (#727): beyond the walls, not a porch within them. */
   cutout?: FootprintCutout;
+  /** A pergola's or a carport's post (#1117): out on the lot, where outdoor items keep clear of it (rugs run past). */
+  post?: boolean;
 }
 
 /** True when the item's footprint overlaps the rect (touching edges don't count). */
@@ -373,6 +375,7 @@ function itemInsideRect(item: FurnitureItem, rect: KeepOutRect): boolean {
 
 /** Whether the rect bars this item at all: a hole lets low-profile and hung items and stairs over it. */
 function keepOutApplies(item: FurnitureItem, rect: KeepOutRect): boolean {
+  if (rect.post) return !isLowProfile(item);
   return !(rect.hole && (isLowProfile(item) || isWallHung(item.type) || item.type === 'stairs'));
 }
 
@@ -426,7 +429,7 @@ function hangsClearOfPartitions(item: FurnitureItem, storeyHeight: number | unde
  * room, `bounds` an indoor one leaving it.
  */
 export type CollisionReason =
-  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' }
+  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' | 'post' }
   | { kind: 'item'; id: string };
 
 /** The first rule the item breaks, or null when it stands clear. The one home of those rules. */
@@ -453,7 +456,8 @@ export function collisionReason(
   // too, so one standing wholly on it is fine (#406). They still collide with
   // other items (e.g. two trees on the same spot).
   if (item.category === 'outdoor') {
-    const onPorch = keepOut.some((rect) => !rect.hole && itemInsideRect(item, rect));
+    if (keepOut.some((rect) => rect.post && keepsOut(item, rect))) return { kind: 'post' };
+    const onPorch = keepOut.some((rect) => !rect.hole && !rect.post && itemInsideRect(item, rect));
     if (!onPorch && !itemFullyOutside(item, roomWidth, roomDepth)) return { kind: 'building' };
     return overlapped();
   }
@@ -461,7 +465,7 @@ export function collisionReason(
   // The porch is outside too, just inside the footprint (#285); a stairwell
   // is a hole in the floor (#372).
   const barred = keepOut.find((rect) => keepsOut(item, rect));
-  if (barred) return { kind: barred.hole ? 'stairwell' : barred.cutout ? 'bounds' : 'porch' };
+  if (barred) return { kind: barred.hole ? 'stairwell' : barred.cutout ? 'bounds' : barred.post ? 'post' : 'porch' };
   // Rugs run under a partition's baseboard and decor hangs on it; anything
   // else standing inside one is impassable in the walkthrough too (#368).
   if (

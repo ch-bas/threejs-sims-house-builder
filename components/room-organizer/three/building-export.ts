@@ -1,4 +1,5 @@
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
+import { shownBalconies, standingCovers } from '../lib/extensions';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
@@ -13,6 +14,7 @@ import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/stre
 import { zoneFloorPatches } from '../lib/zones';
 import { disposeObject } from './builder-utils';
 import { buildEntrance } from './entrance';
+import { buildBalcony, buildCovers } from './extensions';
 import { createFurnitureModel } from './furniture-builders';
 import { stripDetailMaps } from './furniture-materials';
 import { buildGroundPatches } from './ground-patches';
@@ -159,6 +161,9 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
       });
     }
 
+    // Balconies (#1117), as the shell effect builds them.
+    for (const shown of shownBalconies(layout, index)) scratch.add(buildBalcony(THREE, shown));
+
     // The stairwell rail, as its effect builds it (#923).
     const rail = buildStairwellRail(THREE, stairwellRailSegments(layout, index), floorY);
     if (rail) scratch.add(rail);
@@ -223,6 +228,9 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
   // the house, in plain colours (the view's tiles follow world position).
   const grounds = laidGrounds(layout);
   if (grounds.length > 0) root.add(buildGroundPatches(THREE, grounds, { terrain: layout.terrain, halfDepth: depth / 2, textured: false }));
+  // A pergola or a carport over a surface (#1117), as the lot builds it.
+  const covers = buildCovers(THREE, standingCovers(layout));
+  if (covers) root.add(covers);
 
   // The patterns' relief maps stay in the view: in the file they would be two
   // more images per pattern for a lighting detail (#757).

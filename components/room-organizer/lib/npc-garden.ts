@@ -18,6 +18,7 @@
  * there comes in at the next stop. Pure; built with the nav, not per frame.
  */
 
+import { coversSceneKey } from './extensions';
 import { type KeepOutBuilding, cutoutKeepOut } from './floor-keep-out';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding } from './footprint';
 import { GROUND_RISE, buildingRects, groundAt as groundPatchAt, groundLot, shownGrounds } from './grounds';
@@ -25,16 +26,18 @@ import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, bu
 import { type NpcSeat, findNpcSeats } from './npc-seats';
 import { doorWalkSpan } from './opening-style';
 import { entranceKeepOut, entrancePlanOutline } from './street';
-import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, streetSiteOf } from './walk-collision';
+import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, coverColliders, streetSiteOf } from './walk-collision';
 import { buildWalkWorld, deckUnder, outsideGroundY } from './walk-world';
 import type { NeedSpot } from './npc-needs';
-import type { FloorLayout, Frontage, FurnitureItem, GroundPatch, NeighbourSpec, Weather } from './types';
+import type { FloorLayout, Frontage, FurnitureItem, GroundPatch, NeighbourSpec, RoofStyle, Weather } from './types';
 
 /** The site fields the garden reads besides the building's own. */
 export interface GardenSite {
   frontage?: Frontage | undefined;
   neighbours?: NeighbourSpec | undefined;
   grounds?: readonly GroundPatch[] | undefined;
+  /** Its eaves can lower or rule out a cover (#1117). */
+  roof?: { style: RoofStyle } | undefined;
 }
 
 /**
@@ -43,7 +46,7 @@ export interface GardenSite {
  * the walk world read, so a household summary can pass a bare building.
  */
 export interface GardenBuilding extends Omit<KeepOutBuilding, 'floors'>, GardenSite {
-  floors: readonly Pick<FloorLayout, 'items' | 'height' | 'hiddenWalls' | 'interiorWalls'>[];
+  floors: readonly Pick<FloorLayout, 'items' | 'height' | 'hiddenWalls' | 'interiorWalls' | 'balconies' | 'floorPlanImage' | 'floorPlanMode'>[];
 }
 
 /** A building the walkers live in: every storey whole, and the garden's site (#913). */
@@ -101,6 +104,8 @@ export function gardenSignature(building: GardenBuilding): string {
     building.cutout ?? null,
     // The kind too: paving and a deck stand at different heights (#924).
     shownGrounds({ ...building, frontage: building.frontage }).map((g) => [g.kind, g.x, g.z, g.w, g.d]),
+    // A cover's posts stand in the way (#1117): where they stand reads the doors, the balconies and the eaves.
+    coversSceneKey(building),
     floor?.hiddenWalls ?? null,
     building.floors.map((f) => f.height ?? null),
   ]);
@@ -163,11 +168,14 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number): Np
     // A walker steps up onto a deck (#924).
     grounds: building.grounds,
     ...(building.neighbours ? { neighbours: building.neighbours } : {}),
+    ...(building.roof ? { roof: building.roof } : {}),
   };
   const world = buildWalkWorld(walkBuilding);
   const colliders: WalkCollider[] = [
     ...buildShellColliders(walkBuilding, floorIndex),
     ...buildStreetColliders(streetSiteOf({ ...walkBuilding, ...(building.neighbours ? { neighbours: building.neighbours } : {}) })),
+    // A pergola's or a carport's posts (#1117).
+    ...coverColliders(walkBuilding),
   ];
 
   const doorways: NpcDoorway[] = [];

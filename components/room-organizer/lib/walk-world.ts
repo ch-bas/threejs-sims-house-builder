@@ -13,6 +13,7 @@
  * switches at the landings.
  */
 
+import { allShownBalconies } from './extensions';
 import { cutoutRect, type FootprintRect } from './footprint';
 import { GROUND_RISE, laidGrounds, standOnGround, type LaidGround } from './grounds';
 import { groundHeightAt, outdoorGroundSize } from './site';
@@ -36,7 +37,7 @@ export interface WalkBuilding {
   width: number;
   /** Room depth (`RoomLayout.height`). */
   depth: number;
-  floors: readonly Pick<FloorLayout, 'height' | 'items'>[];
+  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'balconies' | 'hiddenWalls' | 'floorPlanImage' | 'floorPlanMode'>[];
   terrain?: TerrainSpec | undefined;
   entrance?: EntranceSpec | undefined;
   frontage?: Frontage | undefined;
@@ -135,6 +136,14 @@ export interface WalkWorld {
   lotHalfSize: number;
   /** The drawn surfaces that stand proud of the lawn (a deck, #924), with their rise. */
   raised: readonly LaidGround[];
+  /** The balconies (#1117): a storey's floor out past its wall, stepped onto through a door. */
+  balconies: readonly BalconyPlate[];
+}
+
+/** A balcony's floor in plan, at its storey's height. */
+export interface BalconyPlate extends FootprintRect {
+  y: number;
+  floorIndex: number;
 }
 
 /** Steps up to this are always allowed (a kerb, a threshold strip). */
@@ -221,6 +230,17 @@ export function buildWalkWorld(building: WalkBuilding): WalkWorld {
     terrain: building.terrain,
     lotHalfSize: outdoorGroundSize(building.width, building.depth) / 2 - LOT_EDGE_MARGIN,
     raised: raisedGrounds(building),
+    balconies: allShownBalconies({
+      width: building.width,
+      height: building.depth,
+      cutout: building.cutout,
+      neighbours: building.neighbours,
+      entrance: building.entrance,
+      terrain: building.terrain,
+      frontage: building.frontage,
+      ...(building.roof ? { roof: building.roof } : {}),
+      floors,
+    }).map(({ rect, y, floorIndex }) => ({ ...rect, y, floorIndex })),
   };
 }
 
@@ -457,7 +477,11 @@ export function walkSurfaceAt(
     return pick.found;
   }
 
-  if (Math.abs(x) > world.lotHalfSize || Math.abs(z) > world.lotHalfSize) return false;
+  // A balcony is its storey's floor, out past the wall (#1117).
+  for (const plate of world.balconies) {
+    if (x >= plate.x0 && x <= plate.x1 && z >= plate.z0 && z <= plate.z1) offer(world, footY, fromKind, plate.y, 'floor', plate.floorIndex, out);
+  }
+  if (Math.abs(x) > world.lotHalfSize || Math.abs(z) > world.lotHalfSize) return pick.found;
   offer(world, footY, fromKind, outsideGroundY(world, x, z), 'ground', -1, out);
   return pick.found;
 }

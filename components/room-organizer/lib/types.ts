@@ -482,6 +482,8 @@ export interface FloorLayout extends FloorPlanFields {
    * floor's elevation is the sum of the storeys below it (lib/storeys.ts).
    */
   height?: number;
+  /** Balconies on this storey's outer walls (#1117); see lib/extensions.ts. Absent: none. */
+  balconies?: Balcony[];
 }
 
 /**
@@ -608,8 +610,29 @@ export interface GroundPatch {
   z: number;
   w: number;
   d: number;
+  /** A pergola or a carport standing over the surface (#1117); absent: open. */
+  cover?: GroundCover;
 }
 // --- end garden surfaces ---
+
+// --- Exterior extensions (#1117) ---
+/** What stands over a garden surface: an open pergola or a roofed carport. */
+export type GroundCover = 'pergola' | 'carport';
+
+/**
+ * A balcony (#1117): a slab with a railing out from one of an upper storey's
+ * outer walls (`wall`, a `shellWalls` id). `at` is its centre along the wall,
+ * in world metres (x for a wall along x, z for one along z); `width` runs
+ * along the wall, `depth` out from it. See lib/extensions.ts.
+ */
+export interface Balcony {
+  id: string;
+  wall: WallId | 'notch-x' | 'notch-z';
+  at: number;
+  width: number;
+  depth: number;
+}
+// --- end exterior extensions ---
 
 export interface RoomLayout {
   id?: string;

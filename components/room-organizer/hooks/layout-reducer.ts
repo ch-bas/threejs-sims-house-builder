@@ -11,6 +11,7 @@ import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } fro
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
 import { isWallFitting } from '../lib/electrical-types';
+import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCover, type BalconyPatch } from '../lib/extensions';
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
@@ -60,6 +61,7 @@ import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-e
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
 import type {
+  Balcony,
   CatalogItem,
   EntranceSpec,
   FloorLayout,
@@ -70,6 +72,7 @@ import type {
   FloorPlanTransform,
   Frontage,
   FurnitureItem,
+  GroundCover,
   GroundPatch,
   InteriorWall,
   NeighbourFlag,
@@ -196,7 +199,12 @@ export type LayoutAction =
   // cosy prompts (#1124) — on the building: leave the prompt, keep the room
   | { type: 'clearCozy' }
   // materials take-off rates (#1105) — on the building
-  | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null };
+  | { type: 'setTakeoffRates'; rates: TakeoffRatesEdit | null }
+  // exterior extensions (#1117): a surface's cover on the building, balconies on the active floor
+  | { type: 'setGroundCover'; id: string; cover: GroundCover | null }
+  | { type: 'addBalcony'; balcony: Balcony }
+  | { type: 'updateBalcony'; id: string; patch: BalconyPatch }
+  | { type: 'removeBalcony'; id: string };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1174,6 +1182,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         ...(clonedWalls ? { interiorWalls: clonedWalls } : {}),
         ...(clonedZones ? { zones: clonedZones } : {}),
         ...(clonedDimensions.length > 0 ? { dimensions: clonedDimensions } : {}),
+        // Fresh ids, as for every other copied thing (#1117).
+        ...(source.balconies ? { balconies: source.balconies.map((balcony, idx) => ({ ...balcony, id: `balcony-${action.idSuffix}-${idx}` })) } : {}),
       };
       const floors = [...state.layout.floors, floor];
       return { layout: { ...state.layout, floors }, activeFloorIndex: floors.length - 1 };
@@ -1358,6 +1368,16 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (!dimensions.some((entry) => entry.id === action.id)) return floor;
         return withDimensions(floor, dimensions.filter((entry) => entry.id !== action.id));
       });
+
+    // -- exterior extensions (#1117): fitted in lib/extensions.ts ----------
+    case 'setGroundCover':
+      return withLayout(state, (layout) => withGroundCover(layout, action.id, action.cover));
+    case 'addBalcony':
+      return withLayout(state, (layout) => withBalconyAdded(layout, state.activeFloorIndex, action.balcony));
+    case 'updateBalcony':
+      return withLayout(state, (layout) => withBalconyUpdated(layout, state.activeFloorIndex, action.id, action.patch));
+    case 'removeBalcony':
+      return withLayout(state, (layout) => withBalconyRemoved(layout, state.activeFloorIndex, action.id));
 
     default:
       return assertNever(action);

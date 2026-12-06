@@ -7,6 +7,7 @@ import { isCustomShape } from './custom-furniture';
 import { fitFloorsToCutout } from './cutout';
 import { MAX_DORMERS, isDormerSpec } from './dormers';
 import { cleanLinkIds, pruneSwitchLinks } from './electrical';
+import { repairBalconies } from './extensions';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
 import { cutoutFits, footprintOutline, isFootprintCutout } from './footprint';
 import { repairGrounds } from './grounds';
@@ -440,6 +441,7 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   zones: true,
   dimensions: true,
   height: true,
+  balconies: true,
   // A storey's own tracing image (#936); never on floors[0], whose plan is the house's.
   floorPlanImage: true,
   floorPlanImageRef: true,
@@ -721,6 +723,9 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   // Pinned dimensions (#921) are notes on the plan: a bad one is dropped, never the house.
   const dimensions = floor.dimensions === undefined ? undefined : repairDimensions(floor.dimensions as unknown);
   if (dimensions) patch.dimensions = dimensions;
+  // Balconies (#1117) are repaired, never refused: malformed ones go.
+  const balconies = floor.balconies === undefined ? undefined : repairBalconies(floor.balconies as unknown) ?? null;
+  if (balconies) patch.balconies = balconies;
   let repaired = repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch));
   if (facade === null) {
     const { facade: _empty, ...rest } = repaired;
@@ -728,6 +733,10 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   }
   if (dimensions === null) {
     const { dimensions: _none, ...rest } = repaired;
+    repaired = rest;
+  }
+  if (balconies === null) {
+    const { balconies: _none, ...rest } = repaired;
     repaired = rest;
   }
   return repaired;

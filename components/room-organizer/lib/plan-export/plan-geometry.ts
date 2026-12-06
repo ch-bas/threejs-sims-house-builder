@@ -11,6 +11,7 @@
 
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from '../constants';
 import { customOutline, hasCustomOutline } from '../custom-furniture';
+import { shownBalconies } from '../extensions';
 import { floorHoleOutlines } from '../floor-holes';
 import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
@@ -630,6 +631,13 @@ export function planContentBounds(layout: RoomLayout, floor: FloorLayout, ground
     bounds.maxX = Math.max(bounds.maxX, Math.min(clip.maxX, ground.x + ground.w));
     bounds.minZ = Math.min(bounds.minZ, Math.max(clip.minZ, ground.z));
     bounds.maxZ = Math.max(bounds.maxZ, Math.min(clip.maxZ, ground.z + ground.d));
+  }
+  // Balconies (#1117) are part of their storey's sheet.
+  for (const { rect } of shownBalconies(layout, planFloorIndex(layout.floors, floor))) {
+    bounds.minX = Math.min(bounds.minX, rect.x0);
+    bounds.maxX = Math.max(bounds.maxX, rect.x1);
+    bounds.minZ = Math.min(bounds.minZ, rect.z0);
+    bounds.maxZ = Math.max(bounds.maxZ, rect.z1);
   }
   return bounds;
 }
