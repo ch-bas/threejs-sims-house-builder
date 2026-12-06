@@ -11,7 +11,7 @@
  * of three/lighting.ts does.
  */
 
-import type { RoomLayout, SunSite } from './types';
+import type { RoomLayout, SunSite, WallId } from './types';
 
 export type SunVector = readonly [number, number, number];
 
@@ -133,8 +133,15 @@ export function stylisedHour(latitude: number, day: number, hour: number): numbe
   return morning ? 6 - hoursFromSun : 18 + hoursFromSun;
 }
 
-/** The light's lowest height: a sun on the horizon would rake shadows across the whole street. */
-export const MIN_LIGHT_ELEVATION = 4;
+/**
+ * The shadow-casting light's lowest height (degrees): the stylised arc's own
+ * lowest, at 06:00 and 18:00 (three/lighting.ts lifts the arc's ends by 4 m
+ * over 10 m: atan(0.4) ≈ 21.8°). A lower light throws shadows past the shadow
+ * camera's far plane, where they are cut off, and grazes walls into acne.
+ * Only the light is held up: the sky, the sun disc, sunrise and sunset and
+ * the sun hours keep the true sun (docs/design-notes.md).
+ */
+export const MIN_LIGHT_ELEVATION = Math.atan(4 / 10) / RAD;
 
 /** The sun light's direction: the true one, held at least `MIN_LIGHT_ELEVATION` up. */
 export function sunLightDirection(place: SunPlace): SunVector {
@@ -143,6 +150,54 @@ export function sunLightDirection(place: SunPlace): SunVector {
   const flat = Math.hypot(x, z) || 1;
   const lift = MIN_LIGHT_ELEVATION * RAD;
   return [(x / flat) * Math.cos(lift), Math.sin(lift), (z / flat) * Math.cos(lift)];
+}
+
+// --- hours that read the true sun ------------------------------------------
+
+/**
+ * The hour-panel preset's hour (#1106): with a site, Dawn is the true
+ * sunrise and Dusk the true sunset (to the minute); on a day without one,
+ * and for Noon, Midnight and every preset without a site, `hour` itself.
+ */
+export function sitePresetHour(key: string, hour: number, site: SunSite | null | undefined): number {
+  if (!site || (key !== 'dawn' && key !== 'dusk')) return hour;
+  const { sunrise, sunset } = sunDay(site.latitude, site.day);
+  const at = key === 'dawn' ? sunrise : sunset;
+  return at === null ? hour : Math.round(at * 60) / 60;
+}
+
+/**
+ * Whether the walk's clock shows the moon (#1106): before 06:00 or from
+ * 19:00 on the stylised day; with a site the same test on the hour whose sun
+ * stands as high as the true one, so it reads the sun's elevation.
+ */
+export function isNightHour(hour: number, site: SunSite | null | undefined): boolean {
+  const time = site ? stylisedHour(site.latitude, site.day, hour) : ((hour % 24) + 24) % 24;
+  return time < 6 || time >= 19;
+}
+
+// --- compass sides ----------------------------------------------------------
+
+const SIDES_CLOCKWISE: readonly WallId[] = ['north', 'east', 'south', 'west'];
+
+/**
+ * The true compass side a plan side faces (#1106). The plan's "north" is the
+ * street side, which faces the site's bearing; the nearest of the four
+ * points is taken. No site: the plan's own side, as before.
+ */
+export function trueCompassSide(side: WallId, site: Pick<SunSite, 'bearing'> | null | undefined): WallId {
+  if (!site) return side;
+  const steps = Math.round(normaliseBearing(site.bearing) / 90) % 4;
+  return SIDES_CLOCKWISE[(SIDES_CLOCKWISE.indexOf(side) + steps) % 4] ?? side;
+}
+
+/**
+ * How far an exported north arrow turns from the plan's up (#1106), degrees
+ * counter-clockwise on the sheet: the street side faces `bearing`, so true
+ * north is that far round to its left. 0 without a site.
+ */
+export function northArrowTurn(site: Pick<SunSite, 'bearing'> | null | undefined): number {
+  return site ? normaliseBearing(site.bearing) : 0;
 }
 
 // --- the house's site -------------------------------------------------------

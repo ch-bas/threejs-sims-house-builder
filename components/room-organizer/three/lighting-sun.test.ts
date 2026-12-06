@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { stylisedHour, sunDay, sunPosition } from '../lib/solar';
+import { MIN_LIGHT_ELEVATION, stylisedHour, sunDay, sunPosition } from '../lib/solar';
 import { addLights, applyTimeOfDay, computeNightSky, computeSiteNightSky, computeSiteSkyProfile, computeSkyProfile } from './lighting';
 import type { SunSite, Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
@@ -99,6 +99,21 @@ describe('true sun in the lighting (#1106)', () => {
     const midnightSun = computeSiteSkyProfile(0, 'clear', { latitude: 80, bearing: 0, day: 172 });
     expect(midnightSun.twilight).toBe(0);
     expect(midnightSun.sun.position[1]).toBeGreaterThan(0);
+  });
+
+  it('holds the shadow light no lower than the stylised arc ever went', () => {
+    const elevation = ([x, y, z]: readonly [number, number, number]) => (Math.atan2(y, Math.hypot(x, z)) * 180) / Math.PI;
+    // The old arc's lowest light, over the hours the sun (not the moon) lights the lot.
+    const lowest = Math.min(...HOURS.filter((hour) => hour >= 6 && hour <= 19.5).map((hour) => elevation(computeSkyProfile(hour).sun.position)));
+    expect(MIN_LIGHT_ELEVATION).toBeCloseTo(lowest, 6);
+    for (const hour of HOURS) {
+      const profile = computeSiteSkyProfile(hour, 'clear', { latitude: 60, bearing: 30, day: 355 });
+      if (profile.sun.color === computeSkyProfile(0).sun.color) continue;
+      expect(elevation(profile.sun.position), `hour ${hour}`).toBeGreaterThanOrEqual(MIN_LIGHT_ELEVATION - 1e-9);
+    }
+    // The disc keeps the true sun: at 60° N in December it is never 21.8° up.
+    const disc = computeSiteSkyProfile(12, 'clear', { latitude: 60, bearing: 30, day: 355 }).sunDisc;
+    expect(elevation(disc)).toBeLessThan(10);
   });
 
   it('never lights from under the ground', () => {
