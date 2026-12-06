@@ -36,6 +36,7 @@ import {
   repairItem,
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
+import { cleanSunSite, sameSunSite } from '../lib/solar';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
@@ -77,6 +78,7 @@ import type {
   RoomZone,
   SofaShape,
   StairsShape,
+  SunSite,
   TerrainSpec,
   Vec2,
   WallId,
@@ -183,7 +185,9 @@ export type LayoutAction =
   // garden surfaces (#924) — on the building, not a floor
   | { type: 'addGround'; ground: GroundPatch }
   | { type: 'updateGround'; id: string; patch: GroundPatchEdit }
-  | { type: 'removeGround'; id: string };
+  | { type: 'removeGround'; id: string }
+  // the true sun's site (#1106) — on the building
+  | { type: 'setSunSite'; site: SunSite | null };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -349,6 +353,19 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => pinsFollowFootprint(layout, withCutout(layout, action.cutout)));
     case 'setEntrance':
       return withLayout(state, (layout) => syncEntrance(layout, action.entrance));
+    // The true sun's site (#1106): cleaned to range; `null` returns to the
+    // stylised sun. An unchanged site keeps identity (no undo entry).
+    case 'setSunSite':
+      return withLayout(state, (layout) => {
+        if (action.site === null) {
+          if (layout.sunSite === undefined) return layout;
+          const { sunSite: _none, ...rest } = layout;
+          return rest;
+        }
+        const sunSite = cleanSunSite(action.site);
+        if (!sunSite || sameSunSite(layout.sunSite, sunSite)) return layout;
+        return { ...layout, sunSite };
+      });
     case 'setFrontage':
       return withLayout(state, (layout) => {
         if ((layout.frontage ?? 'garden') === action.frontage) return layout;

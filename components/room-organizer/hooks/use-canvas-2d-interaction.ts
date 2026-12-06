@@ -18,6 +18,7 @@ import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planView
 import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
+import { planSunHours } from '../lib/sun-hours';
 import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
@@ -185,7 +186,7 @@ export interface UseCanvas2DInteractionParams {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   layout: RoomLayout;
   activeFloor: FloorLayout;
-  view: Pick<ViewSettings, 'showMeasurements' | 'showWiFiSignals' | 'showHeatmap' | 'showFloorBelow' | 'drawZoneMode'> & {
+  view: Pick<ViewSettings, 'showMeasurements' | 'showWiFiSignals' | 'showHeatmap' | 'showFloorBelow' | 'drawZoneMode' | 'showSunHours'> & {
     drawWallMode?: boolean;
     /** The measure tool (#921): a tap places a snapped point, a drag pans. */
     measurementMode?: boolean;
@@ -556,6 +557,8 @@ export function useCanvas2DInteraction(
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
+        // The committed storey's rooms (#1106): a drag moves no window until it lands.
+        sunHours: planSunHours(committed, committed.floors.findIndex((floor) => floor.id === activeFloor.id), view.showSunHours),
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
         roomsToName,

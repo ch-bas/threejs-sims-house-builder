@@ -4,8 +4,9 @@ import { t } from './i18n';
 import { itemLabel } from './i18n/names';
 import { listClauses } from './message-lists';
 import { isWallMounted } from './opening-snap';
+import { trueCompassSide } from './solar';
 import type { EntrancePlanOutline } from './street';
-import type { FurnitureItem } from './types';
+import type { FurnitureItem, SunSite } from './types';
 
 /**
  * The editor's one screen-reader voice (#929): a polite status line,
@@ -116,6 +117,8 @@ export interface PlacementHouse extends FootprintBuilding {
   readonly porch?: EntrancePlanOutline | null;
   /** Upper storeys have no garden: outside their walls is just outside. */
   readonly floorIndex?: number;
+  /** The true sun's site (#1106): sides are named by where they really face. */
+  readonly sunSite?: SunSite | null | undefined;
 }
 
 interface Box {
@@ -126,8 +129,9 @@ interface Box {
 }
 
 /** A wall's message parameters: its side, and 1 for a wall of the cut corner ("the inner east wall"). */
-function wallParams(wall: ShellWall): { side: string; inner: number } {
-  return { side: wall.side, inner: wall.id.startsWith('notch') ? 1 : 0 };
+function wallParams(wall: ShellWall, site: SunSite | null | undefined): { side: string; inner: number } {
+  // A true-sun site (#1106) names the side the wall really faces.
+  return { side: trueCompassSide(wall.side, site), inner: wall.id.startsWith('notch') ? 1 : 0 };
 }
 
 /** Whether a wall runs along x (north/south faces) rather than along z. */
@@ -194,14 +198,14 @@ export function describePlacement(item: FurnitureItem, house: PlacementHouse, co
     for (const alongX of [false, true]) {
       const nearest = nearestAcross(walls, box, centre, alongX);
       if (!nearest) continue;
-      const wall = wallParams(nearest.wall);
+      const wall = wallParams(nearest.wall, house.sunSite);
       parts.push(nearest.gap < 0 ? t(across, wall) : t('editor.placeFromWall', { ...wall, distance: formatMetres(nearest.gap) }));
     }
   } else {
     const nearest = nearestWall(walls, box);
     const outside = (house.floorIndex ?? 0) > 0;
     if (nearest) {
-      const params = { ...wallParams(nearest.wall), distance: formatMetres(nearest.distance) };
+      const params = { ...wallParams(nearest.wall, house.sunSite), distance: formatMetres(nearest.distance) };
       parts.push(t(outside ? 'editor.placeOutsideFromWall' : 'editor.placeGardenFromWall', params));
     } else {
       parts.push(t(outside ? 'editor.placeOutside' : 'editor.placeGarden'));

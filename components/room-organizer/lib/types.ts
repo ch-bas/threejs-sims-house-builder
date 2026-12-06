@@ -627,7 +627,23 @@ export interface RoomLayout {
   commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
+  /** The true sun's site (#1106), see lib/solar.ts; absent is the stylised sun. */
+  sunSite?: SunSite;
 }
+
+// --- true sun (#1106) ---
+/** Where the lot is, which way it faces and on what day the sun is read (lib/solar.ts). */
+export interface SunSite {
+  /** Degrees north (+) or south (−) of the equator, within ±89. */
+  latitude: number;
+  /** The compass bearing the street (front, −Z) side faces, degrees clockwise from north, [0, 360). */
+  bearing: number;
+  /** Day of the year, 1..365. */
+  day: number;
+  /** The built-in city the latitude came from (`SITE_CITY_LATITUDES`); absent, typed by hand. */
+  city?: string;
+}
+// --- end true sun ---
 
 /** Default floor-to-floor height of a storey in metres; see `FloorLayout.height`. */
 export const FLOOR_HEIGHT_METERS = 3;
@@ -683,6 +699,8 @@ export interface ViewSettings {
   showNpcs: boolean;
   /** When true, security cameras project an animated vision cone on the floor. */
   showCameraVision: boolean;
+  /** When true and the house has a sun site, rooms are shaded by their hours of direct sun (#1106). */
+  showSunHours?: boolean;
 }
 
 export type ThemeKey = 'modern' | 'rustic' | 'minimalist' | 'cozy' | 'tropical';

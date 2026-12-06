@@ -27,11 +27,13 @@ import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { hasNeighbours, lowestGround } from '../lib/site';
+import { stylisedHour } from '../lib/solar';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/street';
 import { generateStreet } from '../lib/street-row';
+import { cachedRoomSunHours, planSunHours } from '../lib/sun-hours';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
 import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
@@ -56,7 +58,7 @@ import {
   renderWallGhosts,
 } from '../three/interior-walls';
 import { clearItemLabels, renderItemLabels } from '../three/item-labels';
-import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSkyProfile, isLampPrewarmHour, prewarmLampPool } from '../three/lighting';
+import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSiteSkyProfile, isLampPrewarmHour, prewarmLampPool } from '../three/lighting';
 import { clearMeasurement, renderMeasurement } from '../three/measurement';
 import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
@@ -68,17 +70,19 @@ import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWa
 import { setHeadStripsShown } from '../three/room-corners';
 import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
+import { buildSunHoursOverlay, removeSunHoursOverlay, type SunTint } from '../three/sun-hours-overlay';
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { cameraMoveEnd } from './use-camera-presets';
+import { usePhotoModeActive } from './use-photo-mode';
 import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
 import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
-import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, ViewSettings } from '../lib/types';
+import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, SunSite, ViewSettings } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
 import type * as ThreeNS from 'three';
 
@@ -1051,6 +1055,31 @@ export function useSceneEffects({
     view.showWiFiSignals, view.showCameraVision, walkthroughActive, ghostedActiveStorey,
   ]);
 
+  // Sun hours per room (#1106): the active storey's floor tinted by its
+  // approximate hours of direct sun, as on the plan. Keyed on the figures,
+  // so an edit that changes no room's sun rebuilds nothing.
+  // Never in a photo: photo mode hides every overlay of the editor.
+  const photoActive = usePhotoModeActive();
+  const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive && !photoActive;
+  const sunHoursKey = sunHoursShown && layout.sunSite
+    ? JSON.stringify(cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
+    : '';
+  const sunHoursFloorY = floorElevation(layout.floors, activeFloorIndex);
+  useEffect(() => {
+    invalidate();
+    if (!isReady) return;
+    const THREE = threeModuleRef.current;
+    const scene = sceneRef.current;
+    if (!THREE || !scene) return;
+    removeSunHoursOverlay(scene);
+    if (!sunHoursKey) return;
+    scene.add(buildSunHoursOverlay(THREE, JSON.parse(sunHoursKey) as SunTint[], sunHoursFloorY));
+    return () => {
+      removeSunHoursOverlay(scene);
+      invalidate();
+    };
+  }, [isReady, invalidate, threeModuleRef, sceneRef, sunHoursKey, sunHoursFloorY]);
+
   // Lighting. The sun's shadow camera is fitted to everything that casts a
   // shadow (#282); the box is a string so the effect keys on its value.
   const shadowBoxKey = JSON.stringify(
@@ -1064,6 +1093,9 @@ export function useSceneEffects({
       ...(layout.neighbours ? { neighbours: layout.neighbours } : {}),
     })
   );
+  // The true sun's site (#1106), by value: absent keeps the stylised sun.
+  const sunSiteKey = layout.sunSite ? JSON.stringify(layout.sunSite) : '';
+  const sunSite = useMemo(() => (sunSiteKey ? (JSON.parse(sunSiteKey) as SunSite) : null), [sunSiteKey]);
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1072,11 +1104,11 @@ export function useSceneEffects({
     if (!THREE || !scene) return;
 
     // The weather overcasts the same profile and tints the lot's ground (#189).
-    applyTimeOfDay(THREE, scene, view.timeOfDay, view.weather, JSON.parse(shadowBoxKey) as ShadowBox);
+    applyTimeOfDay(THREE, scene, view.timeOfDay, view.weather, JSON.parse(shadowBoxKey) as ShadowBox, sunSite);
     // The sun's angle/position changed, so the (static) shadow map must be
     // recomputed or shadows would stay frozen at the previous time of day.
     requestShadowUpdate();
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.timeOfDay, view.weather, shadowBoxKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.timeOfDay, view.weather, shadowBoxKey, sunSite]);
 
   // Lamps (#393): a fixed pool of point lights given to the lamps nearest
   // where the viewer is — the orbit target, or the walker in walkthrough —
@@ -1085,7 +1117,9 @@ export function useSceneEffects({
   // 400 ms catches orbit gestures, presets, floor switches and walking alike,
   // never per frame. Point lights cast no shadow, so neither the sky nor the
   // shadow map is rebuilt here.
-  const skyAtHour = useMemo(() => computeSkyProfile(view.timeOfDay), [view.timeOfDay]);
+  const skyAtHour = useMemo(() => computeSiteSkyProfile(view.timeOfDay, 'clear', sunSite), [view.timeOfDay, sunSite]);
+  // The lamps' shaders warm up before the true dusk too (#1106).
+  const lampHour = sunSite ? stylisedHour(sunSite.latitude, sunSite.day, view.timeOfDay) : view.timeOfDay;
   const lampLevel = skyAtHour.lamps;
   useEffect(() => {
     invalidate();
@@ -1113,7 +1147,7 @@ export function useSceneEffects({
     const camera = cameraRef.current;
     // Before dusk, compile the lit-pool shaders so the lamps come on without
     // a stall; repeated each hour step, it only compiles what is new.
-    if (lampLevel === 0 && lamps.length > 0 && isLampPrewarmHour(view.timeOfDay) && renderer && camera) {
+    if (lampLevel === 0 && lamps.length > 0 && isLampPrewarmHour(lampHour) && renderer && camera) {
       prewarmLampPool(renderer, scene, camera);
     }
     // With no more lamps than lights every lamp is lit wherever you look.
@@ -1123,7 +1157,7 @@ export function useSceneEffects({
       if (Math.hypot(focus.x - last.x, focus.y - last.y, focus.z - last.z) > LAMP_REASSIGN_DISTANCE) assign(focus);
     }, 400);
     return () => window.clearInterval(timer);
-  }, [isReady, invalidate, sceneRef, controlsRef, rendererRef, cameraRef, lampsKey, keepLampPoolLit, lampLevel, view.timeOfDay, walkthroughActive]);
+  }, [isReady, invalidate, sceneRef, controlsRef, rendererRef, cameraRef, lampsKey, keepLampPoolLit, lampLevel, lampHour, walkthroughActive]);
 
   // Outdoor
   // Read once per choice: it asks matchMedia.
@@ -1681,6 +1715,7 @@ export function useSceneEffects({
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
+        sunHours: planSunHours(layout, activeFloorIndex, view.showSunHours),
         ...planEditRef.current,
         hasCollision: (item) => hasCollisions(item, activeFloor.items, layout.width, layout.height, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
         // The plan fits the room and the items outside it, in the part of
@@ -1738,7 +1773,7 @@ export function useSceneEffects({
       removeRepaintHandler();
       if (paint2DRef.current === paint) paint2DRef.current = null;
     };
-  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
+  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, view.showSunHours, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
 
   // The dock folding, the tray opening or a panel mounting moves the plan's
   // free area: repaint. Keyed on the view alone, so a layout edit doesn't

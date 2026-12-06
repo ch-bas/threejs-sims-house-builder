@@ -102,6 +102,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     shuffleStreet: () => dispatch({ type: 'shuffleStreet', seed: randomStreetSeed() }),
     setEntrance: (entrance) => dispatch({ type: 'setEntrance', entrance }),
     setFrontage: (frontage) => dispatch({ type: 'setFrontage', frontage }),
+    setSunSite: (site) => dispatch({ type: 'setSunSite', site }),
     setSillHeight: (id, sillHeight) => dispatch({ type: 'setSillHeight', id, sillHeight }),
     setStairsShape: (id, shape, leadIn) =>
       dispatch({ type: 'setStairsShape', id, shape, ...(leadIn !== undefined ? { leadIn } : {}) }),

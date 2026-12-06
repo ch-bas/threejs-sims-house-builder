@@ -1,15 +1,16 @@
 'use client';
 
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useLayoutStore } from '../hooks/use-layout-store';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
 import { t as translate } from '../lib/i18n';
 import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
-import { SHOT_PRESETS, presetConditions, sceneLabel, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
+import { SHOT_PRESETS, presetConditions, sceneLabel, shotHour, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { FileOutcome } from '../lib/share-delivery';
-import type { CameraPreset } from '../lib/types';
+import type { CameraPreset, SunSite } from '../lib/types';
 
 // The album and its store load as photo mode first shows it (#912).
 const PhotoAlbum = lazy(() => import('./photo-album').then((module) => ({ default: module.PhotoAlbum })));
@@ -77,17 +78,19 @@ interface ShotPresetsProps {
   id: string;
   chosen: string | null;
   walking: boolean;
+  /** The house's true-sun site (#1106): the golden hour reads its sunset. */
+  site: SunSite | null;
   onPick(preset: ShotPreset): void;
 }
 
 /** W4 shot presets (#912): each a camera preset with its hour and weather. */
-function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Element {
+function ShotPresets({ id, chosen, walking, site, onPick }: ShotPresetsProps): JSX.Element {
   const t = useT();
   return (
     <div id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-presets" role="region" aria-label={t('panelsBView.presets')}>
       <div className="pc-photo-presets-grid">
         {SHOT_PRESETS.map((preset) => {
-          const scene = sceneLabel(preset.hour, preset.weather);
+          const scene = sceneLabel(shotHour(preset, site), preset.weather);
           return (
             <button
               key={preset.id}
@@ -134,6 +137,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const albumId = useId();
   const presetsId = useId();
   const album = usePhotoAlbum(onKeep ? houseId : undefined);
+  const sunSite = useLayoutStore((state) => state.layout.sunSite ?? null);
   const albumOpen = panel === 'album' && onKeep !== undefined;
   const presetsOpen = panel === 'presets' && onShoot !== undefined;
   useEffect(() => {
@@ -208,7 +212,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   };
   const pick = (preset: ShotPreset) => {
     if (!onShoot) return;
-    onShoot(presetConditions(preset), preset.camera);
+    onShoot(presetConditions(preset, sunSite), preset.camera);
     setChosen(preset.id);
     setMessage(() => () => shotPresetLabel(preset.id));
   };
@@ -238,7 +242,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           />
         </Suspense>
       )}
-      {presetsOpen && <ShotPresets id={presetsId} chosen={chosen} walking={walking} onPick={pick} />}
+      {presetsOpen && <ShotPresets id={presetsId} chosen={chosen} walking={walking} site={sunSite} onPick={pick} />}
       <div
         className="pc-glass pc-glass--dark pc-photo-bar-row"
         style={{
