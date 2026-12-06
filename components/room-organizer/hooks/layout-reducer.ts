@@ -53,10 +53,9 @@ import {
   clampEntrance,
   clipWallToPorch,
   entranceBackWall,
-  entranceEditProblem,
   entranceGeometry,
+  entranceNewlyNearCut,
   entrancePlanOutline,
-  entranceProblem,
   entranceWithinStorey,
   sameEntrance,
 } from '../lib/street';
@@ -1789,17 +1788,18 @@ export function resizeRefusal(layout: RoomLayout, width: number, depth: number):
 }
 
 /**
- * Why this porch can't be set, or null (#1144): a change that would put its
- * back wall in the cut corner's wall. A porch the cut stops outright is kept
+ * Why this porch can't be set, or null (#1144): a change that would newly
+ * put its back wall in the cut corner's wall, or nearer it than it stood. A
+ * porch the cut stops outright is kept
  * unbuilt, as before, and the Site panel says why.
  */
 export function entranceRefusal(layout: RoomLayout, requested: EntranceSpec | null): string | null {
   if (requested === null) return null;
   const next = syncEntrance(layout, requested);
   if (next === layout || !next.entrance) return null;
-  const context = { width: next.width, depth: next.height, cutout: next.cutout, floors: next.floors, ...(next.terrain ? { terrain: next.terrain } : {}) };
-  const near = entranceProblem(next.entrance, context) === null && entranceEditProblem(next.entrance, context) === 'cutout-clash';
-  return near ? ENTRANCE_PROBLEM_LABELS['cutout-clash'] : null;
+  const context = (house: RoomLayout) => ({ width: house.width, depth: house.height, cutout: house.cutout, floors: house.floors, ...(house.terrain ? { terrain: house.terrain } : {}) });
+  const before = layout.entrance ? { entrance: layout.entrance, ctx: context(layout) } : null;
+  return entranceNewlyNearCut({ entrance: next.entrance, ctx: context(next) }, before) ? ENTRANCE_PROBLEM_LABELS['cutout-clash'] : null;
 }
 
 /**

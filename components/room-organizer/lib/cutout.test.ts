@@ -7,7 +7,7 @@ import { floorKeepOut } from './floor-keep-out';
 import { collisionReason, snapToWall } from './geometry';
 import { snapOpeningToWall } from './opening-snap';
 import { parseStoredLayout } from './schema';
-import { ENTRANCE_DOOR_ID, ENTRANCE_PROBLEM_LABELS, ENTRANCE_WALL_ID, entranceEditProblem, entranceGeometry, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_PROBLEM_LABELS, ENTRANCE_WALL_ID, entranceGeometry, entranceProblem } from './street';
 import { advanceWalker, boxCollider, buildShellColliders, buildWalkColliders, sightBlocked } from './walk-collision';
 import { findSeat } from './walk-interact';
 import { buildWalkWorld, walkSurfaceAt, type WalkSurface } from './walk-world';
@@ -604,8 +604,6 @@ describe('a porch back wall by the notch (#1144)', () => {
 
   it('a new porch that close is refused, with why', () => {
     expect(entranceProblem(entrance, context)).toBeNull();
-    expect(entranceEditProblem(entrance, context)).toBe('cutout-clash');
-    expect(entranceEditProblem({ ...entrance, depth: 1.8 }, context)).toBeNull();
     expect(entranceRefusal(layout, entrance)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
     const current = state(layout);
     expect(layoutReducer(current, { type: 'setEntrance', entrance })).toBe(current);
@@ -633,6 +631,30 @@ describe('a porch back wall by the notch (#1144)', () => {
     expect(loaded.entrance).toEqual(old.entrance);
     expect(loaded.floors[0]!.interiorWalls).toEqual(old.floors[0]!.interiorWalls);
     expect(loaded.floors[0]!.items).toEqual(old.floors[0]!.items);
+  });
+
+  it('a resize that leaves it no nearer is allowed', () => {
+    const old = saved();
+    expect(resizeRefusal(old, 8, 6)).toBeNull();
+    expect(run(old, { type: 'setWidth', width: 8 }).width).toBe(8);
+    expect(resizeRefusal(old, 7, 6.5)).toBeNull();
+  });
+
+  it('a porch edit may move it further out, not nearer', () => {
+    const old = saved();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.9 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.93 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, width: 1.8 })).toBeNull();
+    expect(entranceRefusal(old, { ...old.entrance!, depth: 1.97 })).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+  });
+
+  it('a resize that brings a clear porch into the band is refused', () => {
+    const house = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 3 } });
+    const built = run(house, { type: 'setEntrance', entrance: { ...entrance, depth: 2.9 } });
+    expect(built.floors[0]!.interiorWalls?.some((wall) => wall.id === ENTRANCE_WALL_ID)).toBe(true);
+    expect(resizeRefusal(built, 7, 5.9)).toBe(ENTRANCE_CLASH_REFUSAL);
+    const current = state(built);
+    expect(layoutReducer(current, { type: 'setHeight', height: 5.9 })).toBe(current);
   });
 
   it('an unrelated edit keeps it too', () => {

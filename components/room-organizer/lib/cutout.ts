@@ -20,7 +20,7 @@ import { isCeilingHung, isWallHung } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, settleWallMountedItem } from './opening-snap';
 import { regionsOutside } from './room-detect';
 import { storeyHeight } from './storeys';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, clipWallToPorch, entranceEditProblem, entrancePlanOutline, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, clipWallToPorch, entranceNewlyNearCut, entrancePlanOutline, entranceProblem } from './street';
 import { MIN_WALL_LENGTH } from './wall-snap';
 import { clampZoneRect, isRoomZone, MIN_ZONE_SIZE, plainZone, regionShape, sameZone, zoneRings, zoneShapeFits } from './zones';
 import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofSpec, RoomLayout, RoomZone, Vec2 } from './types';
@@ -82,7 +82,10 @@ function clashesWithEntrance(before: RoomLayout, after: RoomLayout): boolean {
     floors: layout.floors,
     ...(layout.terrain ? { terrain: layout.terrain } : {}),
   });
-  return entranceProblem(before.entrance, context(before)) === null && entranceEditProblem(after.entrance, context(after)) === 'cutout-clash';
+  if (entranceProblem(before.entrance, context(before)) !== null) return false;
+  if (entranceProblem(after.entrance, context(after)) === 'cutout-clash') return true;
+  // Nor may the shape newly run its back wall into the notch's wall (#1144).
+  return entranceNewlyNearCut({ entrance: after.entrance, ctx: context(after) }, { entrance: before.entrance, ctx: context(before) });
 }
 
 /**
