@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: 'Druckt die Grundfläche jedes Objekts auf den gedruckten Etagen in diesem Maßstab, zum Ausschneiden und Auflegen auf den gedruckten Grundriss.',
   cutoutsNone: 'Auf den gedruckten Etagen gibt es keine Möbel zum Ausschneiden.',
   cutoutsTitle: 'Möbel zum Ausschneiden: {house}',
-  cutoutsIntro: 'Maßstab {scale}. Mit 100 % drucken und an den gestrichelten Linien ausschneiden.',
-  cutoutsCheck: 'Prüfe den Druck: Dieser Balken ist 1 m bei {scale}, auf dem Papier {length}.',
-  cutoutsShrunk: 'Der Grundriss passt in diesem Maßstab nicht aufs Papier und wird verkleinert gedruckt, daher passen diese Ausschnitte nicht dazu. Wähle einen gröberen Maßstab oder größeres Papier.',
+  cutoutsIntro: 'Mit 100 % drucken und an den gestrichelten Linien ausschneiden.',
+  cutoutsCheck: 'Prüfe den Druck: Dieser Balken ist {real} bei {scale}, auf dem Papier {length}.',
+  cutoutsShrunk: 'Der Grundriss passt in diesem Maßstab nicht aufs Papier und wird auf etwa {scale} verkleinert gedruckt. Diese Ausschnitte sind genauso verkleinert und passen zum gedruckten Grundriss.',
   cutoutsTooBig: 'Zu groß für die Seite in diesem Maßstab: {names}.',
 };

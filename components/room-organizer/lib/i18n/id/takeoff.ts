@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: 'Mencetak jejak setiap barang di lantai yang dicetak pada skala ini, untuk digunting dan diletakkan di atas denah cetak.',
   cutoutsNone: 'Tidak ada perabot untuk digunting di lantai yang dicetak.',
   cutoutsTitle: 'Guntingan perabot: {house}',
-  cutoutsIntro: 'Skala {scale}. Cetak pada 100% dan gunting di sepanjang garis putus-putus.',
-  cutoutsCheck: 'Periksa hasil cetak: batang ini 1 m pada {scale}, {length} di kertas.',
-  cutoutsShrunk: 'Denah tidak muat di kertas pada skala ini dan dicetak diperkecil, jadi guntingan ini tidak akan cocok. Pilih skala yang lebih kecil atau kertas yang lebih besar.',
+  cutoutsIntro: 'Cetak pada 100% dan gunting di sepanjang garis putus-putus.',
+  cutoutsCheck: 'Periksa hasil cetak: batang ini {real} pada {scale}, {length} di kertas.',
+  cutoutsShrunk: 'Denah tidak muat di kertas pada skala ini dan dicetak diperkecil menjadi sekitar {scale}. Guntingan ini diperkecil dengan cara yang sama, jadi cocok dengan denah cetak.',
   cutoutsTooBig: 'Terlalu besar untuk halaman pada skala ini: {names}.',
 };

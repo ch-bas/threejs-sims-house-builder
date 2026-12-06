@@ -5,7 +5,7 @@ import { useLengthUnit, useRoomEditor, useSelection } from '../contexts';
 import { useT } from '../hooks/use-t';
 import { cutoutItems, cutoutsDocument } from '../lib/plan-export/cutouts';
 import { printInPopup, printWhenLoaded } from '../lib/plan-export/print-popup';
-import { printedFloor, resolvePrintScale, type PrintOptions } from '../lib/plan-export/print-scale';
+import { printableArea, printedFloor, resolvePrint, sheetMm, shrinkFactor, type PrintOptions } from '../lib/plan-export/print-scale';
 import { InlineIcon } from '../plotcraft/icon';
 
 /**
@@ -34,8 +34,10 @@ export function CutoutsPrintButton({ options }: { options: PrintOptions }): JSX.
       onClick={() =>
         printInPopup('cutouts', () =>
           Promise.resolve((popup: Window) => {
-            const scale = resolvePrintScale(layout, activeFloor, options);
-            popup.document.write(cutoutsDocument(layout, items, scale, unit));
+            const { scale, contentWidthM, contentHeightM } = resolvePrint(layout, activeFloor, options);
+            // The plan's own shrink when it doesn't fit the paper, so the pieces match it.
+            const shrink = shrinkFactor(sheetMm(contentWidthM, contentHeightM, scale.denominator), printableArea(scale.paper, scale.orientation));
+            popup.document.write(cutoutsDocument(layout, items, scale, unit, shrink));
             popup.document.close();
             printWhenLoaded(popup);
           })

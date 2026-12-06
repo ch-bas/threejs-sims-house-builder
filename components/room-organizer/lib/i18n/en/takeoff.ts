@@ -93,11 +93,11 @@ export const takeoff = {
   cutoutsHintAll: 'Prints the footprint of every item on the printed floors at this scale, to cut out and lay on the printed plan.',
   cutoutsNone: 'There’s no furniture to cut out on the printed floors.',
   cutoutsTitle: 'Furniture cut-outs: {house}',
-  /** scale: "1:50 (A4 portrait)". */
-  cutoutsIntro: 'Scale {scale}. Print at 100% and cut along the dashed lines.',
-  /** scale: "1:50"; length: "20 mm". */
-  cutoutsCheck: 'Check the print: this bar is 1 m at {scale}, {length} on paper.',
-  cutoutsShrunk: 'The plan doesn’t fit the paper at this scale and prints shrunk, so these cut-outs won’t match it. Pick a coarser scale or bigger paper.',
+  cutoutsIntro: 'Print at 100% and cut along the dashed lines.',
+  /** real: "1 m" or "5'"; scale: "1:50"; length: "20 mm" or "0.79 in". */
+  cutoutsCheck: 'Check the print: this bar is {real} at {scale}, {length} on paper.',
+  /** scale: "1:100", the plan's scale as shrunk. */
+  cutoutsShrunk: 'The plan doesn’t fit the paper at this scale and prints shrunk to about {scale}. These cut-outs are shrunk the same way, so they match the printed plan.',
   /** names: a list of item names. */
   cutoutsTooBig: 'Too big for the page at this scale: {names}.',
 } as const;

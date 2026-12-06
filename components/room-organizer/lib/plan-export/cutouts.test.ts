@@ -55,5 +55,16 @@ describe('furniture cut-outs (#1126)', () => {
     expect(html).toContain('this bar is 1 m at 1:50, 20 mm on paper');
     expect(html).not.toContain('<Chair>');
     expect(html).toContain('fill="#999999"');
+    expect(html).toContain('1:50 (A3 landscape)');
+  });
+
+  it('shrinks with a plan that doesn’t fit, and checks in feet in imperial', () => {
+    const scale: PrintScale = { denominator: 50, orientation: 'portrait', paper: 'A4', fits: false };
+    const chair = makeItem({ id: 'c', name: 'Chair', width: 1, depth: 0.5 });
+    const html = cutoutsDocument(makeLayout(), [chair], scale, 'imperial', 0.5);
+    // Half size: 1:100, so a 1 m wide chair is 10 mm on paper.
+    expect(html).toContain('this bar is 5&#39; at 1:100, 0.60 in on paper');
+    expect(html).toContain('shrunk to about 1:100');
+    expect(html).toContain('points="0,0 10,0 10,5 0,5"');
   });
 });

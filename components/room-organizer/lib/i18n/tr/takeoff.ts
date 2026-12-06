@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: 'Yazdırılan katlardaki her eşyanın taban izini bu ölçekte yazdırır; kesip yazdırılmış planın üzerine koyabilirsiniz.',
   cutoutsNone: 'Yazdırılan katlarda kesilecek mobilya yok.',
   cutoutsTitle: 'Mobilya kesme şablonları: {house}',
-  cutoutsIntro: 'Ölçek {scale}. %100 boyutta yazdırın ve kesikli çizgilerden kesin.',
-  cutoutsCheck: 'Baskıyı kontrol edin: bu çubuk {scale} ölçeğinde 1 m, kâğıtta {length}.',
-  cutoutsShrunk: 'Plan bu ölçekte kâğıda sığmıyor ve küçültülerek yazdırılıyor, bu yüzden bu şablonlar planla eşleşmez. Daha küçük bir ölçek ya da daha büyük kâğıt seçin.',
+  cutoutsIntro: '%100 boyutta yazdırın ve kesikli çizgilerden kesin.',
+  cutoutsCheck: 'Baskıyı kontrol edin: bu çubuk {scale} ölçeğinde {real}, kâğıtta {length}.',
+  cutoutsShrunk: 'Plan bu ölçekte kâğıda sığmıyor ve yaklaşık {scale} ölçeğine küçültülerek yazdırılıyor. Bu şablonlar da aynı oranda küçültüldü, böylece basılı planla eşleşir.',
   cutoutsTooBig: 'Bu ölçekte sayfaya sığmayacak kadar büyük: {names}.',
 };

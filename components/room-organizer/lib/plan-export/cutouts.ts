@@ -7,7 +7,7 @@
  * either way is named instead.
  */
 
-import { formatSize, localiseDecimal, type LengthUnit } from '../format';
+import { formatMetres, formatSize, localiseDecimal, type LengthUnit } from '../format';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
 import { itemLabel, shownHouseName } from '../i18n/names';
@@ -153,25 +153,44 @@ function pieceSvg(piece: PlacedPiece, unit: LengthUnit): string {
       </g>`;
 }
 
-/** The scale check: a 1 m bar on paper. */
-function checkBar(denominator: number): string {
-  const length = 1000 / denominator;
+/** Feet in a metre's place on the check bar in imperial: 5 ft is about 1.5 m. */
+const CHECK_FEET = 5;
+const METRES_PER_FOOT = 0.3048;
+
+/** The scale check: a bar of `metres` (1 m, or 5 ft) at `denominator`, on paper. */
+function checkBar(metres: number, denominator: number): string {
+  const length = (metres * 1000) / denominator;
   return `<svg width="${round(length + 2)}mm" height="4mm" viewBox="-1 0 ${round(length + 2)} 4" aria-hidden="true"><path d="M0 0.5v3M${round(length)} 0.5v3M0 2h${round(length)}" stroke="#111" stroke-width="0.3" fill="none" /></svg>`;
 }
 
-/** The cut-out sheets as a printable document, at the scale and on the paper the plan prints on. */
-export function cutoutsDocument(layout: RoomLayout, items: readonly FurnitureItem[], scale: PrintScale, unit: LengthUnit): string {
+/** A length on paper in the shown unit: "20 mm", or "0.79 in". */
+function paperLength(mm: number, unit: LengthUnit): string {
+  return unit === 'imperial' ? `${localiseDecimal((mm / 25.4).toFixed(2))} in` : `${localiseDecimal(round(mm))} mm`;
+}
+
+/**
+ * The cut-out sheets as a printable document, at the scale and on the paper
+ * the plan prints on. `shrink` is the plan's own (`shrinkFactor`, 1 when it
+ * fits): a plan too big for the paper prints shrunk, and the pieces shrink
+ * with it so they still match it.
+ */
+export function cutoutsDocument(layout: RoomLayout, items: readonly FurnitureItem[], scale: PrintScale, unit: LengthUnit, shrink = 1): string {
   const printable = printableArea(scale.paper, scale.orientation);
   // The heading takes a little more than the plan's title block on the first page.
   const area = { width: printable.width, height: printable.height - HEADER_SLACK_MM };
-  const { pages, tooBig } = layoutCutouts(cutoutItems(items), scale.denominator, area);
+  const denominator = scale.denominator / Math.min(1, Math.max(shrink, 1e-3));
+  const { pages, tooBig } = layoutCutouts(cutoutItems(items), denominator, area);
   const house = shownHouseName(layout.name, layout.commission, layout.challenge);
   const title = t('takeoff.cutoutsTitle', { house });
-  const length = localiseDecimal(round(1000 / scale.denominator));
+  const barMetres = unit === 'imperial' ? CHECK_FEET * METRES_PER_FOOT : 1;
+  const shownScale = `1:${Math.round(denominator)}`;
   const header = `<h1>${escapeHtml(title)}</h1>
-      <p>${escapeHtml(t('takeoff.cutoutsIntro', { scale: printScaleLabel(scale) }))}</p>
-      ${scale.fits ? '' : `<p><strong>${escapeHtml(t('takeoff.cutoutsShrunk'))}</strong></p>`}
-      <p class="check">${checkBar(scale.denominator)} ${escapeHtml(t('takeoff.cutoutsCheck', { scale: `1:${scale.denominator}`, length: `${length} mm` }))}</p>
+      <p>${escapeHtml(printScaleLabel(scale))}</p>
+      <p>${escapeHtml(t('takeoff.cutoutsIntro'))}</p>
+      ${denominator === scale.denominator ? '' : `<p><strong>${escapeHtml(t('takeoff.cutoutsShrunk', { scale: shownScale }))}</strong></p>`}
+      <p class="check">${checkBar(barMetres, denominator)} ${escapeHtml(
+        t('takeoff.cutoutsCheck', { real: formatMetres(barMetres, 0, unit), scale: shownScale, length: paperLength((barMetres * 1000) / denominator, unit) })
+      )}</p>
       ${tooBig.length > 0 ? `<p><strong>${escapeHtml(t('takeoff.cutoutsTooBig', { names: listAnd(tooBig.map((item) => itemLabel(item))) }))}</strong></p>` : ''}`;
   const sheets = pages.map((pieces, index) => {
     const used = Math.max(...pieces.map((piece) => piece.y + piece.height));

@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: '印刷する階にあるすべてのアイテムの設置面をこの縮尺で印刷します。切り抜いて、印刷した間取り図の上に置けます。',
   cutoutsNone: '印刷する階に切り抜く家具がありません。',
   cutoutsTitle: '家具の切り抜き型紙：{house}',
-  cutoutsIntro: '縮尺 {scale}。100% で印刷し、点線に沿って切り抜いてください。',
-  cutoutsCheck: '印刷の確認：このバーは {scale} で 1 m、紙の上では {length} です。',
-  cutoutsShrunk: 'この縮尺では間取り図が用紙に収まらず縮小して印刷されるため、この型紙とは合いません。縮尺を小さくするか、大きい用紙を選んでください。',
+  cutoutsIntro: '100% で印刷し、点線に沿って切り抜いてください。',
+  cutoutsCheck: '印刷の確認：このバーは {scale} で {real}、紙の上では {length} です。',
+  cutoutsShrunk: 'この縮尺では間取り図が用紙に収まらず、約 {scale} に縮小して印刷されます。この型紙も同じだけ縮小しているので、印刷した間取り図と合います。',
   cutoutsTooBig: 'この縮尺ではページに収まりません：{names}。',
 };

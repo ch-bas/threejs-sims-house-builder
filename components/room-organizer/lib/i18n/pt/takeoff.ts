@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: 'Imprime a área ocupada por cada item dos andares impressos nesta escala, para recortar e posicionar sobre a planta impressa.',
   cutoutsNone: 'Não há móveis para recortar nos andares impressos.',
   cutoutsTitle: 'Recortes de móveis: {house}',
-  cutoutsIntro: 'Escala {scale}. Imprima em 100% e recorte pelas linhas tracejadas.',
-  cutoutsCheck: 'Confira a impressão: esta barra é 1 m em {scale}, {length} no papel.',
-  cutoutsShrunk: 'A planta não cabe no papel nesta escala e é impressa reduzida, então estes recortes não vão corresponder. Escolha uma escala menor ou um papel maior.',
+  cutoutsIntro: 'Imprima em 100% e recorte pelas linhas tracejadas.',
+  cutoutsCheck: 'Confira a impressão: esta barra é {real} em {scale}, {length} no papel.',
+  cutoutsShrunk: 'A planta não cabe no papel nesta escala e é impressa reduzida para cerca de {scale}. Estes recortes são reduzidos da mesma forma, então correspondem à planta impressa.',
   cutoutsTooBig: 'Grande demais para a página nesta escala: {names}.',
 };

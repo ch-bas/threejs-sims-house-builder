@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: 'Imprime l’emprise de chaque objet des étages imprimés à cette échelle, à découper et à poser sur le plan imprimé.',
   cutoutsNone: 'Aucun meuble à découper sur les étages imprimés.',
   cutoutsTitle: 'Meubles à découper : {house}',
-  cutoutsIntro: 'Échelle {scale}. Imprimez à 100 % et découpez le long des pointillés.',
-  cutoutsCheck: 'Vérifiez l’impression : cette barre fait 1 m à {scale}, soit {length} sur le papier.',
-  cutoutsShrunk: 'Le plan ne tient pas sur le papier à cette échelle et s’imprime réduit : ces découpes ne lui correspondront pas. Choisissez une échelle plus petite ou un papier plus grand.',
+  cutoutsIntro: 'Imprimez à 100 % et découpez le long des pointillés.',
+  cutoutsCheck: 'Vérifiez l’impression : cette barre fait {real} à {scale}, soit {length} sur le papier.',
+  cutoutsShrunk: 'Le plan ne tient pas sur le papier à cette échelle et s’imprime réduit à environ {scale}. Ces découpes sont réduites de même et correspondent donc au plan imprimé.',
   cutoutsTooBig: 'Trop grand pour la page à cette échelle : {names}.',
 };

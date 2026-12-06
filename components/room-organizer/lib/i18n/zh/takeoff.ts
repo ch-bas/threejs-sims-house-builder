@@ -79,8 +79,8 @@ export const takeoff: Translation<typeof en> = {
   cutoutsHintAll: '按此比例打印所打印楼层上每件物品的占地轮廓，剪下后可放在打印的平面图上。',
   cutoutsNone: '所打印的楼层上没有可剪的家具。',
   cutoutsTitle: '家具剪纸模板：{house}',
-  cutoutsIntro: '比例 {scale}。请按 100% 打印，并沿虚线剪下。',
-  cutoutsCheck: '检查打印：此标尺在 {scale} 下代表 1 米，纸上为 {length}。',
-  cutoutsShrunk: '平面图在此比例下超出纸张，会缩小打印，因此这些模板与它不匹配。请选择更小的比例或更大的纸张。',
+  cutoutsIntro: '请按 100% 打印，并沿虚线剪下。',
+  cutoutsCheck: '检查打印：此标尺在 {scale} 下代表 {real}，纸上为 {length}。',
+  cutoutsShrunk: '平面图在此比例下超出纸张，会缩小到约 {scale} 打印。这些模板也按同样比例缩小，因此与打印的平面图一致。',
   cutoutsTooBig: '在此比例下超出页面：{names}。',
 };
