@@ -86,15 +86,15 @@ describe('whatsNewFor', () => {
 describe('pickBullets', () => {
   it('spreads five picks across a long section, in order, first and last included', () => {
     const bullets = Array.from({ length: 10 }, (_, i) => `b${i}`);
-    expect(pickBullets(bullets)).toEqual(['b0', 'b2', 'b4', 'b6', 'b9']);
+    expect(pickBullets(bullets)).toEqual(['b0', 'b1', 'b3', 'b6', 'b9']);
     expect(pickBullets(['a', 'b'])).toEqual(['a', 'b']);
   });
 
-  it('picks the lines with a Show me marker first, then spreads the rest (#1153)', () => {
+  it('keeps the first line, then the lines with a Show me marker, then spreads the rest (#1153)', () => {
     const marked = (i: number) => `b${i} <!-- show-me: language -->`;
     const one = Array.from({ length: 10 }, (_, i) => (i === 5 ? marked(i) : `b${i}`));
-    expect(pickIndices(one)).toEqual([0, 2, 5, 6, 9]);
-    // More marked than fit: the picks spread across the marked ones alone.
+    expect(pickIndices(one)).toEqual([0, 1, 4, 5, 9]);
+    // More marked than fit: after the first, the picks spread across the marked ones alone.
     const many = Array.from({ length: 9 }, (_, i) => (i === 4 ? `b${i}` : marked(i)));
     expect(pickIndices(many)).toEqual([0, 1, 3, 6, 8]);
   });
@@ -115,12 +115,12 @@ describe('pickBullets', () => {
     for (const version of ['2.0.0', '2.1.0', '2.2.0', '2.3.0']) expect(lines(version)).toHaveLength(MAX_ITEMS);
   });
 
-  it('shows 2.3.0 by its Show me lines: nine are marked, so the five spread across them', () => {
+  it('shows 2.3.0 from its lead, the materials estimate, then four of its nine Show me lines', () => {
     expect(whatsNewFor(realChangelog(), '2.3.0')?.items.map((item) => item.split(' ').slice(0, 3).join(' '))).toEqual([
+      'A materials estimate',
       "Set the site's",
       'A wall bed,',
-      'Balconies, and pergolas',
-      'Seasons on the',
+      'Record a walk',
       "Each room's mood",
     ]);
   });

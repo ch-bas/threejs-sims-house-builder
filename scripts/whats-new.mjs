@@ -86,10 +86,11 @@ function spread(list, count) {
 
 /**
  * Up to `MAX_ITEMS` bullets, in file order. Bullets under the same bold
- * lead count as one area, which offers its first bullet. Areas whose
- * bullet carries a "Show me" marker come first: a release marks the lines
- * it wants to lead people to, its new language among them (#1153). When
- * more than `MAX_ITEMS` are marked, the picks spread across them; when
+ * lead count as one area, which offers its first bullet. The first area,
+ * the release's lead, is always shown. Of the others, areas whose bullet
+ * carries a "Show me" marker come next: a release marks the lines it
+ * wants to lead people to, its new language among them (#1153). When more
+ * are marked than slots are left, the picks spread across them; when
  * fewer, the rest spread across the unmarked areas, as a release that
  * ships two milestones lists one after the other and the first five would
  * all be the first one's. A spread always reaches the last area, where a
@@ -108,10 +109,11 @@ export function pickIndices(bullets) {
     areas.push(index);
   });
   if (areas.length <= MAX_ITEMS) return areas;
-  const marked = areas.filter((index) => hasShowMe(bullets[index]));
-  const picked = spread(marked, MAX_ITEMS);
-  const rest = areas.filter((index) => !marked.includes(index));
-  return [...picked, ...spread(rest, MAX_ITEMS - picked.length)].sort((a, b) => a - b);
+  const [lead, ...others] = areas;
+  const marked = others.filter((index) => hasShowMe(bullets[index]));
+  const picked = spread(marked, MAX_ITEMS - 1);
+  const rest = others.filter((index) => !marked.includes(index));
+  return [lead, ...picked, ...spread(rest, MAX_ITEMS - 1 - picked.length)].sort((a, b) => a - b);
 }
 
 /** The bullets `pickIndices` picks. */
