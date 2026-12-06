@@ -30,7 +30,7 @@ describe('wall paint translations (#1039)', () => {
     }
   });
 
-  it('sets a narrow no-break space before high punctuation in French', () => {
+  it('sets a no-break space before high punctuation in French', () => {
     for (const [key, message] of Object.entries(fr)) {
       expect(message, key).not.toMatch(/ [:;!?»]|« /);
     }

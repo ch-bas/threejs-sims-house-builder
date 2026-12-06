@@ -21,7 +21,7 @@ export const settings: Translation<typeof en> = {
   snapItemsLabel: 'Aimanter aux objets',
   snapItemsHint: 'Aligne sur les objets voisins',
   photoMode: 'Mode photo',
-  photoModeTitle: 'Mode photo : masquer l’interface et enregistrer une image',
+  photoModeTitle: 'Mode photo : masquer l’interface et enregistrer une image',
   photoModeOff: 'Mode photo — revenez à la vue 3D',
   help: 'Aide',
   tips: 'Astuces',
@@ -46,6 +46,6 @@ export const settings: Translation<typeof en> = {
   planShow: 'Afficher le plan 2D',
   planBack: 'Revenir à la vue 3D',
   language: 'Langue',
-  languageTitle: 'Langue : {name}',
-  languageUnavailable: 'Impossible de charger {name} : vérifiez la connexion et réessayez.',
+  languageTitle: 'Langue : {name}',
+  languageUnavailable: 'Impossible de charger {name} : vérifiez la connexion et réessayez.',
 };

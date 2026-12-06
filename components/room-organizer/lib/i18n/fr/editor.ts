@@ -1,9 +1,9 @@
 import { type MessageParams, type Translation, plural } from '../core';
 import type { editor as en } from '../en/editor';
 
-/** « Canapé » or « 3 objets »: the target of an undo label. */
+/** « Canapé » or « 3 objets »: the target of an undo label. */
 const what = (p: MessageParams): string =>
-  p.item !== undefined ? `« ${p.item} »` : plural(Number(p.count), { one: '{count} objet', other: '{count} objets' });
+  p.item !== undefined ? `« ${p.item} »` : plural(Number(p.count), { one: '{count} objet', other: '{count} objets' });
 /** The storey, when the house has several. */
 const on = (p: MessageParams): string => (p.floor !== undefined ? ` (${p.floor})` : '');
 const SIDES: Readonly<Record<string, string>> = { north: 'nord', east: 'est', south: 'sud', west: 'ouest' };
@@ -15,18 +15,18 @@ export const editor: Translation<typeof en> = {
   // lib/editor-notices.ts
   lockedNoteTouch: 'Verrouillé en place. Touchez Déverrouiller pour le déplacer ou le tourner.',
   lockedNotePointer: 'Verrouillé en place. Appuyez sur U ou sur Déverrouiller pour le déplacer ou le tourner.',
-  lockedOneTouch: 'L’objet « {item} » est verrouillé. Touchez Déverrouiller pour le déplacer ou le tourner.',
-  lockedOnePointer: 'L’objet « {item} » est verrouillé. Appuyez sur U ou sur Déverrouiller pour le déplacer ou le tourner.',
+  lockedOneTouch: 'L’objet « {item} » est verrouillé. Touchez Déverrouiller pour le déplacer ou le tourner.',
+  lockedOnePointer: 'L’objet « {item} » est verrouillé. Appuyez sur U ou sur Déverrouiller pour le déplacer ou le tourner.',
   lockedManyTouch: 'Ces {count} objets sont verrouillés. Touchez Déverrouiller pour les déplacer ou les tourner.',
   lockedManyPointer: 'Ces {count} objets sont verrouillés. Appuyez sur U ou sur Déverrouiller pour les déplacer ou les tourner.',
-  removedOne: 'Objet retiré : « {item} »',
+  removedOne: 'Objet retiré : « {item} »',
   removedMany: '{count} objets retirés',
-  removedOneFrom: 'Objet retiré de « {floor} » : « {item} »',
-  removedManyFrom: '{count} objets retirés de « {floor} »',
+  removedOneFrom: 'Objet retiré de « {floor} » : « {item} »',
+  removedManyFrom: '{count} objets retirés de « {floor} »',
   removedUnnamed: 'objet',
-  wallGoneWithOne: 'Mur démoli avec « {item} »',
+  wallGoneWithOne: 'Mur démoli avec « {item} »',
   wallGoneWithMany: 'Mur démoli avec les {count} objets qu’il portait',
-  wallsGoneWithOne: 'Cloisons supprimées avec « {item} »',
+  wallsGoneWithOne: 'Cloisons supprimées avec « {item} »',
   wallsGoneWithMany: 'Cloisons supprimées avec les {count} objets qu’elles portaient',
   undoStale: 'La maison a changé depuis. Utilisez Annuler dans la barre d’outils (Ctrl+Z) pour revenir en arrière.',
   undoButton: 'Annuler',
@@ -51,11 +51,11 @@ export const editor: Translation<typeof en> = {
   stepFinish: (p) => `modifier le revêtement${on(p)}`,
   stepFloorEdit: (p) => `modifier l’étage${on(p)}`,
   stepReorderFloors: 'réordonner les étages',
-  stepAddFloor: 'ajouter l’étage « {name} »',
-  stepRemoveFloor: 'supprimer l’étage « {name} »',
+  stepAddFloor: 'ajouter l’étage « {name} »',
+  stepRemoveFloor: 'supprimer l’étage « {name} »',
   stepChangeFloors: 'modifier les étages',
-  stepRenameFloor: 'renommer l’étage « {name} »',
-  stepLoad: 'charger « {name} »',
+  stepRenameFloor: 'renommer l’étage « {name} »',
+  stepLoad: 'charger « {name} »',
   stepHouseShape: 'modifier la forme de la maison',
   stepSeveralFloors: 'modifier plusieurs étages',
   stepRenameHouse: 'renommer la maison',
@@ -79,21 +79,21 @@ export const editor: Translation<typeof en> = {
     const locked = Number(p.locked);
     const stayed =
       locked > 0
-        ? ` ; ${plural(locked, { one: '{count} objet verrouillé est resté en place', other: '{count} objets verrouillés sont restés en place' })}`
+        ? ` ; ${plural(locked, { one: '{count} objet verrouillé est resté en place', other: '{count} objets verrouillés sont restés en place' })}`
         : '';
     return `${turned} de ${p.degrees}°${stayed}.`;
   },
-  lockedOne: 'Objet « {item} » verrouillé.',
-  unlockedOne: 'Objet « {item} » déverrouillé.',
+  lockedOne: 'Objet « {item} » verrouillé.',
+  unlockedOne: 'Objet « {item} » déverrouillé.',
   lockedMany: '{count} objets verrouillés.',
   unlockedMany: '{count} objets déverrouillés.',
   undone: 'Annulé.',
   redone: 'Rétabli.',
-  undoneStep: 'Annulé : {label}.',
-  redoneStep: 'Rétabli : {label}.',
+  undoneStep: 'Annulé : {label}.',
+  redoneStep: 'Rétabli : {label}.',
   // lib/item-cycle.ts
-  selectedOf: 'Objet « {item} » sélectionné, {index} sur {count}.',
-  selectedOfLocked: 'Objet « {item} » sélectionné, {index} sur {count}. Verrouillé.',
+  selectedOf: 'Objet « {item} » sélectionné, {index} sur {count}.',
+  selectedOfLocked: 'Objet « {item} » sélectionné, {index} sur {count}. Verrouillé.',
 
   // three/roof.ts and lib/dormers.ts
   roofNone: 'Aucun toit',
@@ -127,11 +127,11 @@ export const editor: Translation<typeof en> = {
   cctvPtz: 'Dôme orientable et zoomable',
   cctvIndoor: 'Caméra intérieure compacte',
   cctvBattery: 'Caméra sans fil à projecteur',
-  cctvExample: 'p. ex. {brand} {model}',
+  cctvExample: 'p. ex. {brand} {model}',
 
   // lib/message-lists.ts and lib/announce.ts: joints and ends
   listSeparator: ', ',
-  listSemicolon: ' ; ',
+  listSemicolon: ' ; ',
   clauseSeparator: ', ',
   sentenceSeparator: ' ',
   sentenceEnd: '{text}.',

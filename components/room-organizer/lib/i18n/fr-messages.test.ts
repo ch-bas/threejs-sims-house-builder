@@ -81,12 +81,15 @@ describe('French messages (#1048)', () => {
     }
   });
 
-  it('sets a narrow no-break space before high punctuation and inside guillemets', () => {
+  // A no-break space (U+00A0), not the narrow one: the display font draws
+  // U+202F at almost nothing (#1152).
+  it('sets a no-break space before high punctuation and inside guillemets', () => {
     for (const [ns, [, french]] of Object.entries(PAIRS)) {
       for (const [key, message] of Object.entries(french)) {
         if (typeof message !== 'string') continue;
-        expect(message, `${ns}.${key}`).not.toMatch(/ [:;!?»]|« /);
-        expect(message, `${ns}.${key}`).not.toMatch(/«(?! )|(?<! )»/);
+        expect(message, `${ns}.${key}`).not.toMatch(/[ \u202f][:;!?»]|«[ \u202f]/);
+        expect(message, `${ns}.${key}`).not.toMatch(/«(?!\u00a0)|(?<!\u00a0)»/);
+        expect(message, `${ns}.${key}`).not.toContain('\u202f');
       }
     }
   });
