@@ -294,14 +294,15 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
  * The player's own photos and finishes (#1111) that any house in the backup
  * names, carried once each in `planImages`: they live in the same image store
  * under the same ref, so a restore (`storeBackupPlanImages`) puts them back
- * unchanged. One that can't be read stays out: the house then shows its
- * colours, and the backup still counts, as a photo is decoration.
+ * unchanged, with no cap on their number. One that can't be read (or is past
+ * a restore's cap) stays out, and `backupNamesPlanImages` then says the
+ * backup doesn't count, as for a floor plan.
  */
 async function withBackupUserImages(bundle: BackupBundle): Promise<BackupBundle> {
   const carried = bundle.planImages ?? {};
   const refs = userImageRefsInJson(JSON.stringify({ ...bundle, planImages: undefined })).filter((ref) => carried[ref] === undefined);
   if (refs.length === 0) return bundle;
-  const images = await import('./user-image-store').then(({ userImagesFor }) => userImagesFor(refs)).catch(() => ({}));
+  const images = await import('./user-image-store').then(({ userImagesFor }) => userImagesFor(refs).then((found) => found.images)).catch((): Record<string, string> => ({}));
   const kept = Object.fromEntries(Object.entries(images).filter(([, image]) => image.length <= MAX_STORAGE_ENTRY_CHARS));
   return Object.keys(kept).length === 0 ? bundle : { ...bundle, planImages: { ...carried, ...kept } };
 }
@@ -367,9 +368,13 @@ export const PLAN_IMAGES_NOT_IN_BACKUP =
 export function backupNamesPlanImages(bundle: BackupBundle): boolean {
   // A restore point or kept version naming an image the file doesn't carry (#936).
   // A restore leaves out an image past its cap: that one counts as missing too.
-  if (snapshotPlanRefs(bundle).some((ref) => (bundle.planImages?.[ref]?.length ?? Infinity) > MAX_STORAGE_ENTRY_CHARS)) return true;
+  const carried = (ref: string): boolean => (bundle.planImages?.[ref]?.length ?? Infinity) <= MAX_STORAGE_ENTRY_CHARS;
+  if (snapshotPlanRefs(bundle).some((ref) => !carried(ref))) return true;
+  const text = JSON.stringify({ ...bundle, planImages: undefined });
+  // A photo or image finish (#1111) any house names that the file doesn't carry.
+  if (userImageRefsInJson(text).some((ref) => !carried(ref))) return true;
   // No quotes: a recovered copy's raw text holds them escaped.
-  return JSON.stringify({ ...bundle, planImages: undefined }).includes('floorPlanImageRef');
+  return text.includes('floorPlanImageRef');
 }
 
 /**

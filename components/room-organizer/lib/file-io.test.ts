@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout, makeUnplacedItem } from './__testfixtures__/fixtures';
-import { inventoryCsv, readLayoutFromFile, scheduleCsv } from './file-io';
-import { MAX_LAYOUT_JSON_BYTES } from './schema';
+import { MAX_HOUSE_FILE_BYTES, inventoryCsv, readLayoutFromFile, scheduleCsv } from './file-io';
 
 describe('readLayoutFromFile', () => {
   it('reads a layout file', async () => {
@@ -12,7 +11,7 @@ describe('readLayoutFromFile', () => {
 
   it('refuses a file over the size budget without reading it (#332)', async () => {
     const text = vi.fn(() => Promise.resolve('{}'));
-    const huge = { size: MAX_LAYOUT_JSON_BYTES + 1, text } as unknown as File;
+    const huge = { size: MAX_HOUSE_FILE_BYTES + 1, text } as unknown as File;
     await expect(readLayoutFromFile(huge)).rejects.toThrow(/far larger than any house layout/);
     expect(text).not.toHaveBeenCalled();
   });

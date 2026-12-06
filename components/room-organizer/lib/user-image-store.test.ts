@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryPlanImageBackend, hashPlanImage } from './plan-image-store';
-import { adoptUserImages, fitWithin, keepUserImage, readUserImage, setUserImageBackendForTests, userImagesFor } from './user-image-store';
+import {
+  MAX_USER_IMAGE_FILE_BYTES,
+  adoptUserImages,
+  fitWithin,
+  importUserImageFile,
+  keepUserImage,
+  readUserImage,
+  setUserImageBackendForTests,
+  userImagesFor,
+} from './user-image-store';
 
 const IMAGE = 'data:image/jpeg;base64,/9j/AAAA';
 const OTHER = 'data:image/png;base64,iVBORw0KGgo=';
@@ -48,13 +57,33 @@ describe('user image store (#1111)', () => {
     const ref = (await keepUserImage(IMAGE))!.ref;
     const otherRef = (await hashPlanImage(OTHER))!;
     const carried = await userImagesFor([ref, otherRef]);
-    expect(carried).toEqual({ [ref]: IMAGE });
+    expect(carried).toEqual({ images: { [ref]: IMAGE }, missing: [otherRef] });
 
     const fresh = new Map<string, string>();
     setUserImageBackendForTests(createMemoryPlanImageBackend(fresh));
-    expect(await adoptUserImages({ ...carried, [otherRef]: IMAGE, junk: 3 })).toBe(1);
+    expect(await adoptUserImages({ ...carried.images, [otherRef]: IMAGE, junk: 3 })).toEqual({ stored: 1, sessionOnly: 0, refused: 2 });
     expect(fresh.get(ref)).toBe(IMAGE);
     expect(fresh.has(otherRef)).toBe(false);
-    expect(await adoptUserImages('nope')).toBe(0);
+    expect(await adoptUserImages('nope')).toEqual({ stored: 0, sessionOnly: 0, refused: 0 });
+    // No store: kept for the session, and said so.
+    setUserImageBackendForTests(null);
+    expect(await adoptUserImages({ [ref]: IMAGE })).toEqual({ stored: 0, sessionOnly: 1, refused: 0 });
+  });
+
+  it('caps the images one file carries in all, and names those left out', async () => {
+    setUserImageBackendForTests(createMemoryPlanImageBackend());
+    const first = (await keepUserImage(IMAGE))!.ref;
+    const second = (await keepUserImage(OTHER))!.ref;
+    expect(await userImagesFor([first, second], IMAGE.length)).toEqual({ images: { [first]: IMAGE }, missing: [second] });
+    // No cap on their number.
+    const many = await Promise.all(Array.from({ length: 70 }, (_, i) => keepUserImage(`data:image/png;base64,AAAA${i}`)));
+    const all = await userImagesFor(many.map((kept) => kept!.ref));
+    expect(Object.keys(all.images)).toHaveLength(70);
+  });
+
+  it('refuses a picked file past 25 MB without reading it, and one that is not an image', async () => {
+    const huge = { type: 'image/jpeg', size: MAX_USER_IMAGE_FILE_BYTES + 1 } as unknown as File;
+    expect(await importUserImageFile(huge)).toBe('too-large');
+    expect(await importUserImageFile(new File(['x'], 'a.txt', { type: 'text/plain' }))).toBe('not-image');
   });
 });

@@ -20,4 +20,11 @@ export const photos: Translation<typeof en> = {
   unreadable: "Cette image n’a pas pu être lue.",
   sessionOnly: "Ce navigateur n’a pas pu garder l’image : elle reste visible jusqu’à la fermeture de la page.",
   shareNote: "Les liens partagés ne transportent pas vos images : leurs couleurs s’affichent à la place.",
+  missing: "Cette image n’est pas sur cet appareil : sa couleur s’affiche à la place.",
+  wallsNote: "L’image va sur la face intérieure de chaque mur extérieur de cet étage, quel que soit le choix « Appliquer à ».",
+  tooLarge: "Ce fichier est trop volumineux pour être lu comme image (la limite est de 25 Mo).",
+  houseChanged: "La maison a changé pendant la lecture de l’image, elle n’a donc pas été utilisée. Choisissez-la à nouveau.",
+  importRefused: "Certaines images du fichier n’ont pas pu être lues : leurs surfaces affichent leurs couleurs.",
+  importSessionOnly: "Ce navigateur n’a pas pu conserver les images du fichier : elles ne s’affichent que jusqu’à la fermeture de la page.",
+  exportMissing: "Le fichier a été enregistré, mais certaines de vos images n’ont pas pu y être mises : leurs surfaces afficheront leurs couleurs.",
 };

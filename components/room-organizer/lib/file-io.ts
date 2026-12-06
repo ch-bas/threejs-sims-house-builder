@@ -4,7 +4,7 @@ import { t } from './i18n';
 import { downloadBlob, downloadTextFile, exportFileName } from './plan-export/download';
 import { anyPlanImagePending, resolvePlanImage } from './plan-image-ref';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
-import { USER_IMAGES_KEY, userImageRefs } from './user-images';
+import { MAX_FILE_USER_IMAGE_CHARS, USER_IMAGES_KEY, userImageRefs } from './user-images';
 import { zoneContains } from './zones';
 import type { FurnitureItem, RoomLayout, RoomZone } from './types';
 
@@ -21,9 +21,13 @@ export function downloadLayoutAsJson(layout: RoomLayout): void {
     if (refs.length === 0) save({});
     else
       void import('./user-image-store')
-        .then(({ userImagesFor }) => userImagesFor(refs))
-        .catch(() => ({}))
-        .then(save);
+        // Capped in all, so the file opens again (`readHouseFile`).
+        .then(({ userImagesFor }) => userImagesFor(refs, MAX_FILE_USER_IMAGE_CHARS))
+        .catch(() => ({ images: {}, missing: refs }))
+        .then(({ images, missing }) => {
+          save(images);
+          if (missing.length > 0) notify(t('photos.exportMissing'), 'error');
+        });
   };
   // The file stands alone: an image still only named by ref is fetched (#936).
   if (!anyPlanImagePending(layout)) {
@@ -38,23 +42,43 @@ export function downloadLayoutAsJson(layout: RoomLayout): void {
   });
 }
 
-export async function readLayoutFromFile(file: File): Promise<RoomLayout> {
+/** The largest house file read at all: a house and the images it carries (#1111), each with its own cap. */
+export const MAX_HOUSE_FILE_BYTES = MAX_LAYOUT_JSON_BYTES + MAX_FILE_USER_IMAGE_CHARS;
+
+function tooLarge(bytes: number, limit: number): Error {
+  return new Error(t('storage.fileTooLarge', { size: localiseDecimal((bytes / (1024 * 1024)).toFixed(1)), limit: formatNumber(limit / (1024 * 1024)) }));
+}
+
+/**
+ * A house file: the house, and the player's images it carries (#1111),
+ * still unchecked — the caller puts them in the image store
+ * (`adoptUserImages`) only once the house is to open.
+ */
+export async function readHouseFile(file: File): Promise<{ layout: RoomLayout; images: unknown }> {
   // Checked before reading: a multi-hundred-MB file would otherwise be read
   // and parsed whole before the schema ever saw it (#332).
-  if (file.size > MAX_LAYOUT_JSON_BYTES) {
-    const limitMb = MAX_LAYOUT_JSON_BYTES / (1024 * 1024);
-    throw new Error(t('storage.fileTooLarge', { size: localiseDecimal((file.size / (1024 * 1024)).toFixed(1)), limit: formatNumber(limitMb) }));
-  }
+  if (file.size > MAX_HOUSE_FILE_BYTES) throw tooLarge(file.size, MAX_LAYOUT_JSON_BYTES);
   const text = await file.text();
   const parsed: unknown = JSON.parse(text);
+  const record = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  const images = record?.[USER_IMAGES_KEY];
+  // The house part has the layout cap; only the images may take the rest.
+  if (images !== undefined && record) {
+    const houseBytes = new Blob([JSON.stringify({ ...record, [USER_IMAGES_KEY]: undefined })]).size;
+    if (houseBytes > MAX_LAYOUT_JSON_BYTES) throw tooLarge(houseBytes, MAX_LAYOUT_JSON_BYTES);
+  } else if (file.size > MAX_LAYOUT_JSON_BYTES) {
+    throw tooLarge(file.size, MAX_LAYOUT_JSON_BYTES);
+  }
   const layout = parseStoredLayout(parsed);
   if (!layout) {
     throw new Error(t('storage.fileNotLayout'));
   }
-  // The images the file carries (#1111) go to the image store before the house opens.
-  const images = (parsed as Record<string, unknown>)[USER_IMAGES_KEY];
-  if (images !== undefined) await import('./user-image-store').then(({ adoptUserImages }) => adoptUserImages(images)).catch(() => 0);
-  return layout;
+  return { layout, images };
+}
+
+/** A house file's house alone (its images are not kept). */
+export async function readLayoutFromFile(file: File): Promise<RoomLayout> {
+  return (await readHouseFile(file)).layout;
 }
 
 /** Longest-edge cap for a stored floor plan, in pixels. */

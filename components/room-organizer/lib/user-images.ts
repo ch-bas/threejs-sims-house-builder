@@ -26,6 +26,22 @@ export const PHOTO_TYPES: ReadonlySet<string> = new Set(['painting', 'tv', 'rug'
  * the house's own keys: the schema leaves it out, the importer stores it.
  */
 export const USER_IMAGES_KEY = 'userImages';
+/** Most data URL characters of images one house file carries beside the house (about a hundred photos). */
+export const MAX_FILE_USER_IMAGE_CHARS = 32 * 1024 * 1024;
+
+const storedListeners = new Set<(ref: string) => void>();
+
+/** Called by the image store each time an image is kept (stored or for the session): the scene retries it. */
+export function noteUserImageStored(ref: string): void {
+  for (const listener of [...storedListeners]) listener(ref);
+}
+
+export function subscribeUserImageStored(listener: (ref: string) => void): () => void {
+  storedListeners.add(listener);
+  return () => {
+    storedListeners.delete(listener);
+  };
+}
 
 /** Tile edge limits in metres: 2 cm to 20 m (a mural across a whole wall). */
 export const MIN_TILE_SIZE = 0.02;

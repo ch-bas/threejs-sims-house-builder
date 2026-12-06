@@ -20,4 +20,11 @@ export const photos: Translation<typeof en> = {
   unreadable: "无法读取该图片。",
   sessionOnly: "此浏览器无法保存该图片，它只会显示到页面关闭为止。",
   shareNote: "分享链接不包含你的图片：那里显示的是它们的颜色。",
+  missing: "此图片不在这台设备上，因此显示的是它的颜色。",
+  wallsNote: "无论“应用到”选择什么，图片都会铺在这一层每面外墙的内侧。",
+  tooLarge: "该文件太大，无法作为图片读取（上限为 25 MB）。",
+  houseChanged: "读取图片时房屋发生了变化，因此未使用该图片。请重新选择。",
+  importRefused: "文件中的部分图片无法读取，因此相应表面显示其颜色。",
+  importSessionOnly: "此浏览器无法保存文件中的图片，它们只会显示到页面关闭为止。",
+  exportMissing: "文件已保存，但你的部分图片无法放入其中：相应表面将显示其颜色。",
 };

@@ -3,7 +3,7 @@ import { notify } from '../lib/editor-notices';
 import {
   downloadCanvasAsPng,
   downloadLayoutAsGlb,
-  readLayoutFromFile,
+  readHouseFile,
 } from '../lib/file-io';
 import { t } from '../lib/i18n';
 import { shownHouseName } from '../lib/i18n/names';
@@ -53,6 +53,15 @@ export interface UseImportExportResult {
   handleShareLink(): Promise<void>;
   /** Resolves true when the file replaced the current house. */
   handleImport(file: File): Promise<boolean>;
+}
+
+/** Put a house file's images in the image store and say if some didn't make it (#1111). */
+async function adoptFileImages(images: unknown): Promise<void> {
+  const adopted = await import('../lib/user-image-store')
+    .then(({ adoptUserImages }) => adoptUserImages(images))
+    .catch(() => ({ stored: 0, sessionOnly: 0, refused: 1 }));
+  if (adopted.refused > 0) notify(t('photos.importRefused'), 'error');
+  else if (adopted.sessionOnly > 0) notify(t('photos.importSessionOnly'), 'info');
 }
 
 export function useImportExport({
@@ -177,8 +186,11 @@ export function useImportExport({
       try {
         // A file naming its floor-plan image by ref (a stored house's raw
         // download) gets it from this browser's image store, if it is there (#936).
-        const next = await resolvePlanImage(await readLayoutFromFile(file));
+        const read = await readHouseFile(file);
+        const next = await resolvePlanImage(read.layout);
         if (!(await confirmReplace(layout, { title: t('notices.replaceTitleImported', { name: shownHouseName(next.name, next.commission, next.challenge, next.cozy) }) }))) return false;
+        // The images the file carries (#1111) are kept only once the house is to open.
+        if (read.images !== undefined) await adoptFileImages(read.images);
         // The house on screen after the answer, not when it asked.
         snapshotBeforeReplace(layoutStore.getState().layout);
         commitHistoryNow();

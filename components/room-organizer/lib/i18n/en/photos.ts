@@ -20,4 +20,11 @@ export const photos = {
   unreadable: 'That image couldn’t be read.',
   sessionOnly: 'This browser couldn’t keep the image, so it shows only until the page is closed.',
   shareNote: 'Share links don’t carry your images: their colours show there.',
+  missing: 'This image isn’t on this device, so its colour shows instead.',
+  wallsNote: 'The image goes on the inside of every outer wall of this storey, whatever Apply To picks.',
+  tooLarge: 'That file is too large to read as an image (the limit is 25 MB).',
+  houseChanged: 'The house changed while the image was being read, so it wasn’t used. Pick it again.',
+  importRefused: 'Some of the file’s images couldn’t be read, so their surfaces show their colours.',
+  importSessionOnly: 'This browser couldn’t keep the file’s images, so they show only until the page is closed.',
+  exportMissing: 'The file was saved, but some of your images couldn’t be put in it: their surfaces will show their colours.',
 };

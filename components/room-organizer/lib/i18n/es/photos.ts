@@ -20,4 +20,11 @@ export const photos: Translation<typeof en> = {
   unreadable: "No se pudo leer esa imagen.",
   sessionOnly: "Este navegador no pudo guardar la imagen, así que solo se verá hasta que se cierre la página.",
   shareNote: "Los enlaces compartidos no llevan tus imágenes: allí se ven sus colores.",
+  missing: "Esta imagen no está en este dispositivo, así que se muestra su color.",
+  wallsNote: "La imagen va en la cara interior de cada pared exterior de esta planta, elija lo que elija «Aplicar a».",
+  tooLarge: "Ese archivo es demasiado grande para leerlo como imagen (el límite es de 25 MB).",
+  houseChanged: "La casa cambió mientras se leía la imagen, así que no se usó. Vuelve a elegirla.",
+  importRefused: "Algunas imágenes del archivo no se pudieron leer, así que sus superficies muestran sus colores.",
+  importSessionOnly: "Este navegador no pudo guardar las imágenes del archivo, así que solo se ven hasta que se cierre la página.",
+  exportMissing: "El archivo se guardó, pero algunas de tus imágenes no se pudieron incluir: sus superficies mostrarán sus colores.",
 };

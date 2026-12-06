@@ -54,17 +54,40 @@ export const DOWNLOAD_WITHOUT_PLAN_IMAGE =
  * can't be had. Resolves whether the file holds every image it names.
  */
 export function downloadStoredHouse(raw: string, fileName: string): Promise<boolean> {
-  if (!raw.includes('"floorPlanImageRef"')) {
+  if (!raw.includes('"floorPlanImageRef"') && !raw.includes('sha256-')) {
     downloadRawLayout(raw, fileName);
     return Promise.resolve(true);
   }
-  return import('./plan-image-store')
-    .then(({ inlineRawPlanImages }) => inlineRawPlanImages(raw))
-    .catch(() => raw)
-    .then((text) => {
+  const planned = raw.includes('"floorPlanImageRef"')
+    ? import('./plan-image-store').then(({ inlineRawPlanImages }) => inlineRawPlanImages(raw)).catch(() => raw)
+    : Promise.resolve(raw);
+  return planned
+    .then((text) => withRawUserImages(text))
+    .then(({ text, whole }) => {
       downloadRawLayout(text, fileName);
-      return !text.includes('"floorPlanImageRef"');
+      return whole && !text.includes('"floorPlanImageRef"');
     });
+}
+
+/**
+ * The stored house's text with the player's own images it names (#1111)
+ * beside it, as the house download carries them, and whether every one
+ * could be had. Text that isn't a JSON object goes out as it is.
+ */
+async function withRawUserImages(text: string): Promise<{ text: string; whole: boolean }> {
+  try {
+    const { MAX_FILE_USER_IMAGE_CHARS, USER_IMAGES_KEY, userImageRefsInJson } = await import('./user-images');
+    const refs = userImageRefsInJson(text);
+    if (refs.length === 0) return { text, whole: true };
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return { text, whole: false };
+    const { userImagesFor } = await import('./user-image-store');
+    const { images, missing } = await userImagesFor(refs, MAX_FILE_USER_IMAGE_CHARS);
+    const house = Object.keys(images).length > 0 ? JSON.stringify({ ...parsed, [USER_IMAGES_KEY]: images }) : text;
+    return { text: house, whole: missing.length === 0 };
+  } catch {
+    return { text, whole: false };
+  }
 }
 // --- end #936 ---
 

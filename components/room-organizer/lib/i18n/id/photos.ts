@@ -20,4 +20,11 @@ export const photos: Translation<typeof en> = {
   unreadable: "Gambar itu tidak bisa dibaca.",
   sessionOnly: "Browser ini tidak bisa menyimpan gambar, jadi gambar hanya tampil sampai halaman ditutup.",
   shareNote: "Tautan yang dibagikan tidak membawa gambarmu: di sana warnanya yang tampil.",
+  missing: "Gambar ini tidak ada di perangkat ini, jadi warnanya yang ditampilkan.",
+  wallsNote: "Gambar dipasang di sisi dalam setiap dinding luar lantai ini, apa pun pilihan “Terapkan ke”.",
+  tooLarge: "File itu terlalu besar untuk dibaca sebagai gambar (batasnya 25 MB).",
+  houseChanged: "Rumah berubah saat gambar sedang dibaca, jadi gambar tidak dipakai. Pilih lagi.",
+  importRefused: "Beberapa gambar dalam file tidak dapat dibaca, jadi permukaannya menampilkan warnanya.",
+  importSessionOnly: "Browser ini tidak dapat menyimpan gambar dari file, jadi gambar hanya tampil sampai halaman ditutup.",
+  exportMissing: "File sudah disimpan, tetapi beberapa gambar Anda tidak dapat dimasukkan: permukaannya akan menampilkan warnanya.",
 };

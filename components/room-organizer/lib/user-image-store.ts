@@ -20,6 +20,7 @@
 
 import { isPlanImageRef, within } from './plan-image-ref';
 import { createIndexedDbPlanImageBackend, hashPlanImage, type PlanImageBackend } from './plan-image-store';
+import { noteUserImageStored } from './user-images';
 
 /** Longest edge an imported image keeps, in pixels: a sharp photo on a frame, a fine tile. */
 export const MAX_USER_IMAGE_EDGE = 1280;
@@ -27,8 +28,8 @@ export const MAX_USER_IMAGE_EDGE = 1280;
 const JPEG_QUALITY = 0.85;
 /** Longest data URL a file may carry for one image (a 1280 px JPEG is well under 1 MB). */
 export const MAX_USER_IMAGE_CHARS = 4_000_000;
-/** Most images one file may carry. */
-export const MAX_USER_IMAGES_PER_FILE = 64;
+/** Largest picked file read at all (a phone camera's photo is well under it). */
+export const MAX_USER_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
 /** How long a read or a store waits for IndexedDB. */
 export const USER_IMAGE_WAIT_MS = 5000;
 
@@ -93,6 +94,8 @@ export async function keepUserImage(image: string): Promise<{ ref: string; store
     USER_IMAGE_WAIT_MS,
     () => false
   );
+  // Shown wherever it waited, this tab's scene included.
+  noteUserImageStored(ref);
   return { ref, stored };
 }
 
@@ -118,32 +121,82 @@ export async function readUserImage(ref: string): Promise<string | null> {
   return image;
 }
 
-/** The images `refs` name that can be had, by ref: for a file that must stand alone. */
-export async function userImagesFor(refs: readonly string[]): Promise<Record<string, string>> {
+/**
+ * The images `refs` name that can be had, by ref, up to `maxChars` of data
+ * URL in all: for a file that must stand alone. `missing` lists those left
+ * out, unreadable here or past the cap, so the caller can say so.
+ */
+export async function userImagesFor(
+  refs: readonly string[],
+  maxChars: number = Infinity
+): Promise<{ images: Record<string, string>; missing: string[] }> {
   const images: Record<string, string> = {};
-  for (const ref of refs.slice(0, MAX_USER_IMAGES_PER_FILE)) {
+  const missing: string[] = [];
+  let total = 0;
+  for (const ref of refs) {
     const image = await readUserImage(ref);
-    if (image) images[ref] = image;
+    if (!image || total + image.length > maxChars) {
+      missing.push(ref);
+      continue;
+    }
+    total += image.length;
+    images[ref] = image;
   }
-  return images;
+  return { images, missing };
+}
+
+/** What putting a file's images back came to. */
+export interface AdoptedImages {
+  /** Stored in IndexedDB. */
+  stored: number;
+  /** Kept for this session only (no store, or a full one). */
+  sessionOnly: number;
+  /** Not images, or not the image their ref names. */
+  refused: number;
 }
 
 /**
  * Put back the images a file carries (`{ ref: dataUrl }`), each only if it
- * hashes to its ref; the number kept. Anything else in it is ignored.
+ * hashes to its ref. Anything that isn't an object brings nothing.
  */
-export async function adoptUserImages(value: unknown): Promise<number> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 0;
-  let kept = 0;
-  for (const [ref, image] of Object.entries(value).slice(0, MAX_USER_IMAGES_PER_FILE)) {
-    if (!isPlanImageRef(ref) || !isImageDataUrl(image) || (await hashPlanImage(image)) !== ref) continue;
-    if (await keepUserImage(image)) kept += 1;
+export async function adoptUserImages(value: unknown): Promise<AdoptedImages> {
+  const outcome: AdoptedImages = { stored: 0, sessionOnly: 0, refused: 0 };
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return outcome;
+  for (const [ref, image] of Object.entries(value)) {
+    const kept = isPlanImageRef(ref) && isImageDataUrl(image) && (await hashPlanImage(image)) === ref ? await keepUserImage(image) : null;
+    if (!kept) outcome.refused += 1;
+    else if (kept.stored) outcome.stored += 1;
+    else outcome.sessionOnly += 1;
   }
-  return kept;
+  return outcome;
 }
 
 /** Why an import gave no image. */
-export type UserImageRefusal = 'not-image' | 'unreadable';
+export type UserImageRefusal = 'not-image' | 'too-large' | 'unreadable';
+
+/** A decoded picture to draw: a bitmap, or an image element where `createImageBitmap` isn't there. */
+interface Decoded {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close(): void;
+}
+
+async function decode(file: File): Promise<Decoded> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+    } catch {
+      /* some formats only decode through an image element */
+    }
+  }
+  const image = new Image();
+  image.decoding = 'async';
+  image.src = await readAsDataUrl(file);
+  await image.decode();
+  return { source: image, width: image.naturalWidth, height: image.naturalHeight, close: () => undefined };
+}
 
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -155,26 +208,34 @@ function readAsDataUrl(file: Blob): Promise<string> {
 }
 
 /**
- * A picked file as a kept image: decoded, shrunk to `MAX_USER_IMAGE_EDGE`
+ * A picked file as a kept image: refused past `MAX_USER_IMAGE_FILE_BYTES`,
+ * decoded (an image bitmap where the browser has them), shrunk to `MAX_USER_IMAGE_EDGE`
  * on its longer edge, flattened on white and saved as JPEG. Data URLs only,
  * never `blob:` ones, which the page's CSP doesn't allow for images.
  */
 export async function importUserImageFile(file: File): Promise<{ ref: string; stored: boolean; aspect: number } | UserImageRefusal> {
   if (!file.type.startsWith('image/')) return 'not-image';
+  if (file.size > MAX_USER_IMAGE_FILE_BYTES) return 'too-large';
   try {
-    const source = new Image();
-    source.decoding = 'async';
-    source.src = await readAsDataUrl(file);
-    await source.decode();
-    const size = fitWithin(source.naturalWidth, source.naturalHeight, MAX_USER_IMAGE_EDGE);
+    const decoded = await decode(file);
+    // An SVG without a size decodes to nothing: no picture to keep.
+    if (!(decoded.width > 0 && decoded.height > 0)) {
+      decoded.close();
+      return 'unreadable';
+    }
+    const size = fitWithin(decoded.width, decoded.height, MAX_USER_IMAGE_EDGE);
     const canvas = document.createElement('canvas');
     canvas.width = size.width;
     canvas.height = size.height;
     const context = canvas.getContext('2d');
-    if (!context) return 'unreadable';
+    if (!context) {
+      decoded.close();
+      return 'unreadable';
+    }
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, size.width, size.height);
-    context.drawImage(source, 0, 0, size.width, size.height);
+    context.drawImage(decoded.source, 0, 0, size.width, size.height);
+    decoded.close();
     const kept = await keepUserImage(canvas.toDataURL('image/jpeg', JPEG_QUALITY));
     // Height over width, for a tile's first size.
     return kept ? { ...kept, aspect: size.height / size.width } : 'unreadable';
