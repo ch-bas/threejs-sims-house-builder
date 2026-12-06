@@ -572,6 +572,20 @@ describe('a north window on a narrower house stays on the north wall (#1141)', (
   });
 });
 
+describe('a north window on a narrower L stays on its run (#1141)', () => {
+  const window = (x: number) => makeItem({ id: 'w', type: 'window', name: 'Window', category: 'structure', width: 1.2, depth: 0.12, height: 1.2, position: { x, z: -4 }, rotation: 0 });
+  it.each([
+    ['ne', 4, 0.4, -0.6],
+    ['nw', 3, -1.2, -0.4],
+  ] as const)('%s cut, window at x %f', (corner, size, x, expected) => {
+    const layout = house({ cutout: { corner, width: size, depth: 3 }, floors: [makeFloor({ items: [window(x)] })] });
+    const item = run(layout, { type: 'setWidth', width: 8 }).floors[0]!.items[0]!;
+    expect(item.rotation).toBe(0);
+    expect(item.position!.z).toBeCloseTo(-4, 6);
+    expect(item.position!.x).toBeCloseTo(expected, 6);
+  });
+});
+
 describe('an item in the notch loads where it was saved (#1139)', () => {
   it('moveItem into the corner, then a reload, keeps the spot', () => {
     const chair = makeItem({ id: 'chair', width: 0.8, depth: 0.8, position: { x: -2, z: 2 } });

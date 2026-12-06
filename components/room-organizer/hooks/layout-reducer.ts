@@ -15,7 +15,7 @@ import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCov
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
-import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout } from '../lib/footprint';
+import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
@@ -1940,17 +1940,35 @@ function followExteriorWall(
   if (snap.wallKind !== 'exterior') return position;
   const dx = (to.width - from.width) / 2;
   const dz = (to.depth - from.depth) / 2;
-  // Along the wall it stays within the new wall's span (#1141): a point past
-  // its end is as near the side wall, and the settle would turn it onto that.
-  const along = (value: number, wallLength: number): number => {
-    const reach = Math.max(0, wallLength / 2 - item.width / 2);
-    return Math.max(-reach, Math.min(reach, value));
-  };
   // snapOpeningToWall's exterior candidates: north 0, south π, east −π/2, west π/2.
-  if (snap.rotation === 0) return { x: along(position.x, to.width), z: position.z - dz };
-  if (snap.rotation === Math.PI) return { x: along(position.x, to.width), z: position.z + dz };
-  if (snap.rotation === -Math.PI / 2) return { x: position.x + dx, z: along(position.z, to.depth) };
-  return { x: position.x - dx, z: along(position.z, to.depth) };
+  const side: WallId = snap.rotation === 0 ? 'north' : snap.rotation === Math.PI ? 'south' : snap.rotation === -Math.PI / 2 ? 'east' : 'west';
+  const moved =
+    side === 'north'
+      ? { x: position.x, z: position.z - dz }
+      : side === 'south'
+        ? { x: position.x, z: position.z + dz }
+        : side === 'east'
+          ? { x: position.x + dx, z: position.z }
+          : { x: position.x - dx, z: position.z };
+  // Along the wall it stays within the span of the run it was on, as built
+  // on the new outline, an L's included (#1141): a point past that run's end
+  // is as near the wall it meets there, and the settle would turn it onto that.
+  const distance = (wall: ShellWall): number => {
+    const x = Math.max(wall.x1, Math.min(wall.x2, position.x));
+    const z = Math.max(wall.z1, Math.min(wall.z2, position.z));
+    return Math.hypot(position.x - x, position.z - z);
+  };
+  const [was] = shellWalls({ width: from.width, height: from.depth, cutout: from.cutout })
+    .filter((wall) => wall.side === side)
+    .sort((a, b) => distance(a) - distance(b));
+  const run = was && shellWalls({ width: to.width, height: to.depth, cutout: to.cutout }).find((wall) => wall.id === was.id);
+  if (!run) return moved;
+  const clamp = (value: number, low: number, high: number): number => {
+    const from = low + item.width / 2;
+    const until = high - item.width / 2;
+    return from > until ? (low + high) / 2 : Math.max(from, Math.min(until, value));
+  };
+  return side === 'north' || side === 'south' ? { ...moved, x: clamp(moved.x, run.x1, run.x2) } : { ...moved, z: clamp(moved.z, run.z1, run.z2) };
 }
 
 /** Interior walls of the active floor — what wall-mounted items settle against. */
