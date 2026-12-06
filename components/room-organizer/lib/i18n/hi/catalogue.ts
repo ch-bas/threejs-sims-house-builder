@@ -312,4 +312,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'सीढ़ी लिफ़्ट',
   'template:officeGuest': 'दफ़्तर और मेहमान कमरा',
   'template:inLawSuite': 'भूतल पर बुज़ुर्गों का सुइट',
+
+  // #1123: the pet's things.
+  'pet-bed': 'पालतू का बिस्तर',
+  'pet-bowl': 'पालतू के कटोरे',
+  'cat-tree': 'कैट ट्री',
+  'pet-flap': 'पालतू का दरवाज़ा',
 };

@@ -248,6 +248,12 @@ export const FURNITURE_CATALOG = [
   // People / scale references
   { type: 'person', category: 'people', name: 'Adult', width: 0.5, depth: 0.3, height: 1.75, color: '#8FA3BF', icon: '🧍', price: 0 },
   { type: 'pet', category: 'people', name: 'Pet', width: 0.45, depth: 0.65, height: 0.4, color: '#A1887F', icon: '🐕', price: 0 },
+  // #1123: the pet's things. In EXPLORE the pet naps in its bed or up on the
+  // cat tree, eats from its bowl, and goes out through a flap in an outside wall.
+  { type: 'pet-bed', category: 'people', name: 'Pet Bed', width: 0.7, depth: 0.55, height: 0.2, color: '#8D6E63', icon: '🧺', price: 45 },
+  { type: 'pet-bowl', category: 'people', name: 'Pet Bowls', width: 0.4, depth: 0.22, height: 0.09, color: '#E57373', icon: '🥣', price: 15 },
+  { type: 'cat-tree', category: 'people', name: 'Cat Tree', width: 0.6, depth: 0.6, height: 1.3, color: '#BCAAA4', icon: '🐈', price: 90 },
+  { type: 'pet-flap', category: 'people', name: 'Pet Flap', width: 0.36, depth: 0.05, height: 0.42, color: '#ECEFF1', icon: '🚪', price: 60 },
 
   // Structure
   { type: 'stairs', category: 'structure', name: 'Stairs', width: 1.2, depth: 2.4, height: 3.0, color: '#8B4513', icon: '🪜', price: 1500 },
