@@ -92,11 +92,13 @@ describe('the move-in day (#1023)', () => {
     expect(kindsOf(result)).not.toContain('ateAtTable');
   });
 
-  it('pays the leftover: the hard budget’s remainder, else the brief less the spend', () => {
+  it('pays the leftover: the client’s funds less the spend, whatever the house’s own funds say (#1129)', () => {
     const priced = familyHouse({ floors: familyHouse().floors.map((f) => ({ ...f, items: f.items.map((it) => ({ ...it, price: 100 })) })) });
     const count = priced.floors.reduce((n, f) => n + f.items.length, 0);
     expect(day(priced).leftover).toBe(family.budget - 100 * count);
-    expect(day({ ...priced, budget: { writeOff: 0, amount: 10000 } }).leftover).toBe(10000 - 100 * count);
+    // Funds raised far past the client's: the leftover still counts from the client's.
+    expect(day({ ...priced, budget: { writeOff: 0, amount: 100_000_000 } }).leftover).toBe(family.budget - 100 * count);
+    expect(day({ ...priced, budget: { writeOff: 0, amount: 10000 } }).leftover).toBe(family.budget - 100 * count);
   });
 
   it('counts the wishes when given an evaluator', () => {

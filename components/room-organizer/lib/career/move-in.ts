@@ -18,7 +18,7 @@
  * score; the score makes the stars.
  */
 
-import { budgetRemaining, budgetSpent } from '../budget';
+import { budgetSpent } from '../budget';
 import { gardenOpen } from '../npc-garden';
 import { type NeedKind, type NeedSpot, type NpcNeeds, NEED_KINDS, pickMealSpot, sitsToEat, urgency } from '../npc-needs';
 import { isMealHour, needBias } from '../npc-schedule';
@@ -366,10 +366,12 @@ export function starsFor(score: number): 1 | 2 | 3 {
   return score >= THREE_STARS ? 3 : score >= TWO_STARS ? 2 : 1;
 }
 
-/** Funds the build left: the hard budget's remainder, else the brief's budget less what was spent. */
-function leftoverOf(layout: RoomLayout, commission: Commission): number {
-  const remaining = budgetRemaining(layout) ?? commission.budget - budgetSpent(layout);
-  return Math.max(0, Math.round(remaining));
+/**
+ * Funds the build left: the client's funds less what was spent, never the
+ * house's own funds, which the player can raise (#1129).
+ */
+export function leftoverOf(layout: RoomLayout, commission: Commission): number {
+  return Math.max(0, Math.round(commission.budget - budgetSpent(layout)));
 }
 
 /**
