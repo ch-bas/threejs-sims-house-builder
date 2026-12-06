@@ -125,6 +125,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                 title={title}
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
+                className="pc-swatch"
                 style={{
                   height: 16,
                   width: 16,
@@ -133,7 +134,8 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                   backgroundColor: swatch,
                   cursor: 'pointer',
                   boxShadow: selected ? 'var(--pc-halo-cyan-soft)' : 'none',
-                  outline: selected ? '1px solid var(--pc-cyan-glow)' : 'none',
+                  // No `outline: none` when unselected: it hid the keyboard ring (#1146).
+                  ...(selected ? { outline: '1px solid var(--pc-cyan-glow)' } : {}),
                   padding: 0,
                 }}
               />
@@ -155,6 +157,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                 data-swatch=""
                 aria-pressed={selected}
                 onClick={() => onChange(swatch)}
+                className="pc-swatch"
                 style={{
                   height: 14,
                   width: 14,
@@ -163,7 +166,8 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
                   backgroundColor: swatch,
                   cursor: 'pointer',
                   boxShadow: selected ? 'var(--pc-halo-cyan-soft)' : 'none',
-                  outline: selected ? '1px solid var(--pc-cyan-glow)' : 'none',
+                  // No `outline: none` when unselected: it hid the keyboard ring (#1146).
+                  ...(selected ? { outline: '1px solid var(--pc-cyan-glow)' } : {}),
                   padding: 0,
                 }}
               />

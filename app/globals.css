@@ -3015,3 +3015,16 @@ html[data-eyedropper] canvas {
   color: var(--pc-demolish-ink);
   background: rgba(228, 82, 72, 0.15);
 }
+/* Colour swatches show a keyboard ring (#1146), the selected one too (over
+   its inline outline); named ones take the touch size too. */
+.pc-swatch:focus-visible {
+  outline: 2px solid var(--pc-cyan-glow) !important;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .pc-item-popover button.pc-swatch {
+    width: 36px !important;
+    height: 36px !important;
+    margin: 2px;
+  }
+}
