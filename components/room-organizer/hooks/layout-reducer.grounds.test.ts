@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeLayout } from '../lib/__testfixtures__/fixtures';
+import { shownGrounds } from '../lib/grounds';
 import { parseStoredLayout } from '../lib/schema';
 import { layoutReducer, type LayoutState } from './layout-reducer';
 import type { GroundPatch } from '../lib/types';
@@ -45,5 +46,19 @@ describe('garden surfaces in the reducer (#924)', () => {
     const junk = { ...plain, grounds: [paving, { ...paving }, { ...paving, id: 'g2', kind: 'lava' }, { ...paving, id: 'g3', extra: 1 }, 7] };
     expect(parseStoredLayout(junk)?.grounds).toEqual([paving, { ...paving, id: 'g3' }]);
     expect(parseStoredLayout({ ...plain, grounds: 'nope' })).not.toHaveProperty('grounds');
+  });
+});
+
+describe('a covered surface coming back (#1140)', () => {
+  it('never shows two overlapping surfaces after a resize back, nor after a reload', () => {
+    let s: LayoutState = { layout: makeLayout({ width: 8, height: 6 }), activeFloorIndex: 0 };
+    s = layoutReducer(s, { type: 'addGround', ground: { id: 'A', kind: 'paving', x: 4, z: -2, w: 4, d: 4 } });
+    s = layoutReducer(s, { type: 'setWidth', width: 10 });
+    s = layoutReducer(s, { type: 'addGround', ground: { id: 'B', kind: 'paving', x: 5, z: -2, w: 3, d: 4 } });
+    expect(shownGrounds(s.layout).map((g) => g.id)).toEqual(['B']);
+    s = layoutReducer(s, { type: 'setWidth', width: 8 });
+    expect(shownGrounds(s.layout).map((g) => g.id)).toEqual(['A']);
+    const reloaded = parseStoredLayout(JSON.parse(JSON.stringify(s.layout)));
+    expect(shownGrounds(reloaded!).map((g) => g.id)).toEqual(['A']);
   });
 });

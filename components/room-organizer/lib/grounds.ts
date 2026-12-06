@@ -218,14 +218,23 @@ export function groundFits(rect: GroundRect, site: GroundSite): boolean {
 
 /**
  * Why a stored surface isn't drawn (the house was resized, a porch or a
- * neighbour came, the lot shrank), or null when it fits: what a drag there
+ * neighbour came, the lot shrank), or null when it is: what a drag there
  * would be refused for, else what trims it first: the lot's edge, then the
- * blocker it lies on.
+ * blocker it lies on. A stored surface (`rect` with the id of one of
+ * `site.grounds`) that fits but lies on an earlier drawn one is 'on-surface'
+ * (#1140).
  */
-export function groundMisfit(rect: GroundRect, site: GroundSite): Exclude<GroundRefusal, 'on-surface' | 'too-many'> | null {
+export function groundMisfit(
+  rect: GroundRect & { id?: string },
+  site: GroundSite & { grounds?: readonly GroundPatch[] | undefined }
+): Exclude<GroundRefusal, 'too-many'> | null {
   const fitted = fitGroundOrWhy(rect, site);
   if (!('rect' in fitted)) return fitted.refusal === 'on-surface' || fitted.refusal === 'too-many' ? null : fitted.refusal;
-  if (sameRect(fitted.rect, rect)) return null;
+  if (sameRect(fitted.rect, rect)) {
+    const grounds = site.grounds ?? [];
+    const index = rect.id === undefined ? -1 : grounds.findIndex((ground) => ground.id === rect.id);
+    return index >= 0 && !isDrawn(grounds, index, site, new Map()) ? 'on-surface' : null;
+  }
   const lot = groundLot(site);
   const eps = 1e-9;
   if (rect.z < lot.z0 - eps && site.frontage === 'pavement') return 'on-pavement';
@@ -253,6 +262,9 @@ export const GROUND_MISFIT_NOTES: Readonly<Record<NonNullable<ReturnType<typeof 
   },
   get 'on-pavement'() {
     return t('refusals.groundNoteOnPavement');
+  },
+  get 'on-surface'() {
+    return t('fixBuildGrounds.groundNoteOnSurface');
   },
 };
 
@@ -352,11 +364,31 @@ export function drawnGround(a: Vec2, b: Vec2, site: GroundSite & { grounds?: rea
   return fitted;
 }
 
-/** The surfaces to draw: those that still fit the house as it stands. Same array when all do. */
+/**
+ * Whether stored surface `index` is drawn: it fits the house as it stands
+ * and lies on no earlier drawn surface, first come wins (#1140). A surface
+ * the house covers is kept, and a later one may be drawn where it lay; when
+ * the house shrinks back only the first of them shows, in any edit order.
+ * `memo` keeps the answers of one pass; only surfaces that overlap are asked.
+ */
+function isDrawn(grounds: readonly GroundPatch[], index: number, site: GroundSite, memo: Map<number, boolean>): boolean {
+  const known = memo.get(index);
+  if (known !== undefined) return known;
+  const ground = grounds[index]!;
+  let drawn = groundFits(ground, site);
+  for (let i = 0; drawn && i < index; i++) {
+    if (groundsOverlap(ground, grounds[i]!) && isDrawn(grounds, i, site, memo)) drawn = false;
+  }
+  memo.set(index, drawn);
+  return drawn;
+}
+
+/** The surfaces to draw (`isDrawn`): those that fit the house as it stands, clear of each other. Same array when all are. */
 export function shownGrounds(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): readonly GroundPatch[] {
   const grounds = layout.grounds ?? [];
   if (grounds.length === 0) return grounds;
-  const shown = grounds.filter((ground) => groundFits(ground, layout));
+  const memo = new Map<number, boolean>();
+  const shown = grounds.filter((_ground, index) => isDrawn(grounds, index, layout, memo));
   return shown.length === grounds.length ? grounds : shown;
 }
 
@@ -478,22 +510,30 @@ export interface GardenStandSite extends FootprintBuilding, Pick<GroundSite, 'te
 /**
  * Where an item stands on the drawn raised surface under (x, z), or null off
  * one (a surface that lies in the ground counts as off). Last drawn first,
- * as `groundAt`; only a surface under the point is checked against the rule
- * (`groundFits`), so a lot full of surfaces costs nothing away from them.
+ * as `groundAt`; only a surface under the point, and what overlaps it, is
+ * checked against the rule (`isDrawn`), so a lot full of surfaces costs
+ * nothing away from them.
  */
 export function groundStandAt(site: GardenStandSite, x: number, z: number): number | null {
-  const grounds = site.grounds;
-  if (!grounds || grounds.length === 0) return null;
+  return groundStander(site)(x, z);
+}
+
+/** `groundStandAt` for one site, its answers about which surfaces are drawn kept across points. */
+function groundStander(site: GardenStandSite): (x: number, z: number) => number | null {
+  const grounds = site.grounds ?? [];
   let fitSite: GroundSite | null = null;
-  for (let i = grounds.length - 1; i >= 0; i--) {
-    const ground = grounds[i]!;
-    if (x < ground.x || x > ground.x + ground.w || z < ground.z || z > ground.z + ground.d) continue;
-    fitSite ??= { ...site, cutout: site.cutout ?? undefined, floors: site.floors ?? [] };
-    if (!groundFits(ground, fitSite)) continue;
-    if (GROUND_RISE[ground.kind] <= 0) return null;
-    return standOnGround(laid(ground, fitSite), site.terrain, site.height / 2, z);
-  }
-  return null;
+  const memo = new Map<number, boolean>();
+  return (x, z) => {
+    for (let i = grounds.length - 1; i >= 0; i--) {
+      const ground = grounds[i]!;
+      if (x < ground.x || x > ground.x + ground.w || z < ground.z || z > ground.z + ground.d) continue;
+      fitSite ??= { ...site, cutout: site.cutout ?? undefined, floors: site.floors ?? [] };
+      if (!isDrawn(grounds, i, fitSite, memo)) continue;
+      if (GROUND_RISE[ground.kind] <= 0) return null;
+      return standOnGround(laid(ground, fitSite), site.terrain, site.height / 2, z);
+    }
+    return null;
+  };
 }
 
 /**
@@ -518,9 +558,10 @@ export function gardenStandY(
     const { halfW, halfD } = rotatedHalfExtents({ width: item.width, depth: item.depth, ...(item.rotation !== undefined ? { rotation: item.rotation } : {}) });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) samples.push({ x: at.x + sx * halfW, z: at.z + sz * halfD });
   }
+  const standAt = groundStander(site);
   let best: number | null = null;
   for (const point of samples) {
-    const y = groundStandAt(site, point.x, point.z);
+    const y = standAt(point.x, point.z);
     if (y !== null && (best === null || y > best)) best = y;
   }
   return best === null ? slope : Math.max(best, slope ?? FLOOR_DATUM);
@@ -577,13 +618,20 @@ export function withGroundUpdated(layout: RoomLayout, id: string, edit: GroundPa
   if (!isGroundPatch(merged)) return layout;
   const moved = merged.x !== current.x || merged.z !== current.z || merged.w !== current.w || merged.d !== current.d;
   let next = merged;
+  const before = shownGrounds(layout);
   if (moved) {
     const rect = fitGround(merged, layout);
-    if (!rect || overlapsGround(rect, shownGrounds(layout), id)) return layout;
+    if (!rect || overlapsGround(rect, before, id)) return layout;
     next = { ...merged, ...rect };
   }
   if (next.kind === current.kind && next.cover === current.cover && sameRect(next, current)) return layout;
-  return withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
+  const result = withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
+  if (moved) {
+    // Moving it off a surface hidden under it (#1140) would bring that one back over another that is drawn.
+    const after = new Set(shownGrounds(result).map((ground) => ground.id));
+    if (before.some((ground) => ground.id !== id && !after.has(ground.id))) return layout;
+  }
+  return result;
 }
 
 export function withGroundRemoved(layout: RoomLayout, id: string): RoomLayout {
