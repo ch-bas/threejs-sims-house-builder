@@ -78,7 +78,7 @@ function wingPlane(axis: RoofWing['axis'], nu: number, ny: number, nv: number, d
  * ends are gable ends (an inner end lies inside the main wing), and on each
  * gable end the two halves of the verge, as thick as the rectangle's.
  */
-function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number]): Solid[] {
+function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number], main: RoofWing | undefined): Solid[] {
   const { axis, ridgeAt: vc, halfSpan: s, slope: k } = wing;
   const left = (slot: LRoofSlot) => wingPlane(axis, 0, 1, -k, k * (s - vc), slot);
   const right = (slot: LRoofSlot) => wingPlane(axis, 0, 1, k, k * (vc + s), slot);
@@ -106,14 +106,22 @@ function wingSolids(wing: RoofWing, hip: boolean, hipAlong: [number, number]): S
     ...(across ? [wingPlane(axis, 0, 0, -1, -across[0], 'barge'), wingPlane(axis, 0, 0, 1, across[1], 'barge')] : []),
   ];
   const solids: Solid[] = [];
-  if (wing.under) {
+  if (wing.under && main) {
     // A side wing: its full body between the main gable walls, and past
-    // them only its eave strips from the main wing's eave out.
-    const { across, eavesFrom } = wing.under;
-    const [from, to] = highEnd ? [eavesFrom, u1] : [u0, eavesFrom];
+    // them only its eave strips above the main wing's slope, which there is
+    // just a verge. They run from the valley out, so the side wing's slope
+    // meets the verge along the valley line with no step at the gable
+    // (#1143), and nothing of them hangs below the verge in front of it.
+    const { across } = wing.under;
+    const km = main.slope;
+    // Above the main slope on the side wing's half: that slope's plane, reversed.
+    const above =
+      wing.along[1] > main.ridgeAt + 1e-9
+        ? wingPlane(main.axis, 0, -1, -km, -km * (main.ridgeAt + main.halfSpan), 'soffit')
+        : wingPlane(main.axis, 0, -1, km, km * (main.ridgeAt - main.halfSpan), 'soffit');
     solids.push(body(u0, u1, across));
-    if (vc - s < across[0]) solids.push(body(from, to, [vc - s, across[0]]));
-    if (vc + s > across[1]) solids.push(body(from, to, [across[1], vc + s]));
+    if (vc - s < across[0]) solids.push([...body(u0, u1, [vc - s, across[0]]), above]);
+    if (vc + s > across[1]) solids.push([...body(u0, u1, [across[1], vc + s]), above]);
   } else {
     solids.push(body(u0, u1));
   }
@@ -210,7 +218,7 @@ function lRoofSolids(roof: RoofShapeInput, building: LRoofBuilding): Solid[] | n
   if (!wings) return null;
   const hip = roofShapeOf(roof).style === 'hipped';
   const o = ROOF_EAVE_OVERHANG;
-  return wings.flatMap((wing) => wingSolids(wing, hip, [wing.along[0] - o, wing.along[1] + o]));
+  return wings.flatMap((wing) => wingSolids(wing, hip, [wing.along[0] - o, wing.along[1] + o], wings[0]));
 }
 
 /** Every face of the roof over an L (see the module note), or null when there is none to build. */

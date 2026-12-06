@@ -12,7 +12,7 @@ function building(corner: FootprintCorner, width = 10, height = 8, cut: Partial<
 }
 
 /** The wing's roof heights at a plan point: [bottom, top], or null off the wing. An independent reading of `RoofWing`. */
-function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number): [number, number] | null {
+function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number, main: RoofWing): [number, number] | null {
   const u = wing.axis === 'x' ? x : z;
   const v = wing.axis === 'x' ? z : x;
   const across = Math.abs(v - wing.ridgeAt);
@@ -26,16 +26,20 @@ function wingSpan(wing: RoofWing, hip: boolean, x: number, z: number): [number, 
   const top = wing.peak - k * across;
   const [a, b] = wing.along;
   if (wing.under && (v < wing.under.across[0] || v > wing.under.across[1])) {
-    // Past the main gable walls the side wing keeps only its eaves from the main eave out.
-    const [from, to] = wing.gableEnds[1] ? [wing.under.eavesFrom, b] : [a, wing.under.eavesFrom];
-    if (u >= from && u <= to) return [0, top];
+    // Past the main gable walls the side wing keeps only what stands above the
+    // main wing's slope on its side (there just a verge), from the valley out (#1143).
+    const mainV = main.axis === 'x' ? z : x;
+    const high = wing.along[1] > main.ridgeAt + 1e-9;
+    const mainSlope = main.slope * (high ? main.ridgeAt + main.halfSpan - mainV : mainV - (main.ridgeAt - main.halfSpan));
+    const bottom = Math.max(0, mainSlope);
+    if (u >= a && u <= b && top > bottom) return [bottom, top];
   } else if (u >= a && u <= b) return [0, top];
   const verge = (wing.gableEnds[0] && u >= a - o && u < a) || (wing.gableEnds[1] && u > b && u <= b + o);
   return verge ? [Math.max(0, top - L_ROOF_VERGE_THICKNESS), top] : null;
 }
 
 function spansAt(wings: readonly RoofWing[], roof: RoofSpec, x: number, z: number): Array<[number, number]> {
-  return wings.map((wing) => wingSpan(wing, roof.style === 'hipped', x, z)).filter((span): span is [number, number] => span !== null);
+  return wings.map((wing) => wingSpan(wing, roof.style === 'hipped', x, z, wings[0]!)).filter((span): span is [number, number] => span !== null);
 }
 
 function expectedTop(roof: RoofSpec, b: ReturnType<typeof building>, x: number, z: number): number | null {
@@ -353,5 +357,41 @@ describe('the roof over an L (#785): fascia', () => {
       expect(onEdge).toBe(true);
       if (Math.abs(run.z1 - run.z2) < 1e-9 && run.z1 > 0) expect(Math.min(run.x1, run.x2)).toBeGreaterThanOrEqual(eastEave - L_ROOF_FASCIA_DEPTH);
     }
+  });
+});
+
+describe('the roof over an L (#1143): the side wing meets the main verge', () => {
+  const gables: RoofSpec[] = [{ style: 'gable' }, { style: 'gable', ridge: 'x' }, { style: 'gable', ridge: 'z', pitch: 1.4 }, { style: 'gable', ridge: 'x', pitch: 0.6 }];
+
+  it('runs the side wing’s slope on over the verge down to the valley, so no step shows at the gable', () => {
+    const misses: string[] = [];
+    for (const roof of gables) {
+      for (const corner of CORNERS) {
+        const b = building(corner);
+        const [main, side] = lRoofWings(roof, b)!;
+        const faces = lRoofFaces(roof, b)!;
+        // Over the main verge on the side wing's side, 5 cm short of the main eave.
+        const high = side!.along[1] > main!.ridgeAt + 1e-9;
+        const v = main!.ridgeAt + (high ? 1 : -1) * (main!.halfSpan - 0.05);
+        for (const u of [main!.along[0] - o / 2, main!.along[1] + o / 2]) {
+          const [x, z] = main!.axis === 'x' ? [u, v] : [v, u];
+          const sideAcross = Math.abs((side!.axis === 'x' ? z : x) - side!.ridgeAt);
+          if (sideAcross > side!.halfSpan) continue;
+          const expected = Math.max(side!.peak - side!.slope * sideAcross, main!.slope * 0.05);
+          const top = rayTop(faces, x, z);
+          if (top === null || Math.abs(top - expected) > 1e-6) misses.push(`${JSON.stringify(roof)} ${corner} at ${x},${z}: ${top} not ${expected}`);
+        }
+        // No bargeboard stands in a main gable wall's plane: that was the stepped notch.
+        for (const face of faces) {
+          if (face.slot !== 'barge') continue;
+          const n = main!.axis === 'x' ? face.normal.x : face.normal.z;
+          const at = main!.axis === 'x' ? face.points[0]!.x : face.points[0]!.z;
+          if (Math.abs(Math.abs(n) - 1) < 1e-9 && main!.along.some((wall) => Math.abs(at - wall) < 1e-9)) {
+            misses.push(`${JSON.stringify(roof)} ${corner}: a barge face in the gable wall's plane`);
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([]);
   });
 });
