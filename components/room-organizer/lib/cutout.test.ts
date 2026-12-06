@@ -483,3 +483,18 @@ describe('a crafted file with everything in the corner', () => {
     expect(spots.size).toBe(60);
   });
 });
+
+describe('a north window on a narrower house stays on the north wall (#1141)', () => {
+  it.each([
+    [-3, 5],
+    [-3.5, 6],
+    [-4, 6],
+    [-3, 7],
+  ])('x %f, width %f', (x, width) => {
+    const window = makeItem({ id: 'w', type: 'window', name: 'Window', category: 'structure', width: 1.2, depth: 0.12, height: 1.2, position: { x, z: -4 }, rotation: 0 });
+    const item = run(house({ floors: [makeFloor({ items: [window] })] }), { type: 'setWidth', width }).floors[0]!.items[0]!;
+    expect(item.rotation).toBe(0);
+    expect(item.position!.z).toBeCloseTo(-4, 6);
+    expect(item.position!.x).toBeCloseTo(Math.max(x, -(width / 2 - 0.6)), 6);
+  });
+});

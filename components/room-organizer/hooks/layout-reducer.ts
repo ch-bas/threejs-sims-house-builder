@@ -1920,11 +1920,17 @@ function followExteriorWall(
   if (snap.wallKind !== 'exterior') return position;
   const dx = (to.width - from.width) / 2;
   const dz = (to.depth - from.depth) / 2;
+  // Along the wall it stays within the new wall's span (#1141): a point past
+  // its end is as near the side wall, and the settle would turn it onto that.
+  const along = (value: number, wallLength: number): number => {
+    const reach = Math.max(0, wallLength / 2 - item.width / 2);
+    return Math.max(-reach, Math.min(reach, value));
+  };
   // snapOpeningToWall's exterior candidates: north 0, south π, east −π/2, west π/2.
-  if (snap.rotation === 0) return { x: position.x, z: position.z - dz };
-  if (snap.rotation === Math.PI) return { x: position.x, z: position.z + dz };
-  if (snap.rotation === -Math.PI / 2) return { x: position.x + dx, z: position.z };
-  return { x: position.x - dx, z: position.z };
+  if (snap.rotation === 0) return { x: along(position.x, to.width), z: position.z - dz };
+  if (snap.rotation === Math.PI) return { x: along(position.x, to.width), z: position.z + dz };
+  if (snap.rotation === -Math.PI / 2) return { x: position.x + dx, z: along(position.z, to.depth) };
+  return { x: position.x - dx, z: along(position.z, to.depth) };
 }
 
 /** Interior walls of the active floor — what wall-mounted items settle against. */
