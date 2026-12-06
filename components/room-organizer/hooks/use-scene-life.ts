@@ -14,12 +14,14 @@ import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
+import { useGardenLife } from './use-garden';
 import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
 import { usePeopleModel } from './use-people-model';
 import { usePet } from './use-pet';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useReducedMotion } from './use-reduced-motion';
+import { useSeasonScene } from './use-seasons';
 import { useWalkthrough, type UseWalkthroughResult, type WalkSwitches, type WalkthroughBuilding } from './use-walkthrough';
 import { useWeather } from './use-weather';
 import type { EditorViewStore } from './editor-view-store';
@@ -350,6 +352,11 @@ export function useSceneLife({
     dryBoxes,
     terrain: layout.terrain,
   });
+
+  // The season on the lot (#1121), and the weather of each new day of the cycle.
+  useSeasonScene({ viewStore, sunSite: layout.sunSite, enabled: isReady && !view.view2D, sceneRef, invalidate, requestShadowUpdate });
+  // The garden grows in EXPLORE (#1122), beside the house, never as an edit.
+  useGardenLife(viewStore, layout);
 
   useCameraVision({
     enabled: isReady && view.showCameraVision && !view.view2D,

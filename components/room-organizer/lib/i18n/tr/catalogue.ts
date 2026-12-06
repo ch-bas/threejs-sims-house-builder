@@ -331,4 +331,10 @@ export const catalogue: Translation<typeof en> = {
   'pet-bowl': 'Mama Kapları',
   'cat-tree': 'Kedi Ağacı',
   'pet-flap': 'Evcil Hayvan Kapısı',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bahar çiçekleri',
+  'string-lights': 'Işık zinciri',
+  pumpkin: 'Bal kabağı',
+  wreath: 'Çelenk',
+  snowman: 'Kardan adam',
 };

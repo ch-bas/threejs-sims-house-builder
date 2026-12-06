@@ -350,4 +350,10 @@ export const catalogue = {
   'pet-bowl': 'Pet Bowls',
   'cat-tree': 'Cat Tree',
   'pet-flap': 'Pet Flap',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Spring Flowers',
+  'string-lights': 'String Lights',
+  pumpkin: 'Pumpkin',
+  wreath: 'Wreath',
+  snowman: 'Snowman',
 } as const;

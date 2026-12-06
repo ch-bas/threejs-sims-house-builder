@@ -7,6 +7,7 @@ import { STORAGE_KEY } from './constants';
 import { COZY_FINISHED_KEY, resetCozyFinishedCache } from './cozy-finished';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
 import { importOptionSets, parseBackupOptionSets, readOptionSetsForBackup, type OptionSet } from './design-options';
+import { GARDEN_STORAGE_KEY, parseGardens, serialiseGardens } from './garden-care';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
 import {
@@ -80,6 +81,8 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   // The catalogue's favourites and recent pieces (#1116), validated where they are read.
   FAVOURITES_KEY,
   RECENT_PIECES_KEY,
+  // The growing gardens (#1122); restored only where none is stored, read back validated.
+  GARDEN_STORAGE_KEY,
 ];
 
 /**
@@ -988,6 +991,12 @@ function restoreCareer(career: CareerState | undefined, current: RoomLayout, rep
   }
 }
 
+/** The gardens a file carries, as this build reads them; null when none survive. */
+function gardensRestored(value: string): string | null {
+  const gardens = parseGardens(value);
+  return gardens.size > 0 ? serialiseGardens(gardens) : null;
+}
+
 /** A setting is written only where this browser has none. */
 function restoreSettings(settings: Record<string, string>, report: RestoreReport): void {
   const storage = localStorageOrNull();
@@ -1001,7 +1010,10 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
       if (key === APP_MODE_KEY && storage.getItem(MAIN_MODE_KEY) === null && storage.getItem(STORAGE_KEY) !== null) {
         storage.setItem(MAIN_MODE_KEY, getShownMode() ?? readAppMode()?.mode ?? 'home');
       }
-      storage.setItem(key, value);
+      // A garden is written only as read back: nothing malformed, no stray keys.
+      const kept = key === GARDEN_STORAGE_KEY ? gardensRestored(value) : value;
+      if (kept === null) continue;
+      storage.setItem(key, kept);
       if (key === COZY_FINISHED_KEY) resetCozyFinishedCache();
       report.settings += 1;
     } catch {

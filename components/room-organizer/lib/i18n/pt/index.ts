@@ -39,6 +39,7 @@ import { panelsBWalk } from './panels-b-walk';
 import { photos } from './photos';
 import { plan } from './plan';
 import { refusals } from './refusals';
+import { seasons } from './seasons';
 import { settings } from './settings';
 import { stacking } from './stacking';
 import { storage } from './storage';
@@ -92,6 +93,7 @@ const PT: LanguageCatalogue = {
   photos,
   plan,
   refusals,
+  seasons,
   settings,
   stacking,
   storage,

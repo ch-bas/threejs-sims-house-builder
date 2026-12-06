@@ -12,6 +12,10 @@ export interface BuilderContext {
   opacity: number;
   /** Floor-to-ceiling height of the item's storey; a pendant hangs from it (#470). */
   storeyHeight?: number;
+  /** A deciduous tree in winter (#1121): branches without a crown. */
+  bare?: boolean;
+  /** A vegetable patch whose crop isn't ripe (#1122): leaves, no carrots or tomatoes. */
+  unripe?: boolean;
 }
 
 export type FurnitureBuilder = (ctx: BuilderContext) => ThreeNS.Group;
@@ -30,6 +34,22 @@ export function markSharedGeometry(geometry: ThreeNS.BufferGeometry): void {
 
 export function isSharedGeometry(geometry: ThreeNS.BufferGeometry): boolean {
   return sharedGeometries.has(geometry);
+}
+
+/**
+ * A bed's own parts, its rim and soil (#1122), each with the height its
+ * planting grows from: a growing bed draws only its planting smaller. A
+ * WeakMap, not userData (the GLB writes userData).
+ */
+const bedParts = new WeakMap<ThreeNS.Object3D, number>();
+
+export function markBedPart(part: ThreeNS.Object3D, soilTop: number): void {
+  bedParts.set(part, soilTop);
+}
+
+/** The soil top a bed part's planting grows from; undefined for anything else. */
+export function bedPartSoilTop(part: ThreeNS.Object3D): number | undefined {
+  return bedParts.get(part);
 }
 
 /**

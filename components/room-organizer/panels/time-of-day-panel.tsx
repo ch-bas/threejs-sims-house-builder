@@ -12,6 +12,7 @@ import { sitePresetHour } from '../lib/solar';
 import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
 import { SunDateSlider } from './lazy-panels';
+import { SeasonLine } from './season-line';
 import type { Weather } from '../lib/types';
 
 const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: PlotcraftIconName }> = [
@@ -63,6 +64,7 @@ export function TimeOfDayPanel(): JSX.Element {
           aria-label={t('panelsBBuild.timeOfDayAria')}
         />
         <SunDateSlider />
+        <SeasonLine />
         <div className="grid grid-cols-4 gap-1">
           {PRESETS.map((preset) => (
             <Button

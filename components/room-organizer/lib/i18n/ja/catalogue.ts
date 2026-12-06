@@ -331,4 +331,10 @@ export const catalogue: Translation<typeof en> = {
   'pet-bowl': 'ペット用ボウル',
   'cat-tree': 'キャットタワー',
   'pet-flap': 'ペットドア',
+  // #1121: seasonal pieces
+  'spring-flowers': '春の花',
+  'string-lights': 'ストリングライト',
+  pumpkin: 'かぼちゃ',
+  wreath: 'リース',
+  snowman: '雪だるま',
 };

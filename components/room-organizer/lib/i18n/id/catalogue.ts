@@ -331,4 +331,10 @@ export const catalogue: Translation<typeof en> = {
   'pet-bowl': 'Mangkuk hewan peliharaan',
   'cat-tree': 'Pohon kucing',
   'pet-flap': 'Pintu hewan peliharaan',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bunga musim semi',
+  'string-lights': 'Lampu untai',
+  pumpkin: 'Labu',
+  wreath: 'Karangan daun',
+  snowman: 'Manusia salju',
 };

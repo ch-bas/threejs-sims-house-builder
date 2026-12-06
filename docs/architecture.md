@@ -69,7 +69,7 @@ components/
     │   └── index.ts                    Barrel
     ├── lib/                             Pure domain code, no React/Three
     │   ├── types.ts                     RoomLayout / FloorLayout / ViewSettings / etc.
-    │   ├── constants.ts                 Catalog (176 items in 12 categories) with colour variants, templates, MAX_FLOORS
+    │   ├── constants.ts                 Catalog (181 items in 12 categories) with colour variants, templates, MAX_FLOORS
     │   ├── schema.ts                    Type guards, legacy migration, caps that repair (never refuse)
     │   ├── geometry.ts                  Collision (items, keep-out, partitions), bounds, snap, auto-organize
     │   ├── collision-reason.ts          The sentence for why an item shows red (rules live in geometry.ts)
@@ -181,6 +181,8 @@ components/
     │   ├── npc-needs.ts                 Walkers' hunger, energy, fun and hygiene: decay, refill, what meets each (fridge/stove, bed/sofa, TV/computer/bookshelf, toilet/shower/bath/basin), the weighted destination pick and the chairs at a table where a fetched meal is eaten (`pickMealSpot`, #617, #904); what each storey lacks for the Statistics Household block (`householdLacks`, #906)
     │   ├── npc-schedule.ts              The hour the walkers keep: the sleep window (23:00 to 07:00) and how the hour tilts the needs (rest at night, hunger at mealtimes) (#907)
     │   ├── npc-garden.ts                The walkers' garden (#913): the ground storey's lot for the nav (doorways, porch, slope, fences, neighbours), the bench to rest on, barbecue, pool and picnic table for fun, closed in rain and at night
+    │   ├── garden-chores.ts             The garden's chores (#1121, #1122): where a walker builds the snowman, waters a bed or picks the vegetable patch; offered only while the garden wants it
+    │   ├── garden-care.ts               The growing garden (#1122): the garden's clock in garden days (four of the time cycle's), planted/watered/picked per plant, plants taken away kept a while (undo, paste, options), growth, thirst and wilting (beds on the ground storey's lot only), ripeness, how a plant is drawn; kept beside the house, never in it
     │   ├── npc-path.ts                  Walker (NPC) free-space grid, regions, A* + string-pulled routes, destinations (#452); a coarser lot grid joined at outside doors (#913)
     │   ├── pet-life.ts                  The pet that lives in the house (#1123): the one that walks, its bed, bowl and cat-tree spots, patches of sun under sunlit windows, needs and the plan picker (eat, nap, perch, follow, wander), the pet flap as its way out to the garden and its popover note when it leads nowhere
     │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), facing, approach points (from the side or behind for a chair pushed in, #904)
@@ -200,6 +202,8 @@ components/
     │   ├── room-shapes.ts               Predefined room shape presets
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
     │   ├── room-mood.ts                 Room cosiness (#1125): points with reasons from warm lamps, fire, plants, soft furnishings, rug, curtains, daylight, colour harmony and clutter, five hearts, per-storey cache, the walkers' mood shift; no collisions, loaded on first use
+    │   ├── season-today.ts              Seasons without a site (#1121): the device switch "Seasons follow today's date" (off by default, never in the house), today read once per page, the hemisphere guessed from the time zone
+    │   ├── seasons.ts                   Seasons (#1121): the season from the true sun's date (else today's with the device switch, else none), foliage and lawn colours per season (snow lies only in winter), each new day's weather odds, the seasonal pieces and when they're listed, `GardenLook`
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
@@ -310,6 +314,7 @@ components/
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── extensions.ts            Pergolas, carports and balconies: the panel, wall names, misfit reasons (#1117; one per language folder)
     │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
+    │   │   ├── seasons.ts               Season names, the season line and the walker card's garden chores (#1121, #1122; one per language folder)
     │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
     │   │   ├── stacking.ts              Free stacking: what an item stands on, Put on the floor, drag hints (#1115; one per language folder)
     │   │   ├── photos.ts                The player's own photos and image finishes: popover section, paint panel row, tile size, refusals (#1111; one per language folder)
@@ -354,6 +359,7 @@ components/
     │   │   ├── builders-lighting.ts     Lamp, pendant, lamppost
     │   │   ├── builders-decor.ts        Rug, painting, vase, mirror, etc.
     │   │   ├── builders-plants.ts       Plant, tree, flowers, hedge, etc.
+    │   │   ├── builders-seasonal.ts     Seasonal pieces (#1121): spring flowers, string lights (emissive only), pumpkin, a hung wreath, a snowman
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
     │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
     │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
@@ -479,6 +485,10 @@ components/
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
     │   ├── use-scene-life.ts            What moves on its own: the walk and its exit back to the mode before EXPLORE, walkers and the people model, weather, camera cones; the clock ref the walkers read (#907); the door swinger, for the player and the walkers (#908)
+    │   ├── use-seasons.ts               The season on the lot (#1121) and each new day's weather while the cycle runs in EXPLORE (never over a picked one); `useGardenLooks` for the furniture effect (season and growth)
+    │   ├── use-house-season.ts          The house's season and where it comes from (the site's date, else today's with the device switch, else none), without the engine
+    │   ├── garden-store.ts              What the garden wants now (#1121, #1122): the season for the snowman, the beds' care; the walk asks it before a chore; its own key per house id, merged on write, never written in a tour (dropped when the tour ends)
+    │   ├── use-garden.ts                The garden's life (#1122): plants kept in step with the house, the clock run only by the time cycle in EXPLORE (not a slider drag), written on pagehide
     │   ├── use-history.ts               Snapshot undo/redo
     │   ├── use-editor-history.ts        The editor's undo and redo: restore on the change's storey (#578), earn nothing (#450), read the step out (#929)
     │   ├── use-editor-keys.ts           The editor's keyboard: what each key does, the status line for keyboard edits (#929), PgUp/PgDn, and the update prompt (#933), all waiting out a drag or a wall gesture
@@ -568,6 +578,7 @@ components/
         ├── site-panel.tsx               Slope, neighbours + street, frontage, entrance
         ├── sun-site-panel.tsx           True sun (#1106): latitude or city, street bearing, sun-hours switch; the date slider beside the hour
         ├── extensions-panel.tsx         Exterior extensions (#1117): a cover per garden surface, balconies on the active storey (wall, width, depth, position, remove)
+        ├── season-line.tsx              The season the house is in and where it comes from, under the date slider (#1121)
         ├── grounds-panel.tsx            Garden surfaces (#924): pick a kind to lay on the plan; list with kind, size, remove
         ├── room-settings-panel.tsx
         ├── furniture-catalog-panel.tsx

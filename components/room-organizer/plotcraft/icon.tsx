@@ -1378,6 +1378,8 @@ const TYPE_TO_ICON: Record<string, PlotcraftIconName> = {
   'wall-bed': 'wall-bed', 'grab-rail': 'grab-rail', 'level-access-shower': 'level-shower', 'stair-lift': 'stair-lift',
   // #1123: the pet's things
   'pet-bed': 'bed', 'pet-bowl': 'live', 'cat-tree': 'live', 'pet-flap': 'door',
+  // #1121: seasonal pieces
+  'spring-flowers': 'plant', 'string-lights': 'sparkle', pumpkin: 'target', wreath: 'plant', snowman: 'snow',
 };
 
 /**

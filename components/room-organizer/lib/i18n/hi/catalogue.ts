@@ -318,4 +318,10 @@ export const catalogue: Translation<typeof en> = {
   'pet-bowl': 'पालतू के कटोरे',
   'cat-tree': 'कैट ट्री',
   'pet-flap': 'पालतू का दरवाज़ा',
+  // #1121: seasonal pieces
+  'spring-flowers': 'वसंत के फूल',
+  'string-lights': 'लाइटों की लड़ी',
+  pumpkin: 'कद्दू',
+  wreath: 'पत्तों की माला',
+  snowman: 'स्नोमैन',
 };

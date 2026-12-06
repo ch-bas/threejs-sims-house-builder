@@ -9,6 +9,7 @@
  */
 
 import { NEED_KINDS, type NeedKind, type NeedSpot, type NpcNeeds, urgency } from './npc-needs';
+import type { GardenChore } from './garden-chores';
 import type { Rect } from './scene-insets';
 
 /** A need this pressing (`urgency`, 0 to 1) shows a bubble: under a fifth full. */
@@ -31,7 +32,8 @@ export function needBit(need: NeedKind): number {
 export function strandedNeeds(spots: readonly NeedSpot[], canUse: (spot: NeedSpot) => boolean): number {
   let met = 0;
   for (const spot of spots) {
-    if (spot.meal || (met & needBit(spot.need)) !== 0) continue;
+    // A garden chore (#1121) is there only some of the time: it meets nothing for good.
+    if (spot.meal || spot.care || (met & needBit(spot.need)) !== 0) continue;
     if (canUse(spot)) met |= needBit(spot.need);
   }
   let all = 0;
@@ -46,6 +48,8 @@ export interface WalkerDoing {
   seated: boolean;
   seeking: NeedKind | null;
   using: NeedKind | null;
+  /** The garden chore it is doing or on its way to (#1121); absent or null for none. */
+  chore?: GardenChore | null;
 }
 
 /**
@@ -206,7 +210,7 @@ function sameCard(a: WalkerCardSnapshot, b: WalkerCardSnapshot | null): boolean 
   if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants) return false;
   const da = a.doing;
   const db = b.doing;
-  if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using) return false;
+  if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using || (da.chore ?? null) !== (db.chore ?? null)) return false;
   return NEED_KINDS.every((need) => Math.round(a.needs[need] * 100) === Math.round(b.needs[need] * 100));
 }
 

@@ -445,6 +445,14 @@ export const FURNITURE_CATALOG = [
     type: 'stair-lift', category: 'structure', name: 'Stair Lift', width: 0.75, depth: 2.4, height: 2.9, color: '#B8A99A', icon: '💺', price: 3200,
     variants: [{ name: 'Oatmeal', color: '#B8A99A' }, { name: 'Slate', color: '#4A5568' }, { name: 'Navy', color: '#34495E' }],
   },
+  // #1121: seasonal pieces, listed only in their season (lib/seasons): spring
+  // flowers, summer string lights, an autumn pumpkin, a winter wreath (hung on
+  // a wall, lib/mount-band) and a snowman the walkers build in winter.
+  { type: 'spring-flowers', category: 'decor', name: 'Spring Flowers', width: 0.6, depth: 0.3, height: 0.35, color: '#F2C94C', icon: '🌼', price: 40 },
+  { type: 'string-lights', category: 'outdoor', name: 'String Lights', width: 3.0, depth: 0.2, height: 2.4, color: '#FFE9A8', icon: '💡', price: 120 },
+  { type: 'pumpkin', category: 'decor', name: 'Pumpkin', width: 0.45, depth: 0.45, height: 0.35, color: '#E67E22', icon: '🎃', price: 15 },
+  { type: 'wreath', category: 'decor', name: 'Wreath', width: 0.5, depth: 0.1, height: 0.5, color: '#2E6B3A', icon: '🌿', price: 40 },
+  { type: 'snowman', category: 'outdoor', name: 'Snowman', width: 0.7, depth: 0.7, height: 1.5, color: '#F4F7FA', icon: '⛄', price: 10 },
 ] as const satisfies readonly CatalogItem[];
 
 export type RoomTemplateKey =
