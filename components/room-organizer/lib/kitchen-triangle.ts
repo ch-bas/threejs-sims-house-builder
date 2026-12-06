@@ -19,7 +19,7 @@ import { LOW_PROFILE_MAX_HEIGHT } from './footprint';
 import { isWallHung } from './mount-band';
 import { isWallMounted } from './opening-snap';
 import { floorRooms, hasTooManyWalls } from './room-detect';
-import { classifyRoom } from './room-score';
+import { roomHolds } from './room-score';
 import { itemsInZone, regionShape } from './zones';
 import type { KeepOutBuilding } from './floor-keep-out';
 import type { FurnitureItem, RoomLayout, Vec2 } from './types';
@@ -42,6 +42,11 @@ const FRIDGES: ReadonlySet<string> = new Set(['fridge', 'american-fridge']);
 const RUN_TYPES: ReadonlySet<string> = new Set([
   'kitchen-sink', 'stove', 'fridge', 'american-fridge', 'dishwasher', 'counter', 'corner-counter', 'oven-tower', 'kitchen-island',
 ]);
+/** What a kitchen is told by: a storey with none of these has no kitchen to check. */
+const KITCHEN_FIXTURES: ReadonlySet<string> = new Set([...SINKS, ...HOBS, ...FRIDGES, 'oven-tower']);
+/** Units whose backs lie this close to one line (m), and this close side to side (m), are one run: a deeper fridge stays in its run. */
+const RUN_LINE = 0.05;
+const RUN_JOIN = 1;
 /** Units with no front of their own: an aisle lies on any side of them. */
 const ISLANDS: ReadonlySet<string> = new Set(['kitchen-island']);
 
@@ -209,43 +214,77 @@ function pickCorners(items: readonly Placed[]): Record<TriangleCorner, Placed> |
   return best?.set ?? null;
 }
 
-/** The aisles between units facing each other, or a unit and an island, each pair of runs once. */
-export function kitchenAisles(items: readonly FurnitureItem[]): KitchenAisle[] {
-  const units = items.filter((item): item is Placed => item.position !== undefined && RUN_TYPES.has(item.type));
-  const found = new Map<string, KitchenAisle>();
-  for (const a of units) {
+/**
+ * The runs the units make: units facing the same way whose backs lie on
+ * one line and touch side to side are one run; an island is a run of its
+ * own. Each unit's run number.
+ */
+function runsOf(units: readonly Placed[]): number[] {
+  const run = units.map((_unit, index) => index);
+  const find = (index: number): number => {
+    let root = index;
+    while (run[root] !== root) root = run[root]!;
+    return root;
+  };
+  for (let i = 0; i < units.length; i++) {
+    const a = units[i]!;
     if (ISLANDS.has(a.type)) continue;
     const n = frontOf(a);
     const side = { x: -n.z, z: n.x };
-    for (const b of units) {
-      if (b === a) continue;
+    for (let j = i + 1; j < units.length; j++) {
+      const b = units[j]!;
+      if (ISLANDS.has(b.type)) continue;
+      const m = frontOf(b);
+      if (m.x * n.x + m.z * n.z < PARALLEL) continue;
+      const lineA = a.position.x * n.x + a.position.z * n.z - a.depth / 2;
+      const lineB = b.position.x * n.x + b.position.z * n.z - b.depth / 2;
+      if (Math.abs(lineA - lineB) > RUN_LINE) continue;
+      const aSide = a.position.x * side.x + a.position.z * side.z;
+      const bSide = b.position.x * side.x + b.position.z * side.z;
+      if (Math.abs(aSide - bSide) > a.width / 2 + halfAlong(b, side) + RUN_JOIN) continue;
+      run[find(j)] = find(i);
+    }
+  }
+  return units.map((_unit, index) => find(index));
+}
+
+/** The aisles between runs facing each other, or a run and an island: one per pair of runs, at its narrowest. */
+export function kitchenAisles(items: readonly FurnitureItem[]): KitchenAisle[] {
+  const units = items.filter((item): item is Placed => item.position !== undefined && RUN_TYPES.has(item.type));
+  const runs = runsOf(units);
+  const found = new Map<string, KitchenAisle>();
+  units.forEach((a, ai) => {
+    if (ISLANDS.has(a.type)) return;
+    const n = frontOf(a);
+    const side = { x: -n.z, z: n.x };
+    units.forEach((b, bi) => {
+      if (runs[bi] === runs[ai]) return;
+      // Facing back at a: its front points against a's.
       if (!ISLANDS.has(b.type)) {
         const facing = frontOf(b);
-        // Facing back at a: its front points against a's.
-        if (facing.x * n.x + facing.z * n.z > -PARALLEL) continue;
-        // Count each facing pair once, from the unit that comes first.
-        if (units.indexOf(b) < units.indexOf(a)) continue;
+        if (facing.x * n.x + facing.z * n.z > -PARALLEL) return;
       }
       const along = (b.position.x - a.position.x) * n.x + (b.position.z - a.position.z) * n.z;
       const gap = along - a.depth / 2 - halfAlong(b, n);
-      if (gap <= 0 || gap > AISLE_MAX) continue;
+      if (gap <= 0 || gap > AISLE_MAX) return;
       const aSide = a.position.x * side.x + a.position.z * side.z;
       const bSide = b.position.x * side.x + b.position.z * side.z;
       const bHalf = halfAlong(b, side);
       const lo = Math.max(aSide - a.width / 2, bSide - bHalf);
       const hi = Math.min(aSide + a.width / 2, bSide + bHalf);
-      if (hi - lo < AISLE_OVERLAP) continue;
+      if (hi - lo < AISLE_OVERLAP) return;
       // Where on a's face the aisle is measured: the middle of the overlap.
       const shift = (lo + hi) / 2 - aSide;
       const face = { x: a.position.x + n.x * (a.depth / 2) + side.x * shift, z: a.position.z + n.z * (a.depth / 2) + side.z * shift };
       const other = { x: face.x + n.x * gap, z: face.z + n.z * gap };
-      // One per run pair: runs on the same lines with the same gap are one aisle.
-      const key = `${Math.round(gap * 100)}:${Math.round((face.x * n.x + face.z * n.z) * 20)}:${Math.round(Math.abs(n.x))}`;
-      const verdict = gap < AISLE_MIN ? 'narrow' : gap < AISLE_GOOD ? 'tight' : 'ok';
+      // One aisle per pair of runs, from whichever side it was found: its narrowest stretch.
+      const key = [runs[ai]!, runs[bi]!].sort((x, y) => x - y).join('|');
       const kept = found.get(key);
-      if (!kept) found.set(key, { a: face, b: other, width: gap, verdict });
-    }
-  }
+      if (kept && kept.width <= gap) return;
+      const verdict = gap < AISLE_MIN ? 'narrow' : gap < AISLE_GOOD ? 'tight' : 'ok';
+      found.set(key, { a: face, b: other, width: gap, verdict });
+    });
+  });
   return [...found.values()];
 }
 
@@ -278,16 +317,28 @@ export function kitchenClashes(items: readonly FurnitureItem[]): KitchenClash[] 
   return clashes;
 }
 
-/** Every kitchen on a storey, checked. A room is a kitchen with a sink, hob and fridge in it, or when its furniture makes it one. */
+/**
+ * Whether a room is a kitchen: a sink, a hob and a fridge in it, or the
+ * fixtures the room scores ask of a kitchen. The access check's route to a
+ * kitchen (#1107) asks the same.
+ */
+export function isKitchenRoom(items: readonly Pick<FurnitureItem, 'type'>[]): boolean {
+  const has = (types: ReadonlySet<string>): boolean => items.some((item) => types.has(item.type));
+  return (has(SINKS) && has(HOBS) && has(FRIDGES)) || roomHolds('kitchen', items);
+}
+
+/** Every kitchen on a storey, checked. A room is a kitchen with a sink, hob and fridge in it, or when its fixtures make it one. */
 export function checkKitchens(layout: RoomLayout, floorIndex: number): KitchenCheck[] {
   const floor = layout.floors[floorIndex];
   if (!floor || hasTooManyWalls(floor)) return [];
+  // No sink, hob or fridge on the storey: no kitchen, and no rooms to detect for one.
+  if (!floor.items.some((item) => KITCHEN_FIXTURES.has(item.type))) return [];
   const checks: KitchenCheck[] = [];
   for (const room of floorRooms(layout as KeepOutBuilding, floorIndex)) {
     const inRoom = itemsInZone(regionShape(room), floor.items) as Placed[];
     const has = (types: ReadonlySet<string>): boolean => inRoom.some((item) => types.has(item.type));
     const missing = (['sink', 'hob', 'fridge'] as const).filter((corner) => !has(corner === 'sink' ? SINKS : corner === 'hob' ? HOBS : FRIDGES));
-    if (missing.length > 0 && classifyRoom(inRoom) !== 'kitchen') continue;
+    if (missing.length > 0 && !isKitchenRoom(inRoom)) continue;
     const corners = missing.length === 0 ? pickCorners(inRoom) : null;
     let triangle: KitchenCheck['triangle'] = null;
     if (corners) {

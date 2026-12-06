@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { checkKitchens, kitchenAisles, kitchenClashes, kitchenHasIssues, storeyKitchens } from './kitchen-triangle';
+import { checkKitchens, isKitchenRoom, kitchenAisles, kitchenClashes, kitchenHasIssues, storeyKitchens } from './kitchen-triangle';
 import { MAX_ROOM_WALLS } from './room-detect';
 import type { FurnitureItem, RoomLayout } from './types';
 
@@ -82,6 +82,19 @@ describe('checkKitchens (#1108)', () => {
     expect(checkKitchens(layout, 0)).toEqual([]);
   });
 
+  it('counts a room by its fixtures, whatever else stands in it', () => {
+    // A fridge, a hob and a counter make a kitchen even with a toilet and basin beside them.
+    const items = [hob(-1, -2.175), fridge(-1.8, -2.15), unit('c', 'counter', 1, -2.2, 1.2, 0.6), unit('wc', 'toilet', 2, 2, 0.4, 0.7), unit('b', 'bathroom-sink', 1, 2, 0.6, 0.45)];
+    const [kitchen] = checkKitchens(house(5, 5, items), 0);
+    expect(kitchen?.missing).toEqual(['sink']);
+    expect(isKitchenRoom(items)).toBe(true);
+    expect(isKitchenRoom([unit('wc', 'toilet', 0, 0, 0.4, 0.7)])).toBe(false);
+  });
+
+  it('skips a storey with no sink, hob or fridge', () => {
+    expect(checkKitchens(house(5, 5, [unit('c', 'counter', 0, 0, 1.2, 0.6)]), 0)).toEqual([]);
+  });
+
   it('keeps the checks per layout object', () => {
     const layout = house(5, 5, [sink(1.5, -2.2), hob(-1, -2.175), fridge(-1.8, -2.15)]);
     expect(storeyKitchens(layout, 0)).toBe(storeyKitchens(layout, 0));
@@ -94,6 +107,18 @@ describe('kitchenAisles and kitchenClashes (#1108)', () => {
     expect(aisles).toHaveLength(1);
     expect(aisles[0]!.width).toBeCloseTo(0.75);
     expect(aisles[0]!.verdict).toBe('narrow');
+  });
+
+  it('keeps one aisle per pair of runs, at its narrowest', () => {
+    // Two runs of three units each across a galley; the south run's middle unit stands proud.
+    const north = [-1.2, 0, 1.2].map((x, i) => unit(`n${i}`, 'counter', x, -1, 1.2, 0.6));
+    const south = [-1.2, 0, 1.2].map((x, i) => unit(`s${i}`, 'counter', x, i === 1 ? 0.4 : 0.5, 1.2, i === 1 ? 0.8 : 0.6, Math.PI));
+    const aisles = kitchenAisles([...north, ...south]);
+    expect(aisles).toHaveLength(1);
+    expect(aisles[0]!.width).toBeCloseTo(0.7);
+    // Two separate runs facing the same one: two aisles, even at the same gap.
+    const apart = kitchenAisles([unit('n', 'counter', 0, -1, 4, 0.6), unit('s1', 'counter', -1.5, 0.5, 0.8, 0.6, Math.PI), unit('s2', 'counter', 1.5, 0.5, 0.8, 0.6, Math.PI)]);
+    expect(apart).toHaveLength(2);
   });
 
   it('ignores units side by side, and runs too far apart', () => {
