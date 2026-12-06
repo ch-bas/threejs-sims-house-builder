@@ -42,6 +42,7 @@ import { panelsBWalk } from './panels-b-walk';
 import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
+import { stacking } from './stacking';
 import { storage } from './storage';
 import { sun } from './sun';
 import { tail } from './tail';
@@ -92,6 +93,7 @@ export const EN = {
   plan,
   refusals,
   settings,
+  stacking,
   storage,
   sun,
   tail,

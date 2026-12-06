@@ -14,6 +14,7 @@ const sunSite = lazyPart(() => import('./sun-site-panel'));
 const cozyPrompts = lazyPart(() => import('./cozy-prompts-panel'));
 const deliveryCheck = lazyPart(() => import('./delivery-check'));
 const switchLinks = lazyPart(() => import('./switch-links'));
+const itemRestRow = lazyPart(() => import('./item-rest-row'));
 const cutoutsPrint = lazyPart(() => import('./cutouts-print-button'));
 const eyedropperButton = lazyPart(() => import('./eyedropper-button'));
 
@@ -33,6 +34,8 @@ export const CozyPromptsPanel = lazyComponent(cozyPrompts, (module) => module.Co
 export const DeliveryCheck = lazyComponent(deliveryCheck, (module) => module.DeliveryCheck);
 /** A light switch's links (#1112), in the item popover. */
 export const SwitchLinks = lazyComponent(switchLinks, (module) => module.SwitchLinks);
+/** What a small item stands on (#1115), in the item popover. */
+export const ItemRestRow = lazyComponent(itemRestRow, (module) => module.ItemRestRow);
 /** "Print furniture cut-outs" (#1126), in the print-to-scale options. */
 export const CutoutsPrintButton = lazyComponent(cutoutsPrint, (module) => module.CutoutsPrintButton);
 /** The colour popover's pipette (#1116); offered only once the editor's pipette layer is up. */

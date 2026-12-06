@@ -316,8 +316,9 @@ export function customSetToFurnitureSet(set: CustomFurnitureSet): FurnitureSet {
     icon: '⭐',
     description: t('storage.customSetDescription', { count: set.items.length }),
     items: set.items.map((item) => {
-      // A switch's links name the saved lamps' ids, which a placed set doesn't keep (#1112).
-      const { id: _id, position, rotation, locked: _locked, controlsLamps: _links, ...snapshot } = item;
+      // A switch's links name the saved lamps' ids, which a placed set doesn't keep (#1112);
+      // so does a rest (#1115): a placed copy over a surface comes to rest on it anew.
+      const { id: _id, position, rotation, locked: _locked, controlsLamps: _links, restsOn: _on, restLevel: _level, ...snapshot } = item;
       return {
         type: item.type,
         offset: { x: position!.x, z: position!.z },

@@ -21,6 +21,7 @@ import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
 import { hasNeighbours } from './site';
+import { restingParent } from './stacking';
 import { STAIRWELL_RAIL_HEIGHT, STAIRWELL_RAIL_INSET, stairwellRailSegments } from './stairwell-rail';
 import { floorElevation, interiorWallHeight, storeyHeight } from './storeys';
 import { entranceGeometry, entranceWallCut } from './street';
@@ -152,6 +153,8 @@ export function buildWalkColliders(
     }
     if (isWallMounted(item.type) || isWallHung(item.type)) continue;
     if (item.height <= LOW_PROFILE_MAX_HEIGHT) continue;
+    // Small decor standing on a surface (#1115): the surface is what a walker bumps into.
+    if (restingParent(item, items)) continue;
     if (options.stairsAsRamps && item.type === 'stairs') continue;
     const bottom = options.groundUnder?.(item, item.position) ?? baseY;
     // A parasol is walked under: only its base and pole are in the way (#1035),

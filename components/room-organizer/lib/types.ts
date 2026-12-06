@@ -310,6 +310,14 @@ export interface FurnitureItem {
    * is none; never empty.
    */
   controlsLamps?: string[];
+  /**
+   * Free stacking (#1115, lib/stacking.ts): the id of the table, counter,
+   * shelf or window on its storey this small item stands on. Its height is
+   * derived from that surface; absent stands on the floor.
+   */
+  restsOn?: string;
+  /** With `restsOn`, a shelf below the surface's top (index from the bottom); absent is the top. */
+  restLevel?: number;
 }
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */

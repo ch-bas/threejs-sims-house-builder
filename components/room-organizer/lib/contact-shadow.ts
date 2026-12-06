@@ -1,5 +1,6 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { shellWalls } from './footprint';
+import { restingParent } from './stacking';
 import { floorElevation } from './storeys';
 import type { Vec3 } from './sun-shadow';
 import type { FurnitureItem } from './types';
@@ -162,7 +163,8 @@ export function planContactShadow(building: KeepOutBuilding, storey: number): Co
     depth: building.height,
     walls: [...shell, ...partitions],
     doors,
-    blobs: floor.items.flatMap((item) => contactBlob(item) ?? []),
+    // What stands on a surface (#1115) doesn't touch the floor.
+    blobs: floor.items.flatMap((item) => (restingParent(item, floor.items) ? [] : (contactBlob(item) ?? []))),
     holes,
   };
 }

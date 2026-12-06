@@ -61,6 +61,8 @@ export function furnitureCollisionKey(plan: readonly FurnitureFloorPlan[]): stri
  */
 const PLACEMENT_FIELDS: ReadonlySet<string> = new Set([
   'position', 'rotation', 'mirrored', 'locked', 'name', 'icon', 'price', 'groupId',
+  // Free stacking (#1115): where it stands moves the group, the mesh is the same.
+  'restsOn', 'restLevel',
 ]);
 
 /**

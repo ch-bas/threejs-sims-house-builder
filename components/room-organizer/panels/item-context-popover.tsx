@@ -28,7 +28,7 @@ import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/stree
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
-import { DeliveryCheck, SwitchLinks } from './lazy-panels';
+import { DeliveryCheck, ItemRestRow, SwitchLinks } from './lazy-panels';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
@@ -594,6 +594,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
 
           {/* The electrical layer (#1112): the lights a switch controls. */}
           {isLightSwitch(item.type) && <SwitchLinks item={item} />}
+
+          {/* Free stacking (#1115): what a small item stands on. */}
+          <ItemRestRow item={item} />
 
           {exploring ? (
             // The picker has no disabled state of its own; a disabled

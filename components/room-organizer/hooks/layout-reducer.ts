@@ -40,6 +40,7 @@ import {
 } from '../lib/schema';
 import { clampTerrainY, isStreetSeed } from '../lib/site';
 import { cleanSunSite, sameSunSite } from '../lib/solar';
+import { remapRests, restsAt, settleRests, withRest, type RestSpot, type StackRoom } from '../lib/stacking';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
@@ -136,7 +137,7 @@ export type LayoutAction =
   | { type: 'setRotation'; id: string; rotation: number }
   | { type: 'replaceItems'; items: FurnitureItem[] }
   | { type: 'addItems'; items: FurnitureItem[] }
-  | { type: 'bulkSetPositions'; positions: ReadonlyMap<string, { x: number; z: number }> }
+  | { type: 'bulkSetPositions'; positions: ReadonlyMap<string, { x: number; z: number }>; rests?: ReadonlyMap<string, ItemRest | null> }
   | { type: 'addInteriorWall'; wall: InteriorWall }
   | { type: 'addInteriorWalls'; walls: readonly InteriorWall[] }
   | { type: 'removeInteriorWall'; id: string }
@@ -196,6 +197,8 @@ export type LayoutAction =
   | { type: 'setSunSite'; site: SunSite | null }
   // the electrical layer (#1112) — target the active floor
   | { type: 'setSwitchLinks'; id: string; lampIds: readonly string[] }
+  // Free stacking (#1115): stand an item on a surface's level, or on the floor (null).
+  | { type: 'setRest'; id: string; rest: ItemRest | null }
   // cosy prompts (#1124) — on the building: leave the prompt, keep the room
   | { type: 'clearCozy' }
   // materials take-off rates (#1105) — on the building
@@ -272,12 +275,35 @@ interface ZoneFinishPatch {
   floorColor?: string | null | undefined;
 }
 
+/** Where an item is stood (#1115): a surface's id and level index (`lib/stacking.ts`). */
+export type ItemRest = Pick<RestSpot, 'on' | 'level'>;
+
 export type ZonePatch = Partial<Omit<RoomZone, 'id' | 'floorPattern' | 'floorColor'>> & ZoneFinishPatch;
 
 export function layoutReducer(state: LayoutState, action: LayoutAction): LayoutState {
   const next = reduceWithEntrance(state, action);
   // applyLayout restores verbatim: undo, redo and loads don't re-fit.
-  return next === state || action.type === 'applyLayout' ? next : withSwitchLinksPruned(state, followRooms(state, next, action));
+  return next === state || action.type === 'applyLayout' ? next : withRestsSettled(state, withSwitchLinksPruned(state, followRooms(state, next, action)));
+}
+
+/**
+ * Free stacking (#1115), in the edit's own step: on every storey whose items
+ * changed, a moved parent carries its children, a removed one drops them,
+ * and a child off its surface lands on the one under it or on the floor
+ * (`settleRests`). The state itself when nothing rests differently.
+ */
+function withRestsSettled(before: LayoutState, state: LayoutState): LayoutState {
+  const previous = new Map(before.layout.floors.map((floor) => [floor.id, floor.items]));
+  let changed = false;
+  const floors = state.layout.floors.map((floor) => {
+    const old = previous.get(floor.id);
+    if (old === floor.items) return floor;
+    const items = settleRests(old, floor.items, stackRoom(state.layout, floor));
+    if (items === floor.items) return floor;
+    changed = true;
+    return { ...floor, items };
+  });
+  return changed ? { ...state, layout: { ...state.layout, floors } } : state;
 }
 
 /**
@@ -942,7 +968,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
             activeFrontGap(state),
             state.layout.cutout
           );
-          const moved = { ...item, ...(settled ?? { position }) };
+          const placed = { ...item, ...(settled ?? { position }) };
+          // A drag's drop names where the item stands (#1115): a surface, or the floor.
+          const rest = action.rests?.get(item.id);
+          const moved = rest === undefined || (rest && !restsOnFloor(state.layout, floor, placed, rest)) ? placed : withRest(placed, rest, floor.items);
           if (sameItem(item, moved)) return item;
           changed = true;
           return moved;
@@ -1156,8 +1185,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // where placement refuses outdoor items anyway (#345).
       const cloned = source.items.filter((item) => item.id !== ENTRANCE_DOOR_ID && item.category !== 'outdoor');
       // A switch on the copy controls the copied lamps (#1112).
+      // A vase on a copied table stands on the copy (#1115).
       const clonedItems: FurnitureItem[] = remapGroupIds(
-        remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...item, id: `${item.type}-${action.idSuffix}-${idx}` }))),
+        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...item, id: `${item.type}-${action.idSuffix}-${idx}` })))),
         action.idSuffix
       );
       const clonedWalls: InteriorWall[] | undefined = source.interiorWalls
@@ -1336,6 +1366,19 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
 
     case 'removeGround':
       return withLayout(state, (layout) => withGroundRemoved(layout, action.id));
+
+    // Free stacking (#1115): the surface must be under the item, where it is.
+    // A lock pins where an item stands, so it refuses a new surface; down on
+    // the floor changes only its height, so a locked item may go there. The
+    // reducer's settle step then keeps it there.
+    case 'setRest':
+      return patchItem(state, action.id, (item) => {
+        if (!item.position || (item.locked && action.rest)) return null;
+        const floor = state.layout.floors[state.activeFloorIndex];
+        if (action.rest && (!floor || !restsOnFloor(state.layout, floor, item, action.rest))) return null;
+        const next = withRest(item, action.rest, floor?.items);
+        return next === item ? null : { restsOn: next.restsOn, restLevel: next.restLevel };
+      });
 
     // -- take-off rates (#1105): clamped, defaults stored as nothing ----------
     case 'setTakeoffRates':
@@ -1594,6 +1637,17 @@ function changesItem(item: FurnitureItem, fields: ItemPatch): boolean {
     }
   }
   return false;
+}
+
+/** What a rest on the storey answers to beyond its surface (#1115): the storey's ceiling, the building's walls. */
+function stackRoom(layout: RoomLayout, floor: FloorLayout): StackRoom {
+  return { storeyHeight: storeyHeight(floor), building: { width: layout.width, height: layout.height, cutout: layout.cutout } };
+}
+
+/** Whether `rest` names a level of a surface on the storey that the item, where it is, stands on. */
+function restsOnFloor(layout: RoomLayout, floor: FloorLayout, item: FurnitureItem, rest: ItemRest): boolean {
+  const parent = floor.items.find((candidate) => candidate.id === rest.on);
+  return !!parent && !!item.position && restsAt(item, item.position, parent, rest.level, stackRoom(layout, floor));
 }
 
 function isFiniteWall(wall: InteriorWall): boolean {

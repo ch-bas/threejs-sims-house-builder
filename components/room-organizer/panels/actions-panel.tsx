@@ -22,6 +22,7 @@ import { floorLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { buildingExportFileName, downloadTextFile, planExportFileName } from '../lib/plan-export/download';
 import { printInPopup } from '../lib/plan-export/print-popup';
+import { restingParent } from '../lib/stacking';
 import { storeyHeight } from '../lib/storeys';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { runSurprise } from '../lib/surprise';
@@ -92,7 +93,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
     const anchored: FurnitureItem[] = [];
     const movable: FurnitureItem[] = [];
     for (const item of activeFloor.items) {
-      if (isWallMounted(item.type) || item.category === 'outdoor') anchored.push(item);
+      // What stands on a surface stays with it: the reducer carries it (#1115).
+      if (isWallMounted(item.type) || item.category === 'outdoor' || restingParent(item, activeFloor.items)) anchored.push(item);
       else movable.push(item);
     }
     // The porch, the stairwell holes and the partitions are off limits, as
