@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { notifyRefused } from '../lib/editor-notices';
 import { storeyIsTraced } from '../lib/floor-plan-fit';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
-import { gardenStandY } from '../lib/grounds';
+import { gardenStandY, stackStandY } from '../lib/grounds';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { fitRun, frontPathGate, runLot } from '../lib/item-run';
@@ -136,7 +136,8 @@ export function useEditorGhost({
     floorY: activeFloorY,
     groundY: (item) => {
       const spot = surfaceFor(item);
-      if (spot) return activeFloorY + spot.height;
+      // On a surface: over the ground its parent stands on, as the drop will stand it (#1142).
+      if (spot) return (stackStandY(withRest(item, spot, activeFloor.items), activeFloor.items, activeFloorIndex, layout) ?? activeFloorY) + spot.height;
       return item.position ? gardenStandY(item, activeFloorIndex, item.position, layout) : null;
     },
     storeyHeight: activeStoreyHeight,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
-import { makeLayout } from './__testfixtures__/fixtures';
+import { makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { FURNITURE_CATALOG } from './constants';
 import {
   DECK_RISE,
@@ -27,12 +27,14 @@ import {
   isGroundPatch,
   overlapsGround,
   shownGrounds,
+  stackStandY,
   standsOnGarden,
   withGroundAdded,
   withGroundUpdated,
 } from './grounds';
 import { groundHeightAt } from './site';
-import type { GroundPatch } from './types';
+import { restElevation, surfaceUnder, withRest } from './stacking';
+import type { FurnitureItem, GroundPatch } from './types';
 
 const patch = (overrides: Partial<GroundPatch> = {}): GroundPatch => ({ id: 'g1', kind: 'paving', x: 4, z: -2, w: 2, d: 3, ...overrides });
 
@@ -287,6 +289,49 @@ describe('anything standing on a deck stands on its boards (#1142)', () => {
 
   it('stands them inside the house on the floor, as before', () => {
     expect(gardenStandY(catalogue('bistro-table'), 0, { x: 0, z: 0 }, flat)).toBeNull();
+  });
+});
+
+describe('a piece resting on a table outside stands on the table (#1142)', () => {
+  const placed = (type: string, id: string, x: number, z: number, extra: Partial<FurnitureItem> = {}): FurnitureItem => {
+    const entry = FURNITURE_CATALOG.find((item) => item.type === type)!;
+    return makeItem({ id, type, name: entry.name, category: entry.category, width: entry.width, depth: entry.depth, height: entry.height, position: { x, z }, rotation: 0, ...extra });
+  };
+  /** Where the scene stands a piece: its stack's ground, else the floor, plus the surface it rests on. */
+  const sceneY = (item: FurnitureItem, items: FurnitureItem[], site: Parameters<typeof stackStandY>[3]) => (stackStandY(item, items, 0, site) ?? 0) + restElevation(item, items);
+
+  it('on a table straddling a deck edge, the pot on its off-deck half stays on the tabletop', () => {
+    const house = makeLayout({ width: 8, height: 6 });
+    const site = { ...house, grounds: [patch({ id: 'd', kind: 'deck', x: 5, z: -1, w: 2, d: 2 })] };
+    const table = placed('dining-table', 't', 5, 0);
+    const pot = placed('flowerpot', 'p', 4.6, 0, { restsOn: 't' });
+    const items = [table, pot];
+    const tableY = sceneY(table, items, site);
+    expect(tableY).toBe(DECK_RISE);
+    expect(sceneY(pot, items, site)).toBeCloseTo(tableY + table.height, 9);
+  });
+
+  it('on a table on a slope, a pot off its centre stays on the tabletop', () => {
+    const house = makeLayout({ width: 8, height: 6, terrain: { frontY: -1, backY: 1 } });
+    const table = placed('dining-table', 't', 6, 0);
+    const pot = placed('flowerpot', 'p', 6, 0.35, { restsOn: 't' });
+    const items = [table, pot];
+    expect(sceneY(pot, items, house)).toBeCloseTo(sceneY(table, items, house) + table.height, 9);
+  });
+
+  it('the ghost and the drag stand a piece on a surface where the drop stands it', () => {
+    const house = makeLayout({ width: 8, height: 6 });
+    const site = { ...house, grounds: [patch({ id: 'd', kind: 'deck', x: 5, z: -1, w: 2, d: 2 })] };
+    const table = placed('dining-table', 't', 5.4, 0);
+    const pot = placed('flowerpot', 'p', 4.7, 0.2);
+    const spot = surfaceUnder(pot, pot.position!, [table]);
+    expect(spot?.on).toBe('t');
+    // The ghost and the drag preview: the spot's height over the stack's ground.
+    const preview = (stackStandY(withRest(pot, spot, [table]), [table], 0, site) ?? 0) + spot!.height;
+    // The drop: the stored piece, as the scene stands it.
+    const dropped = withRest(pot, spot, [table]);
+    expect(preview).toBeCloseTo(sceneY(dropped, [table, dropped], site), 9);
+    expect(preview).toBeCloseTo(DECK_RISE + table.height, 9);
   });
 });
 

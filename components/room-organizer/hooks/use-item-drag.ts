@@ -1,6 +1,6 @@
 import { useCallback, useRef, type MutableRefObject } from 'react';
 import { hasCollisions, type KeepOutRect } from '../lib/geometry';
-import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, type LaidGround } from '../lib/grounds';
+import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, stackStandY, type LaidGround } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
 import { isStackable, restElevation, restingChildren, restLevelIndex, snapSpot, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint, type StackRoom } from '../lib/stacking';
@@ -9,7 +9,7 @@ import { liftContactPatches } from '../three/contact-shadow';
 import { isTvScreen } from '../three/tv-screens';
 import { layoutStore } from './use-layout-store';
 import type { LayoutActions } from './use-layout-state';
-import type { FloorLayout, FootprintCutout, TerrainSpec } from '../lib/types';
+import type { FloorLayout, FootprintCutout, FurnitureItem, TerrainSpec } from '../lib/types';
 import type * as ThreeNS from 'three';
 
 export interface UseItemDragParams {
@@ -167,6 +167,14 @@ export function useItemDrag({
       if (!item) return;
       group.position.y = gardenStandY(item, 0, at, { width: roomWidth, height: roomDepth, cutout, terrain, grounds: raised }) ?? 0;
     },
+    [terrain, activeFloorIndex, activeFloor.items, roomWidth, roomDepth, cutout]
+  );
+  /** Where a piece resting on a surface stands its stack: the ground under its parent, as the drop will stand it (#1142). */
+  const stackBase = useCallback(
+    (item: FurnitureItem, floorY: number) =>
+      activeFloorIndex === 0
+        ? (stackStandY(item, activeFloor.items, 0, { width: roomWidth, height: roomDepth, cutout, terrain, grounds: raisedRef.current }) ?? floorY)
+        : floorY,
     [terrain, activeFloorIndex, activeFloor.items, roomWidth, roomDepth, cutout]
   );
   /** Move a group on the fast path. */
@@ -351,7 +359,7 @@ export function useItemDrag({
         // Down on the floor, or up on the surface's level (#1115).
         if (item) primary.position.y = session.floorY;
         standGroup(primary, id, { x, z });
-        if (item && session.stack) primary.position.y = session.floorY + session.stack.height;
+        if (item && session.stack) primary.position.y = stackBase(withRest({ ...item, position: { x, z } }, session.stack, activeFloor.items), session.floorY) + session.stack.height;
       }
 
       // Group drag: translate every other selected group by the same delta.
@@ -404,7 +412,7 @@ export function useItemDrag({
       }
       invalidateBoxRef.current();
     },
-    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, cutout, keepOut, findFurnitureGroup, placeGroup, standGroup, setDragCollisionTint, voidIfViewportTurned, trackRefusalOnDrop]
+    [actions, activeFloor.items, activeFloor.interiorWalls, activeStoreyHeight, roomWidth, roomDepth, cutout, keepOut, findFurnitureGroup, placeGroup, standGroup, stackBase, setDragCollisionTint, voidIfViewportTurned, trackRefusalOnDrop]
   );
 
   const handleDragEnd = useCallback(
@@ -495,7 +503,7 @@ export function useItemDrag({
           if (stored?.position) {
             placeGroup(group, memberId, stored.position);
             // On the surface it stands on (#1115).
-            if (stored.restsOn !== undefined) group.position.y = session.floorY + restElevation(stored, activeFloor.items);
+            if (stored.restsOn !== undefined) group.position.y = stackBase(stored, session.floorY) + restElevation(stored, activeFloor.items);
           }
           // A kept group would otherwise wear the red drag tint for good.
           if (memberId === id) setDragCollisionTint(group, false);
@@ -503,7 +511,7 @@ export function useItemDrag({
       }
       setPatchesLifted(NO_ITEMS);
     },
-    [activeFloor.items, findFurnitureGroup, placeGroup, restoreGroups, setDragCollisionTint, setPatchesLifted]
+    [activeFloor.items, findFurnitureGroup, placeGroup, restoreGroups, setDragCollisionTint, setPatchesLifted, stackBase]
   );
 
   const isDragActive = useCallback(() => dragSessionRef.current !== null, []);

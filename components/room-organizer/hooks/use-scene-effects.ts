@@ -18,7 +18,7 @@ import {
   planFurniture,
 } from '../lib/furniture-scene';
 import { hasCollisions } from '../lib/geometry';
-import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey } from '../lib/grounds';
+import { stackStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey } from '../lib/grounds';
 import { subscribeLanguage } from '../lib/i18n';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
@@ -854,7 +854,7 @@ export function useSceneEffects({
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
         // On a surface's level (#1115), else the ground or deck under a garden item, else the floor.
-        const standY = ((item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY) + restElevation(item, items);
+        const standY = (stackStandY(item, items, index, site) ?? floorY) + restElevation(item, items);
         // The season and the growth of a garden piece (#1121, #1122).
         const look = gardenLooks.lookOf(item);
         planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) });
@@ -1614,7 +1614,7 @@ export function useSceneEffects({
     const terrain = terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined;
     const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain, grounds: groundsFromSceneKey(raisedKey) };
     renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) => {
-      const ground = item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null;
+      const ground = stackStandY(item, activeFloor.items, activeFloorIndex, site);
       // Over the surface it stands on (#1115).
       const rest = restElevation(item, activeFloor.items);
       return rest > 0 ? (ground ?? activeFloorY) + rest : ground;

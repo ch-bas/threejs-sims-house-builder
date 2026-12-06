@@ -4,6 +4,7 @@ import { t } from './i18n';
 import { isWallHung } from './mount-band';
 import { isWallMounted } from './opening-snap';
 import { LOT_MARGIN, gardenGroundY, groundHeightAt, hasNeighbourOn } from './site';
+import { restingParent } from './stacking';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
 import type { Frontage, FurnitureItem, GroundCover, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, TerrainSpec, Vec2 } from './types';
 
@@ -581,6 +582,25 @@ export function gardenStandY(
     if (y !== null && (best === null || y > best)) best = y;
   }
   return best === null ? slope : Math.max(best, slope ?? FLOOR_DATUM);
+}
+
+/**
+ * The garden ground under an item's stack (#1142): a piece resting on
+ * another (#1115) is carried by it, so it reads its parent's stand height,
+ * at the parent's place and footprint; anything else its own
+ * (`gardenStandY`). Null where the stack stands on the storey's floor. Add
+ * `restElevation` for the surface it rests on. The scene, labels, lamps,
+ * GLB, ghost and drag all stand a resting piece through this one.
+ */
+export function stackStandY(
+  item: Pick<FurnitureItem, 'id'> & Partial<Pick<FurnitureItem, 'restsOn' | 'category' | 'type' | 'width' | 'depth' | 'rotation' | 'position'>>,
+  items: readonly FurnitureItem[],
+  floorIndex: number,
+  site: GardenStandSite
+): number | null {
+  const parent = restingParent(item, items);
+  const base = parent ?? item;
+  return base.position ? gardenStandY(base, floorIndex, base.position, site) : null;
 }
 
 /** The world bounds of the shown surfaces, or null with none. */

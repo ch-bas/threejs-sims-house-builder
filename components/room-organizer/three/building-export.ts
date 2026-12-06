@@ -3,7 +3,7 @@ import { shownBalconies, standingCovers } from '../lib/extensions';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
-import { gardenStandY, laidGrounds } from '../lib/grounds';
+import { laidGrounds, stackStandY } from '../lib/grounds';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { lowestGround } from '../lib/site';
@@ -191,7 +191,7 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
       group.userData.floorIndex = index;
       // A garden item on the ground or the deck under it, as the scene stands it (#665, #924).
       // On the surface it stands on (#1115), as the scene lifts it.
-      group.position.set(position.x, (gardenStandY(item, index, position, layout) ?? floorY) + restElevation(item, floor.items), position.z);
+      group.position.set(position.x, (stackStandY(item, floor.items, index, layout) ?? floorY) + restElevation(item, floor.items), position.z);
       group.rotation.y = item.rotation ?? 0;
       group.scale.x = item.mirrored ? -1 : 1;
       scratch.add(group);
