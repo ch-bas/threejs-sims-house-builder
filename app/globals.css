@@ -3031,3 +3031,28 @@ html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button {
 html:is([data-long-text], :lang(hi), :lang(ja)) .pc-arrange-row > button > svg {
   margin: 0 !important;
 }
+/* Floors card on the narrowest phones (#1150): the tile's count and height
+   go under the name, and the heading's buttons under the title. */
+@media (max-width: 359px) {
+  .pc-floor-head {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .pc-floor-head > div {
+    margin-left: auto;
+  }
+  .pc-floor-row > button.pc-tile {
+    height: auto !important;
+    min-height: 44px;
+  }
+  .pc-floor-row > button.pc-tile > span {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 2px !important;
+  }
+  .pc-floor-row > button.pc-tile > span > span:last-child {
+    flex-flow: row wrap !important;
+    column-gap: 6px;
+    text-align: left !important;
+  }
+}
