@@ -184,7 +184,7 @@ export function levelChangeText(levelBefore: number, levelAfter: number): string
   }
   if (levelAfter < levelBefore) {
     const lost = unlocksAt(levelBefore);
-    return t('fixCareerA.levelLost', { level: levelAfter, list: lost ? unlockList(lost) : '' });
+    return t('fixCareerA.levelLost', { level: levelAfter, next: levelBefore, list: lost ? unlockList(lost) : '' });
   }
   return null;
 }

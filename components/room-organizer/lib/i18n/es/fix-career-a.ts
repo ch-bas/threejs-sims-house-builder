@@ -2,7 +2,7 @@ import { fill, plural, type MessageParams, type Translation } from '../core';
 import type { fixCareerA as en } from '../en/fix-career-a';
 
 export const fixCareerA: Translation<typeof en> = {
-  levelLost: 'De vuelta al nivel de arquitecto {level}: {list} se bloquea de nuevo.',
+  levelLost: 'De vuelta al nivel de arquitecto {level}. Vuelve al nivel {next} para desbloquear: {list}.',
   otherClientsPrice: 'Otros clientes ({amount})',
   otherClientsHelp: 'Un nuevo grupo de clientes es gratis; después, cada uno cuesta {amount} de tus ganancias de la carrera.',
   rerollTooPoor: 'Otros clientes cuestan {amount} y tus ganancias de la carrera son {money}.',

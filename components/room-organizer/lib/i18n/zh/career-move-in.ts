@@ -71,7 +71,6 @@ export const careerMoveIn: Translation<typeof en> = {
   bedInOpenSpaceSay: '睡在冰箱旁边……',
 
   ateAtTable: '大家都在餐桌上吃饭',
-  ateStanding: '有 {count} 顿饭是站着吃的',
   ateStandingSay: '又要站着吃饭……',
   queuedBathroom: '{resident}：排队等浴室 {minutes} 分钟',
   queuedBathroomSay: '浴室里的人到底什么时候出来？',
@@ -83,7 +82,6 @@ export const careerMoveIn: Translation<typeof en> = {
   couldNotEat: '没有做饭或吃饭的东西',
   couldNotWash: '没有洗漱的地方',
   nothingToDo: '整天无事可做',
-  stairsForAvoider: '{resident}：不爱爬楼梯，却不得不走了 {count} 次楼梯',
   enjoyedGarden: '{resident}：很喜欢花园',
   noGarden: '{resident}：想要一个花园',
   workedAtDesk: '{resident}：在像样的书桌前工作',

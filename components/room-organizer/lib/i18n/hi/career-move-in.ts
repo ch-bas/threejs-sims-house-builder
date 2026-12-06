@@ -73,7 +73,6 @@ export const careerMoveIn: Translation<typeof en> = {
   bedInOpenSpaceSay: 'फ़्रिज के बगल में सोना…',
 
   ateAtTable: 'सबने मेज़ पर खाना खाया',
-  ateStanding: (p) => fill('{count} बार खड़े-खड़े खाना खाया गया', p),
   ateStandingSay: 'फिर से खड़े-खड़े खाना…',
   queuedBathroom: '{resident} को बाथरूम के लिए {minutes} मिनट इंतज़ार करना पड़ा',
   queuedBathroomSay: 'क्या कोई कभी उस बाथरूम से बाहर आएगा?',
@@ -85,13 +84,6 @@ export const careerMoveIn: Translation<typeof en> = {
   couldNotEat: 'खाना बनाने या खाने का कोई साधन नहीं',
   couldNotWash: 'नहाने-धोने की कोई जगह नहीं',
   nothingToDo: 'दिन भर करने को कुछ नहीं',
-  stairsForAvoider: (p) =>
-    fill(
-      Number(p.count) === 1
-        ? '{resident} को सीढ़ियाँ चढ़नी पड़ीं, जिनसे वे बचते हैं'
-        : '{resident} को {count} बार सीढ़ियाँ चढ़नी पड़ीं, जिनसे वे बचते हैं',
-      p
-    ),
   enjoyedGarden: '{resident} को बगीचा बहुत पसंद आया',
   noGarden: '{resident} को बगीचे की कमी खली',
   workedAtDesk: '{resident} ने ढंग की डेस्क पर काम किया',

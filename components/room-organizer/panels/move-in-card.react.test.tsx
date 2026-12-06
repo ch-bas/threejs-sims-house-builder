@@ -91,7 +91,7 @@ describe('the move-in rating card (#1023)', () => {
     expect(screen.getByText('−10 reputation')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Progress to the next level' }).getAttribute('aria-valuenow')).toBe('40');
     expect(screen.getByText('40 of 50 reputation to level 3')).toBeTruthy();
-    expect(screen.getByText('Back to architect level 2: corner lots, more of the catalogue locked again.')).toBeTruthy();
+    expect(screen.getByText('Back to architect level 2. Reach level 3 again to unlock: corner lots, more of the catalogue.')).toBeTruthy();
     cleanup();
     // Nothing recorded (a practice run): no reputation shown.
     render(<MoveInCard result={result} commission={commission} onDone={vi.fn()} />);

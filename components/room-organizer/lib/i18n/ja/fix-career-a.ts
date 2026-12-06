@@ -2,7 +2,7 @@ import { fill, type MessageParams, type Translation } from '../core';
 import type { fixCareerA as en } from '../en/fix-career-a';
 
 export const fixCareerA: Translation<typeof en> = {
-  levelLost: '建築家レベル {level} に戻りました：{list} が再びロックされました。',
+  levelLost: '建築家レベル {level} に戻りました。レベル {next} に再び上がると解放されます：{list}。',
   otherClientsPrice: 'ほかの依頼主（{amount}）',
   otherClientsHelp: '新しい依頼主は 1 回まで無料です。その後は 1 回ごとにキャリア収入から {amount} かかります。',
   rerollTooPoor: 'ほかの依頼主には {amount} かかりますが、キャリア収入は {money} です。',
