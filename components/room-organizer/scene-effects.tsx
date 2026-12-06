@@ -7,7 +7,7 @@ import { useCameraTargetOnStorey } from './hooks/use-camera-presets';
 import { useSceneEffects, type UseSceneEffectsParams } from './hooks/use-scene-effects';
 import { floorElevation, storeyHeight } from './lib/storeys';
 
-export type SceneEffectsProps = Omit<UseSceneEffectsParams, 'view' | 'highlightedIds' | 'lampsOff' | 'tvsOn'>;
+export type SceneEffectsProps = Omit<UseSceneEffectsParams, 'view' | 'highlightedIds' | 'lampsOff' | 'tvsOn' | 'walkingPetId'>;
 
 // Renders nothing: it owns the scene effects, subscribed to the whole view
 // (time of day included) and to the catalog search's highlighted items.
@@ -23,6 +23,8 @@ export function SceneEffects(props: SceneEffectsProps): null {
   const lampsOff = useEditorView((state) => state.lampsOff);
   // TVs switched on in EXPLORE (#910).
   const tvsOn = useEditorView((state) => state.tvsOn);
+  // The pet walking in EXPLORE (#1123): its contact patch goes with it.
+  const walkingPetId = useEditorView((state) => state.walkingPetId);
   // Ahead of the scene effects (#393); a floor switch glides (#930).
   const { layout, activeFloor, activeFloorIndex, cameraRef, controlsRef, invalidate } = props;
   useCameraTargetOnStorey({
@@ -33,6 +35,6 @@ export function SceneEffects(props: SceneEffectsProps): null {
     walkthroughActive: view.walkthroughMode && !view.view2D,
     invalidate,
   });
-  useSceneEffects({ ...props, view, highlightedIds, lampsOff, tvsOn });
+  useSceneEffects({ ...props, view, highlightedIds, lampsOff, tvsOn, walkingPetId });
   return null;
 }

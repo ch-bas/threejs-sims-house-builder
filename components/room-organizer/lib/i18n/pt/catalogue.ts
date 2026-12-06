@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Cadeira elevatória de escada',
   'template:officeGuest': 'Escritório e quarto de hóspedes',
   'template:inLawSuite': 'Suíte para os pais no térreo',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Cama para animal',
+  'pet-bowl': 'Comedouros',
+  'cat-tree': 'Arranhador para gatos',
+  'pet-flap': 'Portinhola para animais',
 };

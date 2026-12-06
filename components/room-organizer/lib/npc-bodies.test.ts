@@ -5,6 +5,7 @@ import {
   SEAT_SHARE_GAP,
   createNpcBody,
   createNpcHandOff,
+  createPetBody,
   moveNpcBody,
   seatTakenByPlayer,
   seatTakenByWalker,
@@ -104,5 +105,31 @@ describe('one sitter per seat (#585)', () => {
     expect(seatTakenByPlayer(player, 1, 0, 0)).toBe(false);
     player.present = false;
     expect(seatTakenByPlayer(player, 0, 0, 0)).toBe(false);
+  });
+});
+
+describe('the pet among them (#1123)', () => {
+  it('is a low body of its own size that keeps its height when moved', () => {
+    const pet = createPetBody(1, 2, 0, 0);
+    expect(pet.collider.top! - pet.collider.bottom!).toBeLessThan(0.5);
+    moveNpcBody(pet, 3, 4, 2.8, 1);
+    expect(pet.collider.bottom).toBe(2.8);
+    expect(pet.collider.top! - pet.collider.bottom!).toBeCloseTo(0.45);
+    const walker = createNpcBody(0, 0, 0, 0);
+    moveNpcBody(walker, 1, 1, 3, 1);
+    expect(walker.collider.top! - walker.collider.bottom!).toBeCloseTo(1.9);
+  });
+
+  it('joins the player\'s colliders, and the cache follows it coming and going', () => {
+    const cache: BodiesCache = new WeakMap();
+    const colliders = createNpcHandOff().bodies.map((body) => body.collider);
+    const pet = createPetBody(0, 0, 0, 0);
+    const none = createNpcHandOff().bodies;
+    expect(withNpcBodies(colliders, none, cache)).toBe(colliders);
+    const withPet = withNpcBodies(colliders, none, cache, pet);
+    expect(withPet).toContain(pet.collider);
+    expect(withNpcBodies(colliders, none, cache, pet)).toBe(withPet);
+    expect(withNpcBodies(colliders, none, cache, null)).toBe(colliders);
+    expect(createNpcHandOff().pet).toBeNull();
   });
 });

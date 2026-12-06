@@ -75,4 +75,8 @@ export const aItem = {
   customSpec: 'Custom — tune FOV and range below',
   /** The position line under the name: x and z (a semicolon where the decimal mark is a comma). */
   position: '({x}, {z})',
+  /** The pet flap's note in the popover (#1123). */
+  petFlapUpstairs: 'A pet flap leads outside only from the ground floor.',
+  petFlapNoWall: 'Set the pet flap against an outside wall so the pet can go out.',
+  petFlapNoGarden: 'The pet flap leads nowhere yet: add garden things or a garden surface outside.',
 } as const;

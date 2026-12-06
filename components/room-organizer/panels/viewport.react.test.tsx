@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { EditorViewProvider } from '../contexts/editor-view-context';
+import { createEditorViewStore, type EditorViewStore } from '../hooks/editor-view-store';
+import { makeFloor, makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { resetAnnouncements } from '../lib/announce';
 import { Announcer } from './announcer';
 import { Viewport, type ViewportProps } from './viewport';
@@ -14,16 +16,17 @@ afterEach(() => {
 });
 
 /** The viewport beside the editor's one status line, as the orchestrator renders them. */
-function WithAnnouncer(props: ViewportProps) {
+function WithAnnouncer({ store, ...props }: ViewportProps & { store?: EditorViewStore }) {
+  const [own] = useState(() => store ?? createEditorViewStore(makeViewSettings()));
   return (
-    <>
+    <EditorViewProvider store={own}>
       <Viewport {...props} />
       <Announcer />
-    </>
+    </EditorViewProvider>
   );
 }
 
-function setup(overrides: Partial<ViewportProps> = {}) {
+function setup(overrides: Partial<ViewportProps> = {}, store?: EditorViewStore) {
   const floor = makeFloor({
     items: [
       makeItem({ id: 'sofa', name: 'Sofa', position: { x: -2, z: -2 } }),
@@ -45,7 +48,7 @@ function setup(overrides: Partial<ViewportProps> = {}) {
     onKeyboardSelect,
     ...overrides,
   };
-  const view = render(<WithAnnouncer {...props} />);
+  const view = render(<WithAnnouncer {...props} {...(store ? { store } : {})} />);
   const canvas = screen.getByRole('application', { name: /3D view/ });
   return { ...view, props, canvas, onKeyboardSelect };
 }
@@ -63,6 +66,18 @@ describe('Viewport keyboard selection (#650)', () => {
     expect(event).toBe(false);
     expect(onKeyboardSelect).toHaveBeenCalledWith('sofa');
     expect(screen.getByRole('status').textContent).toBe('Sofa selected, 1 of 2.');
+  });
+
+  it('passes the placed pet by while its figure walks (#1123)', () => {
+    const floor = makeFloor({
+      items: [makeItem({ id: 'pet', name: 'Pet', type: 'pet', category: 'people', position: { x: -3, z: -3 } }), makeItem({ id: 'sofa', name: 'Sofa', position: { x: -2, z: -2 } })],
+    });
+    const store = createEditorViewStore(makeViewSettings());
+    store.getState().actions.setWalkingPetId('pet');
+    const { canvas, onKeyboardSelect } = setup({ activeFloor: floor }, store);
+    fireEvent.keyDown(canvas, { key: 'Tab' });
+    expect(onKeyboardSelect).toHaveBeenCalledWith('sofa');
+    expect(screen.getByRole('status').textContent).toBe('Sofa selected, 1 of 1.');
   });
 
   it('Shift+Tab steps back from the selection', () => {

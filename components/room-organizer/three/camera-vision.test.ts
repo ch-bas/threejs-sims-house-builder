@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { buildSightWalls } from '../lib/walk-collision';
-import { addVisionCones, stepVisionCones, visionConesOccludable } from './camera-vision';
+import { PET_WALKER_TAG, addVisionCones, stepVisionCones, visionConesOccludable } from './camera-vision';
 import { ROOM_OBJECT_TAGS } from './room-builder';
 import type { FurnitureItem, InteriorWall } from '../lib/types';
 
@@ -74,6 +74,22 @@ describe('camera vision cones and walls (#590)', () => {
     scene.add(walker);
     expect(alerted(scene)).toBe(true);
     expect(alerted(scene, buildSightWalls(building([PARTITION], [CAMERA])))).toBe(false);
+  });
+
+  it('sees the walking pet, not its hidden placed self (#1123)', () => {
+    const placedPet = item({ id: 'pet', type: 'pet', position: { x: 0, z: 1.5 } });
+    const scene = sceneWith([CAMERA, placedPet]);
+    expect(alerted(scene)).toBe(true);
+    const placed = scene.children.find((child) => child.userData.id === 'pet')!;
+    placed.layers.set(31);
+    expect(alerted(scene)).toBe(false);
+    const figure = new THREE.Group();
+    figure.userData.type = PET_WALKER_TAG;
+    figure.position.set(-0.5, 0, 1.5);
+    scene.add(figure);
+    expect(alerted(scene)).toBe(true);
+    figure.visible = false;
+    expect(alerted(scene)).toBe(false);
   });
 
   it('does not alert on a walker parked on a storey that is not drawn (#580)', () => {

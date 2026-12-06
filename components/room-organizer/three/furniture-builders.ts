@@ -39,6 +39,7 @@ import {
   buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond, buildHotTub, buildCar,
 } from './builders/builders-outdoor';
 import { buildPerson, buildPet } from './builders/builders-people';
+import { buildCatTree, buildPetBed, buildPetBowl, buildPetFlap } from './builders/builders-pets';
 import {
   buildPlant, buildFlowerpot, buildTree, buildPineTree, buildBush,
   buildHedge, buildFlowerBed, buildTulips, buildSunflower, buildRoseBush,
@@ -219,6 +220,11 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'grab-rail': buildGrabRail,
   'level-access-shower': buildLevelAccessShower,
   'stair-lift': buildStairLift,
+  // #1123
+  'pet-bed': buildPetBed,
+  'pet-bowl': buildPetBowl,
+  'cat-tree': buildCatTree,
+  'pet-flap': buildPetFlap,
 };
 
 /**

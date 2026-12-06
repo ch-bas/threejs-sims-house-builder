@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Kursi lift tangga',
   'template:officeGuest': 'Ruang kerja dan kamar tamu',
   'template:inLawSuite': 'Suite orang tua di lantai dasar',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Kasur hewan peliharaan',
+  'pet-bowl': 'Mangkuk hewan peliharaan',
+  'cat-tree': 'Pohon kucing',
+  'pet-flap': 'Pintu hewan peliharaan',
 };

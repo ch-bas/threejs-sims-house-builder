@@ -1,3 +1,4 @@
+import { isFigureItem } from './constants';
 import { welcomeTipsById, type WelcomeTip, type WelcomeTipId } from './hud-layout';
 import { t } from './i18n';
 import { safeGetItem, safeSetItem } from './safe-storage';
@@ -61,7 +62,7 @@ export const FIRST_STEPS: readonly FirstStep[] = [
     get action() {
       return t('game.stepFurnishAction');
     },
-    progress: (layout) => placed(layout).filter((item) => !NOT_FURNITURE.has(item.category ?? '')).length,
+    progress: (layout) => placed(layout).filter((item) => !NOT_FURNITURE.has(item.category ?? '') && !isFigureItem(item)).length,
   },
   {
     id: 'walk',
@@ -84,7 +85,7 @@ export const FIRST_STEPS: readonly FirstStep[] = [
 ];
 
 /** Openings, stairs, garden and people: placed, but not furnishing. */
-const NOT_FURNITURE: ReadonlySet<string> = new Set(['structure', 'outdoor', 'people']);
+const NOT_FURNITURE: ReadonlySet<string> = new Set(['structure', 'outdoor']);
 
 function placed(layout: RoomLayout): RoomLayout['floors'][number]['items'] {
   return layout.floors.flatMap((floor) => floor.items.filter((item) => item.id !== ENTRANCE_DOOR_ID));

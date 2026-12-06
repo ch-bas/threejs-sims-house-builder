@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'カスタム',
   customSpec: 'カスタム — 下で画角と距離を調整します',
   position: '({x}, {z})',
+  petFlapUpstairs: 'ペットドアから外に出られるのは1階だけです。',
+  petFlapNoWall: 'ペットが外に出られるよう、ペットドアを外壁に付けてください。',
+  petFlapNoGarden: 'ペットドアの先にはまだ何もありません。外に庭のアイテムか庭の地面を置いてください。',
 };

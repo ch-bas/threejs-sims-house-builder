@@ -196,9 +196,14 @@ function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
   });
 }
 
+/** A bed people sleep in: every `…bed` type but the pet's (#1123). */
+export function isPeoplesBed(type: string): boolean {
+  return /(^|-)bed$/.test(type) && type !== 'pet-bed';
+}
+
 /** Things that make a space somewhere to live, not to wash. */
 function isLivingThing(type: string): boolean {
-  return /(^|-)bed$/.test(type) || ['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk'].includes(type);
+  return isPeoplesBed(type) || ['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk'].includes(type);
 }
 
 /**

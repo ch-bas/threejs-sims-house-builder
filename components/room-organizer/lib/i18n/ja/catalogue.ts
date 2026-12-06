@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': '階段昇降機',
   'template:officeGuest': '書斎兼客間',
   'template:inLawSuite': '1 階の親世帯スペース',
+
+  // #1123: the pet's things.
+  'pet-bed': 'ペットベッド',
+  'pet-bowl': 'ペット用ボウル',
+  'cat-tree': 'キャットタワー',
+  'pet-flap': 'ペットドア',
 };

@@ -325,4 +325,10 @@ export const catalogue: Translation<typeof en> = {
   'stair-lift': 'Merdiven Asansörü',
   'template:officeGuest': 'Çalışma ve Misafir Odası',
   'template:inLawSuite': 'Zemin Kat Ebeveyn Dairesi',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Evcil Hayvan Yatağı',
+  'pet-bowl': 'Mama Kapları',
+  'cat-tree': 'Kedi Ağacı',
+  'pet-flap': 'Evcil Hayvan Kapısı',
 };

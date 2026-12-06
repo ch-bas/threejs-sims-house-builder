@@ -1,3 +1,4 @@
+import { isFigureItem } from './constants';
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { formatNumber } from './format';
 import { t } from './i18n';
@@ -56,11 +57,11 @@ const SOFT = new Set([
 ]);
 /** The electrical layer's fittings (#1112): not furniture, so neither clutter nor colour. */
 const FITTINGS = new Set(['socket', 'double-socket', 'light-switch', 'ceiling-light']);
-const NOT_FURNITURE = new Set(['structure', 'people', 'security']);
+const NOT_FURNITURE = new Set(['structure', 'security']);
 
 /** The pieces a room is judged on: furniture and decor, not openings, people or wall fittings. */
 function isPiece(item: FurnitureItem): boolean {
-  return !NOT_FURNITURE.has(item.category ?? '') && !FITTINGS.has(item.type);
+  return !NOT_FURNITURE.has(item.category ?? '') && !isFigureItem(item) && !FITTINGS.has(item.type);
 }
 
 export interface RoomMoodInput {
