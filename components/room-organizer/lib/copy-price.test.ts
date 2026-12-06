@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutReducer } from '../hooks/layout-reducer';
+import { layoutReducer, type LayoutState } from '../hooks/layout-reducer';
 import { budgetRemaining, floorClonePrice } from './budget';
 import { quickJobCommission, quickJobItems, quickJobLayout, quickJobWalls } from './career/quick-job';
 import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
@@ -35,7 +35,7 @@ describe('copies of free pieces are bought at the catalogue price (#1132)', () =
   });
 
   it('duplicating the quick job’s bed three times charges three beds', () => {
-    let state = { layout: quickHouse(), activeFloorIndex: 0 };
+    let state: LayoutState = { layout: quickHouse(), activeFloorIndex: 0 };
     const before = budgetRemaining(state.layout)!;
     for (let i = 0; i < 3; i++) state = layoutReducer(state, { type: 'duplicateItem', sourceId: 'quick-bed', newId: `copy-${i}` });
     const copies = state.layout.floors[0]!.items.filter((item) => item.id.startsWith('copy-'));
