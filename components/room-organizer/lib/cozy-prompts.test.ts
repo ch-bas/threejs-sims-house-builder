@@ -15,7 +15,7 @@ import {
 } from './cozy-prompts';
 import { hasCollisions } from './geometry';
 import { ENGLISH, setLanguage } from './i18n';
-import { houseLabel } from './i18n/names';
+import { houseLabel, shownHouseName } from './i18n/names';
 import { parseStoredLayout } from './schema';
 import type { CatalogItem, FurnitureItem } from './types';
 
@@ -150,8 +150,12 @@ describe('cosy prompts (#1124)', () => {
     expect(houseLabel('Guest room')).toBe('Guest room');
     await setLanguage('de');
     expect(cozyHouseName('Guest room')).toBe('Gästezimmer');
-    expect(houseLabel('Guest room')).toBe('Gästezimmer');
-    expect(houseLabel('Guest room (2)')).toBe('Gästezimmer (2)');
+    const cozy = cozyLayout(prompt).cozy!;
+    expect(shownHouseName('Guest room', null, null, cozy)).toBe('Gästezimmer');
+    expect(shownHouseName('Guest room (2)', null, null, cozy)).toBe('Gästezimmer (2)');
+    // Only a prompt's room: a house the player named so, or a library entry, shows as typed.
+    expect(shownHouseName('Guest room')).toBe('Guest room');
+    expect(houseLabel('Guest room')).toBe('Guest room');
     expect(cozyHouseName('My guest room')).toBeNull();
   });
 

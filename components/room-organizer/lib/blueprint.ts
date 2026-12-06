@@ -279,7 +279,7 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
     .join('');
 
   return renderBlueprintHtml({
-    title: `${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`,
+    title: `${shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy)} — ${floorLabel(floor)}`,
     subtitle: t('exports.blueprintSubtitle', {
       size: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
       count: stats.items,

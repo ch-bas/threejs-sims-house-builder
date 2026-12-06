@@ -107,7 +107,7 @@ function describeFloors(before: RoomLayout, after: RoomLayout): string | null {
  */
 export function describeLayoutChange(before: RoomLayout, after: RoomLayout): string | null {
   if (before === after) return null;
-  if (before.id !== undefined && after.id !== undefined && before.id !== after.id) return t('editor.stepLoad', { name: shownHouseName(after.name, after.commission, after.challenge) });
+  if (before.id !== undefined && after.id !== undefined && before.id !== after.id) return t('editor.stepLoad', { name: shownHouseName(after.name, after.commission, after.challenge, after.cozy) });
   // Named first: a cut also moves what stood in the corner, and that isn't what the player did.
   if (before.cutout !== after.cutout) return t('editor.stepHouseShape');
   const floors = describeFloors(before, after);

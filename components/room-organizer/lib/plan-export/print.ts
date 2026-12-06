@@ -96,8 +96,8 @@ export function buildPrintDocument(
   });
 
   return renderPrintHtml({
-    title: floors.length > 1 ? t('exports.allFloors', { house: shownHouseName(layout.name, layout.commission, layout.challenge) }) : `${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`,
-    layoutName: shownHouseName(layout.name, layout.commission, layout.challenge),
+    title: floors.length > 1 ? t('exports.allFloors', { house: shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy) }) : `${shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy)} — ${floorLabel(floor)}`,
+    layoutName: shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy),
     dims: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
     scaleLabel: printScaleLabel(scale),
     date,

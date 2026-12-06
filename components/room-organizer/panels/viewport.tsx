@@ -87,7 +87,7 @@ export function Viewport(props: ViewportProps): JSX.Element {
   const showError = Boolean(props.error);
   // Named images for assistive technology (#436); the lot badge's fallback name.
   const t = useT();
-  const houseName = props.layout.name ? shownHouseName(props.layout.name, props.layout.commission, props.layout.challenge) : t('panelsBWalk.untitledHome');
+  const houseName = props.layout.name ? shownHouseName(props.layout.name, props.layout.commission, props.layout.challenge, props.layout.cozy) : t('panelsBWalk.untitledHome');
 
   // Foreign-drag guard (#166): only the app's own catalog payload is accepted.
   // Without the types check, dragover preventDefault advertised a drop target
