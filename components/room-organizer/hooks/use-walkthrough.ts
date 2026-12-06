@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { standsOnGarden } from '../lib/grounds';
 import { EDIT_KEYS } from '../lib/keymap';
 import { type BodiesCache, type NpcBody, type NpcHandOff, seatTakenByWalker, withNpcBodies } from '../lib/npc-bodies';
 import { isBedType } from '../lib/npc-seats';
@@ -18,6 +19,7 @@ import {
   buildWalkWorld,
   distanceToStairwell,
   eyeOffsetForStorey,
+  insideWalls,
   outsideGroundY,
   seesNeighbourStoreys,
   walkLampStorey,
@@ -459,11 +461,12 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
       const seat = items.find((item) => item.id === session.seatTargetId);
       const walker = session.walker;
       const world = worldRef.current;
-      // A garden bench sits on the lot, or a deck on it (#924), not on the storey's floor.
-      const floorY =
-        seat?.category === 'outdoor' && seat.position && world
-          ? outsideGroundY(world, seat.position.x, seat.position.z)
-          : (world?.elevations[walker.floorIndex] ?? 0);
+      // A garden bench sits on the lot, or a deck on it (#924), not on the storey's floor;
+      // so does a chair out on the lot, as it stands there (#1142).
+      const at = seat?.position;
+      const onGarden =
+        seat?.category === 'outdoor' || (!!seat && !!at && !!world && walker.floorIndex === 0 && standsOnGarden(seat) && !insideWalls(world, at.x, at.z));
+      const floorY = onGarden && at && world ? outsideGroundY(world, at.x, at.z) : (world?.elevations[walker.floorIndex] ?? 0);
       // A TV behind a wall isn't what the sitter faces (#566).
       const pose = seat
         ? seatPose(seat, items, floorY, { colliders: collidersRef.current[walker.floorIndex] ?? NO_COLLIDERS })

@@ -1,6 +1,8 @@
 import { MAX_ROOM_DIMENSION } from './constants';
 import { cutoutRect, isInsideBuilding, rotatedHalfExtents, trimRectToCutout, type FootprintBuilding, type FootprintRect } from './footprint';
 import { t } from './i18n';
+import { isWallHung } from './mount-band';
+import { isWallMounted } from './opening-snap';
 import { LOT_MARGIN, gardenGroundY, groundHeightAt, hasNeighbourOn } from './site';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
 import type { Frontage, FurnitureItem, GroundCover, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, TerrainSpec, Vec2 } from './types';
@@ -537,21 +539,34 @@ function groundStander(site: GardenStandSite): (x: number, z: number) => number 
 }
 
 /**
+ * Whether an item outside the walls on the ground storey stands on the
+ * garden (#665, #1142): the garden pieces, and anything else standing on
+ * the ground there, a bistro table, a flowerpot, a chair or a person on a
+ * deck. Not a door, a window or a wall camera (fitted to a wall), nor a
+ * hung piece (its height is the storey's).
+ */
+export function standsOnGarden(item: Partial<Pick<FurnitureItem, 'category' | 'type'>>): boolean {
+  if (item.category === 'outdoor') return true;
+  return item.type === undefined || !(isWallMounted(item.type) || isWallHung(item.type));
+}
+
+/**
  * Where a garden item stands (#665, #924): `gardenGroundY`'s slope, or the
  * highest raised surface under its footprint (its centre and the corners of
  * its turned box), whichever is higher. Null for anything that stands on
- * its storey's floor, and on a flat site off any deck, where the ground is
- * the ground floor's datum. Every reader of the garden ground goes through
- * this one.
+ * its storey's floor (inside, upstairs, or not `standsOnGarden`), and on a
+ * flat site off any deck, where the ground is the ground floor's datum.
+ * Every reader of the garden ground goes through this one.
  */
 export function gardenStandY(
-  item: Pick<FurnitureItem, 'category'> & Partial<Pick<FurnitureItem, 'width' | 'depth' | 'rotation'>>,
+  item: Partial<Pick<FurnitureItem, 'category' | 'type' | 'width' | 'depth' | 'rotation'>>,
   floorIndex: number,
   at: Vec2,
   site: GardenStandSite
 ): number | null {
-  const slope = gardenGroundY(item, floorIndex, at, site);
-  if (floorIndex !== 0 || item.category !== 'outdoor' || !site.grounds?.length) return slope;
+  if (!standsOnGarden(item)) return null;
+  const slope = gardenGroundY(floorIndex, at, site);
+  if (floorIndex !== 0 || !site.grounds?.length) return slope;
   if (isInsideBuilding(site, at.x, at.z)) return null;
   const samples: Vec2[] = [at];
   if (item.width !== undefined && item.depth !== undefined) {

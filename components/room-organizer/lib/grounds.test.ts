@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeLayout } from './__testfixtures__/fixtures';
+import { FURNITURE_CATALOG } from './constants';
 import {
   DECK_RISE,
   GROUND_RISE,
@@ -26,6 +27,7 @@ import {
   isGroundPatch,
   overlapsGround,
   shownGrounds,
+  standsOnGarden,
   withGroundAdded,
   withGroundUpdated,
 } from './grounds';
@@ -220,9 +222,9 @@ describe('garden items on a deck (#924)', () => {
     expect(gardenStandY(bench, 0, { x: 0, z: 3.2 }, site)).toBeNull();
   });
 
-  it('leaves indoor items, upper storeys and covered decks alone', () => {
+  it('leaves wall pieces, upper storeys and covered decks alone', () => {
     const flat = { ...house, grounds: [deck] };
-    expect(gardenStandY({ category: 'seating' }, 0, { x: 5.5, z: 0 }, flat)).toBeNull();
+    expect(gardenStandY({ category: 'decor', type: 'painting' }, 0, { x: 5.5, z: 0 }, flat)).toBeNull();
     expect(gardenStandY(bench, 1, { x: 5.5, z: 0 }, flat)).toBeNull();
     // The house grew over the deck: it isn't drawn, so nothing stands on it.
     const grown = { ...flat, width: 11 };
@@ -250,6 +252,41 @@ describe('garden items on a deck (#924)', () => {
       for (let i = 0; i < 5000; i++) groundStandAt(site, at.x, at.z);
     });
     expect(cpuMs).toBeLessThan(250);
+  });
+});
+
+describe('anything standing on a deck stands on its boards (#1142)', () => {
+  const house = makeLayout({ width: 8, height: 6 });
+  const deck = patch({ id: 'deck', kind: 'deck', x: -3, z: 4, w: 6, d: 4 });
+  const flat = { ...house, grounds: [deck] };
+  const catalogue = (type: string) => {
+    const entry = FURNITURE_CATALOG.find((item) => item.type === type);
+    if (!entry) throw new Error(type);
+    return entry;
+  };
+
+  it('lifts a bistro table, a flowerpot, a person and a dining chair like a picnic table', () => {
+    for (const type of ['bistro-table', 'flowerpot', 'person', 'dining-chair', 'picnic-table', 'parasol']) {
+      expect(gardenStandY(catalogue(type), 0, { x: 0, z: 6 }, flat), type).toBe(DECK_RISE);
+    }
+  });
+
+  it('follows the slope off a deck, as a garden piece does', () => {
+    const hill = { ...house, terrain: { frontY: 1, backY: 0 } };
+    const at = { x: -6, z: 1 };
+    expect(gardenStandY(catalogue('bistro-table'), 0, at, hill)).toBeCloseTo(gardenStandY(catalogue('picnic-table'), 0, at, hill)!, 9);
+  });
+
+  it('keeps doors, windows, wall cameras and hung pieces at the storey', () => {
+    expect(standsOnGarden(catalogue('flowerpot'))).toBe(true);
+    for (const type of ['door', 'window', 'security-camera', 'painting', 'pendant-light']) {
+      expect(standsOnGarden(catalogue(type)), type).toBe(false);
+      expect(gardenStandY(catalogue(type), 0, { x: 0, z: 6 }, flat), type).toBeNull();
+    }
+  });
+
+  it('stands them inside the house on the floor, as before', () => {
+    expect(gardenStandY(catalogue('bistro-table'), 0, { x: 0, z: 0 }, flat)).toBeNull();
   });
 });
 
