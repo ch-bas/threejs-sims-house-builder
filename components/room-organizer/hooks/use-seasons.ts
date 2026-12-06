@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEditorView } from '../contexts/editor-view-context';
 import { type GardenLook, type Season, foliageOfType, passedMidnight, pickDayWeather } from '../lib/seasons';
 import { applyOutdoorSeason } from '../three/outdoor';
-import { setGardenSeason } from './garden-store';
+import { gardenLooks, setGardenSeason, subscribeGardenLooks } from './garden-store';
 import { useHouseSeason } from './use-house-season';
 import type { EditorViewStore } from './editor-view-store';
 import type { FurnitureItem, SunSite } from '../lib/types';
@@ -13,15 +14,27 @@ export interface GardenLooks {
   lookOf(item: Pick<FurnitureItem, 'id' | 'type'>): GardenLook | undefined;
 }
 
-/** The garden pieces' looks (#1121): the catalogue's trees and hedges in the house's season. */
+/**
+ * The garden pieces' looks: the catalogue's trees and hedges in the house's
+ * season (#1121), and in EXPLORE the plants as they grow, wilt and ripen
+ * (#1122). Build and Buy show every plant at its catalogue size, the box
+ * that collides and that the plan draws.
+ */
 export function useGardenLooks(sunSite: SunSite | undefined): GardenLooks {
   const { season } = useHouseSeason(sunSite);
+  const living = useEditorView((state) => state.gameMode === 'live');
+  const growing = useSyncExternalStore(subscribeGardenLooks, gardenLooks, gardenLooks);
   return useMemo(
     () => ({
-      key: season,
-      lookOf: (item) => (foliageOfType(item.type) ? { season } : undefined),
+      key: `${season}|${living ? JSON.stringify([...growing]) : ''}`,
+      lookOf: (item) => {
+        const grown = living ? growing.get(item.id) : undefined;
+        const turns = foliageOfType(item.type) !== null;
+        if (!grown && !turns) return undefined;
+        return { ...(turns ? { season } : {}), ...grown };
+      },
     }),
-    [season]
+    [season, living, growing]
   );
 }
 

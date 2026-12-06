@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
+import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot } from '../lib/npc-garden';
@@ -1362,6 +1362,50 @@ function seatFree(npc: NpcState, seat: NpcSeat | undefined, others: readonly Npc
 }
 
 /**
+ * The harvest to the kitchen (#1122): head for the nearest stove or oven the
+ * walker can reach that nobody stands at, to cook what it picked. True
+ * when it set off.
+ */
+export function planCook(
+  npc: NpcState,
+  nav: NpcNav,
+  spots: readonly NeedSpot[],
+  others: readonly NpcState[] = [],
+  player: PlayerBody | null = null
+): boolean {
+  const from = standingCell(npc, nav);
+  if (from < 0) return false;
+  const region = nav.region[from];
+  let best: NeedSpot | null = null;
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (const spot of spots) {
+    if (spot.seatKey !== null || !COOK_TYPES.has(spot.itemType) || !isFreeAt(nav, spot.x, spot.z)) continue;
+    if (nav.region[cellAt(nav, spot.x, spot.z)] !== region || others.some((other) => other !== npc && claims(other, spot.x, spot.z))) continue;
+    if (player && Math.hypot(player.x - spot.x, player.z - spot.z) < PERSONAL_SPACE) continue;
+    const gap = Math.hypot(spot.x - npc.position.x, spot.z - npc.position.z);
+    if (gap < bestGap) {
+      best = spot;
+      bestGap = gap;
+    }
+  }
+  if (!best) return false;
+  const cell = cellAt(nav, best.x, best.z);
+  routeTo(npc, nav, from, cell);
+  if (npc.pathLength === 0) return false;
+  npc.stuck = 0;
+  npc.seat = null;
+  npc.destination = cell;
+  npc.goal.x = cellX(nav, cell);
+  npc.goal.z = cellZ(nav, cell);
+  npc.arrivalHeading = best.heading;
+  npc.seeking = 'hunger';
+  npc.tvFor = null;
+  npc.nextChore = 'cook';
+  npc.nextCareSpot = null;
+  return true;
+}
+
+/**
  * The dining-table chain (#904): a walker that fetched something from the
  * fridge or the stove takes it to a free chair at a table it can reach and
  * eats there, always at mealtimes and now and then between them
@@ -1789,16 +1833,20 @@ function arriveAtStop(
   const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
-  // A garden chore reached (#1121) is done now; the walker shows it through the stop.
+  // A garden chore reached (#1121, #1122) is done now; the walker shows it through the stop.
   const care = npc.careSpot ?? null;
-  if (care && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH) gardenChoreDone(care);
-  else npc.chore = null;
+  const reached = care !== null && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH;
+  if (reached) gardenChoreDone(care);
+  else if (npc.chore !== 'cook' || npc.destination < 0) npc.chore = null;
   npc.nextChore = null;
   npc.nextCareSpot = null;
+  // A harvest is carried to the stove and cooked there (#1122), then eaten as any meal.
+  const toCook = reached && care.care === 'harvest' && planCook(npc, nav, spots, npcs, player);
   // Food from the fridge is eaten at the table when a chair there is free (#904).
-  const toMeal = using === 'hunger' && seats !== null && planMeal(npc, nav, seats, spots, random, npcs, player, hour);
-  const toNeed = !toMeal && planNeed(npc, nav, seats ?? EMPTY_SEATS, spots, random, npcs, player, using, needBias(hour));
+  const toMeal = !toCook && using === 'hunger' && seats !== null && planMeal(npc, nav, seats, spots, random, npcs, player, hour);
+  const toNeed = !toCook && !toMeal && planNeed(npc, nav, seats ?? EMPTY_SEATS, spots, random, npcs, player, using, needBias(hour));
   const toSeat =
+    !toCook &&
     !toMeal &&
     !toNeed &&
     Boolean(npc.anim?.sit) &&
@@ -1806,7 +1854,7 @@ function arriveAtStop(
     seats.size > 0 &&
     random() < SEAT_CHANCE &&
     planSeat(npc, nav, seats, random, npcs, player);
-  if (!toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
+  if (!toCook && !toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
   // planNeed and planRoute leave what this stop is for alone.
   npc.using = using;
   npc.watching = tv;

@@ -176,6 +176,7 @@ components/
     │   ├── npc-schedule.ts              The hour the walkers keep: the sleep window (23:00 to 07:00) and how the hour tilts the needs (rest at night, hunger at mealtimes) (#907)
     │   ├── npc-garden.ts                The walkers' garden (#913): the ground storey's lot for the nav (doorways, porch, slope, fences, neighbours), the bench to rest on, barbecue, pool and picnic table for fun, closed in rain and at night
     │   ├── garden-chores.ts             The garden's chores (#1121, #1122): where a walker builds the snowman, waters a bed or picks the vegetable patch; offered only while the garden wants it
+    │   ├── garden-care.ts               The growing garden (#1122): the garden's clock in in-game days, planted/watered/picked per plant, growth, thirst, wilting and ripeness, how a plant is drawn; kept beside the house, never in it
     │   ├── npc-path.ts                  Walker (NPC) free-space grid, regions, A* + string-pulled routes, destinations (#452); a coarser lot grid joined at outside doors (#913)
     │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), facing, approach points (from the side or behind for a chair pushed in, #904)
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
@@ -457,6 +458,7 @@ components/
     │   ├── use-seasons.ts               The season on the lot (#1121) and each new day's weather while the cycle runs; `useGardenLooks` for the furniture effect (season and growth)
     │   ├── use-house-season.ts          The house's season and where it comes from (the site's date, else today's), without the engine
     │   ├── garden-store.ts              What the garden wants now (#1121, #1122): the season for the snowman, the beds' care; the walk asks it before a chore
+    │   ├── use-garden.ts                The garden's life (#1122): plants kept in step with the house, the clock run by the hour moving forward in EXPLORE, written on pagehide
     │   ├── use-history.ts               Snapshot undo/redo
     │   ├── use-editor-history.ts        The editor's undo and redo: restore on the change's storey (#578), earn nothing (#450), read the step out (#929)
     │   ├── use-editor-keys.ts           The editor's keyboard: what each key does, the status line for keyboard edits (#929), PgUp/PgDn, and the update prompt (#933), all waiting out a drag or a wall gesture

@@ -12,6 +12,7 @@ import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
+import { useGardenLife } from './use-garden';
 import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
 import { usePeopleModel } from './use-people-model';
@@ -319,6 +320,8 @@ export function useSceneLife({
 
   // The season on the lot (#1121), and the weather of each new day of the cycle.
   useSeasonScene({ viewStore, sunSite: layout.sunSite, enabled: isReady && !view.view2D, sceneRef, invalidate, requestShadowUpdate });
+  // The garden grows in EXPLORE (#1122), beside the house, never as an edit.
+  useGardenLife(viewStore, layout);
 
   useCameraVision({
     enabled: isReady && view.showCameraVision && !view.view2D,

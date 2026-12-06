@@ -40,9 +40,12 @@ const SEEKING_LINES: Readonly<Record<NeedKind, MessageId>> = {
   hygiene: 'game.walkerOffToWash',
 };
 
-/** The garden chores' lines (#1121). */
+/** The garden chores' lines (#1121, #1122). */
 const CHORE_LINES: Readonly<Record<GardenChore, MessageId>> = {
   snowman: 'seasons.choreSnowman',
+  water: 'seasons.choreWater',
+  harvest: 'seasons.choreHarvest',
+  cook: 'seasons.choreCook',
 };
 
 /** The card's line: asleep, at a garden chore, using something, on the way to it, or pottering about. */
