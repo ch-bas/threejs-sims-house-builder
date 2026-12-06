@@ -112,7 +112,7 @@ function GlassSkin({ value, swatches, named, recent, onChange, onCommit }: Color
           }}
         />
         {/* The pipette (#1116): takes a colour from the house, as a pick from the input would. */}
-        <EyedropperButton variant="glass" onTake={(colour) => { onChange(colour); onCommit(colour); }} />
+        <EyedropperButton onTake={(colour) => { onChange(colour); onCommit(colour); }} />
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, flex: 1 }}>
           {presets(swatches, named).map(({ color: swatch, label, title, plain }) => {
             const selected = isSelected(value, swatch);
@@ -192,7 +192,6 @@ function CardSkin({ value, swatches, named, recent, onChange, onCommit }: ColorS
           onBlur={(event) => onCommit(event.target.value)}
           className="h-8 w-10 rounded border cursor-pointer"
         />
-        <EyedropperButton variant="card" onTake={(colour) => { onChange(colour); onCommit(colour); }} />
         <div className="flex flex-wrap gap-1">
           {presets(swatches, named).map(({ color: swatch, label, title, plain }) => (
             <button

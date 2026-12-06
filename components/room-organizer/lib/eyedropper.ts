@@ -2,6 +2,7 @@ import { outsideColor } from './facade';
 import { isInsideBuilding, shellWalls, type FootprintBuilding } from './footprint';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { wallSideAt, wallSideColor, type WallSide } from './wall-sides';
+import { hasFloorFinish, zoneContains } from './zones';
 import type { FloorLayout, InteriorWall, RoomLayout, Vec2, WallId } from './types';
 
 /**
@@ -16,7 +17,22 @@ export type SampleTarget =
   | { kind: 'partition'; wallId: string; side: WallSide }
   /** An outer wall, from inside the rooms or from outdoors. */
   | { kind: 'shell'; side: WallId; outside: boolean }
-  | { kind: 'floor' };
+  /** The floor at a point: a zone's own finish shows there (#720). */
+  | { kind: 'floor'; at: Vec2 };
+
+/**
+ * The floor colour shown at a point: the topmost zone there with a finish
+ * of its own (later zones are laid over earlier ones, as `zoneFloorPatches`
+ * paints them), a pattern-only zone in the storey's colour; else the storey's.
+ */
+export function floorColourAt(floor: Pick<FloorLayout, 'zones' | 'floorColor'>, at: Vec2): string {
+  const zones = floor.zones ?? [];
+  for (let index = zones.length - 1; index >= 0; index -= 1) {
+    const zone = zones[index]!;
+    if (hasFloorFinish(zone) && zoneContains(zone, at.x, at.z)) return zone.floorColor || floor.floorColor;
+  }
+  return floor.floorColor;
+}
 
 /**
  * The colour stored for `target` on storey `floorIndex`; an item is looked
@@ -41,7 +57,7 @@ export function sampledColour(layout: Pick<RoomLayout, 'floors'>, floorIndex: nu
       // Inside, a side wears its room colour; outside, the facade's (which falls back to it).
       return normalColour(target.outside ? outsideColor(floor, target.side) : (floor.wallColors?.[target.side] ?? outsideColor({}, target.side)));
     case 'floor':
-      return floor ? normalColour(floor.floorColor) : null;
+      return floor ? normalColour(floorColourAt(floor, target.at)) : null;
   }
 }
 
@@ -89,7 +105,7 @@ export function planSampleTarget(
     best = { distance, target: { kind: 'shell', side: wall.side, outside: !inside } };
   }
   if (best) return best.target;
-  return inside ? { kind: 'floor' } : null;
+  return inside ? { kind: 'floor', at: point } : null;
 }
 
 /**
@@ -102,7 +118,7 @@ export type ScenePick =
   | { kind: 'item'; itemId: string }
   | { kind: 'partition'; wallId: string; probe: Vec2; normal: Vec2; storey: number | null }
   | { kind: 'shell'; side: WallId; probe: Vec2; storey: number | null }
-  | { kind: 'floor'; storey: number | null };
+  | { kind: 'floor'; at: Vec2; storey: number | null };
 
 /** The storey a scene pick belongs to: its own, or the active one. */
 export function pickStorey(pick: ScenePick, activeFloorIndex: number): number {
@@ -137,6 +153,6 @@ export function sceneSampleTarget(
     case 'shell':
       return { kind: 'shell', side: pick.side, outside: !isInsideBuilding(building, pick.probe.x, pick.probe.z) };
     case 'floor':
-      return { kind: 'floor' };
+      return { kind: 'floor', at: pick.at };
   }
 }

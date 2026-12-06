@@ -10,6 +10,7 @@ import {
   toggleFavouritePiece,
   useFavouritePieces,
   useRecentPieces,
+  withdrawRecentPieceNoted,
 } from './catalogue-picks-store';
 import type { CatalogItem } from '../lib/types';
 
@@ -71,5 +72,34 @@ describe('the catalogue picks store (#1116)', () => {
     localStorage.setItem(FAVOURITES_KEY, '["sofa:Sofa","chair:Chair"]');
     act(() => setTourPhase('kept'));
     expect(localStorage.getItem(FAVOURITES_KEY)).toBe('["sofa:Sofa","chair:Chair"]');
+  });
+
+  it('writes over what storage holds now: another tab\'s stars and pieces stay', () => {
+    const { result } = renderHook(() => ({ favourites: useFavouritePieces(), recent: useRecentPieces() }));
+    // Another tab stars a chair and places a desk after this one read the lists.
+    localStorage.setItem(FAVOURITES_KEY, '["chair:Chair"]');
+    localStorage.setItem(RECENT_PIECES_KEY, '["desk:Desk"]');
+    act(() => toggleFavouritePiece('sofa:Sofa'));
+    act(() => noteRecentPiece(sofa));
+    expect(localStorage.getItem(FAVOURITES_KEY)).toBe('["chair:Chair","sofa:Sofa"]');
+    expect(localStorage.getItem(RECENT_PIECES_KEY)).toBe('["sofa:Sofa","desk:Desk"]');
+    expect(result.current.favourites).toEqual(['chair:Chair', 'sofa:Sofa']);
+  });
+
+  it('takes a cancelled placement back out of Recent, or back to where it stood', () => {
+    localStorage.setItem(RECENT_PIECES_KEY, '["desk:Desk","sofa:Sofa"]');
+    const { result } = renderHook(() => useRecentPieces());
+    act(() => noteRecentPiece(sofa));
+    expect(result.current).toEqual(['sofa:Sofa', 'desk:Desk']);
+    act(() => withdrawRecentPieceNoted(sofa));
+    expect(result.current).toEqual(['desk:Desk', 'sofa:Sofa']);
+    expect(localStorage.getItem(RECENT_PIECES_KEY)).toBe('["desk:Desk","sofa:Sofa"]');
+    const chair = (FURNITURE_CATALOG as readonly CatalogItem[]).find((entry) => entry.type === 'chair')!;
+    act(() => noteRecentPiece(chair));
+    act(() => withdrawRecentPieceNoted(chair));
+    expect(result.current).toEqual(['desk:Desk', 'sofa:Sofa']);
+    // Only the last piece noted can be taken back.
+    act(() => withdrawRecentPieceNoted(sofa));
+    expect(result.current).toEqual(['desk:Desk', 'sofa:Sofa']);
   });
 });

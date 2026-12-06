@@ -47,9 +47,21 @@ export function toggleFavourite(list: readonly string[], key: string): string[] 
   return list.includes(key) ? list.filter((entry) => entry !== key) : [...list, key].slice(-MAX_FAVOURITES);
 }
 
+/** The list with `key` starred (`on`) or not; the same list when it already is. */
+export function setFavourite(list: readonly string[], key: string, on: boolean): readonly string[] {
+  return list.includes(key) === on ? list : toggleFavourite(list, key);
+}
+
 /** The list with `key` at its head, once, cut to `MAX_RECENT_PIECES`. */
 export function pushRecentPiece(list: readonly string[], key: string): string[] {
   return [key, ...list.filter((entry) => entry !== key)].slice(0, MAX_RECENT_PIECES);
+}
+
+/** A push taken back: `key` out of the list, or back at `index` where it stood before (-1: it wasn't listed). */
+export function withdrawRecentPiece(list: readonly string[], key: string, index: number): string[] {
+  const rest = list.filter((entry) => entry !== key);
+  if (index < 0) return rest;
+  return [...rest.slice(0, index), key, ...rest.slice(index)].slice(0, MAX_RECENT_PIECES);
 }
 
 /**

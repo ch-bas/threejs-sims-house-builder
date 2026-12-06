@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { normalColour, planSampleTarget, pickStorey, sampledColour, sceneSampleTarget } from './eyedropper';
+import { floorColourAt, normalColour, planSampleTarget, pickStorey, sampledColour, sceneSampleTarget } from './eyedropper';
 import type { InteriorWall } from './types';
 
 const partition: InteriorWall = { id: 'w1', x1: -1, z1: 0, x2: 1, z2: 0, color: '#AA0000', colorB: '#00aa00' };
@@ -29,8 +29,8 @@ describe('the colour eyedropper (#1116)', () => {
     // An unpainted side: the cream every wall starts in, inside and out.
     expect(sampledColour(layout, 0, { kind: 'shell', side: 'east', outside: false })).toBe('#e8dcc4');
     expect(sampledColour(layout, 1, { kind: 'shell', side: 'north', outside: true })).toBe('#e8dcc4');
-    expect(sampledColour(layout, 1, { kind: 'floor' })).toBe('#f5e6d3');
-    expect(sampledColour(layout, 5, { kind: 'floor' })).toBeNull();
+    expect(sampledColour(layout, 1, { kind: 'floor', at: { x: 0, z: 0 } })).toBe('#f5e6d3');
+    expect(sampledColour(layout, 5, { kind: 'floor', at: { x: 0, z: 0 } })).toBeNull();
   });
 
   it('gives the colour input a #rrggbb colour, or nothing', () => {
@@ -45,7 +45,7 @@ describe('the colour eyedropper (#1116)', () => {
     // Side 'a' faces the normal (−dz, dx) of the wall from (x1, z1) to (x2, z2): here +z.
     expect(planSampleTarget(floor, building, { x: 0, z: 0.05 })).toEqual({ kind: 'partition', wallId: 'w1', side: 'a' });
     expect(planSampleTarget(floor, building, { x: 0, z: -0.05 })).toEqual({ kind: 'partition', wallId: 'w1', side: 'b' });
-    expect(planSampleTarget(floor, building, { x: 0, z: 0.3 })).toEqual({ kind: 'floor' });
+    expect(planSampleTarget(floor, building, { x: 0, z: 0.3 })).toEqual({ kind: 'floor', at: { x: 0, z: 0.3 } });
     expect(planSampleTarget(floor, building, { x: 0, z: 0.3 }, 0.3)).toEqual({ kind: 'partition', wallId: 'w1', side: 'a' });
     expect(planSampleTarget(floor, building, { x: 0, z: -2.95 })).toEqual({ kind: 'shell', side: 'north', outside: false });
     expect(planSampleTarget(floor, building, { x: 0, z: -3.05 })).toEqual({ kind: 'shell', side: 'north', outside: true });
@@ -69,8 +69,28 @@ describe('the colour eyedropper (#1116)', () => {
     expect(sceneSampleTarget({ kind: 'partition', wallId: 'nope', probe: { x: 0, z: 0.15 }, normal: { x: 0, z: 1 }, storey: 0 }, floor, building)).toBeNull();
     expect(sceneSampleTarget({ kind: 'shell', side: 'south', probe: { x: 0, z: 3.15 }, storey: 0 }, floor, building)).toEqual({ kind: 'shell', side: 'south', outside: true });
     expect(sceneSampleTarget({ kind: 'shell', side: 'south', probe: { x: 0, z: 2.85 }, storey: 0 }, floor, building)).toEqual({ kind: 'shell', side: 'south', outside: false });
-    expect(pickStorey({ kind: 'floor', storey: 1 }, 0)).toBe(1);
-    expect(pickStorey({ kind: 'floor', storey: null }, 2)).toBe(2);
+    expect(pickStorey({ kind: 'floor', at: { x: 0, z: 0 }, storey: 1 }, 0)).toBe(1);
+    expect(pickStorey({ kind: 'floor', at: { x: 0, z: 0 }, storey: null }, 2)).toBe(2);
+    expect(sceneSampleTarget({ kind: 'floor', at: { x: 1, z: 2 }, storey: 0 }, floor, building)).toEqual({ kind: 'floor', at: { x: 1, z: 2 } });
     expect(pickStorey({ kind: 'item', itemId: 'x' }, 3)).toBe(3);
+  });
+
+  it("reads the floor under a zone in the zone's own finish, the topmost one", () => {
+    const zoned = makeFloor({
+      floorColor: '#111111',
+      zones: [
+        { id: 'z1', name: 'Kitchen', x: -2, z: -2, w: 4, d: 4, color: '#ff0000', floorColor: '#222222' },
+        { id: 'z2', name: 'Nook', x: 0, z: 0, w: 1, d: 1, color: '#00ff00', floorColor: '#333333' },
+        // A pattern of its own, no colour: the storey's colour shows.
+        { id: 'z3', name: 'Hall', x: 2.5, z: 2.5, w: 1, d: 1, color: '#0000ff', floorPattern: 'tile' },
+        // No finish at all: not laid on the floor.
+        { id: 'z4', name: 'Bare', x: -3.5, z: -3.5, w: 1, d: 1, color: '#0000ff', floorColor: '' },
+      ],
+    });
+    expect(floorColourAt(zoned, { x: -1, z: -1 })).toBe('#222222');
+    expect(floorColourAt(zoned, { x: 0.5, z: 0.5 })).toBe('#333333');
+    expect(floorColourAt(zoned, { x: 3, z: 3 })).toBe('#111111');
+    expect(floorColourAt(zoned, { x: -3, z: -3 })).toBe('#111111');
+    expect(floorColourAt(zoned, { x: 3, z: -3 })).toBe('#111111');
   });
 });

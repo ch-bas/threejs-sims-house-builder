@@ -10,7 +10,8 @@ export const catalogueThree = {
   showRecent: 'Show the last pieces you placed',
   pickColour: 'Pick a colour from the house',
   stopPicking: 'Stop picking a colour',
-  pickingColour: 'Tap a wall, a floor or a piece to take its colour, or press Esc to stop.',
+  pickingColour: 'Click a wall, a floor or a piece to take its colour, or press Esc to stop.',
+  pickingColourTouch: 'Tap a wall, a floor or a piece to take its colour, or tap the pipette again to stop.',
   colourTaken: 'Colour taken: {colour}',
   nothingToSample: 'There is no colour to take there.',
 } as const;

@@ -90,8 +90,10 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
 
   const tileFor = (tile: PickedTile, index: number, docked: boolean) => {
     const { entry } = tile;
-    // The tile places the colour its dots picked (#621); a Recent tile its own until then.
-    const picked = pickOf(entry, tile.variant);
+    // The tile places the colour its dots picked (#621). A Recent tile is the
+    // piece in the colour it was placed in, its dots its own (#1116).
+    const pickKey = pickView === 'recent' ? `recent:${catalogDragKey(entry, tile.variant)}` : catalogKey(entry);
+    const picked = pickOf(entry, tile.variant, pickKey);
     const item = withVariant(entry, picked);
     const blockedReason =
       catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
@@ -106,7 +108,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
         item={item}
         entry={entry}
         picked={picked}
-        onPick={(pick) => setPick(entry, pick)}
+        onPick={(pick) => setPick(entry, pick, pickKey)}
         blockedReason={blockedReason}
         onAdd={add}
         roving={tileProps(index, add)}

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isConfirmPending, newestConfirmId, subscribeConfirm } from '../lib/confirm-dialog';
+import { withdrawRecentPieceNoted } from './catalogue-picks-store';
+import { disarmEyedropper } from './eyedropper';
 import { holdFocusReturn } from './use-dialog-focus';
 import type { UseHistoryResult } from './use-history';
 import type { LayoutActions } from './use-layout-state';
@@ -214,6 +216,9 @@ export function useKeyboardPlacement({
 
   const placeTracked = useCallback(
     (catalogItem: CatalogItem, position?: { x: number; z: number }): string => {
+      // A piece picked up or placed from a tile ends the colour pipette (#1116):
+      // the ghost and the session own the next press and keys.
+      disarmEyedropper();
       // A click on a tile picks the entry up instead of placing it: the
       // ghost session places it where the next click or tap lands. ''
       // tells the tile nothing was added (no chime, no selection).
@@ -291,6 +296,9 @@ export function useKeyboardPlacement({
     const start = sessionStartRef.current;
     sessionStartRef.current = null;
     if (!hasItem(layout, placingId)) return;
+    // Taken back, it was never placed: out of the catalogue's Recent strip too (#1116).
+    const cancelled = layout.floors.flatMap((floor) => floor.items).find((item) => item.id === placingId);
+    if (cancelled) withdrawRecentPieceNoted(cancelled);
     selectOnly(null);
     if (start) truncateTo(start);
     actions.applyLayout(withoutItem(layout, placingId));

@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: '最近配置したアイテムを表示',
   pickColour: '家から色を拾う',
   stopPicking: '色の拾い取りをやめる',
-  pickingColour: '壁、床、アイテムをタップするとその色を使えます。Esc でやめます。',
+  pickingColour: '壁、床、アイテムをクリックするとその色を使えます。Esc でやめます。',
+  pickingColourTouch: '壁、床、アイテムをタップするとその色を使えます。もう一度スポイトをタップするとやめます。',
   colourTaken: '色を取得しました: {colour}',
   nothingToSample: 'そこには取得できる色がありません。',
 };

@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: 'Mostrar los últimos objetos colocados',
   pickColour: 'Tomar un color de la casa',
   stopPicking: 'Dejar de tomar un color',
-  pickingColour: 'Toca una pared, un suelo o un objeto para tomar su color, o pulsa Esc para parar.',
+  pickingColour: 'Haz clic en una pared, un suelo o un objeto para tomar su color, o pulsa Esc para parar.',
+  pickingColourTouch: 'Toca una pared, un suelo o un objeto para tomar su color, o vuelve a tocar la pipeta para parar.',
   colourTaken: 'Color tomado: {colour}',
   nothingToSample: 'Ahí no hay ningún color que tomar.',
 };

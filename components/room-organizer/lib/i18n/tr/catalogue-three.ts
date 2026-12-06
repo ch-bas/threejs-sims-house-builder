@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: 'Son yerleştirdiğiniz eşyaları gösterin',
   pickColour: 'Evden bir renk alın',
   stopPicking: 'Renk almayı durdurun',
-  pickingColour: 'Rengini almak için bir duvara, zemine veya eşyaya dokunun; durdurmak için Esc tuşuna basın.',
+  pickingColour: 'Rengini almak için bir duvara, zemine veya eşyaya tıklayın; durdurmak için Esc tuşuna basın.',
+  pickingColourTouch: 'Rengini almak için bir duvara, zemine veya eşyaya dokunun; durdurmak için pipete yeniden dokunun.',
   colourTaken: 'Alınan renk: {colour}',
   nothingToSample: 'Orada alınacak bir renk yok.',
 };

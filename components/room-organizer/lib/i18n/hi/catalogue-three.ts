@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: 'हाल में रखे गए सामान दिखाएँ',
   pickColour: 'घर से कोई रंग चुनें',
   stopPicking: 'रंग चुनना बंद करें',
-  pickingColour: 'किसी दीवार, फ़र्श या सामान का रंग लेने के लिए उस पर टैप करें, या रोकने के लिए Esc दबाएँ।',
+  pickingColour: 'किसी दीवार, फ़र्श या सामान का रंग लेने के लिए उस पर क्लिक करें, या रोकने के लिए Esc दबाएँ।',
+  pickingColourTouch: 'किसी दीवार, फ़र्श या सामान का रंग लेने के लिए उस पर टैप करें, या रोकने के लिए पिपेट पर फिर से टैप करें।',
   colourTaken: 'रंग लिया गया: {colour}',
   nothingToSample: 'वहाँ लेने लायक कोई रंग नहीं है।',
 };

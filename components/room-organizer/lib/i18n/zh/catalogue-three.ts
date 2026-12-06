@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: '显示最近放置的物品',
   pickColour: '从房屋中吸取颜色',
   stopPicking: '停止吸取颜色',
-  pickingColour: '点按墙、地面或物品即可取用其颜色，按 Esc 停止。',
+  pickingColour: '点击墙、地面或物品即可取用其颜色，按 Esc 停止。',
+  pickingColourTouch: '点按墙、地面或物品即可取用其颜色，再次点按吸管即可停止。',
   colourTaken: '已取用颜色：{colour}',
   nothingToSample: '那里没有可取用的颜色。',
 };

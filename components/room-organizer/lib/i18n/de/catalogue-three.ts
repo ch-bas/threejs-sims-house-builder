@@ -12,7 +12,8 @@ export const catalogueThree: Translation<typeof en> = {
   showRecent: 'Die zuletzt platzierten Objekte zeigen',
   pickColour: 'Farbe aus dem Haus aufnehmen',
   stopPicking: 'Farbaufnahme beenden',
-  pickingColour: 'Tippe auf eine Wand, einen Boden oder ein Objekt, um seine Farbe zu übernehmen, oder drücke Esc zum Beenden.',
+  pickingColour: 'Klicke auf eine Wand, einen Boden oder ein Objekt, um seine Farbe zu übernehmen, oder drücke Esc zum Beenden.',
+  pickingColourTouch: 'Tippe auf eine Wand, einen Boden oder ein Objekt, um seine Farbe zu übernehmen, oder tippe zum Beenden erneut auf die Pipette.',
   colourTaken: 'Farbe übernommen: {colour}',
   nothingToSample: 'Dort gibt es keine Farbe aufzunehmen.',
 };

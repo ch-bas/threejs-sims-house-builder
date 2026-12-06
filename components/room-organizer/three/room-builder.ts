@@ -108,6 +108,11 @@ export function shellWallFaces(scene: ThreeNS.Scene, side: string, storey: numbe
   );
 }
 
+/** Whether a mesh is a shell wall's face, not one of its linings, strips or baseboards (the eyedropper, #1116). */
+export function isShellWallFace(obj: ThreeNS.Object3D): boolean {
+  return wallFaces.has(obj);
+}
+
 /** Every storey's shell has a `south`: a wall is only known by its storey too (#659). */
 function wallDisplayKey(tag: unknown, storey: unknown, id: unknown): string {
   return `${String(tag)}:${String(storey)}:${String(id)}`;

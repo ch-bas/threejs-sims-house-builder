@@ -9,7 +9,9 @@ import {
   pushRecentPiece,
   recentKeyOf,
   recentTiles,
+  setFavourite,
   toggleFavourite,
+  withdrawRecentPiece,
 } from './catalogue-picks';
 import { FURNITURE_CATALOG } from './constants';
 import type { CatalogItem } from './types';
@@ -68,5 +70,14 @@ describe('catalogue favourites and recent pieces (#1116)', () => {
       ['Sofa', 0],
       ['Winder Stairs', 0],
     ]);
+  });
+
+  it('sets a star idempotently and takes a push back to where it stood', () => {
+    const list = ['a', 'b'];
+    expect(setFavourite(list, 'a', true)).toBe(list);
+    expect(setFavourite(list, 'c', true)).toEqual(['a', 'b', 'c']);
+    expect(setFavourite(list, 'a', false)).toEqual(['b']);
+    expect(withdrawRecentPiece(['c', 'a', 'b'], 'c', -1)).toEqual(['a', 'b']);
+    expect(withdrawRecentPiece(['b', 'a'], 'b', 1)).toEqual(['a', 'b']);
   });
 });
