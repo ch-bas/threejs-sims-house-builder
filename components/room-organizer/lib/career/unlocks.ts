@@ -158,14 +158,24 @@ export interface FloorLimit {
   readonly nextLevel: number | null;
 }
 
+/** What the house on screen brings to the storey limit. */
+export interface FloorTerms {
+  /** A challenge house: it brings its own terms (#1135). */
+  readonly challenged?: boolean;
+  /** A commission house's brief: the storeys it asks for (#1135 review). */
+  readonly briefFloors?: number;
+}
+
 /**
  * The storey limit: the app's own outside game mode, the level's in it. A
- * challenge house (`challenged`) brings its own terms and is never held to
- * the level: its brief may ask for storeys the level doesn't open yet (#1135).
+ * challenge house is never held to the level: its brief may ask for storeys
+ * the level doesn't open yet (#1135). A commission house may always have the
+ * storeys its brief asks for, so a level lost since can't stop a rebuild.
  */
-export function careerFloorLimit(mode: AppMode | null, reputation: number, challenged = false): FloorLimit {
-  if (!careerGates(mode) || challenged) return { max: MAX_FLOORS, nextLevel: null };
-  const max = Math.min(MAX_FLOORS, levelFor(reputation).maxFloors);
+export function careerFloorLimit(mode: AppMode | null, reputation: number, house: FloorTerms = {}): FloorLimit {
+  if (!careerGates(mode) || house.challenged === true) return { max: MAX_FLOORS, nextLevel: null };
+  const brief = Number.isFinite(house.briefFloors) ? Math.trunc(house.briefFloors!) : 0;
+  const max = Math.min(MAX_FLOORS, Math.max(levelFor(reputation).maxFloors, brief));
   return { max, nextLevel: max < MAX_FLOORS ? levelForFloors(max + 1) : null };
 }
 

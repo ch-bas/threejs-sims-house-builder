@@ -40,6 +40,8 @@ export function useCareerLocks(): CareerLocks {
   const reputation = useCareer().reputation;
   // A challenge brings its own terms: its storeys aren't the level's (#1135).
   const challenged = useLayoutStore((state) => state.layout.challenge !== undefined);
+  // A commission may always have the storeys its brief asks for.
+  const briefFloors = useLayoutStore((state) => state.layout.commission?.brief?.lot.floors ?? 0);
   const lockedLevel = useCallback((type: string) => typeLockedLevel(type, mode, reputation), [mode, reputation]);
   const lockReason = useCallback(
     (type: string) => {
@@ -48,5 +50,5 @@ export function useCareerLocks(): CareerLocks {
     },
     [mode, reputation]
   );
-  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation, challenged) };
+  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation, { challenged, briefFloors }) };
 }
