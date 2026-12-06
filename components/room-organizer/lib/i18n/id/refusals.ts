@@ -62,6 +62,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: 'rumah tetangga berdiri di sana',
   groundNoteOffLot: 'permukaan melewati batas lahan, {margin} m di sekeliling rumah',
   groundNoteOnPavement: 'permukaan berada di trotoar',
+  groundNoteOnSurface: 'ada permukaan taman lain di sana',
   groundTooSmall: 'Terlalu kecil untuk permukaan taman: seret setidaknya 30 cm ke setiap arah.',
   groundOnHouse: 'Permukaan taman ditempatkan di lahan sekitar rumah, bukan di atas rumah.',
   groundOnSteps: 'Itu tangga teras: letakkan permukaan di sampingnya.',

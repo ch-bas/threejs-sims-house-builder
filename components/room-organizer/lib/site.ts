@@ -1,5 +1,5 @@
 import { isInsideBuilding, type FootprintBuilding } from './footprint';
-import type { Frontage, FurnitureItem, NeighbourFlag, NeighbourSide, NeighbourSpec, TerrainSpec, Vec2 } from './types';
+import type { Frontage, NeighbourFlag, NeighbourSide, NeighbourSpec, TerrainSpec, Vec2 } from './types';
 
 /**
  * Sloped sites and party-wall neighbours (#202).
@@ -43,20 +43,16 @@ export function groundHeightAt(terrain: TerrainSpec | undefined, z: number, half
 }
 
 /**
- * The ground a garden item stands on at `at` (#665): an outdoor item on the
- * ground floor, outside the house, follows the slope as the lawn under it
- * does. Null for anything else, which stands on its storey's floor, and on a
- * site without terrain, where the ground is the ground floor's datum.
- * The slope only: `gardenStandY` (lib/grounds.ts) adds a deck under the
- * item (#924), and is what a garden item's height is read through.
+ * The ground under a garden item at `at` (#665): on the ground floor,
+ * outside the house, it follows the slope as the lawn under it does. Null
+ * inside the house and upstairs, where it stands on its storey's floor, and
+ * on a site without terrain, where the ground is the ground floor's datum.
+ * The slope only: `gardenStandY` (lib/grounds.ts) decides which items stand
+ * on the garden (`standsOnGarden`, #1142) and adds a deck under them (#924),
+ * and is what a garden item's height is read through.
  */
-export function gardenGroundY(
-  item: Pick<FurnitureItem, 'category'>,
-  floorIndex: number,
-  at: Vec2,
-  site: FootprintBuilding & { terrain?: TerrainSpec | undefined }
-): number | null {
-  if (floorIndex !== 0 || item.category !== 'outdoor' || !site.terrain) return null;
+export function gardenGroundY(floorIndex: number, at: Vec2, site: FootprintBuilding & { terrain?: TerrainSpec | undefined }): number | null {
+  if (floorIndex !== 0 || !site.terrain) return null;
   if (isInsideBuilding(site, at.x, at.z)) return null;
   return groundHeightAt(site.terrain, at.z, site.height / 2);
 }

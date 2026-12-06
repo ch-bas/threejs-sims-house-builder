@@ -62,6 +62,7 @@ export const refusals: Translation<typeof en> = {
   groundNoteByNeighbour: 'orada komşu ev duruyor',
   groundNoteOffLot: 'arsanın dışına taşıyor (evin çevresinde {margin} m)',
   groundNoteOnPavement: 'kaldırımın üzerinde',
+  groundNoteOnSurface: 'orada başka bir bahçe yüzeyi var',
   groundTooSmall: 'Bahçe yüzeyi için çok küçük: her yönde en az 30 cm sürükleyin.',
   groundOnHouse: 'Bahçe yüzeyleri evin üzerine değil, çevresindeki arsaya döşenir.',
   groundOnSteps: 'Orası giriş basamakları: yüzeyi yanlarına döşeyin.',
