@@ -4,7 +4,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
-import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot } from '../lib/npc-garden';
+import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot, standGardenSeats } from '../lib/npc-garden';
 import {
   type NeedKind,
   type NeedSpot,
@@ -835,7 +835,8 @@ function syncNpcStoreys(
     const navChanged = signature !== storey.signature;
     if (navChanged) {
       storey.signature = signature;
-      const outdoor = gardenNavInput(building, index);
+      // #1156: any seat set out in the garden is somewhere to go.
+      const outdoor = gardenNavInput(building, index, { anySeat: true });
       storey.nav = buildNpcNav({ items: floor.items, interiorWalls, keepOut, roomWidth: building.width, roomDepth: building.height, outdoor });
       // Garden walkers (#913): open or closed before anyone picks where to go.
       if (storey.nav) storey.nav.outdoorOpen = open;
@@ -853,10 +854,12 @@ function syncNpcStoreys(
       const seats = findNpcSeats(floor.items, nav ? { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders } : undefined);
       // Garden walkers (#913): the picnic table's benches.
       if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
+      // #1156: a seat out on the lot sits at the height it stands at (a deck's boards, the slope).
+      if (nav?.outdoor) standGardenSeats(seats, floor.items, building, nav);
       storey.seats = new Map(seats.map((seat) => [seat.key, seat]));
       storey.spots = findNeedSpots(floor.items, seats);
       // Garden walkers (#913): the bench to rest on, and what is left indoors for a closed garden.
-      if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats)];
+      if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats, { nav, building })];
       // Garden chores (#1121): out on the lot only.
       if (nav?.outdoor) storey.spots = [...storey.spots, ...gardenChoreSpots(floor.items).filter((spot) => onTheLot(nav, spot.x, spot.z))];
       storey.indoor = nav ? indoorOnly(nav, storey.seats, storey.spots) : { seats: storey.seats, spots: storey.spots };

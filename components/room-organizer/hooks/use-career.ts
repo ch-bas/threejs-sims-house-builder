@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { getAppMode, subscribeAppMode } from '../lib/career/app-mode';
 import { EMPTY_CAREER, loadCareer, subscribeCareer } from '../lib/career/career-store';
 import { careerFloorLimit, lockedText, typeLockedLevel, type FloorLimit } from '../lib/career/unlocks';
+import { challengeById, challengeFloors } from '../lib/challenges';
 import { useLayoutStore } from './use-layout-store';
 import type { AppMode, CareerState } from '../lib/career/types';
 
@@ -38,10 +39,11 @@ export interface CareerLocks {
 export function useCareerLocks(): CareerLocks {
   const mode = useModeForLocks();
   const reputation = useCareer().reputation;
-  // A challenge brings its own terms: its storeys aren't the level's (#1135).
-  const challenged = useLayoutStore((state) => state.layout.challenge !== undefined);
-  // A commission may always have the storeys its brief asks for.
-  const briefFloors = useLayoutStore((state) => state.layout.commission?.brief?.lot.floors ?? 0);
+  // A commission or a challenge may always have the storeys its brief asks for (#1135), the level's beyond that (#1157).
+  const briefFloors = useLayoutStore((state) => {
+    const challenge = state.layout.challenge ? challengeById(state.layout.challenge.id) : undefined;
+    return challenge ? challengeFloors(challenge) : (state.layout.commission?.brief?.lot.floors ?? 0);
+  });
   const lockedLevel = useCallback((type: string) => typeLockedLevel(type, mode, reputation), [mode, reputation]);
   const lockReason = useCallback(
     (type: string) => {
@@ -50,5 +52,5 @@ export function useCareerLocks(): CareerLocks {
     },
     [mode, reputation]
   );
-  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation, { challenged, briefFloors }) };
+  return { lockedLevel, lockReason, floorLimit: careerFloorLimit(mode, reputation, { briefFloors }) };
 }

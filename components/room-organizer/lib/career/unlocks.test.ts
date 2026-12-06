@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CHALLENGES, challengeFloors } from '../challenges';
 import { FURNITURE_CATALOG, MAX_FLOORS } from '../constants';
 import { CAREER_LEVELS, levelFor, levelProgress, nextLevel } from './levels';
 import {
@@ -127,9 +128,22 @@ describe('gating', () => {
     expect(careerFloorLimit('game', CAREER_LEVELS[4]!.reputation)).toEqual({ max: MAX_FLOORS, nextLevel: null });
   });
 
-  it('never holds a challenge house to the level: its brief brings its own storeys (#1135)', () => {
-    expect(careerFloorLimit('game', 0, { challenged: true })).toEqual({ max: MAX_FLOORS, nextLevel: null });
-    expect(careerFloorLimit('game', 0, { challenged: false })).toEqual({ max: 1, nextLevel: 2 });
+  it('holds a challenge house to its brief’s storeys or the level’s, whichever is more (#1135, #1157)', () => {
+    for (const challenge of CHALLENGES) {
+      const asked = challengeFloors(challenge);
+      expect(asked).toBeLessThan(MAX_FLOORS);
+      // At level 1: the brief's storeys, never the app's maximum.
+      expect(careerFloorLimit('game', 0, { briefFloors: asked }).max).toBe(Math.max(1, asked));
+    }
+    // A level that opens more than the brief asks for still opens them.
+    expect(careerFloorLimit('game', CAREER_LEVELS[4]!.reputation, { briefFloors: 2 })).toEqual({ max: MAX_FLOORS, nextLevel: null });
+  });
+
+  it('reads a brief’s storeys off its shell and its storey goals (#1157)', () => {
+    expect(challengeFloors({ floors: 1, goals: [] })).toBe(1);
+    expect(challengeFloors({ floors: 1, goals: [{ kind: 'floors', count: 2 }, { kind: 'five-star' }] })).toBe(2);
+    expect(challengeFloors({ floors: 3, goals: [{ kind: 'floors', count: 2 }] })).toBe(3);
+    expect(CHALLENGES.some((challenge) => challengeFloors(challenge) === 2)).toBe(true);
   });
 
   it('lets a commission house have the storeys its brief asks for, whatever the level now (#1135 review)', () => {
