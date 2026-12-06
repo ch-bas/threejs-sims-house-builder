@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'Ambiance cosy',
   help: 'L’ambiance de chaque pièce : lampes à lumière chaude, plantes, éléments douillets, lumière du jour et couleurs assorties ajoutent ; l’encombrement et les couleurs qui jurent retirent.',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{count} cœurs sur {total}',
   feelBare: 'Nue',
   feelHomely: 'Accueillante',
   feelCosy: 'Cosy',

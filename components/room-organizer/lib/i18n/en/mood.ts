@@ -6,6 +6,10 @@ export const mood = {
   help: 'How each room feels: warm lamps, plants, soft things, daylight and matching colours add; clutter and clashing colours take away.',
   /** feel: Bare, Homely or Cosy; hearts: "♥♥♥♡♡". */
   badge: '{feel} {hearts}',
+  /** The badge in words, for screen readers and the zone chip: feel, then hearts ("4 of 5 hearts"). */
+  badgeSpoken: '{feel} ({hearts})',
+  /** count, total: numbers. */
+  heartsOf: '{count} of {total} hearts',
   feelBare: 'Bare',
   feelHomely: 'Homely',
   feelCosy: 'Cosy',

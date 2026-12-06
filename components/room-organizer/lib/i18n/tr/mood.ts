@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'Rahatlık',
   help: 'Her odanın havası: sıcak ışıklı lambalar, bitkiler, yumuşak eşyalar, gün ışığı ve uyumlu renkler puan katar; dağınıklık ve uyumsuz renkler puan düşürür.',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{total} kalpten {count}',
   feelBare: 'Boş',
   feelHomely: 'Ev gibi',
   feelCosy: 'Rahat',

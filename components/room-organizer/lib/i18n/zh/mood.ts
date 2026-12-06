@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: '温馨度',
   help: '每个房间的感觉：暖光灯、植物、柔软的家具、日光和协调的颜色会加分；杂乱和冲突的颜色会减分。',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel}（{hearts}）',
+  heartsOf: '{total} 颗心中的 {count} 颗',
   feelBare: '冷清',
   feelHomely: '居家',
   feelCosy: '温馨',

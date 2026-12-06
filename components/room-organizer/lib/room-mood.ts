@@ -41,7 +41,7 @@ const MOST_PER_KIND = 2;
 const CLUTTER_MIN_PIECES = 6;
 /** …and then this many per m² of floor. */
 const CLUTTER_PER_M2 = 0.9;
-/** How far a walker's mood moves with the room it stops in (#1125), either way: "a little". */
+/** How far a walker's mood rises at most in the room it stops in (#1125): "a little". */
 export const WALKER_MOOD_SHIFT = 0.1;
 
 /** Lamps that throw a low, warm pool of light at night. Ceiling lights, pendants and chandeliers light from overhead: no point. */
@@ -101,8 +101,10 @@ export function roomMood({ zone, floorItems, area }: RoomMoodInput): RoomMood | 
   const standing = pieces.filter((item) => item.type !== 'rug').length;
   if (standing > Math.max(CLUTTER_MIN_PIECES, area * CLUTTER_PER_M2)) add('clutter', -1, standing);
   reasons.sort((a, b) => Math.sign(b.points) - Math.sign(a.points));
-  const points = reasons.reduce((sum, reason) => sum + reason.points, 0);
-  return { hearts: Math.max(0, Math.min(MOOD_HEARTS, points)), reasons };
+  // What adds is capped first, so a minus listed always costs a heart.
+  const gained = reasons.reduce((sum, reason) => sum + Math.max(0, reason.points), 0);
+  const lost = reasons.reduce((sum, reason) => sum + Math.min(0, reason.points), 0);
+  return { hearts: Math.max(0, Math.min(MOOD_HEARTS, gained) + lost), reasons };
 }
 
 /** Coloured pieces needed before the colours are judged at all. */
@@ -151,6 +153,18 @@ export function hueFamilies(colours: readonly string[]): number | null {
   return families;
 }
 
+/** Wood tones: hues up to this (degrees, from red through orange)… */
+const WOOD_HUE_MAX = 50;
+/**
+ * …that are dull (under this saturation), dark (under this lightness) or
+ * pale (over this one: cream, wheat, a candle's wax). 0.6 rather than 0.5
+ * keeps the catalogue's default wooden tables (#CD853F, #A0522D) neutral;
+ * a mustard (#e0c020, 0.76) or a bright orange stays a colour.
+ */
+const WOOD_MAX_SATURATION = 0.6;
+const WOOD_MAX_LIGHTNESS = 0.4;
+const WOOD_MIN_PALE = 0.8;
+
 /** A colour's hue in degrees when it is vivid, or null for a neutral (or anything not "#rrggbb"). */
 export function vividHue(colour: string): number | null {
   const match = /^#([0-9a-f]{6})$/i.exec(colour.trim());
@@ -167,8 +181,8 @@ export function vividHue(colour: string): number | null {
   if (saturation < 0.25 || light < 0.15 || light > 0.9) return null;
   let hue = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
   hue = (hue * 60 + 360) % 360;
-  // Wood and leather: a dull orange is a neutral.
-  if (hue >= 15 && hue <= 50 && (light < 0.6 || saturation < 0.6)) return null;
+  // Wood, leather and cream: a dull, dark or pale red-to-orange is a neutral; a mustard or a bright orange is not.
+  if (hue <= WOOD_HUE_MAX && (saturation < WOOD_MAX_SATURATION || light < WOOD_MAX_LIGHTNESS || light > WOOD_MIN_PALE)) return null;
   return hue;
 }
 
@@ -184,6 +198,12 @@ const FEEL_IDS = { bare: 'mood.feelBare', homely: 'mood.feelHomely', cosy: 'mood
 export function roomMoodBadge(mood: Pick<RoomMood, 'hearts'>): string {
   const hearts = Math.max(0, Math.min(MOOD_HEARTS, Math.round(mood.hearts)));
   return t('mood.badge', { feel: t(FEEL_IDS[moodFeel(hearts)]), hearts: `${'♥'.repeat(hearts)}${'♡'.repeat(MOOD_HEARTS - hearts)}` });
+}
+
+/** "Cosy (4 of 5 hearts)": the reading without glyphs, for screen readers and the zone chip's live region. */
+export function roomMoodSpoken(mood: Pick<RoomMood, 'hearts'>): string {
+  const hearts = Math.max(0, Math.min(MOOD_HEARTS, Math.round(mood.hearts)));
+  return t('mood.badgeSpoken', { feel: t(FEEL_IDS[moodFeel(hearts)]), hearts: t('mood.heartsOf', { count: formatNumber(hearts), total: formatNumber(MOOD_HEARTS) }) });
 }
 
 const REASON_IDS = {
@@ -211,18 +231,26 @@ export function moodReasonsText(mood: RoomMood): string {
   return mood.reasons.length === 0 ? t('mood.nothingYet') : listPlain(mood.reasons.map(moodReasonText));
 }
 
-/** "Cosy ♥♥♥♥♡: 2 lamps with warm light (+2), a rug (+1)": the reading with its reasons, as the zone chip writes it. */
+/**
+ * "Cosy (4 of 5 hearts): 2 lamps with warm light (+2), a rug (+1)": the
+ * reading with its reasons, as the zone chip writes it. In words, not
+ * glyphs: the chip is a live region.
+ */
 export function roomMoodLine(mood: RoomMood): string {
-  return t('mood.line', { badge: roomMoodBadge(mood), reasons: moodReasonsText(mood) });
+  return t('mood.line', { badge: roomMoodSpoken(mood), reasons: moodReasonsText(mood) });
 }
 
+/** A room this cosy or less leaves a walker's mood as it is. */
+const WALKER_NEUTRAL_HEARTS = 1;
+
 /**
- * How much a room moves the mood of a walker standing in it (#1125): none
- * at the middle of the scale, up to WALKER_MOOD_SHIFT either way.
+ * How much a room lifts the mood of a walker standing in it (#1125): none
+ * at WALKER_NEUTRAL_HEARTS or less, up to WALKER_MOOD_SHIFT at full hearts.
+ * Only upward: a bare room is no punishment, just no lift.
  */
 export function walkerMoodShift(mood: Pick<RoomMood, 'hearts'> | null): number {
-  if (!mood) return 0;
-  return ((mood.hearts - MOOD_HEARTS / 2) / (MOOD_HEARTS / 2)) * WALKER_MOOD_SHIFT;
+  if (!mood || mood.hearts <= WALKER_NEUTRAL_HEARTS) return 0;
+  return ((mood.hearts - WALKER_NEUTRAL_HEARTS) / (MOOD_HEARTS - WALKER_NEUTRAL_HEARTS)) * WALKER_MOOD_SHIFT;
 }
 
 /** A storey's room moods by zone id, kept while the storey and its keep-out are unchanged. */

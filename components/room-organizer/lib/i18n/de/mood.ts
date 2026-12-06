@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'Gemütlichkeit',
   help: 'Wie sich jeder Raum anfühlt: warme Lampen, Pflanzen, Weiches, Tageslicht und passende Farben tragen bei; Unordnung und Farben, die sich beißen, ziehen ab.',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{count} von {total} Herzen',
   feelBare: 'Kahl',
   feelHomely: 'Wohnlich',
   feelCosy: 'Gemütlich',

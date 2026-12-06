@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'Calidez',
   help: 'Cómo se siente cada habitación: lámparas de luz cálida, plantas, cosas mullidas, luz natural y colores que combinan suman; el desorden y los colores que chocan restan.',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{count} de {total} corazones',
   feelBare: 'Desangelada',
   feelHomely: 'Hogareña',
   feelCosy: 'Acogedora',

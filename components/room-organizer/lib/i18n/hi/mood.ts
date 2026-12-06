@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'सुकून',
   help: 'हर कमरे का एहसास: गर्म रोशनी वाले लैंप, पौधे, मुलायम चीज़ें, दिन की रोशनी और मेल खाते रंग अंक जोड़ते हैं; बिखराव और बेमेल रंग अंक घटाते हैं।',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{total} में से {count} दिल',
   feelBare: 'सूना',
   feelHomely: 'घरेलू',
   feelCosy: 'आरामदेह',

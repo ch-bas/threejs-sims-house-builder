@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'Kenyamanan',
   help: 'Suasana tiap ruangan: lampu bercahaya hangat, tanaman, perabot empuk, cahaya siang, dan warna yang serasi menambah; kesemrawutan dan warna yang bertabrakan mengurangi.',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel} ({hearts})',
+  heartsOf: '{count} dari {total} hati',
   feelBare: 'Kosong',
   feelHomely: 'Seperti rumah',
   feelCosy: 'Nyaman',

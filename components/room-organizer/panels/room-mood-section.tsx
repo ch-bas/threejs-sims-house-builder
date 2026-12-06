@@ -26,6 +26,7 @@ export function RoomMoodSection(): JSX.Element | null {
       key: `${floor?.id ?? floorIndex}:${zone.id}`,
       label: several && floor ? `${zone.name} · ${floorLabel(floor)}` : zone.name,
       badge: moodModule.roomMoodBadge(mood),
+      spoken: moodModule.roomMoodSpoken(mood),
       reasons: moodModule.moodReasonsText(mood),
     };
   });
@@ -37,7 +38,9 @@ export function RoomMoodSection(): JSX.Element | null {
         <div key={row.key}>
           <div className="flex justify-between items-baseline gap-2">
             <span className="truncate text-muted-foreground">{row.label}</span>
-            <span className="shrink-0">{row.badge}</span>
+            <span className="shrink-0" role="img" aria-label={row.spoken}>
+              {row.badge}
+            </span>
           </div>
           <p className="text-muted-foreground">{row.reasons}</p>
         </div>

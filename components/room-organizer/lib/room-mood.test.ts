@@ -13,6 +13,7 @@ import {
   roomMood,
   roomMoodBadge,
   roomMoodLine,
+  roomMoodSpoken,
   storeyMoodShifts,
   storeyRoomMoods,
   vividHue,
@@ -93,6 +94,17 @@ describe('roomMood (#1125)', () => {
     ]);
   });
 
+  it('caps what adds at five hearts before what takes away, so a minus always counts', () => {
+    const plenty = [
+      at('l1', 'lamp', 1, 1), at('l2', 'lamp', 3, 1), at('f', 'candles', 2, 1), at('p1', 'plant', 1, 3), at('p2', 'cactus', 3, 3),
+      at('s', 'sofa', 2, 3), at('r', 'rug', 2, 2), at('c', 'curtains', 2, 0.05),
+    ];
+    const clashing = ['#1E88E5', '#E53935', '#43A047', '#FDD835'].map((color, i) => at(`k${i}`, 'chair', 0.5 + i * 0.8, 1.5, { color }));
+    const reading = mood([...plenty, ...clashing])!;
+    expect(reading.reasons.at(-1)).toEqual({ key: 'clash', points: -1, count: 1 });
+    expect(reading.hearts).toBe(MOOD_HEARTS - 1);
+  });
+
   it('lists what adds before what takes away, and clamps to the hearts', () => {
     const items = Array.from({ length: 8 }, (_, i) => at(`c${i}`, 'chair', 0.3 + i * 0.45, 2));
     const reading = mood([...items, at('l', 'lamp', 1, 1)], 4)!;
@@ -113,8 +125,11 @@ describe('colour families', () => {
     expect(vividHue('#808080')).toBeNull();
     expect(vividHue('#000000')).toBeNull();
     expect(vividHue('#FAFAFA')).toBeNull();
-    expect(vividHue('#8B4513')).toBeNull();
-    expect(vividHue('#CD853F')).toBeNull();
+    // The catalogue's default woods, leathers, wooden tables and wheat curtains are neutral…
+    for (const wood of ['#5D4037', '#3E2723', '#8B4513', '#795548', '#6D4C41', '#4E342E', '#CD853F', '#A0522D', '#F5DEB3']) expect(vividHue(wood), wood).toBeNull();
+    // …a saturated mustard and a bright orange are colours.
+    expect(vividHue('#e0c020')).not.toBeNull();
+    expect(vividHue('#F4511E')).not.toBeNull();
     expect(vividHue('red')).toBeNull();
   });
 
@@ -146,10 +161,12 @@ describe('the reading in words', () => {
     expect(moodReasonText({ key: 'warmLamps', points: 2, count: 3 })).toBe('3 lamps with warm light (+2)');
     expect(moodReasonText({ key: 'warmLamps', points: 1, count: 1 })).toBe('1 lamp with warm light (+1)');
     expect(moodReasonText({ key: 'clutter', points: -1, count: 9 })).toBe('crowded: 9 pieces (−1)');
+    // In words: the zone chip is a live region.
     expect(roomMoodLine({ hearts: 2, reasons: [{ key: 'rug', points: 1, count: 1 }, { key: 'window', points: 1, count: 1 }] })).toBe(
-      'Homely ♥♥♡♡♡: a rug (+1), daylight from a window (+1)'
+      'Homely (2 of 5 hearts): a rug (+1), daylight from a window (+1)'
     );
-    expect(roomMoodLine({ hearts: 0, reasons: [] })).toBe('Bare ♡♡♡♡♡: nothing adds to it yet');
+    expect(roomMoodLine({ hearts: 0, reasons: [] })).toBe('Bare (0 of 5 hearts): nothing adds to it yet');
+    expect(roomMoodSpoken({ hearts: 4 })).toBe('Cosy (4 of 5 hearts)');
   });
 
   it('is written in the language shown', async () => {
@@ -177,7 +194,10 @@ describe('storeys and walkers', () => {
   it('moves a walker’s mood a little, by the room it stands in', () => {
     expect(walkerMoodShift(null)).toBe(0);
     expect(walkerMoodShift({ hearts: MOOD_HEARTS })).toBeCloseTo(WALKER_MOOD_SHIFT);
-    expect(walkerMoodShift({ hearts: 0 })).toBeCloseTo(-WALKER_MOOD_SHIFT);
+    // Only upward: a bare room gives no lift, and takes none away.
+    expect(walkerMoodShift({ hearts: 0 })).toBe(0);
+    expect(walkerMoodShift({ hearts: 1 })).toBe(0);
+    expect(walkerMoodShift({ hearts: 3 })).toBeCloseTo(WALKER_MOOD_SHIFT / 2);
     const layout = makeLayout({ floors: [makeFloor({ items: cosy, zones: [living, empty] })] });
     const shifts = storeyMoodShifts(layout, 0);
     expect(moodShiftAt(shifts, 2, 2)).toBeCloseTo(WALKER_MOOD_SHIFT);

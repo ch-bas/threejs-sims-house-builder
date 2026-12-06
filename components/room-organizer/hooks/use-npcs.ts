@@ -150,7 +150,7 @@ export interface NpcState {
   tvFor?: string | null;
   /** #910: the TV it is watching now, lit while it does; null when it isn't. */
   watching?: string | null;
-  /** #1125: how the room it last stopped in moves its mood (`walkerMoodShift`); 0 outside every zone. */
+  /** #1125: how the room it stopped in moves its mood (`walkerMoodShift`); 0 on the move and outside every zone. */
   roomMood?: number;
 }
 
@@ -1177,6 +1177,8 @@ function claims(npc: NpcState, x: number, z: number): boolean {
  */
 export function rehomeNpcs(npcs: readonly NpcState[], nav: NpcNav, floorY: number, random: () => number = Math.random): void {
   for (const npc of npcs) {
+    // #1125: the floor changed under it; its next stop says how its room feels.
+    npc.roomMood = 0;
     // Garden walkers (#913): one cut off outside (a fence across the way
     // in, the lot gone), sitting or not, is brought in, not walked through a wall.
     if (cutOffOutside(nav, npc.position.x, npc.position.z) && bringIndoors(npc, nav, floorY)) {
@@ -1855,6 +1857,8 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 
 function startWalking(npc: NpcState): void {
   npc.using = null;
+  // #1125: the room it stopped in moves its mood only while it is there.
+  npc.roomMood = 0;
   npc.watching = null;
   npc.mode = 'walk';
   npc.pause = 0;

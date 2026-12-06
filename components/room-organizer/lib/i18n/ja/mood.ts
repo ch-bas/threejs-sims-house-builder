@@ -5,6 +5,8 @@ export const mood: Translation<typeof en> = {
   title: 'くつろぎ度',
   help: '部屋ごとの雰囲気です。暖かい光のランプ、植物、やわらかい家具、日の光、調和した色で加点、散らかりとちぐはぐな色で減点になります。',
   badge: '{feel} {hearts}',
+  badgeSpoken: '{feel}（{hearts}）',
+  heartsOf: 'ハート {total} 個中 {count} 個',
   feelBare: '殺風景',
   feelHomely: '家庭的',
   feelCosy: 'くつろげる',
