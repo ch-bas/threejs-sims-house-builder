@@ -80,6 +80,7 @@ components/
     │   ├── facade.ts                    The outer walls' outside finish: the facade's own pattern and colours, the inside finish for the rest; setting and clearing it (#918)
     │   ├── floor-holes.ts               The stairwell holes a floor is cut with: clamped, overlapping ones cut as the union of each stair's rectangles (#963), kept off the L's cut; 3D slab, shafts, rail and plan share them (#559)
     │   ├── floor-keep-out.ts            Per-storey keep-out: porch + stairwells cut by the floor below (#372)
+    │   ├── extensions.ts                Exterior extensions (#1117): a cover's posts and frame, a balcony's wall frame, rect, fit and misfit (`shownBalconies`), railing runs, the reducer's edits, schema repair
     │   ├── grounds.ts                   Garden surfaces on the lot (#924): the fit rule (lot, house, porch steps, party-wall row), draw-gesture corners, the reducer's edits, schema repair, what is shown
     │   ├── message-lists.ts             Lists and runs of sentences in the language shown: and/or via Intl.ListFormat, other joints from messages (#1040)
     │   ├── mount-band.ts                Wall-hung decor family + an item's vertical mount band (#376)
@@ -298,6 +299,7 @@ components/
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── furniture.ts             My furniture (#1110): the panel, its form and the backup counts (one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── extensions.ts            Pergolas, carports and balconies: the panel, wall names, misfit reasons (#1117; one per language folder)
     │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
     │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
@@ -312,6 +314,7 @@ components/
     │       ├── download.ts              Blob download + the one filename rule, exportFileName (DOM)
     │       ├── print-scale.ts           Print-to-scale maths the options panel and the plan fit read: paper, scale pick, items a sheet keeps (#435)
     │       ├── print-popup.ts           The print popup: opened inside the click, filled by code loaded after it (#589); prints once loaded (#445)
+    │       ├── extensions-export.ts     Covers and balconies in the SVG (named in the language shown) and the DXF (GROUNDS, WALLS, LABELS; English) (#1117)
     │       ├── sheet-html.ts            The plain printable page the estimate, the shopping list and the cut-outs share (#1105, #1127, #1126)
     │       ├── cutouts.ts               Furniture cut-outs (#1126): footprints at the plan print's scale and paper, packed in rows page by page, labelled, with a scale check bar
     │       └── print.ts                 Print-to-scale document: paper, orientation, scale, outdoor and all-floors options (#435, #405); popup → Save-as-PDF
@@ -386,6 +389,7 @@ components/
     │   ├── settled-frame.ts             The settled frame: ambient occlusion multiplied over the normal frame once the scene rests, explicit High only; GTAO loaded lazily; stills for PNG and photo capture (#760)
     │   ├── occlusion-overlays.ts        WeakSet tags for what the settled frame's occlusion leaves undarkened: outlines, ghost, cones, labels, glass (#760)
     │   ├── ground-surfaces.ts           Generated grass, paving, asphalt, gravel and deck tiles, laid by world position with a macro layer on grass (#761, #924)
+    │   ├── extensions.ts                Pergola, carport and balcony meshes (merged boxes per material); the lot, the shell effect and the GLB build them (#1117)
     │   ├── ground-patches.ts            Garden surfaces as low slabs on the ground line, one merged mesh per kind, weather tint; the lot and the GLB build them (#924)
     │   ├── night-glow.ts                Night material values: lit window glass, lamp shades, the street's lit panes (#759)
     │   ├── tv-screens.ts                TV screens switched on in EXPLORE, or by a walker watching (a separate set): emissive values on the marked screen material, no light, no recompile (#910)
@@ -394,6 +398,7 @@ components/
     │   ├── outdoor.ts                   Garden / path / bush scenery; perimeter trees merged per part
     │   └── sky.ts                       World-space sky dome, clouds and sun disc, painted from the sky profile (#761)
     ├── canvas-2d/render.ts              Pure 2D top-down renderer
+    ├── canvas-2d/extensions-plan.ts     Covers (rafters or crossed roof, posts) on the ground floor's plan, balconies (slab, railing) on their storey's (#1117)
     ├── canvas-2d/ground-plan.ts         Garden surfaces on the ground floor's plan, minimap and blueprint, behind the house; the draw gesture's draft (#924)
     ├── canvas-2d/delivery-overlay.ts    The delivery route on the editor's plan (#1109): the way in per storey, tight spots amber, the pinch point red; never prints or exports
     ├── canvas-2d/opening-symbol.ts      Door swings and window double lines on the plan, minimap and blueprint
@@ -537,6 +542,7 @@ components/
         ├── roof-panel.tsx
         ├── site-panel.tsx               Slope, neighbours + street, frontage, entrance
         ├── sun-site-panel.tsx           True sun (#1106): latitude or city, street bearing, sun-hours switch; the date slider beside the hour
+        ├── extensions-panel.tsx         Exterior extensions (#1117): a cover per garden surface, balconies on the active storey (wall, width, depth, position, remove)
         ├── grounds-panel.tsx            Garden surfaces (#924): pick a kind to lay on the plan; list with kind, size, remove
         ├── room-settings-panel.tsx
         ├── furniture-catalog-panel.tsx

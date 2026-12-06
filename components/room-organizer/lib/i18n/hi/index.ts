@@ -22,6 +22,7 @@ import { delivery } from './delivery';
 import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
+import { extensions } from './extensions';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
@@ -70,6 +71,7 @@ const HI: LanguageCatalogue = {
   editor,
   electrical,
   exports,
+  extensions,
   format,
   furniture,
   game,

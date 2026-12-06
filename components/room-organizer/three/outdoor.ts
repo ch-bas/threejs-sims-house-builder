@@ -2,6 +2,7 @@ import { cutoutRect } from '../lib/footprint';
 import { discOnGround, type LaidGround } from '../lib/grounds';
 import { GRASS_DROP, LOT_MARGIN, PAVEMENT_DEPTH, ROAD_DEPTH, groundHeightAt, hasNeighbourOn, outdoorGroundSize, roadEdges } from '../lib/site';
 import { removeAndDispose } from './builder-utils';
+import { buildCovers } from './extensions';
 import { buildGroundPatches, tintGroundPatches } from './ground-patches';
 import { fadeWithDistance, layGroundSurface } from './ground-surfaces';
 import { shutOutIndoorLampsUnder } from './outdoor-lamps';
@@ -288,6 +289,12 @@ export function setOutdoorVisible(
     patches.userData.type = OUTDOOR_TAG;
     patches.userData.role = GROUNDS_ROLE;
     scene.add(patches);
+    // A pergola or a carport over a surface (#1117).
+    const covers = buildCovers(THREE, grounds, terrain, halfD);
+    if (covers) {
+      covers.userData.type = OUTDOOR_TAG;
+      scene.add(covers);
+    }
   }
 
   // Everything out here is on the far side of a wall from the lamps indoors.

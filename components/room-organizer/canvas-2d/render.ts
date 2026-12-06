@@ -26,6 +26,7 @@ import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
 import { drawDeliveryRoute, type DeliveryOverlay } from './delivery-overlay';
 import { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
+import { drawExtensions } from './extensions-plan';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawPlanChecks, type PlanChecksOverlay } from './plan-checks';
@@ -360,6 +361,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawRoomOutline(ctx, layout, floor, offsetX, offsetY, scale);
   // Garden surfaces (#924): behind what is painted so far, so outside only.
   drawGrounds(ctx, layout, floor, { scale, offsetX, offsetY });
+  // A pergola or a carport over them, and an upper storey's balconies (#1117).
+  drawExtensions(ctx, layout, floor, { scale, offsetX, offsetY });
   if (options.sunHours) drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);

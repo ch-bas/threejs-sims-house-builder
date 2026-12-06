@@ -25,7 +25,7 @@ import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, bu
 import { type NpcSeat, findNpcSeats } from './npc-seats';
 import { doorWalkSpan } from './opening-style';
 import { entranceKeepOut, entrancePlanOutline } from './street';
-import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, streetSiteOf } from './walk-collision';
+import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, coverColliders, streetSiteOf } from './walk-collision';
 import { buildWalkWorld, deckUnder, outsideGroundY } from './walk-world';
 import type { NeedSpot } from './npc-needs';
 import type { FloorLayout, Frontage, FurnitureItem, GroundPatch, NeighbourSpec, Weather } from './types';
@@ -100,7 +100,8 @@ export function gardenSignature(building: GardenBuilding): string {
     building.neighbours ?? null,
     building.cutout ?? null,
     // The kind too: paving and a deck stand at different heights (#924).
-    shownGrounds({ ...building, frontage: building.frontage }).map((g) => [g.kind, g.x, g.z, g.w, g.d]),
+    // A cover's posts stand in the way (#1117).
+    shownGrounds({ ...building, frontage: building.frontage }).map((g) => [g.kind, g.x, g.z, g.w, g.d, g.cover ?? null]),
     floor?.hiddenWalls ?? null,
     building.floors.map((f) => f.height ?? null),
   ]);
@@ -168,6 +169,8 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number): Np
   const colliders: WalkCollider[] = [
     ...buildShellColliders(walkBuilding, floorIndex),
     ...buildStreetColliders(streetSiteOf({ ...walkBuilding, ...(building.neighbours ? { neighbours: building.neighbours } : {}) })),
+    // A pergola's or a carport's posts (#1117).
+    ...coverColliders(walkBuilding),
   ];
 
   const doorways: NpcDoorway[] = [];

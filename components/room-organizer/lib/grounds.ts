@@ -3,7 +3,7 @@ import { cutoutRect, isInsideBuilding, rotatedHalfExtents, trimRectToCutout, typ
 import { t } from './i18n';
 import { LOT_MARGIN, gardenGroundY, groundHeightAt, hasNeighbourOn } from './site';
 import { entranceGeometry, entranceSteps, type EntranceBuilding } from './street';
-import type { Frontage, FurnitureItem, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, TerrainSpec, Vec2 } from './types';
+import type { Frontage, FurnitureItem, GroundCover, GroundKind, GroundPatch, NeighbourSide, NeighbourSpec, RoomLayout, TerrainSpec, Vec2 } from './types';
 
 /**
  * Garden surfaces (#924): paving, gravel, a timber deck or a lawn, drawn as
@@ -62,6 +62,13 @@ export function isGroundKind(value: unknown): value is GroundKind {
   return GROUND_KINDS.includes(value as GroundKind);
 }
 
+/** What may stand over a surface (#1117): lib/extensions.ts builds it. */
+export const GROUND_COVERS: readonly GroundCover[] = ['pergola', 'carport'];
+
+export function isGroundCover(value: unknown): value is GroundCover {
+  return GROUND_COVERS.includes(value as GroundCover);
+}
+
 /** A well-formed surface: a known kind and a sane rectangle. Where it lies is `fitGround`'s question. */
 export function isGroundPatch(value: unknown): value is GroundPatch {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -79,7 +86,8 @@ export function isGroundPatch(value: unknown): value is GroundPatch {
     v.w > 0 &&
     v.d > 0 &&
     v.w <= MAX_ROOM_DIMENSION * 2 &&
-    v.d <= MAX_ROOM_DIMENSION * 2
+    v.d <= MAX_ROOM_DIMENSION * 2 &&
+    (v.cover === undefined || isGroundCover(v.cover))
   );
 }
 
@@ -434,25 +442,41 @@ export function standOnGround(ground: LaidGround, terrain: TerrainSpec | undefin
   return ground.level ?? groundHeightAt(terrain, z, halfDepth) + GROUND_RISE[ground.kind];
 }
 
-type SceneEntry = [GroundKind, number, number, number, number, number?];
+type SceneEntry = [GroundKind, number, number, number, number, (number | null)?, GroundCover?];
 
-/** What the 3D lot and the GLB build the surfaces from: kind, rectangle and level of each shown one. */
+/** What the 3D lot and the GLB build the surfaces from: kind, rectangle, level and cover (#1117) of each shown one. */
 export function groundsSceneKey(layout: GroundSite & { grounds?: readonly GroundPatch[] | undefined }): string {
   const shown = laidGrounds(layout);
   if (shown.length === 0) return '';
-  return JSON.stringify(shown.map(({ kind, x, z, w, d, level }): SceneEntry => (level === undefined ? [kind, x, z, w, d] : [kind, x, z, w, d, level])));
+  return JSON.stringify(
+    shown.map(({ kind, x, z, w, d, level, cover }): SceneEntry => {
+      if (cover !== undefined) return [kind, x, z, w, d, level ?? null, cover];
+      return level === undefined ? [kind, x, z, w, d] : [kind, x, z, w, d, level];
+    })
+  );
 }
 
 /** The surfaces a `groundsSceneKey` names, for an effect keyed on it (ids are not part of the picture). */
 export function groundsFromSceneKey(key: string): LaidGround[] {
   if (key === '') return [];
-  return (JSON.parse(key) as SceneEntry[]).map(([kind, x, z, w, d, level], index) => ({ id: `shown-${index}`, kind, x, z, w, d, ...(level !== undefined ? { level } : {}) }));
+  return (JSON.parse(key) as SceneEntry[]).map(([kind, x, z, w, d, level, cover], index) => ({
+    id: `shown-${index}`,
+    kind,
+    x,
+    z,
+    w,
+    d,
+    ...(level !== undefined && level !== null ? { level } : {}),
+    ...(cover !== undefined ? { cover } : {}),
+  }));
 }
 
-/** The raised surfaces of a `groundsSceneKey`, as one: all that garden items' heights read of the surfaces. */
+/** The raised surfaces of a `groundsSceneKey`, as one: all that garden items' heights read of the surfaces. Covers aren't part of it. */
 export function raisedGroundsKey(groundsKey: string): string {
   if (groundsKey === '') return '';
-  const raised = (JSON.parse(groundsKey) as SceneEntry[]).filter(([kind]) => GROUND_RISE[kind] > 0);
+  const raised = (JSON.parse(groundsKey) as SceneEntry[])
+    .filter(([kind]) => GROUND_RISE[kind] > 0)
+    .map(([kind, x, z, w, d, level]): SceneEntry => (level === undefined || level === null ? [kind, x, z, w, d] : [kind, x, z, w, d, level]));
   return raised.length === 0 ? '' : JSON.stringify(raised);
 }
 
@@ -553,7 +577,7 @@ export function withGroundAdded(layout: RoomLayout, ground: GroundPatch): RoomLa
   if (grounds.length >= MAX_GROUNDS || !isGroundPatch(ground) || grounds.some((entry) => entry.id === ground.id)) return layout;
   const rect = fitGround(ground, layout);
   if (!rect || overlapsGround(rect, shownGrounds(layout))) return layout;
-  return withGrounds(layout, [...grounds, { id: ground.id, kind: ground.kind, ...rect }]);
+  return withGrounds(layout, [...grounds, { id: ground.id, kind: ground.kind, ...rect, ...(ground.cover ? { cover: ground.cover } : {}) }]);
 }
 
 /**
@@ -574,9 +598,27 @@ export function withGroundUpdated(layout: RoomLayout, id: string, edit: GroundPa
     if (!rect || overlapsGround(rect, shownGrounds(layout), id)) return layout;
     next = { ...merged, ...rect };
   }
-  if (next.kind === current.kind && sameRect(next, current)) return layout;
+  if (next.kind === current.kind && next.cover === current.cover && sameRect(next, current)) return layout;
   return withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
 }
+
+/**
+ * `layout` with surface `id`'s cover set (#1117), or taken away by null. A
+ * cover needs `MIN_COVER_SIZE` each way; an unknown id or no change returns
+ * `layout` itself.
+ */
+export function withGroundCover(layout: RoomLayout, id: string, cover: GroundCover | null): RoomLayout {
+  const grounds = layout.grounds ?? [];
+  const current = grounds.find((ground) => ground.id === id);
+  if (!current || (current.cover ?? null) === cover) return layout;
+  if (cover !== null && (!isGroundCover(cover) || current.w < MIN_COVER_SIZE || current.d < MIN_COVER_SIZE)) return layout;
+  const { cover: _old, ...open } = current;
+  const next: GroundPatch = cover === null ? open : { ...open, cover };
+  return withGrounds(layout, grounds.map((ground) => (ground.id === id ? next : ground)));
+}
+
+/** The smallest surface a pergola or a carport stands over, either way (m). */
+export const MIN_COVER_SIZE = 1;
 
 export function withGroundRemoved(layout: RoomLayout, id: string): RoomLayout {
   const grounds = layout.grounds ?? [];
@@ -584,7 +626,7 @@ export function withGroundRemoved(layout: RoomLayout, id: string): RoomLayout {
   return withGrounds(layout, grounds.filter((ground) => ground.id !== id));
 }
 
-const GROUND_KEYS: readonly string[] =['id', 'kind', 'x', 'z', 'w', 'd'] satisfies readonly (keyof GroundPatch)[];
+const GROUND_KEYS: readonly string[] = ['id', 'kind', 'x', 'z', 'w', 'd', 'cover'] satisfies readonly (keyof GroundPatch)[];
 const MAX_GROUND_ID_LENGTH = 128;
 
 /**
@@ -609,7 +651,7 @@ export function repairGrounds(value: unknown): GroundPatch[] | undefined {
       kept.push(entry);
     } else {
       changed = true;
-      kept.push({ id: entry.id, kind: entry.kind, x: entry.x, z: entry.z, w: entry.w, d: entry.d });
+      kept.push({ id: entry.id, kind: entry.kind, x: entry.x, z: entry.z, w: entry.w, d: entry.d, ...(entry.cover ? { cover: entry.cover } : {}) });
     }
   }
   if (kept.length === 0) return undefined;

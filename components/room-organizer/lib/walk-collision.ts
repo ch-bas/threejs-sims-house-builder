@@ -14,8 +14,9 @@
  */
 
 import { canopyOf } from './canopy';
+import { BALCONY_RAIL_HEIGHT, COVER_POST, allShownBalconies, balconyRails, coverFrame, coveredGrounds } from './extensions';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
-import { gardenStandY } from './grounds';
+import { gardenStandY, laidGrounds } from './grounds';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
@@ -473,7 +474,7 @@ const EXTERIOR_CUT_END_MARGIN = 0.05;
 
 /** The building as the shell colliders read it: per-floor items, hidden walls and partitions. */
 export interface ShellBuilding extends WalkBuilding {
-  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'hiddenWalls' | 'interiorWalls'>[];
+  floors: readonly Pick<FloorLayout, 'height' | 'items' | 'hiddenWalls' | 'interiorWalls' | 'balconies'>[];
 }
 
 /**
@@ -591,6 +592,58 @@ export function buildShellColliders(building: ShellBuilding, floorIndex: number)
     const midZ = (porch.frontZ + porch.backZ) / 2;
     colliders.push({ ...boxCollider(porch.x0 - PORCH_REVEAL_THICKNESS / 2, midZ, PORCH_REVEAL_THICKNESS, depth, 0, false, bottom, top), wall: true });
     colliders.push({ ...boxCollider(porch.x1 + PORCH_REVEAL_THICKNESS / 2, midZ, PORCH_REVEAL_THICKNESS, depth, 0, false, bottom, top), wall: true });
+  }
+  return colliders;
+}
+
+/** How thick a balcony rail's collider is (m). */
+const BALCONY_RAIL_THICKNESS = 0.06;
+
+/**
+ * The exterior extensions as walker colliders (#1117): each cover post from
+ * its foot to the beams (the walker passes under the top), each balcony's
+ * rail from its floor to the handrail (a walker on the lot passes under
+ * it). Outdoor, so a walker indoors never tests them.
+ */
+export function extensionColliders(building: WalkBuilding): WalkCollider[] {
+  return [...coverColliders(building), ...balconyColliders(building)];
+}
+
+function extensionSite(building: WalkBuilding) {
+  return {
+    width: building.width,
+    height: building.depth,
+    floors: building.floors,
+    cutout: building.cutout,
+    terrain: building.terrain,
+    entrance: building.entrance,
+    frontage: building.frontage,
+    neighbours: building.neighbours,
+    grounds: building.grounds,
+  };
+}
+
+/** Each cover post (#1117), from its foot to the beams: the garden walkers' nav keeps round them too. */
+export function coverColliders(building: WalkBuilding): WalkCollider[] {
+  const colliders: WalkCollider[] = [];
+  for (const ground of coveredGrounds(laidGrounds(extensionSite(building)))) {
+    const { posts, topY } = coverFrame(ground, building.terrain, building.depth / 2);
+    for (const post of posts) colliders.push(boxCollider(post.x, post.z, COVER_POST, COVER_POST, 0, true, post.y, topY));
+  }
+  return colliders;
+}
+
+/** Each balcony's rail (#1117), from its floor to the handrail. */
+function balconyColliders(building: WalkBuilding): WalkCollider[] {
+  const colliders: WalkCollider[] = [];
+  for (const { rect, frame, y } of allShownBalconies(extensionSite(building))) {
+    for (const run of balconyRails(rect, frame)) {
+      const alongX = Math.abs(run.z2 - run.z1) < 1e-9;
+      const length = Math.hypot(run.x2 - run.x1, run.z2 - run.z1) + BALCONY_RAIL_THICKNESS;
+      colliders.push(
+        boxCollider((run.x1 + run.x2) / 2, (run.z1 + run.z2) / 2, alongX ? length : BALCONY_RAIL_THICKNESS, alongX ? BALCONY_RAIL_THICKNESS : length, 0, true, y, y + BALCONY_RAIL_HEIGHT)
+      );
+    }
   }
   return colliders;
 }
@@ -840,7 +893,8 @@ export function stairwellRailColliders(building: ShellBuilding, index: number, f
 export function buildWalkerColliders(
   building: ShellBuilding & Pick<StreetSite, 'neighbours' | 'roof'>
 ): WalkCollider[][] {
-  const street = buildStreetColliders(streetSiteOf(building));
+  // The street, and a cover's posts and a balcony's rail (#1117): each box spans its own heights.
+  const street = [...buildStreetColliders(streetSiteOf(building)), ...extensionColliders(building)];
   const perStorey = building.floors.map((floor, index) => [
     ...buildWalkColliders(floor.items, floor.interiorWalls ?? [], {
       roomWidth: building.width,

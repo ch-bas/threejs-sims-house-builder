@@ -39,6 +39,7 @@ import { CameraPresetsPanel } from './camera-presets-panel';
 import { LazyCareerPanel } from './career-lazy';
 import { CozyPromptsPanel } from './cozy-prompts-panel';
 import { DesignOptionsPanel } from './design-options-panel';
+import { ExtensionsPanel } from './extensions-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -376,6 +377,7 @@ const DrawerBody = memo(function DrawerBody({
           {/* Garden surfaces (#924): drawn on the plan, so it folds away too. */}
           <ShowMeSection name="drawer.grounds">
             <GroundsPanel onDrawStart={onCollapse} />
+            <ExtensionsPanel />
           </ShowMeSection>
         </>
       )}

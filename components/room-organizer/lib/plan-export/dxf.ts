@@ -47,6 +47,7 @@ import { northArrowTurn } from '../solar';
 import { stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import { zoneArea, zoneLabelSpot, zoneRings } from '../zones';
+import { dxfExtensions } from './extensions-export';
 import {
   buildingFrameBounds,
   clipArc,
@@ -579,6 +580,8 @@ function emitFloor(
 
   emitZones(doc, floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)), cad);
   emitGrounds(doc, layout, floor, cad);
+  // A pergola or a carport, and the storey's balconies (#1117).
+  dxfExtensions(doc, layout, floor, cad, LABEL_TEXT_HEIGHT);
 
   // Room outline: one closed polyline around the footprint. Hidden walls stay
   // in the export — the footprint is real even when the 2D view fades a wall.

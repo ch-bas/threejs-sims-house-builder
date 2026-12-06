@@ -25,6 +25,7 @@ import { delivery } from './delivery';
 import { editor } from './editor';
 import { electrical } from './electrical';
 import { exports } from './exports';
+import { extensions } from './extensions';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
@@ -72,6 +73,7 @@ export const EN = {
   editor,
   electrical,
   exports,
+  extensions,
   format,
   furniture,
   game,

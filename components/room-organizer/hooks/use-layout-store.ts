@@ -212,6 +212,15 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setSwitchLinks: (id, lampIds) => dispatch({ type: 'setSwitchLinks', id, lampIds }),
     // Take-off rates (#1105).
     setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
+    // Exterior extensions (#1117).
+    setGroundCover: (id, cover) => dispatch({ type: 'setGroundCover', id, cover }),
+    addBalcony: (balcony) => {
+      const id = nextId('balcony');
+      dispatch({ type: 'addBalcony', balcony: { ...balcony, id } });
+      return id;
+    },
+    updateBalcony: (id, patch) => dispatch({ type: 'updateBalcony', id, patch }),
+    removeBalcony: (id) => dispatch({ type: 'removeBalcony', id }),
   };
 
   return {
