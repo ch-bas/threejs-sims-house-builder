@@ -9,6 +9,7 @@ import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { fitRun, frontPathGate, runLot } from '../lib/item-run';
 import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
+import { surfaceUnder, withRest } from '../lib/stacking';
 import { revealSetbacks } from '../three/reveals';
 import { classifyOpeningOwners } from '../three/wall-openings';
 import { usePlacementGhost, type UsePlacementGhostParams, type UsePlacementGhostResult } from './use-placement-ghost';
@@ -72,11 +73,13 @@ export function useEditorGhost({
   ...scene
 }: UseEditorGhostOptions): UsePlacementGhostResult {
   const { ghost, endGhost } = scene;
+  // Small decor held over a surface stands on it (#1115), as the reducer will place it.
+  const surfaceFor = (item: FurnitureItem) => (item.position ? surfaceUnder(item, item.position, activeFloor.items) : null);
   const placementGhost = usePlacementGhost({
     ...scene,
     floorItems: activeFloor.items,
     collides: (item: FurnitureItem) =>
-      hasCollisions(item, activeFloor.items, layout.width, layout.height, {
+      hasCollisions(withRest(item, surfaceFor(item), activeFloor.items), activeFloor.items, layout.width, layout.height, {
         keepOut,
         interiorWalls: activeFloor.interiorWalls,
         storeyHeight: activeStoreyHeight,
@@ -130,7 +133,11 @@ export function useEditorGhost({
         ),
     },
     floorY: activeFloorY,
-    groundY: (item) => (item.position ? gardenStandY(item, activeFloorIndex, item.position, layout) : null),
+    groundY: (item) => {
+      const spot = surfaceFor(item);
+      if (spot) return activeFloorY + spot.height;
+      return item.position ? gardenStandY(item, activeFloorIndex, item.position, layout) : null;
+    },
     storeyHeight: activeStoreyHeight,
   });
   // A mode switch (Design, Furnish, Explore) puts the ghost down too.

@@ -3,7 +3,8 @@ import { hasCollisions, type KeepOutRect } from '../lib/geometry';
 import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, type LaidGround } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
-import { storeyHeight } from '../lib/storeys';
+import { isStackable, restElevation, restingChildren, restLevelIndex, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint } from '../lib/stacking';
+import { floorElevation, storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
 import { isTvScreen } from '../three/tv-screens';
 import { layoutStore } from './use-layout-store';
@@ -46,7 +47,7 @@ export interface UseItemDragResult {
   sceneBoxRef: MutableRefObject<MutableRefObject<ThreeNS.Scene | null> | null>;
   invalidateBoxRef: MutableRefObject<() => void>;
   handleDragStart(primaryId: string): void;
-  handleDrag(id: string, x: number, z: number): void;
+  handleDrag(id: string, x: number, z: number, hint?: StackDragHint): void;
   handleDragEnd(id: string): void;
   /**
    * Discard the session without committing anything. Either the canvas
@@ -120,6 +121,19 @@ export function useItemDrag({
     viewportWidth: number;
     /** The viewport turned mid-drag: the release commits nothing (#677). */
     void: boolean;
+    /**
+     * Free stacking (#1115). `riders` stand on a dragged surface: their groups
+     * move with it on the fast path and the reducer carries them on the drop,
+     * so they are never committed here. `heights` is every moved group's Y
+     * at the start, for a put-back. `stack` is set for a lone stackable item:
+     * the surface under it now (null: the floor), committed with the drop.
+     */
+    riders: Map<string, { x: number; z: number }>;
+    heights: Map<string, number>;
+    floorY: number;
+    stackable: boolean;
+    keep: { on: string; level: number } | undefined;
+    stack: RestSpot | null | undefined;
   } | null>(null);
 
   const findFurnitureGroup = useCallback(
@@ -161,6 +175,21 @@ export function useItemDrag({
     [standGroup]
   );
 
+  /** Put a session's groups back where they started (a void, refused or cancelled drag), riders and heights too. */
+  const restoreGroups = useCallback(
+    (session: NonNullable<typeof dragSessionRef.current>) => {
+      for (const [memberId, origin] of [...session.origins, ...session.riders]) {
+        const group = findFurnitureGroup(memberId);
+        if (!group) continue;
+        placeGroup(group, memberId, origin);
+        const y = session.heights.get(memberId);
+        if (y !== undefined) group.position.y = y;
+        if (memberId === session.primaryId) dragCollisionTint(group, false);
+      }
+    },
+    [findFurnitureGroup, placeGroup]
+  );
+
   const setDragCollisionTint = dragCollisionTint;
 
   // The held items' floor patches go at the start of the gesture and stay gone
@@ -187,19 +216,14 @@ export function useItemDrag({
       if (!session.void && viewportWidth() === session.viewportWidth) return false;
       const turning = !session.void;
       session.void = true;
-      for (const [memberId, origin] of session.origins) {
-        const group = findFurnitureGroup(memberId);
-        if (!group) continue;
-        placeGroup(group, memberId, origin);
-        if (memberId === session.primaryId) setDragCollisionTint(group, false);
-      }
+      restoreGroups(session);
       // The patches come back once, as the session turns void, not on every
       // later move of the finger.
       if (turning) setPatchesLifted(NO_ITEMS);
       else invalidateBoxRef.current();
       return true;
     },
-    [findFurnitureGroup, placeGroup, setDragCollisionTint, setPatchesLifted]
+    [restoreGroups, setPatchesLifted]
   );
 
   const handleDragStart = useCallback(
@@ -216,12 +240,36 @@ export function useItemDrag({
         if (item.locked && id !== primaryId) continue;
         origins.set(id, { x: item.position.x, z: item.position.z });
       }
-      dragSessionRef.current = { primaryId, origins, latest: new Map(origins), viewportWidth: viewportWidth(), void: false };
+      // What stands on a dragged surface rides along (#1115).
+      const riders = new Map<string, { x: number; z: number }>();
+      for (const child of restingChildren(new Set(origins.keys()), activeFloor.items)) {
+        if (child.position) riders.set(child.id, { x: child.position.x, z: child.position.z });
+      }
+      const heights = new Map<string, number>();
+      for (const memberId of [...origins.keys(), ...riders.keys()]) {
+        const group = findFurnitureGroup(memberId);
+        if (group) heights.set(memberId, group.position.y);
+      }
+      const primary = activeFloor.items.find((entry) => entry.id === primaryId);
+      const resting = primary?.restsOn !== undefined ? activeFloor.items.find((entry) => entry.id === primary.restsOn) : undefined;
+      dragSessionRef.current = {
+        primaryId,
+        origins,
+        latest: new Map(origins),
+        viewportWidth: viewportWidth(),
+        void: false,
+        riders,
+        heights,
+        floorY: floorElevation(layoutStore.getState().layout.floors, activeFloorIndex),
+        stackable: origins.size === 1 && !!primary && isStackable(primary),
+        keep: primary && resting ? { on: resting.id, level: restLevelIndex(primary, surfaceLevels(resting).length) } : undefined,
+        stack: undefined,
+      };
       // The drawn decks, once for the gesture (#924): the house doesn't change under a drag.
       raisedRef.current = activeFloorIndex === 0 ? groundsFromSceneKey(raisedGroundsKey(groundsSceneKey(layoutStore.getState().layout))) : [];
       setPatchesLifted(new Set(origins.keys()));
     },
-    [allSelectedIds, activeFloor.items, activeFloorIndex, setPatchesLifted]
+    [allSelectedIds, activeFloor.items, activeFloorIndex, setPatchesLifted, findFurnitureGroup]
   );
 
   /** Why the doors and windows in a drag can't land where it leaves them, settled on their walls: a barn or pocket door's track (#1034); null when they can. */
@@ -244,18 +292,49 @@ export function useItemDrag({
   );
 
   const handleDrag = useCallback(
-    (id: string, x: number, z: number) => {
+    (id: string, dragX: number, dragZ: number, hint?: StackDragHint) => {
       const session = dragSessionRef.current;
       if (!session || session.primaryId !== id) {
         // No drag session (programmatic move) — dispatch directly.
-        actions.moveItem(id, x, z);
+        actions.moveItem(id, dragX, dragZ);
         return;
       }
       if (voidIfViewportTurned(session)) return;
+      let x = dragX;
+      let z = dragZ;
+      // Free stacking (#1115): a lone small item stands on the surface under
+      // the pointer (in 3D the first level its ray meets), Alt or a held touch
+      // keeping it on the floor. Lifted off a surface in 3D, the floor point
+      // is where the ray meets the floor, not the grab's raised plane.
+      const item = session.stackable ? activeFloor.items.find((entry) => entry.id === id) : undefined;
+      if (item) {
+        const spot = hint?.floorOnly
+          ? null
+          : hint?.ray
+            ? surfaceAlongRay(item, hint.ray, session.floorY, activeFloor.items)
+            : surfaceUnder(item, { x, z }, activeFloor.items, { keep: session.keep });
+        session.stack = spot;
+        const startY = session.heights.get(id) ?? session.floorY;
+        if (spot) {
+          x = spot.at.x;
+          z = spot.at.z;
+        } else if (hint?.ray && startY > session.floorY + 1e-6 && hint.ray.direction.y < 0) {
+          const distance = (session.floorY - hint.ray.origin.y) / hint.ray.direction.y;
+          x = hint.ray.origin.x + hint.ray.direction.x * distance;
+          z = hint.ray.origin.z + hint.ray.direction.z * distance;
+        }
+      }
       session.latest.set(id, { x, z });
       // The canvas handler moved the primary across; this stands it on the ground.
       const primary = findFurnitureGroup(id);
-      if (primary) standGroup(primary, id, { x, z });
+      if (primary) {
+        primary.position.x = x;
+        primary.position.z = z;
+        // Down on the floor, or up on the surface's level (#1115).
+        if (item) primary.position.y = session.floorY;
+        standGroup(primary, id, { x, z });
+        if (item && session.stack) primary.position.y = session.floorY + session.stack.height;
+      }
 
       // Group drag: translate every other selected group by the same delta.
       // The primary group was already moved by the canvas drag handler.
@@ -272,9 +351,24 @@ export function useItemDrag({
         }
       }
 
-      const candidateItems = activeFloor.items.map((item) => {
-        const moved = session.latest.get(item.id);
-        return moved ? { ...item, position: moved } : item;
+      // The surface's riders go along with it, at their height.
+      const startAt = session.origins.get(id);
+      const moveX = startAt ? x - startAt.x : 0;
+      const moveZ = startAt ? z - startAt.z : 0;
+      for (const [riderId, origin] of session.riders) {
+        const group = findFurnitureGroup(riderId);
+        if (!group) continue;
+        group.position.x = origin.x + moveX;
+        group.position.z = origin.z + moveZ;
+      }
+
+      const candidateItems = activeFloor.items.map((entry) => {
+        const moved = session.latest.get(entry.id);
+        const rider = session.riders.get(entry.id);
+        if (rider) return { ...entry, position: { x: rider.x + moveX, z: rider.z + moveZ } };
+        if (!moved) return entry;
+        const placed = { ...entry, position: moved };
+        return entry.id === id && session.stack !== undefined ? withRest(placed, session.stack, activeFloor.items) : placed;
       });
       const dragged = candidateItems.find((item) => item.id === id);
       if (dragged && primary) {
@@ -305,11 +399,7 @@ export function useItemDrag({
       if (session && finalPos && moved) {
         const refusal = trackRefusalOnDrop(session.latest);
         if (refusal !== null) {
-          for (const [memberId, origin] of session.origins) {
-            const group = findFurnitureGroup(memberId);
-            if (group) placeGroup(group, memberId, origin);
-            if (memberId === id && group) setDragCollisionTint(group, false);
-          }
+          restoreGroups(session);
           setPatchesLifted(NO_ITEMS);
           onRefused?.(refusal);
           return;
@@ -319,7 +409,10 @@ export function useItemDrag({
         const primaryGroup = findFurnitureGroup(id);
         if (primaryGroup) setDragCollisionTint(primaryGroup, false);
         // Single dispatch for the whole gesture; the rebuild effect runs once.
-        actions.bulkSetPositions(session.latest);
+        // A lone small item's drop names where it stands (#1115); the reducer
+        // carries what stood on a dragged surface.
+        const stack = session.stack;
+        actions.bulkSetPositions(session.latest, stack === undefined ? undefined : new Map([[id, stack ? { on: stack.on, level: stack.level } : null]]));
       }
       // Put the patches back on every drop, where the items landed: a drop the
       // reducer leaves unchanged rebuilds nothing, and a commit's rebuild
@@ -353,7 +446,7 @@ export function useItemDrag({
         if (settled) actions.updateItem(movedId, settled);
       }
     },
-    [activeFloor.items, activeFloor.interiorWalls, roomWidth, roomDepth, frontGap, cutout, actions, findFurnitureGroup, placeGroup, setDragCollisionTint, setPatchesLifted, voidIfViewportTurned, onRefused, trackRefusalOnDrop]
+    [activeFloor.items, activeFloor.interiorWalls, roomWidth, roomDepth, frontGap, cutout, actions, findFurnitureGroup, restoreGroups, setDragCollisionTint, setPatchesLifted, voidIfViewportTurned, onRefused, trackRefusalOnDrop]
   );
 
   const handleDragCancel = useCallback(
@@ -364,23 +457,29 @@ export function useItemDrag({
       const session = dragSessionRef.current;
       dragSessionRef.current = null;
       if (!session) return;
-      const restore = options?.restore === true;
-      for (const [memberId, origin] of session.origins) {
-        const group = findFurnitureGroup(memberId);
-        if (!group) continue;
-        // A pointercancel (OS gesture, palm rejection) undoes the drag: the
-        // fast path moved the groups directly, so move them back (#292).
-        // Otherwise the state changed under the drag; the furniture effect
-        // keeps unchanged groups (#404), so put them where the state has
-        // them rather than trusting the effect to have run after the last move.
-        const stored = restore ? origin : activeFloor.items.find((entry) => entry.id === memberId)?.position;
-        if (stored) placeGroup(group, memberId, stored);
-        // A kept group would otherwise wear the red drag tint for good.
-        if (memberId === id) setDragCollisionTint(group, false);
+      // A pointercancel (OS gesture, palm rejection) undoes the drag: the
+      // fast path moved the groups directly, so move them back (#292).
+      if (options?.restore === true) restoreGroups(session);
+      else {
+        for (const memberId of [...session.origins.keys(), ...session.riders.keys()]) {
+          const group = findFurnitureGroup(memberId);
+          if (!group) continue;
+          // The state changed under the drag; the furniture effect keeps
+          // unchanged groups (#404), so put them where the state has them
+          // rather than trusting the effect to have run after the last move.
+          const stored = activeFloor.items.find((entry) => entry.id === memberId);
+          if (stored?.position) {
+            placeGroup(group, memberId, stored.position);
+            // On the surface it stands on (#1115).
+            if (stored.restsOn !== undefined) group.position.y = session.floorY + restElevation(stored, activeFloor.items);
+          }
+          // A kept group would otherwise wear the red drag tint for good.
+          if (memberId === id) setDragCollisionTint(group, false);
+        }
       }
       setPatchesLifted(NO_ITEMS);
     },
-    [activeFloor.items, findFurnitureGroup, placeGroup, setDragCollisionTint, setPatchesLifted]
+    [activeFloor.items, findFurnitureGroup, placeGroup, restoreGroups, setDragCollisionTint, setPatchesLifted]
   );
 
   const isDragActive = useCallback(() => dragSessionRef.current !== null, []);

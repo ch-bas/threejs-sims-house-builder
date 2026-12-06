@@ -180,6 +180,7 @@ components/
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623)
+    │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
     │   ├── walk-spawn.ts                Walkthrough spawn (inside the entrance door) and arrival at the stairs on a floor change
@@ -300,6 +301,7 @@ components/
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
     │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
+    │   │   ├── stacking.ts              Free stacking: what an item stands on, Put on the floor, drag hints (#1115; one per language folder)
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
@@ -544,6 +546,7 @@ components/
         ├── item-resize-panel.tsx
         ├── stair-headroom-note.tsx      Warning in the stairs controls when a flight is short of headroom
         ├── switch-links.tsx             A light switch's lights (#1112): a tick per lamp on the storey, in the item popover; off in EXPLORE
+        ├── item-rest-row.tsx            A small item's surface (#1115): what it stands on and Put on the floor, in the item popover
         ├── delivery-check.tsx           "Check delivery" on a large item's card: runs the route check, opens the plan, says "likely fits" or names the first pinch point (#1109)
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)

@@ -216,7 +216,7 @@ describe('useCanvas2DInteraction beside the HUD', () => {
     fire('pointermove', 1, 0);
     fire('pointermove', 3, 0);
     expect(params.onItemDrag).toHaveBeenCalledTimes(1);
-    expect(params.onItemDrag).toHaveBeenLastCalledWith('a', 1, 0);
+    expect(params.onItemDrag).toHaveBeenLastCalledWith('a', 1, 0, { floorOnly: false });
     fire('pointerup', 3, 0);
     expect(params.onItemDragEnd).not.toHaveBeenCalled();
     expect(params.onItemDragCancel).toHaveBeenCalledWith('a', { restore: true });

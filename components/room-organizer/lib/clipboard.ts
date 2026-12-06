@@ -10,6 +10,7 @@ import { remapSwitchLinks } from './electrical';
 import { clampToFootprint } from './footprint';
 import { remapGroupIds } from './groups';
 import { settleWallMountedItem } from './opening-snap';
+import { remapRests } from './stacking';
 import type { RoomArrangement } from './room-transfer';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
 
@@ -137,7 +138,9 @@ export function buildPasteItems(options: PasteOptions): FurnitureItem[] {
 
   // A pasted switch controls the pasted lamps (#1112), not the originals.
   const fresh = remapSwitchLinks(entries, entries.map((entry, index) => ({ ...entry, id: `${entry.type}-paste-${idTag}-${index}` })));
-  return remapGroupIds(fresh, `paste-${idTag}`).map((entry) => {
+  // A pasted vase stands on the pasted table (#1115).
+  const rested = remapRests(entries, fresh);
+  return remapGroupIds(rested, `paste-${idTag}`).map((entry) => {
     const copy: FurnitureItem = {
       ...structuredClone(entry),
       position: { x: target.x + entry.position!.x, z: target.z + entry.position!.z },

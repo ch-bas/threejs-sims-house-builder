@@ -28,6 +28,7 @@ import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { hasNeighbours, lowestGround } from '../lib/site';
 import { stylisedHour } from '../lib/solar';
+import { restElevation } from '../lib/stacking';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
@@ -798,7 +799,8 @@ export function useSceneEffects({
         const shutters = droppedShutters(item, revealBuilding);
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
-        const standY = (item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY;
+        // On a surface's level (#1115), else the ground or deck under a garden item, else the floor.
+        const standY = ((item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY) + restElevation(item, items);
         planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
         nextBuildKeys.set(
           key,
@@ -1540,9 +1542,12 @@ export function useSceneEffects({
     }
     const terrain = terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined;
     const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain, grounds: groundsFromSceneKey(raisedKey) };
-    renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) =>
-      item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null
-    );
+    renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) => {
+      const ground = item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null;
+      // Over the surface it stands on (#1115).
+      const rest = restElevation(item, activeFloor.items);
+      return rest > 0 ? (ground ?? activeFloorY) + rest : ground;
+    });
     // activeFloor.items is read through labelsKey only (#409); the storey
     // height, which places a hung item's label (#657), through its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps

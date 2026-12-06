@@ -3,6 +3,7 @@
 import {
   INITIAL_GROUND_FLOOR,
   INITIAL_LAYOUT,
+  type ItemRest,
   type LayoutAction,
   type LayoutState,
   type ZonePatch,
@@ -134,7 +135,8 @@ export interface LayoutActions {
   setRotation(id: string, rotation: number): void;
   replaceItems(items: FurnitureItem[]): void;
   addItems(items: FurnitureItem[]): void;
-  bulkSetPositions(positions: ReadonlyMap<string, { x: number; z: number }>): void;
+  /** `rests` (#1115): where a dropped item stands, a surface or the floor (null); absent leaves it to the settle rule. */
+  bulkSetPositions(positions: ReadonlyMap<string, { x: number; z: number }>, rests?: ReadonlyMap<string, ItemRest | null>): void;
   addInteriorWall(wall: InteriorWall): void;
   addInteriorWalls(walls: readonly InteriorWall[]): void;
   removeInteriorWall(id: string): void;
@@ -174,6 +176,8 @@ export interface LayoutActions {
   removeGround(id: string): void;
   /** The lamps a light switch on the active floor controls (#1112). */
   setSwitchLinks(id: string, lampIds: readonly string[]): void;
+  /** Stand an item on a surface's level, or on the floor (null) (#1115). */
+  setRest(id: string, rest: ItemRest | null): void;
   /** The materials take-off's rates (#1105); null hands every rate back to its default. */
   setTakeoffRates(rates: TakeoffRatesEdit | null): void;
 }

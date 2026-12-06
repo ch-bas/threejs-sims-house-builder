@@ -7,6 +7,7 @@ import { noteRecentPiece } from './catalogue-picks-store';
 import { setGroundDrawKind } from './ground-draw';
 import { useItemPlacement, type UseItemPlacementParams, type UseItemPlacementResult } from './use-item-placement';
 import { useKeyboardPlacement, type UseKeyboardPlacementParams, type UseKeyboardPlacementResult } from './use-keyboard-placement';
+import type { StackDragHint } from '../lib/stacking';
 import type { CatalogItem, FurnitureItem, RoomLayout, ViewSettings } from '../lib/types';
 
 export interface UsePlacementFlowOptions extends Pick<UseItemPlacementParams, 'activeFloor' | 'activeFloorY' | 'actions'> {
@@ -28,7 +29,7 @@ export interface UsePlacementFlowOptions extends Pick<UseItemPlacementParams, 'a
   setSidebarCollapsed: Dispatch<SetStateAction<boolean>>;
   /** The drag session (use-item-drag) the guarded starts and moves feed. */
   handleDragStart: (id: string) => void;
-  handleDrag: (id: string, x: number, z: number) => void;
+  handleDrag: (id: string, x: number, z: number, hint?: StackDragHint) => void;
 }
 
 export interface PlacementFlow
@@ -38,7 +39,7 @@ export interface PlacementFlow
   snapPosition: UseItemPlacementResult['snapPosition'];
   /** Drag start and move, dropped in EXPLORE (#722). */
   startItemDrag: (id: string) => void;
-  guardedDrag: (id: string, x: number, z: number) => void;
+  guardedDrag: (id: string, x: number, z: number, hint?: StackDragHint) => void;
   /** One catalogue add: one undo step, one cue; '' = nothing added. */
   placeDiscrete: (catalogItem: CatalogItem, position?: { x: number; z: number }, rotation?: number) => string;
   /** One run of garden items (#915): one undo step, one cue. */
@@ -130,9 +131,9 @@ export function usePlacementFlow({
     [snapTicker, handleDragStart]
   );
   const guardedDrag = useCallback(
-    (id: string, x: number, z: number) => {
+    (id: string, x: number, z: number, hint?: StackDragHint) => {
       if (exploringRef.current) return;
-      handleDrag(id, x, z);
+      handleDrag(id, x, z, hint);
     },
     [handleDrag]
   );

@@ -135,7 +135,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setRotation: (id, rotation) => dispatch({ type: 'setRotation', id, rotation }),
     replaceItems: (items: FurnitureItem[]) => dispatch({ type: 'replaceItems', items }),
     addItems: (items: FurnitureItem[]) => dispatch({ type: 'addItems', items }),
-    bulkSetPositions: (positions) => dispatch({ type: 'bulkSetPositions', positions }),
+    bulkSetPositions: (positions, rests) => dispatch({ type: 'bulkSetPositions', positions, ...(rests ? { rests } : {}) }),
     addInteriorWall: (wall: InteriorWall) => dispatch({ type: 'addInteriorWall', wall }),
     addInteriorWalls: (walls: readonly InteriorWall[]) => dispatch({ type: 'addInteriorWalls', walls }),
     removeInteriorWall: (id) => dispatch({ type: 'removeInteriorWall', id }),
@@ -210,6 +210,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     removeGround: (id) => dispatch({ type: 'removeGround', id }),
     // The electrical layer (#1112).
     setSwitchLinks: (id, lampIds) => dispatch({ type: 'setSwitchLinks', id, lampIds }),
+    setRest: (id, rest) => dispatch({ type: 'setRest', id, rest }),
     // Take-off rates (#1105).
     setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
   };

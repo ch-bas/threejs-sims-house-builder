@@ -1,8 +1,9 @@
 import { canopyBaseAgainst } from './canopy';
 import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
-import { isCeilingHung, isWallHung, mountBand } from './mount-band';
+import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
+import { restElevation, restingParent } from './stacking';
 import { interiorWallHeight } from './storeys';
 import { buildWalkColliders, type WalkCollider } from './walk-collision';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
@@ -252,6 +253,31 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
   return itemsOverlap(a, b);
 }
 
+/**
+ * `pairCollides` with free stacking (#1115): an item resting on a surface
+ * never collides with that surface, and against anything else it meets only
+ * where their heights meet (its band is its surface's level up, the other's
+ * `mountBand`), the hung-decor rule generalised. Doors, windows, wall
+ * fittings and rugs stay out of a resting item's way. Pairs where nothing
+ * rests are `pairCollides` as before.
+ */
+function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly FurnitureItem[], storeyHeight: number | undefined): boolean {
+  const onA = restingParent(a, items);
+  const onB = restingParent(b, items);
+  if (!onA && !onB) return pairCollides(a, b, storeyHeight);
+  if (onA?.id === b.id || onB?.id === a.id) return false;
+  if (isWallMounted(a.type) || isWallMounted(b.type) || isWallFitting(a.type) || isWallFitting(b.type)) return false;
+  if ((!onA && isLowProfile(a)) || (!onB && isLowProfile(b))) return false;
+  const band = (item: FurnitureItem, resting: boolean): MountBand => {
+    if (!resting) return mountBand(item, storeyHeight);
+    const bottom = restElevation(item, items);
+    return { bottom, top: bottom + item.height };
+  };
+  const bandA = band(a, onA !== null);
+  const bandB = band(b, onB !== null);
+  return bandA.bottom < bandB.top && bandB.bottom < bandA.top && itemsOverlap(a, b);
+}
+
 /** How far past the wall face hung decor may stand off and still count as hanging on it. */
 const DECOR_ON_OPENING_SLOP = 0.05;
 /** Decor turned this little off the opening's wall (radians, either way round) is on that wall. */
@@ -441,7 +467,7 @@ export function collisionReason(
   const keepOut = context.keepOut ?? [];
   const interiorWalls = context.interiorWalls ?? [];
   const overlapped = (): CollisionReason | null => {
-    const other = allItems.find((candidate) => candidate.id !== item.id && pairCollides(item, candidate, context.storeyHeight));
+    const other = allItems.find((candidate) => candidate.id !== item.id && stackedPairCollides(item, candidate, allItems, context.storeyHeight));
     return other ? { kind: 'item', id: other.id } : null;
   };
   // Wall-plane items (doors, windows, cameras) live in — or on the exterior
@@ -802,6 +828,8 @@ export function footprintArea(items: readonly FurnitureItem[]): number {
   for (const item of items) {
     if (item.category === 'outdoor' || isWallMounted(item.type) || isWallHung(item.type)) continue;
     if (isTabletopType(item.type) && surfaces.some((surface) => itemsOverlap(item, surface))) continue;
+    // Standing on a surface (#1115): the surface already counts its floor.
+    if (restingParent(item, items)) continue;
     area += item.width * item.depth;
   }
   return area;

@@ -1,3 +1,4 @@
+import { keepsToFloor, type StackDragHint } from '../lib/stacking';
 import type { Vec2 } from '../lib/types';
 import type * as ThreeNS from 'three';
 import type { OrbitControls as OrbitControlsType } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -61,7 +62,8 @@ export interface SceneEventHandlers {
    */
   selectedIds?: ReadonlySet<string>;
   onItemDragStart?: (id: string) => void;
-  onItemDrag: (id: string, x: number, z: number) => void;
+  /** `hint` (#1115): Alt or a held touch keeps the item on the floor; the ray finds the surface under the pointer. */
+  onItemDrag: (id: string, x: number, z: number, hint?: StackDragHint) => void;
   onItemDragEnd?: (id: string) => void;
   /**
    * The gesture was aborted without a commit — the furniture set was rebuilt
@@ -286,6 +288,9 @@ export function attachDragHandlers({
   let grabOffsetZ = 0;
   // The height of the plane the drag moves on, set at the grab (#665).
   let grabPlaneY = 0;
+  // When the armed press went down, and whether the drag it became stays on the floor (#1115).
+  let downTimeStamp = 0;
+  let floorHold = false;
   // The press kept a multi-selection (#291); a release without a drag
   // narrows it to the pressed item.
   let selectOnRelease = false;
@@ -413,6 +418,8 @@ export function attachDragHandlers({
       // Capture can throw if the pointer is already gone; safe to ignore.
     }
     controls.enabled = false;
+    // A touch held still before it moved keeps the item on the floor (#1115).
+    floorHold = keepsToFloor(false, event.pointerType, event.timeStamp - downTimeStamp);
     handlersRef.current.onItemDragStart?.(dragTarget.userData.id as string);
   };
 
@@ -531,6 +538,7 @@ export function attachDragHandlers({
     lastClientY = event.clientY;
     dragThreshold = dragThresholdPx(event.pointerType);
     selectOnRelease = keepSelection;
+    downTimeStamp = event.timeStamp;
     grabOffsetX = 0;
     grabOffsetZ = 0;
     // At the height the item stands: its storey's floor, or the ground under
@@ -660,7 +668,11 @@ export function attachDragHandlers({
     // The item is a shadow caster; recompute the static shadow map so its cast
     // shadow tracks the drag instead of freezing at the drag-start position.
     requestShadowUpdate?.();
-    handlersRef.current.onItemDrag(itemId, snapped.x, snapped.z);
+    const { origin, direction } = raycaster.ray;
+    handlersRef.current.onItemDrag(itemId, snapped.x, snapped.z, {
+      floorOnly: floorHold || event.altKey,
+      ray: { origin: { x: origin.x, y: origin.y, z: origin.z }, direction: { x: direction.x, y: direction.y, z: direction.z } },
+    });
   };
 
   // A drag aborted while its button is still down (`heldPointerId`) keeps

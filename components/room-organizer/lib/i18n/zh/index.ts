@@ -37,6 +37,7 @@ import { panelsBWalk } from './panels-b-walk';
 import { plan } from './plan';
 import { refusals } from './refusals';
 import { settings } from './settings';
+import { stacking } from './stacking';
 import { storage } from './storage';
 import { sun } from './sun';
 import { tail } from './tail';
@@ -85,6 +86,7 @@ const ZH: LanguageCatalogue = {
   plan,
   refusals,
   settings,
+  stacking,
   storage,
   sun,
   tail,

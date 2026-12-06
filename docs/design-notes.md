@@ -1102,6 +1102,27 @@ The shadow-casting light does not go as low as the true sun. It is held at the s
 
 Sun hours are approximate on purpose: per room, 96 samples over the day count the sun when it stands in front of a window or glazed door in an outside wall. Eaves, neighbours, trees and sill depth are not ray cast. The results are cached per storey object and keyed on the site, the footprint and the storey's keep-out (stairs below cut the rooms upstairs). With a site, exported north arrows turn to true north and spoken wall sides name the side the wall really faces.
 
+## Free stacking (#1115)
+
+Small decor (vase, plant, books, candles, flowerpot, cactus, lamp, computer, Wi-Fi point, router) can stand on a table, desk, counter, island, cabinet, mantel, any board of a bookshelf, ladder shelf or cube shelving, and a window's sill. All of it lives in `lib/stacking.ts`.
+
+**Data.** An item that stands on something carries `restsOn` (the surface's id, same storey) and, below a shelf's top, `restLevel` (the board's index from the bottom; absent is the top). No height is stored: it is derived from the surface's level table, one entry per surface type read off its builder, like `lib/seat-surface.ts`. A resized table lifts what stands on it, and an old save, with neither field, loads and looks exactly as before (the legacy tabletop items overlapping a desk still stand on the floor; nothing is migrated). The schema validates both fields and `pruneRests` drops a rest on something missing, not a surface, or itself; positions load as stored. Stacking is one level deep: a surface never rests, a stackable item is never a surface.
+
+**Where it stands.** A child stands on a surface when its centre is over it (a window: along the frame and within 30 cm of its wall line, either side) and its footprint is no bigger than the surface's; a shelf below the top must also leave it headroom under the next board. Top-down (2D, placement, the reducer) the highest surface under the centre wins, keeping the level a drag started on; in 3D the pointer's ray is intersected with every level's plane and the nearest hit over its surface wins, so pointing at the third shelf picks that shelf.
+
+**Reducer-owned settling.** After every action except `applyLayout`, `withRestsSettled` runs `settleRests(before, after)` on each storey whose items changed, in the same step, so undo is one step and refused edits keep their identity:
+- a parent that moved, turned or mirrored while its child was left alone carries the child (same spot on the parent, turned with it). A lock pins a child to its surface, not the room: since every drop locks, a locked child rides too. A locked parent can't move, so nothing is carried.
+- a parent that is gone (removed, sold, cleared, replaced) drops its children to the floor where they are;
+- a child moved off its parent, or whose parent shrank under it, lands on the surface under it (the level nearest its old height) or the floor;
+- a new stackable item (catalogue add, paste, duplicate, set) over a surface stands on it.
+Explicit choices come in through `bulkSetPositions(positions, rests)` (a drag's drop: a surface or null for the floor, checked against where the item is) and `setRest` (the popover's Put on the floor; refused while locked, as geometry is). Paste, storey duplicate and room copy remap `restsOn` to the copied surface (`remapRests`), like switch links.
+
+**Drag fast path.** No per-move dispatch. A lone stackable item's group moves to the surface's height on the fast path (`surfaceAlongRay` in 3D, `surfaceUnder` in 2D); a drag lifted off a surface in 3D lands where the ray meets the floor. Alt, or a touch held still 500 ms before it moves, keeps it on the floor. A dragged surface's children are "riders": their groups (3D) and plan ghosts (2D) move with it, the drop commits only the members and the reducer carries the riders. Every put-back (void, refused, cancelled) restores riders and heights.
+
+**Everything else reads the derived height.** Collision: a resting item never collides with its own surface and meets anything else only where vertical bands overlap (its level up vs the other's `mountBand`), the hung-decor rule generalised; doors, windows, fittings and rugs stay out of its way. The plan draws a resting item in the tabletop layer, so it paints over its surface and a click picks it first (SVG/DXF/blueprint follow `planDrawOrder`). Scene, item labels, lamp pool lights and the GLB/USDZ add `restElevation`; resting items cast no floor contact patch, count no floor area, and get no walker collider (their surface already blocks). `restsOn`/`restLevel` are placement fields of `furnitureBuildKey`: a rest change moves the kept group, it never rebuilds the mesh.
+
+**Left out.** Stacking on stacked items, outdoor surfaces (picnic table, deck furniture), wall shelves (their ornaments are built in), the TV on a sideboard, shelf choice in 2D beyond keep-or-top, and a snap to the sill's face.
+
 ## Known limitations
 
 - The floor-plan image is kept in IndexedDB (#936, `lib/plan-image-store.ts`,

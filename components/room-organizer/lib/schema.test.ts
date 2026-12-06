@@ -693,7 +693,8 @@ describe('persisted-field whitelist and bounds (#350)', () => {
 
   it('keeps every field a fully-populated item can carry', () => {
     // A switch, so its lamp links (#1112) are kept: they name the lamp beside it.
-    const item: Required<FurnitureItem> = {
+    // A rest (#1115) is only kept on a real surface: lib/stacking.test.ts covers it.
+    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel'> = {
       id: 'cam',
       type: 'light-switch',
       name: 'Camera',

@@ -28,9 +28,11 @@ const LAYER_RANK: Record<PlanLayer, number> = {
   wall: 4,
 };
 
-export function planLayer(item: Pick<FurnitureItem, 'type' | 'height'>): PlanLayer {
+export function planLayer(item: Pick<FurnitureItem, 'type' | 'height'> & Partial<Pick<FurnitureItem, 'restsOn'>>): PlanLayer {
   if (isWallMounted(item.type)) return 'wall';
   if (isWallHung(item.type)) return 'hung';
+  // Free stacking (#1115): what stands on a surface paints over it.
+  if (item.restsOn !== undefined) return 'tabletop';
   // Tabletop before low-profile: a flat tabletop item (books, a tray) still
   // belongs ABOVE its desk, not under the rug layer.
   if (isTabletopType(item.type)) return 'tabletop';
@@ -59,7 +61,7 @@ export function isOverheadUnit(type: string): boolean {
  * Generic over the element type so callers holding a narrowed item type
  * (e.g. plan-export's PlacedItem) keep it.
  */
-export function planDrawOrder<T extends Pick<FurnitureItem, 'type' | 'height'>>(items: readonly T[]): T[] {
+export function planDrawOrder<T extends Pick<FurnitureItem, 'type' | 'height'> & Partial<Pick<FurnitureItem, 'restsOn'>>>(items: readonly T[]): T[] {
   return items
     .map((item, index) => ({ item, index, rank: LAYER_RANK[planLayer(item)] }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)

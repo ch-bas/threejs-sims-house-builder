@@ -15,6 +15,7 @@ import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
+import { keepsToFloor, restingChildren } from '../lib/stacking';
 import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
@@ -33,6 +34,7 @@ import type { DragCancelOptions } from './use-item-drag';
 import type { WallGrabInfo, WallMovePreview } from './use-wall-edit';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
+import type { StackDragHint } from '../lib/stacking';
 import type { EntrancePlanOutline } from '../lib/street';
 import type { FloorLayout, FloorPlanTransform, FurnitureItem, GroundKind, RoomLayout, Vec2, ViewSettings } from '../lib/types';
 import type { HeldGesture } from '../three/drag-handlers';
@@ -206,7 +208,7 @@ export interface UseCanvas2DInteractionParams {
   /** The same snap pipeline the 3D drag applies per move (use-item-placement). */
   snapPosition(id: string, x: number, z: number): GhostPlacement;
   onItemDragStart(id: string): void;
-  onItemDrag(id: string, x: number, z: number): void;
+  onItemDrag(id: string, x: number, z: number, hint?: StackDragHint): void;
   onItemDragEnd(id: string): void;
   onItemDragCancel(id: string, options?: DragCancelOptions): void;
   /** A drag began on a locked item: say why it stays put (#635). */
@@ -370,6 +372,9 @@ export function useCanvas2DInteraction(
       cycleTo: string | null;
       /** True once the pointer crossed the threshold and the session opened. */
       started: boolean;
+      /** When the press went down, and whether the drag it became stays on the floor (#1115). */
+      downTimeStamp: number;
+      floorHold: boolean;
       /** Overlay members' start positions — mirrors use-item-drag's session. */
       origins: Map<string, { x: number; z: number }>;
       /** In-flight placements for the ghost repaint. */
@@ -698,6 +703,8 @@ export function useCanvas2DInteraction(
       } catch {
         // Capture can throw if the pointer is already gone; safe to ignore.
       }
+      // A touch held still before it moved keeps the item on the floor (#1115).
+      session.floorHold = keepsToFloor(false, event.pointerType, event.timeStamp - session.downTimeStamp);
       p.onItemDragStart(session.itemId);
       // Membership mirrors use-item-drag's session: the whole multi-select
       // when >1, with locked co-selected members left in place (#115).
@@ -708,6 +715,12 @@ export function useCanvas2DInteraction(
         if (item.locked && id !== session.itemId) continue;
         session.origins.set(id, { x: item.position.x, z: item.position.z });
         session.latest.set(id, { x: item.position.x, z: item.position.z });
+      }
+      // What stands on a dragged surface rides with it (#1115), as in use-item-drag.
+      for (const child of restingChildren(new Set(session.origins.keys()), p.activeFloor.items)) {
+        if (!child.position) continue;
+        session.origins.set(child.id, { x: child.position.x, z: child.position.z });
+        session.latest.set(child.id, { x: child.position.x, z: child.position.z });
       }
     };
 
@@ -957,6 +970,8 @@ export function useCanvas2DInteraction(
         selectOnRelease: keepSelection,
         cycleTo,
         started: false,
+        downTimeStamp: event.timeStamp,
+        floorHold: false,
         origins: new Map(),
         latest: new Map(),
       };
@@ -1148,7 +1163,7 @@ export function useCanvas2DInteraction(
         world.z + session.grabOffset.z
       );
       // Defers the state dispatch to release (use-item-drag's fast path).
-      p.onItemDrag(session.itemId, snapped.x, snapped.z);
+      p.onItemDrag(session.itemId, snapped.x, snapped.z, { floorOnly: session.floorHold || event.altKey });
       const origin = session.origins.get(session.itemId);
       session.latest.set(session.itemId, snapped);
       if (origin) {
