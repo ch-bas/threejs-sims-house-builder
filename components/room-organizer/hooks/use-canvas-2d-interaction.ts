@@ -550,7 +550,9 @@ export function useCanvas2DInteraction(
         canvas,
         layout,
         swingWarnings: true,
-        planChecks: getPlanChecks(),
+        // The checks measure the committed house: mid-gesture they would mark
+        // where things were, so they step aside until the release (#1107).
+        planChecks: session || edit || wallMove ? undefined : getPlanChecks(),
         floor: session || edit || wallMove ? { ...activeFloor, items, ...zones, ...(wallMove ? { interiorWalls: wallMove.walls } : {}) } : activeFloor,
         selectedItemId,
         extraSelectedIds,

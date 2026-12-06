@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'Tamam',
   verdictNarrow: 'çok dar',
   verdictTight: 'iki kişi için dar',
+  corridorWallsAbout: 'Koridor genişliği yaklaşık {width}, kural {need} istiyor',
+  corridorFurnitureAbout: 'Mobilya bir koridoru yaklaşık {width} genişliğe daraltıyor, kural {need} istiyor',
+  turningSizeAbout: '{room}: {need} dönüş dairesi için çok küçük (en büyüğü yaklaşık {width})',
+  turningFurnitureAbout: '{room}: mobilya {need} dönüş dairesine yer bırakmıyor (en büyüğü yaklaşık {width})',
+  loading: 'Erişilebilirlik denetimi yükleniyor…',
+  loadFailed: 'Erişilebilirlik denetimi yüklenemedi. Bağlantıyı denetleyip yeniden deneyin.',
+  triangleShow: 'Üçgeni göster',
+  kitchenCapped: '{count} duvarın üzerinde odalar algılanmaz: bu katta mutfak denetlenmez.',
 };

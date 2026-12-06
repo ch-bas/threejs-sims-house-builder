@@ -1,27 +1,34 @@
 import { useEffect, useSyncExternalStore, type RefObject } from 'react';
 import { setPlanZoom } from '../canvas-2d/plan-zoom';
 import { repaintFloorPlans } from '../canvas-2d/render';
+import { isLoadedLayout } from './use-achievements';
+import { layoutStore } from './use-layout-store';
 import type { AccessReporter } from '../lib/access-check';
 import type { AccessRuleSetId } from '../lib/access-rules';
 import type { FurnitureItem, Vec2 } from '../lib/types';
 
 /**
  * The plan checks' view state (#1107, #1108): whether the access check's
- * marks show on the plan, under which rule set, and the line last tapped.
- * View state, never part of the house: nothing is saved, undone or shared.
- * The plan reads it at each paint; a change repaints every plan.
+ * marks show on the plan, under which rule set, whether the kitchen
+ * triangle shows, and the line last tapped. View state, never part of the
+ * house: nothing is saved, undone or shared. The plan reads it at each
+ * paint; a change repaints every plan.
  */
 export interface PlanChecksState {
   /** The access check shows on the plan. */
   access: boolean;
   ruleSet: AccessRuleSetId;
-  /** The finding last tapped, drawn stronger; null for none. */
+  /** The kitchen work triangle shows on the plan (on unless switched off). */
+  triangle: boolean;
+  /** The finding last tapped, drawn stronger; null for none. Cleared on a storey change and a whole-house load. */
   focus: string | null;
   /** The check itself, once its module has loaded: it loads the first time the check is switched on. */
   report: AccessReporter | null;
+  /** Its module is on its way. */
+  loading: boolean;
 }
 
-let state: PlanChecksState = { access: false, ruleSet: 'simple', focus: null, report: null };
+let state: PlanChecksState = { access: false, ruleSet: 'simple', triangle: true, focus: null, report: null, loading: false };
 const listeners = new Set<() => void>();
 
 export function getPlanChecks(): PlanChecksState {
@@ -30,31 +37,68 @@ export function getPlanChecks(): PlanChecksState {
 
 function update(patch: Partial<PlanChecksState>): void {
   const next = { ...state, ...patch };
-  if (next.access === state.access && next.ruleSet === state.ruleSet && next.focus === state.focus && next.report === state.report) return;
+  if ((Object.keys(next) as (keyof PlanChecksState)[]).every((key) => next[key] === state[key])) return;
   state = next;
+  watchFocus();
   for (const listener of listeners) listener();
   repaintFloorPlans();
+}
+
+/**
+ * While a finding is marked, watch the editor: another storey, another
+ * house, or the same house loaded again ends the mark. The ids of findings
+ * follow rooms, so an edit on the same storey keeps it.
+ */
+let stopWatching: (() => void) | null = null;
+function watchFocus(): void {
+  if (state.focus === null) {
+    stopWatching?.();
+    stopWatching = null;
+    return;
+  }
+  if (stopWatching) return;
+  const start = layoutStore.getState();
+  const floorId = (s: typeof start): string | undefined => s.layout.floors[s.activeFloorIndex]?.id;
+  stopWatching = layoutStore.subscribe((now) => {
+    if (now.activeFloorIndex !== start.activeFloorIndex || now.layout.id !== start.layout.id || floorId(now) !== floorId(start)) {
+      update({ focus: null });
+      return;
+    }
+    // A whole-house load marks its layout right after applying it.
+    queueMicrotask(() => {
+      if (state.focus !== null && isLoadedLayout(layoutStore.getState().layout)) update({ focus: null });
+    });
+  });
 }
 
 let loading: Promise<void> | null = null;
 
 /** Load the access check's module once; the plans repaint with its marks when it lands. */
-function loadAccessCheck(): void {
+function loadAccessCheck(onFailed: () => void): void {
+  if (state.report) return;
+  update({ loading: true });
   loading ??= import('../lib/access-check')
-    .then((module) => update({ report: module.accessReport }))
+    .then((module) => update({ report: module.accessReport, loading: false }))
     .catch(() => {
-      // A failed chunk load: try again on the next switch-on.
+      // A failed chunk load (offline, a new build): say so, and try again on the next switch-on.
       loading = null;
+      update({ access: false, loading: false });
+      onFailed();
     });
 }
 
-export function setAccessCheck(access: boolean): void {
-  if (access) loadAccessCheck();
+/** Switch the access check on or off; `onLoadFailed` says why when its module can't load. */
+export function setAccessCheck(access: boolean, onLoadFailed: () => void = () => {}): void {
   update(access ? { access } : { access, focus: null });
+  if (access) loadAccessCheck(onLoadFailed);
 }
 
 export function setAccessRuleSet(ruleSet: AccessRuleSetId): void {
   update({ ruleSet, focus: null });
+}
+
+export function setKitchenTriangle(triangle: boolean): void {
+  update({ triangle });
 }
 
 function subscribe(listener: () => void): () => void {

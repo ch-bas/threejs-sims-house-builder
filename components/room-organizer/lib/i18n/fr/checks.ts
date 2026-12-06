@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: 'trop étroit',
   verdictTight: 'juste pour deux',
+  corridorWallsAbout: 'Couloir d’environ {width} de large, la règle demande {need}',
+  corridorFurnitureAbout: 'Des meubles réduisent un couloir à environ {width}, la règle demande {need}',
+  turningSizeAbout: '{room} : pas assez de place pour une aire de rotation de {need} (la plus grande : environ {width})',
+  turningFurnitureAbout: '{room} : les meubles ne laissent pas d’aire de rotation de {need} (la plus grande : environ {width})',
+  loading: 'Chargement de la vérification d’accessibilité…',
+  loadFailed: 'La vérification d’accessibilité n’a pas pu se charger. Vérifiez la connexion et réessayez.',
+  triangleShow: 'Afficher le triangle',
+  kitchenCapped: 'Au-delà de {count} murs, les pièces ne sont plus détectées : aucune cuisine n’est vérifiée à cet étage.',
 };

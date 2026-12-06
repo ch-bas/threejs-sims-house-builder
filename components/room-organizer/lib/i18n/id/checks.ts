@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: 'terlalu sempit',
   verdictTight: 'sempit untuk dua orang',
+  corridorWallsAbout: 'Lorong selebar sekitar {width}, aturan meminta {need}',
+  corridorFurnitureAbout: 'Perabot mempersempit lorong menjadi sekitar {width}, aturan meminta {need}',
+  turningSizeAbout: '{room}: terlalu kecil untuk lingkaran putar {need} (terbesar sekitar {width})',
+  turningFurnitureAbout: '{room}: perabot tidak menyisakan lingkaran putar {need} (terbesar sekitar {width})',
+  loading: 'Memuat pemeriksaan aksesibilitas…',
+  loadFailed: 'Pemeriksaan aksesibilitas tidak dapat dimuat. Periksa koneksi lalu coba lagi.',
+  triangleShow: 'Tampilkan segitiga',
+  kitchenCapped: 'Ruangan tidak dideteksi jika dinding lebih dari {count}: tidak ada dapur yang diperiksa di lantai ini.',
 };

@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'ठीक',
   verdictNarrow: 'बहुत संकरा',
   verdictTight: 'दो लोगों के लिए तंग',
+  corridorWallsAbout: 'गलियारा लगभग {width} चौड़ा, नियम {need} माँगता है',
+  corridorFurnitureAbout: 'फ़र्नीचर से गलियारा लगभग {width} रह जाता है, नियम {need} माँगता है',
+  turningSizeAbout: '{room}: {need} के मुड़ने के घेरे के लिए बहुत छोटा (सबसे बड़ा लगभग {width})',
+  turningFurnitureAbout: '{room}: फ़र्नीचर के कारण {need} का मुड़ने का घेरा नहीं बचता (सबसे बड़ा लगभग {width})',
+  loading: 'सुगम्यता जाँच लोड हो रही है…',
+  loadFailed: 'सुगम्यता जाँच लोड नहीं हो सकी। कनेक्शन जाँचें और फिर से कोशिश करें।',
+  triangleShow: 'त्रिकोण दिखाएँ',
+  kitchenCapped: '{count} से ज़्यादा दीवारें होने पर कमरे नहीं पहचाने जाते: इस मंज़िल पर कोई रसोई नहीं जाँची जाती।',
 };

@@ -5,14 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor } from '../contexts';
-import { frameCheck, setAccessCheck, setAccessRuleSet, usePlanChecks } from '../hooks/plan-checks';
+import { frameCheck, setAccessCheck, setAccessRuleSet, setKitchenTriangle, usePlanChecks } from '../hooks/plan-checks';
+import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { ACCESS_RULE_SETS, isAccessRuleSet, type AccessRuleSetId } from '../lib/access-rules';
 import { formatMetres, type LengthUnit } from '../lib/format';
 import { floorLabel, itemLabel } from '../lib/i18n/names';
 import { AISLE_GOOD, AISLE_MIN, LEG_MAX, LEG_MIN, TOTAL_MAX, TOTAL_MIN, storeyKitchens, type KitchenCheck, type TriangleCorner } from '../lib/kitchen-triangle';
 import { listAnd } from '../lib/message-lists';
-import { MAX_ROOM_WALLS } from '../lib/room-detect';
+import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { ROOM_TYPE_LABELS, type RoomType } from '../lib/room-score';
 import { InlineIcon } from '../plotcraft/icon';
 import type { AccessFinding } from '../lib/access-check';
@@ -84,14 +85,22 @@ function findingText(finding: AccessFinding, items: readonly FurnitureItem[], un
       const door = items.find((item) => item.id === finding.itemId);
       return t('checks.doorNarrow', { name: door ? itemLabel(door) : '', width: m(finding.width), need: need(finding.need) });
     }
-    case 'corridor':
-      return t(finding.cause === 'walls' ? 'checks.corridorWalls' : 'checks.corridorFurniture', { width: m(finding.width), need: need(finding.need) });
-    case 'turning':
-      return t(finding.cause === 'size' ? 'checks.turningSize' : 'checks.turningFurniture', {
+    case 'corridor': {
+      const id = finding.cause === 'walls'
+        ? (finding.approx ? 'checks.corridorWallsAbout' : 'checks.corridorWalls')
+        : (finding.approx ? 'checks.corridorFurnitureAbout' : 'checks.corridorFurniture');
+      return t(id, { width: m(finding.width), need: need(finding.need) });
+    }
+    case 'turning': {
+      const id = finding.cause === 'size'
+        ? (finding.approx ? 'checks.turningSizeAbout' : 'checks.turningSize')
+        : (finding.approx ? 'checks.turningFurnitureAbout' : 'checks.turningFurniture');
+      return t(id, {
         room: finding.room ? ROOM_TYPE_LABELS[finding.room] : t('checks.aRoom'),
         width: m(finding.width),
         need: need(finding.need),
       });
+    }
     case 'routeMissing':
       return t(ROUTE_MISSING[finding.room] ?? 'checks.routeNoKitchen');
     case 'routeBlocked':
@@ -117,7 +126,8 @@ export function PlanChecksPanel(): JSX.Element {
   const unit = useLengthUnit();
   const ruleId = useId();
   const { layout, activeFloorIndex } = useRoomEditor();
-  const { access, ruleSet, focus, report: reporter } = usePlanChecks();
+  const refuse = useRefusal();
+  const { access, ruleSet, triangle: showTriangle, focus, report: reporter, loading } = usePlanChecks();
   const floor = layout.floors[activeFloorIndex];
   const report = useMemo(() => (access && reporter ? reporter(layout, activeFloorIndex, ruleSet) : null), [access, reporter, layout, activeFloorIndex, ruleSet]);
   const kitchens = useMemo(() => storeyKitchens(layout, activeFloorIndex), [layout, activeFloorIndex]);
@@ -136,11 +146,12 @@ export function PlanChecksPanel(): JSX.Element {
             size="sm"
             className="w-full text-xs"
             aria-pressed={access}
-            onClick={() => setAccessCheck(!access)}
+            onClick={() => setAccessCheck(!access, () => refuse(t('checks.loadFailed')))}
           >
             {access ? t('checks.accessHide') : t('checks.accessShow')}
           </Button>
           <p className="text-muted-foreground">{t('checks.accessIntro')}</p>
+          {access && loading && !report && <p className="text-muted-foreground" role="status">{t('checks.loading')}</p>}
           {access && report && rules && floor && (
             <>
               <div className="flex items-center gap-2">
@@ -226,7 +237,13 @@ export function PlanChecksPanel(): JSX.Element {
         </section>
 
         <section className="space-y-2 border-t pt-2" aria-label={t('checks.kitchenTitle')}>
-          <p className="font-medium">{t('checks.kitchenTitle')}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium">{t('checks.kitchenTitle')}</p>
+            <label className="flex shrink-0 items-center gap-1 text-muted-foreground">
+              <input type="checkbox" checked={showTriangle} onChange={(event) => setKitchenTriangle(event.target.checked)} />
+              {t('checks.triangleShow')}
+            </label>
+          </div>
           <p className="text-muted-foreground">
             {t('checks.kitchenIntro', {
               legMin: m(LEG_MIN),
@@ -237,7 +254,9 @@ export function PlanChecksPanel(): JSX.Element {
               aisleGood: m(AISLE_GOOD),
             })}
           </p>
-          {kitchens.length === 0 ? (
+          {floor && hasTooManyWalls(floor) ? (
+            <p className="text-muted-foreground">{t('checks.kitchenCapped', { count: MAX_ROOM_WALLS })}</p>
+          ) : kitchens.length === 0 ? (
             <p>{t('checks.kitchenNone')}</p>
           ) : (
             kitchens.map((kitchen, index) => (

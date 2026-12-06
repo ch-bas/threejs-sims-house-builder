@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: 'zu schmal',
   verdictTight: 'eng für zwei',
+  corridorWallsAbout: 'Flur etwa {width} breit, die Regel verlangt {need}',
+  corridorFurnitureAbout: 'Möbel verengen einen Flur auf etwa {width}, die Regel verlangt {need}',
+  turningSizeAbout: '{room}: zu klein für einen Wendekreis von {need} (größter etwa {width})',
+  turningFurnitureAbout: '{room}: Die Möbel lassen keinen Wendekreis von {need} frei (größter etwa {width})',
+  loading: 'Barrierefreiheitsprüfung wird geladen …',
+  loadFailed: 'Die Barrierefreiheitsprüfung konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.',
+  triangleShow: 'Dreieck zeigen',
+  kitchenCapped: 'Ab {count} Wänden werden keine Räume mehr erkannt: Auf dieser Etage werden keine Küchen geprüft.',
 };

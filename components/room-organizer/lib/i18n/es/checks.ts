@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: 'demasiado estrecho',
   verdictTight: 'justo para dos',
+  corridorWallsAbout: 'Pasillo de unos {width} de ancho, la norma pide {need}',
+  corridorFurnitureAbout: 'Los muebles estrechan un pasillo a unos {width}, la norma pide {need}',
+  turningSizeAbout: '{room}: no hay sitio para un círculo de giro de {need} (el mayor: unos {width})',
+  turningFurnitureAbout: '{room}: los muebles no dejan un círculo de giro de {need} (el mayor: unos {width})',
+  loading: 'Cargando la comprobación de accesibilidad…',
+  loadFailed: 'No se pudo cargar la comprobación de accesibilidad. Comprueba la conexión y vuelve a intentarlo.',
+  triangleShow: 'Mostrar el triángulo',
+  kitchenCapped: 'Con más de {count} paredes no se detectan habitaciones: en esta planta no se comprueba ninguna cocina.',
 };

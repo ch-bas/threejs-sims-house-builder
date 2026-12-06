@@ -189,7 +189,7 @@ components/
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
     │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
-    │   ├── access-check.ts              The access check (#1107): door clear widths, corridors, turning circles and the step-free route from the front door on a clearance grid, against a rule set (`access-rules.ts`); a guideline, never a collision; loaded on first use
+    │   ├── access-check.ts              The access check (#1107): door clear widths, corridors measured along their spine (walls and furniture), turning circles and the step-free route from the front door on a clearance grid, measured once per storey and then held against a rule set (`access-rules.ts`); a guideline, never a collision; loaded on first use
     │   ├── access-rules.ts              The access check's rule sets (#1107): simple, ISO-like and ADA-like door, corridor and turning-circle widths; loaded with the editor while the check itself loads on first use
     │   ├── kitchen-triangle.ts          The kitchen work triangle (#1108): sink, hob and fridge legs and total, one-wall and galley kitchens, aisles between runs, appliance doors that clash
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
@@ -394,7 +394,7 @@ components/
     │   ├── use-editor-camera.ts         The orbit camera as the editor frames it: the presets, Fit and Focus with the roof in view while it shows, and F looking past what covers the item (#783)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
-    │   ├── plan-checks.ts               The plan checks' view state (#1107): access marks on or off, the rule set, the line tapped; frames a tapped finding (3D camera or plan zoom)
+    │   ├── plan-checks.ts               The plan checks' view state (#1107, #1108): access marks on or off (loaded on first use), the rule set, the kitchen triangle on or off, the line tapped (cleared on a storey change or a house load); frames a tapped finding (3D camera or plan zoom)
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget

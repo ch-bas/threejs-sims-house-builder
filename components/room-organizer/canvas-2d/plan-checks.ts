@@ -8,12 +8,16 @@ import type { RoomLayout, Vec2 } from '../lib/types';
  * The plan checks on the editor's plan (#1107, #1108): on screen only,
  * never in a print, an export or a thumbnail. Warnings are washed amber, as
  * a blocked door swing is (#917): soft, never the collision red. The kitchen
- * work triangle shows wherever a kitchen has its sink, hob and fridge; the
- * access check's marks only while it is switched on.
+ * work triangle shows wherever a kitchen has its sink, hob and fridge
+ * (unless switched off); the access check's marks only while it is on. A
+ * plan mid-gesture (a drag, a wall moving) passes none: the checks read the
+ * committed house.
  */
 export interface PlanChecksOverlay {
   access: boolean;
   ruleSet: AccessRuleSetId;
+  /** The kitchen work triangle shows (the panel can switch it off). */
+  triangle: boolean;
   /** The finding last tapped in the panel: drawn stronger. */
   focus: string | null;
   /** The access check, once loaded (`lib/access-check` loads on first use): no marks until then. */
@@ -59,7 +63,7 @@ export function drawPlanChecks(
   ctx.font = 'bold 11px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const kitchen of storeyKitchens(layout, floorIndex)) drawKitchen(ctx, kitchen, at, unit);
+  if (overlay.triangle) for (const kitchen of storeyKitchens(layout, floorIndex)) drawKitchen(ctx, kitchen, at, unit);
   if (overlay.access && overlay.report) drawAccess(ctx, layout, floorIndex, overlay, at, view.scale, unit);
   ctx.restore();
 }
@@ -152,7 +156,9 @@ function drawAccess(
   for (const finding of report.findings) {
     if (!finding.mark) continue;
     const focused = finding.id === overlay.focus;
-    const label = finding.kind === 'door' || finding.kind === 'corridor' || finding.kind === 'turning' ? formatMetres(finding.width, undefined, unit) : null;
+    // Within a grid cell of the rule the width is an estimate: "≈".
+    const approx = (finding.kind === 'corridor' || finding.kind === 'turning') && finding.approx;
+    const label = finding.kind === 'door' || finding.kind === 'corridor' || finding.kind === 'turning' ? `${approx ? '≈ ' : ''}${formatMetres(finding.width, undefined, unit)}` : null;
     drawMark(ctx, finding.mark, at, scale, focused, label);
   }
 }

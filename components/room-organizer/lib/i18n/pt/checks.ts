@@ -58,4 +58,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: 'estreito demais',
   verdictTight: 'apertado para dois',
+  corridorWallsAbout: 'Corredor com cerca de {width} de largura, a norma pede {need}',
+  corridorFurnitureAbout: 'Móveis estreitam um corredor para cerca de {width}, a norma pede {need}',
+  turningSizeAbout: '{room}: sem espaço para um círculo de giro de {need} (o maior: cerca de {width})',
+  turningFurnitureAbout: '{room}: os móveis não deixam um círculo de giro de {need} (o maior: cerca de {width})',
+  loading: 'Carregando a verificação de acessibilidade…',
+  loadFailed: 'Não foi possível carregar a verificação de acessibilidade. Verifique a conexão e tente de novo.',
+  triangleShow: 'Mostrar o triângulo',
+  kitchenCapped: 'Com mais de {count} paredes os cômodos não são detectados: neste andar nenhuma cozinha é verificada.',
 };

@@ -534,7 +534,9 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.statistics">
             <StatisticsPanel />
           </ShowMeSection>
-          <PlanChecksPanel />
+          <ShowMeSection name="drawer.checks">
+            <PlanChecksPanel />
+          </ShowMeSection>
           <ShowMeSection name="drawer.achievements">
             <AchievementsPanel unlocked={unlockedAchievements} />
           </ShowMeSection>

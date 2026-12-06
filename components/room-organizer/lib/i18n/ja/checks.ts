@@ -57,4 +57,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: 'OK',
   verdictNarrow: '狭すぎ',
   verdictTight: '2 人には狭い',
+  corridorWallsAbout: '廊下の幅は約 {width}、基準は {need}',
+  corridorFurnitureAbout: '家具で廊下が約 {width} に狭まっています。基準は {need}',
+  turningSizeAbout: '{room}：{need} の回転円には狭すぎます（最大 約 {width}）',
+  turningFurnitureAbout: '{room}：家具のため {need} の回転円がありません（最大 約 {width}）',
+  loading: 'バリアフリーチェックを読み込んでいます…',
+  loadFailed: 'バリアフリーチェックを読み込めませんでした。接続を確認して、もう一度お試しください。',
+  triangleShow: '三角形を表示',
+  kitchenCapped: '壁が {count} 枚を超えると部屋は検出されません。この階ではキッチンをチェックしません。',
 };

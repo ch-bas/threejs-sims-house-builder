@@ -50,18 +50,20 @@ function paint(extra: Partial<Render2DOptions>): string[] {
 
 describe('plan checks on the plan (#1107, #1108)', () => {
   it('writes the triangle’s leg lengths on the editor’s plan only', () => {
-    const editor = paint({ planChecks: { access: false, ruleSet: 'simple', focus: null, report: accessReport } });
+    const editor = paint({ planChecks: { access: false, ruleSet: 'simple', triangle: true, focus: null, report: accessReport } });
     expect(editor).toEqual(expect.arrayContaining(['2.5 m', '0.8 m', '3.3 m']));
     // Prints, exports and thumbnails pass no plan checks.
     expect(paint({})).not.toContain('3.3 m');
-    expect(paint({ planChecks: { access: false, ruleSet: 'simple', focus: null, report: accessReport }, thumbnail: true })).not.toContain('3.3 m');
+    expect(paint({ planChecks: { access: false, ruleSet: 'simple', triangle: true, focus: null, report: accessReport }, thumbnail: true })).not.toContain('3.3 m');
+    // Switched off in the panel.
+    expect(paint({ planChecks: { access: false, ruleSet: 'simple', triangle: false, focus: null, report: accessReport } })).not.toContain('3.3 m');
   });
 
   it('marks a narrow door only while the access check is on', () => {
-    const off = paint({ planChecks: { access: false, ruleSet: 'iso', focus: null, report: accessReport } });
+    const off = paint({ planChecks: { access: false, ruleSet: 'iso', triangle: true, focus: null, report: accessReport } });
     // Switched on before the check's module has loaded: nothing yet.
-    expect(paint({ planChecks: { access: true, ruleSet: 'iso', focus: null, report: null } })).not.toContain('0.75 m');
-    const on = paint({ planChecks: { access: true, ruleSet: 'iso', focus: null, report: accessReport } });
+    expect(paint({ planChecks: { access: true, ruleSet: 'iso', triangle: true, focus: null, report: null } })).not.toContain('0.75 m');
+    const on = paint({ planChecks: { access: true, ruleSet: 'iso', triangle: true, focus: null, report: accessReport } });
     expect(off).not.toContain('0.75 m');
     expect(on).toContain('0.75 m');
   });

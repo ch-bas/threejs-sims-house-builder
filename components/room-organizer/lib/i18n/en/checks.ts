@@ -56,4 +56,12 @@ export const checks = {
   verdictOk: 'OK',
   verdictNarrow: 'too narrow',
   verdictTight: 'tight for two',
+  corridorWallsAbout: 'Corridor about {width} wide, the rule asks {need}',
+  corridorFurnitureAbout: 'Furniture narrows a corridor to about {width}, the rule asks {need}',
+  turningSizeAbout: '{room}: too small for a {need} turning circle (largest about {width})',
+  turningFurnitureAbout: '{room}: furniture leaves no {need} turning circle (largest about {width})',
+  loading: 'Loading the access check…',
+  loadFailed: 'The access check couldn’t load. Check the connection and try again.',
+  triangleShow: 'Show kitchen triangle',
+  kitchenCapped: 'Rooms aren’t detected past {count} walls: no kitchens are checked on this storey.',
 } as const;

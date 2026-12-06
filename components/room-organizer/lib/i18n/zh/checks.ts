@@ -57,4 +57,12 @@ export const checks: Translation<typeof en> = {
   verdictOk: '正常',
   verdictNarrow: '太窄',
   verdictTight: '两人偏窄',
+  corridorWallsAbout: '走廊宽约 {width}，规则要求 {need}',
+  corridorFurnitureAbout: '家具使走廊变窄至约 {width}，规则要求 {need}',
+  turningSizeAbout: '{room}：太小，放不下 {need} 的回转圆（最大约 {width}）',
+  turningFurnitureAbout: '{room}：家具占用后没有 {need} 的回转圆（最大约 {width}）',
+  loading: '正在加载无障碍检查…',
+  loadFailed: '无障碍检查无法加载。请检查网络连接后重试。',
+  triangleShow: '显示三角',
+  kitchenCapped: '墙超过 {count} 面时不再识别房间：此楼层不检查厨房。',
 };
