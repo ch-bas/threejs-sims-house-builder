@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutReducer, resizeRefusal, type LayoutState } from '../hooks/layout-reducer';
+import { entranceRefusal, layoutReducer, resizeRefusal, type LayoutState } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { DORMERS_NEED_RECTANGLE_NOTE, DORMERS_ON_L_REFUSAL, ENTRANCE_CLASH_REFUSAL, cutoutRefusal, itemsInCorner, outdoorItemsTakenIn, withCutout } from './cutout';
@@ -7,7 +7,7 @@ import { floorKeepOut } from './floor-keep-out';
 import { collisionReason, snapToWall } from './geometry';
 import { snapOpeningToWall } from './opening-snap';
 import { parseStoredLayout } from './schema';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceGeometry, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_PROBLEM_LABELS, ENTRANCE_WALL_ID, entranceEditProblem, entranceGeometry, entranceProblem } from './street';
 import { advanceWalker, boxCollider, buildShellColliders, buildWalkColliders, sightBlocked } from './walk-collision';
 import { findSeat } from './walk-interact';
 import { buildWalkWorld, walkSurfaceAt, type WalkSurface } from './walk-world';
@@ -577,15 +577,44 @@ describe('a porch back wall by the notch (#1144)', () => {
   const layout = makeLayout({ width: 7, height: 6, roof: { style: 'flat' }, cutout: { corner: 'sw', width: 2, depth: 4 } });
   const entrance = { width: 1.9410816323943436, depth: 1.9462269567884505, offset: -1.225711003644392 };
 
-  it('loads as it was saved', () => {
-    const built = run(layout, { type: 'setEntrance', entrance });
-    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(built)))!;
-    expect(loaded.floors[0]!.interiorWalls ?? []).toEqual(built.floors[0]!.interiorWalls ?? []);
-    expect(loaded.floors[0]!.items).toEqual(built.floors[0]!.items);
+  const context = { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors };
+
+  it('a new porch that close is refused, with why', () => {
+    expect(entranceProblem(entrance, context)).toBeNull();
+    expect(entranceEditProblem(entrance, context)).toBe('cutout-clash');
+    expect(entranceEditProblem({ ...entrance, depth: 1.8 }, context)).toBeNull();
+    expect(entranceRefusal(layout, entrance)).toBe(ENTRANCE_PROBLEM_LABELS['cutout-clash']);
+    const current = state(layout);
+    expect(layoutReducer(current, { type: 'setEntrance', entrance })).toBe(current);
+    expect(entranceRefusal(layout, { ...entrance, depth: 1.8 })).toBeNull();
   });
 
-  it('is not built when its wall would stand in the notch wall', () => {
-    expect(entranceProblem(entrance, { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors })).toBe('cutout-clash');
-    expect(entranceProblem({ ...entrance, depth: 1.8 }, { width: 7, depth: 6, cutout: layout.cutout, floors: layout.floors })).toBeNull();
+  // A save from before the stricter rule: its porch, door and painted back wall load untouched.
+  const saved = (): RoomLayout => {
+    const built = run(layout, { type: 'setEntrance', entrance: { ...entrance, depth: 1.8 } });
+    const backZ = -3 + 1.95;
+    return {
+      ...built,
+      entrance: { ...built.entrance!, depth: 1.95 },
+      floors: built.floors.map((floor) => ({
+        ...floor,
+        interiorWalls: floor.interiorWalls!.map((wall) => (wall.id === ENTRANCE_WALL_ID ? { ...wall, z1: backZ, z2: backZ, color: '#ff0000', pattern: 'brick' } : wall)),
+        items: floor.items.map((item) => (item.id === ENTRANCE_DOOR_ID ? { ...item, position: { ...item.position!, z: backZ }, color: '#123456', openingStyle: 'double' } : item)),
+      })),
+    } as RoomLayout;
+  };
+
+  it('a stored porch that close loads as it was saved, door and paint included', () => {
+    const old = saved();
+    const loaded = parseStoredLayout(JSON.parse(JSON.stringify(old)))!;
+    expect(loaded.entrance).toEqual(old.entrance);
+    expect(loaded.floors[0]!.interiorWalls).toEqual(old.floors[0]!.interiorWalls);
+    expect(loaded.floors[0]!.items).toEqual(old.floors[0]!.items);
+  });
+
+  it('an unrelated edit keeps it too', () => {
+    const old = saved();
+    const edited = run(old, { type: 'setName', name: 'Renamed' });
+    expect(edited.floors).toBe(old.floors);
   });
 });

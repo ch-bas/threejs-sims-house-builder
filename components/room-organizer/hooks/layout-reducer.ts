@@ -46,14 +46,17 @@ import { floorWithoutPlan, plansFollowFloors, storeyPlan, withStoreyPlan } from 
 import { clampStoreyHeight, storeyHeight } from '../lib/storeys';
 import {
   ENTRANCE_DOOR_ID,
+  ENTRANCE_PROBLEM_LABELS,
   ENTRANCE_WALL_ID,
   MAX_SILL_HEIGHT,
   MIN_SILL_HEIGHT,
   clampEntrance,
   clipWallToPorch,
   entranceBackWall,
+  entranceEditProblem,
   entranceGeometry,
   entrancePlanOutline,
+  entranceProblem,
   entranceWithinStorey,
   sameEntrance,
 } from '../lib/street';
@@ -420,7 +423,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'setCutout':
       return withLayout(state, (layout) => pinsFollowFootprint(layout, withCutout(layout, action.cutout)));
     case 'setEntrance':
-      return withLayout(state, (layout) => syncEntrance(layout, action.entrance));
+      return withLayout(state, (layout) => (entranceRefusal(layout, action.entrance) === null ? syncEntrance(layout, action.entrance) : layout));
     // The true sun's site (#1106): cleaned to range; `null` returns to the
     // stylised sun. An unchanged site keeps identity (no undo entry).
     case 'setSunSite':
@@ -1783,6 +1786,20 @@ function refitFootprint(layout: RoomLayout, width: number, depth: number): RoomL
 /** Why the house can't take this size with its cut, or null (#727). */
 export function resizeRefusal(layout: RoomLayout, width: number, depth: number): string | null {
   return resizeWithCutout(layout, width, depth).refusal;
+}
+
+/**
+ * Why this porch can't be set, or null (#1144): a change that would put its
+ * back wall in the cut corner's wall. A porch the cut stops outright is kept
+ * unbuilt, as before, and the Site panel says why.
+ */
+export function entranceRefusal(layout: RoomLayout, requested: EntranceSpec | null): string | null {
+  if (requested === null) return null;
+  const next = syncEntrance(layout, requested);
+  if (next === layout || !next.entrance) return null;
+  const context = { width: next.width, depth: next.height, cutout: next.cutout, floors: next.floors, ...(next.terrain ? { terrain: next.terrain } : {}) };
+  const near = entranceProblem(next.entrance, context) === null && entranceEditProblem(next.entrance, context) === 'cutout-clash';
+  return near ? ENTRANCE_PROBLEM_LABELS['cutout-clash'] : null;
 }
 
 /**

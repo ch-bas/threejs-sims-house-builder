@@ -212,7 +212,8 @@ export function entranceOffsetRange(entrance: Pick<EntranceSpec, 'width'>, roomW
 
 function fitEntrance(
   entrance: EntranceSpec,
-  ctx: EntranceContext
+  ctx: EntranceContext,
+  clearance = 0
 ): { geometry: EntranceGeometry; problem: null } | { geometry: null; problem: EntranceProblem } {
   const width = fittedWidth(entrance, ctx.width);
   const depth = Math.min(entrance.depth, ctx.depth - MIN_HOUSE_BEHIND);
@@ -226,9 +227,7 @@ function fitEntrance(
     center - width / 2 - MIN_PIER < notch.x1 &&
     center + width / 2 + MIN_PIER > notch.x0 &&
     -ctx.depth / 2 < notch.z1 &&
-    // The back wall's own half thickness too (#1144): a load clips a wall
-    // that stands in the notch's wall, so a porch that close isn't built.
-    -ctx.depth / 2 + depth + INTERIOR_WALL_THICKNESS / 2 > notch.z0
+    -ctx.depth / 2 + depth + clearance > notch.z0
   ) {
     return { geometry: null, problem: 'cutout-clash' };
   }
@@ -264,6 +263,17 @@ export function entranceGeometry(entrance: EntranceSpec, ctx: EntranceContext): 
 /** Why `entranceGeometry` is null for this spec, or null when it builds. */
 export function entranceProblem(entrance: EntranceSpec, ctx: EntranceContext): EntranceProblem | null {
   return fitEntrance(entrance, ctx).problem;
+}
+
+/**
+ * `entranceProblem` for a new edit (#1144): the porch, the cut or the size.
+ * Its back wall must also stand clear of the notch's wall by its own half
+ * thickness, or the two walls would run into each other. A stored porch
+ * closer than that still builds and loads as it was saved; only a change
+ * that would make one is refused.
+ */
+export function entranceEditProblem(entrance: EntranceSpec, ctx: EntranceContext): EntranceProblem | null {
+  return fitEntrance(entrance, ctx, INTERIOR_WALL_THICKNESS / 2).problem;
 }
 
 /**

@@ -20,7 +20,7 @@ import { isCeilingHung, isWallHung } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted, settleWallMountedItem } from './opening-snap';
 import { regionsOutside } from './room-detect';
 import { storeyHeight } from './storeys';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, clipWallToPorch, entrancePlanOutline, entranceProblem } from './street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, clipWallToPorch, entranceEditProblem, entrancePlanOutline, entranceProblem } from './street';
 import { MIN_WALL_LENGTH } from './wall-snap';
 import { clampZoneRect, isRoomZone, MIN_ZONE_SIZE, plainZone, regionShape, sameZone, zoneRings, zoneShapeFits } from './zones';
 import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoofSpec, RoomLayout, RoomZone, Vec2 } from './types';
@@ -82,7 +82,7 @@ function clashesWithEntrance(before: RoomLayout, after: RoomLayout): boolean {
     floors: layout.floors,
     ...(layout.terrain ? { terrain: layout.terrain } : {}),
   });
-  return entranceProblem(before.entrance, context(before)) === null && entranceProblem(after.entrance, context(after)) === 'cutout-clash';
+  return entranceProblem(before.entrance, context(before)) === null && entranceEditProblem(after.entrance, context(after)) === 'cutout-clash';
 }
 
 /**
@@ -267,11 +267,14 @@ function fitFloor(layout: RoomLayout, floor: FloorLayout, index: number, { loadi
 
   // Partitions: the corner is outside, so nothing runs through it, and after
   // a resize nothing runs past the new walls. The porch's back wall is the
-  // entrance re-fit's to place.
+  // entrance re-fit's to place, and a stored one loads as it was saved (#1144).
   const taken = new Set((floor.interiorWalls ?? []).map((wall) => wall.id));
-  const walls = floor.interiorWalls
-    ?.flatMap((wall) => clipWallToCutout(wall, notch, taken))
-    .flatMap((wall) => (resizedFrom && wall.id !== ENTRANCE_WALL_ID ? clipWallToWalls(wall, width, height) : [wall]));
+  const walls = floor.interiorWalls?.flatMap((wall) => {
+    if (wall.id === ENTRANCE_WALL_ID) return [wall];
+    const pieces = clipWallToCutout(wall, notch, taken);
+    if (!resizedFrom) return pieces;
+    return pieces.flatMap((piece) => clipWallToWalls(piece, width, height));
+  });
   const wallsChanged = walls !== undefined && (walls.length !== floor.interiorWalls?.length || walls.some((wall, i) => wall !== floor.interiorWalls?.[i]));
 
   // Openings resettle on the walls that are left; indoor items step out of the
