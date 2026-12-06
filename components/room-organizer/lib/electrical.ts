@@ -99,6 +99,25 @@ export function remapSwitchLinks<T extends FurnitureItem>(sources: readonly Pick
 }
 
 /**
+ * The links a multi-item duplicate gives its copied switches (#1112), as
+ * paste does: a copied switch controls the copies of the lamps it controlled,
+ * and loses a link to a lamp that wasn't copied. `copyOf` maps each source
+ * id to its copy's. A lone switch's duplicate keeps its links instead (two
+ * switches for one light), so this is for a selection of several items.
+ */
+export function duplicatedSwitchLinks(sources: readonly FurnitureItem[], copyOf: ReadonlyMap<string, string>): { id: string; lampIds: string[] }[] {
+  return sources.flatMap((source) => {
+    const copy = copyOf.get(source.id);
+    if (copy === undefined || !isLightSwitch(source.type) || !source.controlsLamps?.length) return [];
+    const lampIds = source.controlsLamps.flatMap((id) => {
+      const mapped = copyOf.get(id);
+      return mapped === undefined ? [] : [mapped];
+    });
+    return [{ id: copy, lampIds }];
+  });
+}
+
+/**
  * The switch `switchId` set to control `lampIds` among `items` (the
  * storey's): only switchable lamps on the storey count. Null when the item
  * isn't a switch or nothing changes.

@@ -24,6 +24,7 @@ import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../thre
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
+import { useToolShown } from './use-app-mode';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
 import type { WallGrabInfo, WallMovePreview } from './use-wall-edit';
@@ -296,6 +297,10 @@ export function useCanvas2DInteraction(
 ): UseCanvas2DInteractionResult {
   const paramsRef = useRef(params);
   paramsRef.current = params;
+  // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
+  const electricalShown = useToolShown('electrical');
+  const electricalShownRef = useRef(electricalShown);
+  electricalShownRef.current = electricalShown;
   // Stable for the store's lifetime (use-layout-store), so the effect below
   // can close over it without re-subscribing.
   const layoutActions = useLayoutActions();
@@ -558,7 +563,7 @@ export function useCanvas2DInteraction(
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
-        showElectrical: view.showElectrical,
+        showElectrical: view.showElectrical === true && electricalShownRef.current,
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
         roomsToName,

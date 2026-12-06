@@ -5,6 +5,7 @@ import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
 import { FURNITURE_CATALOG } from './constants';
 import {
   cleanLinkIds,
+  duplicatedSwitchLinks,
   electricalPlan,
   hasElectricalPlan,
   linkedLampEnds,
@@ -17,12 +18,13 @@ import {
   wiredLamps,
 } from './electrical';
 import { isElectricalFitting, SOCKET_MOUNT_Y, SWITCH_MOUNT_Y } from './electrical-types';
-import { hasCollisions } from './geometry';
+import { collisionReason, hasCollisions } from './geometry';
 import { mountBand } from './mount-band';
 import { seatWallFitting, settleWallMountedItem } from './opening-snap';
 import { layoutToDxf } from './plan-export/dxf';
 import { layoutToSvg } from './plan-export/svg';
 import { parseStoredLayout } from './schema';
+import { keptBySurprise } from './surprise';
 import { buildShellColliders } from './walk-collision';
 import { findInteractable } from './walk-interact';
 import type { FurnitureItem, RoomLayout } from './types';
@@ -271,5 +273,63 @@ describe('the electrical layer in the exports (#1112)', () => {
     // The layer is listed only when used: a drawing without fittings keeps its old bytes.
     expect(dxf).toContain('AcDbLayerTableRecord\n2\nELECTRICAL\n');
     expect(plain).not.toContain('ELECTRICAL');
+  });
+});
+
+describe('review round (#1112)', () => {
+  const opening = (type: 'door' | 'window', x: number, overrides: Partial<FurnitureItem> = {}): FurnitureItem => {
+    const base = fitting(type, { id: type, position: { x, z: -2.9 }, rotation: 0, ...overrides });
+    const settled = settleWallMountedItem(base, base.position!, 6, 6, []);
+    return { ...base, ...(settled ?? {}) };
+  };
+
+  it('leaves a switch on its wall when a selection with a sofa turns a quarter', () => {
+    const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0.5, z: -2 } });
+    const state = { layout: house([lightSwitch(), sofa]), activeFloorIndex: 0 };
+    const next = layoutReducer(state, { type: 'rotateSelection', ids: new Set(['sw', 'sofa']), radians: Math.PI / 2 });
+    const items = next.layout.floors[0]!.items;
+    expect(items.find((item) => item.id === 'sw')).toBe(state.layout.floors[0]!.items[0]);
+    expect(items.find((item) => item.id === 'sofa')!.rotation).toBeCloseTo(Math.PI / 2);
+    // A switch alone turns nothing: the selection doesn't turn.
+    expect(layoutReducer(state, { type: 'rotateSelection', ids: new Set(['sw']), radians: Math.PI / 2 })).toBe(state);
+  });
+
+  it('refuses a plate in a door gap, or in a window where their heights meet', () => {
+    const door = opening('door', 0);
+    expect(hasCollisions(lightSwitch(), [lightSwitch(), door], 6, 6)).toBe(true);
+    expect(hasCollisions(door, [door, lightSwitch()], 6, 6)).toBe(true);
+    const beside = fitting('light-switch', { id: 'sw', position: { x: 0.8, z: -2.972 }, rotation: 0 });
+    expect(hasCollisions(beside, [beside, door], 6, 6)).toBe(false);
+    const window = opening('window', 0);
+    const under = fitting('socket', { id: 's', position: { x: 0, z: -2.972 }, rotation: 0 });
+    expect(hasCollisions(under, [under, window], 6, 6)).toBe(false);
+    expect(hasCollisions(lightSwitch(), [lightSwitch(), window], 6, 6)).toBe(true);
+  });
+
+  it('hangs the ceiling light point like a pendant: other hung lights, the hung band, the stairwell', () => {
+    const point = fitting('ceiling-light', { id: 'c', position: { x: 0, z: 0 } });
+    const chandelier = fitting('chandelier', { id: 'ch', position: { x: 0.1, z: 0 } });
+    const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: 0 } });
+    expect(hasCollisions(point, [point, chandelier], 6, 6, { storeyHeight: 3 })).toBe(true);
+    expect(hasCollisions(point, [point, sofa], 6, 6, { storeyHeight: 3 })).toBe(false);
+    const hole = { x0: -1, x1: 1, z0: -1, z1: 1, hole: true };
+    const porch = { x0: -1, x1: 1, z0: -1, z1: 1 };
+    for (const keepOut of [[hole], [porch]]) {
+      const alone = { ...chandelier, position: { x: 0, z: 0 } };
+      expect(collisionReason(point, [point], 6, 6, { keepOut })).toEqual(collisionReason(alone, [alone], 6, 6, { keepOut }));
+    }
+  });
+
+  it('keeps the fittings through Surprise', () => {
+    for (const type of ['socket', 'double-socket', 'light-switch', 'ceiling-light']) expect(keptBySurprise(fitting(type))).toBe(true);
+  });
+
+  it('duplicates a lone switch with its links, and a selection with its lamps remapped', () => {
+    const state = { layout: house([lightSwitch(['l1']), lamp('l1')]), activeFloorIndex: 0 };
+    const lone = layoutReducer(state, { type: 'duplicateItem', sourceId: 'sw', newId: 'sw2' });
+    expect(lone.layout.floors[0]!.items.find((item) => item.id === 'sw2')!.controlsLamps).toEqual(['l1']);
+    const sources = [lightSwitch(['l1', 'l2']), lamp('l1')];
+    expect(duplicatedSwitchLinks(sources, new Map([['sw', 'sw2'], ['l1', 'l1-copy']]))).toEqual([{ id: 'sw2', lampIds: ['l1-copy'] }]);
+    expect(duplicatedSwitchLinks([lamp('l1')], new Map([['l1', 'x']]))).toEqual([]);
   });
 });
