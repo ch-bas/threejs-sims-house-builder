@@ -55,6 +55,8 @@ const UNDETECTABLE_TYPES: ReadonlySet<string> = new Set([
 ]);
 /** Tag used by use-npcs for the walkers. */
 const NPC_TAG = 'npc';
+/** Tag of the pet's walking figure (`hooks/pet-runtime.ts`, #1123): a target like a walker. */
+export const PET_WALKER_TAG = 'pet-walker';
 
 interface VisionConeUserData {
   /** The narrow sweeping sector, rotated each frame within the FOV. */
@@ -174,8 +176,11 @@ export function stepVisionCones(
   const furniture: ThreeNS.Object3D[] = [];
   const npcs: ThreeNS.Object3D[] = [];
   for (const obj of scene.children) {
-    if (obj.userData.type === 'furniture') furniture.push(obj);
-    else if (obj.userData.type === NPC_TAG) npcs.push(obj);
+    // A placed item hidden from the camera (the pet while its figure walks,
+    // #1123) is not there to see: the figure is, below.
+    if (obj.userData.type === 'furniture') {
+      if (obj.layers.isEnabled(0)) furniture.push(obj);
+    } else if (obj.userData.type === NPC_TAG || obj.userData.type === PET_WALKER_TAG) npcs.push(obj);
   }
 
   for (const child of scene.children) {

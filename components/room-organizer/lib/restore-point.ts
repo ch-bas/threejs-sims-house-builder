@@ -1,4 +1,5 @@
 import { askConfirm } from './confirm-dialog';
+import { isUntouchedCozyShell } from './cozy-prompts';
 import { createChannel } from './editor-notices';
 import { t } from './i18n';
 import { INITIAL_LAYOUT } from './initial-layout';
@@ -58,7 +59,23 @@ export function isUntouched(layout: RoomLayout): boolean {
   return true;
 }
 
+/**
+ * Whether a restore point of `layout` keeps anything: not for an untouched
+ * house, nor for a cosy prompt's shell nothing was done in (#1124), which
+ * its prompt rebuilds as it was.
+ */
+export function worthARestorePoint(layout: RoomLayout): boolean {
+  return !isUntouched(layout) && !isUntouchedCozyShell(layout);
+}
+
 const houseReplaced = createChannel<void>();
+/** The house each whole-house load replaces (#1113): an open design option is stored and let go. */
+const houseReplacedBy = createChannel<RoomLayout | null>();
+
+/** Runs as a whole-house load starts, with the outgoing house (null when there is none). */
+export function subscribeHouseReplacedBy(listener: (outgoing: RoomLayout | null) => void): () => void {
+  return houseReplacedBy.subscribe(listener);
+}
 
 // --- #936 plan image store ---
 /**
@@ -99,9 +116,10 @@ export function snapshotBeforeReplace(shownOutgoing: RoomLayout | null | undefin
   // A saved house still opening is the one replaced (#936), not the placeholder.
   const outgoing = openingHouse ?? shownOutgoing;
   houseReplaced.emit();
+  houseReplacedBy.emit(outgoing ?? null);
   if (!outgoing) return;
   try {
-    if (isUntouched(outgoing)) return;
+    if (!worthARestorePoint(outgoing)) return;
     recordSnapshot(outgoing, { force: true });
   } catch (error) {
     console.warn('Failed to record a restore point:', error);

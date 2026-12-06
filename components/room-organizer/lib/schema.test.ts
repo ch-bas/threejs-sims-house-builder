@@ -692,9 +692,11 @@ describe('persisted-field whitelist and bounds (#350)', () => {
   });
 
   it('keeps every field a fully-populated item can carry', () => {
-    const item: Required<FurnitureItem> = {
+    // A switch, so its lamp links (#1112) are kept: they name the lamp beside it.
+    // A rest (#1115) is only kept on a real surface: lib/stacking.test.ts covers it.
+    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel'> = {
       id: 'cam',
-      type: 'security-camera',
+      type: 'light-switch',
       name: 'Camera',
       width: 0.2,
       depth: 0.2,
@@ -723,8 +725,13 @@ describe('persisted-field whitelist and bounds (#350)', () => {
       stairsLeadIn: 1,
       sillHeight: 0.9,
       groupId: 'group-1',
+      customShape: 'l-shape',
+      controlsLamps: ['lamp-1'],
+      // Kept on any type; only a frame, a TV or a rug shows it (#1111).
+      photoRef: `sha256-${'a'.repeat(64)}`,
     };
-    const layout = makeLayout({ floors: [makeFloor({ items: [item] })] });
+    const lamp = makeItem({ id: 'lamp-1', type: 'lamp', category: 'electronics', position: { x: 0, z: 0 } });
+    const layout = makeLayout({ floors: [makeFloor({ items: [item, lamp] })] });
     expect(parseStoredLayout(JSON.parse(JSON.stringify(layout)))).toEqual(layout);
   });
 

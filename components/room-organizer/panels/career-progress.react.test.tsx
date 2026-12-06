@@ -77,7 +77,7 @@ describe('locked catalogue tiles (#1026)', () => {
   it('show their level in game mode and refuse placement, saying why', () => {
     const onAdd = vi.fn();
     render(withView(<CatalogStrip category="tables" onAdd={onAdd} />));
-    const locked = screen.getByRole('button', { name: /round dining table/i });
+    const locked = screen.getByRole('button', { name: /^round dining table/i });
     expect(locked.getAttribute('aria-disabled')).toBe('true');
     expect(locked.parentElement?.textContent).toContain('Lv 3');
     act(() => {
@@ -96,7 +96,7 @@ describe('locked catalogue tiles (#1026)', () => {
     saveCareer({ ...EMPTY_CAREER, reputation: 80 });
     const onAdd = vi.fn();
     render(withView(<CatalogStrip category="tables" onAdd={onAdd} />));
-    const tile = screen.getByRole('button', { name: /round dining table/i });
+    const tile = screen.getByRole('button', { name: /^round dining table/i });
     expect(tile.getAttribute('aria-disabled')).toBeNull();
     expect(document.querySelector('.pc-career-lock')).toBeNull();
   });
@@ -107,7 +107,7 @@ describe('locked catalogue tiles (#1026)', () => {
     render(withView(<CatalogStrip category="tables" onAdd={onAdd} />));
     expect(document.querySelector('.pc-career-lock')).toBeNull();
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: /round dining table/i }));
+      fireEvent.click(screen.getByRole('button', { name: /^round dining table/i }));
     });
     expect(onAdd).toHaveBeenCalledTimes(1);
   });

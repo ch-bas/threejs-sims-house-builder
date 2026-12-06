@@ -22,7 +22,8 @@ import { DailyResultCard } from './daily-result-card';
  * handed over), the daily brief's card and the clients' offers, where the
  * commission card sits while a house is built. After a daily brief's
  * hand-over, its result card. Never in a tour (the orchestrator leaves it
- * out), on a walk or while the move-in reveal plays; free build never
+ * out), on a walk, while the move-in reveal plays or while a cosy prompt
+ * is open (#1124, its checklist has this slot); free build never
  * mounts any of it.
  */
 export function CareerHud(): JSX.Element | null {
@@ -41,6 +42,9 @@ export function CareerHud(): JSX.Element | null {
   const [dailyClosed, setDailyClosed] = useState(false);
   const walking = view.walkthroughMode && !view.view2D;
   if (mode !== 'game' || walking || playing) return null;
+  // A cosy prompt's checklist (#1124) sits in this slot: the career waits
+  // until the prompt is left (its offers stay in the drawer).
+  if (layout.cozy) return null;
   // A commission still to hand over has its own card there.
   if (commissionOpen(layout, career, practiceShown)) return null;
   return (

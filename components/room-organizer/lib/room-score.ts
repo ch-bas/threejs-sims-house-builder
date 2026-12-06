@@ -1,3 +1,4 @@
+import { isCustomPiece } from './custom-furniture';
 import { swingBlockerIds } from './door-clearance';
 import { floorKeepOut } from './floor-keep-out';
 import { formatArea, getDisplayUnit, type LengthUnit } from './format';
@@ -52,7 +53,7 @@ const ROOM_RULES: ReadonlyArray<{ type: RoomType; needs: ReadonlyArray<readonly 
   { type: 'kitchen', needs: [['fridge', 'american-fridge'], ['stove', 'oven-tower'], ['counter', 'kitchen-sink', 'kitchen-island', 'corner-counter']] },
   { type: 'bedroom', needs: [['bed',
     // Catalogue II (#1032)
-    'single-bed', 'bunk-bed', 'cot', 'day-bed']] },
+    'single-bed', 'bunk-bed', 'cot', 'day-bed', 'wall-bed']] },
   { type: 'living', needs: [['sofa', 'loveseat', 'corner-sofa']] },
   { type: 'dining', needs: [['dining-table', 'round-dining-table', 'farmhouse-table']] },
   { type: 'study', needs: [['desk']] },
@@ -63,6 +64,18 @@ export function classifyRoom(items: readonly Pick<FurnitureItem, 'type'>[]): Roo
   const types = new Set(items.map((item) => item.type));
   const rule = ROOM_RULES.find(({ needs }) => needs.every((group) => group.some((type) => types.has(type))));
   return rule?.type ?? null;
+}
+
+/**
+ * Whether a room's furniture holds what a room of the type needs (every
+ * group of its rule), whatever else stands there: a bathroom with a fridge
+ * in it is still somewhere a bathroom's fixtures are (#1107).
+ */
+export function roomHolds(type: RoomType, items: readonly Pick<FurnitureItem, 'type'>[]): boolean {
+  const rule = ROOM_RULES.find((entry) => entry.type === type);
+  if (!rule) return false;
+  const types = new Set(items.map((item) => item.type));
+  return rule.needs.every((group) => group.some((needed) => types.has(needed)));
 }
 
 export type RoomCheckKey = 'decor' | 'window' | 'lamp' | 'clear' | 'space';
@@ -161,7 +174,8 @@ export function scoreZone({ zone, floorItems, area, collides, swingBlockers, bui
   const inside = itemsInZone(zone, floorItems);
   const type = classifyRoom(inside);
   if (type === null) return { type, stars: 0, missing: [] };
-  const decor = inside.filter((item) => item.category === 'decor').length;
+  // The player's own pieces (#1110) are priced to taste: they earn no decor star.
+  const decor = inside.filter((item) => item.category === 'decor' && !isCustomPiece(item)).length;
   // A rug lies under the furniture: it takes no room to move. Nor is there
   // room to move where a door can't open for the furniture in its swing (#917).
   const crowded = !(area > 0 && footprintArea(inside.filter((item) => item.type !== 'rug')) < area * MAX_ROOM_COVERAGE);

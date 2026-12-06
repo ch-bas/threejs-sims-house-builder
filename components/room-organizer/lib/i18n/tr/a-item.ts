@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Özel',
   customSpec: 'Özel — FOV ve menzili aşağıdan ayarlayın',
   position: '({x}; {z})',
+  petFlapUpstairs: 'Evcil hayvan kapısı yalnızca zemin kattan dışarı açılır.',
+  petFlapNoWall: 'Evcil hayvanın dışarı çıkabilmesi için kapıyı bir dış duvara yerleştirin.',
+  petFlapNoGarden: 'Evcil hayvan kapısı henüz hiçbir yere açılmıyor: dışarıya bahçe eşyaları ya da bir bahçe yüzeyi ekleyin.',
 };

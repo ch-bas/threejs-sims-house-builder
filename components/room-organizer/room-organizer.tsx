@@ -5,7 +5,10 @@ import { useStore } from 'zustand';
 import { EditorViewProvider } from './contexts/editor-view-context';
 import { RoomEditorProvider } from './contexts/room-editor-context';
 import { SelectionProvider } from './contexts/selection-context';
+import { useCaptureHost } from './hooks/capture-host';
 import { useGroundDrawKind } from './hooks/ground-draw';
+import { lazyComponent, lazyPart, useLazyPartsWhenIdle } from './hooks/lazy-part';
+import { usePlanCheckFraming } from './hooks/plan-checks';
 import { useAchievements } from './hooks/use-achievements';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
@@ -58,6 +61,7 @@ import { CameraPad } from './panels/camera-pad';
 import { LazyCareerOffers, LazyCareerReveal, LazyCareerSceneCards, useCareerChunks } from './panels/career-lazy';
 import { ChallengeChip } from './panels/challenge-chip';
 import { ConfirmDialogHost } from './panels/confirm-dialog';
+import { CozyPromptChip } from './panels/cozy-prompt-chip';
 import { DevDiagnostics } from './panels/dev-diagnostics';
 import { FileDropOverlay } from './panels/file-drop-overlay';
 import { FirstRunCards } from './panels/first-run-cards';
@@ -83,6 +87,11 @@ import type { HoverInfo } from './hooks/use-three-scene';
 const PhotoBar = lazy(() => import('./panels/photo-bar').then((module) => ({ default: module.PhotoBar })));
 // #906: loaded on the first tap on a walker.
 const WalkerCard = lazy(() => import('./panels/walker-card').then((module) => ({ default: module.WalkerCard })));
+// The pipette's presses (#1116): its own chunk, mounted once the first frame is up.
+const EyedropperLayer = lazyComponent(
+  lazyPart(() => import('./eyedropper-layer')),
+  (module) => module.EyedropperLayer
+);
 
 export function RoomOrganizer(): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -353,7 +362,7 @@ export function RoomOrganizer(): JSX.Element {
   const photoActive = usePhotoModeActive();
   // #928: suggest a backup now and then; not in EXPLORE, photo mode or over the drawer.
   useBackupReminder(layout, exploring || photoActive || !sidebarCollapsed);
-  const { isReady, shadersWarming, error, invalidate, requestShadowUpdate, addDecorativeStep, addFrameJob, threeModuleRef, sceneRef, rendererRef, cameraRef, controlsRef, worldPositionFromClient } =
+  const { isReady, shadersWarming, error, invalidate, requestShadowUpdate, addDecorativeStep, addFrameJob, holdFrames, refitCanvas, threeModuleRef, sceneRef, rendererRef, cameraRef, controlsRef, worldPositionFromClient } =
     useEditorScene({
       canvasRef,
       walkthroughActive,
@@ -440,6 +449,8 @@ export function RoomOrganizer(): JSX.Element {
 
   // The career's chunks (#1036): game mode only, after the first frame.
   const careerShown = useCareerChunks(isReady && !shadersWarming);
+  // The drawer's and popover's later pieces (hooks/lazy-part): fetched when idle after the first frame.
+  const firstFrameDrawn = useLazyPartsWhenIdle(isReady && !shadersWarming);
   // The move-in reveal (#1030): as EXPLORE starts, no selection, hover, armed wall or placement left behind.
   const onRevealEnter = useEvent(() => {
     deselectAll();
@@ -503,6 +514,7 @@ export function RoomOrganizer(): JSX.Element {
     canvasRef,
     addFrameJob,
   });
+  usePlanCheckFraming({ focusOnItem, canvas2DRef, view2D: view.view2D, width: layout.width, depth: layout.height });
 
   const { handleScreenshot, handleExportGlb, handleShareLink, handleImport } = useImportExport({
     layout,
@@ -535,6 +547,8 @@ export function RoomOrganizer(): JSX.Element {
     },
     applyPreset,
   });
+
+  useCaptureHost({ rendererRef, sceneRef, cameraRef, controlsRef, threeModuleRef, invalidate, requestShadowUpdate, holdFrames, refitCanvas, viewStore, layout, activeFloorIndex, walking: walkthroughActive });
 
   // The auto cycle, and `[` / `]` and the touch walk HUD's clock (#688).
   const advanceTime = useSceneClock(viewStore);
@@ -634,6 +648,7 @@ export function RoomOrganizer(): JSX.Element {
   return (
     <EditorViewProvider store={viewStore}>
     <SceneEffects {...sceneEffectsProps} />
+    {firstFrameDrawn && <EyedropperLayer canvasRef={canvasRef} canvas2DRef={canvas2DRef} threeModuleRef={threeModuleRef} sceneRef={sceneRef} cameraRef={cameraRef} clientToWorld2D={clientToWorld2D} sidebarCollapsed={sidebarCollapsed} />}
     <RoomEditorProvider value={roomEditorValue}>
     <SelectionProvider value={selectionValue}>
     <div
@@ -809,6 +824,7 @@ export function RoomOrganizer(): JSX.Element {
       <GroundDrawChip />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
+      <CozyPromptChip onFit={stable.fitToRoom} />
       {/* Game mode (#1036): a client's commission (#1022) with its Hand over, else the
           daily brief and the clients' offers (#1027); a house has a commission or a brief */}
       {/* The quick job (#1029): the start chooser starts game mode and the job together */}

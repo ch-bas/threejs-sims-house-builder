@@ -1,6 +1,8 @@
+import { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from '../canvas-2d/electrical-plan';
 import { ensureFloorPlanImageDecoded, render2DTopDown } from '../canvas-2d/render';
 import { furnitureSpend } from './budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from './constants';
+import { hasElectricalPlan } from './electrical';
 import { floorKeepOut } from './floor-keep-out';
 import { buildingArea } from './footprint';
 import { formatAmount, formatArea, formatMetres, formatSize, getDisplayUnit, localiseDecimal } from './format';
@@ -235,6 +237,10 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
       // planning Wi-Fi and camera placement, and hardcoding this off hid the
       // signal rings AND the camera FOV wedges from the printout (#134).
       showWiFiSignals: true,
+      // The electrical layer (#1112) whenever the storey has a fitting: the exports carry it too.
+      showElectrical: hasElectricalPlan(plan.floor),
+      // Its drawers aren't in the renderer (they load on first use in the editor): the blueprint brings its own.
+      overlayDrawers: { drawElectricalLayer, drawElectricalLegend, electricalLegendSize },
       fitBounds: bounds,
       padding: BLUEPRINT_PADDING,
       pixelRatio,
@@ -279,7 +285,7 @@ async function blueprintHtml(building: RoomLayout, floor: FloorLayout): Promise<
     .join('');
 
   return renderBlueprintHtml({
-    title: `${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`,
+    title: `${shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy)} — ${floorLabel(floor)}`,
     subtitle: t('exports.blueprintSubtitle', {
       size: unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(String(layout.width))} m × ${localiseDecimal(String(layout.height))} m`,
       count: stats.items,

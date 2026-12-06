@@ -1,5 +1,6 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { shellWalls } from './footprint';
+import { restingParent } from './stacking';
 import { floorElevation } from './storeys';
 import type { Vec3 } from './sun-shadow';
 import type { FurnitureItem } from './types';
@@ -74,6 +75,8 @@ const SOLID_TYPES: ReadonlySet<string> = new Set([
   'fireplace', 'column', 'room-divider',
   // #621: the treadmill's deck lies on the floor.
   'treadmill',
+  // #1114: the wall bed's cabinet stands on the floor.
+  'wall-bed',
 ]);
 
 /** Carried on legs: a weaker, wider patch than something sitting on the floor. */
@@ -91,6 +94,8 @@ const RAISED_TYPES: ReadonlySet<string> = new Set([
   'wood-stove',
   // #621: the exercise bike stands on its two stabilisers.
   'exercise-bike',
+  // #1114: the stair lift's rail stands on posts.
+  'stair-lift',
 ]);
 
 /**
@@ -158,7 +163,8 @@ export function planContactShadow(building: KeepOutBuilding, storey: number): Co
     depth: building.height,
     walls: [...shell, ...partitions],
     doors,
-    blobs: floor.items.flatMap((item) => contactBlob(item) ?? []),
+    // What stands on a surface (#1115) doesn't touch the floor.
+    blobs: floor.items.flatMap((item) => (restingParent(item, floor.items) ? [] : (contactBlob(item) ?? []))),
     holes,
   };
 }

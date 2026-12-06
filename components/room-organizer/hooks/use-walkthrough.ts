@@ -44,7 +44,9 @@ const NO_BODIES: readonly NpcBody[] = [];
 export interface WalkSwitches {
   /** The clock has the lamps on: only then are they offered. */
   lit(): boolean;
+  /** A lamp's id, or a wall switch's (#1112): off when every lamp it controls is. */
   isOff(id: string): boolean;
+  /** A wall switch's id switches all its lamps together (#1112). */
   toggle(id: string): void;
   /** TVs are offered at any hour, off until switched on. */
   tvOn(id: string): boolean;
@@ -55,7 +57,7 @@ export interface WalkSwitches {
 export interface WalkLampTarget {
   name: string;
   on: boolean;
-  kind: 'lamp' | 'tv';
+  kind: 'lamp' | 'tv' | 'switch';
 }
 
 /** The building the walker moves through: storeys, shell and the street around it. */
@@ -160,7 +162,7 @@ interface WalkSession {
   seatTargetId: string | null;
   /** The lamp or TV in reach (#910), and whether it showed as on. */
   lampTargetId: string | null;
-  lampKind: 'lamp' | 'tv';
+  lampKind: 'lamp' | 'tv' | 'switch';
   lampOn: boolean;
   /** Metres moved this walk (#911). */
   walked: number;
@@ -685,7 +687,8 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
           const moveZ = (forward.z * -dz + right.z * dx) * scale * distance;
           const world = worldRef.current;
           // The walkers' bodies block too (#585).
-          const solid = withNpcBodies(collidersRef.current[walker.floorIndex] ?? NO_COLLIDERS, npcsRef.current?.bodies ?? NO_BODIES, bodiesCache);
+          // The pet's too (#1123).
+          const solid = withNpcBodies(collidersRef.current[walker.floorIndex] ?? NO_COLLIDERS, npcsRef.current?.bodies ?? NO_BODIES, bodiesCache, npcsRef.current?.pet ?? null);
           const fromX = walker.x;
           const fromZ = walker.z;
           if (world) advanceWalker(world, solid, walker, moveX, moveZ, WALKER_RADIUS);
@@ -739,7 +742,7 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
               : {}),
           }, { lamps: lamps?.lit() ?? false, tvs: lamps !== undefined });
           const seat = target?.kind === 'seat' ? target.item : null;
-          const lampKind = target?.kind === 'tv' ? 'tv' : 'lamp';
+          const lampKind = target?.kind === 'tv' ? 'tv' : target?.kind === 'switch' ? 'switch' : 'lamp';
           const lampItem = target && target.kind !== 'seat' && lamps ? target.item : null;
           const lampOn = lampItem !== null && lamps !== undefined && (lampKind === 'tv' ? lamps.tvOn(lampItem.id) : !lamps.isOff(lampItem.id));
           if ((lampItem?.id ?? null) !== session.lampTargetId || lampOn !== session.lampOn || lampKind !== session.lampKind) {

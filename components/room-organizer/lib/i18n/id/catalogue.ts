@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'Sepeda statis',
   'hot-tub': 'Bak air panas',
   'car': 'Mobil',
+  // The electrical layer (#1112)
+  'socket': 'Stopkontak',
+  'double-socket': 'Stopkontak ganda',
+  'light-switch': 'Sakelar lampu',
+  'ceiling-light': 'Lampu plafon',
 
   'lamp:desk': 'Lampu meja',
   'security-camera:dome': 'Kamera dome',
@@ -312,4 +317,24 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Siang',
   'time:dusk': 'Senja',
   'time:midnight': 'Malam',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Ranjang lipat dinding',
+  'grab-rail': 'Pegangan pengaman',
+  'level-access-shower': 'Shower tanpa ambang',
+  'stair-lift': 'Kursi lift tangga',
+  'template:officeGuest': 'Ruang kerja dan kamar tamu',
+  'template:inLawSuite': 'Suite orang tua di lantai dasar',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Kasur hewan peliharaan',
+  'pet-bowl': 'Mangkuk hewan peliharaan',
+  'cat-tree': 'Pohon kucing',
+  'pet-flap': 'Pintu hewan peliharaan',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bunga musim semi',
+  'string-lights': 'Lampu untai',
+  pumpkin: 'Labu',
+  wreath: 'Karangan daun',
+  snowman: 'Manusia salju',
 };

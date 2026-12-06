@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: '自定义',
   customSpec: '自定义——在下方调整视场角和范围',
   position: '({x}, {z})',
+  petFlapUpstairs: '宠物门只能从底层通向室外。',
+  petFlapNoWall: '把宠物门放在外墙边，宠物才能出去。',
+  petFlapNoGarden: '宠物门还通不到任何地方：请在室外添加花园物品或花园地面。',
 };

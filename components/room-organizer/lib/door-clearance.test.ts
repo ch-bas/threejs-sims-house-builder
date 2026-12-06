@@ -92,6 +92,10 @@ describe('swingBlockerIds (#917)', () => {
     const pet = at('pet', 3, -1.6, { type: 'pet', category: 'people' });
     expect(swingBlockerIds([door, second, person, pet]).size).toBe(0);
     expect(doorSwingBlockedBy(door, [person])).toEqual([]);
+    // The pet's things are furniture, though they sit in the People tab (#1123).
+    const tree = at('tree', 0, -1.6, { type: 'cat-tree', category: 'people', height: 1.3 });
+    const basket = at('basket', 3, -1.6, { type: 'pet-bed', category: 'people', height: 0.2 });
+    expect([...swingBlockerIds([door, second, tree, basket])].sort()).toEqual(['basket', 'tree']);
     // A door's own leaf is no blocker, nor a door standing beside it.
     expect(swingBlockerIds([door, second]).size).toBe(0);
     expect(swingBlockerIds([stool, chair]).size).toBe(0);

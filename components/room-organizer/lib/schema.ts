@@ -2,8 +2,12 @@ import { repairHardBudget } from './budget';
 import { repairCommission } from './career/commissions';
 import { repairChallenge } from './challenges';
 import { CATEGORIES, FURNITURE_CATALOG, MAX_FLOORS, MAX_ITEM_DIMENSION, MAX_ROOM_DIMENSION } from './constants';
+import { repairCozy } from './cozy-prompts';
+import { isCustomShape } from './custom-furniture';
 import { fitFloorsToCutout } from './cutout';
 import { MAX_DORMERS, isDormerSpec } from './dormers';
+import { cleanLinkIds, pruneSwitchLinks } from './electrical';
+import { repairBalconies } from './extensions';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
 import { cutoutFits, footprintOutline, isFootprintCutout } from './footprint';
 import { repairGrounds } from './grounds';
@@ -12,9 +16,13 @@ import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensi
 import { isPlanImageRef } from './plan-image-ref';
 import { clampRoofPitch } from './roof-shape';
 import { NEIGHBOUR_FLAGS, isStreetSeed, isTerrainY } from './site';
+import { cleanSunSite } from './solar';
+import { pruneRests } from './stacking';
 import { isStairsLeadIn, isStairsShape } from './stairs';
 import { isStoreyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entranceProblem, entranceWithinStorey, isEntranceSpec, isSillHeight } from './street';
+import { repairTakeoffRates } from './takeoff-rates';
+import { repairSurfaceImage } from './user-images';
 import { MAX_ZONES, isRoomZone, plainZone, zoneShapeFits } from './zones';
 import type {
   DormerOpening,
@@ -204,6 +212,13 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   if (!isOptionalBoolean(v.isCCTV)) return false;
   if (!isOptionalBoolean(v.isWiFiAccessPoint)) return false;
   if (!isOptionalBoolean(v.hasVisionCone)) return false;
+  // The body of the player's own piece (#1110): it reaches the builder's switch.
+  if (v.customShape !== undefined && !isCustomShape(v.customShape)) return false;
+  // A switch's lamps (#1112): a list of ids; repairItem and the floor's repair keep it to real lamps.
+  if (v.controlsLamps !== undefined && (!Array.isArray(v.controlsLamps) || !v.controlsLamps.every((id) => typeof id === 'string'))) return false;
+  // Free stacking (#1115): the surface's id, and a shelf index; pruneRests keeps them to real surfaces.
+  if (v.restsOn !== undefined && (typeof v.restsOn !== 'string' || v.restsOn === '')) return false;
+  if (v.restLevel !== undefined && !(Number.isInteger(v.restLevel) && (v.restLevel as number) >= 0 && (v.restLevel as number) < 64)) return false;
   return true;
 }
 
@@ -413,6 +428,9 @@ const LAYOUT_KEYS = keysOf<RoomLayout>({
   challenge: true,
   commission: true,
   grounds: true,
+  sunSite: true,
+  cozy: true,
+  takeoff: true,
 });
 const FLOOR_KEYS = keysOf<FloorLayout>({
   id: true,
@@ -428,6 +446,7 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   zones: true,
   dimensions: true,
   height: true,
+  balconies: true,
   // A storey's own tracing image (#936); never on floors[0], whose plan is the house's.
   floorPlanImage: true,
   floorPlanImageRef: true,
@@ -435,6 +454,8 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   floorPlanFitMode: true,
   floorPlanTransform: true,
   floorPlanMode: true,
+  floorImage: true,
+  wallImage: true,
 });
 const ITEM_KEYS = keysOf<FurnitureItem>({
   id: true,
@@ -467,10 +488,15 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   stairsLeadIn: true,
   sillHeight: true,
   groupId: true,
+  customShape: true,
+  controlsLamps: true,
+  restsOn: true,
+  restLevel: true,
+  photoRef: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
-const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true });
+const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true, image: true, imageB: true });
 const DIMENSION_KEYS = keysOf<PinnedDimension>({ id: true, a: true, b: true, offset: true });
 const ZONE_KEYS = keysOf<RoomZone>({ id: true, name: true, color: true, x: true, z: true, w: true, d: true, outline: true, holes: true, floorPattern: true, floorColor: true });
 const ROOF_KEYS = keysOf<RoofSpec>({ style: true, color: true, pitch: true, ridge: true, dormers: true });
@@ -588,6 +614,12 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   };
   if (item.cctvModelId !== undefined) patch.cctvModelId = capText(item.cctvModelId, MAX_ID_LENGTH);
   if (item.groupId !== undefined) patch.groupId = capText(item.groupId, MAX_ID_LENGTH);
+  if (item.restsOn !== undefined) patch.restsOn = capText(item.restsOn, MAX_ID_LENGTH);
+  if (item.controlsLamps !== undefined) {
+    const ids = cleanLinkIds(item.controlsLamps, item.id);
+    const capped = ids.some((id) => id.length > MAX_ID_LENGTH) ? ids.map((id) => capText(id, MAX_ID_LENGTH)) : ids;
+    if (capped !== item.controlsLamps) patch.controlsLamps = [...capped];
+  }
   // A negative price turns the budget and every cost total upside down (#350).
   if (item.price !== undefined && item.price < 0) patch.price = 0;
   if (item.signalRange !== undefined && item.signalRange > MAX_RANGE_M) patch.signalRange = MAX_RANGE_M;
@@ -604,7 +636,9 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   // `swingOut` is only ever `true`; a stored `false` means the default (#917).
   const swung = (rebuilt.swingOut as boolean | undefined) === false ? withoutSwingOut(rebuilt) : rebuilt;
   // A style no door or window comes in is no style (#922); readers ignore one on the wrong type.
-  const repaired = swung.openingStyle !== undefined && !isOpeningStyle(swung.openingStyle) ? withoutOpeningStyle(swung) : swung;
+  const styled = swung.openingStyle !== undefined && !isOpeningStyle(swung.openingStyle) ? withoutOpeningStyle(swung) : swung;
+  // A photo names its image by ref (#1111): anything else is dropped, never the item.
+  const repaired = styled.photoRef !== undefined && !isPlanImageRef(styled.photoRef) ? withoutPhoto(styled) : styled;
   if (knownCategory || catalogCategory || repaired.category === undefined) return repaired;
   const { category: _unknown, ...rest } = repaired;
   return rest;
@@ -613,6 +647,26 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
 function withoutSwingOut(item: FurnitureItem): FurnitureItem {
   const { swingOut: _default, ...rest } = item;
   return rest;
+}
+
+function withoutPhoto(item: FurnitureItem): FurnitureItem {
+  const { photoRef: _bad, ...rest } = item;
+  return rest;
+}
+
+/** `holder` with its image finishes (#1111) repaired: a bad one is dropped, never the storey or the wall. */
+function repairSurfaceImages<T extends object>(holder: T, keys: readonly (keyof T & string)[]): T {
+  let next: T = holder;
+  for (const key of keys) {
+    const value = holder[key];
+    if (value === undefined) continue;
+    const repaired = repairSurfaceImage(value);
+    if (repaired === value) continue;
+    if (next === holder) next = { ...holder };
+    if (repaired) (next as Record<string, unknown>)[key] = repaired;
+    else delete (next as Record<string, unknown>)[key];
+  }
+  return next;
 }
 
 function withoutOpeningStyle(item: FurnitureItem): FurnitureItem {
@@ -630,7 +684,7 @@ function repairWall(wall: InteriorWall): InteriorWall {
   };
   if (wall.color !== undefined) patch.color = capText(wall.color, MAX_COLOR_LENGTH);
   if (wall.colorB !== undefined) patch.colorB = capText(wall.colorB, MAX_COLOR_LENGTH);
-  return rebuild(wall, WALL_KEYS, patch);
+  return repairSurfaceImages(rebuild(wall, WALL_KEYS, patch), ['image', 'imageB']);
 }
 
 /** An empty floor colour means none: the storey's stands in (#720). */
@@ -666,7 +720,9 @@ function repairFloor(floor: FloorLayout): FloorLayout {
     id: capText(floor.id, MAX_ID_LENGTH),
     name: capText(floor.name, MAX_NAME_LENGTH),
     floorColor: capText(floor.floorColor, MAX_COLOR_LENGTH),
-    items: mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem),
+    // A switch keeps only lamps on its own storey (#1112).
+    // A rest only on a real surface of the same storey (#1115).
+    items: pruneRests(pruneSwitchLinks(mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem))),
   };
   if (floor.wallColors) patch.wallColors = repairWallColors(floor.wallColors);
   const facade = floor.facade ? repairFacade(floor.facade) : undefined;
@@ -701,13 +757,20 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   // Pinned dimensions (#921) are notes on the plan: a bad one is dropped, never the house.
   const dimensions = floor.dimensions === undefined ? undefined : repairDimensions(floor.dimensions as unknown);
   if (dimensions) patch.dimensions = dimensions;
-  let repaired = repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch));
+  // Balconies (#1117) are repaired, never refused: malformed ones go.
+  const balconies = floor.balconies === undefined ? undefined : repairBalconies(floor.balconies as unknown) ?? null;
+  if (balconies) patch.balconies = balconies;
+  let repaired = repairSurfaceImages(repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch)), ['floorImage', 'wallImage']);
   if (facade === null) {
     const { facade: _empty, ...rest } = repaired;
     repaired = rest;
   }
   if (dimensions === null) {
     const { dimensions: _none, ...rest } = repaired;
+    repaired = rest;
+  }
+  if (balconies === null) {
+    const { balconies: _none, ...rest } = repaired;
     repaired = rest;
   }
   return repaired;
@@ -925,6 +988,39 @@ function repairFields(layout: RoomLayout): RoomLayout {
       source = rest;
     } else {
       patch.grounds = grounds;
+    }
+  }
+  // The true sun's site (#1106) is repaired, never refused: one that isn't
+  // a site goes, and the house keeps the stylised sun.
+  if (layout.sunSite !== undefined) {
+    const sunSite = cleanSunSite(layout.sunSite);
+    if (sunSite === null) {
+      const { sunSite: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.sunSite = sunSite;
+    }
+  }
+  // A cosy prompt (#1124) is repaired too: one this version doesn't know is
+  // dropped. A brief or a commission is a game with terms: a house under
+  // either is no relaxed prompt, so the prompt goes.
+  if (layout.cozy !== undefined) {
+    const cozy = source.challenge === undefined && source.commission === undefined ? repairCozy(layout.cozy) : undefined;
+    if (cozy === undefined) {
+      const { cozy: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.cozy = cozy;
+    }
+  }
+  // The take-off's rates (#1105) are repaired field by field; nothing usable drops the key.
+  if (layout.takeoff !== undefined) {
+    const takeoff = repairTakeoffRates(layout.takeoff);
+    if (takeoff === undefined) {
+      const { takeoff: _dropped, ...rest } = source;
+      source = rest;
+    } else {
+      patch.takeoff = takeoff;
     }
   }
   return rebuild(source, LAYOUT_KEYS, patch);

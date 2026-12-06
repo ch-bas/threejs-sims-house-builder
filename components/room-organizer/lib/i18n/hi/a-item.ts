@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'अपना',
   customSpec: 'अपना — नीचे FOV और दूरी सेट करें',
   position: '({x}, {z})',
+  petFlapUpstairs: 'पालतू का दरवाज़ा सिर्फ़ भूतल से ही बाहर ले जाता है।',
+  petFlapNoWall: 'पालतू जानवर बाहर जा सके, इसके लिए दरवाज़े को किसी बाहरी दीवार से लगाएँ।',
+  petFlapNoGarden: 'पालतू का दरवाज़ा अभी कहीं नहीं ले जाता: बाहर बगीचे की चीज़ें या बगीचे की सतह जोड़ें।',
 };

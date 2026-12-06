@@ -124,14 +124,16 @@ export function fitOpeningToStorey(
 }
 
 /**
- * The item its mesh builder draws on a storey: stairs climb to the floor
- * above whatever the storey's height (#202); doors, windows and wall cameras
+ * The item its mesh builder draws on a storey: stairs and a stair lift
+ * climb to the floor above whatever the storey's height (#202, #1114); doors, windows and wall cameras
  * are fitted into it (#277), the camera's height being its wall-mount run.
  * Everything else is built as is.
  */
 export function itemForStorey(item: FurnitureItem, floor: StoreyFloor | undefined, roofed = false): FurnitureItem {
   switch (item.type) {
     case 'stairs':
+    // The stair lift's rail climbs the same rise as the flight beside it (#1114).
+    case 'stair-lift':
       return { ...item, height: stairRise(item, floor, roofed) };
     case 'door':
     case 'security-camera':

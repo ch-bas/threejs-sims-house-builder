@@ -167,7 +167,7 @@ export function walkableFootprint(layout: Pick<RoomLayout, 'width' | 'height'>):
 }
 
 const SEAT_ONLY: ReadonlySet<string> = new Set(['sofa', 'loveseat', 'corner-sofa']);
-const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity']);
+const WASH_FIXTURES: ReadonlySet<string> = new Set(['toilet', 'shower', 'corner-shower', 'bathtub', 'freestanding-bath', 'bathroom-sink', 'double-vanity', 'level-access-shower']);
 
 function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
   const floor = layout.floors[index]!;
@@ -196,9 +196,14 @@ function storeyRooms(layout: RoomLayout, index: number): HouseRoom[] {
   });
 }
 
+/** A bed people sleep in: every `…bed` type but the pet's (#1123). */
+export function isPeoplesBed(type: string): boolean {
+  return /(^|-)bed$/.test(type) && type !== 'pet-bed';
+}
+
 /** Things that make a space somewhere to live, not to wash. */
 function isLivingThing(type: string): boolean {
-  return /(^|-)bed$/.test(type) || ['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk'].includes(type);
+  return isPeoplesBed(type) || ['sofa', 'loveseat', 'corner-sofa', 'fridge', 'american-fridge', 'stove', 'oven-tower', 'dining-table', 'tv', 'desk'].includes(type);
 }
 
 /**

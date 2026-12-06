@@ -1,15 +1,19 @@
 'use client';
 
 import { Suspense, lazy, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { confirmCaptureLeave, useCaptureBusy } from '../hooks/capture-host';
+import { useLayoutStore } from '../hooks/use-layout-store';
 import { usePhotoAlbum } from '../hooks/use-photo-album';
 import { useT } from '../hooks/use-t';
+import { clearCozyPhotoMoment, isCozyPhotoMoment } from '../lib/cozy-finished';
 import { t as translate } from '../lib/i18n';
 import { shotPresetLabel } from '../lib/i18n/names';
 import { claimPhotoEscape } from '../lib/photo-mode';
-import { SHOT_PRESETS, presetConditions, sceneLabel, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
+import { SHOT_PRESETS, presetConditions, sceneLabel, shotHour, type ShotConditions, type ShotPreset } from '../lib/photo-presets';
+import { CaptureTools } from './capture-tools';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { FileOutcome } from '../lib/share-delivery';
-import type { CameraPreset } from '../lib/types';
+import type { CameraPreset, SunSite } from '../lib/types';
 
 // The album and its store load as photo mode first shows it (#912).
 const PhotoAlbum = lazy(() => import('./photo-album').then((module) => ({ default: module.PhotoAlbum })));
@@ -77,17 +81,19 @@ interface ShotPresetsProps {
   id: string;
   chosen: string | null;
   walking: boolean;
+  /** The house's true-sun site (#1106): the golden hour reads its sunset. */
+  site: SunSite | null;
   onPick(preset: ShotPreset): void;
 }
 
 /** W4 shot presets (#912): each a camera preset with its hour and weather. */
-function ShotPresets({ id, chosen, walking, onPick }: ShotPresetsProps): JSX.Element {
+function ShotPresets({ id, chosen, walking, site, onPick }: ShotPresetsProps): JSX.Element {
   const t = useT();
   return (
     <div id={id} tabIndex={-1} className="pc-glass pc-glass--dark pc-photo-presets" role="region" aria-label={t('panelsBView.presets')}>
       <div className="pc-photo-presets-grid">
         {SHOT_PRESETS.map((preset) => {
-          const scene = sceneLabel(preset.hour, preset.weather);
+          const scene = sceneLabel(shotHour(preset, site), preset.weather);
           return (
             <button
               key={preset.id}
@@ -129,15 +135,25 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<(() => string) | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  // A clip or a 360 under way (#1118, #1120): the rest of the shutter waits, its panel closed.
+  const captureBusy = useCaptureBusy();
+  useEffect(() => {
+    if (captureBusy) setPanel(null);
+  }, [captureBusy]);
   // The preset last set in this stay: nothing else changes the hour while the HUD hides.
   const [chosen, setChosen] = useState<string | null>(null);
+  // A cosy prompt just finished (#1124): the hint offers the album, and Save to album has focus.
+  const [cozyMoment, setCozyMoment] = useState(isCozyPhotoMoment);
   const albumId = useId();
   const presetsId = useId();
   const album = usePhotoAlbum(onKeep ? houseId : undefined);
+  const sunSite = useLayoutStore((state) => state.layout.sunSite ?? null);
   const albumOpen = panel === 'album' && onKeep !== undefined;
   const presetsOpen = panel === 'presets' && onShoot !== undefined;
   useEffect(() => {
-    takeRef.current?.focus({ preventScroll: true });
+    (cozyMoment && keepRef.current ? keepRef : takeRef).current?.focus({ preventScroll: true });
+    // Focus lands once, as the shutter opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (message === null) return undefined;
@@ -189,16 +205,26 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
       opener.current?.focus({ preventScroll: true });
     });
   }, [panel]);
+  // Done leaves at once, unless a made clip waits to be saved (#1118): then it asks first.
+  const leave = () => {
+    const may = confirmCaptureLeave();
+    if (may === true) onDone();
+    else void may.then((yes) => yes && onDone());
+  };
   const take = () => {
-    if (saving) return;
+    if (saving || captureBusy) return;
     setSaving(true);
     setMessage(null);
+    setCozyMoment(false);
+    clearCozyPhotoMoment();
     void onTake().finally(() => setSaving(false));
   };
   const keep = () => {
-    if (saving || !onKeep) return;
+    if (saving || captureBusy || !onKeep) return;
     setSaving(true);
     setMessage(null);
+    setCozyMoment(false);
+    clearCozyPhotoMoment();
     void onKeep()
       .then((result) => setMessage(albumSaveMessage(result) ? () => () => albumSaveMessage(result) : null))
       .finally(() => {
@@ -208,7 +234,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
   };
   const pick = (preset: ShotPreset) => {
     if (!onShoot) return;
-    onShoot(presetConditions(preset), preset.camera);
+    onShoot(presetConditions(preset, sunSite), preset.camera);
     setChosen(preset.id);
     setMessage(() => () => shotPresetLabel(preset.id));
   };
@@ -238,7 +264,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           />
         </Suspense>
       )}
-      {presetsOpen && <ShotPresets id={presetsId} chosen={chosen} walking={walking} onPick={pick} />}
+      {presetsOpen && <ShotPresets id={presetsId} chosen={chosen} walking={walking} site={sunSite} onPick={pick} />}
       <div
         className="pc-glass pc-glass--dark pc-photo-bar-row"
         style={{
@@ -251,7 +277,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
         }}
       >
         <span className="pc-photo-bar-hint" role="status">
-          {saving ? t('panelsBView.saving') : message?.() ?? t('panelsBView.frameTheShot')}
+          {saving ? t('panelsBView.saving') : message?.() ?? (cozyMoment && onKeep ? t('cozy.photoHint') : t('panelsBView.frameTheShot'))}
         </span>
         {onShoot && (
           <button
@@ -260,6 +286,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             className={`pc-tile pc-photo-bar-button pc-photo-bar-presets${presetsOpen ? ' pc-tile--active' : ''}`}
             aria-expanded={presetsOpen}
             {...(presetsOpen ? { 'aria-controls': presetsId } : {})}
+            disabled={captureBusy}
             onClick={() => toggle('presets')}
             onKeyDown={noRepeat}
           >
@@ -270,7 +297,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
           ref={takeRef}
           type="button"
           className="pc-tile pc-tile--active pc-photo-bar-button pc-photo-bar-take"
-          disabled={saving}
+          disabled={saving || captureBusy}
           onClick={take}
           onKeyDown={noRepeat}
         >
@@ -282,7 +309,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               ref={keepRef}
               type="button"
               className="pc-tile pc-photo-bar-button pc-photo-bar-keep"
-              disabled={saving}
+              disabled={saving || captureBusy}
               onClick={keep}
               onKeyDown={noRepeat}
             >
@@ -295,6 +322,7 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
               aria-expanded={albumOpen}
               {...(albumOpen ? { 'aria-controls': albumId } : {})}
               aria-label={t('panelsBView.albumAria', { count })}
+              disabled={captureBusy}
               onClick={() => toggle('album')}
               onKeyDown={noRepeat}
             >
@@ -302,7 +330,8 @@ export function PhotoBar({ onTake, onKeep, houseId, houseName = '', onShoot, wal
             </button>
           </>
         )}
-        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={onDone}>
+        <CaptureTools houseId={houseId} houseName={houseName} walking={walking} />
+        <button type="button" className="pc-tile pc-photo-bar-button pc-photo-bar-done" onClick={leave}>
           {t('panelsBView.done')}
         </button>
       </div>

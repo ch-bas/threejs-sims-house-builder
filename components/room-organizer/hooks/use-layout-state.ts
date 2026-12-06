@@ -3,6 +3,7 @@
 import {
   INITIAL_GROUND_FLOOR,
   INITIAL_LAYOUT,
+  type ItemRest,
   type LayoutAction,
   type LayoutState,
   type ZonePatch,
@@ -13,9 +14,12 @@ import {
   useLayoutActions,
 } from './use-layout-store';
 import type { DormerInput, DormerPatch } from '../lib/dormers';
+import type { BalconyPatch } from '../lib/extensions';
 import type { GroundPatchEdit } from '../lib/grounds';
 import type { RoomTransfer } from '../lib/room-transfer';
+import type { TakeoffRatesEdit } from '../lib/takeoff-rates';
 import type {
+  Balcony,
   CatalogItem,
   EntranceSpec,
   FloorLayout,
@@ -25,6 +29,7 @@ import type {
   FloorPlanTransform,
   Frontage,
   FurnitureItem,
+  GroundCover,
   GroundPatch,
   InteriorWall,
   NeighbourFlag,
@@ -36,12 +41,15 @@ import type {
   RoomZone,
   SofaShape,
   StairsShape,
+  SunSite,
+  SurfaceImage,
   TerrainSpec,
   Vec2,
   WallId,
   WallPattern,
   FootprintCutout,
 } from '../lib/types';
+import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -99,6 +107,8 @@ export interface LayoutActions {
   /** Recessed entrance and street frontage (#204). */
   setEntrance(entrance: EntranceSpec | null): void;
   setFrontage(frontage: Frontage): void;
+  /** The true sun's site (#1106); `null` returns to the stylised sun. */
+  setSunSite(site: SunSite | null): void;
   /** A window's own sill height; `null` returns it to the shared datum. */
   setSillHeight(id: string, sillHeight: number | null): void;
   /** Straight or winder stairs (#205); `leadIn` sets the winder's extra up-flight steps. */
@@ -111,6 +121,8 @@ export interface LayoutActions {
   setHardBudget(on: boolean): void;
   /** Set the house's funds (#609); clamped to whole units in range. */
   setFunds(amount: number): void;
+  /** Leave the cosy prompt (#1124): the room stays, a free house again. */
+  clearCozy(): void;
   duplicateItem(id: string): string;
   rotateItem(id: string): void;
   moveItem(id: string, x: number, z: number): void;
@@ -128,7 +140,8 @@ export interface LayoutActions {
   setRotation(id: string, rotation: number): void;
   replaceItems(items: FurnitureItem[]): void;
   addItems(items: FurnitureItem[]): void;
-  bulkSetPositions(positions: ReadonlyMap<string, { x: number; z: number }>): void;
+  /** `rests` (#1115): where a dropped item stands, a surface or the floor (null); absent leaves it to the settle rule. */
+  bulkSetPositions(positions: ReadonlyMap<string, { x: number; z: number }>, rests?: ReadonlyMap<string, ItemRest | null>): void;
   addInteriorWall(wall: InteriorWall): void;
   addInteriorWalls(walls: readonly InteriorWall[]): void;
   removeInteriorWall(id: string): void;
@@ -166,6 +179,24 @@ export interface LayoutActions {
   addGround(ground: Omit<GroundPatch, 'id'>): string;
   updateGround(id: string, patch: GroundPatchEdit): void;
   removeGround(id: string): void;
+  /** The lamps a light switch on the active floor controls (#1112). */
+  setSwitchLinks(id: string, lampIds: readonly string[]): void;
+  /** Stand an item on a surface's level, or on the floor (null) (#1115). */
+  setRest(id: string, rest: ItemRest | null): void;
+  /** The materials take-off's rates (#1105); null hands every rate back to its default. */
+  setTakeoffRates(rates: TakeoffRatesEdit | null): void;
+  /** A garden surface's pergola or carport (#1117); null takes it away. */
+  setGroundCover(id: string, cover: GroundCover | null): void;
+  /** Balconies on the active storey (#1117). `addBalcony` returns the new balcony's id. */
+  addBalcony(balcony: Omit<Balcony, 'id'>): string;
+  updateBalcony(id: string, patch: BalconyPatch): void;
+  removeBalcony(id: string): void;
+  /** A frame's, TV's or rug's own photo (#1111), by image ref; null takes it off. */
+  setItemPhoto(id: string, ref: string | null, floorId?: string): void;
+  /** The active storey's floor or outer walls as the player's own image (#1111); null clears. */
+  setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null, floorId?: string): void;
+  /** A partition's own image finish (#1111); without a side, both faces. */
+  setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide, floorId?: string): void;
 }
 
 export interface UseLayoutStateResult {

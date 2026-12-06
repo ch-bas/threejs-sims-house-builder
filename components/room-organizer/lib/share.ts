@@ -6,6 +6,7 @@ import { SHARE_HASH_PREFIX } from './saved-house';
 import { MAX_LAYOUT_JSON_BYTES, parseStoredLayout } from './schema';
 import { anyStoreyPlan, withoutSharedPlans } from './storey-plans';
 import { storeyHeight } from './storeys';
+import { withoutUserImages } from './user-images';
 import type { FurnitureItem, RoomLayout } from './types';
 
 // One spelling for the error screens' tour check too (#722).
@@ -112,9 +113,12 @@ export async function encodeShareUrl(
 async function encodeShareable(layout: RoomLayout, origin: string, daily: DailyResult | null): Promise<string> {
   // No storey's image, nor its ref (#936), its calibration (#726) or its
   // mode (#920): a kept copy's next upload starts as the drawing.
-  const shareable: RoomLayout = { ...withoutSharedPlans(layout) };
+  // Nor the player's own photos and finishes (#1111): each falls back to its colour.
+  const shareable: RoomLayout = { ...withoutUserImages(withoutSharedPlans(layout)) };
   // A client's commission (#1022) is the player's own game, not the house's.
   delete shareable.commission;
+  // So is a cosy prompt (#1124): the link shares the room, a free house.
+  delete shareable.cozy;
   // Last, after every layout key, so the layout's part of the JSON is the same as without it.
   const json = JSON.stringify(daily ? { ...shareable, [DAILY_RESULT_KEY]: daily } : shareable);
   const compressed = await deflateRaw(new TextEncoder().encode(json));

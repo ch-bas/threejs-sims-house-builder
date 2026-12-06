@@ -2,6 +2,30 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- 材料估算逐个房间列出材料和费用，附检查清单和购物清单 ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- 按平面图比例打印家具剪纸模板，在纸上试摆布局 ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- 设置地块的纬度、朝向和日期以得到真实的太阳，并在平面图上查看每个房间的日照时数 ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- 无障碍和厨房检查会在平面图上标出过窄的门、回转空间和工作三角 ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- “检查搬运路线”检查家具能否经大门、走廊和楼梯搬进来 ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- 我的家具：按输入的尺寸自制家具，像目录中的物品一样摆放 ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- 在相框、电视和地毯上使用自己的照片，并把图片按真实瓷砖尺寸用作地面和墙面 ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- 电气图层：插座、开关和灯，开关与所控制的灯相连，可在平面图和打印件中查看 ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- 设计方案：保留房子的 A/B 版本并并排比较 ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- 折叠壁床、安全扶手、无门槛淋浴，以及一栋带老人套间的现成房子 ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- 小物件可以放在桌子、台面、搁板和窗台上，并随之一起移动 ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- 目录中的取色器、收藏的家具和最近用过的家具 ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- 阳台，以及花园铺面上的凉棚或车棚，所有视图和导出中都会画出 ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- 录制漫游或环绕视频，并拍摄房间的 360° 全景 ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- 在 Android 手机上用 AR 把房子放在桌上，或按实际大小摆放一件家具 ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- 地块上的季节随地块日期或今天的日期变化，附季节物品和可以堆的雪人 ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- 在探索模式中会生长的花园：菜畦会缺水，住户会浇水并用收获做饭 ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- 在探索模式中走动的宠物，附宠物床、宠物碗、猫爬架和宠物门 ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- 惬意布置：用一份简短清单装饰小房间，总有办法完成 ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- 每个房间的氛围和温馨度及其原因，显示在平面图和“统计”中 ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

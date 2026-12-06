@@ -12,11 +12,13 @@ import { keepHouseAside } from '../lib/persistence';
 import { resolvePlanImage } from '../lib/plan-image-ref';
 import { openingHouseNow, snapshotBeforeReplace } from '../lib/restore-point';
 import { safeGetItem } from '../lib/safe-storage';
+import { inSeason } from '../lib/seasons';
 import { isTourSession } from '../lib/tour-session';
 import { markLayoutLoaded } from './use-achievements';
 import { useEvent } from './use-event';
 import { notWhileExploring, useExploring } from './use-exploring';
-import { layoutStore } from './use-layout-store';
+import { useHouseSeason } from './use-house-season';
+import { layoutStore, useLayoutStore } from './use-layout-store';
 import type { AppMode } from '../lib/career/types';
 import type { CatalogItem } from '../lib/types';
 
@@ -52,12 +54,14 @@ export interface CatalogShown {
 export function useCatalogShown(): CatalogShown {
   const mode = useAppMode();
   const all = useShowAllTools();
+  // Seasonal pieces only in their season (#1121).
+  const { season } = useHouseSeason(useLayoutStore((state) => state.layout.sunSite));
   return useMemo(
     () => ({
-      item: (entry) => catalogItemShown(entry, mode, all),
+      item: (entry) => catalogItemShown(entry, mode, all) && inSeason(entry.type, season),
       category: (key) => categoryShown(key, mode, all),
     }),
-    [mode, all]
+    [mode, all, season]
   );
 }
 

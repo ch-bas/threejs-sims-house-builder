@@ -12,7 +12,8 @@ import type { FurnitureItem } from './types';
 /** What `renderItemLabels` reads: the text and where the sprite floats. */
 export function itemLabelsKey(items: readonly FurnitureItem[]): string {
   return JSON.stringify(
-    items.filter((item) => item.position).map((item) => [item.id, item.name, item.position?.x, item.position?.z, item.height, item.sillHeight])
+    // A label rides over the surface an item stands on (#1115): the surface's height is in the key as its own entry's.
+    items.filter((item) => item.position).map((item) => [item.id, item.name, item.position?.x, item.position?.z, item.height, item.sillHeight, item.restsOn, item.restLevel])
   );
 }
 

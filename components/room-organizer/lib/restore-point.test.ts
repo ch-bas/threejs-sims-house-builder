@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { INITIAL_LAYOUT as REDUCER_INITIAL_LAYOUT } from '../hooks/layout-reducer';
 import { autoAnswerConfirms } from './__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { cozyLayout, cozyPromptById } from './cozy-prompts';
 import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from './initial-layout';
 import { confirmReplace, snapshotBeforeReplace } from './restore-point';
 import { parseStoredLayout } from './schema';
@@ -48,6 +49,16 @@ describe('snapshotBeforeReplace (#298)', () => {
   it('skips an empty house', () => {
     snapshotBeforeReplace(INITIAL_LAYOUT);
     expect(mockedRecord).not.toHaveBeenCalled();
+  });
+
+  it('skips a cosy prompt’s untouched shell, not a furnished one (#1124)', () => {
+    const shell = cozyLayout(cozyPromptById('guest-room')!);
+    snapshotBeforeReplace({ ...shell, id: 'house-1' });
+    expect(mockedRecord).not.toHaveBeenCalled();
+    const floor = shell.floors[0]!;
+    const furnished = { ...shell, floors: [{ ...floor, items: [...floor.items, makeItem()] }] };
+    snapshotBeforeReplace(furnished);
+    expect(mockedRecord).toHaveBeenCalledWith(furnished, { force: true });
   });
 
   it('skips a missing layout', () => {

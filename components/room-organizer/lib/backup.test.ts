@@ -18,6 +18,7 @@ import { CUSTOM_SETS_STORAGE_KEY, listCustomSets, saveCustomSet } from './custom
 import { listSavedLayouts, loadNamedLayout, saveNamedLayout, subscribeLibrary } from './library';
 import { addReceivedLayout, listReceivedLayouts } from './pasteboard';
 import { RECOVERY_STORAGE_KEY, readRecoveryCopies } from './persistence';
+import { SHOPPING_LIST_STORAGE_KEY, readHouseMarks, writeHouseMarks } from './shopping-marks';
 import { getSnapshot, keepSnapshot, listKeptVersions, listSnapshots, recordSnapshot } from './version-history';
 import type { RoomLayout } from './types';
 
@@ -318,5 +319,27 @@ describe('the restore notice', () => {
     expect(text).toContain('Added 1 saved layout.');
     expect(text).toContain('Didn’t fit in browser storage: saved layout “Big”.');
     expect(text).toContain('Nothing here was replaced or deleted.');
+  });
+});
+
+describe('the shopping list in a backup (#1127)', () => {
+  it('travels as its own part and comes back add-only', () => {
+    writeHouseMarks('house-Open', { 'Open-0': { bought: true }, 'Open-1': { note: 'oak' } }, { now: 5 });
+    const bundle = createBackup(house('Open', 2));
+    expect(bundle.shoppingLists).toEqual({ houses: { 'house-Open': { at: 5, marks: { 'Open-0': { bought: true }, 'Open-1': { note: 'oak' } } } } });
+    expect(Object.keys(bundle.settings)).not.toContain(SHOPPING_LIST_STORAGE_KEY);
+    localStorage.clear();
+    writeHouseMarks('house-Open', { 'Open-0': { note: 'kept' } }, { now: 9 });
+    const report = restoreBackup(reread(bundle), house('Blank', 0));
+    expect(report.shoppingMarks).toBe(1);
+    expect(readHouseMarks('house-Open')).toEqual({ 'Open-0': { note: 'kept' }, 'Open-1': { note: 'oak' } });
+  });
+
+  it('counts an unreadable part and leaves the rest of the file alone', () => {
+    const bundle = { ...createBackup(house('Open', 1)), shoppingLists: { houses: 'nope' } };
+    const parsed = reread(bundle);
+    expect(parsed.shoppingLists).toBeUndefined();
+    expect(parsed.invalid).toBe(1);
+    expect(createBackup(house('Open', 1)).shoppingLists).toBeUndefined();
   });
 });

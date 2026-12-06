@@ -248,6 +248,12 @@ export const FURNITURE_CATALOG = [
   // People / scale references
   { type: 'person', category: 'people', name: 'Adult', width: 0.5, depth: 0.3, height: 1.75, color: '#8FA3BF', icon: '🧍', price: 0 },
   { type: 'pet', category: 'people', name: 'Pet', width: 0.45, depth: 0.65, height: 0.4, color: '#A1887F', icon: '🐕', price: 0 },
+  // #1123: the pet's things. In EXPLORE the pet naps in its bed or up on the
+  // cat tree, eats from its bowl, and goes out through a flap in an outside wall.
+  { type: 'pet-bed', category: 'people', name: 'Pet Bed', width: 0.7, depth: 0.55, height: 0.2, color: '#8D6E63', icon: '🧺', price: 45 },
+  { type: 'pet-bowl', category: 'people', name: 'Pet Bowls', width: 0.4, depth: 0.22, height: 0.09, color: '#E57373', icon: '🥣', price: 15 },
+  { type: 'cat-tree', category: 'people', name: 'Cat Tree', width: 0.6, depth: 0.6, height: 1.3, color: '#BCAAA4', icon: '🐈', price: 90 },
+  { type: 'pet-flap', category: 'people', name: 'Pet Flap', width: 0.36, depth: 0.05, height: 0.42, color: '#ECEFF1', icon: '🚪', price: 60 },
 
   // Structure
   { type: 'stairs', category: 'structure', name: 'Stairs', width: 1.2, depth: 2.4, height: 3.0, color: '#8B4513', icon: '🪜', price: 1500 },
@@ -404,6 +410,13 @@ export const FURNITURE_CATALOG = [
     type: 'exercise-bike', category: 'electronics', name: 'Exercise Bike', width: 0.55, depth: 1.1, height: 1.3, color: '#37474F', icon: '🚴', price: 650,
     variants: [{ name: 'Charcoal', color: '#37474F' }, { name: 'White', color: '#F3EFE6' }, { name: 'Red', color: '#B23A3A' }],
   },
+  // The electrical layer (#1112): sockets and a switch set flush on a wall at
+  // standard heights (lib/mount-band), and a ceiling light point that lights
+  // like a lamp. The box is a little larger than the plate, so it can be picked.
+  { type: 'socket', category: 'electronics', name: 'Socket', width: 0.12, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🔌', price: 15 },
+  { type: 'double-socket', category: 'electronics', name: 'Double Socket', width: 0.2, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🔌', price: 25 },
+  { type: 'light-switch', category: 'electronics', name: 'Light Switch', width: 0.12, depth: 0.05, height: 0.12, color: '#F5F5F5', icon: '🎚️', price: 12 },
+  { type: 'ceiling-light', category: 'electronics', name: 'Ceiling Light', width: 0.32, depth: 0.32, height: 0.12, color: '#F5F5F5', icon: '💡', price: 60 },
   {
     type: 'hot-tub', category: 'outdoor', name: 'Hot Tub', width: 2.1, depth: 2.1, height: 0.9, color: '#5D4037', icon: '♨️', price: 4800,
     variants: [{ name: 'Walnut', color: '#5D4037' }, { name: 'Grey', color: '#9AA5AE' }, { name: 'Oak', color: '#B5895A' }],
@@ -412,9 +425,40 @@ export const FURNITURE_CATALOG = [
     type: 'car', category: 'outdoor', name: 'Car', width: 1.8, depth: 4.3, height: 1.45, color: '#B23A3A', icon: '🚗', price: 7500,
     variants: [{ name: 'Red', color: '#B23A3A' }, { name: 'Silver', color: '#B0BEC5' }, { name: 'Black', color: '#263238' }, { name: 'Sea blue', color: '#2E86AB' }],
   },
+  // #1114: flex and multigenerational pieces. The wall bed is shown folded
+  // down (a bed to the walkers); its colour is the cabinet's. The grab rail
+  // hangs on a wall (lib/mount-band); the stair lift stands beside a stair,
+  // its rail rising towards +z as the stairs do.
+  {
+    type: 'wall-bed', category: 'bedroom', name: 'Fold-down Wall Bed', width: 1.6, depth: 2.2, height: 2.2, color: '#ECEFF1', icon: '🛏️', price: 1450,
+    variants: [{ name: 'White', color: '#ECEFF1' }, { name: 'Oak', color: '#B5895A' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  {
+    type: 'grab-rail', category: 'bathroom', name: 'Grab Rail', width: 0.6, depth: 0.1, height: 0.08, color: '#B0BEC5', icon: '🦯', price: 45,
+    variants: [{ name: 'Chrome', color: '#B0BEC5' }, { name: 'White', color: '#F5F5F5' }, { name: 'Black', color: '#263238' }],
+  },
+  {
+    type: 'level-access-shower', category: 'bathroom', name: 'Level-access Shower', width: 1.4, depth: 1.0, height: 2.1, color: '#CFD8DC', icon: '🚿', price: 1350,
+    variants: [{ name: 'Grey', color: '#CFD8DC' }, { name: 'White', color: '#F5F5F5' }, { name: 'Sage', color: '#9CAF88' }],
+  },
+  {
+    type: 'stair-lift', category: 'structure', name: 'Stair Lift', width: 0.75, depth: 2.4, height: 2.9, color: '#B8A99A', icon: '💺', price: 3200,
+    variants: [{ name: 'Oatmeal', color: '#B8A99A' }, { name: 'Slate', color: '#4A5568' }, { name: 'Navy', color: '#34495E' }],
+  },
+  // #1121: seasonal pieces, listed only in their season (lib/seasons): spring
+  // flowers, summer string lights, an autumn pumpkin, a winter wreath (hung on
+  // a wall, lib/mount-band) and a snowman the walkers build in winter.
+  { type: 'spring-flowers', category: 'decor', name: 'Spring Flowers', width: 0.6, depth: 0.3, height: 0.35, color: '#F2C94C', icon: '🌼', price: 40 },
+  { type: 'string-lights', category: 'outdoor', name: 'String Lights', width: 3.0, depth: 0.2, height: 2.4, color: '#FFE9A8', icon: '💡', price: 120 },
+  { type: 'pumpkin', category: 'decor', name: 'Pumpkin', width: 0.45, depth: 0.45, height: 0.35, color: '#E67E22', icon: '🎃', price: 15 },
+  { type: 'wreath', category: 'decor', name: 'Wreath', width: 0.5, depth: 0.1, height: 0.5, color: '#2E6B3A', icon: '🌿', price: 40 },
+  { type: 'snowman', category: 'outdoor', name: 'Snowman', width: 0.7, depth: 0.7, height: 1.5, color: '#F4F7FA', icon: '⛄', price: 10 },
 ] as const satisfies readonly CatalogItem[];
 
-export type RoomTemplateKey = 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory';
+export type RoomTemplateKey =
+  | 'bedroom' | 'livingRoom' | 'office' | 'kitchen' | 'bathroom' | 'studio' | 'twoStory'
+  // #1114
+  | 'officeGuest' | 'inLawSuite';
 
 function singleFloorTemplate(
   name: string,
@@ -468,6 +512,20 @@ function templateOpening(
           : { position: { x: -halfW, z: along }, rotation: Math.PI / 2 };
   return { id, type, category: 'structure', ...catalog, ...seat };
 }
+
+/**
+ * A template piece straight from its catalogue entry (#1114): the first
+ * entry of `type`, in its own colour, never carrying the entry's variants.
+ */
+function templatePiece(id: string, type: string, position: { x: number; z: number }, rotation = 0): FloorLayout['items'][number] {
+  const entry = (FURNITURE_CATALOG as readonly CatalogItem[]).find((candidate) => candidate.type === type);
+  if (!entry) throw new Error(`no catalogue entry for ${type}`);
+  const { variants: _variants, ...fields } = entry;
+  return { ...fields, id, position, rotation };
+}
+
+/** #1114: the in-law suite's bathroom, walled off in the north-east corner, its doorway 1.1 m wide. */
+const IN_LAW_SUITE = { width: 7, depth: 5 } as const;
 
 export const ROOM_TEMPLATES = {
   bedroom: singleFloorTemplate('Bedroom', 4, 3.5, '#F5E6D3', [
@@ -575,4 +633,66 @@ export const ROOM_TEMPLATES = {
       },
     ],
   },
+  // #1114: a study whose wall bed folds down for a guest.
+  officeGuest: singleFloorTemplate('Home Office / Guest Room', 4, 3.5, '#E8DCC4', [
+    templatePiece('wall-bed-1', 'wall-bed', { x: -1.1, z: -0.65 }),
+    templatePiece('desk-1', 'desk', { x: 1.2, z: -1.45 }),
+    templatePiece('computer-1', 'computer', { x: 1.2, z: -1.45 }),
+    // A plain chair: every template piece is in the starter catalogue (game mode, #1026).
+    templatePiece('chair-1', 'chair', { x: 1.2, z: -0.75 }, Math.PI),
+    templatePiece('lamp-1', 'lamp', { x: 0.15, z: -1.55 }),
+    templatePiece('bookshelf-1', 'bookshelf', { x: 1.85, z: 0.9 }, -Math.PI / 2),
+    templatePiece('plant-1', 'plant', { x: -1.7, z: 1.45 }),
+    templateOpening('door-1', 'door', 'south', 0.9, { width: 4, depth: 3.5 }),
+    templateOpening('window-1', 'window', 'east', -0.8, { width: 4, depth: 3.5 }),
+    templateOpening('window-2', 'window', 'west', 1.0, { width: 4, depth: 3.5 }),
+  ]),
+  // #1114: a step-free suite on one level: a bedroom with a sitting corner,
+  // a kitchenette, and a walled-off bathroom with a level-access shower and
+  // a grab rail by the toilet.
+  inLawSuite: {
+    name: 'Ground-Floor In-Law Suite',
+    width: IN_LAW_SUITE.width,
+    height: IN_LAW_SUITE.depth,
+    floors: [
+      {
+        id: 'ground',
+        name: 'Ground Floor',
+        floorColor: '#E8E0D4',
+        interiorWalls: [
+          { id: 'suite-wall-1', x1: 1, z1: -2.5, x2: 1, z2: -0.6 },
+          { id: 'suite-wall-2', x1: 1, z1: 0.5, x2: 3.5, z2: 0.5 },
+        ],
+        items: [
+          templatePiece('bed-1', 'bed', { x: -2.3, z: -1.7 }),
+          templatePiece('nightstand-1', 'nightstand', { x: -0.95, z: -2.3 }),
+          templatePiece('wardrobe-1', 'wardrobe', { x: -3.2, z: 0.6 }, Math.PI / 2),
+          templatePiece('armchair-1', 'armchair', { x: -1.0, z: 0.9 }),
+          templatePiece('tv-1', 'tv', { x: -1.0, z: 2.3 }, Math.PI),
+          templatePiece('fridge-1', 'fridge', { x: 1.6, z: 2.15 }, Math.PI),
+          templatePiece('counter-1', 'counter', { x: 2.6, z: 2.2 }, Math.PI),
+          templatePiece('shower-1', 'level-access-shower', { x: 2.7, z: -2.0 }),
+          templatePiece('toilet-1', 'toilet', { x: 3.15, z: -0.6 }, -Math.PI / 2),
+          templatePiece('grab-rail-1', 'grab-rail', { x: 3.45, z: -1.15 }, -Math.PI / 2),
+          // Back against the partition at z = 0.5 (0.16 thick), clear of it.
+          templatePiece('sink-1', 'bathroom-sink', { x: 2.3, z: 0.17 }, Math.PI),
+          templateOpening('door-1', 'door', 'south', 0.3, IN_LAW_SUITE),
+          templateOpening('window-1', 'window', 'west', -1.5, IN_LAW_SUITE),
+          templateOpening('window-2', 'window', 'east', 1.5, IN_LAW_SUITE),
+          templateOpening('window-3', 'window', 'south', -2.5, IN_LAW_SUITE),
+        ],
+      },
+    ],
+  },
 } as const satisfies Record<RoomTemplateKey, Omit<RoomLayout, 'id'>>;
+
+/** The pet's things (#1123): in the People tab beside the pet, but furniture, not figures. */
+const PET_THINGS: ReadonlySet<string> = new Set(['pet-bed', 'pet-bowl', 'cat-tree', 'pet-flap']);
+
+/**
+ * A person or a pet: a figure that steps aside, is no furniture and furnishes
+ * nothing. The People tab's pet things are not figures.
+ */
+export function isFigureItem(item: { readonly category?: string | undefined; readonly type: string }): boolean {
+  return item.category === 'people' && !PET_THINGS.has(item.type);
+}

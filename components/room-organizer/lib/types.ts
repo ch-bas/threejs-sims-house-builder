@@ -1,5 +1,6 @@
 import type { CommissionRef } from './career/types';
 import type { QualityChoice } from './render-quality';
+import type { TakeoffRates } from './takeoff-rates';
 
 export type Vec2 = Readonly<{ x: number; z: number }>;
 
@@ -155,6 +156,27 @@ export type FurnitureType =
   | 'exercise-bike'
   | 'hot-tub'
   | 'car'
+  // The electrical layer (#1112)
+  | 'socket'
+  | 'double-socket'
+  | 'light-switch'
+  | 'ceiling-light'
+  // #1114
+  | 'wall-bed'
+  | 'grab-rail'
+  | 'level-access-shower'
+  | 'stair-lift'
+  // #1123
+  | 'pet-bed'
+  | 'pet-bowl'
+  | 'cat-tree'
+  | 'pet-flap'
+  // #1121: seasonal pieces
+  | 'spring-flowers'
+  | 'string-lights'
+  | 'pumpkin'
+  | 'wreath'
+  | 'snowman'
   // Keeps the escape hatch so unknown/legacy strings from old saved layouts
   // still type-check, while the named members above document the full catalog.
   | (string & {});
@@ -291,7 +313,28 @@ export interface FurnitureItem {
    * unchanged for layouts that never used groups.
    */
   groupId?: string;
+  /** A piece of the player's own furniture (#1110, type `custom-box`): its body. See lib/custom-furniture.ts. */
+  customShape?: CustomShape;
+  /**
+   * A light switch only (#1112): the ids of the lamps on its storey it
+   * switches in EXPLORE and links to on the plan's electrical layer. Absent
+   * is none; never empty.
+   */
+  controlsLamps?: string[];
+  /**
+   * Free stacking (#1115, lib/stacking.ts): the id of the table, counter,
+   * shelf or window on its storey this small item stands on. Its height is
+   * derived from that surface; absent stands on the floor.
+   */
+  restsOn?: string;
+  /** With `restsOn`, a shelf below the surface's top (index from the bottom); absent is the top. */
+  restLevel?: number;
+  /** The player's own photo on a frame, a TV or a rug (#1111): its image store ref; see lib/user-images.ts. */
+  photoRef?: string;
 }
+
+/** The bodies a piece of the player's own furniture comes in (#1110). */
+export type CustomShape = 'box' | 'l-shape' | 'cylinder';
 
 export type CameraPreset = 'iso' | 'top' | 'front' | 'corner';
 
@@ -383,6 +426,21 @@ export interface InteriorWall {
   pattern?: WallPattern;
   /** The second face's pattern, when it differs from `pattern`. */
   patternB?: WallPattern;
+  /** Side 'a''s own image finish (#1111); wins over `pattern` in 3D. */
+  image?: SurfaceImage;
+  /** The second face's image finish (#1111). */
+  imageB?: SurfaceImage;
+}
+
+/**
+ * The player's own image as a finish (#1111): the image store ref and the
+ * real size of one tile in metres, so a 60 × 60 cm tile repeats at its size.
+ * See lib/user-images.ts.
+ */
+export interface SurfaceImage {
+  ref: string;
+  w: number;
+  h: number;
 }
 
 /**
@@ -460,6 +518,12 @@ export interface FloorLayout extends FloorPlanFields {
    * floor's elevation is the sum of the storeys below it (lib/storeys.ts).
    */
   height?: number;
+  /** Balconies on this storey's outer walls (#1117); see lib/extensions.ts. Absent: none. */
+  balconies?: Balcony[];
+  /** The storey's floor as the player's own image (#1111); the pattern and colour show where it can't. */
+  floorImage?: SurfaceImage;
+  /** The outer walls' inside face as the player's own image (#1111). */
+  wallImage?: SurfaceImage;
 }
 
 /**
@@ -548,6 +612,11 @@ export interface LayoutChallenge {
   startedAt: number;
 }
 
+/** A house's cosy prompt (#1124): which one (`COZY_PROMPTS` id). Relaxed: no funds, no stars. */
+export interface LayoutCozy {
+  id: string;
+}
+
 /**
  * A multi-floor building. `floors[0]` is the ground floor; subsequent
  * entries stack upward. Footprint and floor-plan upload live on the
@@ -581,8 +650,29 @@ export interface GroundPatch {
   z: number;
   w: number;
   d: number;
+  /** A pergola or a carport standing over the surface (#1117); absent: open. */
+  cover?: GroundCover;
 }
 // --- end garden surfaces ---
+
+// --- Exterior extensions (#1117) ---
+/** What stands over a garden surface: an open pergola or a roofed carport. */
+export type GroundCover = 'pergola' | 'carport';
+
+/**
+ * A balcony (#1117): a slab with a railing out from one of an upper storey's
+ * outer walls (`wall`, a `shellWalls` id). `at` is its centre along the wall,
+ * in world metres (x for a wall along x, z for one along z); `width` runs
+ * along the wall, `depth` out from it. See lib/extensions.ts.
+ */
+export interface Balcony {
+  id: string;
+  wall: WallId | 'notch-x' | 'notch-z';
+  at: number;
+  width: number;
+  depth: number;
+}
+// --- end exterior extensions ---
 
 export interface RoomLayout {
   id?: string;
@@ -622,7 +712,27 @@ export interface RoomLayout {
   commission?: CommissionRef;
   /** Garden surfaces drawn on the lot (#924); absent is none. */
   grounds?: GroundPatch[];
+  /** The true sun's site (#1106), see lib/solar.ts; absent is the stylised sun. */
+  sunSite?: SunSite;
+  /** The cosy prompt this house is decorated under (#1124); see lib/cozy-prompts.ts. Never with `challenge` or `commission`. */
+  cozy?: LayoutCozy;
+  /** The materials take-off's rates (#1105); see lib/takeoff.ts. Absent: the defaults. */
+  takeoff?: TakeoffRates;
 }
+
+// --- true sun (#1106) ---
+/** Where the lot is, which way it faces and on what day the sun is read (lib/solar.ts). */
+export interface SunSite {
+  /** Degrees north (+) or south (−) of the equator, within ±89. */
+  latitude: number;
+  /** The compass bearing the street (front, −Z) side faces, degrees clockwise from north, [0, 360). */
+  bearing: number;
+  /** Day of the year, 1..365. */
+  day: number;
+  /** The built-in city the latitude came from (`SITE_CITY_LATITUDES`); absent, typed by hand. */
+  city?: string;
+}
+// --- end true sun ---
 
 /** Default floor-to-floor height of a storey in metres; see `FloorLayout.height`. */
 export const FLOOR_HEIGHT_METERS = 3;
@@ -678,6 +788,10 @@ export interface ViewSettings {
   showNpcs: boolean;
   /** When true, security cameras project an animated vision cone on the floor. */
   showCameraVision: boolean;
+  /** When true and the house has a sun site, rooms are shaded by their hours of direct sun (#1106). */
+  showSunHours?: boolean;
+  /** When true, the 2D plan shows the electrical layer: fitting symbols, switch links and a legend (#1112). */
+  showElectrical: boolean;
 }
 
 export type ThemeKey = 'modern' | 'rustic' | 'minimalist' | 'cozy' | 'tropical';

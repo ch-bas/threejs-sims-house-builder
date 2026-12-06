@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DECORATIVE_FPS, createFrameBudget } from './frame-budget';
+import { DECORATIVE_FPS, createFrameBudget, pauseDecorativeSteps } from './frame-budget';
 
 /** Tick `seconds` of animation frames at `hz`, `busy` or not; how many ticks ran the steps. */
 function run(budget: ReturnType<typeof createFrameBudget>, clock: { now: number }, seconds: number, hz: number, busy = false): number {
@@ -93,5 +93,26 @@ describe('the decorative frame budget (#671)', () => {
     budget.tick(0, true);
     budget.tick(100, true);
     expect(step).not.toHaveBeenCalled();
+  });
+
+  it('holds every step while an AR session runs, and starts the clock afresh after (#1119)', () => {
+    const budget = createFrameBudget();
+    const clock = { now: 0 };
+    const step = vi.fn((_delta: number) => true);
+    budget.add(step);
+    run(budget, clock, 1, 60);
+    const before = step.mock.calls.length;
+    const release = pauseDecorativeSteps();
+    const second = pauseDecorativeSteps();
+    expect(run(budget, clock, 2, 60, true)).toBe(0);
+    release();
+    release();
+    // One pause is still held.
+    expect(run(budget, clock, 1, 60)).toBe(0);
+    second();
+    run(budget, clock, 1, 60);
+    expect(step.mock.calls.length).toBeGreaterThan(before);
+    // The first run back steps one interval, not the time away.
+    expect(step.mock.calls[before]?.[0]).toBeLessThan(0.05);
   });
 });

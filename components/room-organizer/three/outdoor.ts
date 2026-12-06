@@ -1,12 +1,15 @@
 import { cutoutRect } from '../lib/footprint';
 import { discOnGround, type LaidGround } from '../lib/grounds';
+import { type FoliageKind, type Season, seasonFoliage, seasonGroundColor } from '../lib/seasons';
 import { GRASS_DROP, LOT_MARGIN, PAVEMENT_DEPTH, ROAD_DEPTH, groundHeightAt, hasNeighbourOn, outdoorGroundSize, roadEdges } from '../lib/site';
 import { removeAndDispose } from './builder-utils';
+import { buildCovers } from './extensions';
 import { buildGroundPatches, tintGroundPatches } from './ground-patches';
 import { fadeWithDistance, layGroundSurface } from './ground-surfaces';
 import { shutOutIndoorLampsUnder } from './outdoor-lamps';
 import { buildExcavationGeometry, buildTerrainGeometry, earthMaterial } from './terrain';
 import { DisposableLruCache } from './texture-lru';
+import type { StandingCover } from '../lib/extensions';
 import type { FootprintCutout, Frontage, GroundPatch, NeighbourSpec, TerrainSpec, Weather } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -21,12 +24,16 @@ const WEATHER_KEY = 'outdoorWeather';
 const GROUNDS_ROLE = 'grounds';
 
 const GRASS_COLOR = 0x6a9445;
+/** Where the last-applied season is remembered (#1121), like the weather. */
+const SEASON_KEY = 'outdoorSeason';
 
 /**
  * The grass colour under each weather (#189): a wet lawn reads darker and
  * duller, a snowed-over one goes near-white. Clear is the untouched colour.
+ * With a season (#1121) snow lies only in winter (`seasonGroundColor`).
  */
-export function outdoorGroundColor(weather: Weather): number {
+export function outdoorGroundColor(weather: Weather, season?: Season | null): number {
+  if (season) return seasonGroundColor(weather, season);
   switch (weather) {
     case 'rain': return 0x5b8240;
     case 'snow': return 0xcfd6de;
@@ -42,7 +49,7 @@ export function outdoorGroundColor(weather: Weather): number {
  */
 export function applyOutdoorWeather(scene: ThreeNS.Scene, weather: Weather): void {
   scene.userData[WEATHER_KEY] = weather;
-  const color = outdoorGroundColor(weather);
+  const color = outdoorGroundColor(weather, sceneSeason(scene));
   for (const obj of scene.children) {
     if (obj.userData.type !== OUTDOOR_TAG) continue;
     // Garden surfaces (#924) wear the weather in their own colours.
@@ -50,6 +57,47 @@ export function applyOutdoorWeather(scene: ThreeNS.Scene, weather: Weather): voi
     if (obj.userData.role !== GROUND_ROLE) continue;
     ((obj as ThreeNS.Mesh).material as ThreeNS.MeshStandardMaterial).color.setHex(color);
   }
+}
+
+/** The lot's planting that follows the season (#1121): each material's own colour, and how it turns. */
+const foliageMaterials = new WeakMap<ThreeNS.Material, { base: number; kind: FoliageKind; alt: boolean }>();
+
+function seasonal<M extends ThreeNS.MeshStandardMaterial>(material: M, kind: FoliageKind, alt = false): M {
+  foliageMaterials.set(material, { base: material.color.getHex(), kind, alt });
+  return material;
+}
+
+function sceneSeason(scene: ThreeNS.Scene): Season | null {
+  return (scene.userData[SEASON_KEY] as Season | undefined) ?? null;
+}
+
+/**
+ * Turn the lot's planting and lawn to a season (#1121): crowns and hedges
+ * recoloured (a colour uniform, so no shader changes), the bare winter
+ * crowns, flowers and tufts hidden. Remembered on the scene, like the
+ * weather, so a rebuilt lot starts in it. True when anything changed (the
+ * shadow map then needs redrawing: a bare crown casts less).
+ */
+export function applyOutdoorSeason(scene: ThreeNS.Scene, season: Season | null): boolean {
+  const before = sceneSeason(scene);
+  if (season === null) delete scene.userData[SEASON_KEY];
+  else scene.userData[SEASON_KEY] = season;
+  let changed = before !== season;
+  for (const obj of scene.children) {
+    if (obj.userData.type !== OUTDOOR_TAG) continue;
+    obj.traverse((node) => {
+      const mesh = node as ThreeNS.Mesh;
+      const look = mesh.isMesh ? foliageMaterials.get(mesh.material as ThreeNS.Material) : undefined;
+      if (!look) return;
+      const { color, visible } = seasonFoliage(look.base, look.kind, season ?? 'summer', look.alt);
+      const material = mesh.material as ThreeNS.MeshStandardMaterial;
+      if (material.color.getHex() !== color || mesh.visible !== visible) changed = true;
+      material.color.setHex(color);
+      mesh.visible = visible;
+    });
+  }
+  if (changed) applyOutdoorWeather(scene, (scene.userData[WEATHER_KEY] as Weather | undefined) ?? 'clear');
+  return changed;
 }
 
 /**
@@ -87,6 +135,8 @@ export interface OutdoorSite {
    * leave them clear.
    */
   grounds?: readonly LaidGround[];
+  /** The pergolas and carports that stand (#1117), as `standingCovers` gives them. */
+  covers?: readonly StandingCover[];
 }
 
 export function setOutdoorVisible(
@@ -132,7 +182,7 @@ export function setOutdoorVisible(
 
   // ---- 1. Grass plane (warm suburban green, or as the weather left it) ----
   const weather = (scene.userData[WEATHER_KEY] as Weather | undefined) ?? 'clear';
-  const grassMat = new THREE.MeshStandardMaterial({ color: outdoorGroundColor(weather), roughness: 1 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: outdoorGroundColor(weather, sceneSeason(scene)), roughness: 1 });
   const rich = site.richScenery !== false;
   const tile = site.groundTile !== undefined ? { pixels: site.groundTile } : {};
   layGroundSurface(THREE, grassMat, 'grass', { ...tile, macro: rich });
@@ -149,7 +199,7 @@ export function setOutdoorVisible(
   freezeMatrix(grass);
   scene.add(grass);
 
-  if (rich) scene.add(buildGroundSkirt(THREE, groundSize, (z) => groundAt(z) + GRASS_Y - SKIRT_DROP, outdoorGroundColor(weather), tile));
+  if (rich) scene.add(buildGroundSkirt(THREE, groundSize, (z) => groundAt(z) + GRASS_Y - SKIRT_DROP, outdoorGroundColor(weather, sceneSeason(scene)), tile));
 
   // The sides of the dig where the house cuts into the hill.
   const excavation = terrain ? buildExcavationGeometry(THREE, terrain, halfW, halfD, cutout) : null;
@@ -289,9 +339,17 @@ export function setOutdoorVisible(
     patches.userData.role = GROUNDS_ROLE;
     scene.add(patches);
   }
+  // A pergola or a carport over a surface (#1117).
+  const covers = buildCovers(THREE, site.covers ?? []);
+  if (covers) {
+    covers.userData.type = OUTDOOR_TAG;
+    scene.add(covers);
+  }
 
   // Everything out here is on the far side of a wall from the lamps indoors.
   for (const obj of scene.children) if (obj.userData.type === OUTDOOR_TAG) shutOutIndoorLampsUnder(THREE, obj);
+  // The season the lot was last shown in (#1121).
+  applyOutdoorSeason(scene, sceneSeason(scene));
 }
 
 /**
@@ -443,7 +501,7 @@ function scatterGrassTufts(
   // consumed in the exact same order as the old per-mesh loop so the scatter,
   // shade choice, and scale are visually identical.
   const tuftGeom = new THREE.SphereGeometry(0.18, 6, 5);
-  const tuftMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  const tuftMat = seasonal(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 'flower');
   const dark = new THREE.Color(0x5e9b2e);
   const bright = new THREE.Color(0x9bc55a);
   const half = groundSize / 2;
@@ -607,7 +665,7 @@ function scatterPerimeter(
 ): void {
   const onStreet = (z: number) => pavementFrom !== null && z < -pavementFrom;
   // Lumpy and faceted like the tree crowns beside them, not smooth balls.
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x3e7a35, roughness: 0.9, flatShading: true });
+  const bushMat = seasonal(new THREE.MeshStandardMaterial({ color: 0x3e7a35, roughness: 0.9, flatShading: true }), 'hedge');
   const bushGeom = buildLeafBlobGeometry(THREE, SHRUB_RADIUS, 11);
 
   // Trees: ring around three sides of the lot (skip the road side).
@@ -690,7 +748,7 @@ function scatterPerimeter(
   }
   if (blossomMatrices.length > 0) {
     const blossomGeom = new THREE.SphereGeometry(0.07, 8, 8);
-    const blossomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+    const blossomMat = seasonal(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), 'flower');
     const blossoms = new THREE.InstancedMesh(blossomGeom, blossomMat, blossomMatrices.length);
     blossomMatrices.forEach((m, i) => {
       blossoms.setMatrixAt(i, m);
@@ -705,7 +763,7 @@ function scatterPerimeter(
     scene.add(blossoms);
 
     const stemGeom = new THREE.CylinderGeometry(0.012, 0.015, 0.18, 5);
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0x336e1f, roughness: 0.9 });
+    const stemMat = seasonal(new THREE.MeshStandardMaterial({ color: 0x336e1f, roughness: 0.9 }), 'flower');
     const stems = new THREE.InstancedMesh(stemGeom, stemMat, stemMatrices.length);
     stemMatrices.forEach((m, i) => stems.setMatrixAt(i, m));
     stems.instanceMatrix.needsUpdate = true;
@@ -823,11 +881,11 @@ function addTree(
     for (const t of tiers) {
       const cone = piece(
         new THREE.ConeGeometry(t.r, t.h, 14),
-        forestPart(forest, `${kind.id}:needles:${t.dark ? 'dark' : 'light'}`, true, false, () => new THREE.MeshStandardMaterial({
+        forestPart(forest, `${kind.id}:needles:${t.dark ? 'dark' : 'light'}`, true, false, () => seasonal(new THREE.MeshStandardMaterial({
           color: t.dark ? kind.leafColor : kind.leafColorAlt,
           roughness: 0.95,
           flatShading: true,
-        }))
+        }), 'evergreen'))
       );
       cone.position.y = kind.trunkHeight + t.y + t.h / 2;
       cone.rotation.y = rng() * Math.PI * 2;
@@ -876,11 +934,11 @@ function addTree(
       const color = ci === 1 ? kind.leafColorAlt : kind.leafColor;
       const blob = piece(
         buildLeafBlobGeometry(THREE, kind.crownRadius * br, seed + i),
-        forestPart(forest, `${kind.id}:leaves:${ci}`, true, true, () => new THREE.MeshStandardMaterial({
+        forestPart(forest, `${kind.id}:leaves:${ci}`, true, true, () => seasonal(new THREE.MeshStandardMaterial({
           color,
           roughness: 0.95,
           flatShading: true,
-        }))
+        }), 'deciduous', ci === 1))
       );
       blob.position.set(
         bx * kind.crownRadius,

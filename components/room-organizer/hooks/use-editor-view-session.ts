@@ -35,6 +35,7 @@ export const INITIAL_VIEW_SETTINGS: ViewSettings = {
   showItemLabels: false,
   showNpcs: false,
   showCameraVision: true,
+  showElectrical: false,
 };
 
 export interface EditorViewSession {

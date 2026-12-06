@@ -5,10 +5,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useEditorView, useEditorViewActions, useViewSettings } from '../contexts';
 import { onRovingKeyDown } from '../hooks/roving-keys';
+import { useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { timePresetLabel, weatherLabel } from '../lib/i18n/names';
+import { sitePresetHour } from '../lib/solar';
 import { InlineIcon, type PlotcraftIconName } from '../plotcraft/icon';
 import { TIME_PRESETS, type TimePresetKey } from '../three/lighting';
+import { SunDateSlider } from './lazy-panels';
+import { SeasonLine } from './season-line';
 import type { Weather } from '../lib/types';
 
 const PRESETS: ReadonlyArray<{ key: TimePresetKey; icon: PlotcraftIconName }> = [
@@ -31,6 +35,8 @@ export function TimeOfDayPanel(): JSX.Element {
   const { setView, setAutoCycleLighting } = useEditorViewActions();
   const autoCycleLighting = useEditorView((state) => state.autoCycleLighting);
   const timeOfDay = view.timeOfDay;
+  // Dawn and Dusk at the true sunrise and sunset with a site (#1106).
+  const sunSite = useLayoutStore((state) => state.layout.sunSite ?? null);
   const disabled = view.view2D;
 
   const hours = Math.floor(timeOfDay);
@@ -57,6 +63,8 @@ export function TimeOfDayPanel(): JSX.Element {
           className="w-full"
           aria-label={t('panelsBBuild.timeOfDayAria')}
         />
+        <SunDateSlider />
+        <SeasonLine />
         <div className="grid grid-cols-4 gap-1">
           {PRESETS.map((preset) => (
             <Button
@@ -64,7 +72,7 @@ export function TimeOfDayPanel(): JSX.Element {
               size="sm"
               variant="outline"
               disabled={disabled}
-              onClick={() => setView((v) => ({ ...v, timeOfDay: TIME_PRESETS[preset.key] }))}
+              onClick={() => setView((v) => ({ ...v, timeOfDay: sitePresetHour(preset.key, TIME_PRESETS[preset.key], sunSite) }))}
               className="pc-fit-button pc-fit-button--sm text-[10px] h-8 px-1 flex flex-col"
             >
               <InlineIcon name={preset.icon} size={14} gap={false} />

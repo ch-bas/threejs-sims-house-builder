@@ -4,6 +4,7 @@ import { hitPinnedDimension } from '../canvas-2d/plan-measure';
 import { NO_PLAN_ZOOM, panPlan, pinchPlan, planZoomOf, setPlanZoom, zoomPlanAbout, type PlanZoom } from '../canvas-2d/plan-zoom';
 import { canvasToWorld, get2DViewTransform, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { requestZoneName } from '../lib/editor-notices';
+import { withCoverPosts } from '../lib/extensions';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan } from '../lib/floor-plan-fit';
 import { hasCollisions } from '../lib/geometry';
@@ -15,20 +16,26 @@ import { isWallMounted } from '../lib/opening-snap';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
+import { keepsToFloor, pressHold, restingChildren, trackHold } from '../lib/stacking';
 import { storeyPlan, withStoreyPlan } from '../lib/storey-plans';
 import { storeyHeight } from '../lib/storeys';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { wallSideAt, type WallSide } from '../lib/wall-sides';
 import { defaultZoneName, nextZoneColor, roomAt, zoneFromCorners, zoneFromRoom, zoneInPorch, type ZoneRect } from '../lib/zones';
 import { dragThresholdPx, keepsSelectionOnPress, pointerOnCanvas } from '../three/drag-handlers';
+import { deliveryOverlay } from './delivery-store';
 import { getGroundDrawKind } from './ground-draw';
 import { addCalibrationPoint, calibrationFitBounds, cornersFitOf, getPlanCalibration, marksCorners } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
+import { planOverlays } from './plan-overlays';
 import { PLAN_GESTURE_ATTR, planFit } from './scene-occluders';
+import { useToolShown } from './use-app-mode';
 import { useLayoutActions } from './use-layout-store';
 import type { DragCancelOptions } from './use-item-drag';
 import type { WallGrabInfo, WallMovePreview } from './use-wall-edit';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
+import type { PressHold, StackDragHint } from '../lib/stacking';
 import type { EntrancePlanOutline } from '../lib/street';
 import type { FloorLayout, FloorPlanTransform, FurnitureItem, GroundKind, RoomLayout, Vec2, ViewSettings } from '../lib/types';
 import type { HeldGesture } from '../three/drag-handlers';
@@ -185,10 +192,12 @@ export interface UseCanvas2DInteractionParams {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   layout: RoomLayout;
   activeFloor: FloorLayout;
-  view: Pick<ViewSettings, 'showMeasurements' | 'showWiFiSignals' | 'showHeatmap' | 'showFloorBelow' | 'drawZoneMode'> & {
+  view: Pick<ViewSettings, 'showMeasurements' | 'showWiFiSignals' | 'showHeatmap' | 'showFloorBelow' | 'drawZoneMode' | 'showSunHours'> & {
     drawWallMode?: boolean;
     /** The measure tool (#921): a tap places a snapped point, a drag pans. */
     measurementMode?: boolean;
+    /** The electrical layer (#1112), repainted with the plan. */
+    showElectrical?: boolean;
   };
   selectedItemId: string | null;
   extraSelectedIds: ReadonlySet<string>;
@@ -200,7 +209,7 @@ export interface UseCanvas2DInteractionParams {
   /** The same snap pipeline the 3D drag applies per move (use-item-placement). */
   snapPosition(id: string, x: number, z: number): GhostPlacement;
   onItemDragStart(id: string): void;
-  onItemDrag(id: string, x: number, z: number): void;
+  onItemDrag(id: string, x: number, z: number, hint?: StackDragHint): void;
   onItemDragEnd(id: string): void;
   onItemDragCancel(id: string, options?: DragCancelOptions): void;
   /** A drag began on a locked item: say why it stays put (#635). */
@@ -294,6 +303,10 @@ export function useCanvas2DInteraction(
 ): UseCanvas2DInteractionResult {
   const paramsRef = useRef(params);
   paramsRef.current = params;
+  // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
+  const electricalShown = useToolShown('electrical');
+  const electricalShownRef = useRef(electricalShown);
+  electricalShownRef.current = electricalShown;
   // Stable for the store's lifetime (use-layout-store), so the effect below
   // can close over it without re-subscribing.
   const layoutActions = useLayoutActions();
@@ -360,6 +373,9 @@ export function useCanvas2DInteraction(
       cycleTo: string | null;
       /** True once the pointer crossed the threshold and the session opened. */
       started: boolean;
+      /** The press, watched for a still hold, and whether the drag it became stays on the floor (#1115). */
+      hold: PressHold;
+      floorHold: boolean;
       /** Overlay members' start positions — mirrors use-item-drag's session. */
       origins: Map<string, { x: number; z: number }>;
       /** In-flight placements for the ghost repaint. */
@@ -535,7 +551,7 @@ export function useCanvas2DInteraction(
       const session = gesture?.started ? gesture : null;
       const wallMove = wallHold?.started ? paramsRef.current.wallMovePreview?.() : null;
       const items = session ? overlayGhostPlacements(activeFloor.items, session.latest) : (wallMove?.items ?? activeFloor.items);
-      const keepOut = floorKeepOut(layout, planFloorIndex(layout.floors, activeFloor));
+      const keepOut = withCoverPosts(floorKeepOut(layout, planFloorIndex(layout.floors, activeFloor)), layout, planFloorIndex(layout.floors, activeFloor));
       const draft = zoneGesture?.started && !zoneGesture.ground
         ? zoneFromCorners(zoneGesture.start, zoneGesture.latest, layout.width, layout.height, layout.cutout)
         : null;
@@ -545,10 +561,15 @@ export function useCanvas2DInteraction(
       const zones = edit
         ? { zones: (activeFloor.zones ?? []).map((zone) => (zone.id === edit.zoneId ? { ...zone, ...edit.latest } : zone)) }
         : {};
+      const overlays = planOverlays();
       render2DTopDown({
         canvas,
         layout,
         swingWarnings: true,
+        overlayDrawers: overlays,
+        // The checks measure the committed house: mid-gesture they would mark
+        // where things were, so they step aside until the release (#1107).
+        planChecks: session || edit || wallMove ? undefined : getPlanChecks(),
         floor: session || edit || wallMove ? { ...activeFloor, items, ...zones, ...(wallMove ? { interiorWalls: wallMove.walls } : {}) } : activeFloor,
         selectedItemId,
         extraSelectedIds,
@@ -556,6 +577,9 @@ export function useCanvas2DInteraction(
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
+        // The committed storey's rooms (#1106): a drag moves no window until it lands.
+        sunHours: overlays?.planSunHours(committed, committed.floors.findIndex((floor) => floor.id === activeFloor.id), view.showSunHours),
+        showElectrical: view.showElectrical === true && electricalShownRef.current,
         zoneDraft: draft,
         groundDraft: groundKind && groundRect ? { rect: groundRect, kind: groundKind } : null,
         roomsToName,
@@ -572,6 +596,7 @@ export function useCanvas2DInteraction(
         hudRects: fit.hudRects,
         zoom: planZoomOf(canvas),
         roomScores,
+        deliveryRoute: deliveryOverlay(),
         hasCollision: (item) =>
           hasCollisions(item, items, layout.width, layout.height, { keepOut, interiorWalls: wallMove?.walls ?? activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
       });
@@ -681,6 +706,9 @@ export function useCanvas2DInteraction(
       } catch {
         // Capture can throw if the pointer is already gone; safe to ignore.
       }
+      // A touch held still before it moved keeps the item on the floor (#1115).
+      session.hold = trackHold(session.hold, event.clientX, event.clientY, event.timeStamp);
+      session.floorHold = keepsToFloor(false, event.pointerType, session.hold);
       p.onItemDragStart(session.itemId);
       // Membership mirrors use-item-drag's session: the whole multi-select
       // when >1, with locked co-selected members left in place (#115).
@@ -691,6 +719,12 @@ export function useCanvas2DInteraction(
         if (item.locked && id !== session.itemId) continue;
         session.origins.set(id, { x: item.position.x, z: item.position.z });
         session.latest.set(id, { x: item.position.x, z: item.position.z });
+      }
+      // What stands on a dragged surface rides with it (#1115), as in use-item-drag.
+      for (const child of restingChildren(new Set(session.origins.keys()), p.activeFloor.items)) {
+        if (!child.position) continue;
+        session.origins.set(child.id, { x: child.position.x, z: child.position.z });
+        session.latest.set(child.id, { x: child.position.x, z: child.position.z });
       }
     };
 
@@ -940,6 +974,8 @@ export function useCanvas2DInteraction(
         selectOnRelease: keepSelection,
         cycleTo,
         started: false,
+        hold: pressHold(event.clientX, event.clientY, event.timeStamp),
+        floorHold: false,
         origins: new Map(),
         latest: new Map(),
       };
@@ -1109,7 +1145,10 @@ export function useCanvas2DInteraction(
       if (!session.started) {
         const dx = event.clientX - session.downClientX;
         const dy = event.clientY - session.downClientY;
-        if (dx * dx + dy * dy < session.threshold * session.threshold) return;
+        if (dx * dx + dy * dy < session.threshold * session.threshold) {
+          session.hold = trackHold(session.hold, event.clientX, event.clientY, event.timeStamp);
+          return;
+        }
         beginDrag(event);
       }
       const p = paramsRef.current;
@@ -1131,7 +1170,7 @@ export function useCanvas2DInteraction(
         world.z + session.grabOffset.z
       );
       // Defers the state dispatch to release (use-item-drag's fast path).
-      p.onItemDrag(session.itemId, snapped.x, snapped.z);
+      p.onItemDrag(session.itemId, snapped.x, snapped.z, { floorOnly: session.floorHold || event.altKey });
       const origin = session.origins.get(session.itemId);
       session.latest.set(session.itemId, snapped);
       if (origin) {

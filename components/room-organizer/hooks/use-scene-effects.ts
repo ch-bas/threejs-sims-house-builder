@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type RefObject, type MutableRefObject } from 'react';
 import { onPlanZoom, planZoomOf } from '../canvas-2d/plan-zoom';
 import { addFloorPlanRepaintHandler, clearFloorPlanDecodes, keepFloorPlanDecodes, render2DTopDown, type Render2DOptions } from '../canvas-2d/render';
 import { useLengthUnit } from '../contexts';
 import { DEFAULT_FLOOR_PLAN_OPACITY } from '../lib/constants';
 import { planContactShadow } from '../lib/contact-shadow';
+import { balconiesSceneKey, coversFromSceneKey, coversSceneKey, withCoverPosts } from '../lib/extensions';
 import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut, type KeepOutBuilding } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
@@ -27,12 +28,15 @@ import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { hasNeighbours, lowestGround } from '../lib/site';
+import { stylisedHour } from '../lib/solar';
+import { restElevation } from '../lib/stacking';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
 import { storeyPlan } from '../lib/storey-plans';
 import { buildingHeight, floorElevation, interiorWallHeight, itemForStorey, storeyHeight, underRoof } from '../lib/storeys';
 import { ENTRANCE_WALL_ID, entranceGeometry, entranceWallCut } from '../lib/street';
 import { generateStreet } from '../lib/street-row';
 import { shadowCasterBounds, type ShadowBox } from '../lib/sun-shadow';
+import { itemPhotoRef, userImageRefs } from '../lib/user-images';
 import { floorPlanFingerprint } from '../lib/version-history';
 import { sceneWallDisplay, walkthroughCeiling, walkthroughPartitionHeight, walkthroughPit } from '../lib/walkthrough-view';
 import { zoneFinishesKey, zoneFloorPatches } from '../lib/zones';
@@ -43,6 +47,7 @@ import { applyCollisionTint, fadeGroup } from '../three/collision-tint';
 import { buildContactShadow, removeContactShadows } from '../three/contact-shadow';
 import { FURNITURE_REVISION_KEY } from '../three/drag-handlers';
 import { buildEntrance } from '../three/entrance';
+import { addBalconies } from '../three/extensions';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { releaseDetailTextures } from '../three/furniture-materials';
 import {
@@ -56,7 +61,7 @@ import {
   renderWallGhosts,
 } from '../three/interior-walls';
 import { clearItemLabels, renderItemLabels } from '../three/item-labels';
-import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSkyProfile, isLampPrewarmHour, prewarmLampPool } from '../three/lighting';
+import { applyIndoorFill, applyLampPool, applyTimeOfDay, computeSiteSkyProfile, isLampPrewarmHour, prewarmLampPool } from '../three/lighting';
 import { clearMeasurement, renderMeasurement } from '../three/measurement';
 import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
@@ -70,16 +75,34 @@ import { addSignalOverlays } from '../three/signal-overlay';
 import { STAIRWELL_RAIL_TAG, buildStairwellRail, clearStairwellRails } from '../three/stairwell-rail';
 import { setLowShellDetail } from '../three/texture-settings';
 import { applyTvScreens } from '../three/tv-screens';
+import {
+  dressItemPhoto,
+  keepUserImageTextures,
+  resetUserImageScene,
+  subscribeUserImages,
+  surfaceTexture,
+  userImageReady,
+  userImagesVersion,
+} from '../three/user-image-textures';
 import { classifyOpeningOwners, computeFloorOpenings, computeWallOpenings, type OpeningOwner } from '../three/wall-openings';
+import { deliveryOverlay } from './delivery-store';
+import { useLazyPart } from './lazy-part';
 import { calibrationFitBounds, cornersFitOf, marksCorners, usePlanCalibration } from './plan-calibration';
+import { getPlanChecks } from './plan-checks';
+import { planOverlays, planOverlaysPart } from './plan-overlays';
 import { observeSceneOccluders, planFit } from './scene-occluders';
+import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
+import { usePhotoModeActive } from './use-photo-mode';
+import { useGardenLooks } from './use-seasons';
 import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
 import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
-import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, ViewSettings } from '../lib/types';
+import type { GardenLook } from '../lib/seasons';
+import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, SunSite, ViewSettings } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
+import type { SunTint } from '../three/sun-hours-overlay';
 import type * as ThreeNS from 'three';
 
 /**
@@ -150,6 +173,8 @@ interface PlannedFurniture {
   shutters?: readonly [boolean, boolean];
   /** In an outer wall the storey hides through Wall visibility (#965). */
   ownerHidden: boolean;
+  /** A garden piece's season and growth (#1121, #1122). */
+  look?: GardenLook;
 }
 
 /** How far the viewer moves before the lamp pool goes to the lamps nearest them (#393). */
@@ -212,6 +237,8 @@ export interface UseSceneEffectsParams {
   lampsOff?: ReadonlySet<string>;
   /** TVs the walker switched on in EXPLORE (#910), by item id: session state too. */
   tvsOn?: ReadonlySet<string>;
+  /** The placed pet walking in EXPLORE (#1123): its baked contact patch is left out. */
+  walkingPetId?: string | null;
 }
 
 const NO_LAMPS_OFF: ReadonlySet<string> = new Set();
@@ -251,8 +278,11 @@ export function useSceneEffects({
   walkLampStorey,
   lampsOff = NO_LAMPS_OFF,
   tvsOn = NO_TVS_ON,
+  walkingPetId = null,
 }: UseSceneEffectsParams): void {
   const activeFloorY = floorElevation(layout.floors, activeFloorIndex);
+  // The electrical layer (#1112) is a professional tool: game mode hides it, switch or not.
+  const electricalShown = useToolShown('electrical');
   // The furniture groups in the scene by furnitureMeshKey, with the build
   // key each was built from (#404).
   const furnitureMeshesRef = useRef(new Map<string, { group: ThreeNS.Group; buildKey: string }>());
@@ -353,10 +383,32 @@ export function useSceneEffects({
           floor.facade,
           floor.hiddenWalls,
           zoneFinishesKey(floor),
+          // The player's own images (#1111).
+          floor.floorImage,
+          floor.wallImage,
         ])
       ),
     [layout.floors]
   );
+  // Which of the floors' and walls' own images (#1111) are decoded: one
+  // ready rebuilds the shell and the partitions that wear it, once.
+  const userImagesTick = useSyncExternalStore(subscribeUserImages, userImagesVersion, userImagesVersion);
+  const surfaceImagesReadyKey = useMemo(
+    () =>
+      layout.floors
+        .flatMap((floor) => [floor.floorImage, floor.wallImage, ...(floor.interiorWalls ?? []).flatMap((wall) => [wall.image, wall.imageB])])
+        .map((image) => (image && userImageReady(image.ref) ? '1' : '0'))
+        .join(''),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [layout.floors, userImagesTick]
+  );
+  // The images the house names stay decoded, whatever their number; one it
+  // no longer names is freed. All of them at unmount.
+  const userImageRefsKey = useMemo(() => userImageRefs({ floors: layout.floors }).join(' '), [layout.floors]);
+  useEffect(() => {
+    keepUserImageTextures(userImageRefsKey === '' ? [] : userImageRefsKey.split(' '));
+  }, [userImageRefsKey]);
+  useEffect(() => () => resetUserImageScene(), []);
 
   // Which outer walls each storey builds: a door or window in one stands back
   // in its reveal (#758).
@@ -411,6 +463,8 @@ export function useSceneEffects({
     () => planFurniture(entranceBuilding, allFloors, activeFloorIndex),
     [entranceBuilding, allFloors, activeFloorIndex]
   );
+  // The garden pieces' season and growth (#1121, #1122): a change rebuilds only those.
+  const gardenLooks = useGardenLooks(layout.sunSite);
   const itemsKey = useMemo(() => furnitureItemsKey(furniturePlan), [furniturePlan]);
   const collisionKey = useMemo(() => furnitureCollisionKey(furniturePlan), [furniturePlan]);
   // What the overlays read, so a sofa's colour or a chair nudge doesn't
@@ -438,6 +492,10 @@ export function useSceneEffects({
   // Garden surfaces (#924): what the lot draws of them, as a value; and of
   // those the decks garden items stand on, all their heights read.
   const groundsKey = useMemo(() => groundsSceneKey(layout), [layout]);
+  // The pergolas and carports as they stand (#1117): posts, height under a balcony or the eaves.
+  const coversKey = useMemo(() => coversSceneKey(layout), [layout]);
+  // Balconies (#1117): what the shell builds of them, as a value.
+  const balconiesKey = useMemo(() => balconiesSceneKey(layout), [layout]);
   const raisedKey = useMemo(() => raisedGroundsKey(groundsKey), [groundsKey]);
   const lampsKeys = useMemo(() => {
     const rendered = { activeFloorIndex: litStorey, showAllFloors: litAllFloors };
@@ -572,6 +630,8 @@ export function useSceneEffects({
         // Room corners (#754): head strips where a storey or a roof closes the room.
         roomCorners: { head: index < layout.floors.length - 1 || roofClosesTop, ceilingHoles: computeFloorOpenings(floor) },
         onTextureLoaded: invalidate,
+        floorImage: surfaceTexture(THREE, floor.floorImage),
+        wallImage: surfaceTexture(THREE, floor.wallImage),
       });
       // The reveals and soffit are part of the north wall, so they are built
       // exactly when that wall is: not on the traced ground floor (buildRoom
@@ -593,6 +653,8 @@ export function useSceneEffects({
           else scene.add(group);
         }
       }
+      // Balconies (#1117) out from the storey's outer walls.
+      addBalconies(THREE, scene, layout, index, ROOM_OBJECT_TAGS.Floor, ghostOpacity);
       tagStorey(scene, firstChild, index);
     }
 
@@ -616,11 +678,13 @@ export function useSceneEffects({
     // when interior walls do — without this dep a door claimed by a new
     // interior wall stays double-cut into the exterior wall (#119).
     layout.width, layout.height, cutoutKey, shellFinishesKey, wallOpeningsKey, interiorWallsKey, storeyHeightsKey, layout.terrain, layout.entrance,
-    tracedPlansKey,
+    tracedPlansKey, surfaceImagesReadyKey,
     view.floorPlan3DEffect, allFloors, ghostOtherFloors,
     shellActiveKey,
     // Linings and room corners (#754, #758).
     lowShellDetail, roofClosesTop, layout.floors.length,
+    // Balconies (#1117).
+    balconiesKey,
   ]);
 
   // The rooms' head strips (#754) show only while walking, under a drawn ceiling.
@@ -789,11 +853,14 @@ export function useSceneEffects({
         const shutters = droppedShutters(item, revealBuilding);
         // #965: a door or window in a wall hidden through Wall visibility goes with it.
         const ownerHidden = openingOnHiddenWall(owner, revealContext);
-        const standY = (item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY;
-        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) });
+        // On a surface's level (#1115), else the ground or deck under a garden item, else the floor.
+        const standY = ((item.position ? gardenStandY(item, index, item.position, site) : null) ?? floorY) + restElevation(item, items);
+        // The season and the growth of a garden piece (#1121, #1122).
+        const look = gardenLooks.lookOf(item);
+        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}) })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) })
         );
       });
     }
@@ -811,13 +878,17 @@ export function useSceneEffects({
       if (!spec || buildKey === undefined) continue;
       const stale = meshes.get(key);
       if (stale) removeAndDispose(scene, stale.group);
-      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters);
+      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters, spec.look);
       // Covers builder parts that bypass the shared material() helper (#167).
       if (spec.collision) applyCollisionTint(group);
       if (ghostOtherFloors && !spec.isActive) ghostifyGroup(group);
       group.userData.type = ROOM_OBJECT_TAGS.Furniture;
       group.userData.id = spec.item.id;
       scene.add(group);
+      // The player's own photo (#1111), once its image is decoded; not under
+      // the collision tint or on a ghosted storey.
+      const photo = spec.collision || (ghostOtherFloors && !spec.isActive) ? null : itemPhotoRef(spec.fitted);
+      if (photo) dressItemPhoto(THREE, group, photo, invalidate);
       meshes.set(key, { group, buildKey });
       changed = true;
     }
@@ -889,18 +960,24 @@ export function useSceneEffects({
     // Not read in the body: createFurnitureModel picks the rigged person up
     // from the model cache, and this re-runs the build once it's filled.
     peopleModelReady,
+    // The garden's season and growth (#1121, #1122).
+    gardenLooks,
   ]);
 
   // Baked contact shadows (#754), one per solid storey on screen. The plans
   // are the key: a repaint or a colour change leaves them equal, and a drag
   // only commits at the drop, so this never runs per move. A ghosted storey
   // shows none.
+  // The pet walking in EXPLORE (#1123) leaves no patch on its spot.
   const contactPlans = useMemo(
     () =>
-      furniturePlan.flatMap(({ index }) =>
-        ghostOtherFloors && index !== activeFloorIndex ? [] : (planContactShadow(entranceBuilding, index) ?? [])
-      ),
-    [furniturePlan, entranceBuilding, ghostOtherFloors, activeFloorIndex]
+      furniturePlan.flatMap(({ index }) => {
+        if (ghostOtherFloors && index !== activeFloorIndex) return [];
+        const plan = planContactShadow(entranceBuilding, index);
+        if (!plan) return [];
+        return walkingPetId === null ? [plan] : [{ ...plan, blobs: plan.blobs.filter((blob) => blob.id !== walkingPetId) }];
+      }),
+    [furniturePlan, entranceBuilding, ghostOtherFloors, activeFloorIndex, walkingPetId]
   );
   const contactKey = useMemo(() => JSON.stringify(contactPlans), [contactPlans]);
   useEffect(() => {
@@ -1051,6 +1128,34 @@ export function useSceneEffects({
     view.showWiFiSignals, view.showCameraVision, walkthroughActive, ghostedActiveStorey,
   ]);
 
+  // Sun hours per room (#1106): the active storey's floor tinted by its
+  // approximate hours of direct sun, as on the plan. Keyed on the figures,
+  // so an edit that changes no room's sun rebuilds nothing.
+  // Never in a photo: photo mode hides every overlay of the editor.
+  const photoActive = usePhotoModeActive();
+  const sunHoursShown = view.showSunHours === true && layout.sunSite !== undefined && !walkthroughActive && !photoActive;
+  // Its code is in the overlays' chunk (hooks/plan-overlays.ts), asked for as the tint first shows;
+  // after a failed load, again on the next change to the house (the tint never stays off for good).
+  const overlays = useLazyPart(planOverlaysPart, sunHoursShown, layout);
+  const sunHoursKey = sunHoursShown && layout.sunSite && overlays
+    ? JSON.stringify(overlays.cachedRoomSunHours(layout, activeFloorIndex, layout.sunSite).map(({ room, hours }): SunTint => ({ outline: room.outline, holes: room.holes ?? [], hours })))
+    : '';
+  const sunHoursFloorY = floorElevation(layout.floors, activeFloorIndex);
+  useEffect(() => {
+    invalidate();
+    if (!isReady) return;
+    const THREE = threeModuleRef.current;
+    const scene = sceneRef.current;
+    if (!THREE || !scene || !overlays) return;
+    overlays.removeSunHoursOverlay(scene);
+    if (!sunHoursKey) return;
+    scene.add(overlays.buildSunHoursOverlay(THREE, JSON.parse(sunHoursKey) as SunTint[], sunHoursFloorY));
+    return () => {
+      overlays.removeSunHoursOverlay(scene);
+      invalidate();
+    };
+  }, [isReady, invalidate, threeModuleRef, sceneRef, sunHoursKey, sunHoursFloorY, overlays]);
+
   // Lighting. The sun's shadow camera is fitted to everything that casts a
   // shadow (#282); the box is a string so the effect keys on its value.
   const shadowBoxKey = JSON.stringify(
@@ -1064,6 +1169,9 @@ export function useSceneEffects({
       ...(layout.neighbours ? { neighbours: layout.neighbours } : {}),
     })
   );
+  // The true sun's site (#1106), by value: absent keeps the stylised sun.
+  const sunSiteKey = layout.sunSite ? JSON.stringify(layout.sunSite) : '';
+  const sunSite = useMemo(() => (sunSiteKey ? (JSON.parse(sunSiteKey) as SunSite) : null), [sunSiteKey]);
   useEffect(() => {
     invalidate();
     if (!isReady) return;
@@ -1072,11 +1180,11 @@ export function useSceneEffects({
     if (!THREE || !scene) return;
 
     // The weather overcasts the same profile and tints the lot's ground (#189).
-    applyTimeOfDay(THREE, scene, view.timeOfDay, view.weather, JSON.parse(shadowBoxKey) as ShadowBox);
+    applyTimeOfDay(THREE, scene, view.timeOfDay, view.weather, JSON.parse(shadowBoxKey) as ShadowBox, sunSite);
     // The sun's angle/position changed, so the (static) shadow map must be
     // recomputed or shadows would stay frozen at the previous time of day.
     requestShadowUpdate();
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.timeOfDay, view.weather, shadowBoxKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.timeOfDay, view.weather, shadowBoxKey, sunSite]);
 
   // Lamps (#393): a fixed pool of point lights given to the lamps nearest
   // where the viewer is — the orbit target, or the walker in walkthrough —
@@ -1085,7 +1193,9 @@ export function useSceneEffects({
   // 400 ms catches orbit gestures, presets, floor switches and walking alike,
   // never per frame. Point lights cast no shadow, so neither the sky nor the
   // shadow map is rebuilt here.
-  const skyAtHour = useMemo(() => computeSkyProfile(view.timeOfDay), [view.timeOfDay]);
+  const skyAtHour = useMemo(() => computeSiteSkyProfile(view.timeOfDay, 'clear', sunSite), [view.timeOfDay, sunSite]);
+  // The lamps' shaders warm up before the true dusk too (#1106).
+  const lampHour = sunSite ? stylisedHour(sunSite.latitude, sunSite.day, view.timeOfDay) : view.timeOfDay;
   const lampLevel = skyAtHour.lamps;
   useEffect(() => {
     invalidate();
@@ -1113,7 +1223,7 @@ export function useSceneEffects({
     const camera = cameraRef.current;
     // Before dusk, compile the lit-pool shaders so the lamps come on without
     // a stall; repeated each hour step, it only compiles what is new.
-    if (lampLevel === 0 && lamps.length > 0 && isLampPrewarmHour(view.timeOfDay) && renderer && camera) {
+    if (lampLevel === 0 && lamps.length > 0 && isLampPrewarmHour(lampHour) && renderer && camera) {
       prewarmLampPool(renderer, scene, camera);
     }
     // With no more lamps than lights every lamp is lit wherever you look.
@@ -1123,7 +1233,7 @@ export function useSceneEffects({
       if (Math.hypot(focus.x - last.x, focus.y - last.y, focus.z - last.z) > LAMP_REASSIGN_DISTANCE) assign(focus);
     }, 400);
     return () => window.clearInterval(timer);
-  }, [isReady, invalidate, sceneRef, controlsRef, rendererRef, cameraRef, lampsKey, keepLampPoolLit, lampLevel, view.timeOfDay, walkthroughActive]);
+  }, [isReady, invalidate, sceneRef, controlsRef, rendererRef, cameraRef, lampsKey, keepLampPoolLit, lampLevel, lampHour, walkthroughActive]);
 
   // Outdoor
   // Read once per choice: it asks matchMedia.
@@ -1143,11 +1253,12 @@ export function useSceneEffects({
       ...(layout.neighbours ? { neighbours: layout.neighbours } : {}),
       ...(layout.frontage ? { frontage: layout.frontage } : {}),
       ...(groundsKey ? { grounds: groundsFromSceneKey(groundsKey) } : {}),
+      ...(coversKey ? { covers: coversFromSceneKey(coversKey) } : {}),
     });
     // Trees/shrubs are shadow casters; the shadow map is static (autoUpdate off)
     // so it must be told the caster set changed.
     requestShadowUpdate();
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.showOutdoor, layout.width, layout.height, layout.cutout, layout.terrain, layout.neighbours, layout.frontage, groundTile, richScenery, groundsKey]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, view.showOutdoor, layout.width, layout.height, layout.cutout, layout.terrain, layout.neighbours, layout.frontage, groundTile, richScenery, groundsKey, coversKey]);
 
   // The street of neighbours (#202, #310). Never touched by applyWallDisplay,
   // so they stay put in every wall-display mode (#201). Keyed on exactly what
@@ -1250,6 +1361,7 @@ export function useSceneEffects({
           wallHeight,
           ...(wallHeights ? { wallHeights } : {}),
           storeyHeight: storeyHeight(floor),
+          faceImage: (wall, side) => surfaceTexture(THREE, side === 'a' ? wall.image : wall.imageB),
         }
       );
       tagStorey(scene, firstChild, index);
@@ -1269,7 +1381,7 @@ export function useSceneEffects({
     // door/window opening candidates only; the two keys cover exactly that,
     // so a furniture edit doesn't re-extrude every interior wall.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, interiorWallsKey, porchFacadeKey, wallOpeningsKey, storeyHeightsKey, shellActiveKey, allFloors, ghostOtherFloors, walkthroughActive, layout.width, layout.height, cutoutKey, layout.entrance, layout.terrain]);
+  }, [isReady, invalidate, requestShadowUpdate, threeModuleRef, sceneRef, cameraRef, interiorWallsKey, surfaceImagesReadyKey, porchFacadeKey, wallOpeningsKey, storeyHeightsKey, shellActiveKey, allFloors, ghostOtherFloors, walkthroughActive, layout.width, layout.height, cutoutKey, layout.entrance, layout.terrain]);
 
   // The guard rail round each storey's stairwells (#923), shown and hidden
   // with the partitions.
@@ -1501,9 +1613,12 @@ export function useSceneEffects({
     }
     const terrain = terrainFrontY !== undefined && terrainBackY !== undefined ? { frontY: terrainFrontY, backY: terrainBackY } : undefined;
     const site = { width: layout.width, height: layout.height, cutout: layout.cutout, terrain, grounds: groundsFromSceneKey(raisedKey) };
-    renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) =>
-      item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null
-    );
+    renderItemLabels(THREE, scene, activeFloor.items, activeFloorY, activeFloor, underRoof(layout, activeFloorIndex), (item) => {
+      const ground = item.position ? gardenStandY(item, activeFloorIndex, item.position, site) : null;
+      // Over the surface it stands on (#1115).
+      const rest = restElevation(item, activeFloor.items);
+      return rest > 0 ? (ground ?? activeFloorY) + rest : ground;
+    });
     // activeFloor.items is read through labelsKey only (#409); the storey
     // height, which places a hung item's label (#657), through its key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1649,7 +1764,7 @@ export function useSceneEffects({
     const canvas = canvas2DRef.current;
     if (!canvas) return undefined;
 
-    const keepOut = floorKeepOut(entranceBuilding, activeFloorIndex);
+    const keepOut = withCoverPosts(floorKeepOut(entranceBuilding, activeFloorIndex), layout, activeFloorIndex);
     const viewFit = planViewFit(layout, activeFloor);
     const { offPlan } = viewFit;
     // Marking the house's corners (#726), the whole calibrated image fits.
@@ -1670,10 +1785,13 @@ export function useSceneEffects({
       if (canvas.height !== backingHeight) canvas.height = backingHeight;
 
       const { insets, padding, hudRects } = planFit(canvas, boundsSize(fitBounds));
+      const overlays = planOverlays();
       render2DTopDown({
         canvas,
         layout,
         swingWarnings: true,
+        overlayDrawers: overlays,
+        planChecks: getPlanChecks(),
         floor: activeFloor,
         selectedItemId,
         extraSelectedIds,
@@ -1681,6 +1799,8 @@ export function useSceneEffects({
         showWiFiSignals: view.showWiFiSignals,
         showHeatmap: view.showHeatmap,
         showFloorBelow: view.showFloorBelow,
+        sunHours: overlays?.planSunHours(layout, activeFloorIndex, view.showSunHours),
+        showElectrical: view.showElectrical && electricalShown,
         ...planEditRef.current,
         hasCollision: (item) => hasCollisions(item, activeFloor.items, layout.width, layout.height, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
         // The plan fits the room and the items outside it, in the part of
@@ -1695,6 +1815,7 @@ export function useSceneEffects({
         zoom: planZoomOf(canvas),
         unit: lengthUnit,
         roomScores,
+        deliveryRoute: deliveryOverlay(),
       });
     };
 
@@ -1738,7 +1859,7 @@ export function useSceneEffects({
       removeRepaintHandler();
       if (paint2DRef.current === paint) paint2DRef.current = null;
     };
-  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
+  }, [invalidate, canvas2DRef, view.view2D, view.showMeasurements, view.showWiFiSignals, view.showHeatmap, view.showFloorBelow, view.showSunHours, view.showElectrical, electricalShown, layout, activeFloor, activeFloorIndex, entranceBuilding, selectedItemId, extraSelectedIds, lengthUnit, roomScores, cornersFloor, cornersImageWidth, cornersImageHeight]);
 
   // The dock folding, the tray opening or a panel mounting moves the plan's
   // free area: repaint. Keyed on the view alone, so a layout edit doesn't

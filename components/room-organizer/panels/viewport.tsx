@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useLengthUnit } from '../contexts';
+import { useEditorViewStore, useLengthUnit } from '../contexts';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
@@ -87,7 +87,9 @@ export function Viewport(props: ViewportProps): JSX.Element {
   const showError = Boolean(props.error);
   // Named images for assistive technology (#436); the lot badge's fallback name.
   const t = useT();
-  const houseName = props.layout.name ? shownHouseName(props.layout.name, props.layout.commission, props.layout.challenge) : t('panelsBWalk.untitledHome');
+  // Read at the key press: the walking pet's id (#1123), never rendered.
+  const viewStore = useEditorViewStore();
+  const houseName = props.layout.name ? shownHouseName(props.layout.name, props.layout.commission, props.layout.challenge, props.layout.cozy) : t('panelsBWalk.untitledHome');
 
   // Foreign-drag guard (#166): only the app's own catalog payload is accepted.
   // Without the types check, dragover preventDefault advertised a drop target
@@ -180,13 +182,16 @@ export function Viewport(props: ViewportProps): JSX.Element {
       return;
     }
     if (event.key !== EDIT_KEYS.tab) return;
-    const next = cycleItem(props.activeFloor.items, props.selectedItem?.id ?? null, event.shiftKey ? -1 : 1);
+    // The placed pet is hidden while its figure walks (#1123): Tab passes it by.
+    const walkingPetId = viewStore.getState().walkingPetId;
+    const cyclable = walkingPetId === null ? props.activeFloor.items : props.activeFloor.items.filter((item) => item.id !== walkingPetId);
+    const next = cycleItem(cyclable, props.selectedItem?.id ?? null, event.shiftKey ? -1 : 1);
     if (!next) return;
     event.preventDefault();
     // A held Tab steps once: focus stays on the scene meanwhile.
     if (event.repeat) return;
     props.onKeyboardSelect?.(next.id);
-    announce(selectionAnnouncement(props.activeFloor.items, next.id), { tag: `${SELECT_TAG}${next.id}` });
+    announce(selectionAnnouncement(cyclable, next.id), { tag: `${SELECT_TAG}${next.id}` });
   };
   const sceneKeyRef = useRef(handleSceneKey);
   sceneKeyRef.current = handleSceneKey;

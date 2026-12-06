@@ -6,12 +6,14 @@ import {
   GRID_SIZE_METERS,
   MAX_FLOORS,
 } from '../lib/constants';
+import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../lib/custom-furniture';
 import { blockedDoorIds } from '../lib/door-clearance';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
 import { t } from '../lib/i18n';
+import { itemLabel } from '../lib/i18n/names';
 import { onLotRun } from '../lib/item-run';
 import { INTERIOR_WALL_THICKNESS, isOpening } from '../lib/opening-snap';
 import { openingWallContext } from '../lib/opening-walls';
@@ -22,15 +24,21 @@ import { roomScoreLine, type RoomScore } from '../lib/room-score';
 import { storeyPlan, storeyPlanOf } from '../lib/storey-plans';
 import { entrancePlanOutline, planFloorIndex } from '../lib/street';
 import { hasFloorFinish, regionShape, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
+import { drawExtensions } from './extensions-plan';
 import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
+import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
+import type { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
+import type { drawPlanChecks, PlanChecksOverlay } from './plan-checks';
+import type { drawSunHours, drawSunHoursLegend, sunHoursLabelBoxes } from './sun-hours-overlay';
 import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
+import type { RoomSunHours } from '../lib/sun-hours';
 import type { FloorLayout, FurnitureItem, GroundKind, RoomLayout, Vec2, WallId } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
 
@@ -48,6 +56,8 @@ export interface Render2DOptions {
   showMeasurements: boolean;
   showWiFiSignals: boolean;
   showHeatmap?: boolean;
+  /** The electrical layer (#1112): fitting symbols, switch links and their legend over the furniture. */
+  showElectrical?: boolean | undefined;
   /** Paint the storey below faintly under the grid (#624). Only the full-size plan passes it. */
   showFloorBelow?: boolean;
   /** The zone rectangle being dragged out, drawn over everything as a dashed outline (#155). */
@@ -84,6 +94,8 @@ export interface Render2DOptions {
   hasCollision: (item: FurnitureItem) => boolean;
   /** Wash a door's swing amber where something stands in it (#917): the editor's plan, not prints or thumbnails. */
   swingWarnings?: boolean | undefined;
+  /** The plan checks (#1107, #1108): the kitchen triangle and the access marks. The editor's plan only. */
+  planChecks?: PlanChecksOverlay | undefined;
   /**
    * Margin (CSS px) around the room. The default suits the full-screen 2D
    * view; small consumers (the 180×130 minimap) must pass a small value or
@@ -129,8 +141,32 @@ export interface Render2DOptions {
    * The active storey's room scores by zone id (`activeStoreyRoomScores`, #905):
    * the on-screen plan writes "Kitchen · ★★★☆☆" under a scored zone's name.
    * Game state, not drawing data: thumbnails, the blueprint and the exports never pass it.
+   * `moodLine` (#1125) is the room's cosiness reading ("Cosy ♥♥♥♥♡"), drawn on a tag of its own under the stars.
    */
-  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'>> | undefined;
+  roomScores?: ReadonlyMap<string, Pick<RoomScore, 'type' | 'stars'> & { moodLine?: string }> | undefined;
+  /** The sun-hours overlay (#1106): the active storey's rooms with their hours, and the site's day. The editor's plan only. */
+  sunHours?: { rooms: readonly RoomSunHours[]; day: number } | undefined;
+  /** The delivery check's route and pinch point (#1109): the editor's plan, never prints, thumbnails or exports. */
+  deliveryRoute?: DeliveryOverlay | null | undefined;
+  /**
+   * The drawers of the sun hours, the electrical layer, the plan checks and
+   * the delivery route: kept out of this module so the editor loads them on
+   * first use (`hooks/plan-overlays.ts`); the blueprint passes the electrical
+   * ones it imports itself. An overlay whose drawers aren't passed isn't drawn.
+   */
+  overlayDrawers?: Partial<PlanOverlayDrawers> | null | undefined;
+}
+
+/** What `overlayDrawers` holds. */
+export interface PlanOverlayDrawers {
+  drawSunHours: typeof drawSunHours;
+  sunHoursLabelBoxes: typeof sunHoursLabelBoxes;
+  drawSunHoursLegend: typeof drawSunHoursLegend;
+  drawElectricalLayer: typeof drawElectricalLayer;
+  drawElectricalLegend: typeof drawElectricalLegend;
+  electricalLegendSize: typeof electricalLegendSize;
+  drawPlanChecks: typeof drawPlanChecks;
+  drawDeliveryRoute: typeof drawDeliveryRoute;
 }
 
 const PADDING = PLAN_PADDING_PX;
@@ -293,8 +329,18 @@ export function addFloorPlanRepaintHandler(handler: () => void): () => void {
   return () => repaintHandlers.delete(handler);
 }
 
+/** Repaint every plan on screen: an overlay outside the editor's state changed (the delivery route, #1109). */
+export function requestFloorPlanRepaint(): void {
+  requestRepaint();
+}
+
 function requestRepaint(): void {
   for (const handler of repaintHandlers) handler();
+}
+
+/** Repaint every plan on screen: view state that draws on it changed (the plan checks, #1107). */
+export function repaintFloorPlans(): void {
+  requestRepaint();
 }
 const WIFI_RING_FILLS = ['rgba(0, 255, 0, 0.15)', 'rgba(255, 255, 0, 0.10)', 'rgba(255, 102, 0, 0.08)'];
 const WIFI_RING_STROKES = ['rgba(0, 255, 0, 0.4)', 'rgba(255, 255, 0, 0.3)', 'rgba(255, 102, 0, 0.2)'];
@@ -335,9 +381,15 @@ export function render2DTopDown(options: Render2DOptions): void {
   drawRoomOutline(ctx, layout, floor, offsetX, offsetY, scale);
   // Garden surfaces (#924): behind what is painted so far, so outside only.
   drawGrounds(ctx, layout, floor, { scale, offsetX, offsetY });
+  // A pergola or a carport over them, and an upper storey's balconies (#1117).
+  drawExtensions(ctx, layout, floor, { scale, offsetX, offsetY });
+  const drawers = options.overlayDrawers ?? null;
+  if (options.sunHours && drawers?.drawSunHours) drawers.drawSunHours(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY });
   drawInteriorWalls(ctx, layout, floor, offsetX, offsetY, scale);
   drawOpeningGaps(ctx, layout, floor, offsetX, offsetY, scale, viewWidth, viewHeight);
-  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores);
+  // The cosiness tag (#1125) keeps clear of the sun hours written in each room.
+  const keepClear = options.sunHours && options.roomScores && drawers?.sunHoursLabelBoxes ? drawers.sunHoursLabelBoxes(ctx, layout, options.sunHours.rooms, { scale, offsetX, offsetY }) : [];
+  const scoreLines = drawZoneLabels(ctx, layout, floor, offsetX, offsetY, scale, options.showMeasurements, options.thumbnail === true, unit, options.thumbnail ? undefined : options.roomScores, keepClear);
 
   const heatmapPeak = options.showHeatmap ? drawHeatmap(ctx, layout, floor.items, offsetX, offsetY, scale) : 0;
 
@@ -351,6 +403,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   // A room's stars go over its furniture: a kitchen's counters run along the
   // very wall its name is written by (#905).
   drawRoomScoreLines(ctx, scoreLines);
+  const electrical = options.showElectrical && drawers?.drawElectricalLayer ? drawers.drawElectricalLayer(ctx, layout, floor, { scale, offsetX, offsetY }) : null;
+  if (options.planChecks && drawers?.drawPlanChecks && !options.thumbnail) drawers.drawPlanChecks(ctx, layout, planFloorIndex(layout.floors, floor), options.planChecks, { scale, offsetX, offsetY }, unit);
 
   if (options.showMeasurements) {
     drawRoomDimensions(ctx, layout, offsetX, offsetY, scale, unit);
@@ -358,6 +412,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
 
+  const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
     const plan: Rect = {
@@ -366,8 +421,22 @@ export function render2DTopDown(options: Render2DOptions): void {
       right: offsetX + (fit.maxX + layout.width / 2) * scale,
       bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
     };
-    drawHeatmapLegend(ctx, heatmapPeak, unit, planLegendSpot({ width: viewWidth, height: viewHeight }, plan, options.hudRects ?? [], HEATMAP_LEGEND_SIZE));
+    const spot = planLegendSpot({ width: viewWidth, height: viewHeight }, plan, options.hudRects ?? [], HEATMAP_LEGEND_SIZE);
+    drawHeatmapLegend(ctx, heatmapPeak, unit, spot);
+    legendHud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
   }
+  // The sun-hours legend (#1106) keeps clear of the heatmap's too.
+  if (options.sunHours && drawers?.drawSunHoursLegend) {
+    const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
+    const plan: Rect = {
+      left: offsetX + (fit.minX + layout.width / 2) * scale,
+      top: offsetY + (fit.minZ + layout.height / 2) * scale,
+      right: offsetX + (fit.maxX + layout.width / 2) * scale,
+      bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
+    };
+    drawers.drawSunHoursLegend(ctx, options.sunHours.day, { width: viewWidth, height: viewHeight }, plan, legendHud);
+  }
+  if (drawers?.electricalLegendSize && drawers.drawElectricalLegend && electrical && electrical.legend.length > 0) drawElectricalLegendBox(ctx, { electricalLegendSize: drawers.electricalLegendSize, drawElectricalLegend: drawers.drawElectricalLegend }, options, electrical, { width: viewWidth, height: viewHeight }, { scale, offsetX, offsetY }, heatmapPeak > 0);
 
   if (options.offPlan && options.offPlan.length > 0) {
     const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
@@ -392,6 +461,38 @@ export function render2DTopDown(options: Render2DOptions): void {
   if (options.calibrationPoints?.length) drawCalibrationPoints(ctx, layout, options.calibrationPoints, offsetX, offsetY, scale, options.calibrationRect === true);
   // The measure tool (#921).
   if (options.measurePreview) drawMeasurePreview(ctx, layout, options.measurePreview, offsetX, offsetY, scale, unit);
+  // The delivery check's route (#1109): the editor's plan only.
+  if (options.deliveryRoute && drawers?.drawDeliveryRoute) drawers.drawDeliveryRoute(ctx, layout, floor, options.deliveryRoute, { scale, offsetX, offsetY });
+}
+
+/**
+ * The electrical legend (#1112), placed like the heatmap's and clear of it
+ * when both show: the heatmap's box counts as one more panel to keep off.
+ */
+function drawElectricalLegendBox(
+  ctx: CanvasRenderingContext2D,
+  drawers: Pick<PlanOverlayDrawers, 'electricalLegendSize' | 'drawElectricalLegend'>,
+  options: Render2DOptions,
+  electrical: ReturnType<typeof drawElectricalLayer>,
+  view: { width: number; height: number },
+  { scale, offsetX, offsetY }: { scale: number; offsetX: number; offsetY: number },
+  heatmapShown: boolean
+): void {
+  const { layout } = options;
+  const fit = options.fitBounds ?? { minX: -layout.width / 2, minZ: -layout.height / 2, maxX: layout.width / 2, maxZ: layout.height / 2 };
+  const plan: Rect = {
+    left: offsetX + (fit.minX + layout.width / 2) * scale,
+    top: offsetY + (fit.minZ + layout.height / 2) * scale,
+    right: offsetX + (fit.maxX + layout.width / 2) * scale,
+    bottom: offsetY + (fit.maxZ + layout.height / 2) * scale,
+  };
+  const hud = [...(options.hudRects ?? [])];
+  if (heatmapShown) {
+    const spot = planLegendSpot(view, plan, hud, HEATMAP_LEGEND_SIZE);
+    hud.push({ left: spot.x, top: spot.y, right: spot.x + HEATMAP_LEGEND_SIZE.width, bottom: spot.y + HEATMAP_LEGEND_SIZE.height });
+  }
+  const size = drawers.electricalLegendSize(ctx, electrical);
+  drawers.drawElectricalLegend(ctx, electrical, planLegendSpot(view, plan, hud, size), size);
 }
 
 /**
@@ -653,7 +754,8 @@ function drawZoneLabels(
   showArea: boolean,
   thumbnail: boolean,
   unit: LengthUnit,
-  roomScores: Render2DOptions['roomScores']
+  roomScores: Render2DOptions['roomScores'],
+  keepClear: readonly Rect[] = []
 ): RoomScoreLine[] {
   const lines: RoomScoreLine[] = [];
   const zones = floor.zones ?? [];
@@ -697,6 +799,23 @@ function drawZoneLabels(
       const width = ctx.measureText(line).width;
       if (width + 2 * ROOM_SCORE_PAD_PX > w - 4) continue;
       lines.push({ text: line, x: cx, y: lineY, width });
+      lineY += 16;
+    }
+    // Its cosiness (#1125), on a tag of its own under the stars, when it fits
+    // too: moved further down, still inside the zone, past any sun hours or
+    // other room's tag in the way.
+    const mood = score?.moodLine;
+    if (mood) {
+      ctx.font = ROOM_SCORE_FONT;
+      const width = ctx.measureText(mood).width;
+      const half = width / 2 + ROOM_SCORE_PAD_PX;
+      if (2 * half <= w - 4) {
+        const clashes = (at: number): boolean =>
+          [...keepClear, ...lines.map(tagBox)].some((box) => cx - half < box.right && cx + half > box.left && at - 7 < box.bottom && at + 7 > box.top);
+        let at = lineY;
+        while (at + 7 <= y + h && clashes(at)) at += ROOM_TAG_STEP_PX;
+        if (at + 7 <= y + h) lines.push({ text: mood, x: cx, y: at, width });
+      }
     }
   }
   ctx.restore();
@@ -713,6 +832,14 @@ interface RoomScoreLine {
 
 const ROOM_SCORE_FONT = 'bold 10px Arial';
 const ROOM_SCORE_PAD_PX = 4;
+/** How far a cosiness tag moves down at a time to get clear of a label (#1125). */
+const ROOM_TAG_STEP_PX = 8;
+
+/** The box a tag takes, as drawRoomScoreLines draws it. */
+function tagBox(line: RoomScoreLine): Rect {
+  const half = line.width / 2 + ROOM_SCORE_PAD_PX;
+  return { left: line.x - half, top: line.y - 7, right: line.x + half, bottom: line.y + 7 };
+}
 
 /** The stars lines, each on a white tag so they read over furniture as well as floor. */
 function drawRoomScoreLines(ctx: CanvasRenderingContext2D, lines: readonly RoomScoreLine[]): void {
@@ -1144,9 +1271,14 @@ function drawFurniture(
 
     // An overhead unit (#1033) is a dashed outline over what stands under it.
     const overhead = isOverheadUnit(item.type);
+    // The player's own L-shaped or round piece is drawn by its shape (#1110).
+    const shaped = hasCustomOutline(item);
     if ((!opening && !overhead) || collision) {
       ctx.fillStyle = collision ? 'rgba(255, 0, 0, 0.7)' : item.color;
-      ctx.fillRect(-w / 2, -d / 2, w, d);
+      if (shaped) {
+        traceCustomOutline(ctx, item, scale);
+        ctx.fill();
+      } else ctx.fillRect(-w / 2, -d / 2, w, d);
     }
 
     if (options.selectedItemId === item.id) {
@@ -1165,7 +1297,10 @@ function drawFurniture(
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
     if (overhead && !marked) ctx.setLineDash([6, 4]);
-    if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
+    if (shaped) {
+      traceCustomOutline(ctx, item, scale);
+      ctx.stroke();
+    } else if (!opening || marked) ctx.strokeRect(-w / 2, -d / 2, w, d);
     ctx.setLineDash([]);
 
     ctx.font = `${Math.min(w, d) * 0.6}px Arial`;
@@ -1174,8 +1309,20 @@ function drawFurniture(
     ctx.textBaseline = 'middle';
     // Stairs draw their treads and climb arrow in place of the icon (#290),
     // in world space once the item's rotated frame is restored.
-    if (item.type !== 'stairs' && !opening && !overhead) ctx.fillText(item.icon, 0, 0);
+    // The player's own piece shows its name as typed, upright, in place of an icon (#1110).
+    const custom = isCustomPiece(item);
+    if (item.type !== 'stairs' && !opening && !overhead && !custom) ctx.fillText(item.icon, 0, 0);
     ctx.restore();
+    if (custom) {
+      const spot = pieceLabelSpot({ ...item, position: item.position });
+      drawPieceName(
+        ctx,
+        itemLabel(item),
+        offsetX + (spot.x + options.layout.width / 2) * scale,
+        offsetY + (spot.z + options.layout.height / 2) * scale,
+        spot.span * scale
+      );
+    }
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 
     if (options.showMeasurements && !(runLabelled.has(item.type) && onLotRun(options.layout, item))) {
@@ -1234,9 +1381,46 @@ function drawSelectionOutlines(
     ctx.rotate(-(item.rotation ?? 0));
     ctx.strokeStyle = collision ? '#ff6666' : primary ? '#00ff00' : '#00cc00';
     ctx.lineWidth = primary ? 3 : 2;
-    ctx.strokeRect(-w / 2, -d / 2, w, d);
+    if (hasCustomOutline(item)) {
+      traceCustomOutline(ctx, item, scale);
+      ctx.stroke();
+    } else ctx.strokeRect(-w / 2, -d / 2, w, d);
     ctx.restore();
   }
+}
+
+/** The player's own piece's outline as the current path, in its rotated frame (#1110). */
+function traceCustomOutline(ctx: CanvasRenderingContext2D, item: FurnitureItem, scale: number): void {
+  ctx.beginPath();
+  customOutline(item).forEach((point, index) => {
+    if (index === 0) ctx.moveTo(point.x * scale, point.z * scale);
+    else ctx.lineTo(point.x * scale, point.z * scale);
+  });
+  ctx.closePath();
+}
+
+/** A piece's name over its footprint, upright, shrunk to its longer side and haloed to read on any colour (#1110). */
+function drawPieceName(ctx: CanvasRenderingContext2D, name: string, cx: number, cy: number, span: number): void {
+  // Held to the piece's width across the sheet, less a margin.
+  const room = span - 4;
+  if (room < 12) return;
+  ctx.save();
+  // 12 px, smaller as far as 8 px to fit; a name that won't fit even then is left off, never squeezed.
+  ctx.font = '12px Arial';
+  const size = Math.min(12, (12 * room) / Math.max(1, ctx.measureText(name).width));
+  if (size < 8) {
+    ctx.restore();
+    return;
+  }
+  ctx.font = `${size}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.strokeText(name, cx, cy, room);
+  ctx.fillStyle = '#1f2937';
+  ctx.fillText(name, cx, cy, room);
+  ctx.restore();
 }
 
 function drawRoomDimensions(

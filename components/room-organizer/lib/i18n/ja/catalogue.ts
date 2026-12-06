@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'エアロバイク',
   'hot-tub': 'ホットタブ',
   'car': '車',
+  // The electrical layer (#1112)
+  'socket': 'コンセント',
+  'double-socket': '2口コンセント',
+  'light-switch': '照明スイッチ',
+  'ceiling-light': 'シーリングライト',
 
   'lamp:desk': 'デスクランプ',
   'security-camera:dome': 'ドームカメラ',
@@ -312,4 +317,24 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': '正午',
   'time:dusk': '夕暮れ',
   'time:midnight': '夜',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': '収納式ウォールベッド',
+  'grab-rail': '手すり',
+  'level-access-shower': '段差のないシャワー',
+  'stair-lift': '階段昇降機',
+  'template:officeGuest': '書斎兼客間',
+  'template:inLawSuite': '1 階の親世帯スペース',
+
+  // #1123: the pet's things.
+  'pet-bed': 'ペットベッド',
+  'pet-bowl': 'ペット用ボウル',
+  'cat-tree': 'キャットタワー',
+  'pet-flap': 'ペットドア',
+  // #1121: seasonal pieces
+  'spring-flowers': '春の花',
+  'string-lights': 'ストリングライト',
+  pumpkin: 'かぼちゃ',
+  wreath: 'リース',
+  snowman: '雪だるま',
 };

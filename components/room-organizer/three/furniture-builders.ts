@@ -1,4 +1,5 @@
-import { type BuilderContext, type FurnitureBuilder, type ThreeModule, buildFallback } from './builder-utils';
+import { type GardenLook, foliageOfType, seasonFoliageHex } from '../lib/seasons';
+import { type BuilderContext, type FurnitureBuilder, type ThreeModule, bedPartSoilTop, buildFallback } from './builder-utils';
 import { buildToilet, buildBathtub, buildShower, buildWasher } from './builders/builders-bathroom';
 import { buildBed, buildNightstand, buildDresser } from './builders/builders-bedroom';
 // Catalogue II (#1032)
@@ -6,6 +7,7 @@ import {
   buildBlanketBox, buildBunkBed, buildChestOfDrawers, buildCoatStand, buildCot, buildCubeShelving, buildDayBed, buildDisplayCabinet,
   buildFilingCabinet, buildLadderShelf, buildShoeCabinet, buildSideboard, buildSingleBed, buildToyBox, buildVanityTable, buildWineRack,
 } from './builders/builders-bedroom-ii';
+import { buildCustomPiece } from './builders/builders-custom';
 import {
   buildRug, buildPainting, buildVase, buildMirror, buildCurtains,
   buildWallShelf, buildWallClock, buildCandles, buildBooksStack,
@@ -14,9 +16,12 @@ import {
   buildArcFloorLamp, buildAquarium, buildCactus, buildChandelier,
   buildHifiSpeakers, buildIndoorPalm, buildUprightPiano, buildWallLight,
 } from './builders/builders-decor-ii';
+// The electrical layer (#1112)
+import { buildCeilingLight, buildDoubleSocket, buildLightSwitch, buildSocket } from './builders/builders-electrical';
 import {
   buildTV, buildComputer, buildWiFi, buildRouter, buildCCTV, buildSecurityCamera, buildTreadmill, buildExerciseBike,
 } from './builders/builders-electronics';
+import { buildGrabRail, buildLevelAccessShower, buildStairLift, buildWallBed } from './builders/builders-flex';
 import {
   buildFirePit, buildGardenShed, buildHammock, buildParasol,
   buildSunLounger, buildSwingSet, buildTrampoline, buildVegetablePatch,
@@ -35,10 +40,12 @@ import {
   buildSteppingStone, buildGardenBench, buildPicnicTable, buildPond, buildHotTub, buildCar,
 } from './builders/builders-outdoor';
 import { buildPerson, buildPet } from './builders/builders-people';
+import { buildCatTree, buildPetBed, buildPetBowl, buildPetFlap } from './builders/builders-pets';
 import {
   buildPlant, buildFlowerpot, buildTree, buildPineTree, buildBush,
   buildHedge, buildFlowerBed, buildTulips, buildSunflower, buildRoseBush,
 } from './builders/builders-plants';
+import { buildPumpkin, buildSnowman, buildSpringFlowers, buildStringLights, buildWreath } from './builders/builders-seasonal';
 import { buildChair, buildArmchair, buildBench, buildSofa, buildBarStool } from './builders/builders-seating';
 // Catalogue II (#1031)
 import {
@@ -203,6 +210,29 @@ const BUILDERS: Record<string, FurnitureBuilder> = {
   'exercise-bike': buildExerciseBike,
   'hot-tub': buildHotTub,
   car: buildCar,
+  // The player's own furniture (#1110)
+  'custom-box': buildCustomPiece,
+  // The electrical layer (#1112)
+  socket: buildSocket,
+  'double-socket': buildDoubleSocket,
+  'light-switch': buildLightSwitch,
+  'ceiling-light': buildCeilingLight,
+  // #1114
+  'wall-bed': buildWallBed,
+  'grab-rail': buildGrabRail,
+  'level-access-shower': buildLevelAccessShower,
+  'stair-lift': buildStairLift,
+  // #1123
+  'pet-bed': buildPetBed,
+  'pet-bowl': buildPetBowl,
+  'cat-tree': buildCatTree,
+  'pet-flap': buildPetFlap,
+  // #1121: seasonal pieces
+  'spring-flowers': buildSpringFlowers,
+  'string-lights': buildStringLights,
+  pumpkin: buildPumpkin,
+  wreath: buildWreath,
+  snowman: buildSnowman,
 };
 
 /**
@@ -223,15 +253,20 @@ export function createFurnitureModel(
    */
   outsideSide?: -1 | 0 | 1,
   /** A shuttered window's two shutters as built, local −X and +X before mirroring: which fold back (`droppedShutters`); both when absent. */
-  shutters?: readonly [boolean, boolean]
+  shutters?: readonly [boolean, boolean],
+  /** A garden piece's season and growth (#1121, #1122); absent draws it as the catalogue does. */
+  look?: GardenLook
 ): ReturnType<FurnitureBuilder> {
+  const foliage = look?.season ? foliageOfType(item.type) : null;
   const ctx: BuilderContext = {
     THREE,
     item,
     hasCollision,
-    baseColor: hasCollision ? 0xff0000 : item.color,
+    baseColor: hasCollision ? 0xff0000 : foliage && look?.season ? seasonFoliageHex(item.color, foliage, look.season) : item.color,
     opacity: hasCollision ? 0.7 : 1.0,
     ...(storeyHeight !== undefined ? { storeyHeight } : {}),
+    ...(foliage === 'deciduous' && look?.season === 'winter' ? { bare: true } : {}),
+    ...(look?.unripe ? { unripe: true } : {}),
   };
   // Own keys only: a saved type such as "constructor" would otherwise resolve
   // an Object.prototype member and crash the editor on every load (#568).
@@ -241,5 +276,38 @@ export function createFurnitureModel(
   if (revealSetback !== 0) addDoorHeadTrim(ctx, group);
   setBackOpening(group, revealSetback);
   if (outsideSide !== undefined) placeWallFaceParts(group, outsideSide, item.depth, shutters);
+  if (look) growPlant(THREE, group, look);
   return group;
+}
+
+/** Wilted leaves (#1122) take on the colour of straw. */
+const WILTED = 0x9c8c4e;
+
+/**
+ * A plant still growing (#1122) is drawn smaller, from the ground up, inside
+ * its catalogue box (which still collides); a wilted one droops, and its
+ * green parts yellow. A bed keeps its rim and soil (`markBedPart`): only
+ * its planting grows, from the soil.
+ */
+function growPlant(THREE: ThreeModule, group: ReturnType<FurnitureBuilder>, look: GardenLook): void {
+  const growth = look.growth ?? 1;
+  if (growth >= 1 && !look.wilted) return;
+  const scale = 0.3 + 0.7 * Math.max(0, Math.min(1, growth));
+  const droop = look.wilted ? 0.85 : 1;
+  let soil = 0;
+  for (const child of group.children) soil = Math.max(soil, bedPartSoilTop(child) ?? 0);
+  for (const child of group.children) {
+    if (bedPartSoilTop(child) !== undefined) continue;
+    // Scaled about the point it grows from: the ground, or the bed's soil.
+    const { x, y, z } = child.position;
+    child.position.set(x * scale, soil + (y - soil) * scale * droop, z * scale);
+    child.scale.multiplyScalar(scale).setY(child.scale.y * droop);
+  }
+  if (!look.wilted) return;
+  const straw = new THREE.Color(WILTED);
+  group.traverse((node) => {
+    const material = (node as { material?: unknown }).material;
+    const color = material instanceof THREE.MeshStandardMaterial ? material.color : null;
+    if (color && color.g > color.r * 1.1 && color.g > color.b) color.lerp(straw, 0.65);
+  });
 }

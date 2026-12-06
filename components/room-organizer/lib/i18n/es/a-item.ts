@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Personal.',
   customSpec: 'Personalizada: ajusta el campo de visión y el alcance abajo',
   position: '({x}; {z})',
+  petFlapUpstairs: 'Una gatera solo lleva afuera desde la planta baja.',
+  petFlapNoWall: 'Coloca la gatera contra una pared exterior para que la mascota pueda salir.',
+  petFlapNoGarden: 'La gatera aún no lleva a ningún sitio: añade cosas de jardín o una superficie de jardín fuera.',
 };

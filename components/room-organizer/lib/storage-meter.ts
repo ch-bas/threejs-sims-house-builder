@@ -1,7 +1,10 @@
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
+import { DESIGN_OPTIONS_KEY, DESIGN_OPTIONS_SAVED_KEY } from './design-options';
+import { GARDEN_STORAGE_KEY } from './garden-care';
 import { t } from './i18n';
 import { LIBRARY_KEY_PREFIX, libraryHouseSlot } from './library';
+import { MY_FURNITURE_STORAGE_KEY } from './my-furniture';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
 import { isRecoveryKey } from './persistence';
 import {
@@ -35,6 +38,8 @@ export type StorageTenant =
   | 'recovery'
   | 'pasteboard'
   | 'customSets'
+  | 'myFurniture'
+  | 'garden'
   | 'settings'
   | 'other';
 
@@ -47,6 +52,8 @@ export const STORAGE_TENANTS: readonly StorageTenant[] = [
   'recovery',
   'pasteboard',
   'customSets',
+  'myFurniture',
+  'garden',
   'settings',
   'other',
 ];
@@ -73,6 +80,13 @@ export const TENANT_LABELS: Readonly<Record<StorageTenant, string>> = {
   get customSets() {
     return t('storage.tenantCustomSets');
   },
+  get myFurniture() {
+    return t('furniture.title');
+  },
+  // The growing gardens kept beside the houses (#1122).
+  get garden() {
+    return t('seasons.tenantGarden');
+  },
   get settings() {
     return t('storage.tenantSettings');
   },
@@ -90,11 +104,15 @@ export const STORAGE_QUOTA_CHARS = MAX_STORAGE_ENTRY_CHARS;
 export function tenantOfKey(key: string): StorageTenant {
   if (key === STORAGE_KEY) return 'main';
   if (key.startsWith(LIBRARY_KEY_PREFIX)) return 'library';
+  // Design options (#1113) are whole houses kept like library copies.
+  if (key === DESIGN_OPTIONS_KEY || key === DESIGN_OPTIONS_SAVED_KEY) return 'library';
   if (key === VERSION_HISTORY_STORAGE_KEY || key === VERSION_HISTORY_META_KEY) return 'restorePoints';
   if (key === VERSION_KEPT_STORAGE_KEY) return 'keptVersions';
   if (isRecoveryKey(key)) return 'recovery';
   if (key === PASTEBOARD_STORAGE_KEY) return 'pasteboard';
   if (key === CUSTOM_SETS_STORAGE_KEY) return 'customSets';
+  if (key === MY_FURNITURE_STORAGE_KEY) return 'myFurniture';
+  if (key === GARDEN_STORAGE_KEY) return 'garden';
   if (key.startsWith(APP_KEY_PREFIX)) return 'settings';
   return 'other';
 }
@@ -111,7 +129,7 @@ export interface StorageUsage {
 export type MeteredStore = Pick<Storage, 'length' | 'key' | 'getItem'>;
 
 function emptyTenants(): Record<StorageTenant, number> {
-  return { main: 0, library: 0, restorePoints: 0, keptVersions: 0, recovery: 0, pasteboard: 0, customSets: 0, settings: 0, other: 0 };
+  return { main: 0, library: 0, restorePoints: 0, keptVersions: 0, recovery: 0, pasteboard: 0, customSets: 0, myFurniture: 0, garden: 0, settings: 0, other: 0 };
 }
 
 /** Tally what `store` holds. Never throws: unreadable storage measures as empty. */

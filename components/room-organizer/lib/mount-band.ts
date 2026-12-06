@@ -1,3 +1,4 @@
+import { CEILING_LIGHT_TYPE, DOUBLE_SOCKET_TYPE, LIGHT_SWITCH_TYPE, SOCKET_MOUNT_Y, SOCKET_TYPE, SWITCH_MOUNT_Y } from './electrical-types';
 import { windowSillHeight } from './street';
 import { FLOOR_HEIGHT_METERS, type FurnitureItem } from './types';
 
@@ -24,6 +25,15 @@ const HUNG_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1035)
   'chandelier',
   'wall-light',
+  // The electrical fittings (#1112): flush on a wall, or on the ceiling.
+  SOCKET_TYPE,
+  DOUBLE_SOCKET_TYPE,
+  LIGHT_SWITCH_TYPE,
+  CEILING_LIGHT_TYPE,
+  // #1114
+  'grab-rail',
+  // #1121
+  'wreath',
 ]);
 
 // Catalogue II (#1033): hung pieces as solid as a cupboard, which the player
@@ -43,7 +53,7 @@ export function isWallHung(type: string): boolean {
 
 /** Whether an item hangs from the ceiling rather than on a wall. */
 export function isCeilingHung(type: string): boolean {
-  return type === 'pendant-light' || type === 'ceiling-fan' || type === 'chandelier';
+  return type === 'pendant-light' || type === 'ceiling-fan' || type === 'chandelier' || type === CEILING_LIGHT_TYPE;
 }
 
 /** Vertical extent of an item's mesh above its floor, in metres. */
@@ -75,6 +85,8 @@ export const RADIATOR_MOUNT_Y = 0.15;
 export const RADIATOR_VALVE_DROP = 0.08;
 export const BOILER_MOUNT_Y = 1.35;
 export const BOILER_PIPE_DROP = 0.15;
+/** #1114: a grab rail's bar at about the height of a hand pushing up from a seat. */
+export const GRAB_RAIL_MOUNT_Y = 0.8;
 /** Curtain panels hang from just under the rod for 95 % of the item height. */
 export const CURTAIN_PANEL_TOP_OFFSET = 0.06;
 export const CURTAIN_PANEL_FRACTION = 0.95;
@@ -118,6 +130,8 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   painting: { mount: PAINTING_MOUNT_Y, below: 0, above: 0 },
   mirror: { mount: MIRROR_MOUNT_Y, below: 0, above: 0 },
   'wall-clock': { mount: WALL_CLOCK_MOUNT_Y, below: 0, above: 0 },
+  // #1121: a wreath hangs where a clock would.
+  wreath: { mount: WALL_CLOCK_MOUNT_Y, below: 0, above: 0 },
   'wall-shelf': { mount: WALL_SHELF_MOUNT_Y, below: WALL_SHELF_BRACKET_DROP, above: WALL_SHELF_ORNAMENT_RISE },
   curtains: { mount: 0, below: 0, above: 0 },
   // Catalogue II (#1033)
@@ -129,6 +143,12 @@ const DECOR_MOUNTS: Readonly<Record<string, { mount: number; below: number; abov
   boiler: { mount: BOILER_MOUNT_Y, below: BOILER_PIPE_DROP, above: 0 },
   // Catalogue II (#1035)
   'wall-light': { mount: WALL_LIGHT_MOUNT_Y, below: 0, above: 0 },
+  // The electrical fittings (#1112).
+  [SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
+  [DOUBLE_SOCKET_TYPE]: { mount: SOCKET_MOUNT_Y, below: 0, above: 0 },
+  [LIGHT_SWITCH_TYPE]: { mount: SWITCH_MOUNT_Y, below: 0, above: 0 },
+  // #1114
+  'grab-rail': { mount: GRAB_RAIL_MOUNT_Y, below: 0, above: 0 },
 };
 
 /**
@@ -177,7 +197,15 @@ export function mountBand(
     case 'mirror':
     case 'wall-clock':
     // Catalogue II (#1035)
-    case 'wall-light': {
+    case 'wall-light':
+    // The electrical fittings (#1112)
+    case SOCKET_TYPE:
+    case DOUBLE_SOCKET_TYPE:
+    case LIGHT_SWITCH_TYPE:
+    // #1114
+    case 'grab-rail':
+    // #1121
+    case 'wreath': {
       const fitted = fitHungDecor(item, storeyHeight);
       return { bottom: fitted.mount, top: fitted.mount + fitted.height };
     }
@@ -211,6 +239,8 @@ export function mountBand(
     case 'ceiling-fan':
     // Catalogue II (#1035): the chandelier hangs from its chain the same way.
     case 'chandelier':
+    // A ceiling light point (#1112) is a flush fitting: its height is its whole drop.
+    case CEILING_LIGHT_TYPE:
       return { bottom: storeyHeight - pendantDrop(item, storeyHeight), top: storeyHeight };
     case 'window': {
       const sill = windowSillHeight(item);

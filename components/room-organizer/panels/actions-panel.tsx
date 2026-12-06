@@ -22,6 +22,7 @@ import { floorLabel } from '../lib/i18n/names';
 import { isWallMounted } from '../lib/opening-snap';
 import { buildingExportFileName, downloadTextFile, planExportFileName } from '../lib/plan-export/download';
 import { printInPopup } from '../lib/plan-export/print-popup';
+import { restingParent } from '../lib/stacking';
 import { storeyHeight } from '../lib/storeys';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { runSurprise } from '../lib/surprise';
@@ -29,6 +30,7 @@ import { countEvent } from '../lib/visit-count';
 import { arrangeByZone } from '../lib/zones';
 import { InlineIcon } from '../plotcraft/icon';
 import { PrintPlanControl } from './print-options';
+import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
 
 export interface ActionsPanelProps {
@@ -91,7 +93,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
     const anchored: FurnitureItem[] = [];
     const movable: FurnitureItem[] = [];
     for (const item of activeFloor.items) {
-      if (isWallMounted(item.type) || item.category === 'outdoor') anchored.push(item);
+      // What stands on a surface stays with it: the reducer carries it (#1115).
+      if (isWallMounted(item.type) || item.category === 'outdoor' || restingParent(item, activeFloor.items)) anchored.push(item);
       else movable.push(item);
     }
     // The porch, the stairwell holes and the partitions are off limits, as
@@ -433,6 +436,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                 {usdz.state.kind === 'building' ? t('aTools.preparing') : usdz.arView ? t('aTools.viewInAr') : t('aTools.downloadUsdz')}
               </Button>
             )}
+            {/* AR on Android (#1119): WebXR, where Quick Look isn't. */}
+            {!usdz.arView && <WebXrArEntry />}
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
             {shows('printToScale') && <PrintPlanControl />}
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">

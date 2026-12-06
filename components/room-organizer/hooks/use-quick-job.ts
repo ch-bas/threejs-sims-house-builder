@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useRoomEditor, useSelection } from '../contexts';
+import { isUntouchedCozyShell } from '../lib/cozy-prompts';
 import { t } from '../lib/i18n';
 import { confirmReplace, snapshotBeforeReplace } from '../lib/restore-point';
 import { countEvent } from '../lib/visit-count';
@@ -41,7 +42,9 @@ export function useQuickJobStarter(): void {
     if (!quickJob) return false;
     const { quickJobCommission, quickJobLayout } = quickJob;
     const commission = given ?? quickJobCommission();
-    if (!(await confirmReplace(layoutStore.getState().layout, { title: t('careerQuick.replaceTitle') }))) return false;
+    const house = layoutStore.getState().layout;
+    // A cosy prompt's shell nothing was done in (#1124) asks nothing, like the starting house.
+    if (!isUntouchedCozyShell(house) && !(await confirmReplace(house, { title: t('careerQuick.replaceTitle') }))) return false;
     // The house on screen now: asking takes time, and another tab's
     // version may have been adopted meanwhile.
     snapshotBeforeReplace(layoutStore.getState().layout);

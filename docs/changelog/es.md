@@ -2,6 +2,30 @@
 
 Las líneas «Added» de las versiones de CHANGELOG.md en español, para la tarjeta Novedades (#1047). Cada versión tiene exactamente tantos puntos como el changelog en inglés, en el mismo orden; los enlaces y los paréntesis desaparecen en la tarjeta, y una línea de más de 110 caracteres se corta en una palabra. Las versiones sin traducir se muestran en inglés.
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- La estimación de materiales lista materiales y coste por habitación, con lista de control y lista de compras ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- Imprime los muebles recortables a la escala del plano para probar distribuciones en papel ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- Indica latitud, orientación y fecha del terreno para el sol real, y ve las horas de sol de cada habitación ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- Comprobaciones de accesibilidad y cocina: puertas estrechas, espacio de giro y triángulo de trabajo ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- «Comprobar la entrega» sigue el camino de un mueble por la puerta principal, los pasillos y la escalera ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- Mis muebles: crea tus propias piezas con las medidas que escribas y colócalas como las del catálogo ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- Tus fotos en marcos, teles y alfombras, e imágenes como acabado de suelo y pared con tamaño real de baldosa ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- Una capa eléctrica: enchufes, luces e interruptores unidos a sus lámparas, en el plano y al imprimir ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- Opciones de diseño: guarda versiones A/B de una casa y compáralas lado a lado ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- Cama abatible, barras de apoyo, ducha a ras de suelo y una casa lista con un apartamento para la familia ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- Los objetos pequeños se apoyan en mesas, encimeras, estantes y alféizares, y se mueven con ellos ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- Cuentagotas de color, piezas favoritas y las usadas hace poco en el catálogo ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- Balcones, y pérgolas o cocheras sobre una superficie de jardín, en todas las vistas y exportaciones ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- Graba un recorrido o un vídeo giratorio, y toma una panorámica de 360° de una habitación ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Coloca la casa sobre una mesa, o una pieza a tamaño real, en RA en teléfonos Android ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- Estaciones en el terreno según su fecha o la de hoy, con piezas de temporada y un muñeco de nieve ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- Un jardín que crece en Explorar: los bancales tienen sed, los residentes los riegan y cocinan la cosecha ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- Una mascota que pasea en el modo Explorar, con cama, comederos, árbol para gatos y gatera ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- Ideas acogedoras: habitaciones pequeñas que decorar con una lista corta que siempre se puede cumplir ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- El ambiente y la calidez de cada habitación, con sus motivos, en el plano y en Estadísticas ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

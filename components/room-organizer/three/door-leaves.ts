@@ -47,6 +47,9 @@ export function doorWalkersOf(handOff: NpcHandOff, out: DoorWalker[], walkers = 
   let count = 0;
   if (player.present) count = putDoorWalker(out, count, player.x, player.z, player.floorIndex);
   if (walkers) for (const body of bodies) count = putDoorWalker(out, count, body.collider.cx, body.collider.cz, body.floorIndex);
+  // The pet (#1123), which only walks with motion on.
+  const pet = handOff.pet;
+  if (walkers && pet) count = putDoorWalker(out, count, pet.collider.cx, pet.collider.cz, pet.floorIndex);
   out.length = count;
   return out;
 }

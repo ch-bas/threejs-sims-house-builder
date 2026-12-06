@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'Kondisyon Bisikleti',
   'hot-tub': 'Jakuzi',
   'car': 'Araba',
+  // The electrical layer (#1112)
+  'socket': 'Priz',
+  'double-socket': 'İkili Priz',
+  'light-switch': 'Işık Anahtarı',
+  'ceiling-light': 'Tavan Lambası',
 
   'lamp:desk': 'Masa Lambası',
   'security-camera:dome': 'Dome Kamera',
@@ -312,4 +317,24 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Öğle',
   'time:dusk': 'Alaca\u00ADkaranlık',
   'time:midnight': 'Gece',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Katlanır Duvar Yatağı',
+  'grab-rail': 'Tutunma Barı',
+  'level-access-shower': 'Eşiksiz Duş',
+  'stair-lift': 'Merdiven Asansörü',
+  'template:officeGuest': 'Çalışma ve Misafir Odası',
+  'template:inLawSuite': 'Zemin Kat Ebeveyn Dairesi',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Evcil Hayvan Yatağı',
+  'pet-bowl': 'Mama Kapları',
+  'cat-tree': 'Kedi Ağacı',
+  'pet-flap': 'Evcil Hayvan Kapısı',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Bahar çiçekleri',
+  'string-lights': 'Işık zinciri',
+  pumpkin: 'Bal kabağı',
+  wreath: 'Çelenk',
+  snowman: 'Kardan adam',
 };

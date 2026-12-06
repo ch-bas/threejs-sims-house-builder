@@ -16,6 +16,8 @@ export function describeCollision(reason: CollisionReason, items: readonly Furni
       return t('refusals.collisionStairwell');
     case 'partition':
       return t('refusals.collisionPartition');
+    case 'post':
+      return t('extensions.collisionPost');
     case 'item': {
       const other = items.find((candidate) => candidate.id === reason.id);
       return other ? t('refusals.collisionItem', { item: itemLabel(other) }) : t('refusals.collisionAnotherItem');

@@ -166,6 +166,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'एक्सरसाइज़ साइकिल',
   'hot-tub': 'हॉट टब',
   'car': 'कार',
+  // The electrical layer (#1112)
+  'socket': 'सॉकेट',
+  'double-socket': 'डबल सॉकेट',
+  'light-switch': 'लाइट स्विच',
+  'ceiling-light': 'सीलिंग लाइट',
   'lamp:desk': 'डेस्क लैंप',
   'security-camera:dome': 'डोम कैमरा',
   'security-camera:bullet': 'बुलेट कैमरा',
@@ -299,4 +304,24 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'दोपहर',
   'time:dusk': 'शाम',
   'time:midnight': 'रात',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'दीवार में मुड़ने वाला पलंग',
+  'grab-rail': 'सहारे की रेलिंग',
+  'level-access-shower': 'बिना देहरी का शॉवर',
+  'stair-lift': 'सीढ़ी लिफ़्ट',
+  'template:officeGuest': 'दफ़्तर और मेहमान कमरा',
+  'template:inLawSuite': 'भूतल पर बुज़ुर्गों का सुइट',
+
+  // #1123: the pet's things.
+  'pet-bed': 'पालतू का बिस्तर',
+  'pet-bowl': 'पालतू के कटोरे',
+  'cat-tree': 'कैट ट्री',
+  'pet-flap': 'पालतू का दरवाज़ा',
+  // #1121: seasonal pieces
+  'spring-flowers': 'वसंत के फूल',
+  'string-lights': 'लाइटों की लड़ी',
+  pumpkin: 'कद्दू',
+  wreath: 'पत्तों की माला',
+  snowman: 'स्नोमैन',
 };

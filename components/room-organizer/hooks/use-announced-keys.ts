@@ -59,7 +59,7 @@ export function useAnnouncedKeys({
         interiorWalls: floor.interiorWalls,
         storeyHeight: storeyHeight(floor),
       });
-      const where = { width: house.width, height: house.height, cutout: house.cutout, porch: entrancePlanOutline(house, index), floorIndex: index };
+      const where = { width: house.width, height: house.height, cutout: house.cutout, porch: entrancePlanOutline(house, index), floorIndex: index, sunSite: house.sunSite ?? null };
       return describePlacement(item, where, collision);
     }, { tag: 'placement' });
   });

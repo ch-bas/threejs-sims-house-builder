@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, lazy, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { HeldEditorContexts, useEditorView, useRoomEditor, useSelection, useViewSettings } from '../contexts';
 import { openCommissionOffers } from '../hooks/commission-offers-store';
@@ -42,6 +42,7 @@ import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
 import { HouseMenuCard } from './house-menu';
 import { ItemResizePanel } from './item-resize-panel';
+import { CozyPromptsPanel, DesignOptionsPanel, MyFurniturePanel, PlanChecksPanel, SunSitePanel } from './lazy-panels';
 import { LibraryPanel } from './library-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
 import { RoofPanel } from './roof-panel';
@@ -52,6 +53,7 @@ import { DRAWER_FULL_SCREEN_QUERY, SIDE_PANELS_ID, SIDE_TABPANEL_ID, SidebarTabs
 import { SitePanel } from './site-panel';
 import { StatisticsPanel } from './statistics-panel';
 import { StoragePanel } from './storage-panel';
+import { PlanAndBuyPanels } from './takeoff-lazy';
 import { TemplatesPanel } from './templates-panel';
 import { ThemesPanel } from './themes-panel';
 import { TimeOfDayPanel } from './time-of-day-panel';
@@ -61,6 +63,8 @@ import type { AlignEdge, DistributeAxis } from '../lib/alignment';
 import type { CameraPreset, CatalogItem, RoomLayout } from '../lib/types';
 
 const SIDEBAR_TAB_KEY = 'standalone-room-organizer-sidebar-tab';
+/** Pergolas, carports and balconies (#1117): their own chunk, loaded when the Build tab first shows. */
+const LazyExtensionsPanel = lazy(() => import('./extensions-panel').then((module) => ({ default: module.ExtensionsPanel })));
 
 export interface SidebarDrawerProps {
   collapsed: boolean;
@@ -364,11 +368,15 @@ const DrawerBody = memo(function DrawerBody({
 
           <ShowMeSection name="drawer.site">
             <SitePanel />
+            <SunSitePanel />
           </ShowMeSection>
 
           {/* Garden surfaces (#924): drawn on the plan, so it folds away too. */}
           <ShowMeSection name="drawer.grounds">
             <GroundsPanel onDrawStart={onCollapse} />
+            <Suspense fallback={null}>
+              <LazyExtensionsPanel />
+            </Suspense>
           </ShowMeSection>
         </>
       )}
@@ -378,6 +386,8 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.catalogue">
             <MemoFurnitureCatalogPanel onAdd={addFromCatalog} />
           </ShowMeSection>
+
+          <MyFurniturePanel onAdd={addFromCatalog} />
 
           <SetsPanel
             onAddSet={(set) => {
@@ -516,12 +526,18 @@ const DrawerBody = memo(function DrawerBody({
           <ShowMeSection name="drawer.templates">
             <TemplatesPanel onLoadTemplate={loadTemplate} unlocked={unlockedAchievements} />
           </ShowMeSection>
+          {/* Cosy prompts (#1124): relaxed, beside the challenges, in both modes */}
+          <CozyPromptsPanel />
 
           <ShowMeSection name="drawer.library">
             <LibraryPanel key={libraryRevision} currentLayout={layout} onLoad={openHouse} />
           </ShowMeSection>
 
           </EditLock>
+
+          <ShowMeSection name="drawer.options">
+            <DesignOptionsPanel />
+          </ShowMeSection>
 
           <ShowMeSection name="drawer.storage">
             <StoragePanel
@@ -532,6 +548,10 @@ const DrawerBody = memo(function DrawerBody({
 
           <ShowMeSection name="drawer.statistics">
             <StatisticsPanel />
+          </ShowMeSection>
+          <PlanAndBuyPanels />
+          <ShowMeSection name="drawer.checks">
+            <PlanChecksPanel />
           </ShowMeSection>
           <ShowMeSection name="drawer.achievements">
             <AchievementsPanel unlocked={unlockedAchievements} />

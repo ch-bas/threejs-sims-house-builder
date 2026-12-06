@@ -2973,3 +2973,35 @@ html:lang(ja) .pc-whats-new__notes:focus-visible {
     display: none;
   }
 }
+
+/* v23-catalogue */
+/* A tile's favourite star (#1116), beside the tile button like the colour
+   dots. With a mouse an unstarred one shows on hover only. */
+.pc-fav-star {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--pc-paper-soft);
+  cursor: pointer;
+}
+.pc-fav-star[aria-pressed='true'] {
+  color: var(--pc-warn-amber);
+}
+@media (hover: hover) {
+  .pc-fav-star[aria-pressed='false'] {
+    opacity: 0;
+  }
+  .pc-variant-tile:hover > .pc-fav-star,
+  .pc-variant-tile:focus-within > .pc-fav-star {
+    opacity: 1;
+  }
+}
+/* The eyedropper is armed: the house shows the pick cursor. */
+html[data-eyedropper] canvas {
+  cursor: crosshair !important;
+}

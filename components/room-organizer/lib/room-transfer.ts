@@ -1,3 +1,4 @@
+import { remapSwitchLinks } from './electrical';
 import { floorKeepOut } from './floor-keep-out';
 import { footprintOutline, isInsideBuilding } from './footprint';
 import { hasCollisions, openingUnderDecor, snapToWall, type KeepOutRect } from './geometry';
@@ -8,8 +9,10 @@ import { isCeilingHung, isWallHung } from './mount-band';
 import { isOpening, isWallMounted, settleWallMountedItem, INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { floorRooms, onRing, pointInRing, type DetectedRoom } from './room-detect';
 import { MAX_INTERIOR_WALLS_PER_FLOOR, MAX_ITEMS_PER_FLOOR } from './schema';
+import { remapRests } from './stacking';
 import { storeyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entrancePlanOutline } from './street';
+import { imageWallSide } from './user-images';
 import { patternWallSide, paintWallSide, wallSideAt, wallSideColor, wallSidePattern } from './wall-sides';
 import { MIN_WALL_LENGTH } from './wall-snap';
 import { MAX_ZONES, clampZoneRect, isRoomZone, regionShape, zoneContains, zoneInPorch, zoneRings, zoneShapeFits } from './zones';
@@ -204,6 +207,9 @@ function withRoomFace(side: InteriorWall, source: InteriorWall, anchor: Vec2): I
   if (source.color !== undefined || source.colorB !== undefined) wall = paintWallSide(wall, wallSideColor(source, from), to);
   const pattern = wallSidePattern(source, from);
   if (pattern !== 'solid') wall = patternWallSide(wall, pattern, to);
+  // The player's own image on that face (#1111) comes along too.
+  const image = from === 'b' ? source.imageB : source.image;
+  if (image) wall = imageWallSide(wall, image, to);
   return wall;
 }
 
@@ -404,8 +410,9 @@ function layDown(
   if (strayed) return { refusal: strayed };
   const movedIds = new Set(idTag === null ? room.items.map((item) => item.id) : []);
   const byId = new Map(placedItems.map((item) => [item.id, item]));
+  // A copied switch controls the copied lamps (#1112).
   const items =
-    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...placedItems];
+    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...remapRests(room.items, remapSwitchLinks(room.items, placedItems))];
   if (items.filter((item) => item.id !== ENTRANCE_DOOR_ID).length > MAX_ITEMS_PER_FLOOR - 1) {
     return { refusal: t('refusals.storeyItemsFull') };
   }

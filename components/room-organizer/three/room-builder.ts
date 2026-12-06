@@ -13,6 +13,7 @@ import { ROOF_OFF_STOREY_KEY } from './roof';
 import { CORNER_FOOT_ALPHA, CORNER_HEAD_ALPHA, buildCornerGeometry, cornerMaterial, cornerStrips, headGaps, headStripsAllowed, isHeadStrip, markHeadStrips } from './room-corners';
 import { STAIRWELL_RAIL_TAG } from './stairwell-rail';
 import { revealsEnabled, roomCornersEnabled, withMaxAnisotropy } from './texture-settings';
+import { surfaceImageMaterial, type SurfaceTexture } from './user-image-textures';
 import { openingsForWall, type FloorOpening, type WallOpening } from './wall-openings';
 import { DEFAULT_WALL_COLOR, buildWallMaterial } from './wall-patterns';
 import type { FacadeFinish, FloorPattern, FloorPlanFitMode, FloorPlanTransform, FootprintCutout, Vec2, WallId, WallPattern } from '../lib/types';
@@ -106,6 +107,11 @@ export function shellWallFaces(scene: ThreeNS.Scene, side: string, storey: numbe
       obj.userData.wallId === side &&
       obj.userData[STOREY_KEY] === storey
   );
+}
+
+/** Whether a mesh is a shell wall's face, not one of its linings, strips or baseboards (the eyedropper, #1116). */
+export function isShellWallFace(obj: ThreeNS.Object3D): boolean {
+  return wallFaces.has(obj);
 }
 
 /** Every storey's shell has a `south`: a wall is only known by its storey too (#659). */
@@ -284,6 +290,10 @@ export interface RoomBuilderOptions {
    */
   roomCorners?: RoomCorners | undefined;
   onTextureLoaded?: () => void;
+  /** The floor as the player's own image (#1111), its texture in hand; wins over the pattern. Never in the GLB. */
+  floorImage?: SurfaceTexture | null;
+  /** The outer walls' inside face as the player's own image (#1111); the outside keeps the facade or the pattern. */
+  wallImage?: SurfaceTexture | null;
 }
 
 /** What the room-corner strips need (#754): whether a ceiling closes the room, and the holes in it (stairwells above). */
@@ -311,6 +321,9 @@ export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
   let material: ThreeNS.Material;
   if (options.floorPlanImage) {
     material = buildFloorPlanMaterial(THREE, options, options.floorPlanImage);
+  } else if (options.floorImage) {
+    // The floor's UVs span the footprint's rectangle (normalizeShapeUvs).
+    material = surfaceImageMaterial(THREE, options.floorImage, options.width, options.depth);
   } else {
     // Note: an image-less call must NOT drop the decoded-image cache here —
     // only traced storeys carry a plan, so in a multi-floor rebuild every other
@@ -370,7 +383,8 @@ export function buildRoom(THREE: ThreeModule, input: RoomBuilderOptions): void {
       options.wallHeight,
       options.cutout,
       options.facade,
-      isGhost ? undefined : options.roomCorners
+      isGhost ? undefined : options.roomCorners,
+      options.wallImage
     );
   }
 }
@@ -782,7 +796,8 @@ function buildWalls(
   wallHeight = FLOOR_HEIGHT_METERS,
   cutout?: FootprintCutout,
   facade?: FacadeFinish,
-  roomCorners?: RoomCorners
+  roomCorners?: RoomCorners,
+  image?: SurfaceTexture | null
 ): void {
   const centerY = yOffset + wallHeight / 2;
   const building = { width, height: depth, cutout };
@@ -813,8 +828,11 @@ function buildWalls(
   for (const spec of wallSpecs) {
     if (hiddenWalls?.includes(spec.side)) continue;
     const color = colors?.[spec.side] ?? DEFAULT_WALL_COLOR;
-    const finish = (finishPattern: WallPattern, finishColor: string): ThreeNS.MeshStandardMaterial => {
-      const made = buildWallMaterial(THREE, { pattern: finishPattern, color: finishColor, width: spec.width, height: wallHeight, yOffset });
+    const finish = (finishPattern: WallPattern, finishColor: string, own?: SurfaceTexture): ThreeNS.MeshStandardMaterial => {
+      // The player's own image (#1111): tiles from the wall's foot and end, at their real size.
+      const made = own
+        ? surfaceImageMaterial(THREE, own, spec.width, wallHeight)
+        : buildWallMaterial(THREE, { pattern: finishPattern, color: finishColor, width: spec.width, height: wallHeight, yOffset });
       if (ghostOpacity !== undefined) {
         made.transparent = true;
         made.opacity *= ghostOpacity;
@@ -829,10 +847,11 @@ function buildWalls(
       return made;
     };
     const insidePattern = pattern ?? 'solid';
-    const material = finish(insidePattern, color);
+    const material = finish(insidePattern, color, image ?? undefined);
     // The facade (#918): its own material on the outside copy, only when it
-    // differs, so a house with one finish stays one material per wall.
-    const outside = facadeFinish(facade, spec.side, insidePattern, color);
+    // differs, so a house with one finish stays one material per wall. An
+    // image is the inside's alone: the outside wears the pattern (#1111).
+    const outside = facadeFinish(facade, spec.side, insidePattern, color) ?? (image ? { pattern: insidePattern, color } : null);
 
     // Into the wall's own frame: a shortened wall's middle isn't the side's.
     const wallCutouts = (openings ? openingsForWall(openings, spec.id) : []).map((opening) =>

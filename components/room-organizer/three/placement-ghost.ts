@@ -5,6 +5,7 @@ import { createFurnitureModel } from './furniture-builders';
 import { markOcclusionOverlay } from './occlusion-overlays';
 import { placeWallFaceParts, setBackOpening } from './reveals';
 import { revealsEnabled } from './texture-settings';
+import type { GardenLook } from '../lib/seasons';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -57,8 +58,9 @@ function sharedPadMaterial(THREE: ThreeModule): ThreeNS.MeshBasicMaterial {
  * builders make fresh materials per item, so the fade touches nothing else;
  * remove it with `removeAndDispose`.
  */
-export function buildPlacementGhost(THREE: ThreeModule, item: FurnitureItem, storeyHeight: number): PlacementGhostMesh {
-  const model = createFurnitureModel(THREE, item, false, storeyHeight);
+export function buildPlacementGhost(THREE: ThreeModule, item: FurnitureItem, storeyHeight: number, look?: GardenLook): PlacementGhostMesh {
+  // A tree or hedge in the scene's season (#1121), as it will be built.
+  const model = createFurnitureModel(THREE, item, false, storeyHeight, 0, undefined, undefined, look);
   // The ghost is set back as it moves over an outer wall: a door carries
   // its head trim hidden, for `setSetback` to show (#758).
   if (revealsEnabled()) addDoorHeadTrim({ THREE, item, hasCollision: false, baseColor: item.color, opacity: 1, storeyHeight }, model);

@@ -9,6 +9,7 @@
  */
 
 import { NEED_KINDS, type NeedKind, type NeedSpot, type NpcNeeds, urgency } from './npc-needs';
+import type { GardenChore } from './garden-chores';
 import type { Rect } from './scene-insets';
 
 /** A need this pressing (`urgency`, 0 to 1) shows a bubble: under a fifth full. */
@@ -31,7 +32,8 @@ export function needBit(need: NeedKind): number {
 export function strandedNeeds(spots: readonly NeedSpot[], canUse: (spot: NeedSpot) => boolean): number {
   let met = 0;
   for (const spot of spots) {
-    if (spot.meal || (met & needBit(spot.need)) !== 0) continue;
+    // A garden chore (#1121) is there only some of the time: it meets nothing for good.
+    if (spot.meal || spot.care || (met & needBit(spot.need)) !== 0) continue;
     if (canUse(spot)) met |= needBit(spot.need);
   }
   let all = 0;
@@ -46,6 +48,8 @@ export interface WalkerDoing {
   seated: boolean;
   seeking: NeedKind | null;
   using: NeedKind | null;
+  /** The garden chore it is doing or on its way to (#1121); absent or null for none. */
+  chore?: GardenChore | null;
 }
 
 /**
@@ -76,9 +80,11 @@ export const MOOD_STEP = 0.05;
 /**
  * How a walker feels (#617), 0 (miserable) to 1 (content): its lowest need
  * counts twice as much as the average of all four, so one empty need sours
- * the mood however well the rest are met. In `MOOD_STEP`s. Allocation-free.
+ * the mood however well the rest are met. `room` (#1125) nudges it by the
+ * cosiness of the room the walker last stopped in (lib/room-mood
+ * `walkerMoodShift`, a tenth either way at most). In `MOOD_STEP`s. Allocation-free.
  */
-export function walkerMood(needs: Readonly<NpcNeeds>): number {
+export function walkerMood(needs: Readonly<NpcNeeds>, room = 0): number {
   let lowest = 1;
   let sum = 0;
   for (const need of NEED_KINDS) {
@@ -86,7 +92,7 @@ export function walkerMood(needs: Readonly<NpcNeeds>): number {
     lowest = Math.min(lowest, level);
     sum += level;
   }
-  const mood = (2 * lowest + sum / NEED_KINDS.length) / 3;
+  const mood = Math.min(1, Math.max(0, (2 * lowest + sum / NEED_KINDS.length) / 3 + (Number.isFinite(room) ? room : 0)));
   return Math.round(mood / MOOD_STEP) * MOOD_STEP;
 }
 
@@ -204,7 +210,7 @@ function sameCard(a: WalkerCardSnapshot, b: WalkerCardSnapshot | null): boolean 
   if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants) return false;
   const da = a.doing;
   const db = b.doing;
-  if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using) return false;
+  if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using || (da.chore ?? null) !== (db.chore ?? null)) return false;
   return NEED_KINDS.every((need) => Math.round(a.needs[need] * 100) === Math.round(b.needs[need] * 100));
 }
 

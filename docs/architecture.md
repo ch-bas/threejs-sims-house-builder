@@ -43,6 +43,8 @@ scripts/
 ├── build-sw.d.mts                       Types of build-sw.mjs's exports, for its test
 ├── whats-new.mjs                        Build time (next.config.mjs): the What's new card's lines, the newest release's Added lines from CHANGELOG.md, five picked across the section, cut at a word; no changelog, no card (#931); the same picks from docs/changelog/<lang>.md per language (#1047)
 ├── whats-new.d.mts                      Types of whats-new.mjs's exports, for its test
+├── release-notes.mjs                    CI release step: the version's CHANGELOG.md section as the GitHub release body (show-me comments dropped); fails when the version has no section
+├── release-notes.d.mts                  Types of release-notes.mjs's export, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
 ├── licenses/                            Licence texts of the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign), for third-party-notices.mjs
@@ -57,6 +59,7 @@ components/
 └── room-organizer/
     ├── room-organizer.tsx               Orchestrator: wires the hooks into the contexts and composes the panels
     ├── scene-effects.tsx                Renders nothing: the scene effects and the storey camera target, subscribed to the whole view and the catalogue highlight so a clock tick re-renders it alone (#148)
+    ├── eyedropper-layer.tsx             Renders nothing: while a colour picker's pipette is armed, takes the next press on the scene or the plan (#1116); its own chunk, mounted after the first frame
     ├── index.ts                         Barrel export
     ├── contexts/                        React Context (eliminates prop drilling)
     │   ├── room-editor-context.tsx      Layout, actions, history, collisions, engine state
@@ -66,16 +69,20 @@ components/
     │   └── index.ts                    Barrel
     ├── lib/                             Pure domain code, no React/Three
     │   ├── types.ts                     RoomLayout / FloorLayout / ViewSettings / etc.
-    │   ├── constants.ts                 Catalog (164 items in 12 categories) with colour variants, templates, MAX_FLOORS
+    │   ├── constants.ts                 Catalog (181 items in 12 categories) with colour variants, templates, MAX_FLOORS
     │   ├── schema.ts                    Type guards, legacy migration, caps that repair (never refuse)
     │   ├── geometry.ts                  Collision (items, keep-out, partitions), bounds, snap, auto-organize
     │   ├── collision-reason.ts          The sentence for why an item shows red (rules live in geometry.ts)
     │   ├── cutout.ts                    The L-shaped footprint's rules: why a cut is refused, and bringing every storey inside it (#727)
+    │   ├── cozy-prompts.ts              Cosy prompts (#1124): ten small decorating prompts as data, each with a ready shell (room, doors and windows, partitions; no budget, no roof) built by `cozyLayout`, `layout.cozy` repair, names saved in English and shown translated
+    │   ├── cozy-wishes.ts               A cosy prompt's soft ticks (#1124): career wishes (`checkWish`) for no one in particular, or item types inside the walls or in the garden; never a condition to finish
+    │   ├── cozy-finished.ts             The cosy prompts finished (#1124): one validated key, never read or written in a tour, carried by backups; the photo moment the shutter offers the album for, one stay in photo mode long
     │   ├── footprint.ts                 Shared footprint primitives: rotatedHalfExtents, LOW_PROFILE_MAX_HEIGHT, clampToFootprint; the building's outline: the optional corner cut-out, footprintOutline, isInsideBuilding, clampToBuilding, shellWalls (a leaf, so walk-collision can import it)
     │   ├── html-escape.ts               escapeHtml for the blueprint and print popups and the SVG export
     │   ├── facade.ts                    The outer walls' outside finish: the facade's own pattern and colours, the inside finish for the rest; setting and clearing it (#918)
     │   ├── floor-holes.ts               The stairwell holes a floor is cut with: clamped, overlapping ones cut as the union of each stair's rectangles (#963), kept off the L's cut; 3D slab, shafts, rail and plan share them (#559)
     │   ├── floor-keep-out.ts            Per-storey keep-out: porch + stairwells cut by the floor below (#372)
+    │   ├── extensions.ts                Exterior extensions (#1117): a cover's posts and frame, a balcony's wall frame, rect, fit and misfit (`shownBalconies`), railing runs, the reducer's edits, schema repair
     │   ├── grounds.ts                   Garden surfaces on the lot (#924): the fit rule (lot, house, porch steps, party-wall row), draw-gesture corners, the reducer's edits, schema repair, what is shown
     │   ├── message-lists.ts             Lists and runs of sentences in the language shown: and/or via Intl.ListFormat, other joints from messages (#1040)
     │   ├── mount-band.ts                Wall-hung decor family + an item's vertical mount band (#376)
@@ -88,6 +95,7 @@ components/
     │   ├── alignment.ts                 Align/distribute pure functions
     │   ├── announce.ts                  The one screen-reader status line: `announce` (de-duped), `announceSettled` (held keys), the nudge/lock/undo wording (#929)
     │   ├── ar-view.ts                   AR view (#937): Quick Look detection (`relList.supports('ar')`), the USDZ blob (exporter loaded on the click), file name, failure wording, the AR link's image
+    │   ├── webxr-ar.ts                  AR on Android (#1119): the `immersive-ar` probe (never throws or hangs), the session's features (hit test required, DOM overlay optional), 1:50 house / 1:1 item scales, hit-pose maths (upward surfaces only, the model's front turned to the viewer) and the one item a 1:1 session shows
     │   ├── achievements.ts              19 predicate-based achievements with count progress, four of them room goals read from `houseRoomScores` (#903); `achievementsEarned` (loaded / edit)
     │   ├── first-steps.ts               The Getting started card's five steps: progress from edits like achievements (loads do none), per-step tips, the stored record (card state, a boolean per step) (#721)
     │   ├── cctv-models.ts               Real-world CCTV model specs for cameras
@@ -102,6 +110,8 @@ components/
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
     │   ├── saved-house.ts               The saved house's key, raw read and download, crash flag and reload marker: what the error screens load before hydration, without the schema (#584)
     │   ├── library.ts                   Named-layout library I/O: an index of entries (name, saved-at, item and floor counts) + one blob per house; unreadable entries kept verbatim (#348); ASCII names keep their historical slot, other names get a `u_` Unicode slot (#550); a copy that would leave autosave no room is refused (#565)
+    │   ├── design-options.ts            Design options (#1113): a house forked into Option A, B and C of one house id family, one key; a set is attached (`active`) only by a fork or a switch, and any other whole-house load stores the attached option and lets go (`subscribeHouseReplacedBy`), so a same-id copy is never stored over an option; attaching stamps a per-tab token, so a stale tab stores into no slot; each main save stamps whose attached copy it is beside it (`DESIGN_OPTIONS_SAVED_KEY`, `onMainSaved` in persistence), and a page load claims the saved option only on a matching stamp (`claimOnLoad`); taking another tab's open option asks; a newer build's store is read-only; a switch is committed with the main save (`commitOptionSwitch`); written like the library (restore points give way, autosave room kept, unreadable entries kept), never in a tour; backup part and add-only import
+    │   ├── option-compare.ts            What two design options compare (#1113): floor area, furniture cost, items, rooms, room stars, their deltas, and one plan fit for both
     │   ├── version-history.ts           Automatic restore-point ring (coarse autosave snapshots), stable entry ids, per-house cadence by house id; kept versions (`-versions-kept`, at most 5 and 512 KB; the ring never evicts them, the open house's save does as a last resort; keep, keep the house on screen, rename, unkeep back to the ring, backup import) (#935)
     │   ├── restore-point.ts             Forced restore point before a whole-layout replacement; "untouched" = equal to INITIAL_LAYOUT
     │   ├── initial-layout.ts            INITIAL_LAYOUT / INITIAL_GROUND_FLOOR, the house every session starts from
@@ -117,6 +127,8 @@ components/
     │   ├── blueprint.ts                 Print-friendly 2D blueprint HTML, canvas fitted to the plan content (#377)
     │   ├── catalog-drag.ts              HTML5 drag MIME + catalogue keys, tile blocked reasons
     │   ├── catalog-variants.ts          Colour variants (#621): the entry in a picked colour, drag keys, a placed item's colours
+    │   ├── catalogue-picks.ts           Favourites and recent pieces (#1116): one validated key each, toggle/push, the tiles they show
+    │   ├── eyedropper.ts                The colour eyedropper (#1116): what a scene pick or a plan tap samples, and the colour the house stores for it
     │   ├── budget.ts                    Hard budget (#463e): the house's funds (#609), spend, funds left, 80 % sell-back, purchase refusal, over-budget tile reason, schema repair
     │   ├── challenge-keys.ts            Each challenge brief's message key by id (#909): lets the shown-names module name a brief's house without importing the briefs
     │   ├── challenges.ts                Challenge briefs (#909): eight lots with funds and goals read from the room scores, spend, storeys and the walkers' needs per storey; the starting house, live progress, `layout.challenge` repair, each brief's completion badge (an achievement, earned on edits only and only within the brief's terms: hard budget on, its funds, its lot)
@@ -134,6 +146,8 @@ components/
     │   ├── top-bar-slot.ts              The top bar's free strip between the lot badge and the pills, for the touch row
     │   ├── furniture-sets.ts            Pre-built combos + snapshot-backed set placement; free-spot search (#456)
     │   ├── custom-sets.ts               User-saved furniture sets: localStorage I/O + parser (#302)
+    │   ├── custom-furniture.ts          The player's own furniture (#1110): type `custom-box` + `customShape` (box, L-shape, cylinder), plan outline, the new-piece form's reading (parseLength), the piece as a catalogue entry
+    │   ├── my-furniture.ts              My furniture (#1110): the saved pieces under their own key, validated, unreadable ones kept, nothing in a tour; backup import (add-only)
     │   ├── clipboard.ts                 In-memory copy/paste: the selection normalised around its centroid, pasted with fresh ids (#153); or a copied room (#925)
     │   ├── groups.ts                    Persistent group selection helpers (#154)
     │   ├── history-floor.ts             Which storey undo/redo lands on: same floor id, or the one other floor the swap changes (#578)
@@ -141,6 +155,11 @@ components/
     │   ├── keymap.ts                    The one key table: the keys the shortcuts and the walker match, the sheet's rows by context, ⌘ on a Mac (#932); letters by `event.key`, places by `event.code` (walk keys, the clock's keys right of P), labels and key names in the shown language (#1043)
     │   ├── history-label.ts             What an undo or redo step did, from the two snapshots, for the toolbar's tooltips
     │   ├── surprise.ts                  Random one-shot floor populate around the kept structure (#448)
+    │   ├── takeoff.ts                   Materials take-off (#1105): rooms from the walls (L and stairwell aware), net floor and wall areas per face finish (partition sides, stubs and walls off a room edge, openings off), skirting, outside walls (recessed entrance aware); priced lines with a total
+    │   ├── takeoff-rates.ts             The estimate's materials, units and rates (`RoomLayout.takeoff`): defaults, the load repair and the reducer's edit, apart so the measuring stays in the lazy chunk (#1105)
+    │   ├── takeoff-sheet.ts             The estimate as people read it: line labels, quantities in the shown unit, the CSV (metric) and the printed sheet (#1105)
+    │   ├── shopping-list.ts             Room-by-room checklist and shopping list (#1127): grouping by zone/room, totals, plain text and the printed list
+    │   ├── shopping-marks.ts            The shopping list's bought ticks and notes per house id under their own key (never the layout, never in a tour), kept a while after their item goes, and their own backup part (add-only restore) (#1127)
     │   ├── placement-ghost.ts           Placement ghost maths: footprint corners, the plan's inverse mapping (#463 d)
     │   ├── item-run.ts                  Fence, hedge and stepping-stone runs: sections along a line, end snap, corner insets, round the lot (#915)
     │   ├── sounds.ts                    Web-Audio synth for UI cues (place, remove, rotate, success, refused); owns the page's one AudioContext
@@ -154,17 +173,23 @@ components/
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
     │   ├── plan-image-ref.ts            The light half of the plan image store (#936): ref checks, the images this tab confirmed stored, a save's compact form; loads the store on first use
     │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; nothing is ever deleted (an older tab's undo can name an image again)
+    │   ├── user-images.ts               The player's own images (#1111): photo types, surface-image validation, refs a house names, the share link's stripped copy, the reducer's photo and finish edits
+    │   ├── user-image-store.ts          The player's own images kept in the plan-image IndexedDB under the same SHA-256 ref, plus a session copy (#1111, loaded with import()): import (shrunk to 1280 px JPEG), read, a file's carried images and putting them back
     │   ├── opening-snap.ts              Door/window snap + shared wall-mount settle rule
     │   ├── walk-collision.ts            Walkthrough circle-vs-OBB slide against furniture, partitions, the shell (door gaps, porch) and the street; advanceWalker over walk-world; sightBlocked / buildSightWalls for line of sight
     │   ├── npc-bodies.ts                The player and the walkers as each other's obstacles: walker bodies for the player's resolve, the player's spot and seat for the walkers (#585)
     │   ├── npc-needs.ts                 Walkers' hunger, energy, fun and hygiene: decay, refill, what meets each (fridge/stove, bed/sofa, TV/computer/bookshelf, toilet/shower/bath/basin), the weighted destination pick and the chairs at a table where a fetched meal is eaten (`pickMealSpot`, #617, #904); what each storey lacks for the Statistics Household block (`householdLacks`, #906)
     │   ├── npc-schedule.ts              The hour the walkers keep: the sleep window (23:00 to 07:00) and how the hour tilts the needs (rest at night, hunger at mealtimes) (#907)
     │   ├── npc-garden.ts                The walkers' garden (#913): the ground storey's lot for the nav (doorways, porch, slope, fences, neighbours), the bench to rest on, barbecue, pool and picnic table for fun, closed in rain and at night
+    │   ├── garden-chores.ts             The garden's chores (#1121, #1122): where a walker builds the snowman, waters a bed or picks the vegetable patch; offered only while the garden wants it
+    │   ├── garden-care.ts               The growing garden (#1122): the garden's clock in garden days (four of the time cycle's), planted/watered/picked per plant, plants taken away kept a while (undo, paste, options), growth, thirst and wilting (beds on the ground storey's lot only), ripeness, how a plant is drawn; kept beside the house, never in it
     │   ├── npc-path.ts                  Walker (NPC) free-space grid, regions, A* + string-pulled routes, destinations (#452); a coarser lot grid joined at outside doors (#913)
+    │   ├── pet-life.ts                  The pet that lives in the house (#1123): the one that walks, its bed, bowl and cat-tree spots, patches of sun under sunlit windows, needs and the plan picker (eat, nap, perch, follow, wander), the pet flap as its way out to the garden and its popover note when it leads nowhere
     │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), facing, approach points (from the side or behind for a chair pushed in, #904)
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623)
+    │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
     │   ├── walk-spawn.ts                Walkthrough spawn (inside the entrance door) and arrival at the stairs on a floor change
@@ -176,6 +201,9 @@ components/
     │   ├── room-transfer.ts             A room moved, mirrored, copied or pasted with its walls, items and zones as one plan, refused on any overlap (#925)
     │   ├── room-shapes.ts               Predefined room shape presets
     │   ├── room-score.ts                Room types from a zone's furniture and a five-check score (decor, window, lamp, no collisions, space) for Statistics (#613), the room goals (#903), the plan's stars line and the zone chip's hint (#905)
+    │   ├── room-mood.ts                 Room cosiness (#1125): points with reasons from warm lamps, fire, plants, soft furnishings, rug, curtains, daylight, colour harmony and clutter, five hearts, per-storey cache, the walkers' mood shift; no collisions, loaded on first use
+    │   ├── season-today.ts              Seasons without a site (#1121): the device switch "Seasons follow today's date" (off by default, never in the house), today read once per page, the hemisphere guessed from the time zone
+    │   ├── seasons.ts                   Seasons (#1121): the season from the true sun's date (else today's with the device switch, else none), foliage and lawn colours per season (snow lies only in winter), each new day's weather odds, the seasonal pieces and when they're listed, `GardenLook`
     │   ├── storey-plans.ts              Each storey's own tracing image (#936): the ground floor's on the house as old saves have it, the others on their floor; read/write, strip for share links and restore points, plans follow a reorder
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
@@ -183,12 +211,21 @@ components/
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
+    │   ├── solar.ts                     True sun (#1106): sun position from latitude, day, solar hour and street bearing; sunrise/sunset with polar clamping; the stylised hour the sky profile reads; the site's day (`siteDayOfYear`, `siteDate`); the city list; true compass sides and the north arrow's turn; Dawn/Dusk and the walk's night by the true sun
+    │   ├── sun-hours.ts                 Approximate hours of direct sun per room on the site's day: windows and glazed doors in outside walls against the sun, CPU-sampled (#1106)
     │   ├── night-lights.ts              Which items light the night, bulb heights, candela; the lamp pool (#215, #393)
+    │   ├── electrical-types.ts          The electrical fittings' types and mount heights (#1112), no imports
+    │   ├── electrical.ts                Switch→lamp links (clean, prune, remap on copies, EXPLORE switching) and the plan's symbols, links and legend (#1112)
     │   ├── street.ts                    Window sills, recessed entrance, frontage
+    │   ├── delivery-candidate.ts        Which items "Check delivery" is offered for (#1109): placed, indoors, large; apart so the route check loads on the first press
+    │   ├── delivery-route.ts            "Will it fit?" (#1109): a large item's carry route from the front door on a grid inflated by its thinnest side, each door checked every way (diagonal depth, turn space), stairs (width, headroom, winder turn); first pinch point
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
     │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
     │   ├── door-clearance.ts            What stands in a door's swing: a soft warning for the plan and the popover, never a collision (#917)
+    │   ├── access-check.ts              The access check (#1107): door clear widths, corridors measured along their spine (walls and furniture), turning circles and the step-free route from the front door on a clearance grid, measured once per storey and then held against a rule set (`access-rules.ts`); a guideline, never a collision; loaded on first use
+    │   ├── access-rules.ts              The access check's rule sets (#1107): simple, ISO-like and ADA-like door, corridor and turning-circle widths; loaded with the editor while the check itself loads on first use
+    │   ├── kitchen-triangle.ts          The kitchen work triangle (#1108): sink, hob and fridge legs and total, one-wall and galley kitchens, aisles between runs, appliance doors that clash
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
     │   ├── opening-walls.ts             The wall an opening is in (#1034): its outdoor side, barn and pocket door track refusals, barn and shutter placement
@@ -198,9 +235,12 @@ components/
     │   ├── view-options.ts              View-menu switches and the view each one needs (#341); view invariants (zone drawing is 2D only, #439; wall or zone drawing parks the distance tool, #921)
     │   ├── plan-view-fit.ts             What the on-screen plan and minimap fit (room + outdoor items, far ones as edge markers) and where beside the desktop HUD (#381)
     │   ├── editor-notices.ts            notify() status messages, with an optional action button such as Undo (#651), notifyRefused(), zone-name requests (#374)
-    │   ├── photo-mode.ts                Photo mode switch (enter/leave/subscribe) and the photo's size and file name (#626)
+    │   ├── photo-mode.ts                Photo mode switch (enter/leave/subscribe), the photo's size and file name (#626), and the stacked Escape claims inside the shutter
     │   ├── photo-album.ts               The photo album (#912, loaded with import()): per-house JPEG copies in IndexedDB (memory fallback), the 30-photo cap with oldest-out after asking, cross-tab notices, a photo as a file for the share sheet where it takes an image
     │   ├── photo-presets.ts             Photo mode's shot presets (#912): a camera preset with an hour and a weather, and the scene's "17:00 · Clear" label
+    │   ├── clip-plan.ts                 Video clips from photo mode (#1118): orbit, dawn-to-night and walk poses per fixed step (orbit through camera-tween), 6–15 s lengths, phone rate, even capped recording size, WebM-then-MP4 type pick, file name
+    │   ├── clip-route.ts                The walk clip's route through a storey's rooms, door to door on the walkers' grid (floorRooms + npc-path); an open plan walks across (#1118); `panoramaStand`: the 360°'s spot, most clearance in the room nearest the orbit target, facing its longest open axis (#1120)
+    │   ├── panorama-xmp.ts              360° panorama size (Low on phones, within the GPU's texture, renderbuffer, viewport and cube limits), the black-picture check and the GPano XMP packet written by hand into an APP1 segment of the JPEG (#1120)
     │   ├── confirm-dialog.ts            askConfirm(): the in-app question queue that replaces window.confirm (#649)
     │   ├── overlay-queue.ts             Small-screen overlay policy: compact queries, toast queue, stack placement
     │   ├── plan-order.ts                2D layer order: rugs → floor → tabletop → hung → wall (#286)
@@ -255,17 +295,33 @@ components/
     │   │   ├── career-reveal.ts         The move-in reveal's text: the day's lines, the rating, the photo notices (#1030; one per language folder)
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
+    │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
+    │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
+    │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
+    │   │   ├── mood.ts                  Room cosiness: the plan badge's reading, its reasons and the Statistics section (#1125; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
     │   │   ├── storage.ts               Save, backup, library, history and share-link notices (#1040; one per language folder)
     │   │   ├── editor.ts                Undo/redo labels, removal and lock notices, screen-reader lines (#1040; one per language folder)
     │   │   ├── game.ts                  Achievements, challenges, first steps, tips, room scores, walkers (#1040; one per language folder)
+    │   │   ├── cozy.ts                  Cosy prompts (#1124): the list, the checklist, the photo moment, each prompt's name and line, the wishes (one per language folder)
     │   │   ├── plan.ts                  Labels on the 2D plan and over the 3D scene (#1040; one per language folder)
     │   │   ├── career-move-in.ts        The move-in day and the critic (#1023, #1024): each finding's reason and voice line, the rating card, the wishes' names (one per language folder)
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
+    │   │   ├── furniture.ts             My furniture (#1110): the panel, its form and the backup counts (one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
+    │   │   ├── extensions.ts            Pergolas, carports and balconies: the panel, wall names, misfit reasons (#1117; one per language folder)
+    │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
+    │   │   ├── seasons.ts               Season names, the season line and the walker card's garden chores (#1121, #1122; one per language folder)
+    │   │   ├── electrical.ts            The electrical layer: View switch, legend, switch-links panel, walk prompts (#1112; one per language folder)
+    │   │   ├── stacking.ts              Free stacking: what an item stands on, Put on the floor, drag hints (#1115; one per language folder)
+    │   │   ├── photos.ts                The player's own photos and image finishes: popover section, paint panel row, tile size, refusals (#1111; one per language folder)
+    │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
+    │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
+    │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
+    │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -275,6 +331,9 @@ components/
     │       ├── download.ts              Blob download + the one filename rule, exportFileName (DOM)
     │       ├── print-scale.ts           Print-to-scale maths the options panel and the plan fit read: paper, scale pick, items a sheet keeps (#435)
     │       ├── print-popup.ts           The print popup: opened inside the click, filled by code loaded after it (#589); prints once loaded (#445)
+    │       ├── extensions-export.ts     Covers and balconies in the SVG (named in the language shown) and the DXF (GROUNDS, WALLS, LABELS; English) (#1117)
+    │       ├── sheet-html.ts            The plain printable page the estimate, the shopping list and the cut-outs share (#1105, #1127, #1126)
+    │       ├── cutouts.ts               Furniture cut-outs (#1126): footprints at the plan print's scale and paper, packed in rows page by page, labelled, with a scale check bar
     │       └── print.ts                 Print-to-scale document: paper, orientation, scale, outdoor and all-floors options (#435, #405); popup → Save-as-PDF
     ├── three/                           Three.js builders, no React
     │   ├── furniture-builders.ts        Registry + factory: furniture type → mesh builder
@@ -286,6 +345,7 @@ components/
     │   ├── door-leaves.ts               Finds the door leaves in the scene and swings each for the nearest person on its storey, the player or a walker (#605, #908), telling the ambience when one starts to open or shuts (#911); shuts them all
     │   ├── builders/                    Per-category builder functions
     │   │   ├── builders-seating.ts      Chair, armchair, bench, sofa
+    │   │   ├── builders-custom.ts       The player's own furniture (#1110): box, L-shape, cylinder at the item's exact size
     │   │   ├── builders-seating-ii.ts   Catalogue II (#1031): office/rocking/high chair, recliner, loveseat, corner sofa, chaise longue, ottoman, bean bag, dining bench; round, bistro, console, farmhouse, glass coffee and bar tables
     │   │   ├── builders-bedroom.ts      Bed, nightstand, dresser
     │   │   ├── builders-bedroom-ii.ts   Catalogue II (#1032): single, bunk and day beds, cot, vanity table, chest of drawers, blanket box; coat stand, shoe cabinet, sideboard, glazed display cabinet, filing cabinet, cube and ladder shelves, wine rack, toy box
@@ -295,21 +355,30 @@ components/
     │   │   ├── builders-kitchen-ii.ts   Catalogue II (#1033): island, cooker hood, wall cupboard, oven tower, American fridge, corner counter, double vanity, freestanding bath, corner shower, towel rail, mirror cabinet, tumble dryer, laundry basket, radiator, boiler, ironing board
     │   │   ├── builders-bathroom.ts     Toilet, bathtub, shower
     │   │   ├── builders-electronics.ts  TV, computer, WiFi, router, CCTV
+    │   │   ├── builders-electrical.ts   Socket, double socket and light switch plates on the wall; the ceiling light point (#1112)
     │   │   ├── builders-lighting.ts     Lamp, pendant, lamppost
     │   │   ├── builders-decor.ts        Rug, painting, vase, mirror, etc.
     │   │   ├── builders-plants.ts       Plant, tree, flowers, hedge, etc.
+    │   │   ├── builders-seasonal.ts     Seasonal pieces (#1121): spring flowers, string lights (emissive only), pumpkin, a hung wreath, a snowman
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
     │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
     │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
     │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
     │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
+    │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
+    │   │   ├── builders-pets.ts         The pet's things (#1123): pet bed, bowls, cat tree, pet flap
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
     │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone
+    │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
     │   ├── usdz-export.ts               The export building as a 1:50 USDZ for AR Quick Look (#937): rigged people baked into their pose, mirrors folded into geometry, two-sided parts given an inside copy, three's USDZExporter
+    │   ├── webxr-model.ts               The AR session's model (#1119): the export building at 1:50 or one item at 1:1, centred on its base, with its own copies of shared geometry and textures (the AR renderer's listeners never hold the editor's); the reticle and the reduced lights (no shadows)
+    │   ├── webxr-session.ts             The WebXR session (#1119, lazy): its own alpha renderer with `renderer.xr`, a viewer-ray hit test, tap to place or move, Turn, a DOM overlay; the session is asked for first (user activation), the model's code loaded and built while it runs, the decorative steps paused (`pauseDecorativeSteps`); everything disposed and the context dropped at the end
+    │   ├── clip-recorder.ts             The video clip's recorder (#1118, lazy): canvas.captureStream(0) into MediaRecorder, fixed steps each posed, posed and drawn by the caller in one task and handed over with requestFrame; wall-clock cap (stops early, keeps the frames), stop check per step, never hangs on a failed start or stop
+    │   ├── panorama.ts                  The 360° panorama (#1120, lazy): six CubeCamera faces one task apart into a half-float cube, a ShaderMaterial pass into a plain render target (tone mapping and sRGB in the shader), read back as JPEG with GPano XMP; a lost context is reported, never saved
     │   ├── wall-openings.ts             Door / window → exterior wall cutouts
     │   ├── reveals.ts                   Window and door reveals in the outer walls: linings, the set-back of the frame, a door's head trim (#758)
     │   ├── room-corners.ts              Room corners: soft strips along each outer wall's foot and head on one shared gradient; head strips only while walking (#754)
@@ -317,6 +386,7 @@ components/
     │   ├── stairwell-rail.ts            The stairwell guard rail mesh: posts, handrail, bottom rail and balusters merged per storey; hides with the partitions (#923)
     │   ├── measurement.ts               Distance-tool spheres + line (3D; the plan draws its own, canvas-2d/plan-measure.ts)
     │   ├── item-labels.ts               Floating sprite labels above items
+    │   ├── eyedropper-pick.ts           The eyedropper's raycast (#1116): the first shown, solid surface under the pointer, as a piece, wall or floor
     │   ├── need-bubbles.ts              Walkers' thought bubbles: one canvas atlas (a cell per need, views marked shared) and a sprite per walker, toggled in the step (#906)
     │   ├── roof.ts                      Flat / gable / hipped roof at its pitch and ridge (lib/roof-shape.ts), over an L as two wings (lib/l-roof.ts, #785); walkthrough attic ceiling (#487)
     │   ├── ceiling.ts                   Walkthrough ceiling + stairwell shafts up and down (#359)
@@ -333,27 +403,36 @@ components/
     │   ├── texture-settings.ts          Renderer anisotropy captured at init, for the CanvasTexture builders; the Low tier's shell-detail switch (reveals, room corners)
     │   ├── texture-lru.ts               LRU cache for texture masters (evict + dispose)
     │   ├── signal-overlay.ts            Wi-Fi / CCTV ring overlays
+    │   ├── sun-hours-overlay.ts         The sun-hours floor tint of the active storey's rooms (#1106)
     │   ├── camera-vision.ts             Directional CCTV vision-cone overlays; no alert through walls (#590), depth-tested under another storey or while walking (#552)
-    │   ├── lighting.ts                  Sun-arc continuous time of day (+ weather overcast)
+    │   ├── lighting.ts                  Sun-arc continuous time of day (+ weather overcast); the true sun of a site (#1106)
     │   ├── weather.ts                   Rain / snow particle field (one InstancedMesh; the fall runs in the vertex shader, #669)
     │   ├── frame-budget.ts              One capped, focus-paused frame budget for the decorative loops (#671)
     │   ├── settled-frame.ts             The settled frame: ambient occlusion multiplied over the normal frame once the scene rests, explicit High only; GTAO loaded lazily; stills for PNG and photo capture (#760)
     │   ├── occlusion-overlays.ts        WeakSet tags for what the settled frame's occlusion leaves undarkened: outlines, ghost, cones, labels, glass (#760)
     │   ├── ground-surfaces.ts           Generated grass, paving, asphalt, gravel and deck tiles, laid by world position with a macro layer on grass (#761, #924)
+    │   ├── extensions.ts                Pergola, carport and balcony meshes (merged boxes per material); the lot, the shell effect and the GLB build them (#1117)
     │   ├── ground-patches.ts            Garden surfaces as low slabs on the ground line, one merged mesh per kind, weather tint; the lot and the GLB build them (#924)
     │   ├── night-glow.ts                Night material values: lit window glass, lamp shades, the street's lit panes (#759)
     │   ├── tv-screens.ts                TV screens switched on in EXPLORE, or by a walker watching (a separate set): emissive values on the marked screen material, no light, no recompile (#910)
+    │   ├── user-image-textures.ts       The player's own images in the scene (#1111): an LRU of decoded masters by ref, clones per surface, the photo plane on a frame, TV or rug (WeakMap markers), the floor and wall finish material; never in the GLB/USDZ
+    │   ├── user-image-loader.ts         Decodes a kept image into a CanvasTexture capped at 1024 px, 512 on phones, and builds the cropped photo plane (#1111, loaded with import())
     │   ├── walker-moods.ts              Mood diamonds over the walkers while a walker card is open: one unlit instanced mesh, one draw call, uploads only on change (#617)
     │   ├── outdoor-lamps.ts             Keeps indoor lamps off outdoor materials: shared per-slot mask, patched light chunk (#664); the roof, and the outside face of shell walls and dormers (#814)
     │   ├── outdoor.ts                   Garden / path / bush scenery; perimeter trees merged per part
     │   └── sky.ts                       World-space sky dome, clouds and sun disc, painted from the sky profile (#761)
     ├── canvas-2d/render.ts              Pure 2D top-down renderer
+    ├── canvas-2d/extensions-plan.ts     Covers (rafters or crossed roof, posts) on the ground floor's plan, balconies (slab, railing) on their storey's (#1117)
     ├── canvas-2d/ground-plan.ts         Garden surfaces on the ground floor's plan, minimap and blueprint, behind the house; the draw gesture's draft (#924)
+    ├── canvas-2d/delivery-overlay.ts    The delivery route on the editor's plan (#1109): the way in per storey, tight spots amber, the pinch point red; never prints or exports
     ├── canvas-2d/opening-symbol.ts      Door swings and window double lines on the plan, minimap and blueprint
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
+    ├── canvas-2d/plan-checks.ts         The plan checks on the editor's plan only (#1107, #1108): the kitchen triangle with its leg lengths, narrow aisles, door clashes, and while switched on the access marks and step-free routes
     ├── canvas-2d/plan-zoom.ts           The on-screen plan's view zoom and pan (pinch, wheel, double tap back to the fit): view state over the fit, kept per canvas
+    ├── canvas-2d/electrical-plan.ts     The electrical layer on the plan (#1112): symbols with a halo, dashed switch links, the legend box
     ├── canvas-2d/stairs-symbol.ts       Stair treads + climb arrow, stairwell voids on the floor above
+    ├── canvas-2d/sun-hours-overlay.ts   Sun-hours room tints, labels and the "approximate" legend on the plan (#1106)
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
     ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
@@ -374,14 +453,19 @@ components/
     │   ├── use-item-placement.ts        Snapping + wall-aware catalog placement
     │   ├── use-import-export.ts         Screenshot / GLB / share link / JSON import
     │   ├── use-usdz-export.ts           The USDZ button (#937): build, then a real `rel="ar"` link the player taps (blob URL revoked on rebuild, edit, unmount); one-tap download elsewhere
+    │   ├── use-webxr-ar.ts              AR on Android (#1119): the session code and engine loaded on the press, the session asked for first, one session at a time, ended with the editor
     │   ├── use-file-drop.ts             The page-wide drop target for house and backup files, and the installed app's launch queue (#934)
     │   ├── use-house-file-opening.ts    The editor's house-file opening (#934): the page drop and the launch queue with one lock reason (tour, then EXPLORE, then photo mode) and one refusal cue
     │   ├── use-photo-mode.ts            Photo mode: html[data-photo], the key guard, and the 2x capture through renderer.render + toBlob, downloaded or kept in the album (#626, #912); shot presets, with the scene's hour, weather and clock put back as it ends
+    │   ├── capture-host.ts              The editor's scene refs, view store and house handed to the shutter's clip and 360° buttons (`useCaptureHost`), read as they act (#1118, #1120); the capture-busy flag the shutter waits on and the made-clip question before Done
+    │   ├── use-capture.ts               Clips and 360° from photo mode (#1118, #1120): poses each step, stops the clock, walls up for the walk, holds the editor's frame loop while a clip draws its own frames, stops on Cancel, a resize or a lost context, puts camera, controls, canvas size and view back at the end or at once on unmount; panorama to download and album; start and outcome announced once
     │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
     │   ├── use-people-model.ts          Loads people.glb the first time a person or a walker needs it
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities
+    │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget
+    │   ├── pet-runtime.ts               The pet's runtime (#1123, lazy): hides the placed pet, walks the figure on the walkers' nav (out through a pet flap in garden hours), parks it with its storey (the placed pet shows meanwhile), shares its body with the walkers and the player and steps out of the player's way, never stopping in a doorway
     │   ├── use-weather.ts               Rain / snow clock on the frame budget
     │   ├── use-scene-clock.ts           The time of day: the auto cycle (a quarter hour per 250 ms) and the stable step for `[` / `]` and the walk HUD's clock (#688)
     │   ├── use-ambience.ts              Rain on the roof, footsteps, birds, crickets and doors in EXPLORE, the sound tile's third setting (#911): steps and calls on the frame budget, muted while hidden
@@ -389,10 +473,22 @@ components/
     │   ├── use-editor-camera.ts         The orbit camera as the editor frames it: the presets, Fit and Focus with the roof in view while it shows, and F looking past what covers the item (#783)
     │   ├── plan-calibration.ts          The traced plan's calibration session (#726): points picked, length step, move step, house corners and size offer
     │   ├── ground-draw.ts               The garden-surface tool (#924): which kind a drag on the plan lays, or off
+    │   ├── delivery-store.ts            The delivery check on show (#1109): item, house and result in a module store; the plan reads its overlay at paint time
+    │   ├── plan-checks.ts               The plan checks' view state (#1107, #1108): access marks on or off (loaded on first use), the rule set, the kitchen triangle on or off, the line tapped (cleared on a storey change or a house load); frames a tapped finding (3D camera or plan zoom)
+    │   ├── plan-overlays.ts             The editor's own overlays' code on first use (sun hours, electrical layer, plan checks, delivery route): loads with the first plan paint or the sun tint, then repaints the plans
+    │   ├── plan-overlays-chunk.ts       That chunk: the overlays' plan drawers and the sun hours' figures and 3D tint
+    │   ├── lazy-part.ts                 A piece that loads on first use (#732 budget): renders at once once loaded (no suspended frame), nothing until then or when the load fails; nothing loads before the first frame, every part is fetched when idle after it; `loadOptionalChunk` marks the chunk's scripts optional, so a failed load never sets off the chunk-recovery reload (also used by takeoff-lazy, career-lazy, the delivery and access checks)
+    │   ├── catalogue-picks-store.ts     Favourites and recent pieces (#1116): one store, written only after a change and never in a tour
+    │   ├── eyedropper.ts                The pipette's store (#1116): who holds it, whether a layer listens, blocked in EXPLORE, photo mode and the walk
+    │   ├── use-eyedropper-layer.ts      The pipette's presses (#1116): capture-phase, taken on release, two fingers hand over to the camera, put down by any other tool
     │   ├── show-me.ts                   "Show me" requests (#931): the drawer's opener, the drawer and the mode panel each open their part; then the place's `data-show-me` mark is focused and outlined; nothing in a tour
     │   ├── scene-occluders.ts           Reads the HUD occluder rects: the 3D free region, the 2D plan insets and padding, the plan-gesture flag
     │   ├── use-camera-vision.ts         Vision-cone sweep on the frame budget
     │   ├── use-scene-life.ts            What moves on its own: the walk and its exit back to the mode before EXPLORE, walkers and the people model, weather, camera cones; the clock ref the walkers read (#907); the door swinger, for the player and the walkers (#908)
+    │   ├── use-seasons.ts               The season on the lot (#1121) and each new day's weather while the cycle runs in EXPLORE (never over a picked one); `useGardenLooks` for the furniture effect (season and growth)
+    │   ├── use-house-season.ts          The house's season and where it comes from (the site's date, else today's with the device switch, else none), without the engine
+    │   ├── garden-store.ts              What the garden wants now (#1121, #1122): the season for the snowman, the beds' care; the walk asks it before a chore; its own key per house id, merged on write, never written in a tour (dropped when the tour ends)
+    │   ├── use-garden.ts                The garden's life (#1122): plants kept in step with the house, the clock run only by the time cycle in EXPLORE (not a slider drag), written on pagehide
     │   ├── use-history.ts               Snapshot undo/redo
     │   ├── use-editor-history.ts        The editor's undo and redo: restore on the change's storey (#578), earn nothing (#450), read the step out (#929)
     │   ├── use-editor-keys.ts           The editor's keyboard: what each key does, the status line for keyboard edits (#929), PgUp/PgDn, and the update prompt (#933), all waiting out a drag or a wall gesture
@@ -401,6 +497,7 @@ components/
     │   ├── use-backup-reminder.ts       The backup reminder (#928): counts edit days, looks once a day per tab after the player pauses, waits out EXPLORE, photo mode, the drawer and modals, never in a tour; `downloadBackup` (async, records only a complete file), the one-file backup it and Storage & backup share
     │   ├── use-load-template.ts         A template over the house through the whole-house load path (Templates panel, start chooser)
     │   ├── use-start-challenge.ts       A challenge brief's empty house through the whole-house load path (#909)
+    │   ├── use-start-cozy-prompt.ts     A cosy prompt's shell through the whole-house load path (#1124)
     │   ├── use-start-commission.ts      A client's commission through the whole-house load path, recorded as the career's active one (#1022)
     │   ├── commission-offers-store.ts   Whether the commission offers are open, for which level and seed: openCommissionOffers / closeCommissionOffers, and notifyBriefStarted (a commission or challenge started: the phone drawer closes) (#1022)
     │   ├── use-quick-job.ts             startQuickJob(): the quick job's studio through the whole-house load path (#1029); useQuickJobStarter connects it to the editor
@@ -425,7 +522,8 @@ components/
     │   ├── use-shift-held.ts            Whether Shift is down, for tools that read it between pointer events (#723)
     │   ├── use-wall-edit.ts             The gesture of moving a selected wall, in both views: preview per move, one dispatch on release (#718)
     │   ├── use-wall-move.ts             Moving a selected partition (#718): one undo step and cue per move; paintWallGhosts draws the 3D ghosts once the scene exists
-    │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores while the plan shows (#905)
+    │   ├── use-plan-zones.ts            The zones as the plan shows them: the zone picked in zone mode (none in EXPLORE), rooms to name (#719), room scores and cosiness badges while the plan shows (#905, #1125)
+    │   ├── room-mood-module.ts          Loads lib/room-mood.ts on first use (`useRoomMoodModule`, `roomMoodModule`) for the plan, zone chip, Statistics and walkers (#1125)
     │   ├── use-room-stamp.ts            The room stamp in hand: ghost under the pointer, click to drop, drag to size (#724)
     │   ├── use-room-transfer.ts         The room transfer commands (#925): plan, hard budget, history step and the one cue per move, mirror, copy or paste
     │   ├── use-selection-actions.ts     The selection: primary, extras, selected wall; the ghost-selection guards, group expansion, custom sets (#117, #154, #224)
@@ -470,6 +568,7 @@ components/
         ├── view-options.tsx             View menu: distance tool, labels, heatmap, outdoor, snapping
         ├── item-context-popover.tsx     Floating per-item editor on selection; a bottom sheet on small screens
         ├── color-swatch-picker.tsx      Shared swatch + recent-colours picker
+        ├── eyedropper-button.tsx        The colour picker's pipette (#1116)
         ├── variant-dots.tsx             Colour dots on a catalogue tile, and the per-tile colour picks (#621)
         ├── slider-row.tsx               Shared label + range + readout row
         ├── floor-switcher.tsx
@@ -477,15 +576,27 @@ components/
         ├── zones-panel.tsx              Room zones: list, rename, recolour, delete, draw toggle, name a detected room
         ├── roof-panel.tsx
         ├── site-panel.tsx               Slope, neighbours + street, frontage, entrance
+        ├── sun-site-panel.tsx           True sun (#1106): latitude or city, street bearing, sun-hours switch; the date slider beside the hour
+        ├── extensions-panel.tsx         Exterior extensions (#1117): a cover per garden surface, balconies on the active storey (wall, width, depth, position, remove)
+        ├── season-line.tsx              The season the house is in and where it comes from, under the date slider (#1121)
         ├── grounds-panel.tsx            Garden surfaces (#924): pick a kind to lay on the plan; list with kind, size, remove
         ├── room-settings-panel.tsx
         ├── furniture-catalog-panel.tsx
         ├── placed-items-panel.tsx
         ├── item-resize-panel.tsx
         ├── stair-headroom-note.tsx      Warning in the stairs controls when a flight is short of headroom
+        ├── switch-links.tsx             A light switch's lights (#1112): a tick per lamp on the storey, in the item popover; off in EXPLORE
+        ├── item-rest-row.tsx            A small item's surface (#1115): what it stands on and Put on the floor, in the item popover
+        ├── item-photo.tsx               A frame's, TV's or rug's own photo in the item popover (#1111, loaded with lazy())
+        ├── surface-image.tsx            An image as a floor, outer-wall or partition finish with its real tile size, in the paint panel (#1111, loaded with lazy())
+        ├── user-image-picker.tsx        The file button both use: shrink, keep, refuse or warn when kept for this visit only (#1111)
+        ├── delivery-check.tsx           "Check delivery" on a large item's card: runs the route check, opens the plan, says "likely fits" or names the first pinch point (#1109)
         ├── align-panel.tsx
         ├── templates-panel.tsx          Template select and the Challenges list (#909)
         ├── challenge-chip.tsx           The brief's checklist, pinned under the house card, ticking off live; none in a tour or on a walk, hidden under a top chip (#909)
+        ├── cozy-prompts-panel.tsx       Cosy prompts in the drawer under the templates and challenges, both modes, with what sets them apart and which are finished (#1124)
+        ├── cozy-prompt-chip.tsx         Mounts the cosy checklist while the house has a prompt, never on a walk; loads the card on first use (#1124)
+        ├── cozy-prompt-card.tsx         The cosy checklist: soft ticks and I'm done, which records the prompt, frames the room (onFit) and opens photo mode on the album (#1124)
         ├── commission-card.tsx          The commission card: household, funds left, wishes ticking off live with what each lacks, Hand over (onHandOver); none in a tour or on a walk (#1022)
         ├── commission-offers.tsx        The three clients' offers, pick one; CommissionOffersHost, opened through openCommissionOffers() (#1022)
         ├── move-in-reveal.tsx           The move-in reveal's card: clock and the day's lines with Skip, then the one rating screen, the move-in card (move-in-card.tsx) with its stars landing one by one; Continue ends the reveal (#1030)
@@ -495,10 +606,22 @@ components/
         ├── quick-job-hints.tsx          The quick job's two-step hint chain under the top pills; connects startQuickJob to the editor (#1029)
         ├── themes-panel.tsx
         ├── library-panel.tsx
+        ├── design-options-panel.tsx     Design options (#1113) in the Manage tab: Make an option (or keep an unattached house as one), open (a whole-house load committed with the main save like a mode switch, history cleared) or delete one, Compare; hidden in a tour
+        ├── option-compare-dialog.tsx    The compare view (#1113, loaded on demand): two plans by the pure renderer at one scale, no zoom; a swipe divider on phones; the delta table
         ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load); in the Manage tab in game mode, with the clients' offers under the totals
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
+        ├── my-furniture-panel.tsx       My furniture (#1110): the player's own pieces in the Buy tab, placed through the catalogue's add; the new-piece form
         ├── statistics-panel.tsx
+        ├── room-mood-section.tsx        Statistics' cosiness rows: each zone's hearts and reasons, from the held editor (#1125)
+        ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print
+        ├── shopping-list-panel.tsx      Room-by-room shopping list (#1127): bought ticks and notes stored apart from the house, totals, copy as text, print
+        ├── takeoff-lazy.tsx             Loads the estimate and the shopping list as their own chunk, under Statistics
+        ├── lazy-panels.ts               The design options, plan checks, my furniture, sun site, cosy prompts panels, the delivery check, switch links, cut-outs button and pipette button, each a chunk of its own (hooks/lazy-part.ts)
+        ├── cutouts-print-button.tsx     "Print furniture cut-outs" inside the print-to-scale options (#1126): the selection, else every item the plan prints
+        ├── webxr-ar-buttons.tsx         "View in AR" (the house at 1:50) and "This item in AR" (one selected item at 1:1) in the Actions card (#1119, its own chunk)
+        ├── webxr-ar-entry.tsx           The AR buttons' entry in the first load (#1119): the `immersive-ar` probe after mount (nothing loads without `navigator.xr`), the buttons' chunk only where it says yes and Quick Look isn't offered
+        ├── plan-checks-panel.tsx        Manage card (#1107, #1108): Check access (rule set, findings, step-free routes, tap to frame, guideline note) and the kitchen work triangle
         ├── storage-panel.tsx            Manage card: storage meter, delete restore points / saved layouts, back up and restore everything, kept-by-browser and last-backup lines, the reminder switch (#615, #620, #928)
         ├── file-drop-overlay.tsx        Shown while a file is dragged over the page: what dropping it does, or why it can't (#934)
         ├── header-stats.tsx
@@ -536,6 +659,7 @@ components/
         ├── overlay-stack.tsx            Shared small-screen column under the pills: save notices, then toasts
         ├── placement-hint.tsx           Key hint chip while a keyboard placement or a ghost is pending (Cancel for touch)
         ├── photo-bar.tsx                Photo mode's shutter: Presets, Take photo, Save to album, Album and Done, the one HUD left on screen (#626, #912)
+        ├── capture-tools.tsx            The shutter's Record (orbit, dawn to night, through the rooms; progress, Cancel, Save video, Share) and 360° here buttons (#1118, #1120)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
         ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
         ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief (Play again once played: a practice run, never paid; folded to its title on phones)
@@ -545,7 +669,7 @@ components/
         ├── status-toast.tsx             Status chips for notify() — export / share outcomes
         ├── confirm-dialog.tsx           The askConfirm() modal: focus trap, Enter confirms, Escape cancels (#649)
         ├── room-transfer-row.tsx        The zone chip's room row: Select room, then move by arrows, mirror, copy and paste it with its walls (#925)
-        ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905), then the inline name field
+        ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905) and its cosiness with reasons (#1125), then the inline name field
         ├── plan-calibration-chip.tsx    Floor plan calibration chip (#726): pick two points, type the length, drag into place, then offer the house size from two outside corners
         ├── ground-draw-chip.tsx         The garden-surface tool's chip (#924): what a drag lays, Done; ends the tool off the ground floor's plan
         ├── dev-diagnostics.tsx          `?debug` overlay: draw calls, triangles, geometries, textures, programs, frames

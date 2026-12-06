@@ -167,6 +167,11 @@ export const catalogue: Translation<typeof en> = {
   'exercise-bike': 'Heimtrainer',
   'hot-tub': 'Whirlpool',
   'car': 'Auto',
+  // The electrical layer (#1112)
+  'socket': 'Steckdose',
+  'double-socket': 'Doppelsteckdose',
+  'light-switch': 'Lichtschalter',
+  'ceiling-light': 'Deckenleuchte',
 
   'lamp:desk': 'Schreibtischleuchte',
   'security-camera:dome': 'Dome-Kamera',
@@ -312,4 +317,24 @@ export const catalogue: Translation<typeof en> = {
   'time:noon': 'Mittag',
   'time:dusk': 'Abend',
   'time:midnight': 'Nacht',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Schrankbett',
+  'grab-rail': 'Haltegriff',
+  'level-access-shower': 'Bodengleiche Dusche',
+  'stair-lift': 'Treppenlift',
+  'template:officeGuest': 'Arbeits- und Gästezimmer',
+  'template:inLawSuite': 'Einliegerwohnung im Erdgeschoss',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Haustierbett',
+  'pet-bowl': 'Futternäpfe',
+  'cat-tree': 'Kratzbaum',
+  'pet-flap': 'Haustierklappe',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Frühlingsblumen',
+  'string-lights': 'Lichterkette',
+  pumpkin: 'Kürbis',
+  wreath: 'Kranz',
+  snowman: 'Schneemann',
 };

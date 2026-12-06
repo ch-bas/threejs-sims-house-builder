@@ -1,0 +1,30 @@
+import type { Translation } from '../core';
+import type { photos as en } from '../en/photos';
+
+export const photos: Translation<typeof en> = {
+  title: "Dein Foto",
+  choose: "Mein Foto verwenden…",
+  change: "Foto ändern…",
+  remove: "Foto entfernen",
+  floorImage: "Bodenbild",
+  wallImage: "Wandbild",
+  chooseImage: "Mein Bild verwenden…",
+  changeImage: "Bild ändern…",
+  removeImage: "Bild entfernen",
+  tileWidth: "Fliesenbreite",
+  tileHeight: "Fliesenhöhe",
+  tileHint: "Die echte Größe einer Fliese, zum Beispiel {example}.",
+  tileRange: "Eine Fliese ist pro Seite zwischen {min} und {max} groß.",
+  working: "Bild wird gelesen…",
+  notImage: "Diese Datei ist kein Bild.",
+  unreadable: "Dieses Bild konnte nicht gelesen werden.",
+  sessionOnly: "Dieser Browser konnte das Bild nicht behalten, es ist nur sichtbar, bis die Seite geschlossen wird.",
+  shareNote: "Geteilte Links enthalten deine Bilder nicht: Dort sind ihre Farben zu sehen.",
+  missing: "Dieses Bild ist nicht auf diesem Gerät, daher ist seine Farbe zu sehen.",
+  wallsNote: "Das Bild kommt auf die Innenseite jeder Außenwand dieses Stockwerks, egal was „Anwenden auf“ wählt.",
+  tooLarge: "Diese Datei ist zu groß, um als Bild gelesen zu werden (die Grenze liegt bei 25 MB).",
+  houseChanged: "Das Haus hat sich geändert, während das Bild gelesen wurde, daher wurde es nicht verwendet. Wähle es erneut.",
+  importRefused: "Einige Bilder der Datei konnten nicht gelesen werden, daher zeigen ihre Flächen ihre Farben.",
+  importSessionOnly: "Dieser Browser konnte die Bilder der Datei nicht behalten, sie sind nur sichtbar, bis die Seite geschlossen wird.",
+  exportMissing: "Die Datei wurde gespeichert, aber einige deiner Bilder konnten nicht hinein: Ihre Flächen zeigen ihre Farben.",
+};

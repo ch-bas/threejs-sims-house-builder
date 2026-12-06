@@ -2,8 +2,12 @@ import { APP_MODE_KEY, parseStoredAppMode, readAppMode } from './career/app-mode
 import { careerForBackup, loadCareer, mergeCareer, parseCareer, saveCareer } from './career/career-store';
 import { getShownMode, MAIN_MODE_KEY, readModeStamp } from './career/mode-guard';
 import { hasParkedHouse, parkedHouseKey, readParkedHouse, storedModeHouses } from './career/mode-houses';
+import { FAVOURITES_KEY, RECENT_PIECES_KEY } from './catalogue-picks';
 import { STORAGE_KEY } from './constants';
+import { COZY_FINISHED_KEY, resetCozyFinishedCache } from './cozy-finished';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
+import { importOptionSets, parseBackupOptionSets, readOptionSetsForBackup, type OptionSet } from './design-options';
+import { GARDEN_STORAGE_KEY, parseGardens, serialiseGardens } from './garden-care';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
 import {
@@ -17,6 +21,7 @@ import {
   saveNamedLayout,
 } from './library';
 import { listPlain, listSemicolon, sentences } from './message-lists';
+import { importMyFurniture, isKeptPieceEntry, myFurnitureForBackup, parseMyPiece, type MyPiece } from './my-furniture';
 import { importReceivedLayouts, listReceivedLayouts } from './pasteboard';
 import {
   MAX_RECOVERY_COPIES,
@@ -28,6 +33,8 @@ import {
 import { PLAN_IMAGE_WAIT_MS, comparablePlanImage, heldPlanImages, isPlanImageRef, storePlanImage, within } from './plan-image-ref';
 import { isUntouched } from './restore-point';
 import { parseStoredLayout } from './schema';
+import { parseBackupShoppingLists, restoreShoppingLists, shoppingListsForBackup, type StoredLists } from './shopping-marks';
+import { userImageRefsInJson } from './user-images';
 import {
   MAX_STORAGE_ENTRY_CHARS,
   VERSION_HISTORY_STORAGE_KEY,
@@ -65,10 +72,17 @@ export const BACKUP_SETTINGS_KEYS: readonly string[] = [
   'standalone-room-organizer-achievements',
   // Game or Home builder (#1036); restored only where none is stored.
   APP_MODE_KEY,
+  // The cosy prompts finished (#1124); read back validated.
+  COZY_FINISHED_KEY,
   'standalone-room-organizer-first-steps',
   'standalone-room-organizer-recent-colors',
   'standalone-room-organizer-sidebar-tab',
   'standalone-room-organizer-welcome-dismissed',
+  // The catalogue's favourites and recent pieces (#1116), validated where they are read.
+  FAVOURITES_KEY,
+  RECENT_PIECES_KEY,
+  // The growing gardens (#1122); restored only where none is stored, read back validated.
+  GARDEN_STORAGE_KEY,
 ];
 
 /**
@@ -138,9 +152,27 @@ export interface BackupBundle {
    * Files written before it lack the part; an older editor ignores it.
    */
   career?: unknown;
+  /**
+   * My furniture (#1110), as stored: the readable pieces, then entries this
+   * version can't read, verbatim. Absent when there is none. Files written
+   * before it lack the part; an older editor ignores it.
+   */
+  myFurniture?: unknown[];
+  /**
+   * The shopping list's ticks and notes (#1127), per house id, as stored:
+   * their own part, not a setting, so the settings' size cap never drops
+   * them. Absent when there are none; an older editor ignores it.
+   */
+  shoppingLists?: unknown;
+  /**
+   * Design options (#1113), every house's set as stored, the open option's
+   * slot holding the house on screen. Files before it lack the part; an
+   * older editor ignores it.
+   */
+  designOptions?: unknown[];
 }
 
-type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses';
+type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses' | 'myFurniture';
 
 /** A file read and validated: what a restore works from. */
 export interface ParsedBackup {
@@ -164,6 +196,14 @@ export interface ParsedBackup {
   mainMode: AppMode | null;
   /** The career the file holds, validated (#1025); absent when it holds none. */
   career?: CareerState;
+  /** My furniture (#1110), validated; absent when the file holds none. */
+  myFurniture?: MyPiece[];
+  /** Entries of My furniture this version can't read (a newer one's), carried verbatim to storage; absent when none. */
+  myFurnitureKept?: unknown[];
+  /** The shopping list's ticks and notes the file holds (#1127), validated; absent when none. */
+  shoppingLists?: StoredLists;
+  /** Design option sets (#1113), validated; absent or empty when the file holds none. */
+  designOptions?: OptionSet[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -214,6 +254,8 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     if (value !== null) settings[key] = value;
   }
   const career = careerForBackup();
+  const myFurniture = myFurnitureForBackup();
+  const shoppingLists = shoppingListsForBackup(storage);
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -229,7 +271,16 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     modeHouses: storage ? storedModeHouses(storage) : [],
     mainMode: getShownMode() ?? readModeStamp(storage) ?? readAppMode()?.mode ?? 'home',
     ...(career !== null ? { career } : {}),
+    ...(myFurniture.length > 0 ? { myFurniture } : {}),
+    ...(shoppingLists !== null ? { shoppingLists } : {}),
+    ...designOptionsPart(current, storage),
   };
+}
+
+/** The design options part (#1113): left out when there are none, so older files read the same. */
+function designOptionsPart(current: RoomLayout | null, storage: Storage | null): { designOptions?: unknown[] } {
+  const sets = storage ? readOptionSetsForBackup(current, storage) : [];
+  return sets.length > 0 ? { designOptions: sets } : {};
 }
 
 // --- #936 plan image store ---
@@ -239,14 +290,36 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
  * stays, as stored.
  */
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
-  if (!backupNamesPlanImages(bundle)) return bundle;
+  return withBackupUserImages(backupNamesPlanImages(bundle) ? await inlinePlanImages(bundle) : bundle);
+}
+
+/**
+ * The player's own photos and finishes (#1111) that any house in the backup
+ * names, carried once each in `planImages`: they live in the same image store
+ * under the same ref, so a restore (`storeBackupPlanImages`) puts them back
+ * unchanged, with no cap on their number. One that can't be read (or is past
+ * a restore's cap) stays out, and `backupNamesPlanImages` then says the
+ * backup doesn't count, as for a floor plan.
+ */
+async function withBackupUserImages(bundle: BackupBundle): Promise<BackupBundle> {
+  const carried = bundle.planImages ?? {};
+  const refs = userImageRefsInJson(JSON.stringify({ ...bundle, planImages: undefined })).filter((ref) => carried[ref] === undefined);
+  if (refs.length === 0) return bundle;
+  const images = await import('./user-image-store').then(({ userImagesFor }) => userImagesFor(refs).then((found) => found.images)).catch((): Record<string, string> => ({}));
+  const kept = Object.fromEntries(Object.entries(images).filter(([, image]) => image.length <= MAX_STORAGE_ENTRY_CHARS));
+  return Object.keys(kept).length === 0 ? bundle : { ...bundle, planImages: { ...carried, ...kept } };
+}
+
+async function inlinePlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   const { inlinePlanImageRefs, inlineRawPlanImages, loadPlanImage } = await import('./plan-image-store');
-  const [main, library, received, recoveryCopies, modeHouses, planImages] = await Promise.all([
+  const [main, library, received, recoveryCopies, modeHouses, designOptions, planImages] = await Promise.all([
     inlinePlanImageRefs(bundle.main),
     inlinePlanImageRefs(bundle.library) as Promise<BackupLibraryEntry[]>,
     inlinePlanImageRefs(bundle.received) as Promise<BackupReceivedEntry[]>,
     Promise.all(bundle.recoveryCopies.map(async (copy) => ({ ...copy, raw: await inlineRawPlanImages(copy.raw) }))),
     inlinePlanImageRefs(bundle.modeHouses ?? []) as Promise<{ mode: AppMode; layout: unknown }[]>,
+    // Design options (#1113) carry their images inline, like library copies.
+    inlinePlanImageRefs(bundle.designOptions ?? []) as Promise<unknown[]>,
     // Restore points and kept versions keep naming theirs by ref; the file
     // carries each image once beside them.
     (async () => {
@@ -260,7 +333,16 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
       return images;
     })(),
   ]);
-  return { ...bundle, main, library, received, recoveryCopies, modeHouses, ...(Object.keys(planImages).length > 0 ? { planImages } : {}) };
+  return {
+    ...bundle,
+    main,
+    library,
+    received,
+    recoveryCopies,
+    modeHouses,
+    ...(bundle.designOptions !== undefined ? { designOptions } : {}),
+    ...(Object.keys(planImages).length > 0 ? { planImages } : {}),
+  };
 }
 
 /** Every image ref the restore points' and kept versions' headers name (#936): the ground floor's and each storey's. */
@@ -289,9 +371,13 @@ export const PLAN_IMAGES_NOT_IN_BACKUP =
 export function backupNamesPlanImages(bundle: BackupBundle): boolean {
   // A restore point or kept version naming an image the file doesn't carry (#936).
   // A restore leaves out an image past its cap: that one counts as missing too.
-  if (snapshotPlanRefs(bundle).some((ref) => (bundle.planImages?.[ref]?.length ?? Infinity) > MAX_STORAGE_ENTRY_CHARS)) return true;
+  const carried = (ref: string): boolean => (bundle.planImages?.[ref]?.length ?? Infinity) <= MAX_STORAGE_ENTRY_CHARS;
+  if (snapshotPlanRefs(bundle).some((ref) => !carried(ref))) return true;
+  const text = JSON.stringify({ ...bundle, planImages: undefined });
+  // A photo or image finish (#1111) any house names that the file doesn't carry.
+  if (userImageRefsInJson(text).some((ref) => !carried(ref))) return true;
   // No quotes: a recovered copy's raw text holds them escaped.
-  return JSON.stringify({ ...bundle, planImages: undefined }).includes('floorPlanImageRef');
+  return text.includes('floorPlanImageRef');
 }
 
 /**
@@ -301,7 +387,9 @@ export function backupNamesPlanImages(bundle: BackupBundle): boolean {
  */
 export async function storeBackupPlanImages(backup: ParsedBackup): Promise<void> {
   const images = new Set<string>();
-  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout)]) {
+  // Design options' houses too (#1113).
+  const optionHouses = (backup.designOptions ?? []).flatMap((set) => set.options.map((option) => parseStoredLayout(option.layout)));
+  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout), ...optionHouses]) {
     // Every storey's (#936).
     if (house) for (const image of heldPlanImages(house)) images.add(image);
   }
@@ -421,6 +509,16 @@ export function parseBackup(text: string): BackupParseResult {
     else invalid += 1;
   }
 
+  const myFurniture: MyPiece[] = [];
+  const myFurnitureKept: unknown[] = [];
+  for (const entry of part('myFurniture')) {
+    const piece = parseMyPiece(entry);
+    if (piece) myFurniture.push(piece);
+    // A newer version's piece: kept as it is, like the stored ones (#340).
+    else if (isKeptPieceEntry(entry)) myFurnitureKept.push(entry);
+    else invalid += 1;
+  }
+
   const settings: Record<string, string> = {};
   if (isRecord(json.settings)) {
     for (const [key, value] of Object.entries(json.settings)) {
@@ -437,6 +535,13 @@ export function parseBackup(text: string): BackupParseResult {
   // The career (#1025): one record, validated whole.
   const career = json.career === undefined || json.career === null ? null : parseCareer(json.career);
   if (json.career !== undefined && json.career !== null && !career) invalid += 1;
+
+  // The shopping list (#1127): read like the stored key, mark by mark; a part with nothing readable is counted.
+  const shoppingLists = json.shoppingLists === undefined || json.shoppingLists === null ? null : parseBackupShoppingLists(json.shoppingLists);
+  if (json.shoppingLists !== undefined && json.shoppingLists !== null && !shoppingLists) invalid += 1;
+  // Design options (#1113): each set validated whole, options that don't load left out.
+  const options = parseBackupOptionSets(Array.isArray(json.designOptions) ? json.designOptions : []);
+  invalid += options.invalid + (json.designOptions !== undefined && json.designOptions !== null && !Array.isArray(json.designOptions) ? 1 : 0);
 
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
@@ -483,6 +588,10 @@ export function parseBackup(text: string): BackupParseResult {
       modeHouses,
       mainMode,
       ...(career ? { career } : {}),
+      ...(myFurniture.length > 0 ? { myFurniture } : {}),
+      ...(myFurnitureKept.length > 0 ? { myFurnitureKept } : {}),
+      ...(shoppingLists ? { shoppingLists } : {}),
+      ...(options.sets.length > 0 ? { designOptions: options.sets } : {}),
       invalid,
     },
   };
@@ -498,6 +607,10 @@ export interface BackupSummary {
   customSets: number;
   /** Finished houses in the file's career (#1025); absent when it holds no career. */
   career?: number;
+  /** Pieces of My furniture (#1110); absent when the file holds none. */
+  myFurniture?: number;
+  /** Design options (#1113); absent when the file holds none. */
+  designOptions?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -512,8 +625,14 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     received: backup.received.length,
     customSets: backup.customSets.length,
     ...(backup.career ? { career: backup.career.history.length } : {}),
+    ...(backup.myFurniture ? { myFurniture: backup.myFurniture.length } : {}),
+    ...(backup.designOptions ? { designOptions: optionCount(backup.designOptions) } : {}),
     invalid: backup.invalid,
   };
+}
+
+function optionCount(sets: readonly OptionSet[]): number {
+  return sets.reduce((sum, set) => sum + set.options.length, 0);
 }
 
 /** What a restore did, part by part. */
@@ -529,6 +648,12 @@ export interface RestoreReport {
   modeHouses?: number;
   /** Finished houses the career gained (#1025); absent when the file held no career. */
   career?: number;
+  /** Pieces of My furniture added (#1110); absent when the file held none. */
+  myFurniture?: number;
+  /** Shopping-list ticks and notes added (#1127); absent when the file held none. */
+  shoppingMarks?: number;
+  /** Design options added (#1113); absent when the file held none. */
+  designOptions?: number;
   /**
    * A mode's house from the file saved as a library house instead of that
    * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
@@ -545,6 +670,10 @@ export interface RestoreReport {
     customSets: number;
     /** Names of the received houses the paste-board had no room for. */
     received: string[];
+    /** Pieces of My furniture past its cap (#1110); absent when none. */
+    myFurniture?: number;
+    /** Design options left out (#1113): their letter holds another house here, or a tour was showing. */
+    designOptions?: { letterTaken: number; inTour: number };
   };
   /** What the browser refused to store (full or blocked storage), in words: `saved layout “A”`. */
   failed: string[];
@@ -639,6 +768,13 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
 
   restoreSettings(backup.settings, report);
   restoreCareer(backup.career, current, report);
+  restoreMyFurniture([...(backup.myFurniture ?? []), ...(backup.myFurnitureKept ?? [])], report);
+  if (backup.shoppingLists) {
+    // Add-only, within the list's own caps: a mark this browser has stays.
+    const marks = restoreShoppingLists(backup.shoppingLists);
+    if (marks === null) report.failed.push(t('takeoff.failedShoppingList'));
+    else report.shoppingMarks = marks.added;
+  }
 
   // Kept versions before restore points, so a point the file keeps is
   // restored as kept, not into the ring; within the kept caps and the
@@ -648,6 +784,15 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   });
   report.keptVersions = kept.added;
   report.skipped.keptVersions = kept.skipped;
+
+  // Design options (#1113): add-only, under the library's autosave rule.
+  if (backup.designOptions && backup.designOptions.length > 0) {
+    const options = importOptionSets(backup.designOptions, current);
+    report.designOptions = options.added;
+    if (options.letterTaken > 0 || options.inTour > 0) report.skipped.designOptions = { letterTaken: options.letterTaken, inTour: options.inTour };
+    // Only what storage refused didn't fit.
+    if (options.noRoom > 0) report.failed.push(t('options.countOptions', { count: options.noRoom }));
+  }
 
   const points = importSnapshots(backup.restorePoints);
   report.restorePoints = points.added;
@@ -659,6 +804,17 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   // A plain backup in a plain browser reads as it always did: no mode talk.
   if (!sayFiled) report.filedModeHouses = [];
   return report;
+}
+
+/** My furniture (#1110): add-only, like the custom sets; pieces past the cap are left out and said. */
+function restoreMyFurniture(pieces: readonly unknown[], report: RestoreReport): void {
+  if (pieces.length === 0) return;
+  const imported = importMyFurniture(pieces);
+  if (imported === null) report.failed.push(t('furniture.failedPieces'));
+  else {
+    report.myFurniture = imported.added;
+    if (imported.skipped > 0) report.skipped.myFurniture = imported.skipped;
+  }
 }
 
 /**
@@ -835,6 +991,12 @@ function restoreCareer(career: CareerState | undefined, current: RoomLayout, rep
   }
 }
 
+/** The gardens a file carries, as this build reads them; null when none survive. */
+function gardensRestored(value: string): string | null {
+  const gardens = parseGardens(value);
+  return gardens.size > 0 ? serialiseGardens(gardens) : null;
+}
+
 /** A setting is written only where this browser has none. */
 function restoreSettings(settings: Record<string, string>, report: RestoreReport): void {
   const storage = localStorageOrNull();
@@ -848,7 +1010,11 @@ function restoreSettings(settings: Record<string, string>, report: RestoreReport
       if (key === APP_MODE_KEY && storage.getItem(MAIN_MODE_KEY) === null && storage.getItem(STORAGE_KEY) !== null) {
         storage.setItem(MAIN_MODE_KEY, getShownMode() ?? readAppMode()?.mode ?? 'home');
       }
-      storage.setItem(key, value);
+      // A garden is written only as read back: nothing malformed, no stray keys.
+      const kept = key === GARDEN_STORAGE_KEY ? gardensRestored(value) : value;
+      if (kept === null) continue;
+      storage.setItem(key, kept);
+      if (key === COZY_FINISHED_KEY) resetCozyFinishedCache();
       report.settings += 1;
     } catch {
       report.failed.push(t('storage.failedSetting'));
@@ -872,6 +1038,8 @@ export function describeRestore(report: RestoreReport): string {
   if (report.settings > 0) added.push(t('storage.countSettings', { count: report.settings }));
   if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
   if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
+  if ((report.myFurniture ?? 0) > 0) added.push(t('furniture.countPieces', { count: report.myFurniture ?? 0 }));
+  if ((report.designOptions ?? 0) > 0) added.push(t('options.countOptions', { count: report.designOptions ?? 0 }));
 
   const { skipped } = report;
   const left: string[] = [];
@@ -879,9 +1047,12 @@ export function describeRestore(report: RestoreReport): string {
     left.push(t('storage.skippedReceived', { count: skipped.received.length, names: quoted(skipped.received) }));
   }
   if (skipped.customSets > 0) left.push(t('storage.skippedCustomSets', { count: skipped.customSets }));
+  if ((skipped.myFurniture ?? 0) > 0) left.push(t('furniture.skippedPieces', { count: skipped.myFurniture ?? 0 }));
   if (skipped.restorePoints > 0) left.push(t('storage.skippedRestorePoints', { count: skipped.restorePoints }));
   if (skipped.keptVersions > 0) left.push(t('storage.skippedKeptVersions', { count: skipped.keptVersions }));
   if (skipped.recoveryCopies > 0) left.push(t('storage.skippedRecoveryCopies', { count: skipped.recoveryCopies }));
+  if ((skipped.designOptions?.letterTaken ?? 0) > 0) left.push(t('options.skippedLetterTaken', { count: skipped.designOptions?.letterTaken ?? 0 }));
+  if ((skipped.designOptions?.inTour ?? 0) > 0) left.push(t('options.skippedInTour', { count: skipped.designOptions?.inTour ?? 0 }));
   const nothingMissed = left.length === 0 && report.failed.length === 0 && report.invalid === 0;
 
   const lines: string[] = [];

@@ -174,6 +174,11 @@ export const catalogue = {
   'exercise-bike': 'Exercise Bike',
   'hot-tub': 'Hot Tub',
   'car': 'Car',
+  // The electrical layer (#1112)
+  'socket': 'Socket',
+  'double-socket': 'Double Socket',
+  'light-switch': 'Light Switch',
+  'ceiling-light': 'Ceiling Light',
 
   // Names placed items carry that no catalogue entry has (templates, the camera menu).
   'lamp:desk': 'Desk Lamp',
@@ -331,4 +336,24 @@ export const catalogue = {
   'time:noon': 'Noon',
   'time:dusk': 'Dusk',
   'time:midnight': 'Night',
+
+  // #1114: flex and multigenerational pieces, and their two room templates.
+  'wall-bed': 'Fold-down Wall Bed',
+  'grab-rail': 'Grab Rail',
+  'level-access-shower': 'Level-access Shower',
+  'stair-lift': 'Stair Lift',
+  'template:officeGuest': 'Home Office / Guest Room',
+  'template:inLawSuite': 'Ground-Floor In-Law Suite',
+
+  // #1123: the pet's things.
+  'pet-bed': 'Pet Bed',
+  'pet-bowl': 'Pet Bowls',
+  'cat-tree': 'Cat Tree',
+  'pet-flap': 'Pet Flap',
+  // #1121: seasonal pieces
+  'spring-flowers': 'Spring Flowers',
+  'string-lights': 'String Lights',
+  pumpkin: 'Pumpkin',
+  wreath: 'Wreath',
+  snowman: 'Snowman',
 } as const;

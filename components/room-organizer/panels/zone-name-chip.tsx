@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
+import { useRoomMoodModule } from '../hooks/room-mood-module';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { roomOnClipboard, subscribeClipboard } from '../lib/clipboard';
@@ -41,13 +42,18 @@ export function ZoneNameChip({
   useEffect(() => subscribeZoneNameRequests(setZoneId), []);
 
   const unit = useLengthUnit();
-  const showScore = view.drawZoneMode && view.view2D && selectedZoneId !== null;
+  // A cosy prompt (#1124) is relaxed: no stars.
+  const showScore = view.drawZoneMode && view.view2D && selectedZoneId !== null && !layout.cozy;
   const score = useMemo(
     () => (showScore ? activeStoreyRoomScores(layout, { floorIndex: activeFloorIndex, ids: collidingIds }).get(selectedZoneId) : undefined),
     [showScore, layout, activeFloorIndex, collidingIds, selectedZoneId]
   );
   const scoreLine = score ? roomScoreLine(score) : null;
   const hint = score && scoreLine ? moreStarsHint(score.missing, unit, score.space) : null;
+  // The selected room's cosiness and why (#1125); in a cosy prompt too.
+  const moodModule = useRoomMoodModule(view.drawZoneMode && view.view2D && selectedZoneId !== null);
+  const mood = moodModule && selectedZoneId !== null ? moodModule.storeyRoomMoods(layout, activeFloorIndex).get(selectedZoneId) : undefined;
+  const moodLine = mood && moodModule ? moodModule.roomMoodLine(mood) : null;
   // The room row (#925) is a line of its own, like the score's.
   const copiedRoom = useSyncExternalStore(subscribeClipboard, roomOnClipboard, noRoom);
   const roomRow = selectedZoneId !== null || copiedRoom !== null;
@@ -56,8 +62,8 @@ export function ZoneNameChip({
   if (!zoneId || !zone) {
     if (!view.drawZoneMode || !view.view2D) return null;
     return (
-      <div className={scoreLine || roomRow ? 'pc-top-chip pc-top-chip--rows' : 'pc-top-chip'} style={CHIP_SLOT} role="status">
-        <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)', ...(scoreLine || roomRow ? { borderRadius: 16, justifyContent: 'center' } : {}) }}>
+      <div className={scoreLine || moodLine || roomRow ? 'pc-top-chip pc-top-chip--rows' : 'pc-top-chip'} style={CHIP_SLOT} role="status">
+        <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)', ...(scoreLine || moodLine || roomRow ? { borderRadius: 16, justifyContent: 'center' } : {}) }}>
           <Icon name="tag" size={14} />
           {touch ? t('tail.zoneDrawTouch') : t('tail.zoneDrawHint')}
           <ChipButton title={t('tail.stopDrawingZones')} onClick={() => setView((v) => ({ ...v, drawZoneMode: false }))}>
@@ -69,6 +75,7 @@ export function ZoneNameChip({
               {hint ? ` · ${hint}` : ''}
             </span>
           )}
+          {moodLine && <span style={SCORE_LINE}>{moodLine}</span>}
           {/* Room transfer (#925) */}
           <RoomTransferRow selectedZoneId={selectedZoneId} onZoneSelect={onZoneSelect} />
         </div>

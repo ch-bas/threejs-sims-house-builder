@@ -1,7 +1,9 @@
 import { canopyBaseAgainst } from './canopy';
+import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
-import { isCeilingHung, isWallHung, mountBand } from './mount-band';
+import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
+import { isStackable, isStackSurface, restElevation, restingParent } from './stacking';
 import { interiorWallHeight } from './storeys';
 import { buildWalkColliders, type WalkCollider } from './walk-collision';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
@@ -217,6 +219,19 @@ function bandsOverlap(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
  * template (rug under sofa) red on load.
  */
 function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number | undefined): boolean {
+  // A socket or a switch (#1112) is a thin plate on a wall: a sofa or a
+  // cupboard against the wall stands in front of it, not in it. It collides
+  // with another plate where their bands meet, and with a door or a window
+  // it would sit in the gap of. The ceiling light point is hung like a
+  // pendant and takes the hung rules below.
+  const plateA = isWallFitting(a.type);
+  const plateB = isWallFitting(b.type);
+  if (plateA || plateB) {
+    if (plateA && plateB) return bandsOverlap(a, b, storeyHeight) && itemsOverlap(a, b);
+    if (plateA && isOpening(b.type)) return openingUnderDecor(a, [b], storeyHeight) !== null;
+    if (plateB && isOpening(a.type)) return openingUnderDecor(b, [a], storeyHeight) !== null;
+    return false;
+  }
   if (isWallMounted(a.type) !== isWallMounted(b.type)) return false;
   // Within the wall layer, a camera mounts at 2.4 m — clear of every door
   // (2.05 m) and window, so camera-over-the-entrance is intended use, not a
@@ -236,6 +251,38 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
   const shadedB = canopyBaseAgainst(b, a);
   if (shadedB) return itemsOverlap(a, shadedB);
   return itemsOverlap(a, b);
+}
+
+/**
+ * `pairCollides` with free stacking (#1115): an item resting on a surface
+ * never collides with that surface, and against anything else it meets only
+ * where their heights meet (its band is its surface's level up, the other's
+ * `mountBand`), the hung-decor rule generalised. Doors, windows, wall
+ * fittings and rugs stay out of a resting item's way. Where nothing rests,
+ * small decor on the floor may stand under or against a surface it could
+ * stand on, as the tabletop types always could (a vase put down off a
+ * table); other pairs are `pairCollides` as before.
+ */
+function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly FurnitureItem[], storeyHeight: number | undefined): boolean {
+  const onA = restingParent(a, items);
+  const onB = restingParent(b, items);
+  if (!onA && !onB) return !looseOnSurface(a, b) && !looseOnSurface(b, a) && pairCollides(a, b, storeyHeight);
+  if (onA?.id === b.id || onB?.id === a.id) return false;
+  if (isWallMounted(a.type) || isWallMounted(b.type) || isWallFitting(a.type) || isWallFitting(b.type)) return false;
+  if ((!onA && isLowProfile(a)) || (!onB && isLowProfile(b))) return false;
+  const band = (item: FurnitureItem, resting: boolean): MountBand => {
+    if (!resting) return mountBand(item, storeyHeight);
+    const bottom = restElevation(item, items);
+    return { bottom, top: bottom + item.height };
+  };
+  const bandA = band(a, onA !== null);
+  const bandB = band(b, onB !== null);
+  return bandA.bottom < bandB.top && bandB.bottom < bandA.top && itemsOverlap(a, b);
+}
+
+/** Small decor on the floor against a surface it could stand on (not a sill: that is in the wall). */
+function looseOnSurface(small: FurnitureItem, surface: FurnitureItem): boolean {
+  return isStackable(small) && isStackSurface(surface) && surface.type !== 'window';
 }
 
 /** How far past the wall face hung decor may stand off and still count as hanging on it. */
@@ -317,6 +364,8 @@ export interface KeepOutRect {
   hole?: boolean;
   /** Set on the corner cut out of the building (#727): beyond the walls, not a porch within them. */
   cutout?: FootprintCutout;
+  /** A pergola's or a carport's post (#1117): out on the lot, where outdoor items keep clear of it (rugs run past). */
+  post?: boolean;
 }
 
 /** True when the item's footprint overlaps the rect (touching edges don't count). */
@@ -359,6 +408,7 @@ function itemInsideRect(item: FurnitureItem, rect: KeepOutRect): boolean {
 
 /** Whether the rect bars this item at all: a hole lets low-profile and hung items and stairs over it. */
 function keepOutApplies(item: FurnitureItem, rect: KeepOutRect): boolean {
+  if (rect.post) return !isLowProfile(item);
   return !(rect.hole && (isLowProfile(item) || isWallHung(item.type) || item.type === 'stairs'));
 }
 
@@ -412,7 +462,7 @@ function hangsClearOfPartitions(item: FurnitureItem, storeyHeight: number | unde
  * room, `bounds` an indoor one leaving it.
  */
 export type CollisionReason =
-  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' }
+  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' | 'post' }
   | { kind: 'item'; id: string };
 
 /** The first rule the item breaks, or null when it stands clear. The one home of those rules. */
@@ -427,7 +477,7 @@ export function collisionReason(
   const keepOut = context.keepOut ?? [];
   const interiorWalls = context.interiorWalls ?? [];
   const overlapped = (): CollisionReason | null => {
-    const other = allItems.find((candidate) => candidate.id !== item.id && pairCollides(item, candidate, context.storeyHeight));
+    const other = allItems.find((candidate) => candidate.id !== item.id && stackedPairCollides(item, candidate, allItems, context.storeyHeight));
     return other ? { kind: 'item', id: other.id } : null;
   };
   // Wall-plane items (doors, windows, cameras) live in — or on the exterior
@@ -439,7 +489,8 @@ export function collisionReason(
   // too, so one standing wholly on it is fine (#406). They still collide with
   // other items (e.g. two trees on the same spot).
   if (item.category === 'outdoor') {
-    const onPorch = keepOut.some((rect) => !rect.hole && itemInsideRect(item, rect));
+    if (keepOut.some((rect) => rect.post && keepsOut(item, rect))) return { kind: 'post' };
+    const onPorch = keepOut.some((rect) => !rect.hole && !rect.post && itemInsideRect(item, rect));
     if (!onPorch && !itemFullyOutside(item, roomWidth, roomDepth)) return { kind: 'building' };
     return overlapped();
   }
@@ -447,7 +498,7 @@ export function collisionReason(
   // The porch is outside too, just inside the footprint (#285); a stairwell
   // is a hole in the floor (#372).
   const barred = keepOut.find((rect) => keepsOut(item, rect));
-  if (barred) return { kind: barred.hole ? 'stairwell' : barred.cutout ? 'bounds' : 'porch' };
+  if (barred) return { kind: barred.hole ? 'stairwell' : barred.cutout ? 'bounds' : barred.post ? 'post' : 'porch' };
   // Rugs run under a partition's baseboard and decor hangs on it; anything
   // else standing inside one is impassable in the walkthrough too (#368).
   if (
@@ -788,6 +839,8 @@ export function footprintArea(items: readonly FurnitureItem[]): number {
   for (const item of items) {
     if (item.category === 'outdoor' || isWallMounted(item.type) || isWallHung(item.type)) continue;
     if (isTabletopType(item.type) && surfaces.some((surface) => itemsOverlap(item, surface))) continue;
+    // Standing on a surface (#1115): the surface already counts its floor.
+    if (restingParent(item, items)) continue;
     area += item.width * item.depth;
   }
   return area;

@@ -102,6 +102,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     shuffleStreet: () => dispatch({ type: 'shuffleStreet', seed: randomStreetSeed() }),
     setEntrance: (entrance) => dispatch({ type: 'setEntrance', entrance }),
     setFrontage: (frontage) => dispatch({ type: 'setFrontage', frontage }),
+    setSunSite: (site) => dispatch({ type: 'setSunSite', site }),
     setSillHeight: (id, sillHeight) => dispatch({ type: 'setSillHeight', id, sillHeight }),
     setStairsShape: (id, shape, leadIn) =>
       dispatch({ type: 'setStairsShape', id, shape, ...(leadIn !== undefined ? { leadIn } : {}) }),
@@ -114,6 +115,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     sellItems: (ids) => dispatch({ type: 'sellItems', ids }),
     setHardBudget: (on) => dispatch({ type: 'setHardBudget', on }),
     setFunds: (amount) => dispatch({ type: 'setFunds', amount }),
+    clearCozy: () => dispatch({ type: 'clearCozy' }),
     duplicateItem: (id) => {
       const newId = nextId('copy');
       dispatch({ type: 'duplicateItem', sourceId: id, newId });
@@ -133,7 +135,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setRotation: (id, rotation) => dispatch({ type: 'setRotation', id, rotation }),
     replaceItems: (items: FurnitureItem[]) => dispatch({ type: 'replaceItems', items }),
     addItems: (items: FurnitureItem[]) => dispatch({ type: 'addItems', items }),
-    bulkSetPositions: (positions) => dispatch({ type: 'bulkSetPositions', positions }),
+    bulkSetPositions: (positions, rests) => dispatch({ type: 'bulkSetPositions', positions, ...(rests ? { rests } : {}) }),
     addInteriorWall: (wall: InteriorWall) => dispatch({ type: 'addInteriorWall', wall }),
     addInteriorWalls: (walls: readonly InteriorWall[]) => dispatch({ type: 'addInteriorWalls', walls }),
     removeInteriorWall: (id) => dispatch({ type: 'removeInteriorWall', id }),
@@ -206,6 +208,24 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     },
     updateGround: (id, patch) => dispatch({ type: 'updateGround', id, patch }),
     removeGround: (id) => dispatch({ type: 'removeGround', id }),
+    // The electrical layer (#1112).
+    setSwitchLinks: (id, lampIds) => dispatch({ type: 'setSwitchLinks', id, lampIds }),
+    setRest: (id, rest) => dispatch({ type: 'setRest', id, rest }),
+    // Take-off rates (#1105).
+    setTakeoffRates: (rates) => dispatch({ type: 'setTakeoffRates', rates }),
+    // Exterior extensions (#1117).
+    setGroundCover: (id, cover) => dispatch({ type: 'setGroundCover', id, cover }),
+    addBalcony: (balcony) => {
+      const id = nextId('balcony');
+      dispatch({ type: 'addBalcony', balcony: { ...balcony, id } });
+      return id;
+    },
+    updateBalcony: (id, patch) => dispatch({ type: 'updateBalcony', id, patch }),
+    removeBalcony: (id) => dispatch({ type: 'removeBalcony', id }),
+    // The player's own images (#1111).
+    setItemPhoto: (id, ref, floorId) => dispatch({ type: 'setItemPhoto', id, ref, floorId }),
+    setSurfaceImage: (target, image, floorId) => dispatch({ type: 'setSurfaceImage', target, image, floorId }),
+    setInteriorWallImage: (id, image, side, floorId) => dispatch({ type: 'setInteriorWallImage', id, image, side, floorId }),
   };
 
   return {

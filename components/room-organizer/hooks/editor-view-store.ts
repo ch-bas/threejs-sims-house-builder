@@ -29,6 +29,8 @@ export interface EditorViewActions {
   switchLamp(id: string): void;
   /** Switch a TV on, or back off (#910). Not an edit either. */
   switchTv(id: string): void;
+  /** Switch several lamps off, or on, together: a wall switch's (#1112). Not an edit. */
+  setLampsOff(ids: readonly string[], off: boolean): void;
   /**
    * Forget the switched lamps and TVs (#910): when EXPLORE ends, and on a
    * whole-house load, since templates and copies reuse item ids. With `keep`,
@@ -36,6 +38,8 @@ export interface EditorViewActions {
    * house).
    */
   resetSwitches(keep?: ReadonlySet<string>): void;
+  /** The placed pet walking in EXPLORE (#1123), or null. Not an edit. */
+  setWalkingPetId(id: string | null): void;
 }
 
 export interface EditorViewState {
@@ -55,6 +59,11 @@ export interface EditorViewState {
   readonly lampsOff: ReadonlySet<string>;
   /** TVs the walker switched on in EXPLORE (#910), by item id: as `lampsOff`, a TV is off unless here. */
   readonly tvsOn: ReadonlySet<string>;
+  /**
+   * The placed pet that walks now (#1123), null when none does: the scene
+   * leaves its baked contact patch out while it is off its spot.
+   */
+  readonly walkingPetId: string | null;
   /** Created once per store, so selecting it never re-renders. */
   readonly actions: EditorViewActions;
 }
@@ -139,12 +148,26 @@ export function createEditorViewStore(initialView: ViewSettings, options: Editor
       switchTv: (id) => {
         set((state) => ({ ...state, tvsOn: toggled(state.tvsOn, id) }));
       },
+      setLampsOff: (ids, off) => {
+        set((state) => {
+          if (ids.every((id) => state.lampsOff.has(id) === off)) return state;
+          const lampsOff = new Set(state.lampsOff);
+          for (const id of ids) {
+            if (off) lampsOff.add(id);
+            else lampsOff.delete(id);
+          }
+          return { ...state, lampsOff };
+        });
+      },
       resetSwitches: (keep) => {
         set((state) => {
           const lampsOff = kept(state.lampsOff, keep);
           const tvsOn = kept(state.tvsOn, keep);
           return lampsOff === state.lampsOff && tvsOn === state.tvsOn ? state : { ...state, lampsOff, tvsOn };
         });
+      },
+      setWalkingPetId: (id) => {
+        set((state) => (state.walkingPetId === id ? state : { ...state, walkingPetId: id }));
       },
     };
     return {
@@ -155,6 +178,7 @@ export function createEditorViewStore(initialView: ViewSettings, options: Editor
       lengthUnit: initialUnit,
       lampsOff: new Set<string>(),
       tvsOn: new Set<string>(),
+      walkingPetId: null,
       actions,
     };
   });

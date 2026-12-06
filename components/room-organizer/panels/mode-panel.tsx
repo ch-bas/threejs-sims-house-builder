@@ -119,6 +119,8 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         alignItems: 'stretch',
       }}
     >
+      {/* A cosy prompt (#1124) is relaxed: no money, unless the player turned the hard budget on. */}
+      {(!layout.cozy || remaining !== null) && (
       <div style={{ textAlign: 'right', position: 'relative' }}>
         {fundsDelta && (
           <span
@@ -168,6 +170,7 @@ export function ModePanel({ onSetMode, onSurprise }: ModePanelProps): JSX.Elemen
         </button>
         {remaining !== null ? <FundsField disabled={exploring} /> : <BookedWhileOff />}
       </div>
+      )}
 
       <div
         className="pc-mode-pill"

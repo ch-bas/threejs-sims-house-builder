@@ -8,6 +8,9 @@
 
 import type { FurnitureItem } from './types';
 
+/** The wall bed's mattress top as a share of its (cabinet) height (#1114): 0.55 m on the catalogue's 2.2 m. */
+export const WALL_BED_MATTRESS_TOP = 0.25;
+
 interface SeatSurface {
   fraction: number;
   /** Metres added to the fraction: a seat board of fixed thickness. */
@@ -57,6 +60,8 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   // Catalogue II (#1035), builders-garden-ii.ts: the lounger's cushion top, the hammock's sag.
   'sun-lounger': { fraction: 0.4 },
   hammock: { fraction: 0.42 },
+  // #1114, three/builders/builders-flex.ts: the folded-down wall bed's mattress top.
+  'wall-bed': { fraction: WALL_BED_MATTRESS_TOP },
 };
 
 /** The type's sitting surface; undefined for anything else, a prototype key such as "constructor" included. */

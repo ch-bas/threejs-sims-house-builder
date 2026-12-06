@@ -2,6 +2,30 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- Malzeme tahmini, malzemeleri ve maliyetlerini oda oda listeler; kontrol listesi ve alışveriş listesiyle ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- Mobilyaları planın ölçeğinde kesme şablonu olarak yazdırın, yerleşimleri kâğıt üzerinde deneyin ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- Gerçek güneş için arsanın enlemini, yönünü ve tarihini girin; her odanın güneş saatlerini planda görün ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- Erişilebilirlik ve mutfak denetimleri dar kapıları, dönüş alanını ve çalışma üçgenini planda işaretler ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- “Teslimatı kontrol edin”, bir eşyanın ön kapıdan, koridorlardan ve merdivenlerden geçişini izler ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- Mobilyalarım: ölçülerini yazarak kendi eşyalarınızı yapın ve katalogdaki her eşya gibi yerleştirin ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- Çerçeve, televizyon ve halılarda kendi fotoğraflarınız; gerçek fayans boyutuyla zemin ve duvar görselleri ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- Elektrik katmanı: prizler, anahtarlar ve lambalar; anahtarlar lambalarına bağlı, planda ve baskıda ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- Tasarım seçenekleri: bir evin A/B sürümlerini saklayın ve yan yana karşılaştırın ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- Katlanır duvar yatağı, tutunma barları, eşiksiz duş ve ayrı bir aile dairesi olan hazır bir ev ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- Küçük eşyalar masa, tezgâh, raf ve pencere denizliklerinin üstünde durur ve onlarla birlikte taşınır ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- Katalogda renk damlalığı, favori eşyalar ve son kullanılanlar ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- Balkonlar ve bahçe zemini üzerinde pergola ya da araba sundurması; her görünümde ve dışa aktarmada ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- Bir yürüyüş ya da evin çevresinde dönen bir video kaydedin, bir odanın 360° panoramasını çekin ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Android telefonlarda AR ile evi bir masaya, bir eşyayı gerçek boyutunda yerleştirin ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- Arsanın ya da bugünün tarihine göre mevsimler; mevsimlik eşyalar ve yapılacak bir kardan adam ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- Keşfet modunda büyüyen bir bahçe: tarhlar susar, sakinler onları sular ve ürünü pişirir ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- Keşfet modunda dolaşan bir evcil hayvan; yatağı, mama kapları, kedi ağacı ve evcil hayvan kapısıyla ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- Rahat dekor fikirleri: her zaman başarılabilen kısa bir listeyle dekore edilecek küçük odalar ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- Her odanın havası ve rahatlığı, nedenleriyle birlikte, planda ve İstatistikler panelinde ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

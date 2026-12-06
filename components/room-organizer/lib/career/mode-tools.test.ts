@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FURNITURE_CATALOG } from '../constants';
+import { isElectricalFitting } from '../electrical-types';
 import { BUILD_TOOLS } from '../modes';
 import { catalogItemShown, categoryShown, MODE_TOOL_KEYS, MODE_TOOLS, toolShown } from './mode-tools';
 import type { CatalogItem } from '../types';
@@ -32,10 +33,12 @@ describe('mode tools table (#1028)', () => {
     expect(toolShown('constructor' as never, 'game', false)).toBe(false);
   });
 
-  it('the catalogue: cameras and Wi-Fi points are professional, the rest is everyone’s', () => {
+  it('the catalogue: cameras, Wi-Fi points and electrical fittings are professional, the rest is everyone’s', () => {
     const hidden: readonly CatalogItem[] = FURNITURE_CATALOG.filter((item) => !catalogItemShown(item, 'game', false));
     expect(hidden.length).toBeGreaterThan(0);
-    for (const item of hidden) expect(item.category === 'security' || item.isWiFiAccessPoint === true).toBe(true);
+    for (const item of hidden) expect(item.category === 'security' || item.isWiFiAccessPoint === true || isElectricalFitting(item.type)).toBe(true);
+    // The electrical layer (#1112): every fitting steps aside in game mode.
+    expect(hidden.filter((item) => isElectricalFitting(item.type)).map((item) => item.type).sort()).toEqual(['ceiling-light', 'double-socket', 'light-switch', 'socket']);
     expect(FURNITURE_CATALOG.every((item) => catalogItemShown(item, 'home', false))).toBe(true);
     expect(FURNITURE_CATALOG.every((item) => catalogItemShown(item, 'game', true))).toBe(true);
   });

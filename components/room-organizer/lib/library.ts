@@ -446,6 +446,18 @@ export function keepRoomShortfall(layout: RoomLayout, pinnedChars: number, stora
 }
 
 /**
+ * The library's room rule for another store of whole houses, such as design
+ * options (#1113): a write that adds `growth` characters must fit and leave
+ * the open house `layout` its autosave headroom. Evicts nothing; storage it
+ * can't reach doesn't refuse.
+ */
+export function saveRoomShortfall(layout: RoomLayout, growth: number, storage?: Storage): LibrarySaveFailure | null {
+  const target = storage ?? localStorageOrNull();
+  if (!target) return null;
+  return roomShortfall(target, growth, autosaveHeadroom(layout));
+}
+
+/**
  * Save a named copy of `layout`. Library entries embed the base64 floor-plan
  * image, so running out of the quota is realistic. The open house outranks
  * the library (#565): a copy that would leave its autosave less room to grow

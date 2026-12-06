@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
@@ -14,6 +14,7 @@ import { placedItemVariants } from '../lib/catalog-variants';
 import { CCTV_MODELS, getCctvModel } from '../lib/cctv-models';
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, FURNITURE_CATALOG } from '../lib/constants';
 import { lockedNote } from '../lib/editor-notices';
+import { isLightSwitch } from '../lib/electrical-types';
 import { formatMetres, lengthSliderStep } from '../lib/format';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { plainLabel, type MessageId } from '../lib/i18n';
@@ -24,9 +25,11 @@ import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
+import { PHOTO_TYPES } from '../lib/user-images';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
+import { DeliveryCheck, ItemRestRow, SwitchLinks } from './lazy-panels';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
@@ -477,6 +480,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             ))}
           </div>
 
+          <DeliveryCheck item={item} />
+
           {item.type === 'sofa' && (
             <SofaShapeSegmented
               value={item.sofaShape ?? 'standard'}
@@ -588,6 +593,18 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             />
           )}
 
+          {/* The electrical layer (#1112): the lights a switch controls. */}
+          {isLightSwitch(item.type) && <SwitchLinks item={item} />}
+
+          {/* Free stacking (#1115): what a small item stands on. */}
+          <ItemRestRow item={item} />
+          {/* The player's own photo (#1111), loaded on first use. */}
+          {PHOTO_TYPES.has(item.type) && (
+            <Suspense fallback={null}>
+              <ItemPhoto item={item} />
+            </Suspense>
+          )}
+
           {exploring ? (
             // The picker has no disabled state of its own; a disabled
             // fieldset turns off its colour input and swatches.
@@ -631,6 +648,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
     </div>
   );
 }
+
+const ItemPhoto = lazy(() => import('./item-photo').then((module) => ({ default: module.ItemPhoto })));
 
 /** Vertical travel on the handle that counts as a swipe rather than a tap. */
 const SWIPE_PX = 16;

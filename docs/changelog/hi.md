@@ -2,6 +2,30 @@
 
 CHANGELOG.md के हर संस्करण की “Added” पंक्तियाँ हिन्दी में, “नया क्या है” कार्ड के लिए (#1047)। हर संस्करण में ठीक उतने ही बिंदु हैं जितने अंग्रेज़ी changelog में, उसी क्रम में; कार्ड पर लिंक और कोष्ठक हट जाते हैं, और 110 अक्षरों से लंबी पंक्ति किसी शब्द पर काट दी जाती है। जिन संस्करणों का अनुवाद नहीं है, वे अंग्रेज़ी में दिखते हैं।
 
+## [2.3.0] - 2026-12-06
+
+### Added
+- सामग्री का अनुमान हर कमरे की सामग्री और लागत बताता है, जाँच-सूची और खरीदारी सूची के साथ ([#1105](https://github.com/ch-bas/threejs-sims-house-builder/issues/1105), [#1127](https://github.com/ch-bas/threejs-sims-house-builder/issues/1127))
+- फ़र्नीचर के कट-आउट नक्शे के पैमाने पर प्रिंट करें, और काग़ज़ पर लेआउट आज़माएँ ([#1126](https://github.com/ch-bas/threejs-sims-house-builder/issues/1126))
+- असली धूप के लिए प्लॉट का अक्षांश, दिशा और तारीख़ चुनें; नक्शे पर हर कमरे के धूप के घंटे देखें ([#1106](https://github.com/ch-bas/threejs-sims-house-builder/issues/1106)) <!-- show-me: site -->
+- सुगमता और रसोई की जाँच नक्शे पर तंग दरवाज़े, मुड़ने की जगह और काम का त्रिकोण दिखाती है ([#1107](https://github.com/ch-bas/threejs-sims-house-builder/issues/1107), [#1108](https://github.com/ch-bas/threejs-sims-house-builder/issues/1108))
+- “डिलीवरी जाँचें” देखता है कि सामान मुख्य दरवाज़े, गलियारों और सीढ़ियों से अंदर आ पाएगा या नहीं ([#1109](https://github.com/ch-bas/threejs-sims-house-builder/issues/1109))
+- मेरा फ़र्नीचर: अपने नाप लिखकर अपना सामान बनाएँ और उसे कैटलॉग के सामान की तरह रखें ([#1110](https://github.com/ch-bas/threejs-sims-house-builder/issues/1110)) <!-- show-me: catalogue -->
+- फ़्रेम, टीवी और कालीन पर अपनी फ़ोटो, और असली टाइल आकार के साथ फ़र्श और दीवार पर तस्वीरें ([#1111](https://github.com/ch-bas/threejs-sims-house-builder/issues/1111))
+- बिजली की परत: सॉकेट, स्विच और लाइटें, स्विच अपनी लाइटों से जुड़े, नक्शे और प्रिंट में ([#1112](https://github.com/ch-bas/threejs-sims-house-builder/issues/1112))
+- डिज़ाइन विकल्प: घर के A/B संस्करण रखें और उनकी साथ-साथ तुलना करें ([#1113](https://github.com/ch-bas/threejs-sims-house-builder/issues/1113))
+- दीवार में मुड़ने वाला पलंग, सहारे की रेलिंग, बिना देहरी का शॉवर और बुज़ुर्गों के हिस्से वाला तैयार घर ([#1114](https://github.com/ch-bas/threejs-sims-house-builder/issues/1114)) <!-- show-me: catalogue -->
+- छोटी चीज़ें मेज़, काउंटर, शेल्फ़ और खिड़की की चौखट पर टिकती हैं, और उनके साथ हिलती हैं ([#1115](https://github.com/ch-bas/threejs-sims-house-builder/issues/1115))
+- कैटलॉग में रंग उठाने का ड्रॉपर, पसंदीदा सामान और हाल में इस्तेमाल किया गया सामान ([#1116](https://github.com/ch-bas/threejs-sims-house-builder/issues/1116)) <!-- show-me: catalogue -->
+- बालकनी, और बगीचे की सतह पर पर्गोला या कारपोर्ट, हर व्यू और एक्सपोर्ट में ([#1117](https://github.com/ch-bas/threejs-sims-house-builder/issues/1117)) <!-- show-me: grounds -->
+- घर में घूमने या उसके चारों ओर घूमने का वीडियो रिकॉर्ड करें, और कमरे का 360° पैनोरमा लें ([#1118](https://github.com/ch-bas/threejs-sims-house-builder/issues/1118), [#1120](https://github.com/ch-bas/threejs-sims-house-builder/issues/1120)) <!-- show-me: photo -->
+- Android फ़ोन पर AR में घर को मेज़ पर, या सामान को असली आकार में रखें ([#1119](https://github.com/ch-bas/threejs-sims-house-builder/issues/1119))
+- प्लॉट की तारीख़ या आज की तारीख़ से मौसम, मौसमी सामान और बनाने के लिए स्नोमैन ([#1121](https://github.com/ch-bas/threejs-sims-house-builder/issues/1121)) <!-- show-me: time -->
+- घूमें मोड में बढ़ता बगीचा: क्यारियाँ प्यासी होती हैं, निवासी उन्हें पानी देते हैं और फ़सल पकाते हैं ([#1122](https://github.com/ch-bas/threejs-sims-house-builder/issues/1122))
+- घूमें मोड में चलता-फिरता पालतू, पालतू के बिस्तर, कटोरों, कैट ट्री और पालतू के दरवाज़े के साथ ([#1123](https://github.com/ch-bas/threejs-sims-house-builder/issues/1123)) <!-- show-me: catalogue -->
+- आरामदेह सजावट: एक छोटी सूची के साथ छोटे कमरे सजाएँ, जिसमें सफलता का रास्ता हमेशा रहता है ([#1124](https://github.com/ch-bas/threejs-sims-house-builder/issues/1124))
+- हर कमरे का मूड और सुकून, कारणों के साथ, नक्शे पर और आँकड़ों में ([#1125](https://github.com/ch-bas/threejs-sims-house-builder/issues/1125)) <!-- show-me: statistics -->
+
 ## [2.2.0] - 2026-12-05
 
 ### Added

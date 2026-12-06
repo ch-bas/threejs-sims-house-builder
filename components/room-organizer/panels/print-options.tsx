@@ -18,6 +18,7 @@ import {
   type PrintOrientation,
 } from '../lib/plan-export/print-scale';
 import { InlineIcon } from '../plotcraft/icon';
+import { CutoutsPrintButton } from './lazy-panels';
 
 /**
  * The print-to-scale button and its options (#435, #405, #424): paper,
@@ -166,6 +167,7 @@ export function PrintPlanControl(): JSX.Element {
           >
             {t('panelsBHouse.print')}
           </Button>
+          <CutoutsPrintButton options={effective} />
         </div>
       )}
     </>

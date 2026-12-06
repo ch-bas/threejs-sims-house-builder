@@ -74,4 +74,7 @@ export const aItem: Translation<typeof en> = {
   custom: 'Eigene',
   customSpec: 'Eigene — FOV und Reichweite unten einstellen',
   position: '({x}; {z})',
+  petFlapUpstairs: 'Eine Haustierklappe führt nur im Erdgeschoss nach draußen.',
+  petFlapNoWall: 'Setze die Haustierklappe an eine Außenwand, damit das Haustier hinauskann.',
+  petFlapNoGarden: 'Die Haustierklappe führt noch nirgendwohin: Stelle Gartendinge oder eine Gartenfläche nach draußen.',
 };

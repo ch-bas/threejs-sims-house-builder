@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
 import { floorKeepOut } from '../lib/floor-keep-out';
+import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot } from '../lib/npc-garden';
@@ -42,7 +43,7 @@ import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, m
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
-import { computeSkyProfile } from '../three/lighting';
+import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
   PEOPLE_CLIPS,
@@ -57,8 +58,12 @@ import {
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
+import { gardenChoreDone, gardenChoreWanted } from './garden-store';
+import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
+import { layoutStore } from './use-layout-store';
 import { useReducedMotion } from './use-reduced-motion';
-import type { FurnitureItem, InteriorWall, Weather } from '../lib/types';
+import type { ZoneMoodShift } from '../lib/room-mood';
+import type { FurnitureItem, InteriorWall, SunSite, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
 import type * as ThreeNS from 'three';
 
@@ -147,6 +152,13 @@ export interface NpcState {
   tvFor?: string | null;
   /** #910: the TV it is watching now, lit while it does; null when it isn't. */
   watching?: string | null;
+  /** #1125: how the room it stopped in moves its mood (`walkerMoodShift`); 0 on the move and outside every zone. */
+  roomMood?: number;
+  /** A garden chore (#1121): the one it is doing or heading to, and the one its next trip is for. */
+  chore?: GardenChore | null;
+  careSpot?: NeedSpot | null;
+  nextChore?: GardenChore | null;
+  nextCareSpot?: NeedSpot | null;
 }
 
 export interface NpcAnimation {
@@ -173,6 +185,8 @@ export type NpcSeats = ReadonlyMap<string, NpcSeat>;
 const EMPTY_SEATS: NpcSeats = new Map();
 
 const FADE_SECONDS = 0.35;
+/** A walker this close to a chore's spot has reached it (#1121). */
+const CHORE_REACH = 0.6;
 /** Close enough to a waypoint to head for the next one. */
 const WAYPOINT_REACHED = 0.15;
 /** How fast a walker turns (radians per second): it rounds corners, never snaps. */
@@ -355,6 +369,8 @@ export function useNpcs(options: UseNpcsOptions): void {
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
   const spawnCount = arrival ? 0 : count;
   const reducedMotion = useReducedMotion();
+  // #1125: the rooms' cosiness, loaded with the walkers; it syncs them again once here.
+  const moodModule = useRoomMoodModule(enabled);
   const storeysRef = useRef(new Map<string, StoreyWalkers>());
   const stageRef = useRef<NpcStage | null>(null);
   // Photo mode (#906): read as the bubbles' atlas is made.
@@ -410,10 +426,12 @@ export function useNpcs(options: UseNpcsOptions): void {
     const followSun = (): boolean => {
       const hour = inputsRef.current.clock?.current ?? Number.NaN;
       const weather = inputsRef.current.weather ?? 'clear';
-      const key = `${hour}|${weather}`;
+      // The true sun's site (#1106), read live like the clock.
+      const site = layoutStore.getState().layout.sunSite ?? null;
+      const key = `${hour}|${weather}|${site ? JSON.stringify(site) : ''}`;
       if (key === sunKey) return false;
       sunKey = key;
-      if (!contacts.setSun(walkerSun(hour, weather))) return false;
+      if (!contacts.setSun(walkerSun(hour, weather, site))) return false;
       for (const storey of storeys.values()) {
         if (storey.nav) for (const npc of storey.npcs) groundContact(npc, storey.nav, storey.floorY);
       }
@@ -423,6 +441,10 @@ export function useNpcs(options: UseNpcsOptions): void {
     followSun();
     const stopClock = inputsRef.current.subscribeClock?.(() => {
       if (followSun()) inputsRef.current.invalidate?.();
+    });
+    // A new true-sun site (#1106) turns the streaks too, walkers standing still or not.
+    const stopSite = layoutStore.subscribe((state, previous) => {
+      if (state.layout.sunSite !== previous.layout.sunSite && followSun()) inputsRef.current.invalidate?.();
     });
     // Spawns, and poses, the walkers of the storeys drawn now, outside the
     // budget: a paused one (a hidden tab adopting another tab's house) would
@@ -459,6 +481,11 @@ export function useNpcs(options: UseNpcsOptions): void {
         }
         // The player is one more person on its own storey (#585).
         const player = seen?.present && seen.floorIndex === storey.index ? seen : null;
+        // The pet on this storey (#1123).
+        // Up on its bed or perch, or busy at its bowl, it is in nobody's way.
+        const sharedHandOff = inputsRef.current.handOff;
+        const shownPet = sharedHandOff && !sharedHandOff.petSettled ? sharedHandOff.pet : null;
+        const pet = shownPet && shownPet.floorIndex === storey.index ? shownPet : null;
         // (Not the parked walkers of a storey not drawn, #913.)
         if (storey.shown && revealHeld(storey.npcs, player)) {
           change = NPC_MOVED_REPAINT;
@@ -468,7 +495,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         // Repaint only when a pose changed. Walkers cast no shadow (#670):
         // their steps never recompute the shadow map (#400, #668).
         if (storey.shown) {
-          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour)) as NpcChange;
+          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
           continue;
         }
         // Garden walkers (#913), their storey not drawn: only those out on the lot walk.
@@ -476,7 +503,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         outside.length = 0;
         for (const npc of storey.npcs) if (npc.group.visible) outside.push(npc);
         if (outside.length === 0) continue;
-        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour)) as NpcChange;
+        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
         if (parkComingIn(outside, storey.nav)) {
           change = NPC_MOVED_REPAINT;
           const shared = inputsRef.current.handOff;
@@ -501,6 +528,7 @@ export function useNpcs(options: UseNpcsOptions): void {
     return () => {
       removeStep();
       stopClock?.();
+      stopSite();
       sunRef.current = () => false;
       stopCards?.();
       inputsRef.current.cards?.close();
@@ -526,7 +554,7 @@ export function useNpcs(options: UseNpcsOptions): void {
   // arriving) has already happened when this runs.
   useEffect(() => {
     syncRef.current();
-  }, [building, shownFrom, shownTo, spawnCount]);
+  }, [building, shownFrom, shownTo, spawnCount, moodModule]);
 
   // The household walks in (#1030): after the lifecycle and sync effects,
   // and on the lifecycle's own keys too, so a re-spawn (the rigged model
@@ -625,7 +653,7 @@ export function drawMoods(moods: WalkerMoods, storeys: ReadonlyMap<string, MoodS
         let top = y + (seated ? SEATED_MOOD_HEIGHT : MOOD_HEIGHT * npc.scale);
         const ceiling = storey.moodCeilingY ?? Number.POSITIVE_INFINITY;
         if (top > ceiling && !(storey.nav?.outdoor && onTheLot(storey.nav, x, z))) top = ceiling;
-        const mood = walkerMood(npc.needs);
+        const mood = walkerMood(npc.needs, npc.roomMood ?? 0);
         moods.put(x, top, z, moodColour(mood), moodSize(mood) * (npc.id === selected ? SELECTED_MOOD_SIZE : 1));
       }
     }
@@ -668,6 +696,16 @@ function lightWatchedTvs(scene: ThreeNS.Scene, storeys: ReadonlyMap<string, Stor
   return setWatchedTvs(scene, watchedScratch);
 }
 
+/** #1125: a storey's zones and how each moves a walker's mood, kept by the storey's nav. */
+const navMoodShifts = new WeakMap<NpcNav, readonly ZoneMoodShift[]>();
+
+/** #1125: how the room at (x, z) moves the mood of a walker who stops there; 0 outside every zone or before the reading loads. */
+function moodShiftHere(nav: NpcNav, x: number, z: number): number {
+  const shifts = navMoodShifts.get(nav);
+  const moods = roomMoodModule();
+  return shifts && moods ? moods.moodShiftAt(shifts, x, z) : 0;
+}
+
 /** Show or hide a walker's bubble for what it needs now (#906); true when what is drawn changed. */
 function refreshBubble(npc: NpcState): boolean {
   if (!npc.bubble) return false;
@@ -676,9 +714,10 @@ function refreshBubble(npc: NpcState): boolean {
   doingScratch.seated = inSeat(npc);
   doingScratch.seeking = npc.seeking;
   doingScratch.using = npc.using;
+  doingScratch.chore = npc.chore ?? null;
   return showNeedBubble(npc.bubble, bubbleNeed(npc.needs, npc.stranded ?? 0, doingScratch), doingScratch.seated);
 }
-const doingScratch: WalkerDoing = { asleep: false, seated: false, seeking: null, using: null };
+const doingScratch: WalkerDoing = { asleep: false, seated: false, seeking: null, using: null, chore: null };
 
 /**
  * Which needs nothing the walker can reach meets (#906): a spot it can
@@ -703,7 +742,7 @@ function publishCard(cards: WalkerCards, storeys: ReadonlyMap<string, StoreyWalk
     if (!storey.shown && !storey.outdoorsOnly) continue;
     for (const npc of storey.npcs) {
       if (npc.id !== id || !npc.group.visible) continue;
-      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using };
+      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using, chore: npc.chore ?? null };
       cards.publish({ id, seed: npc.nameSeed ?? 0, doing, needs: { ...npc.needs }, wants: bubbleNeed(npc.needs, npc.stranded ?? 0, doing) });
       return;
     }
@@ -818,6 +857,8 @@ function syncNpcStoreys(
       storey.spots = findNeedSpots(floor.items, seats);
       // Garden walkers (#913): the bench to rest on, and what is left indoors for a closed garden.
       if (nav?.outdoor) storey.spots = [...storey.spots, ...findGardenSpots(floor.items, seats)];
+      // Garden chores (#1121): out on the lot only.
+      if (nav?.outdoor) storey.spots = [...storey.spots, ...gardenChoreSpots(floor.items).filter((spot) => onTheLot(nav, spot.x, spot.z))];
       storey.indoor = nav ? indoorOnly(nav, storey.seats, storey.spots) : { seats: storey.seats, spots: storey.spots };
       // #906: what each walker can reach changed with the floor.
       // Garden walkers (#913): what they can use now, the garden open or closed.
@@ -828,6 +869,9 @@ function syncNpcStoreys(
 
     const nav = storey.nav;
     if (nav) nav.outdoorOpen = open;
+    // #1125: each room's pull on the mood of a walker who stops in it (cached per storey, no collisions).
+    const moods = roomMoodModule();
+    if (nav && moods) navMoodShifts.set(nav, moods.storeyMoodShifts(building, index));
     // Garden walkers (#913): the seats and spots they can use now.
     const usable = open ? storey : storey.indoor;
     const here = player && player.floorIndex === index ? player : null;
@@ -1083,6 +1127,8 @@ export function planRoute(
   npc.stuck = 0;
   npc.arrivalHeading = Number.NaN;
   npc.seeking = null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
   const from = standingCell(npc, nav);
   if (from < 0) return;
   const destination = pickDestination(
@@ -1150,6 +1196,8 @@ function claims(npc: NpcState, x: number, z: number): boolean {
  */
 export function rehomeNpcs(npcs: readonly NpcState[], nav: NpcNav, floorY: number, random: () => number = Math.random): void {
   for (const npc of npcs) {
+    // #1125: the floor changed under it; its next stop says how its room feels.
+    npc.roomMood = 0;
     // Garden walkers (#913): one cut off outside (a fence across the way
     // in, the lot gone), sitting or not, is brought in, not walked through a wall.
     if (cutOffOutside(nav, npc.position.x, npc.position.z) && bringIndoors(npc, nav, floorY)) {
@@ -1301,6 +1349,8 @@ export function planNeed(
   const region = nav.region[from];
   const reachable = (x: number, z: number): boolean => isFreeAt(nav, x, z) && nav.region[cellAt(nav, x, z)] === region;
   const usable = (spot: NeedSpot): boolean => {
+    // A garden chore only while the garden wants it (#1121).
+    if (spot.care && !gardenChoreWanted(spot)) return false;
     if (!reachable(spot.x, spot.z)) return false;
     if (spot.seatKey === null) {
       if (others.some((other) => other !== npc && claims(other, spot.x, spot.z))) return false;
@@ -1325,6 +1375,8 @@ export function planNeed(
   }
   npc.seeking = spot.need;
   npc.tvFor = spot.tv ?? null;
+  npc.nextChore = spot.care ?? null;
+  npc.nextCareSpot = spot.care ? spot : null;
   return true;
 }
 
@@ -1333,6 +1385,50 @@ function seatFree(npc: NpcState, seat: NpcSeat | undefined, others: readonly Npc
   if (!seat || !npc.anim?.sit) return false;
   if (others.some((other) => other !== npc && other.seat?.key === seat.key) || seatFull(npc, seat, others)) return false;
   return !(player && seatTakenByPlayer(player, player.floorIndex, seat.x, seat.z, bedOf(seat)));
+}
+
+/**
+ * The harvest to the kitchen (#1122): head for the nearest stove or oven the
+ * walker can reach that nobody stands at, to cook what it picked. True
+ * when it set off.
+ */
+export function planCook(
+  npc: NpcState,
+  nav: NpcNav,
+  spots: readonly NeedSpot[],
+  others: readonly NpcState[] = [],
+  player: PlayerBody | null = null
+): boolean {
+  const from = standingCell(npc, nav);
+  if (from < 0) return false;
+  const region = nav.region[from];
+  let best: NeedSpot | null = null;
+  let bestGap = Number.POSITIVE_INFINITY;
+  for (const spot of spots) {
+    if (spot.seatKey !== null || !COOK_TYPES.has(spot.itemType) || !isFreeAt(nav, spot.x, spot.z)) continue;
+    if (nav.region[cellAt(nav, spot.x, spot.z)] !== region || others.some((other) => other !== npc && claims(other, spot.x, spot.z))) continue;
+    if (player && Math.hypot(player.x - spot.x, player.z - spot.z) < PERSONAL_SPACE) continue;
+    const gap = Math.hypot(spot.x - npc.position.x, spot.z - npc.position.z);
+    if (gap < bestGap) {
+      best = spot;
+      bestGap = gap;
+    }
+  }
+  if (!best) return false;
+  const cell = cellAt(nav, best.x, best.z);
+  routeTo(npc, nav, from, cell);
+  if (npc.pathLength === 0) return false;
+  npc.stuck = 0;
+  npc.seat = null;
+  npc.destination = cell;
+  npc.goal.x = cellX(nav, cell);
+  npc.goal.z = cellZ(nav, cell);
+  npc.arrivalHeading = best.heading;
+  npc.seeking = 'hunger';
+  npc.tvFor = null;
+  npc.nextChore = 'cook';
+  npc.nextCareSpot = null;
+  return true;
 }
 
 /**
@@ -1460,10 +1556,10 @@ const NOON_SUN = computeSkyProfile(12).sun.intensity;
  * a clear noon, so it pales with a low sun and under cloud as placed people's
  * real shadows do, and gone over twilight. No clock: none.
  */
-export function walkerSun(hour: number, weather: Weather): FigureSun {
+export function walkerSun(hour: number, weather: Weather, site: SunSite | null = null): FigureSun {
   if (!Number.isFinite(hour)) return NO_FIGURE_SUN;
   const time = ((hour % 24) + 24) % 24;
-  const sky = computeSkyProfile(time, weather);
+  const sky = computeSiteSkyProfile(time, weather, site);
   return figureSun(sky.sun.position, ((1 - sky.twilight) * sky.sun.intensity) / NOON_SUN);
 }
 
@@ -1485,7 +1581,8 @@ export function stepNpcs(
   seats: NpcSeats = EMPTY_SEATS,
   player: PlayerBody | null = null,
   spots: readonly NeedSpot[] = NO_SPOTS,
-  hour = Number.NaN
+  hour = Number.NaN,
+  pet: NpcBody | null = null
 ): NpcChange {
   let change: NpcChange = NPC_STILL;
   for (const npc of npcs) {
@@ -1522,12 +1619,12 @@ export function stepNpcs(
         if (npc.using) refillNeed(npc.needs, npc.using, Number.POSITIVE_INFINITY);
         if (npc.mode === 'seated') standUp(npc);
         else {
-          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player)) {
+          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet)) {
             // Still in the way: head somewhere else, preferably not straight
             // back at whatever stopped it.
             npc.seat = null;
             planRoute(npc, nav, random, npcs, player);
-            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player); retry++) {
+            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player, pet); retry++) {
               planRoute(npc, nav, random, npcs, player);
             }
           }
@@ -1658,8 +1755,8 @@ export function stepNpcs(
           break;
         }
 
-        if (wayAheadBlocked(npc, npcs, player)) {
-          // Someone is in the way: stop, wait, try again.
+        if (wayAheadBlocked(npc, npcs, player, pet)) {
+          // Someone (or the pet, #1123) is in the way: stop, wait, try again.
           npc.mode = 'blocked';
           npc.pause = between(random, BLOCKED_SECONDS[0], BLOCKED_SECONDS[1]);
           npc.stuck = 0;
@@ -1757,16 +1854,30 @@ function arriveAtStop(
 ): void {
   npc.standHeading = npc.arrivalHeading;
   refreshStranded(npc, nav, spots);
+  // #1125: the room it stopped in colours its mood a little.
+  npc.roomMood = moodShiftHere(nav, npc.position.x, npc.position.z);
   // Arrived where it set out for (not dropped short of a seat it lost).
   npc.using = npc.destination >= 0 ? npc.seeking : null;
+  // A garden chore reached (#1121, #1122) is done now; the walker shows it through the stop.
+  const care = npc.careSpot ?? null;
+  const reached = care !== null && npc.destination >= 0 && Math.hypot(care.x - npc.position.x, care.z - npc.position.z) < CHORE_REACH;
+  // Picking feeds no one: the harvest is cooked, then eaten, and those fill the walker (#1122).
+  if (reached && care.care === 'harvest') npc.using = null;
   // #910: the TV it came to watch standing, before the next trip is planned.
   const tv = npc.using === 'fun' ? (npc.tvFor ?? null) : null;
   npc.seeking = null;
   const using = npc.using;
+  if (reached) gardenChoreDone(care);
+  else if (npc.chore !== 'cook' || npc.destination < 0) npc.chore = null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
+  // A harvest is carried to the stove and cooked there (#1122), then eaten as any meal.
+  const toCook = reached && care.care === 'harvest' && planCook(npc, nav, spots, npcs, player);
   // Food from the fridge is eaten at the table when a chair there is free (#904).
-  const toMeal = using === 'hunger' && seats !== null && planMeal(npc, nav, seats, spots, random, npcs, player, hour);
-  const toNeed = !toMeal && planNeed(npc, nav, seats ?? EMPTY_SEATS, spots, random, npcs, player, using, needBias(hour));
+  const toMeal = !toCook && using === 'hunger' && seats !== null && planMeal(npc, nav, seats, spots, random, npcs, player, hour);
+  const toNeed = !toCook && !toMeal && planNeed(npc, nav, seats ?? EMPTY_SEATS, spots, random, npcs, player, using, needBias(hour));
   const toSeat =
+    !toCook &&
     !toMeal &&
     !toNeed &&
     Boolean(npc.anim?.sit) &&
@@ -1774,7 +1885,7 @@ function arriveAtStop(
     seats.size > 0 &&
     random() < SEAT_CHANCE &&
     planSeat(npc, nav, seats, random, npcs, player);
-  if (!toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
+  if (!toCook && !toMeal && !toNeed && !toSeat) planRoute(npc, nav, random, npcs, player);
   // planNeed and planRoute leave what this stop is for alone.
   npc.using = using;
   npc.watching = tv;
@@ -1825,7 +1936,14 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 }
 
 function startWalking(npc: NpcState): void {
+  // The trip planned at the last stop is under way (#1121).
+  npc.chore = npc.nextChore ?? null;
+  npc.careSpot = npc.nextCareSpot ?? null;
+  npc.nextChore = null;
+  npc.nextCareSpot = null;
   npc.using = null;
+  // #1125: the room it stopped in moves its mood only while it is there.
+  npc.roomMood = 0;
   npc.watching = null;
   npc.mode = 'walk';
   npc.pause = 0;
@@ -1898,7 +2016,7 @@ function dropVanishedSeat(npc: NpcState, seats: NpcSeats, floorY: number, nav: N
  * route already keeps clear of them, and a change to the floor re-routes
  * every walker (`rehomeNpcs`). Allocation-free.
  */
-export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player: PlayerBody | null = null): boolean {
+export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player: PlayerBody | null = null, pet: NpcBody | null = null): boolean {
   if (npc.pathIndex >= npc.pathLength) return false;
   const dx = npc.path[npc.pathIndex * 2]! - npc.position.x;
   const dz = npc.path[npc.pathIndex * 2 + 1]! - npc.position.z;
@@ -1918,6 +2036,13 @@ export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player
   if (player) {
     const ox = player.x - npc.position.x;
     const oz = player.z - npc.position.z;
+    const gap = Math.hypot(ox, oz);
+    if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
+  }
+  // The pet on its storey (#1123): nobody steps on it.
+  if (pet) {
+    const ox = pet.collider.cx - npc.position.x;
+    const oz = pet.collider.cz - npc.position.z;
     const gap = Math.hypot(ox, oz);
     if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
   }

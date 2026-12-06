@@ -25,6 +25,8 @@ vi.mock('../lib/restore-point', () => ({
 }));
 vi.mock('../lib/editor-notices', () => ({ notify: (message: string) => calls.push(`notify:${message}`) }));
 vi.mock('./use-achievements', () => ({ markLayoutLoaded: () => calls.push('markLoaded') }));
+// Design options claim the opened house (#1113); storage is not this test's concern.
+vi.mock('../lib/design-options', () => ({ claimOnLoad: () => undefined, noteOtherTabSave: () => undefined }));
 
 function options(): UseHouseLoadingOptions {
   return {

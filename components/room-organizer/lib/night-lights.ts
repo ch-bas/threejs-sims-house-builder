@@ -1,6 +1,7 @@
 import { cutoutRect, isInsideBuilding, type FootprintBuilding, type FootprintRect } from './footprint';
 import { gardenStandY, type GardenStandSite } from './grounds';
 import { fitHungDecor, isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
+import { restElevation } from './stacking';
 import { floorElevation, storeyHeight } from './storeys';
 import type { FloorLayout, InteriorWall, Vec2 } from './types';
 
@@ -26,6 +27,8 @@ const NIGHT_LIGHTS = {
   // Catalogue II (#1034): the fire in the grate and in the stove's firebox.
   fireplace: { bulb: 0.25, candela: 9, range: 6 },
   'wood-stove': { bulb: 0.25, candela: 6, range: 5 },
+  // The electrical layer's ceiling light point (#1112): just under its diffuser.
+  'ceiling-light': { bulb: 0.3, candela: 12, range: 8 },
 } as const satisfies Record<string, { bulb: number; candela: number; range: number }>;
 
 export type NightLitType = keyof typeof NIGHT_LIGHTS;
@@ -152,7 +155,8 @@ export function collectLampLights(
         : isWallHung(item.type)
           ? wallBulbY(item, storey, spec.bulb)
           : mountBand(item).bottom + item.height * spec.bulb;
-      const standY = (building ? gardenStandY(item, index, item.position, building) : null) ?? floorY;
+      // A lamp on a table shines from the table (#1115).
+      const standY = ((building ? gardenStandY(item, index, item.position, building) : null) ?? floorY) + restElevation(item, floor.items);
       const bulb = bulbPlan(item, item.position);
       return [
         {

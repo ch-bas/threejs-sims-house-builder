@@ -94,7 +94,7 @@ describe('usePlacementFlow', () => {
     result.current.startItemDrag('a');
     result.current.guardedDrag('a', 1, 1);
     expect(options.handleDragStart).toHaveBeenCalledWith('a');
-    expect(options.handleDrag).toHaveBeenCalledWith('a', 1, 1);
+    expect(options.handleDrag).toHaveBeenCalledWith('a', 1, 1, undefined);
   });
 
   it('a catalogue add is one undo step and one cue, and the keyboard places through it', () => {

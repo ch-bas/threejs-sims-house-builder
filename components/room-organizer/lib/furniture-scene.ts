@@ -1,6 +1,7 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { hasCollisions } from './geometry';
 import { storeyHeight } from './storeys';
+import type { GardenLook } from './seasons';
 import type { FurnitureItem } from './types';
 
 /** The placed items of one rendered storey and whether each one collides. */
@@ -61,6 +62,8 @@ export function furnitureCollisionKey(plan: readonly FurnitureFloorPlan[]): stri
  */
 const PLACEMENT_FIELDS: ReadonlySet<string> = new Set([
   'position', 'rotation', 'mirrored', 'locked', 'name', 'icon', 'price', 'groupId',
+  // Free stacking (#1115): where it stands moves the group, the mesh is the same.
+  'restsOn', 'restLevel',
 ]);
 
 /**
@@ -89,6 +92,8 @@ export interface FurnitureBuildInputs {
   outsideSide?: -1 | 0 | 1;
   /** A shuttered window's shutters that fold back (#1034, `shutterSides`); absent when both do. */
   shutters?: readonly [boolean, boolean];
+  /** A garden piece's season and growth (#1121, #1122); absent for everything else. */
+  look?: GardenLook;
 }
 
 /**
@@ -97,7 +102,7 @@ export interface FurnitureBuildInputs {
  * collision tint and the ghost fade mutate the materials, so they are part of
  * it (#404).
  */
-export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelReady, revealSetback = 0, outsideSide, shutters }: FurnitureBuildInputs): string {
+export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelReady, revealSetback = 0, outsideSide, shutters, look }: FurnitureBuildInputs): string {
   const built: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(item)) {
     if (PLACEMENT_FIELDS.has(field) && !(field === 'rotation' && ROTATION_BUILT_TYPES.has(item.type))) continue;
@@ -106,6 +111,7 @@ export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peop
   const key: unknown[] = [built, collision, storeyHeight, ghosted, item.type === 'person' && peopleModelReady, revealSetback];
   if (outsideSide !== undefined) key.push(outsideSide);
   if (shutters) key.push(shutters);
+  if (look) key.push(look);
   return JSON.stringify(key);
 }
 

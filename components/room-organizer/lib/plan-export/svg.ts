@@ -13,9 +13,11 @@
  */
 
 import { CURRENCY_SYMBOL } from '../constants';
+import { customOutline, hasCustomOutline, isCustomPiece, pieceLabelSpot } from '../custom-furniture';
+import { ELECTRICAL_INK, electricalPlan, legendLabel, linkedLampEnds, symbolShape, type ElectricalPlan, type SymbolShape } from '../electrical';
 import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
-import { formatAmount, formatArea, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
+import { formatAmount, formatArea, formatNumber, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
@@ -23,9 +25,11 @@ import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/name
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
+import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
 import { entrancePlanOutline, planFloorIndex } from '../street';
 import { hasFloorFinish, zoneArea, zoneFloorPatches, zoneLabelSpot, zoneRings } from '../zones';
+import { svgBalconySlabs, svgExtensions } from './extensions-export';
 import {
   buildingFrameBounds,
   DEFAULT_SVG_MARGIN,
@@ -116,6 +120,12 @@ export interface SvgExportOptions {
    * #424). A floor with no placed items gets no table.
    */
   schedule?: boolean;
+  /**
+   * The electrical layer (#1112): fitting symbols and switch links over the
+   * furniture, and its legend under the sheet. On by default; a storey with
+   * no fitting draws nothing and adds no legend.
+   */
+  electrical?: boolean;
   /**
    * The rectangle to frame, in world metres, in place of the floor's own
    * `planFrameBounds` — e.g. the union of every floor's frame
@@ -210,6 +220,10 @@ const SCHEDULE_ROW_PX = 16;
 const SCHEDULE_HEAD_PX = 52;
 /** Longest item name the schedule prints before eliding. */
 const SCHEDULE_NAME_CHARS = 32;
+/** The electrical legend (#1112): its heading's band and its row pitch, px. */
+const ELECTRICAL_LEGEND_HEAD_PX = 36;
+const ELECTRICAL_LEGEND_ROW_PX = 18;
+const ELECTRICAL_LEGEND_WIDTH_PX = 260;
 
 /**
  * Size of the sheet `layoutToSvg` emits for the same layout, floor and
@@ -236,7 +250,7 @@ export function layoutToSvg(layout: RoomLayout, shown: FloorLayout, options: Svg
   const sheet = renderSheet(layout, floor, options, options.idPrefix ?? '');
   return [
     svgOpen(sheet.widthPx, sheet.heightPx),
-    `<title>${escapeHtml(`${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`)}</title>`,
+    `<title>${escapeHtml(`${shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy)} — ${floorLabel(floor)}`)}</title>`,
     ...sheet.body,
     `</svg>`,
   ].join('\n');
@@ -259,7 +273,7 @@ export function buildingToSvg(building: RoomLayout, options: SvgExportOptions = 
   const heightPx = sheets.reduce((sum, { sheet }) => sum + sheet.heightPx, 0);
   const parts: string[] = [
     svgOpen(widthPx, heightPx),
-    `<title>${escapeHtml(shownHouseName(layout.name, layout.commission, layout.challenge))}</title>`,
+    `<title>${escapeHtml(shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy))}</title>`,
     `<rect width="${fmt(widthPx)}" height="${fmt(heightPx)}" fill="${theme.background}"/>`,
   ];
   let top = 0;
@@ -307,6 +321,10 @@ interface SheetLayout {
   planWidthPx: number;
   planHeightPx: number;
   schedule: ScheduleRow[] | null;
+  /** The schedule's height under the plan, px; 0 without one. */
+  scheduleHeightPx: number;
+  /** The electrical layer (#1112), or null when it is off or the storey has no fitting. */
+  electrical: ElectricalPlan | null;
   widthPx: number;
   heightPx: number;
 }
@@ -325,6 +343,10 @@ function sheetLayout(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
   const schedule = rows.length > 0 ? rows : null;
   // Heading + one row per line + the total row, then half a margin of paper.
   const scheduleHeightPx = schedule ? SCHEDULE_HEAD_PX + SCHEDULE_ROW_PX * (schedule.length + 1) + margin / 2 : 0;
+  const drawn = options.electrical === false ? null : electricalPlan(floor);
+  const electrical = drawn && drawn.legend.length > 0 ? drawn : null;
+  const legendHeightPx = electrical ? ELECTRICAL_LEGEND_HEAD_PX + ELECTRICAL_LEGEND_ROW_PX * electrical.legend.length + margin / 2 : 0;
+  const widthPx = Math.max(planWidthPx, schedule ? SCHEDULE_WIDTH_PX + 2 * margin : 0, electrical ? ELECTRICAL_LEGEND_WIDTH_PX + 2 * margin : 0);
   return {
     scale,
     margin,
@@ -333,8 +355,10 @@ function sheetLayout(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     planWidthPx,
     planHeightPx,
     schedule,
-    widthPx: schedule ? Math.max(planWidthPx, SCHEDULE_WIDTH_PX + 2 * margin) : planWidthPx,
-    heightPx: planHeightPx + scheduleHeightPx,
+    scheduleHeightPx,
+    electrical,
+    widthPx,
+    heightPx: planHeightPx + scheduleHeightPx + legendHeightPx,
   };
 }
 
@@ -382,7 +406,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
   // Same bottom-to-top layer order as the on-screen plan (#286).
   const { openings, furniture } = splitPlanItems(planDrawOrder(floor.items));
   const wallContext = openingWallContext(layout, planFloorIndex(layout.floors, floor));
-  const title = `${shownHouseName(layout.name, layout.commission, layout.challenge)} — ${floorLabel(floor)}`;
+  const title = `${shownHouseName(layout.name, layout.commission, layout.challenge, layout.cozy)} — ${floorLabel(floor)}`;
 
   const body: string[] = [
     `<rect width="${fmt(sheet.widthPx)}" height="${fmt(sheet.heightPx)}" fill="${theme.background}"/>`,
@@ -391,13 +415,18 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     renderZoneFloors(layout, floor, px, py),
     renderGrid(layout, margin, scale, theme),
     renderZones(floor, floorKeepOut(layout, planFloorIndex(layout.floors, floor)), px, py, scale, theme, unit),
+    // Balcony slabs (#1117) under the wall's outline.
+    svgBalconySlabs(layout, floor, px, py, scale),
     renderRoomOutline(layout, floor, margin, scale, theme),
     renderGrounds(layout, floor, px, py, scale, theme, `${idPrefix}grounds`),
+    // A pergola or a carport, and the storey's balconies (#1117).
+    svgExtensions(layout, floor, px, py, scale, theme.label),
     renderInteriorWalls(floor, px, py, scale, theme),
     renderStairwellHoles(layout, floor, px, py, scale, theme),
     options.coverage === false ? '' : renderCoverage(floor, px, py, scale, frame, theme, idPrefix),
     ...openings.map((item) => renderOpening(item, px, py, scale, theme, wallContext)),
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
+    sheet.electrical ? renderElectrical(sheet.electrical, px, py, scale) : '',
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
     `</g>`,
@@ -405,11 +434,64 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
     // sheet — so no item can overprint them.
     renderTitleBlock(title, unit === 'imperial' ? formatSize(layout.width, layout.height, undefined, unit) : `${localiseDecimal(fmt(layout.width))} m × ${localiseDecimal(fmt(layout.height))} m`, margin, totalW, theme),
-    renderNorthArrow(totalW - margin / 2, margin, theme),
+    renderNorthArrow(totalW - margin / 2, margin, theme, northArrowTurn(layout.sunSite)),
     renderScaleBar(layout, margin, scale, totalH, theme, unit),
     sheet.schedule ? renderSchedule(sheet.schedule, margin, totalH, theme, unit) : '',
+    sheet.electrical ? renderElectricalLegend(sheet.electrical, margin, totalH + sheet.scheduleHeightPx, theme) : '',
   ];
   return { widthPx: sheet.widthPx, heightPx: sheet.heightPx, body: body.filter((part) => part !== '') };
+}
+
+/** A symbol's lines and circles as SVG, mapped by `x` and `y`, `unit` px a unit. */
+function symbolSvg(shape: SymbolShape, x: (value: number) => string, y: (value: number) => string, unit: number): string {
+  return [
+    ...shape.lines.map((line) => `<polyline points="${line.map((p) => `${x(p.x)},${y(p.z)}`).join(' ')}"/>`),
+    ...shape.circles.map((circle) => `<circle cx="${x(circle.center.x)}" cy="${y(circle.center.z)}" r="${fmt(circle.radius * unit)}"/>`),
+  ].join('');
+}
+
+/**
+ * The electrical layer (#1112): dashed links from each switch to its lights,
+ * a dot on a lamp that isn't a light point, then the symbols, as the plan.
+ */
+function renderElectrical(plan: ElectricalPlan, px: (x: number) => string, py: (z: number) => string, scale: number): string {
+  const links = plan.links.map((link) => `<line x1="${px(link.from.x)}" y1="${py(link.from.z)}" x2="${px(link.to.x)}" y2="${py(link.to.z)}"/>`);
+  const dots = linkedLampEnds(plan).map((end) => `<circle cx="${px(end.x)}" cy="${py(end.z)}" r="3"/>`);
+  return [
+    `<g class="electrical">`,
+    links.length > 0 ? `<g class="electrical-links" stroke="${ELECTRICAL_INK}" stroke-width="1.25" stroke-dasharray="5 4" fill="none">${links.join('')}</g>` : '',
+    dots.length > 0 ? `<g fill="${ELECTRICAL_INK}">${dots.join('')}</g>` : '',
+    `<g class="electrical-symbols" stroke="${ELECTRICAL_INK}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">`,
+    ...plan.symbols.map((symbol) => `<g data-kind="${symbol.kind}">${symbolSvg(symbol.shape, px, py, scale)}</g>`),
+    `</g>`,
+    `</g>`,
+  ].join('');
+}
+
+/** The electrical legend (#1112) under the plan (and the schedule): a sample of each symbol, its name and how many. */
+function renderElectricalLegend(plan: ElectricalPlan, margin: number, top: number, theme: SvgPlanTheme): string {
+  const left = margin;
+  const right = margin + ELECTRICAL_LEGEND_WIDTH_PX;
+  const parts: string[] = [
+    `<g class="electrical-legend" font-size="10" fill="${theme.label}">`,
+    `<text x="${fmt(left)}" y="${fmt(top + 24)}" font-size="12" font-weight="bold">${escapeHtml(t('electrical.legendTitle'))}</text>`,
+  ];
+  plan.legend.forEach((row, index) => {
+    const y = top + ELECTRICAL_LEGEND_HEAD_PX + ELECTRICAL_LEGEND_ROW_PX * index + ELECTRICAL_LEGEND_ROW_PX / 2;
+    const sample =
+      row.kind === 'link'
+        ? `<line x1="${fmt(left)}" y1="${fmt(y)}" x2="${fmt(left + 22)}" y2="${fmt(y)}" stroke-dasharray="4 3"/>`
+        : symbolSvg(symbolShape(row.kind, { x: left + 11, z: row.kind === 'light' ? y : y - 7 }, 0, row.kind === 'light' ? 6 : row.kind === 'switch' ? 5 : 4), fmt, fmt, 1);
+    parts.push(
+      `<g class="electrical-legend-row" data-kind="${row.kind}">`,
+      `<g stroke="${ELECTRICAL_INK}" stroke-width="1.25" fill="none" stroke-linecap="round">${sample}</g>`,
+      `<text x="${fmt(left + 30)}" y="${fmt(y + 3.5)}">${escapeHtml(legendLabel(row.kind))}</text>`,
+      `<text x="${fmt(right)}" y="${fmt(y + 3.5)}" text-anchor="end">${escapeHtml(formatNumber(row.count))}</text>`,
+      `</g>`
+    );
+  });
+  parts.push(`</g>`);
+  return parts.join('');
 }
 
 function renderGrid(layout: RoomLayout, margin: number, scale: number, theme: SvgPlanTheme): string {
@@ -740,7 +822,10 @@ function renderFurniture(
   if (isOverheadUnit(item.type)) {
     return `<g transform="${transform}"><rect class="furniture overhead" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="none" stroke="${theme.furnitureStroke}" stroke-width="1" stroke-dasharray="6 4"/></g>`;
   }
-  const rect = `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
+  // The player's own L-shaped or round piece is drawn by its shape (#1110).
+  const rect = hasCustomOutline(item)
+    ? `<polygon class="furniture" points="${customOutline(item).map((point) => `${fmt(point.x * scale)},${fmt(point.z * scale)}`).join(' ')}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`
+    : `<rect class="furniture" x="${fmt(-w / 2)}" y="${fmt(-d / 2)}" width="${fmt(w)}" height="${fmt(d)}" fill="${escapeHtml(item.color)}" stroke="${theme.furnitureStroke}" stroke-width="1"/>`;
   // Tiny footprints (cameras, vases) can't carry a legible in-rect label.
   const label =
     Math.min(w, d) >= MIN_LABEL_EDGE_PX
@@ -748,7 +833,21 @@ function renderFurniture(
       : '';
   // Stairs carry treads and a climb arrow instead of a name (#290).
   if (item.type === 'stairs') return `<g transform="${transform}">${rect}</g>${renderStairsSymbol(item, px, py, theme)}`;
+  // The player's own piece (#1110): its name upright, on an L's longer arm, held to its width across the sheet, as on the canvas.
+  if (isCustomPiece(item)) return `<g transform="${transform}">${rect}</g>${renderPieceName(item, px, py, scale, theme)}`;
   return `<g transform="${transform}">${rect}${label}</g>`;
+}
+
+/** Average glyph width as a share of the font size, to fit a name into its room. */
+const GLYPH_SHARE = 0.55;
+
+function renderPieceName(item: PlacedItem, px: (x: number) => string, py: (z: number) => string, scale: number, theme: SvgPlanTheme): string {
+  const spot = pieceLabelSpot(item);
+  const name = itemLabel(item);
+  const room = spot.span * scale - 4;
+  const size = Math.min(10, room / Math.max(1, [...name].length * GLYPH_SHARE));
+  if (size < 5) return '';
+  return `<text class="label" x="${px(spot.x)}" y="${py(spot.z)}" dy="0.35em" font-size="${fmt(size)}" text-anchor="middle" fill="${theme.label}">${escapeHtml(name)}</text>`;
 }
 
 /**
@@ -1021,19 +1120,23 @@ function ellipsize(text: string, maxPx: number, fontPx: number, bold: boolean): 
 }
 
 /**
- * North arrow (#424). North is fixed — the street side, −z, the top of every
- * plan — so it is a plain upward arrow with an N, centred in the right
- * margin band at the top of the content.
+ * North arrow (#424). The plan's north is the street side, −z, the top of
+ * every plan: a plain upward arrow with an N, centred in the right margin
+ * band at the top of the content. A true-sun site (#1106) turns the arrow
+ * `turn` degrees counter-clockwise to true north; the N stays upright.
  */
-function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme): string {
+function renderNorthArrow(cx: number, top: number, theme: SvgPlanTheme, turn = 0): string {
   const tipY = top + 14;
   const baseY = top + 40;
   const notchY = baseY - 7;
+  const turned = turn === 0 ? '' : ` transform="rotate(${fmt(-turn)} ${fmt(cx)} ${fmt((tipY + baseY) / 2)})"`;
   return [
     `<g class="north-arrow" stroke="${theme.label}" stroke-width="1" stroke-linejoin="round">`,
     `<text x="${fmt(cx)}" y="${fmt(top + 8)}" font-size="11" font-weight="bold" text-anchor="middle" fill="${theme.label}" stroke="none">${escapeHtml(t('exports.north'))}</text>`,
+    turned ? `<g${turned}>` : '',
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx + 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.label}"/>`,
     `<path d="M ${fmt(cx)} ${fmt(tipY)} L ${fmt(cx - 7)} ${fmt(baseY)} L ${fmt(cx)} ${fmt(notchY)} Z" fill="${theme.background}"/>`,
+    turned ? '</g>' : '',
     `</g>`,
   ].join('');
 }

@@ -7,6 +7,7 @@ import { aGame } from './a-game';
 import { aHeader } from './a-header';
 import { aItem } from './a-item';
 import { aTools } from './a-tools';
+import { capture } from './capture';
 import { careerClients } from './career-clients';
 import { careerDaily } from './career-daily';
 import { careerMode } from './career-mode';
@@ -16,25 +17,40 @@ import { careerProgress } from './career-progress';
 import { careerQuick } from './career-quick';
 import { careerReveal } from './career-reveal';
 import { catalogue } from './catalogue';
+import { catalogueThree } from './catalogue-three';
+import { checks } from './checks';
 import { common } from './common';
+import { cozy } from './cozy';
+import { delivery } from './delivery';
 import { editor } from './editor';
+import { electrical } from './electrical';
 import { exports } from './exports';
+import { extensions } from './extensions';
 import { format } from './format';
+import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
+import { mood } from './mood';
 import { notices } from './notices';
+import { options } from './options';
 import { panelsB } from './panels-b';
 import { panelsBBuild } from './panels-b-build';
 import { panelsBEdit } from './panels-b-edit';
 import { panelsBHouse } from './panels-b-house';
 import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
+import { photos } from './photos';
 import { plan } from './plan';
 import { refusals } from './refusals';
+import { seasons } from './seasons';
 import { settings } from './settings';
+import { stacking } from './stacking';
 import { storage } from './storage';
+import { sun } from './sun';
 import { tail } from './tail';
+import { takeoff } from './takeoff';
 import { wallPaint } from './wall-paint';
+import { webxr } from './webxr';
 import { whatsNew } from './whats-new';
 import { wiring } from './wiring';
 
@@ -44,6 +60,7 @@ export const EN = {
   aHeader,
   aItem,
   aTools,
+  capture,
   careerClients,
   careerDaily,
   careerMode,
@@ -52,26 +69,41 @@ export const EN = {
   careerProgress,
   careerQuick,
   careerReveal,
+  catalogueThree,
   catalogue,
+  checks,
   common,
+  cozy,
+  delivery,
   editor,
+  electrical,
   exports,
+  extensions,
   format,
+  furniture,
   game,
   keys,
+  mood,
   notices,
+  options,
   panelsBBuild,
   panelsBEdit,
   panelsBHouse,
   panelsBView,
   panelsBWalk,
   panelsB,
+  photos,
   plan,
   refusals,
+  seasons,
   settings,
+  stacking,
   storage,
+  sun,
   tail,
+  takeoff,
   wallPaint,
+  webxr,
   whatsNew,
   wiring,
 } as const;

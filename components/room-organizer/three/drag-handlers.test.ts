@@ -186,7 +186,7 @@ describe('drag-handlers cancel, grab offset and touch threshold (#292)', () => {
     const group = t.groups.get('a')!;
     expect(group.position.x).toBeCloseTo(moved.x - down.x, 6);
     expect(group.position.z).toBeCloseTo(moved.z - down.z, 6);
-    expect(t.handlers.onItemDrag).toHaveBeenLastCalledWith('a', group.position.x, group.position.z);
+    expect(t.handlers.onItemDrag).toHaveBeenLastCalledWith('a', group.position.x, group.position.z, expect.objectContaining({ floorOnly: false }));
   });
 
   it('touch needs a wider radius than the mouse before a drag starts', () => {
@@ -436,7 +436,7 @@ describe('drag-handlers release over the HUD (#511)', () => {
     t.canvas.dispatchEvent(pointer('pointermove', 120, 400));
     expect(group.position.distanceTo(held)).toBe(0);
     expect(t.handlers.onItemDrag).toHaveBeenCalledTimes(1);
-    expect(t.handlers.onItemDrag).toHaveBeenLastCalledWith('a', held.x, held.z);
+    expect(t.handlers.onItemDrag).toHaveBeenLastCalledWith('a', held.x, held.z, expect.objectContaining({ floorOnly: false }));
     t.canvas.dispatchEvent(pointer('pointerup', 170, 100));
     // Nothing is committed: the session is discarded and the group goes back.
     expect(t.handlers.onItemDragEnd).not.toHaveBeenCalled();
