@@ -69,6 +69,13 @@ export function worthARestorePoint(layout: RoomLayout): boolean {
 }
 
 const houseReplaced = createChannel<void>();
+/** The house each whole-house load replaces (#1113): an open design option is stored and let go. */
+const houseReplacedBy = createChannel<RoomLayout | null>();
+
+/** Runs as a whole-house load starts, with the outgoing house (null when there is none). */
+export function subscribeHouseReplacedBy(listener: (outgoing: RoomLayout | null) => void): () => void {
+  return houseReplacedBy.subscribe(listener);
+}
 
 // --- #936 plan image store ---
 /**
@@ -109,6 +116,7 @@ export function snapshotBeforeReplace(shownOutgoing: RoomLayout | null | undefin
   // A saved house still opening is the one replaced (#936), not the placeholder.
   const outgoing = openingHouse ?? shownOutgoing;
   houseReplaced.emit();
+  houseReplacedBy.emit(outgoing ?? null);
   if (!outgoing) return;
   try {
     if (!worthARestorePoint(outgoing)) return;

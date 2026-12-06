@@ -27,6 +27,7 @@ import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
 import { notices } from './notices';
+import { options } from './options';
 import { panelsB } from './panels-b';
 import { panelsBBuild } from './panels-b-build';
 import { panelsBEdit } from './panels-b-edit';
@@ -74,6 +75,7 @@ const ES: LanguageCatalogue = {
   game,
   keys,
   notices,
+  options,
   panelsBBuild,
   panelsBEdit,
   panelsBHouse,

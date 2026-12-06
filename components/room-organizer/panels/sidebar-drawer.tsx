@@ -38,6 +38,7 @@ import { AlignPanel } from './align-panel';
 import { CameraPresetsPanel } from './camera-presets-panel';
 import { LazyCareerPanel } from './career-lazy';
 import { CozyPromptsPanel } from './cozy-prompts-panel';
+import { DesignOptionsPanel } from './design-options-panel';
 import { FloorSwitcher } from './floor-switcher';
 import { FurnitureCatalogPanel } from './furniture-catalog-panel';
 import { GroundsPanel } from './grounds-panel';
@@ -532,6 +533,10 @@ const DrawerBody = memo(function DrawerBody({
           </ShowMeSection>
 
           </EditLock>
+
+          <ShowMeSection name="drawer.options">
+            <DesignOptionsPanel />
+          </ShowMeSection>
 
           <ShowMeSection name="drawer.storage">
             <StoragePanel

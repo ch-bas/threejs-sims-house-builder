@@ -106,6 +106,8 @@ components/
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
     │   ├── saved-house.ts               The saved house's key, raw read and download, crash flag and reload marker: what the error screens load before hydration, without the schema (#584)
     │   ├── library.ts                   Named-layout library I/O: an index of entries (name, saved-at, item and floor counts) + one blob per house; unreadable entries kept verbatim (#348); ASCII names keep their historical slot, other names get a `u_` Unicode slot (#550); a copy that would leave autosave no room is refused (#565)
+    │   ├── design-options.ts            Design options (#1113): a house forked into Option A, B and C of one house id family, one key; a set is attached (`active`) only by a fork or a switch, and any other whole-house load stores the attached option and lets go (`subscribeHouseReplacedBy`), so a same-id copy is never stored over an option; attaching stamps a per-tab token, so a stale tab stores into no slot; each main save stamps whose attached copy it is beside it (`DESIGN_OPTIONS_SAVED_KEY`, `onMainSaved` in persistence), and a page load claims the saved option only on a matching stamp (`claimOnLoad`); taking another tab's open option asks; a newer build's store is read-only; a switch is committed with the main save (`commitOptionSwitch`); written like the library (restore points give way, autosave room kept, unreadable entries kept), never in a tour; backup part and add-only import
+    │   ├── option-compare.ts            What two design options compare (#1113): floor area, furniture cost, items, rooms, room stars, their deltas, and one plan fit for both
     │   ├── version-history.ts           Automatic restore-point ring (coarse autosave snapshots), stable entry ids, per-house cadence by house id; kept versions (`-versions-kept`, at most 5 and 512 KB; the ring never evicts them, the open house's save does as a last resort; keep, keep the house on screen, rename, unkeep back to the ring, backup import) (#935)
     │   ├── restore-point.ts             Forced restore point before a whole-layout replacement; "untouched" = equal to INITIAL_LAYOUT
     │   ├── initial-layout.ts            INITIAL_LAYOUT / INITIAL_GROUND_FLOOR, the house every session starts from
@@ -282,6 +284,7 @@ components/
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
+    │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
     │   │   ├── catalogue.ts             Catalogue names by type (+ door/window style), variants, categories, themes, sets, templates, shapes, garden surfaces, photo presets, quality, weather (one per language folder, #1041)
     │   │   ├── refusals.ts              Why an edit, placement or tool is refused (#1040; one per language folder)
     │   │   ├── notices.ts               Notices, confirm dialogs and errors the editor hooks raise (#1040; one per language folder)
@@ -557,6 +560,8 @@ components/
         ├── quick-job-hints.tsx          The quick job's two-step hint chain under the top pills; connects startQuickJob to the editor (#1029)
         ├── themes-panel.tsx
         ├── library-panel.tsx
+        ├── design-options-panel.tsx     Design options (#1113) in the Manage tab: Make an option (or keep an unattached house as one), open (a whole-house load committed with the main save like a mode switch, history cleared) or delete one, Compare; hidden in a tour
+        ├── option-compare-dialog.tsx    The compare view (#1113, loaded on demand): two plans by the pure renderer at one scale, no zoom; a swipe divider on phones; the delta table
         ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load); in the Manage tab in game mode, with the clients' offers under the totals
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx

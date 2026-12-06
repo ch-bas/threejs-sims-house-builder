@@ -6,6 +6,7 @@ import { FAVOURITES_KEY, RECENT_PIECES_KEY } from './catalogue-picks';
 import { STORAGE_KEY } from './constants';
 import { COZY_FINISHED_KEY, resetCozyFinishedCache } from './cozy-finished';
 import { importCustomSets, listCustomSets, parseCustomSet, type CustomFurnitureSet } from './custom-sets';
+import { importOptionSets, parseBackupOptionSets, readOptionSetsForBackup, type OptionSet } from './design-options';
 import { t } from './i18n';
 import { houseLabel } from './i18n/names';
 import {
@@ -159,6 +160,12 @@ export interface BackupBundle {
    * them. Absent when there are none; an older editor ignores it.
    */
   shoppingLists?: unknown;
+  /**
+   * Design options (#1113), every house's set as stored, the open option's
+   * slot holding the house on screen. Files before it lack the part; an
+   * older editor ignores it.
+   */
+  designOptions?: unknown[];
 }
 
 type BackupPart = 'library' | 'restorePoints' | 'keptVersions' | 'recoveryCopies' | 'received' | 'customSets' | 'modeHouses' | 'myFurniture';
@@ -191,6 +198,8 @@ export interface ParsedBackup {
   myFurnitureKept?: unknown[];
   /** The shopping list's ticks and notes the file holds (#1127), validated; absent when none. */
   shoppingLists?: StoredLists;
+  /** Design option sets (#1113), validated; absent or empty when the file holds none. */
+  designOptions?: OptionSet[];
   /** Entries, or parts of the wrong shape, that failed validation and are left out. */
   invalid: number;
 }
@@ -260,7 +269,14 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
     ...(career !== null ? { career } : {}),
     ...(myFurniture.length > 0 ? { myFurniture } : {}),
     ...(shoppingLists !== null ? { shoppingLists } : {}),
+    ...designOptionsPart(current, storage),
   };
+}
+
+/** The design options part (#1113): left out when there are none, so older files read the same. */
+function designOptionsPart(current: RoomLayout | null, storage: Storage | null): { designOptions?: unknown[] } {
+  const sets = storage ? readOptionSetsForBackup(current, storage) : [];
+  return sets.length > 0 ? { designOptions: sets } : {};
 }
 
 // --- #936 plan image store ---
@@ -272,12 +288,14 @@ export function createBackup(current: RoomLayout | null, now: number = Date.now(
 export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<BackupBundle> {
   if (!backupNamesPlanImages(bundle)) return bundle;
   const { inlinePlanImageRefs, inlineRawPlanImages, loadPlanImage } = await import('./plan-image-store');
-  const [main, library, received, recoveryCopies, modeHouses, planImages] = await Promise.all([
+  const [main, library, received, recoveryCopies, modeHouses, designOptions, planImages] = await Promise.all([
     inlinePlanImageRefs(bundle.main),
     inlinePlanImageRefs(bundle.library) as Promise<BackupLibraryEntry[]>,
     inlinePlanImageRefs(bundle.received) as Promise<BackupReceivedEntry[]>,
     Promise.all(bundle.recoveryCopies.map(async (copy) => ({ ...copy, raw: await inlineRawPlanImages(copy.raw) }))),
     inlinePlanImageRefs(bundle.modeHouses ?? []) as Promise<{ mode: AppMode; layout: unknown }[]>,
+    // Design options (#1113) carry their images inline, like library copies.
+    inlinePlanImageRefs(bundle.designOptions ?? []) as Promise<unknown[]>,
     // Restore points and kept versions keep naming theirs by ref; the file
     // carries each image once beside them.
     (async () => {
@@ -291,7 +309,16 @@ export async function inlineBackupPlanImages(bundle: BackupBundle): Promise<Back
       return images;
     })(),
   ]);
-  return { ...bundle, main, library, received, recoveryCopies, modeHouses, ...(Object.keys(planImages).length > 0 ? { planImages } : {}) };
+  return {
+    ...bundle,
+    main,
+    library,
+    received,
+    recoveryCopies,
+    modeHouses,
+    ...(bundle.designOptions !== undefined ? { designOptions } : {}),
+    ...(Object.keys(planImages).length > 0 ? { planImages } : {}),
+  };
 }
 
 /** Every image ref the restore points' and kept versions' headers name (#936): the ground floor's and each storey's. */
@@ -332,7 +359,9 @@ export function backupNamesPlanImages(bundle: BackupBundle): boolean {
  */
 export async function storeBackupPlanImages(backup: ParsedBackup): Promise<void> {
   const images = new Set<string>();
-  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout)]) {
+  // Design options' houses too (#1113).
+  const optionHouses = (backup.designOptions ?? []).flatMap((set) => set.options.map((option) => parseStoredLayout(option.layout)));
+  for (const house of [backup.house, ...backup.library.map((entry) => entry.layout), ...optionHouses]) {
     // Every storey's (#936).
     if (house) for (const image of heldPlanImages(house)) images.add(image);
   }
@@ -482,6 +511,9 @@ export function parseBackup(text: string): BackupParseResult {
   // The shopping list (#1127): read like the stored key, mark by mark; a part with nothing readable is counted.
   const shoppingLists = json.shoppingLists === undefined || json.shoppingLists === null ? null : parseBackupShoppingLists(json.shoppingLists);
   if (json.shoppingLists !== undefined && json.shoppingLists !== null && !shoppingLists) invalid += 1;
+  // Design options (#1113): each set validated whole, options that don't load left out.
+  const options = parseBackupOptionSets(Array.isArray(json.designOptions) ? json.designOptions : []);
+  invalid += options.invalid + (json.designOptions !== undefined && json.designOptions !== null && !Array.isArray(json.designOptions) ? 1 : 0);
 
   const house = parseStoredLayout(json.main ?? null);
   if (json.main !== null && json.main !== undefined && !house) invalid += 1;
@@ -531,6 +563,7 @@ export function parseBackup(text: string): BackupParseResult {
       ...(myFurniture.length > 0 ? { myFurniture } : {}),
       ...(myFurnitureKept.length > 0 ? { myFurnitureKept } : {}),
       ...(shoppingLists ? { shoppingLists } : {}),
+      ...(options.sets.length > 0 ? { designOptions: options.sets } : {}),
       invalid,
     },
   };
@@ -548,6 +581,8 @@ export interface BackupSummary {
   career?: number;
   /** Pieces of My furniture (#1110); absent when the file holds none. */
   myFurniture?: number;
+  /** Design options (#1113); absent when the file holds none. */
+  designOptions?: number;
   /** Entries or parts left out because they couldn't be read. */
   invalid: number;
 }
@@ -563,8 +598,13 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     customSets: backup.customSets.length,
     ...(backup.career ? { career: backup.career.history.length } : {}),
     ...(backup.myFurniture ? { myFurniture: backup.myFurniture.length } : {}),
+    ...(backup.designOptions ? { designOptions: optionCount(backup.designOptions) } : {}),
     invalid: backup.invalid,
   };
+}
+
+function optionCount(sets: readonly OptionSet[]): number {
+  return sets.reduce((sum, set) => sum + set.options.length, 0);
 }
 
 /** What a restore did, part by part. */
@@ -584,6 +624,8 @@ export interface RestoreReport {
   myFurniture?: number;
   /** Shopping-list ticks and notes added (#1127); absent when the file held none. */
   shoppingMarks?: number;
+  /** Design options added (#1113); absent when the file held none. */
+  designOptions?: number;
   /**
    * A mode's house from the file saved as a library house instead of that
    * mode's slot (#1036): the shown mode's house, or one whose slot was taken.
@@ -602,6 +644,8 @@ export interface RestoreReport {
     received: string[];
     /** Pieces of My furniture past its cap (#1110); absent when none. */
     myFurniture?: number;
+    /** Design options left out (#1113): their letter holds another house here, or a tour was showing. */
+    designOptions?: { letterTaken: number; inTour: number };
   };
   /** What the browser refused to store (full or blocked storage), in words: `saved layout “A”`. */
   failed: string[];
@@ -712,6 +756,15 @@ export function restoreBackup(backup: ParsedBackup, current: RoomLayout): Restor
   });
   report.keptVersions = kept.added;
   report.skipped.keptVersions = kept.skipped;
+
+  // Design options (#1113): add-only, under the library's autosave rule.
+  if (backup.designOptions && backup.designOptions.length > 0) {
+    const options = importOptionSets(backup.designOptions, current);
+    report.designOptions = options.added;
+    if (options.letterTaken > 0 || options.inTour > 0) report.skipped.designOptions = { letterTaken: options.letterTaken, inTour: options.inTour };
+    // Only what storage refused didn't fit.
+    if (options.noRoom > 0) report.failed.push(t('options.countOptions', { count: options.noRoom }));
+  }
 
   const points = importSnapshots(backup.restorePoints);
   report.restorePoints = points.added;
@@ -949,6 +1002,7 @@ export function describeRestore(report: RestoreReport): string {
   if ((report.modeHouses ?? 0) > 0) added.push(t('careerMode.countModeHouses', { count: report.modeHouses ?? 0 }));
   if (report.career !== undefined && report.career > 0) added.push(t('careerProgress.restoredCareer', { count: report.career }));
   if ((report.myFurniture ?? 0) > 0) added.push(t('furniture.countPieces', { count: report.myFurniture ?? 0 }));
+  if ((report.designOptions ?? 0) > 0) added.push(t('options.countOptions', { count: report.designOptions ?? 0 }));
 
   const { skipped } = report;
   const left: string[] = [];
@@ -960,6 +1014,8 @@ export function describeRestore(report: RestoreReport): string {
   if (skipped.restorePoints > 0) left.push(t('storage.skippedRestorePoints', { count: skipped.restorePoints }));
   if (skipped.keptVersions > 0) left.push(t('storage.skippedKeptVersions', { count: skipped.keptVersions }));
   if (skipped.recoveryCopies > 0) left.push(t('storage.skippedRecoveryCopies', { count: skipped.recoveryCopies }));
+  if ((skipped.designOptions?.letterTaken ?? 0) > 0) left.push(t('options.skippedLetterTaken', { count: skipped.designOptions?.letterTaken ?? 0 }));
+  if ((skipped.designOptions?.inTour ?? 0) > 0) left.push(t('options.skippedInTour', { count: skipped.designOptions?.inTour ?? 0 }));
   const nothingMissed = left.length === 0 && report.failed.length === 0 && report.invalid === 0;
 
   const lines: string[] = [];

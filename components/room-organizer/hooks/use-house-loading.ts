@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { getShownMode, readModeStamp, readStoredModeChoice, setShownMode } from '../lib/career/mode-guard';
+import { claimOnLoad, noteOtherTabSave } from '../lib/design-options';
 import { notify, type RefusedCue } from '../lib/editor-notices';
 import { t } from '../lib/i18n';
 import { snapshotBeforeReplace } from '../lib/restore-point';
@@ -53,6 +54,8 @@ export function useHouseLoading({
     onHydrate: useCallback(
       (saved: RoomLayout, floorIndex?: number) => {
         actions.applyLayout(saved);
+        // This tab now shows the saved design option, if it is one (#1113).
+        claimOnLoad(layoutStore.getState().layout.id ?? null);
         // A house that waited for its image opens on the storey it would
         // have without the edits made meanwhile (#936).
         if (floorIndex !== undefined) actions.setActiveFloorIndex(floorIndex);
@@ -110,6 +113,9 @@ export function useHouseLoading({
       clearHistory(layoutStore.getState().layout);
     }
   }, [remoteLayout, layout, actions, commitHistoryNow, clearHistory, clearTransientSelection, clearRemoteLayout]);
+
+  // Design options (#1113): while another tab's save waits, no option attaches here.
+  useEffect(() => noteOtherTabSave(remoteLayout !== null), [remoteLayout]);
 
   return { saveStatus, remoteLayout, clearRemoteLayout, adoptRemoteLayout, tourHouse, keepTourCopy, leaveTour, flushSave };
 }
