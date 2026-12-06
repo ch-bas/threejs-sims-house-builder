@@ -7,6 +7,7 @@ import {
   MAX_ITEM_DIMENSION,
   MAX_ROOM_DIMENSION,
 } from '../lib/constants';
+import { pricedCopy } from '../lib/copy-price';
 import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
 import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInput, type DormerPatch } from '../lib/dormers';
 import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
@@ -745,10 +746,12 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           activeFrontGap(state),
           state.layout.cutout
         );
+        // A copy of a free piece is bought at its catalogue price (#1132).
+        const priced = pricedCopy(source);
         const copy: FurnitureItem = settled
-          ? { ...source, id: action.newId, ...settled }
+          ? { ...priced, id: action.newId, ...settled }
           : {
-              ...source,
+              ...priced,
               id: action.newId,
               position:
                 source.category === 'outdoor'
@@ -1194,7 +1197,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // A switch on the copy controls the copied lamps (#1112).
       // A vase on a copied table stands on the copy (#1115).
       const clonedItems: FurnitureItem[] = remapGroupIds(
-        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...item, id: `${item.type}-${action.idSuffix}-${idx}` })))),
+        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...pricedCopy(item), id: `${item.type}-${action.idSuffix}-${idx}` })))),
         action.idSuffix
       );
       const clonedWalls: InteriorWall[] | undefined = source.interiorWalls

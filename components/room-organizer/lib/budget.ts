@@ -1,4 +1,5 @@
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET } from './constants';
+import { pricedCopy } from './copy-price';
 import { formatMoney, formatNumber, usesDecimalComma } from './format';
 import { t } from './i18n';
 import { ENTRANCE_DOOR_ID } from './street';
@@ -219,12 +220,16 @@ export function purchaseRefusal(layout: Pick<RoomLayout, 'floors' | 'budget'>, p
   return budgetBlockedReason(price, budgetRemaining(layout));
 }
 
+/** What a storey's clone is priced from. */
+type CloneSource = Pick<FurnitureItem, 'id' | 'price' | 'category' | 'type' | 'name' | 'openingStyle'>;
+
 /**
  * What cloning a floor buys (#588): its furniture less the porch door and
  * the garden, which the copy leaves behind (the reducer's duplicateFloor).
  */
-export function floorClonePrice(items: readonly Pick<FurnitureItem, 'id' | 'price' | 'category'>[]): number {
-  return purchasePrice(items.filter((item) => item.category !== 'outdoor'));
+export function floorClonePrice(items: readonly CloneSource[]): number {
+  // Free pieces are copied at their catalogue price (#1132), as the reducer prices them.
+  return purchasePrice(items.filter((item) => item.category !== 'outdoor').map(pricedCopy));
 }
 
 /**
@@ -234,7 +239,7 @@ export function floorClonePrice(items: readonly Pick<FurnitureItem, 'id' | 'pric
 export function floorCloneRefusal(
   layout: Pick<RoomLayout, 'floors' | 'budget'>,
   floorName: string,
-  items: readonly Pick<FurnitureItem, 'id' | 'price' | 'category'>[]
+  items: readonly CloneSource[]
 ): string | null {
   const price = floorClonePrice(items);
   const refusal = purchaseRefusal(layout, price);

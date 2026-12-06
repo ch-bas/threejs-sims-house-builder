@@ -1,5 +1,6 @@
 import { catalogFields } from './catalog-variants';
 import { FURNITURE_CATALOG } from './constants';
+import { pricedCopy } from './copy-price';
 import { isWallFitting } from './electrical-types';
 import { rotatedHalfExtents } from './footprint';
 import { hasCollisions, itemsOverlap, type KeepOutRect } from './geometry';
@@ -252,7 +253,8 @@ export function buildFurnitureSet(set: FurnitureSet, options: BuildSetOptions = 
           x: center.x + spec.offset.x * k,
           z: center.z + spec.offset.z * k + (kind === 'outdoor' ? gardenShift : 0),
         };
-        const item: FurnitureItem = { ...base, id: `${idPrefix}-${index}`, position, rotation: spec.rotation ?? 0 };
+        // A free piece in a saved set is bought at its catalogue price (#1132).
+        const item: FurnitureItem = { ...pricedCopy(base), id: `${idPrefix}-${index}`, position, rotation: spec.rotation ?? 0 };
         if (kind !== 'wall' || !room) return item;
         // The same settle as paste and duplicate, so no opening lands off its wall (#116).
         const settled = settleWallMountedItem(
