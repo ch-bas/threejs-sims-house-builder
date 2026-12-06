@@ -12,12 +12,13 @@
 import { isInsideBuilding } from './footprint';
 import { t } from './i18n';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
+import { type NeedKind, needOfType } from './npc-need-types';
 import { type NeedBias, isMealHour } from './npc-schedule';
 import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
 import type { GardenChore } from './garden-chores';
 import type { FurnitureItem } from './types';
 
-export type NeedKind = 'hunger' | 'energy' | 'fun' | 'hygiene';
+export { type NeedKind, needOfType } from './npc-need-types';
 
 /** Every need, in a fixed order. */
 export const NEED_KINDS: readonly NeedKind[] = ['hunger', 'energy', 'fun', 'hygiene'];
@@ -49,50 +50,11 @@ const TV_STAND_GAP = 1.2;
 /** A computer is used from a seat facing it within this range (m): the desk chair (#904). */
 const COMPUTER_RANGE = 1.3;
 
-/** What each item type is for: everything else meets no need. */
-const NEED_OF_TYPE: Readonly<Record<string, NeedKind>> = {
-  fridge: 'hunger',
-  stove: 'hunger',
-  bed: 'energy',
-  sofa: 'energy',
-  tv: 'fun',
-  bookshelf: 'fun',
-  computer: 'fun',
-  toilet: 'hygiene',
-  shower: 'hygiene',
-  bathtub: 'hygiene',
-  'bathroom-sink': 'hygiene',
-  // Catalogue II (#1031): seats to rest in, like the sofa.
-  loveseat: 'energy',
-  recliner: 'energy',
-  'chaise-longue': 'energy',
-  // Catalogue II (#1032)
-  'toy-box': 'fun',
-  'single-bed': 'energy',
-  'day-bed': 'energy',
-  // Catalogue II (#1033)
-  'american-fridge': 'hunger',
-  'oven-tower': 'hunger',
-  'freestanding-bath': 'hygiene',
-  'corner-shower': 'hygiene',
-  'double-vanity': 'hygiene',
-  // Catalogue II (#1035); the trampoline and the swing set are garden fun (lib/npc-garden).
-  'upright-piano': 'fun',
-  // #1114
-  'wall-bed': 'energy',
-  'level-access-shower': 'hygiene',
-};
-
 /** Between mealtimes, the chance that a walker takes what it got from the fridge to the table. */
 export const SNACK_AT_TABLE_CHANCE = 0.4;
 
 /** Screens: used from a seat facing them within range, or else standing in front (#904). */
 const SCREEN_RANGE: Readonly<Record<string, number>> = { tv: TV_RANGE, computer: COMPUTER_RANGE };
-
-/** The need an item type meets; null for most things (and prototype keys such as "constructor"). */
-export function needOfType(type: string): NeedKind | null {
-  return Object.hasOwn(NEED_OF_TYPE, type) ? NEED_OF_TYPE[type]! : null;
-}
 
 /** Fresh needs for a new walker: each somewhere between a third and full, so they don't all get hungry at once. */
 export function randomNeeds(random: () => number): NpcNeeds {

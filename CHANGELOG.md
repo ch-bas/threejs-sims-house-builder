@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-06
+
+**Audit 14 follow-ups** puts right nine smaller problems found while fixing 2.4.0: garden seats, storey limits in challenges, resizing an L-shaped house, kitchen labels, the loading screen in your language, Hindi keyboards and names, and photos and design options across tabs.
+
+### Changed
+- Challenge houses in game mode keep to the storeys their brief asks for, or the level's limit if that is higher ([#1157](https://github.com/ch-bas/threejs-sims-house-builder/issues/1157))
+
+### Fixed
+- Walkers rest on chairs and benches set out on a deck or the lawn; chairs tucked under a table stay for meals ([#1156](https://github.com/ch-bas/threejs-sims-house-builder/issues/1156))
+- Resizing or cutting an L-shaped house leaves furniture and stairs already in the cut corner where they stand ([#1158](https://github.com/ch-bas/threejs-sims-house-builder/issues/1158))
+- Kitchen triangle labels on the plan keep clear of room names, areas and each other ([#1162](https://github.com/ch-bas/threejs-sims-house-builder/issues/1162))
+- The loading line and the page-not-found page show in your language, and the tab title stays translated ([#1159](https://github.com/ch-bas/threejs-sims-house-builder/issues/1159))
+- Hindi item names in the phone catalogue strip show both lines whole ([#1160](https://github.com/ch-bas/threejs-sims-house-builder/issues/1160))
+- Letter shortcuts work on keyboards that type another script, such as Hindi InScript, Russian or Arabic ([#1161](https://github.com/ch-bas/threejs-sims-house-builder/issues/1161))
+- A photo added in one tab shows at once in the house open in another ([#1163](https://github.com/ch-bas/threejs-sims-house-builder/issues/1163))
+- Switching design options when storage is full is refused with a sound, and nothing is lost ([#1164](https://github.com/ch-bas/threejs-sims-house-builder/issues/1164))
+
 ## [2.4.0] - 2026-12-06
 
 **Audit 14 fixes** puts right the 26 problems a full review of 2.3.0 found. Career hand-overs now respect the client's terms and count before the rating plays, the quick job can earn three stars, and resizing or cutting the house keeps walls, windows, stairs, furniture and the porch where they belong. Decks, the L-shaped gable roof, contrast on touch screens and the drawer, and text in Turkish, Hindi, Chinese, Japanese, French and other languages are all fixed.

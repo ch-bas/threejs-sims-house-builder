@@ -52,6 +52,25 @@ function loadLanguage(lang: Lang): Promise<boolean> {
 
 /** The page's own (English) tab title, kept the first time another language replaces it. */
 let englishTitle: string | null = null;
+/** The tab title the shown language wants, and the watch that keeps it (#1159). */
+let shownTitle: string | null = null;
+let titleWatch: MutationObserver | null = null;
+
+/**
+ * Shows `title` and keeps it; every title change goes through here (from
+ * `markDocument`), or the watch puts the old one back. React writes the page's own <title> text back
+ * when it commits the head (Next's metadata, at hydration), which can come
+ * after the boot set the language's.
+ */
+function keepTitle(title: string): void {
+  shownTitle = title;
+  if (document.title !== title) document.title = title;
+  if (titleWatch || typeof MutationObserver === 'undefined' || !document.head) return;
+  titleWatch = new MutationObserver(() => {
+    if (shownTitle !== null && document.title !== shownTitle) document.title = shownTitle;
+  });
+  titleWatch.observe(document.head, { subtree: true, childList: true, characterData: true });
+}
 
 /**
  * The shown language on the page itself, for screen readers and
@@ -62,7 +81,7 @@ function markDocument(): void {
   markDocumentLanguage(lang);
   if (typeof document === 'undefined') return;
   englishTitle ??= document.title;
-  document.title = lang === 'en' ? englishTitle : t('common.documentTitle');
+  keepTitle(lang === 'en' ? englishTitle : t('common.documentTitle'));
 }
 
 /** Give up waiting for a slow dictionary after this; it still applies when it lands. */
@@ -124,4 +143,7 @@ export function resetLanguageChoiceForTests(): void {
   stopWatchingTour?.();
   stopWatchingTour = null;
   englishTitle = null;
+  shownTitle = null;
+  titleWatch?.disconnect();
+  titleWatch = null;
 }

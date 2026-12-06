@@ -21,7 +21,7 @@ import {
   subscribeOptions,
   type OptionLetter,
 } from './design-options';
-import { loadLayout } from './persistence';
+import { loadLayout, saveLayout } from './persistence';
 import { snapshotBeforeReplace } from './restore-point';
 import { setTourPhase } from './tour-session';
 import { listSnapshots, recordSnapshot } from './version-history';
@@ -151,6 +151,34 @@ describe('commitOptionSwitch', () => {
     vi.restoreAllMocks();
     expect(window.localStorage.getItem(DESIGN_OPTIONS_KEY)).toBe(before);
     expect(activeOf()).toBe('B');
+  });
+
+  // #1164: the open option's copy can't be set aside (a full quota, storage refused outright).
+  it.each([
+    ['quota', new DOMException('QuotaExceededError', 'QuotaExceededError')],
+    ['blocked', new DOMException('SecurityError', 'SecurityError')],
+  ] as const)('refuses the switch when the open option cannot be stored (%s), and loses nothing', (reason, failure) => {
+    makeOption(house({ name: 'A house' }));
+    // Option B is open and edited; the pending edit was flushed to the main save.
+    const b = withItems('b-work');
+    expect(saveLayout(b).ok).toBe(true);
+    const optionsBefore = window.localStorage.getItem(DESIGN_OPTIONS_KEY);
+    const mainBefore = window.localStorage.getItem('standalone-room-organizer-layout');
+    const original = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+      if (key === DESIGN_OPTIONS_KEY) throw failure;
+      original.call(this, key, value);
+    });
+    expect(commitOptionSwitch(b, 'A', optionLayout(b, 'A')!, { expectAttached: true })).toEqual({ ok: false, reason });
+    vi.restoreAllMocks();
+    // Nothing moved: the options as they were, B still open, B's edits still the main save.
+    expect(window.localStorage.getItem(DESIGN_OPTIONS_KEY)).toBe(optionsBefore);
+    expect(window.localStorage.getItem('standalone-room-organizer-layout')).toBe(mainBefore);
+    expect(activeOf()).toBe('B');
+    expect(itemIds(loadLayout())).toEqual(['b-work']);
+    // Once storage works again the same switch stores B's edits in its slot.
+    expect(commitOptionSwitch(b, 'A', optionLayout(b, 'A')!, { expectAttached: true })).toMatchObject({ ok: true });
+    expect(itemIds(optionLayout(b, 'B'))).toEqual(['b-work']);
   });
 
   it('belongs to the house id family: another house sees no options', () => {

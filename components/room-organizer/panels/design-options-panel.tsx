@@ -88,7 +88,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
   const touring = useTourPhase() === 'touring';
   const exploring = useExploring();
   // Held while the drawer is closed (#3): nothing here repaints for edits it can't show.
-  const { layout, actions, history } = useRoomEditor();
+  const { layout, actions, history, playCue } = useRoomEditor();
   const { selectOnly } = useSelection();
   const [revision, setRevision] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
@@ -144,6 +144,12 @@ export function DesignOptionsPanel(): JSX.Element | null {
     return ok ? true : null;
   };
 
+  // A refusal says why in the panel's own line (no toast: one reason) and plays the shared cue.
+  const refuse = (reason: OptionRefusal) => {
+    playCue('refused');
+    setNote({ text: () => refusalText(reason), error: true });
+  };
+
   const handleMake = async () => {
     const asked = layoutStore.getState().layout;
     const takeOver = isAttached(asked.id) ? false : await askTakeOver(asked.id);
@@ -152,7 +158,7 @@ export function DesignOptionsPanel(): JSX.Element | null {
     if (current.id !== asked.id) return;
     const result = makeOption(current, { takeOver });
     if (!result.ok) {
-      setNote({ text: () => refusalText(result.reason), error: true });
+      refuse(result.reason);
       return;
     }
     const { letter, previous } = result;
@@ -161,8 +167,6 @@ export function DesignOptionsPanel(): JSX.Element | null {
       error: false,
     });
   };
-
-  const refuse = (reason: OptionRefusal) => setNote({ text: () => refusalText(reason), error: true });
 
   // A switch is a whole-house load committed with the main save, as a mode
   // switch is (#1036): nothing is stored while the saved house still opens,
@@ -219,7 +223,8 @@ export function DesignOptionsPanel(): JSX.Element | null {
     });
     if (!ok) return;
     const result = deleteOption(layoutStore.getState().layout, letter);
-    setNote(result.ok ? null : { text: () => refusalText(result.reason), error: true });
+    if (result.ok) setNote(null);
+    else refuse(result.reason);
   };
 
   const lockTitle = exploring ? { title: notWhileExploring() } : {};

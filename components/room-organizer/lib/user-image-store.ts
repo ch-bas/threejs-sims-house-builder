@@ -79,24 +79,33 @@ export async function keepUserImage(image: string): Promise<{ ref: string; store
   const ref = await hashPlanImage(image);
   if (!ref) return null;
   remember(ref, image);
-  const stored = await within(
-    (async () => {
-      const store = await openBackend();
-      if (!store) return false;
-      try {
-        if ((await store.get(ref)) === image) return true;
-        await store.put(ref, image);
-        return (await store.get(ref)) === image;
-      } catch {
-        return false;
-      }
-    })(),
-    USER_IMAGE_WAIT_MS,
-    () => false
-  );
-  // Shown wherever it waited, this tab's scene included.
-  noteUserImageStored(ref);
-  return { ref, stored };
+  let waited = false;
+  // 'kept': already in the store (other tabs had it); 'written': put now, read back and matched.
+  const write = (async (): Promise<'kept' | 'written' | null> => {
+    const store = await openBackend();
+    if (!store) return null;
+    try {
+      if ((await store.get(ref)) === image) return 'kept';
+      await store.put(ref, image);
+      return (await store.get(ref)) === image ? 'written' : null;
+    } catch {
+      return null;
+    }
+  })();
+  const outcome = await within(write, USER_IMAGE_WAIT_MS, () => {
+    waited = true;
+    return null;
+  });
+  // Shown wherever it waited, this tab's scene included; other tabs are told only
+  // of a new write (#1163), never of one they had already or one this session keeps alone.
+  noteUserImageStored(ref, outcome === 'written');
+  if (waited) {
+    // A write that outlived the wait and still lands: the other tabs hear of it then.
+    void write.then((late) => {
+      if (late === 'written') noteUserImageStored(ref, true);
+    });
+  }
+  return { ref, stored: outcome !== null };
 }
 
 /** The image `ref` names, from this session or the store; null when it isn't here (or doesn't hash to its ref). */

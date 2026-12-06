@@ -54,6 +54,59 @@ export const EDIT_KEYS = {
 } as const;
 
 /**
+ * A character typed in a script other than Latin: Devanagari, Cyrillic,
+ * Greek, Arabic, … Combining marks and joiners (Inherited) count with it
+ * (Arabic Shift+R types a lone tanween); nothing Latin or Common (digits,
+ * punctuation, AZERTY's `,` and `?` on M) ever does.
+ */
+const OTHER_SCRIPT = /^[^\p{Script=Latin}\p{Script=Common}]+$/u;
+/** A key of the letter block, by place: `KeyR`. */
+const LETTER_CODE = /^Key([A-Z])$/;
+
+interface PlacedKey {
+  key: string;
+  code: string;
+  /** Option on a Mac, AltGr elsewhere: a symbol (Ω, π) is not a letter's place. */
+  altKey?: boolean;
+}
+
+function writesOtherScript(event: PlacedKey): boolean {
+  return !event.altKey && OTHER_SCRIPT.test(event.key);
+}
+
+/**
+ * The key a letter shortcut compares with the lower-case letters above
+ * (#1161): `event.key` lowered (Caps Lock, #294), so the key marked Z is
+ * undo on QWERTY, AZERTY and QWERTZ alike. When the layout writes another
+ * script there (Hindi InScript, Russian, Greek, Arabic) no letter would ever
+ * match, so the key's place in the letter block stands in: the key where R
+ * is rotates. A Latin character, a digit, punctuation or a named key is
+ * always itself, and so is anything typed with Option or AltGr (⌘⌥Z types
+ * Ω on a Mac and is not undo). An input method's composition is refused
+ * before this (`ignoresKey`, `isComposingKey`).
+ */
+export function shortcutKey(event: PlacedKey): string {
+  const key = event.key.toLowerCase();
+  if (!writesOtherScript(event)) return key;
+  const letter = LETTER_CODE.exec(event.code);
+  return letter ? letter[1]!.toLowerCase() : key;
+}
+
+/** Where US Shift+/ makes `?`. */
+const SHORTCUTS_CODE = 'Slash';
+
+/**
+ * Whether a press opens or closes the shortcut sheet (#932, #1161): the
+ * character `?`, however it is typed, or Shift on the key where `/` is
+ * when that types another script's letter (य़ on Hindi InScript). Callers
+ * keep their own Ctrl/⌘ rules for the character.
+ */
+export function isShortcutsKey(event: PlacedKey & { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): boolean {
+  if (event.key === EDIT_KEYS.shortcuts) return true;
+  return event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === SHORTCUTS_CODE && writesOtherScript(event);
+}
+
+/**
  * The placement ghost's keys (hooks/use-placement-ghost), lower case: it
  * lowers `event.key` first.
  */

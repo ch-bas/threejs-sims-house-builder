@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { floorKeepOut } from '../lib/floor-keep-out';
+import { stackStandY } from '../lib/grounds';
 import { createNpcBody } from '../lib/npc-bodies';
-import { findGardenSeats, findGardenSpots, gardenNavInput, indoorOnly } from '../lib/npc-garden';
+import { findGardenSeats, findGardenSpots, gardenNavInput, indoorOnly, reachableGardenSpots, standGardenSeats } from '../lib/npc-garden';
 import { findNeedSpots } from '../lib/npc-needs';
-import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, isFreeAt } from '../lib/npc-path';
+import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, isFreeAt, npcGroundY } from '../lib/npc-path';
 import { findNpcSeats } from '../lib/npc-seats';
+import { seatSurfaceHeight } from '../lib/seat-surface';
 import { type NpcState, rehomeNpcs, stepNpcs, streakReach } from './use-npcs';
 import type { FurnitureItem, RoomLayout } from '../lib/types';
 
@@ -80,11 +82,14 @@ function garden(layout: RoomLayout) {
     keepOut: floorKeepOut(layout, 0),
     roomWidth: layout.width,
     roomDepth: layout.height,
-    outdoor: gardenNavInput(layout, 0),
+    // As the live walkers ask for it (#1156).
+    outdoor: gardenNavInput(layout, 0, { anySeat: true }),
   }) as NpcNav;
   const seatList = [...findNpcSeats(floor.items, { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders }), ...findGardenSeats(floor.items)];
+  // As the hook does it (#1156).
+  standGardenSeats(seatList, floor.items, layout, nav);
   const seats = new Map(seatList.map((seat) => [seat.key, seat]));
-  const spots = [...findNeedSpots(floor.items, seatList), ...findGardenSpots(floor.items, seatList)];
+  const spots = [...findNeedSpots(floor.items, seatList), ...findGardenSpots(floor.items, seatList, { nav, building: layout })];
   return { nav, seats, spots, indoor: indoorOnly(nav, seats, spots) };
 }
 
@@ -131,6 +136,102 @@ describe('walkers in the garden (#913)', () => {
     nav.outdoorOpen = true;
     expect(inside).toBe(true);
     expect(npc.group.position.y).toBeCloseTo(0, 5);
+  });
+});
+
+describe('any seat set out in the garden (#1156)', () => {
+  const door = ITEMS[0]!;
+  const chair = (id: string, x: number, z: number): FurnitureItem =>
+    makeItem({ id, type: 'dining-chair', name: 'Dining Chair', category: 'seating', width: 0.45, depth: 0.5, height: 0.9, position: { x, z } });
+  const deck = { id: 'deck', kind: 'deck' as const, x: -3, z: 4.2, w: 6, d: 4 };
+
+  function tiredWalkerSits(layout: RoomLayout, seatId: string, seed: number): { sat: boolean; rested: boolean } {
+    const { seats, spots, nav } = garden(layout);
+    const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });
+    const random = seeded(seed);
+    let sat = false;
+    for (let t = 0; t < 40 && !(sat && npc.mode === 'leaveSeat'); t += FRAME) {
+      stepNpcs([npc], FRAME, nav, 0, random, seats, null, spots, 12);
+      if (npc.mode === 'seated' && npc.seat?.itemId === seatId) sat = true;
+    }
+    return { sat, rested: npc.needs.energy > 0.5 };
+  }
+
+  it('a tired walker rests on a dining chair on the lawn, the only seat outside', () => {
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: [door, chair('lawn-chair', 1.5, 7)] })] });
+    expect(garden(layout).nav.outdoor).not.toBeNull();
+    expect(tiredWalkerSits(layout, 'lawn-chair', 1156)).toEqual({ sat: true, rested: true });
+    // And the household summary counts it as a place to rest.
+    expect(reachableGardenSpots(layout).some((spot) => spot.itemId === 'lawn-chair' && spot.need === 'energy')).toBe(true);
+  });
+
+  it('a tired walker rests on an untucked dining chair on the deck', () => {
+    const items = [door, chair('deck-chair', 1.5, 7), makeItem({ id: 'deck-table', type: 'table', name: 'Table', category: 'tables', width: 1.2, depth: 0.8, height: 0.75, position: { x: -1.5, z: 6.5 } })];
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items })], grounds: [deck] });
+    expect(tiredWalkerSits(layout, 'deck-chair', 7)).toEqual({ sat: true, rested: true });
+  });
+
+  it('walkers eat at a deck table at mealtimes, on the chairs tucked in at it (the issue’s setup)', () => {
+    const fridge = makeItem({ id: 'fridge', type: 'fridge', name: 'Fridge', category: 'kitchen', width: 0.7, depth: 0.7, height: 1.8, position: { x: 2.5, z: -3.4 } });
+    const table = makeItem({ id: 'deck-table', type: 'table', name: 'Table', category: 'tables', width: 1.2, depth: 0.8, height: 0.75, position: { x: 0, z: 6.5 } });
+    // Tucked in at the table, facing it: meal seats only (#904), on the deck too.
+    const items = [door, fridge, table, chair('c1', 0, 5.95), { ...chair('c2', 0, 7.05), rotation: Math.PI }];
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items })], grounds: [deck] });
+    const { nav, seats, spots } = garden(layout);
+    expect(spots.filter((spot) => spot.meal).map((spot) => spot.itemId).sort()).toEqual(['c1', 'c2']);
+    expect(spots.filter((spot) => !spot.meal && (spot.itemId === 'c1' || spot.itemId === 'c2'))).toEqual([]);
+    for (const seed of [1, 2, 3]) {
+      const npc = sitter(-1, -2, { hunger: 0.05, energy: 1, fun: 1, hygiene: 1 });
+      const random = seeded(seed);
+      for (let t = 0; t < 60 && npc.mode !== 'seated'; t += FRAME) stepNpcs([npc], FRAME, nav, 0, random, seats, null, spots, 13);
+      expect(npc.mode).toBe('seated');
+      expect(npc.using).toBe('hunger');
+      expect(['c1', 'c2']).toContain(npc.seat?.itemId);
+    }
+  });
+
+  it('a chair on the porch is the house’s, not a garden seat, and keeps its height', () => {
+    const entrance = { width: 2, depth: 1.5, offset: 0 };
+    const porchDoor = makeItem({ id: 'pd', type: 'door', name: 'Door', width: 0.9, depth: 0.12, height: 2.05, position: { x: 0, z: -2.5 } });
+    const porchChair = chair('porch-chair', 0.6, -3.4);
+    const layout = makeLayout({ width: 8, height: 8, entrance, floors: [makeFloor({ items: [porchDoor, porchChair, chair('lawn', 2, -6)] })] });
+    const { nav, spots, seats } = garden(layout);
+    expect(nav.outdoor).not.toBeNull();
+    expect(spots.some((spot) => spot.itemId === 'lawn' && spot.need === 'energy')).toBe(true);
+    expect(spots.some((spot) => spot.itemId === 'porch-chair')).toBe(false);
+    expect(seats.get('porch-chair:0')!.seatHeight).toBe(seatSurfaceHeight(porchChair));
+    // Alone on the porch it opens no lot, as before.
+    const alone = makeLayout({ width: 8, height: 8, entrance, floors: [makeFloor({ items: [porchDoor, porchChair] })] });
+    expect(gardenNavInput(alone, 0, { anySeat: true })).toBeNull();
+  });
+
+  it('opens the lot for a seat only when asked: the move-in day and the pets keep the outdoor pieces alone', () => {
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: [door, chair('lawn-chair', 1.5, 7)] })] });
+    expect(gardenNavInput(layout, 0)).toBeNull();
+    expect(gardenNavInput(layout, 0, { anySeat: true })).not.toBeNull();
+  });
+
+  it('a seat out on a slope sits at the height it stands at, not the eased ground under the sitter', () => {
+    // Just off the back wall, where the walker's ground eases in from the floor's height.
+    const item = chair('slope-chair', 2, 4.3);
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: [door, item] })], terrain: { frontY: 0, backY: 0.3 } });
+    const { nav, seats } = garden(layout);
+    const seat = [...seats.values()].find((candidate) => candidate.itemId === 'slope-chair')!;
+    const base = stackStandY(item, layout.floors[0]!.items, 0, layout)!;
+    expect(Math.abs(base - npcGroundY(nav, seat.x, seat.z))).toBeGreaterThan(0.01);
+    expect(npcGroundY(nav, seat.x, seat.z) + seat.seatHeight).toBeCloseTo(base + seatSurfaceHeight(item)!, 6);
+  });
+
+  it('leaves a sofa (already a place to rest) and seats indoors as they were', () => {
+    const sofa = makeItem({ id: 'sofa', type: 'sofa', name: 'Sofa', category: 'seating', width: 2, depth: 0.9, height: 0.85, position: { x: 1.5, z: 7 } });
+    const inside = chair('inside', -2, -2);
+    const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: [door, sofa, inside] })] });
+    const { nav, spots, seats } = garden(layout);
+    expect(nav.outdoor).not.toBeNull();
+    const keys = spots.map((spot) => spot.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(spots.some((spot) => spot.itemId === 'inside')).toBe(false);
+    expect(seats.get('inside:0')!.seatHeight).toBe(seatSurfaceHeight(inside));
   });
 });
 

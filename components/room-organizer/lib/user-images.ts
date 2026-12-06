@@ -29,17 +29,76 @@ export const USER_IMAGES_KEY = 'userImages';
 /** Most data URL characters of images one house file carries beside the house (about a hundred photos). */
 export const MAX_FILE_USER_IMAGE_CHARS = 32 * 1024 * 1024;
 
-const storedListeners = new Set<(ref: string) => void>();
+const storedListeners = new Set<(ref: string | null) => void>();
+/** Where a tab says it stored an image (#1163), like the album's channel. */
+const STORED_CHANNEL_NAME = 'standalone-room-organizer-user-images';
+let storedChannel: BroadcastChannel | null = null;
+let onVisible: (() => void) | null = null;
 
-/** Called by the image store each time an image is kept (stored or for the session): the scene retries it. */
-export function noteUserImageStored(ref: string): void {
+function emitStored(ref: string | null): void {
   for (const listener of [...storedListeners]) listener(ref);
 }
 
-export function subscribeUserImageStored(listener: (ref: string) => void): () => void {
+/**
+ * Called by the image store each time an image is kept: the scene and the
+ * picker try it again. One `stored` in IndexedDB is told to the other tabs
+ * too (#1163), which can read it from there; a session-only one is this
+ * tab's alone.
+ */
+export function noteUserImageStored(ref: string, stored = false): void {
+  emitStored(ref);
+  if (!stored || typeof BroadcastChannel === 'undefined') return;
+  try {
+    // The tab's own channel never hears what it posts; a fresh one would, here too.
+    if (storedChannel) storedChannel.postMessage(ref);
+    else {
+      const sender = new BroadcastChannel(STORED_CHANNEL_NAME);
+      sender.postMessage(ref);
+      sender.close();
+    }
+  } catch {
+    // No channel: the other tab retries when it is shown again, or after a while.
+  }
+}
+
+function listenAcrossTabs(): void {
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      storedChannel = new BroadcastChannel(STORED_CHANNEL_NAME);
+      storedChannel.onmessage = (event: MessageEvent) => {
+        if (isPlanImageRef(event.data)) emitStored(event.data);
+      };
+      return;
+    } catch {
+      storedChannel = null;
+    }
+  }
+  // No channel: another tab may have stored any image while this one was hidden.
+  if (typeof document === 'undefined') return;
+  onVisible = () => {
+    if (document.visibilityState === 'visible') emitStored(null);
+  };
+  document.addEventListener('visibilitychange', onVisible);
+}
+
+function stopListening(): void {
+  storedChannel?.close();
+  storedChannel = null;
+  if (onVisible) document.removeEventListener('visibilitychange', onVisible);
+  onVisible = null;
+}
+
+/**
+ * Follow images kept in this tab or stored by another: `ref` is the image,
+ * or null when any image may have been stored elsewhere (no BroadcastChannel
+ * here: told when the tab is shown again). Returns the unsubscribe.
+ */
+export function subscribeUserImageStored(listener: (ref: string | null) => void): () => void {
+  if (storedListeners.size === 0) listenAcrossTabs();
   storedListeners.add(listener);
   return () => {
-    storedListeners.delete(listener);
+    if (!storedListeners.delete(listener)) return;
+    if (storedListeners.size === 0) stopListening();
   };
 }
 

@@ -5,7 +5,7 @@ import { useLengthUnit } from '../contexts';
 import { useAppleKeys } from '../hooks/use-apple-keys';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useT } from '../hooks/use-t';
-import { EDIT_KEYS, KEY_CONTEXT_TITLES, KEYMAP, formatBinding } from '../lib/keymap';
+import { KEY_CONTEXT_TITLES, KEYMAP, formatBinding, isShortcutsKey } from '../lib/keymap';
 import { Icon } from '../plotcraft/icon';
 import { SHORTCUT_CONTEXTS, shortcutLabel } from './shortcuts-panel';
 
@@ -34,7 +34,7 @@ export function ShortcutsDialog({ onClose }: { onClose(): void }): JSX.Element {
     // AltGr (reported as Ctrl+Alt on Windows) makes `?` on some layouts:
     // accepted as the opener accepts it.
     const altGraph = event.getModifierState('AltGraph');
-    if (event.key === EDIT_KEYS.shortcuts && (altGraph || !(event.ctrlKey || event.metaKey || event.altKey))) {
+    if (isShortcutsKey(event) && (altGraph || !(event.ctrlKey || event.metaKey || event.altKey))) {
       event.preventDefault();
       // The press that opened it may still be held.
       if (!event.repeat) onClose();
