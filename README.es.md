@@ -9,10 +9,10 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org)
 
 <!-- readme:note -->
-> Esta es una traducción del [README en inglés](README.md). Si los dos no coinciden, prevalece el README en inglés.
+> Esta es una traducción del [README en inglés](README.md). Si difieren, prevalece la versión en inglés.
 
 <!-- readme:intro -->
-Un constructor de casas ligero y de código abierto que funciona por completo en el navegador. Traza una parcela, levanta paredes, añade plantas, escaleras y un tejado, amuebla cada habitación y luego recórrela en primera persona o exporta el plano para imprimirlo o llevarlo a CAD. Juega construyendo casas para clientes que se mudan a ellas y las puntúan, o simplemente construye la tuya.
+Un constructor de casas ligero y de código abierto que funciona por completo en el navegador. Delimita un terreno, levanta paredes, añade plantas, escaleras y un tejado, amuebla cada habitación y luego recorre la casa en primera persona o exporta el plano para imprimirlo o llevarlo a CAD. Juega construyendo casas para clientes que se mudan a ellas y las valoran, o simplemente construye la tuya.
 
 Sin servidor y sin cuenta: tu casa se guarda en tu navegador y la compartes enviando un enlace. La aplicación habla diez idiomas, entre ellos el español.
 
@@ -23,22 +23,22 @@ Sin servidor y sin cuenta: tu casa se guarda en tu navegador y la compartes envi
 | | |
 |---|---|
 | ![La casa de noche con las lámparas encendidas y los residentes caminando por la cocina y el salón](docs/images/night.png) | ![Recorriendo la casa en primera persona, a través del salón hacia las puertas del jardín](docs/images/explore.png) |
-| ![El plano 2D de la planta baja con habitaciones, giros de puertas, escaleras, muebles y superficies del jardín](docs/images/plan-2d.png) | ![La misma casa en un teléfono, con la barra táctil y la tira del catálogo](docs/images/phone.png) |
+| ![El plano 2D de la planta baja con habitaciones, aperturas de las puertas, escaleras, muebles y superficies del jardín](docs/images/plan-2d.png) | ![La misma casa en un teléfono, con la barra táctil y la tira del catálogo](docs/images/phone.png) |
 
 <!-- readme:features -->
 ## Funciones
 
-- **Juego o constructor de casas**: construye casas para clientes que se mudan, viven un día en ellas y las puntúan, o simplemente construye la tuya.
-- **Un edificio de verdad**: hasta cuatro plantas, escaleras, una planta rectangular o en forma de L y un tejado plano, a dos aguas o a cuatro aguas.
+- **Juego o constructor de casas**: construye casas para clientes que se mudan, viven un día en ellas y las valoran, o simplemente construye la tuya.
+- **Un edificio de verdad**: hasta cuatro plantas, escaleras, una casa rectangular o en forma de L y un tejado plano, a dos aguas o a cuatro aguas.
 - **Amueblar**: un gran catálogo de muebles y decoración, tus propios muebles, temas y plantillas de habitaciones.
-- **3D y 2D**: edita en 3D o en el plano 2D, con ajuste, selección múltiple y deshacer para todo.
+- **3D y 2D**: edita en 3D o en el plano 2D, con ajuste automático, selección múltiple y la posibilidad de deshacerlo todo.
 - **Explorar**: recorre la casa en primera persona mientras sus residentes cocinan, comen, duermen y salen al jardín.
 - **Luz y clima**: hora del día con sombras del sol, cielo nocturno y lámparas, lluvia y nieve.
 - **Guardar y compartir**: guardado automático, una biblioteca de casas, enlaces compartidos, puntos de restauración y copias de seguridad.
-- **Exportar**: planos en PNG, GLB, SVG y DXF, impresión a escala y AR en teléfonos.
+- **Exportar**: imágenes PNG, modelos GLB, planos en SVG y DXF, impresión a escala y AR en teléfonos.
 
 <!-- readme:run -->
-## Ejecutarlo
+## Cómo ejecutarlo
 
 Necesitas Node.js 22 o posterior.
 
@@ -47,7 +47,7 @@ npm install
 npm run dev
 ```
 
-Una compilación de producción es una carpeta de archivos estáticos en `out/`:
+La compilación de producción genera una carpeta de archivos estáticos en `out/`:
 
 ```bash
 npm run build
