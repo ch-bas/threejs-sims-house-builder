@@ -12,17 +12,17 @@
 > Dies ist eine Übersetzung des [englischen README](README.md). Weichen die beiden voneinander ab, gilt das englische README.
 
 <!-- readme:intro -->
-Ein schlanker Open-Source-Hausplaner, der komplett im Browser läuft. Steck ein Grundstück ab, zieh Wände hoch, füge Etagen, Treppen und ein Dach hinzu, richte jeden Raum ein und geh dann in der Ich-Perspektive hindurch oder exportiere den Grundriss für Druck und CAD. Spiel es als Spiel und bau Häuser für Kundschaft, die einzieht und sie bewertet, oder bau einfach dein eigenes.
+Ein schlanker Open-Source-Hausplaner, der komplett im Browser läuft. Steck ein Grundstück ab, zieh Wände hoch, füge Etagen, Treppen und ein Dach hinzu, richte jeden Raum ein und geh dann in der Ich-Perspektive hindurch oder exportiere den Grundriss für Druck und CAD. Nutz es als Spiel und bau Häuser für Kundschaft, die einzieht und sie bewertet, oder bau einfach dein eigenes.
 
 Kein Server und kein Konto: Dein Haus wird in deinem Browser gespeichert, und du teilst es, indem du einen Link verschickst. Die App spricht zehn Sprachen, darunter Deutsch.
 
 **[App öffnen](https://ch-bas.github.io/threejs-sims-house-builder/)**
 
-![Der Editor in 3D: ein eingerichtetes Haus mit zwei Etagen in der goldenen Stunde, die Wände ausgeblendet, dazu ein Garten mit Terrasse, Holzdeck, Teich und Pool](docs/images/editor-3d.png)
+![Der Editor in 3D: ein eingerichtetes Haus mit zwei Etagen in der goldenen Stunde, die Wände aufgeschnitten, dazu ein Garten mit Terrasse, Holzdeck, Teich und Pool](docs/images/editor-3d.png)
 
 | | |
 |---|---|
-| ![Das Haus bei Nacht mit brennenden Lampen und Bewohnern, die durch Küche und Wohnzimmer gehen](docs/images/night.png) | ![Rundgang durch das Haus in der Ich-Perspektive, durchs Wohnzimmer zu den Gartentüren](docs/images/explore.png) |
+| ![Das Haus bei Nacht mit brennenden Lampen und Bewohnern, die durch Küche und Wohnzimmer gehen](docs/images/night.png) | ![Rundgang in der Ich-Perspektive: durchs Wohnzimmer zu den Gartentüren](docs/images/explore.png) |
 | ![Der 2D-Grundriss des Erdgeschosses mit Räumen, Türaufschlägen, Treppe, Möbeln und Gartenflächen](docs/images/plan-2d.png) | ![Dasselbe Haus auf einem Smartphone, mit Touch-Leiste und Katalogleiste](docs/images/phone.png) |
 
 <!-- readme:features -->
@@ -31,11 +31,11 @@ Kein Server und kein Konto: Dein Haus wird in deinem Browser gespeichert, und du
 - **Spiel oder Hausplaner**: Bau Häuser für Kundschaft, die einzieht, einen Tag darin lebt und sie bewertet, oder bau einfach dein eigenes.
 - **Ein echtes Gebäude**: bis zu vier Etagen, Treppen, ein rechteckiger oder L-förmiger Grundriss und ein Flach-, Sattel- oder Walmdach.
 - **Einrichten**: ein großer Katalog mit Möbeln und Deko, eigene Möbel, Themen und Raumvorlagen.
-- **3D und 2D**: Bearbeite in 3D oder auf dem 2D-Grundriss, mit Einrasten, Mehrfachauswahl und Rückgängig für alles.
-- **Rundgang**: Geh in der Ich-Perspektive durchs Haus, während die Bewohner kochen, essen, schlafen und in den Garten gehen.
+- **3D und 2D**: Bearbeite in 3D oder auf dem 2D-Grundriss, mit Einrasten und Mehrfachauswahl, und alles lässt sich rückgängig machen.
+- **Rundgang**: Geh in der Ich-Perspektive durchs Haus, während die Bewohner kochen, essen, schlafen und in den Garten hinausgehen.
 - **Licht und Wetter**: Tageszeit mit Sonnenschatten, Nachthimmel und Lampen, Regen und Schnee.
-- **Speichern und Teilen**: Autospeichern, eine Bibliothek für Häuser, Links zum Teilen, Wiederherstellungspunkte und Sicherungen.
-- **Export**: Grundrisse als PNG, GLB, SVG und DXF, maßstabsgetreuer Druck und AR auf Smartphones.
+- **Speichern und Teilen**: Autospeichern, eine Bibliothek für deine Häuser, Links zum Teilen, Wiederherstellungspunkte und Sicherungen.
+- **Export**: PNG und GLB, Grundrisse als SVG und DXF, maßstabsgetreuer Druck und AR auf Smartphones.
 
 <!-- readme:run -->
 ## Selbst starten
@@ -62,7 +62,7 @@ Die Anleitung steht im [Wiki](https://github.com/ch-bas/threejs-sims-house-build
 <!-- readme:privacy -->
 ## Datenschutz
 
-Die Live-Seite zählt Besuche anonym mit [GoatCounter](https://www.goatcounter.com/): keine Cookies, nichts, woran man dich wiedererkennt, und niemals dein Haus oder der geteilte Link. Zum Abschalten entferne unter **Speicher & Sicherung** das Häkchen bei **Anonyme Nutzungszählung**.
+Die Live-Seite zählt Besuche anonym mit [GoatCounter](https://www.goatcounter.com/): keine Cookies, nichts, woran man dich wiedererkennt, und niemals dein Haus oder deinen Link zum Teilen. Zum Abschalten entferne unter **Speicher & Sicherung** das Häkchen bei **Anonyme Nutzungszählung**.
 
 <!-- readme:license -->
 ## Lizenz
