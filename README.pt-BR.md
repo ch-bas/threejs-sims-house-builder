@@ -35,7 +35,7 @@ Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilh�
 - **Explorar**: percorra a casa em primeira pessoa enquanto os moradores cozinham, comem, dormem e saem para o jardim.
 - **Luz e clima**: hora do dia com sombras do sol, céu noturno e luminárias, chuva e neve.
 - **Salvar e compartilhar**: salvamento automático, uma biblioteca de casas, links de compartilhamento, pontos de restauração e backups.
-- **Exportação**: plantas em PNG, GLB, SVG e DXF, impressão em escala e RA no celular.
+- **Exportação**: imagens PNG, modelos GLB, plantas em SVG e DXF, impressão em escala e RA no celular.
 
 <!-- readme:run -->
 ## Como rodar
