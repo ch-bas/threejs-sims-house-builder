@@ -12,30 +12,30 @@
 > Bu metin [İngilizce README](README.md) dosyasının çevirisidir. İkisi arasında fark olduğunda İngilizce README geçerlidir.
 
 <!-- readme:intro -->
-Tamamen tarayıcıda çalışan, hafif ve açık kaynaklı bir ev inşa aracı. Arsanızı düzenleyin, duvarları örün, katlar, merdivenler ve çatı ekleyin, her odayı döşeyin; sonra evin içinde birinci şahıs gözüyle dolaşın ya da planı baskı ve CAD için dışa aktarın. İsterseniz oyun olarak oynayın ve taşınıp evi puanlayan müşteriler için evler inşa edin, isterseniz yalnızca kendi evinizi kurun.
+Tamamen tarayıcıda çalışan, hafif ve açık kaynaklı bir ev inşa aracı. Arsanızı düzenleyin, duvarları örün, katlar, merdivenler ve çatı ekleyin, her odayı döşeyin; sonra evin içinde birinci şahıs gözüyle dolaşın ya da planı baskı ve CAD için dışa aktarın. İsterseniz oyun olarak oynayın ve taşınıp evlerini puanlayan müşteriler için evler inşa edin, isterseniz yalnızca kendi evinizi kurun.
 
-Sunucu yok, hesap yok: eviniz tarayıcınızda kaydedilir, paylaşmak için bir bağlantı göndermeniz yeterli. Uygulama, Türkçe dahil on dil konuşur.
+Sunucu yok, hesap yok: eviniz tarayıcınızda kaydedilir, paylaşmak için bir bağlantı göndermeniz yeterli. Uygulama, Türkçe de dahil on dilde kullanılabilir.
 
 **[Uygulamayı açın](https://ch-bas.github.io/threejs-sims-house-builder/)**
 
-![3D düzenleyici: altın saatte, duvarları kesilmiş, döşenmiş iki katlı bir ev ve veranda, ahşap güverte, gölet ve havuzlu bir bahçe](docs/images/editor-3d.png)
+![3D düzenleyici: altın saatte, duvarları kesit görünümünde, döşenmiş iki katlı bir ev ve taş döşemeli, ahşap teraslı, gölet ve havuzlu bir bahçe](docs/images/editor-3d.png)
 
 | | |
 |---|---|
-| ![Gece, lambaları yanan ev; sakinler mutfakta ve oturma odasında dolaşıyor](docs/images/night.png) | ![Evin içinde birinci şahıs gözüyle oturma odasından bahçe kapılarına doğru yürüyüş](docs/images/explore.png) |
-| ![Zemin katın 2D planı: odalar, kapı açılışları, merdivenler, mobilyalar ve bahçe yüzeyleri](docs/images/plan-2d.png) | ![Aynı ev telefonda, dokunmatik araç çubuğu ve katalog şeridiyle](docs/images/phone.png) |
+| ![Gece, lambaları yanan ev; sakinler mutfakta ve oturma odasında dolaşıyor](docs/images/night.png) | ![Evin içinde birinci şahıs gözüyle oturma odasını geçip bahçe kapılarına doğru yürüyüş](docs/images/explore.png) |
+| ![Zemin katın 2D planı: odalar, kapı açılma yönleri, merdivenler, mobilyalar ve bahçe yüzeyleri](docs/images/plan-2d.png) | ![Aynı ev telefonda, dokunmatik araç çubuğu ve katalog şeridiyle](docs/images/phone.png) |
 
 <!-- readme:features -->
 ## Özellikler
 
-- **Oyun ya da ev inşası**: Taşınıp bir gün yaşayan ve evi puanlayan müşteriler için evler inşa edin ya da yalnızca kendi evinizi kurun.
-- **Gerçek bir bina**: En fazla dört kat, merdivenler, dikdörtgen ya da L biçimli bir plan ve düz, beşik ya da kırma çatı.
-- **Döşeme**: Geniş bir mobilya ve dekorasyon kataloğu, kendi mobilyalarınız, temalar ve oda şablonları.
-- **3D ve 2D**: 3D'de ya da 2D planda düzenleyin; hizalama, çoklu seçim ve her şey için geri alma dahil.
-- **Keşfet**: Sakinler yemek pişirirken, yerken, uyurken ve bahçeye çıkarken evin içinde birinci şahıs gözüyle dolaşın.
-- **Işık ve hava**: Güneş gölgeleriyle günün saati, gece gökyüzü ve lambalar, yağmur ve kar.
-- **Kaydetme ve paylaşma**: Otomatik kayıt, kayıtlı düzenler, paylaşım bağlantıları, geri yükleme noktaları ve yedekler.
-- **Dışa aktarma**: PNG, GLB, SVG ve DXF planları, ölçekli baskı ve telefonlarda AR.
+- **Oyun ya da ev inşası**: Taşınıp bir gün yaşayan ve evlerini puanlayan müşteriler için evler inşa edin ya da yalnızca kendi evinizi kurun.
+- **Gerçek bir bina**: en fazla dört kat, merdivenler, dikdörtgen ya da L biçimli bir plan ve düz, beşik ya da kırma çatı.
+- **Döşeme**: geniş bir mobilya ve dekorasyon kataloğu, kendi mobilyalarınız, temalar ve oda şablonları.
+- **3D ve 2D**: 3D'de ya da 2D planda düzenleyin; hizalama, çoklu seçim ve her adımı geri alma imkânıyla.
+- **Keşfet**: Sakinler yemek pişirip yerken, uyurken ve bahçeye çıkarken evin içinde birinci şahıs gözüyle dolaşın.
+- **Işık ve hava**: güneş gölgeleriyle günün saati, gece gökyüzü ve lambalar, yağmur ve kar.
+- **Kaydetme ve paylaşma**: otomatik kayıt, kayıtlı düzenler, paylaşım bağlantıları, geri yükleme noktaları ve yedekler.
+- **Dışa aktarma**: PNG görselleri, GLB modelleri, SVG ve DXF planları, ölçekli baskı ve telefonlarda AR.
 
 <!-- readme:run -->
 ## Çalıştırma
