@@ -35,7 +35,7 @@ Kein Server und kein Konto: Dein Haus wird in deinem Browser gespeichert, und du
 - **Rundgang**: Geh in der Ich-Perspektive durchs Haus, während die Bewohner kochen, essen, schlafen und in den Garten hinausgehen.
 - **Licht und Wetter**: Tageszeit mit Sonnenschatten, Nachthimmel und Lampen, Regen und Schnee.
 - **Speichern und Teilen**: Autospeichern, eine Bibliothek für deine Häuser, Links zum Teilen, Wiederherstellungspunkte und Sicherungen.
-- **Export**: PNG und GLB, Grundrisse als SVG und DXF, maßstabsgetreuer Druck und AR auf Smartphones.
+- **Export**: PNG-Bilder, GLB-Modelle, Grundrisse als SVG und DXF, maßstabsgetreuer Druck und AR auf Smartphones.
 
 <!-- readme:run -->
 ## Selbst starten
