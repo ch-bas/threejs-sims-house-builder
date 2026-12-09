@@ -12,9 +12,9 @@
 > Esta é uma tradução do [README em inglês](README.md). Se as duas versões divergirem, vale o README em inglês.
 
 <!-- readme:intro -->
-Um construtor de casas leve e de código aberto que roda inteiramente no navegador. Demarque o terreno, levante as paredes, acrescente andares, escadas e um telhado, mobilie cada cômodo e depois percorra a casa em primeira pessoa ou exporte a planta para imprimir ou abrir no CAD. Jogue construindo casas para clientes que se mudam e dão uma nota, ou simplesmente construa a sua.
+Um construtor de casas leve e de código aberto que roda inteiramente no navegador. Demarque o terreno, levante as paredes, acrescente andares, escadas e um telhado, mobilie cada cômodo e depois percorra a casa em primeira pessoa ou exporte a planta para impressão ou para programas de CAD. Use-o como jogo, construindo casas para clientes que se mudam e dão uma nota a elas, ou simplesmente construa a sua.
 
-Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilhá-la basta enviar um link. O app fala dez idiomas, incluindo este.
+Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilhá-la basta enviar um link. O app está disponível em dez idiomas, incluindo este.
 
 **[Abrir o app](https://ch-bas.github.io/threejs-sims-house-builder/)**
 
@@ -22,8 +22,8 @@ Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilh�
 
 | | |
 |---|---|
-| ![A casa à noite com as luminárias acesas e moradores andando pela cozinha e pela sala de estar](docs/images/night.png) | ![Percorrendo a casa em primeira pessoa, atravessando a sala de estar até as portas do jardim](docs/images/explore.png) |
-| ![A planta 2D do térreo com cômodos, aberturas de portas, escadas, móveis e superfícies do jardim](docs/images/plan-2d.png) | ![A mesma casa em um celular, com a barra de toque e a faixa do catálogo](docs/images/phone.png) |
+| ![A casa à noite com as luminárias acesas e moradores andando pela cozinha e pela sala de estar](docs/images/night.png) | ![Passeio em primeira pessoa pela casa, atravessando a sala de estar até as portas do jardim](docs/images/explore.png) |
+| ![A planta 2D do térreo com cômodos, aberturas de portas, escadas, móveis e superfícies do jardim](docs/images/plan-2d.png) | ![A mesma casa em um celular, com a barra de ferramentas para toque e a faixa do catálogo](docs/images/phone.png) |
 
 <!-- readme:features -->
 ## Recursos
@@ -32,7 +32,7 @@ Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilh�
 - **Um edifício de verdade**: até quatro andares, escadas, uma planta retangular ou em L e um telhado plano, de duas águas ou de quatro águas.
 - **Mobília**: um grande catálogo de móveis e decoração, seus próprios móveis, temas e modelos de cômodos.
 - **3D e 2D**: edite em 3D ou na planta 2D, com encaixe, seleção múltipla e Desfazer para tudo.
-- **EXPLORAR**: percorra a casa em primeira pessoa enquanto os moradores cozinham, comem, dormem e saem para o jardim.
+- **Explorar**: percorra a casa em primeira pessoa enquanto os moradores cozinham, comem, dormem e saem para o jardim.
 - **Luz e clima**: hora do dia com sombras do sol, céu noturno e luminárias, chuva e neve.
 - **Salvar e compartilhar**: salvamento automático, uma biblioteca de casas, links de compartilhamento, pontos de restauração e backups.
 - **Exportação**: plantas em PNG, GLB, SVG e DXF, impressão em escala e RA no celular.
