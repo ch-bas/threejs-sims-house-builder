@@ -12,18 +12,18 @@
 > Ceci est une traduction du [README anglais](README.md). En cas de divergence, c’est le README anglais qui fait foi.
 
 <!-- readme:intro -->
-Un constructeur de maison léger et open source, qui fonctionne entièrement dans le navigateur. Tracez un terrain, montez les murs, ajoutez des étages, un escalier et un toit, meublez chaque pièce, puis parcourez la maison à la première personne ou exportez le plan pour l’impression et la CAO. Jouez-y comme à un jeu, en construisant des maisons pour des clients qui s’y installent et les notent, ou construisez simplement la vôtre.
+Un constructeur de maison léger et open source, qui fonctionne entièrement dans le navigateur. Tracez un terrain, montez les murs, ajoutez des étages, un escalier et un toit, meublez chaque pièce, puis parcourez la maison à la première personne ou exportez le plan pour l’impression et la CAO. Faites-en un jeu : construisez des maisons pour des clients qui s’y installent et leur donnent une note, ou construisez simplement la vôtre.
 
 Pas de serveur, pas de compte : votre maison est enregistrée dans votre navigateur, et vous la partagez en envoyant un lien. L’application parle dix langues, dont celle-ci.
 
 **[Ouvrir l’application](https://ch-bas.github.io/threejs-sims-house-builder/)**
 
-![L’éditeur en 3D : une maison meublée à deux étages à l’heure dorée, murs coupés, et un jardin avec terrasse, deck en bois, bassin et piscine](docs/images/editor-3d.png)
+![L’éditeur en 3D : une maison meublée de deux niveaux à l’heure dorée, en vue en coupe, et un jardin avec dallage, terrasse en bois, bassin et piscine](docs/images/editor-3d.png)
 
 | | |
 |---|---|
-| ![La maison la nuit, lampes allumées, avec des habitants qui traversent la cuisine et le salon](docs/images/night.png) | ![La visite de la maison à la première personne, à travers le salon jusqu’aux portes du jardin](docs/images/explore.png) |
-| ![Le plan 2D du rez-de-chaussée avec les pièces, le débattement des portes, l’escalier, les meubles et les surfaces du jardin](docs/images/plan-2d.png) | ![La même maison sur un téléphone, avec la barre tactile et le bandeau du catalogue](docs/images/phone.png) |
+| ![La maison la nuit, lampes allumées, avec des habitants qui traversent la cuisine et le salon](docs/images/night.png) | ![La visite de la maison à la première personne, à travers le salon jusqu’aux portes du jardin](docs/images/explore.png) |
+| ![Le plan 2D du rez-de-chaussée avec les pièces, le débattement des portes, l’escalier, les meubles et les surfaces du jardin](docs/images/plan-2d.png) | ![La même maison sur un téléphone, avec la barre tactile et le bandeau du catalogue](docs/images/phone.png) |
 
 <!-- readme:features -->
 ## Fonctionnalités
@@ -31,23 +31,23 @@ Pas de serveur, pas de compte : votre maison est enregistrée dans votre naviga
 - **Jeu ou construction libre** : construisez des maisons pour des clients qui emménagent, y vivent une journée et les notent, ou construisez simplement la vôtre.
 - **Un vrai bâtiment** : jusqu’à quatre étages, des escaliers, un plan rectangulaire ou en L, et un toit plat, à deux pans ou à quatre pans.
 - **Aménagement** : un grand catalogue de meubles et de décoration, vos propres meubles, des thèmes et des modèles de pièces.
-- **3D et 2D** : modifiez en 3D ou sur le plan 2D, avec aimantation, sélection multiple et annulation de chaque action.
+- **3D et 2D** : modifiez en 3D ou sur le plan 2D, avec aimantation et sélection multiple, et tout s’annule.
 - **Visite** : parcourez la maison à la première personne pendant que ses habitants cuisinent, mangent, dorment et sortent au jardin.
-- **Lumière et météo** : heure du jour avec ombres du soleil, ciel nocturne et lampes, pluie et neige.
+- **Lumière et météo** : l’heure de la journée avec les ombres du soleil, un ciel nocturne et des lampes, la pluie et la neige.
 - **Enregistrement et partage** : enregistrement automatique, bibliothèque de maisons, liens de partage, points de restauration et sauvegardes.
-- **Export** : plans PNG, GLB, SVG et DXF, impression à l’échelle et RA sur téléphone.
+- **Export** : images PNG, modèles GLB, plans SVG et DXF, impression à l’échelle et RA sur téléphone.
 
 <!-- readme:run -->
 ## Lancer le projet
 
-Il vous faut Node.js 22 ou plus récent.
+Il vous faut Node.js 22 ou une version plus récente.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Une version de production est un dossier de fichiers statiques dans `out/` :
+Le build de production est un dossier de fichiers statiques, dans `out/` :
 
 ```bash
 npm run build
@@ -62,7 +62,7 @@ Le guide d’utilisation se trouve dans le [wiki](https://github.com/ch-bas/thre
 <!-- readme:privacy -->
 ## Confidentialité
 
-Le site en ligne compte les visites de façon anonyme avec [GoatCounter](https://www.goatcounter.com/) : aucun cookie, rien qui vous identifie, et jamais votre maison ni le lien de partage. Pour le désactiver, décochez **Comptage d’usage anonyme** dans **Stockage et sauvegarde**.
+Le site en ligne compte les visites de façon anonyme avec [GoatCounter](https://www.goatcounter.com/) : aucun cookie, rien qui vous identifie, et jamais votre maison ni le lien de partage. Pour désactiver ce comptage, décochez **Comptage d’usage anonyme** dans **Stockage et sauvegarde**.
 
 <!-- readme:license -->
 ## Licence
