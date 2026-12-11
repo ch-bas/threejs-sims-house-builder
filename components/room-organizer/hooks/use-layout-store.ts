@@ -226,6 +226,8 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setItemPhoto: (id, ref, floorId) => dispatch({ type: 'setItemPhoto', id, ref, floorId }),
     setSurfaceImage: (target, image, floorId) => dispatch({ type: 'setSurfaceImage', target, image, floorId }),
     setInteriorWallImage: (id, image, side, floorId) => dispatch({ type: 'setInteriorWallImage', id, image, side, floorId }),
+    // Half walls (#1178).
+    setInteriorWallHeight: (id, height) => dispatch({ type: 'setInteriorWallHeight', id, height }),
   };
 
   return {

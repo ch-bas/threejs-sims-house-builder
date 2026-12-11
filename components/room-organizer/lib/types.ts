@@ -430,6 +430,11 @@ export interface InteriorWall {
   image?: SurfaceImage;
   /** The second face's image finish (#1111). */
   imageB?: SurfaceImage;
+  /**
+   * A half wall's top in metres (#1178), present only for a half wall; absent
+   * is a full partition. See lib/half-walls.ts.
+   */
+  height?: number;
 }
 
 /**

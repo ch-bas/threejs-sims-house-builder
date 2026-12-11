@@ -12,6 +12,7 @@ import { DEFAULT_INTERIOR_WALL_COLOR, wallSideColor, wallSidePattern, type Selec
 import { Icon } from '../plotcraft/icon';
 import { capsTracking, crampedText, smallText } from '../plotcraft/type-floor';
 import { DockFoldButton, useDockFold, type PanelFold } from './dock-fold';
+import { WallHeightRow } from './wall-height-row';
 import type { MessageId } from '../lib/i18n';
 import type {
   FloorPattern,
@@ -383,6 +384,7 @@ export function WallPaintPanel(props: WallPaintPanelProps): JSX.Element {
               {t('wallPaint.demolishWall')}
             </button>
           )}
+          {selectedInteriorId && <WallHeightRow wallId={selectedInteriorId} />}
 
           <SectionLabel>{t('wallPaint.wallVisibility')}</SectionLabel>
           <WallVisibilityToggle

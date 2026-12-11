@@ -11,7 +11,7 @@ import {
 import { NO_WALLS, wallContact, wallLineKey, type WallContact } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { runPrice } from '../lib/item-run';
-import { isOpening, seatWallFitting, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, type WallGap } from '../lib/opening-snap';
+import { isOpening, seatWallFitting, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, wallItemTop, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
 import { ghostItem } from '../lib/placement-ghost';
 import type { LayoutActions } from './use-layout-state';
@@ -212,12 +212,12 @@ export function useItemPlacement({
     (catalogItem: CatalogItem, x: number, z: number, rotation: number) => {
       const interiorWalls = activeFloor.interiorWalls ?? [];
       if (isOpening(catalogItem.type)) {
-        const snapped = snapOpeningToWall({ position: { x, z }, itemWidth: catalogItem.width, roomWidth, roomDepth, interiorWalls, ...gap });
+        const snapped = snapOpeningToWall({ position: { x, z }, itemWidth: catalogItem.width, roomWidth, roomDepth, interiorWalls, ...gap, itemTop: wallItemTop(catalogItem) });
         return { position: snapped.position, rotation: snapped.rotation };
       }
       // A socket or a switch (#1112) goes flush on the nearest wall, facing out of it.
       if (isWallFitting(catalogItem.type)) {
-        return seatWallFitting({ position: { x, z }, itemWidth: catalogItem.width, itemDepth: catalogItem.depth, roomWidth, roomDepth, interiorWalls, ...gap });
+        return seatWallFitting({ position: { x, z }, itemWidth: catalogItem.width, itemDepth: catalogItem.depth, roomWidth, roomDepth, interiorWalls, ...gap, itemTop: wallItemTop(catalogItem) });
       }
       if (catalogItem.type === 'security-camera') {
         const snapped = snapWallMountedItem({
@@ -228,6 +228,7 @@ export function useItemPlacement({
           roomDepth,
           interiorWalls,
           ...gap,
+          itemTop: wallItemTop(catalogItem),
         });
         return { position: snapped.position, rotation: snapped.rotation };
       }
@@ -254,6 +255,7 @@ export function useItemPlacement({
           roomDepth,
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
+          itemTop: wallItemTop(catalogItem),
         });
         // A barn or pocket door needs room along its wall, and nothing may stand in one's track (#1034).
         const refusal = doorTrackRefusal(
@@ -281,6 +283,7 @@ export function useItemPlacement({
           roomDepth,
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
+          itemTop: wallItemTop(catalogItem),
         });
         const id = actions.addCatalogItem(catalogItem, seated.position);
         // updateItem: the item is born locked, and setRotation refuses that (#209).
@@ -296,6 +299,7 @@ export function useItemPlacement({
           roomDepth,
           interiorWalls: activeFloor.interiorWalls ?? [],
           ...gap,
+          itemTop: wallItemTop(catalogItem),
         });
         const id = actions.addCatalogItem(catalogItem, snapped.position);
         actions.updateItem(id, { rotation: snapped.rotation, wallRotation: snapped.rotation });

@@ -200,7 +200,7 @@ describe('WallPaintPanel — tabs and radios (#557, #646)', () => {
 
   it('keeps Apply-to reachable when nothing is checked', () => {
     setup(makeFloor({ interiorWalls: [{ id: 'iw-1', x1: 0, z1: 0, x2: 2, z2: 0, color: '#ffffff' }] }), { id: 'iw-1', kind: 'interior' });
-    expect(screen.getAllByRole('radio').filter((el) => el.tabIndex === 0).map((el) => el.textContent)).toEqual(['All', 'Both']);
+    expect(screen.getAllByRole('radio').filter((el) => el.tabIndex === 0).map((el) => el.textContent)).toEqual(['All', 'Both', 'Full']);
   });
 
   it('arrows, Home and End move between tabs and open the one they land on', () => {
@@ -261,7 +261,7 @@ describe('WallPaintPanel — tabs and radios (#557, #646)', () => {
 
   it('keeps Apply-to reachable when nothing is checked', () => {
     setup(makeFloor({ interiorWalls: [{ id: 'iw-1', x1: 0, z1: 0, x2: 2, z2: 0, color: '#ffffff' }] }), { id: 'iw-1', kind: 'interior' });
-    expect(screen.getAllByRole('radio').filter((el) => el.tabIndex === 0).map((el) => el.textContent)).toEqual(['All', 'Both']);
+    expect(screen.getAllByRole('radio').filter((el) => el.tabIndex === 0).map((el) => el.textContent)).toEqual(['All', 'Both', 'Full']);
   });
 
   it('arrows, Home and End move between tabs and open the one they land on', () => {

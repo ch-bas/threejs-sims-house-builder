@@ -28,6 +28,7 @@ import { fixCareerA } from './fix-career-a';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
+import { halfWalls } from './half-walls';
 import { keys } from './keys';
 import { mood } from './mood';
 import { notices } from './notices';
@@ -85,6 +86,7 @@ const PT: LanguageCatalogue = {
   format,
   furniture,
   game,
+  halfWalls,
   keys,
   mood,
   notices,

@@ -197,6 +197,8 @@ export interface LayoutActions {
   setSurfaceImage(target: SurfaceTarget, image: SurfaceImage | null, floorId?: string): void;
   /** A partition's own image finish (#1111); without a side, both faces. */
   setInteriorWallImage(id: string, image: SurfaceImage | null, side?: WallSide, floorId?: string): void;
+  /** A partition's height (#1178): a half wall's top in metres, null for full height. */
+  setInteriorWallHeight(id: string, height: number | null): void;
 }
 
 export interface UseLayoutStateResult {

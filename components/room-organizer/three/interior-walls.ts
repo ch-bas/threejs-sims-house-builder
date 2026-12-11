@@ -1,4 +1,5 @@
 import { onFootprintEdge } from '../lib/footprint';
+import { partitionHeight } from '../lib/half-walls';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan } from '../lib/opening-snap';
 import { OPENING_HEAD_CLEARANCE, fitOpeningToStorey } from '../lib/storeys';
 import { FLOOR_HEIGHT_METERS, type FootprintCutout, type FurnitureItem, type InteriorWall } from '../lib/types';
@@ -82,7 +83,8 @@ export function renderInteriorWalls(
   for (const wall of walls) {
     const length = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
     if (length < 0.01) continue;
-    const wallHeight = options.wallHeights?.get(wall.id) ?? options.wallHeight ?? DEFAULT_WALL_HEIGHT;
+    // A half wall stops at its own top (#1178), walking too; never above the storey's partitions.
+    const wallHeight = partitionHeight(wall, options.wallHeights?.get(wall.id) ?? options.wallHeight ?? DEFAULT_WALL_HEIGHT);
 
     const openings = options.openingCandidates
       ? computeSegmentOpenings(wall, options.openingCandidates, owners, wallHeight, storeyHeight)
@@ -431,9 +433,9 @@ const GHOST_REFUSED_COLOR = 0xef4444;
 export function renderWallGhosts(
   THREE: ThreeModule,
   scene: ThreeNS.Scene,
-  walls: ReadonlyArray<{ x1: number; z1: number; x2: number; z2: number }>,
+  walls: ReadonlyArray<{ x1: number; z1: number; x2: number; z2: number; height?: number | undefined }>,
   yOffset: number,
-  wallHeight: number,
+  fullHeight: number,
   refused = false
 ): void {
   const pool = scene.children.filter((obj) => obj.userData.type === GHOST_TAG) as ThreeNS.Mesh[];
@@ -447,6 +449,7 @@ export function renderWallGhosts(
     }
     (mesh.material as ThreeNS.MeshStandardMaterial).color.setHex(refused ? GHOST_REFUSED_COLOR : GHOST_COLOR);
     const length = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
+    const wallHeight = partitionHeight(wall, fullHeight);
     mesh.scale.set(length, wallHeight + 0.02, INTERIOR_WALL_THICKNESS + 0.02);
     mesh.position.set((wall.x1 + wall.x2) / 2, yOffset + wallHeight / 2, (wall.z1 + wall.z2) / 2);
     mesh.rotation.y = -Math.atan2(wall.z2 - wall.z1, wall.x2 - wall.x1);

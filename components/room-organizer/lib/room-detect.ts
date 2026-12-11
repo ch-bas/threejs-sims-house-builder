@@ -1,5 +1,6 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { footprintOutline } from './footprint';
+import { splitsRooms } from './half-walls';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
 import type { KeepOutRect } from './geometry';
 import type { FloorLayout, InteriorWall, Vec2 } from './types';
@@ -359,7 +360,8 @@ function planarRegions({ segments, keeps, minArea, minWidth }: RegionQuery): Pla
 export function detectRooms(walls: readonly InteriorWall[], outline: readonly Vec2[], keepOut: readonly KeepOutRect[]): DetectedRoom[] {
   const keepOutRings = keepOut.map(keepOutRing);
   const fixed = [...ringSegments(outline), ...keepOutRings.flatMap(ringSegments)];
-  const raw = walls.map(wallSegment);
+  // A half wall you see over (#1178) leaves the room either side of it one room.
+  const raw = walls.filter(splitsRooms).map(wallSegment);
   const joined = raw.flatMap((wall) => joinWall(wall, [...fixed, ...raw.filter((other) => other !== wall)]) ?? []);
   return planarRegions({
     segments: [...fixed, ...joined],

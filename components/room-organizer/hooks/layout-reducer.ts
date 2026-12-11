@@ -62,7 +62,7 @@ import {
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
-import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
+import { itemsOnRemovedWalls, planWallHeight, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
 import type {
@@ -217,7 +217,9 @@ export type LayoutAction =
   // `floorId`: the storey the image was picked on (#1111); refused once another is active.
   | { type: 'setItemPhoto'; id: string; ref: string | null; floorId?: string | undefined }
   | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null; floorId?: string | undefined }
-  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined };
+  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined }
+  // Half walls (#1178): a partition's height on the active floor; null is full height.
+  | { type: 'setInteriorWallHeight'; id: string; height: number | null };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -1456,6 +1458,20 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (!walls || !wall) return floor;
         const next = imageWallSide(wall, action.image, action.side);
         return next === wall ? floor : { ...floor, interiorWalls: walls.map((each, i) => (i === index ? next : each)) };
+      });
+
+    // -- half walls (#1178) -------------------------------------------------
+    // Refused while what is on the wall would rise above it (planWallHeight);
+    // polygon zones re-fit in followRooms, as a half wall opens rooms up.
+    case 'setInteriorWallHeight':
+      return withActiveFloor(state, (floor) => {
+        const plan = planWallHeight(floor, action.id, action.height, {
+          roomWidth: state.layout.width,
+          roomDepth: state.layout.height,
+          cutout: state.layout.cutout,
+          porch: entrancePlanOutline(state.layout, state.activeFloorIndex),
+        });
+        return !plan || 'refusal' in plan ? floor : { ...floor, interiorWalls: plan.walls };
       });
 
     default:
