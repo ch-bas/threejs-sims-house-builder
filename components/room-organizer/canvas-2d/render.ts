@@ -95,6 +95,8 @@ export interface Render2DOptions {
   hasCollision: (item: FurnitureItem) => boolean;
   /** Wash a door's swing amber where something stands in it (#917): the editor's plan, not prints or thumbnails. */
   swingWarnings?: boolean | undefined;
+  /** The editor's own plan on screen: the Show notes switch (#1181) applies here only, never to a print. */
+  editorPlan?: boolean | undefined;
   /** The plan checks (#1107, #1108): the kitchen triangle and the access marks. The editor's plan only. */
   planChecks?: PlanChecksOverlay | undefined;
   /**
@@ -416,7 +418,7 @@ export function render2DTopDown(options: Render2DOptions): void {
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
   // Plan notes (#1181): over everything drawn so far, like the pins; never on a thumbnail.
-  if (!options.thumbnail) drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale);
+  if (!options.thumbnail) drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale, options.editorPlan === true);
 
   const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {

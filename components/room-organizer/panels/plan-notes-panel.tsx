@@ -48,7 +48,10 @@ export function PlanNotesPanel({ onDrawStart }: PlanNotesPanelProps = {}): JSX.E
   };
 
   const remove = (note: PlanNote): void => {
+    const before = layoutStore.getState().layout;
     actions.removeNote(note.id);
+    // A refused removal (the note already gone) says nothing.
+    if (layoutStore.getState().layout === before) return;
     notifyWithUndo(t('planNotes.deleted'), { current: () => layoutStore.getState().layout, undo: history.undo });
   };
 

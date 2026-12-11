@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { setPlanNotesPaint } from '../canvas-2d/plan-notes';
 import { repaintFloorPlans } from '../canvas-2d/render';
-import { setPlanNotesHidden } from '../lib/plan-notes';
+import { disarmEyedropper } from './eyedropper';
 import type { Vec2 } from '../lib/types';
 
 /**
  * The plan-note tool (#1181): view state, never part of the house. Whether
  * a tap on the plan adds a note (`armed`), whether the notes show at all
- * (`hidden`, the Show notes switch: the plan, the print and the exports
- * leave them out), the note open in the editor and the one being dragged.
+ * on the editor's plan (`hidden`, the Show notes switch: the screen's only,
+ * the print and the exports always carry them), the note open in the editor
+ * and the one being dragged.
  * Like the garden-surface tool (`ground-draw.ts`), one editor at a time
  * holds it. Each change sets the drawing mirrors and repaints the plans.
  */
@@ -37,8 +38,7 @@ function update(patch: Partial<PlanNoteToolState>): void {
   if (next.armed === state.armed && next.hidden === state.hidden && next.editor === state.editor && next.drag === state.drag) return;
   const repaint = next.hidden !== state.hidden || next.editor?.id !== state.editor?.id || next.drag !== state.drag;
   state = next;
-  setPlanNotesHidden(state.hidden);
-  setPlanNotesPaint({ picked: state.editor?.id ?? null, drag: state.drag });
+  setPlanNotesPaint({ hidden: state.hidden, picked: state.editor?.id ?? null, drag: state.drag });
   if (repaint) repaintFloorPlans();
   for (const listener of listeners) listener();
 }
@@ -47,8 +47,9 @@ export function getPlanNoteTool(): PlanNoteToolState {
   return state;
 }
 
-/** Switch the tool on or off. On, the notes show; off, the editor and any drag go. */
+/** Switch the tool on or off. On, the notes show and the pipette is put down; off, the editor and any drag go. */
 export function setPlanNotesArmed(armed: boolean): void {
+  if (armed) disarmEyedropper();
   update(armed ? { armed: true, hidden: false } : { armed: false, editor: null, drag: null });
 }
 

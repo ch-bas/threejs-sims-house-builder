@@ -29,6 +29,8 @@ export const planNotes = {
   // Notices (lib/editor-notices)
   /** max: a number, already formatted. */
   full: 'This floor already has {max} notes. Delete one to add another.',
+  /** max: a number, already formatted. */
+  houseFull: 'This house already has {max} notes. Delete one to add another.',
   outside: 'Notes go inside the walls.',
   added: 'Note added.',
   saved: 'Note saved.',

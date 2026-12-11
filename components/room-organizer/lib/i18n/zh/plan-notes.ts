@@ -22,6 +22,7 @@ export const planNotes: Translation<typeof en> = {
   cancel: '取消',
   delete: '删除',
   full: '此楼层已有 {max} 条备注。请先删除一条再添加。',
+  houseFull: '这栋房子已有 {max} 条备注。请先删除一条再添加。',
   outside: '备注只能放在墙内。',
   added: '已添加备注。',
   saved: '已保存备注。',

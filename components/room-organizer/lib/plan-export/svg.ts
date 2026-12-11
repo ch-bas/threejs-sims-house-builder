@@ -24,7 +24,7 @@ import { t } from '../i18n';
 import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
-import { noteLines, noteTextWidth, shownNotes } from '../plan-notes';
+import { noteLines, noteTextWidth } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
@@ -634,10 +634,11 @@ const NOTE_CHAR_PX = 5.6;
 
 /**
  * Plan notes (#1181), as the plan draws them: a pale card centred on the
- * anchor, the text wrapped by `noteLines`. Hidden by the Show notes switch.
+ * anchor, the text wrapped by `noteLines`. Always printed: the Show notes
+ * switch is the screen's only.
  */
 function renderPlanNotes(floor: FloorLayout, px: (x: number) => string, py: (z: number) => string): string {
-  const notes = shownNotes(floor);
+  const notes = floor.notes ?? [];
   if (notes.length === 0) return '';
   const parts = notes.map((note) => {
     const lines = noteLines(note.text);

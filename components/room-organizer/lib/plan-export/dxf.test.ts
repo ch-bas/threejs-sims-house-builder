@@ -459,6 +459,14 @@ describe('layoutToDxf', () => {
     expect(dxf).toContain('1\n%%%%%%u\n');
   });
 
+  it('escapes ^ so text cannot be read as a caret control code (#1181)', () => {
+    const floor = makeFloor({ items: [makeItem({ name: 'Bay^Jwindow', position: { x: 0, z: 0 } })], notes: [{ id: 'n', x: 0, z: 1, text: 'x^2 ^' }] });
+    const dxf = layoutToDxf(makeLayout({ floors: [floor] }), floor);
+    expect(dxf).toContain('1\nBay^ Jwindow\n');
+    expect(dxf).toContain('1\nx^ 2 ^ \n');
+    expect(dxf).not.toMatch(/\^[^ ]/);
+  });
+
   it('agrees with the SVG export on which items appear when some sit outside the walls (#287)', () => {
     const tree = makeItem({ id: 'tree', type: 'tree', name: 'Oak Tree', width: 1.4, depth: 1.4, position: { x: 0, z: 6.7 } });
     const floor = makeFloor({ items: [makeItem(), tree] });

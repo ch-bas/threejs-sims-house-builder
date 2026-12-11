@@ -22,6 +22,7 @@ export const planNotes: Translation<typeof en> = {
   cancel: 'Batal',
   delete: 'Hapus',
   full: 'Lantai ini sudah punya {max} catatan. Hapus satu untuk menambah yang lain.',
+  houseFull: 'Rumah ini sudah punya {max} catatan. Hapus satu untuk menambah yang lain.',
   outside: 'Catatan harus berada di dalam dinding.',
   added: 'Catatan ditambahkan.',
   saved: 'Catatan disimpan.',

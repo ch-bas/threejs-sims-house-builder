@@ -27,7 +27,7 @@ import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
-import { MAX_NOTES_PER_FLOOR, cleanNoteText, notesAfterFootprint, withNotes } from '../lib/plan-notes';
+import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
 import { floorRooms } from '../lib/room-detect';
 import { planRoomTransfer, type RoomTransfer } from '../lib/room-transfer';
@@ -1434,12 +1434,16 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return withDimensions(floor, dimensions.filter((entry) => entry.id !== action.id));
       });
 
-    // Plan notes (#1181): inside the walls, clean text, at most a storey's
-    // cap. A note refused or unchanged changes nothing.
+    // Plan notes (#1181): inside the walls, clean text, anchors to the
+    // millimetre, at most a storey's and a house's cap. A note refused or
+    // unchanged changes nothing.
     case 'addNote':
+      if (houseNoteCount(state.layout) >= MAX_NOTES_PER_HOUSE) return state;
       return withActiveFloor(state, (floor) => {
         const notes = floor.notes ?? [];
-        const { id, x, z } = action.note;
+        const { id } = action.note;
+        const x = noteCoordinate(action.note.x);
+        const z = noteCoordinate(action.note.z);
         const text = cleanNoteText(action.note.text);
         if (notes.length >= MAX_NOTES_PER_FLOOR || id === '' || notes.some((note) => note.id === id)) return floor;
         if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
@@ -1452,8 +1456,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         const note = notes[index];
         if (!note) return floor;
         const text = action.patch.text === undefined ? note.text : cleanNoteText(action.patch.text);
-        const x = action.patch.x ?? note.x;
-        const z = action.patch.z ?? note.z;
+        const x = action.patch.x === undefined ? note.x : noteCoordinate(action.patch.x);
+        const z = action.patch.z === undefined ? note.z : noteCoordinate(action.patch.z);
         if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
         if (text === note.text && x === note.x && z === note.z) return floor;
         return withNotes(floor, notes.map((entry, i) => (i === index ? { ...entry, x, z, text } : entry)));

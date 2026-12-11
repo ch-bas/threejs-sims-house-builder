@@ -22,6 +22,7 @@ export const planNotes: Translation<typeof en> = {
   cancel: 'Annuler',
   delete: 'Supprimer',
   full: 'Cet étage a déjà {max} notes. Supprimez-en une pour en ajouter une autre.',
+  houseFull: 'Cette maison a déjà {max} notes. Supprimez-en une pour en ajouter une autre.',
   outside: 'Les notes se placent à l’intérieur des murs.',
   added: 'Note ajoutée.',
   saved: 'Note enregistrée.',
