@@ -40,6 +40,7 @@ import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
 import { photos } from './photos';
 import { plan } from './plan';
+import { qr } from './qr';
 import { refusals } from './refusals';
 import { seasons } from './seasons';
 import { settings } from './settings';
@@ -96,6 +97,7 @@ const ID: LanguageCatalogue = {
   panelsB,
   photos,
   plan,
+  qr,
   refusals,
   seasons,
   settings,
