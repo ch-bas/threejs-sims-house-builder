@@ -1247,7 +1247,9 @@ function addSpine(
   steps: ReturnType<typeof stairSteps>
 ): void {
   const spineLength = turnZ + depth / 2;
-  const spineHeight = Math.max(0.9, steps[steps.length - 1]!.top * 0.5);
+  // Capped at the stair's height, like the newel, so a short one stays inside its box.
+  const top = steps[steps.length - 1]!.top;
+  const spineHeight = Math.min(top, Math.max(0.9, top * 0.5));
   if (spineLength > 0.05) {
     const spine = mesh(THREE, new THREE.BoxGeometry(0.08, spineHeight, spineLength), spineMat);
     spine.position.set(0, spineHeight / 2, -depth / 2 + spineLength / 2);
@@ -1255,9 +1257,9 @@ function addSpine(
   }
 }
 
-/** The newel post at a flight's turn. */
+/** The newel post at a flight's turn: never taller than the stair, so a short one stays inside its box. */
 function addNewel(THREE: BuilderContext['THREE'], group: ThreeNS.Group, newelMat: ThreeNS.Material, height: number, x: number, z: number): void {
-  const newelHeight = height * 0.55 + 0.9;
+  const newelHeight = Math.min(height, height * 0.55 + 0.9);
   const newel = mesh(THREE, new THREE.BoxGeometry(0.1, newelHeight, 0.1), newelMat);
   newel.position.set(x, newelHeight / 2, z);
   group.add(newel);

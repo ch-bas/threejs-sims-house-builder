@@ -147,10 +147,10 @@ const LANDING_FLIGHT_TREADS = STAIR_STEP_COUNT - 1;
  *
  * An L's flights are half the box's shorter side wide; the landing is the
  * square in the far −x corner and the treads are split between the two
- * runs by their lengths. A U's flights are each half the width (a winder's
- * halves); the landing spans the far end, as deep as a flight is wide (less
- * when the depth is short), and the return flight keeps the up flight's
- * going, so it ends short of the foot.
+ * runs by their lengths, at least one each. A U's flights are each half the
+ * width (a winder's halves); the landing spans the far end, as deep as a
+ * flight is wide (a box too short for that lays out straight), and the
+ * return flight keeps the up flight's going, so it ends short of the foot.
  */
 export function landingLayout(item: StairItem): LandingLayout | null {
   const shape = item.stairsShape;
@@ -160,12 +160,13 @@ export function landingLayout(item: StairItem): LandingLayout | null {
   if (shape === 'u-landing') {
     const up = Math.ceil(LANDING_FLIGHT_TREADS / 2);
     const back = LANDING_FLIGHT_TREADS - up;
-    // (Negated comparisons so a NaN dim also lays out straight.)
+    // The landing is as deep as a flight is wide: one shallower than its
+    // flights is no landing to turn on, and the delivery check's turn
+    // assumes it. (Negated comparison so a NaN dim also lays out straight.)
     const room = item.depth - up * MIN_WINDER_TREAD;
-    if (!(room >= MIN_WINDER_TREAD && hw > 0)) return null;
-    const deep = Math.min(hw, room);
-    const going = (item.depth - deep) / up;
-    return { shape, flight: hw, up, back, going, goingBack: going, landing: { x0: -hw, x1: hw, z0: hd - deep, z1: hd } };
+    if (!(hw > 0 && room >= hw)) return null;
+    const going = (item.depth - hw) / up;
+    return { shape, flight: hw, up, back, going, goingBack: going, landing: { x0: -hw, x1: hw, z0: hd - hw, z1: hd } };
   }
   const flight = Math.min(item.width, item.depth) / 2;
   const runUp = item.depth - flight;
@@ -175,7 +176,9 @@ export function landingLayout(item: StairItem): LandingLayout | null {
   const fitBack = Math.floor(runBack / MIN_WINDER_TREAD + 1e-9);
   if (!(fitUp >= 1 && fitBack >= 1 && fitUp + fitBack >= LANDING_FLIGHT_TREADS)) return null;
   const even = Math.round((LANDING_FLIGHT_TREADS * runUp) / (runUp + runBack));
-  const up = Math.max(LANDING_FLIGHT_TREADS - fitBack, Math.min(fitUp, even));
+  // Both flights keep a tread: a thin box's split would otherwise empty one.
+  // The range is never empty: fitUp + fitBack ≥ every tread, each fit ≥ 1.
+  const up = Math.min(LANDING_FLIGHT_TREADS - 1, fitUp, Math.max(1, LANDING_FLIGHT_TREADS - fitBack, Math.min(fitUp, even)));
   const back = LANDING_FLIGHT_TREADS - up;
   return {
     shape,
