@@ -11,7 +11,9 @@ import {
   computeFloorOpenings,
   isStairsShape,
   landingLayout,
+  stairEndsLocal,
   stairFlightWidth,
+  stairGoing,
   stairHeadDirection,
   stairHeadEdge,
   stairSteps,
@@ -264,5 +266,83 @@ describe('a landing stair on the plan and in the exports', () => {
     // No rail across the head edge at x = 1.05 between the landing strip's sides.
     const across = (s: RailSegment) => Math.abs(s.x1 - s.x2) < 1e-6 && s.x1 > 0.9 && Math.min(s.z1, s.z2) < 1.0 && Math.max(s.z1, s.z2) > 0.6;
     expect(segments.some(across)).toBe(false);
+  });
+});
+
+describe('landing stairs in odd boxes', () => {
+  const headDirection = (item: FurnitureItem) => {
+    const toWorld = stairToWorld(item, item.position!);
+    const [ox, oz] = toWorld(0, 0);
+    const [hx, hz] = toWorld(...stairHeadDirection(item));
+    return { toWorld, dir: [hx - ox, hz - oz] as [number, number] };
+  };
+
+  for (const [width, depth] of [
+    [0.3, 4.2],
+    [4.2, 0.3],
+    [0.4, 6],
+    [6, 0.4],
+  ] as const) {
+    for (const shape of ['l-landing', 'u-landing'] as const) {
+      it(`${shape} ${width} × ${depth}: both flights keep a tread, and the head, stairwell and walker agree`, () => {
+        const item = stair(shape, { width, depth, position: { x: 0, z: 0 } });
+        const layout = landingLayout(item);
+        if (layout) {
+          expect(layout.up).toBeGreaterThanOrEqual(1);
+          expect(layout.back).toBeGreaterThanOrEqual(1);
+          expect(layout.up + layout.back).toBe(STAIR_STEP_COUNT - 1);
+          for (const going of [layout.going, layout.goingBack]) {
+            expect(Number.isFinite(going)).toBe(true);
+            expect(going).toBeGreaterThanOrEqual(0.15 - 1e-9);
+          }
+        }
+        expect(Number.isFinite(stairGoing(item))).toBe(true);
+        const steps = stairSteps(item, 3);
+        expect(steps).toHaveLength(STAIR_STEP_COUNT);
+        for (const step of steps) for (const [x, z] of step.outline) expect(Number.isFinite(x) && Number.isFinite(z)).toBe(true);
+
+        // The head edge is the top tread's far side, the way it climbs.
+        const [dx, dz] = stairHeadDirection(item);
+        const along = ([x, z]: readonly [number, number]) => x * dx + z * dz;
+        const top = steps[STAIR_STEP_COUNT - 1]!.outline;
+        const far = Math.max(...top.map(along));
+        const edge = stairHeadEdge(item, 3);
+        expect(edge).not.toBeNull();
+        for (const point of edge!) expect(along(point)).toBeCloseTo(far + 0.05);
+        expect(along(stairEndsLocal(item, 3).head)).toBeCloseTo(far);
+
+        // The stairwell covers the top tread.
+        const parts = stairwellParts(item, 3, 3);
+        expect(parts.some((part) => inside(part, centre(top)))).toBe(true);
+
+        // The walker steps off the top the same way, past the head edge.
+        const world = buildWalkWorld({ width: 14, depth: 14, floors: [{ items: [item] }, { items: [] }] });
+        const walk = world.stairsByFloor[0]![0]!;
+        const { toWorld, dir } = headDirection(item);
+        expect(walk.top.dirX * dir[0] + walk.top.dirZ * dir[1]).toBeGreaterThan(0.99);
+        const [ex, ez] = toWorld((edge![0][0] + edge![1][0]) / 2, (edge![0][1] + edge![1][1]) / 2);
+        expect((walk.top.x - ex) * dir[0] + (walk.top.z - ez) * dir[1]).toBeGreaterThan(0);
+      });
+    }
+  }
+
+  it('lays a U out straight when its landing would be shallower than its flights', () => {
+    for (const [width, depth] of [
+      [2, 1.6],
+      [2, 2],
+      [3, 2.4],
+    ] as const) {
+      const item = stair('u-landing', { width, depth });
+      expect(landingLayout(item)).toBeNull();
+      expect(stairSteps(item, 3)).toEqual(stairSteps(stair('straight', { width, depth }), 3));
+    }
+    for (const [width, depth] of [
+      [2, 2.1],
+      [2, 2.6],
+      [1.2, 2.4],
+    ] as const) {
+      const layout = landingLayout(stair('u-landing', { width, depth }))!;
+      expect(layout.landing.z1 - layout.landing.z0).toBeCloseTo(layout.flight);
+    }
   });
 });
