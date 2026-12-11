@@ -51,6 +51,8 @@ export interface CustomPieceSpec {
   color: string;
   category: FurnitureCategory;
   price: number;
+  /** An imported 3D model drawn in the piece's box (#1179, lib/model-import.ts); its shape is then a box. */
+  modelRef?: string;
 }
 
 /** The piece as a catalogue entry, so it is placed through the catalogue's own path (ghost, budget, undo). */
@@ -66,6 +68,7 @@ export function pieceToCatalogItem(spec: CustomPieceSpec): CatalogItem {
     icon: CUSTOM_PIECE_ICON,
     price: spec.price,
     customShape: spec.shape,
+    ...(spec.modelRef !== undefined ? { modelRef: spec.modelRef } : {}),
   };
 }
 

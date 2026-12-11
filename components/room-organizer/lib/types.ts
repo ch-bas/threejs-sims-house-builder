@@ -331,6 +331,12 @@ export interface FurnitureItem {
   restLevel?: number;
   /** The player's own photo on a frame, a TV or a rug (#1111): its image store ref; see lib/user-images.ts. */
   photoRef?: string;
+  /**
+   * A piece of the player's own furniture drawn by an imported 3D model
+   * (#1179, type `custom-box`): the SHA-256 ref of its GLB bytes in the
+   * model store. Where they can't be had the piece is its box; see lib/model-import.ts.
+   */
+  modelRef?: string;
 }
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */

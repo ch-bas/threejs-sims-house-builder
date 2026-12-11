@@ -29,6 +29,7 @@ import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
 import { keys } from './keys';
+import { modelImport } from './model-import';
 import { mood } from './mood';
 import { notices } from './notices';
 import { options } from './options';
@@ -85,6 +86,7 @@ const DE: LanguageCatalogue = {
   furniture,
   game,
   keys,
+  modelImport,
   mood,
   notices,
   options,
