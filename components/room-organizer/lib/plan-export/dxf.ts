@@ -38,7 +38,7 @@ import { electricalPlan, legendKey, linkedLampEnds, symbolShape, type Electrical
 import { floorKeepOut } from '../floor-keep-out';
 import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
-import { isHalfWall } from '../half-walls';
+import { isHalfWallOn } from '../half-walls';
 import { stripXmlIllegal } from '../html-escape';
 import { electrical as ENGLISH } from '../i18n/en/electrical';
 import { doorLeafSpans } from '../opening-style';
@@ -611,7 +611,7 @@ function emitFloor(
   // Interior walls: centrelines (the 0.16 m thickness is a render style).
   // A half wall (#1178) is dashed, as on the plan.
   for (const wall of floor.interiorWalls ?? []) {
-    doc.line('INTERIOR', cad(wall.x1, wall.z1), cad(wall.x2, wall.z2), isHalfWall(wall));
+    doc.line('INTERIOR', cad(wall.x1, wall.z1), cad(wall.x2, wall.z2), isHalfWallOn(wall, floor));
   }
 
   const floorIndex = layout.floors.findIndex((candidate) => candidate === floor || candidate.id === floor.id);

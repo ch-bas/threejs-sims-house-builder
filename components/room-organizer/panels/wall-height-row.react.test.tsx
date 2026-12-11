@@ -48,6 +48,15 @@ describe('WallHeightRow (#1178)', () => {
     expect(playCue).toHaveBeenCalledWith('refused');
   });
 
+  it('on a low storey, stops the slider at its partitions and reads a wall over them as Full', () => {
+    // A 2 m storey's partitions stand 1.6 m.
+    setup(makeFloor({ height: 2, interiorWalls: [{ ...wall, height: 1.2 }] }));
+    expect((screen.getByRole('slider') as HTMLInputElement).max).toBe('1.6');
+    cleanup();
+    setup(makeFloor({ height: 2, interiorWalls: [{ ...wall, height: 1.8 }] }));
+    expect(screen.getByRole('radio', { name: 'Full' }).getAttribute('aria-checked')).toBe('true');
+  });
+
   it('offers nothing for the porch’s back wall', () => {
     setup(makeFloor({ interiorWalls: [{ ...wall, id: ENTRANCE_WALL_ID }] }), ENTRANCE_WALL_ID);
     expect(screen.queryByRole('radio')).toBeNull();

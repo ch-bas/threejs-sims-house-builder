@@ -7,5 +7,6 @@ export const halfWalls: Translation<typeof en> = {
   half: '腰壁',
   top: '上端',
   itemTooTall: 'この壁の{item}はその高さに収まりません。先に移動してください。',
+  openingTooTall: '{item}は取り付けた腰壁より上にはみ出します。',
   decorAbove: '掛けている腰壁より上にはみ出します。',
 };

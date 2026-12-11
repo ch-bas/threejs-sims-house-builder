@@ -1,5 +1,6 @@
 import { cutoutRect, isInsideBuilding, type FootprintBuilding, type FootprintRect } from './footprint';
 import { stackStandY, type GardenStandSite } from './grounds';
+import { splitsRooms } from './half-walls';
 import { fitHungDecor, isCeilingHung, isWallHung, mountBand, pendantBulbY } from './mount-band';
 import { restElevation } from './stacking';
 import { floorElevation, storeyHeight } from './storeys';
@@ -232,7 +233,8 @@ export function roomLampReach(
     if (lamp.outdoors) return best;
     const blocked =
       (notch !== null && crossesRect(lamp, at, notch)) ||
-      walls.some((wall) => segmentsCross(lamp, at, { x: wall.x1, z: wall.z1 }, { x: wall.x2, z: wall.z2 }));
+      // A half wall you see over (#1178) lets the light by.
+      walls.some((wall) => splitsRooms(wall) && segmentsCross(lamp, at, { x: wall.x1, z: wall.z1 }, { x: wall.x2, z: wall.z2 }));
     return blocked ? best : Math.max(best, lampReach(Math.hypot(lamp.x - at.x, lamp.z - at.z), lamp.range));
   }, 0);
 }

@@ -63,7 +63,7 @@ import {
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
-import { itemsOnRemovedWalls, planWallHeight, planWallMove, type WallPatch } from '../lib/wall-edit';
+import { halfWallRefusal, itemsOnRemovedWalls, planWallHeight, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
 import type {
@@ -828,7 +828,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       }));
 
     case 'resizeItem':
-      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, keepsDoorTrack(state, (item) => {
         // Clamp like the room dimensions (#113): a non-finite or oversized
         // value that reached localStorage would fail schema validation on
         // the next load and cost the whole save.
@@ -850,7 +850,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
               )
             : null;
         return { [action.dimension]: value, ...settled };
-      }));
+      })));
 
     // The shape changes the footprint: geometry, so refused while locked
     // like the stairs shape (#209, #636).
@@ -858,13 +858,13 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return patchItem(state, action.id, (item) => (item.locked ? null : { sofaShape: action.shape }));
 
     case 'setSillHeight':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, (item) => {
         // Geometry like a resize: refused while locked (#209), clamped (#113).
         if (item.locked || item.type !== 'window') return null;
         if (action.sillHeight === null) return item.sillHeight === undefined ? null : { sillHeight: undefined };
         if (!Number.isFinite(action.sillHeight)) return null;
         return { sillHeight: Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight)) };
-      });
+      }));
 
     // Stair shape changes the flight and the hole above it — geometry, so
     // refused while locked (#209); the lead-in is clamped to the step count.
@@ -912,7 +912,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // dearer type is refused over a hard budget like any purchase, and a new
     // width re-seats the opening on its wall like a resize (#408).
     case 'setOpeningStyle':
-      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
         const patch = openingStylePatch(item, action.style);
         if (!patch) return null;
@@ -928,7 +928,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
             )
           : null;
         return { ...patch, ...settled };
-      }));
+      })));
 
     case 'setRotation':
       // Raw on purpose apart from the lock: this is the channel the camera
@@ -1660,6 +1660,25 @@ function keepsDoorTrack(state: LayoutState, patch: (item: FurnitureItem) => Item
     const floor = state.layout.floors[state.activeFloorIndex];
     if (!floor) return fields;
     return doorTrackRefusal(next, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) === null ? fields : null;
+  };
+}
+
+/**
+ * `patch`, refused when it would make a door, window or camera on a half
+ * wall rise above it (#1178, `halfWallRefusal`).
+ */
+function keepsHalfWall(state: LayoutState, patch: (item: FurnitureItem) => ItemPatch | null): (item: FurnitureItem) => ItemPatch | null {
+  return (item) => {
+    const fields = patch(item);
+    const floor = state.layout.floors[state.activeFloorIndex];
+    if (fields === null || !floor) return fields;
+    const context = {
+      roomWidth: state.layout.width,
+      roomDepth: state.layout.height,
+      cutout: state.layout.cutout,
+      porch: entrancePlanOutline(state.layout, state.activeFloorIndex),
+    };
+    return halfWallRefusal(item, { ...item, ...fields } as FurnitureItem, floor, context) === null ? fields : null;
   };
 }
 

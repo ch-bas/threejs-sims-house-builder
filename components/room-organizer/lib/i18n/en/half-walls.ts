@@ -7,5 +7,6 @@ export const halfWalls = {
   top: 'Top',
   // lib/wall-edit (planWallHeight), lib/collision-reason
   itemTooTall: 'The {item} on this wall wouldn’t fit under that height. Move it first.',
+  openingTooTall: 'The {item} would rise above the half wall it sits in.',
   decorAbove: 'It would rise above the half wall it hangs on.',
 };

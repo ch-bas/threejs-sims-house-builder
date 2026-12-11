@@ -12,7 +12,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
-import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWall } from '../lib/half-walls';
+import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWallOn } from '../lib/half-walls';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { onLotRun } from '../lib/item-run';
@@ -1136,7 +1136,7 @@ function drawInteriorWalls(
   const halves: InteriorWall[] = [];
   for (const wall of walls) {
     // A half wall (#1178) gets its own line style, after the full walls.
-    if (isHalfWall(wall)) {
+    if (isHalfWallOn(wall, floor)) {
       halves.push(wall);
       continue;
     }

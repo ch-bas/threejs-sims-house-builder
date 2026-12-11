@@ -6,6 +6,7 @@ import { useSelection } from '../contexts';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
+import { useHalfWallGuard } from '../hooks/use-half-wall-guard';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
@@ -26,6 +27,7 @@ import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
 import { isLandingShape, MAX_STAIRS_LEAD_IN, stairTurn, type StairTurn } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { PHOTO_TYPES } from '../lib/user-images';
+import { halfWallRefusalIn } from '../lib/wall-edit';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { smallText } from '../plotcraft/type-floor';
 import { cctvTypeLabel } from './cctv-menu';
@@ -79,6 +81,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
   const t = useT();
   const { actions, recentColors, pushColor, layout } = useRoomEditor();
   const refuse = useRefusal();
+  const refusedByHalfWall = useHalfWallGuard();
   const { selectedItem: item } = useSelection();
   const unit = useLengthUnit();
   // EXPLORE never edits the house, the 2D plan included (#643, #699): the
@@ -134,7 +137,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
     const patch = openingStylePatch(item, style);
     const extra = (patch?.price ?? item.price ?? 0) - (item.price ?? 0);
     // A barn or pocket door needs room along its wall (#1034).
-    const refusal = (patch ? doorTrackRefusalIn({ ...item, ...patch } as FurnitureItem, layout) : null) ?? (extra > 0 ? purchaseRefusal(layout, extra) : null);
+    const refusal =
+      (patch ? doorTrackRefusalIn({ ...item, ...patch } as FurnitureItem, layout) ?? halfWallRefusalIn(item, { ...item, ...patch } as FurnitureItem, layout) : null) ??
+      (extra > 0 ? purchaseRefusal(layout, extra) : null);
     if (refusal !== null) refuse(refusal);
     else actions.setOpeningStyle(item.id, style);
   };
@@ -472,7 +477,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                 step={lengthSliderStep(0.1, unit)}
                 value={item[dimension.key]}
                 format={(v) => formatMetres(v, 2, unit)}
-                onChange={(value) => actions.resizeItem(item.id, dimension.key, value)}
+                onChange={(value) => {
+                  if (!refusedByHalfWall(item, { [dimension.key]: value })) actions.resizeItem(item.id, dimension.key, value);
+                }}
                 labelWidth={14}
                 uppercaseLabel={false}
                 disabled={lockedOff}
@@ -588,7 +595,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               step={lengthSliderStep(0.05, unit)}
               value={windowSillHeight(item)}
               format={(v) => formatMetres(v, 2, unit)}
-              onChange={(value) => actions.setSillHeight(item.id, value)}
+              onChange={(value) => {
+                if (!refusedByHalfWall(item, { sillHeight: value })) actions.setSillHeight(item.id, value);
+              }}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
               title={offHint(t('aItem.lockedSill'))}

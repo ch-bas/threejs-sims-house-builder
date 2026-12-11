@@ -574,6 +574,7 @@ components/
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)
     │   ├── use-refusal.ts               `refuse(message)` for store-reading panels: the refused cue (muted with the sounds) and an error notice (#588, #642)
+    │   ├── use-half-wall-guard.ts       Refuses, with the reason, a size, sill or type that would make a door, window or camera rise above its half wall (#1178)
     │   ├── use-media-query.ts           matchMedia as a hook (false on the server)
     │   ├── use-app-mode.ts              The mode in React (#1036): useAppMode, useToolShown / useToolFilter / useCatalogShown (#1028), useSwitchAppMode (parks the shown house, opens the other mode's by the load rules), useSettleParkedHouses
     │   ├── use-apple-keys.ts            Whether keys are written the Mac way (⌘, ⇧); false on the server (#932)

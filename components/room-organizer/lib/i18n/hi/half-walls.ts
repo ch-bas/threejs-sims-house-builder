@@ -7,5 +7,6 @@ export const halfWalls: Translation<typeof en> = {
   half: 'आधी',
   top: 'ऊपरी सिरा',
   itemTooTall: 'इस दीवार पर लगा {item} उस ऊँचाई के नीचे नहीं समाएगा। पहले उसे हटाएँ।',
+  openingTooTall: '{item} उस आधी दीवार से ऊपर निकल जाएगा जिसमें यह लगा है।',
   decorAbove: 'यह उस आधी दीवार से ऊपर निकल जाएगा जिस पर यह टँगा है।',
 };

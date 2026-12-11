@@ -7,5 +7,6 @@ export const halfWalls: Translation<typeof en> = {
   half: 'Yarım',
   top: 'Üst',
   itemTooTall: 'Bu duvardaki {item} bu yüksekliğe sığmaz. Önce onu taşıyın.',
+  openingTooTall: '{item}, içinde bulunduğu yarım duvarın üstüne taşar.',
   decorAbove: 'Asılı olduğu yarım duvarın üstüne taşar.',
 };

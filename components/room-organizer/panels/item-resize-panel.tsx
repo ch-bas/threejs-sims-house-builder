@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select';
 import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useSelection } from '../contexts';
 import { useExploring } from '../hooks/use-exploring';
+import { useHalfWallGuard } from '../hooks/use-half-wall-guard';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { FURNITURE_CATALOG } from '../lib/constants';
@@ -86,6 +87,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
   const { selectedItem } = useSelection();
   const t = useT();
   const refuseTurn = useRefusal();
+  const refusedByHalfWall = useHalfWallGuard();
   // EXPLORE never edits the house (#643): the colour too, even from a dispatched event.
   const exploring = useExploring();
   if (!selectedItem) return <></>;
@@ -113,7 +115,9 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             dimension={dimension}
             disabled={locked}
             title={lockedTitle}
-            onChange={(value) => actions.resizeItem(item.id, dimension.key, value)}
+            onChange={(value) => {
+              if (!refusedByHalfWall(item, { [dimension.key]: value })) actions.resizeItem(item.id, dimension.key, value);
+            }}
           />
         ))}
 
@@ -258,7 +262,9 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             value={windowSillHeight(item)}
             disabled={locked}
             title={lockedTitle}
-            onChange={(value) => actions.setSillHeight(item.id, value)}
+            onChange={(value) => {
+              if (!refusedByHalfWall(item, { sillHeight: value })) actions.setSillHeight(item.id, value);
+            }}
           />
         )}
 

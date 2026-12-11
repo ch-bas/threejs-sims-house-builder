@@ -16,9 +16,11 @@
 import { blockedDoorIds, doorSwingBlockedBy } from '../door-clearance';
 import { isInsideBuilding } from '../footprint';
 import { footprintArea } from '../geometry';
+import { splitsRooms } from '../half-walls';
 import { isBedType } from '../npc-seats';
 import { doorSwings, openingAxes, type DoorSwing, type PlacedItem } from '../plan-export/plan-geometry';
 import { MAX_ROOM_COVERAGE, type RoomType } from '../room-score';
+import { interiorWallHeight } from '../storeys';
 import { ENTRANCE_DOOR_ID, entrancePlanOutline } from '../street';
 import { isPeoplesBed, segmentsCross, spotPlace, type HouseRoom, type HouseWorld, type Place } from './house-world';
 import type { NeedSpot } from '../npc-needs';
@@ -175,7 +177,9 @@ function tableWalks(world: HouseWorld, spots: readonly FloorSpot[]): HouseFindin
 function tvSeats(world: HouseWorld): HouseFinding[] {
   const out: HouseFinding[] = [];
   for (const storey of world.storeys) {
-    const walls = storey.floor.interiorWalls ?? [];
+    // A half wall you see over (#1178) hides no screen.
+    const full = interiorWallHeight(storey.floor);
+    const walls = (storey.floor.interiorWalls ?? []).filter((wall) => splitsRooms(wall, full));
     for (const tv of storey.floor.items) {
       if (tv.type !== 'tv' || !tv.position) continue;
       const at = tv.position;
