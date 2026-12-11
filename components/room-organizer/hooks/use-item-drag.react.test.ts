@@ -7,7 +7,7 @@ import { liftContactPatches } from '../three/contact-shadow';
 import { useItemDrag } from './use-item-drag';
 import type { LayoutActions } from './use-layout-state';
 
-vi.mock('../three/contact-shadow', () => ({ liftContactPatches: vi.fn() }));
+vi.mock('../three/contact-shadow', () => ({ CONTACT_PLANE_GAP: 0.018, liftContactPatches: vi.fn() }));
 
 describe('useItemDrag — cancelled gestures commit nothing (#207 follow-up)', () => {
   afterEach(cleanup);
