@@ -1229,7 +1229,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       const clonedDimensions = (source.dimensions ?? [])
         .filter((dimension) => dimensionOutsideWalls(state.layout, dimension, PIN_INDOOR_TOLERANCE) === 0)
         .map((dimension, idx) => ({ ...dimension, id: `dim-${action.idSuffix}-${idx}` }));
-      const { dimensions: _sourcePins, ...sourceRest } = source;
+      // Plan notes (#1181) get fresh ids too, and only as many as the house cap still allows.
+      const clonedNotes = (source.notes ?? [])
+        .slice(0, Math.max(0, MAX_NOTES_PER_HOUSE - houseNoteCount(state.layout)))
+        .map((note, idx) => ({ ...note, id: `note-${action.idSuffix}-${idx}` }));
+      const { dimensions: _sourcePins, notes: _sourceNotes, ...sourceRest } = source;
       // Its plan stays with its storey (#936): the copy traces nothing until it gets its own.
       const floor: FloorLayout = {
         ...floorWithoutPlan(sourceRest),
@@ -1239,8 +1243,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         ...(clonedWalls ? { interiorWalls: clonedWalls } : {}),
         ...(clonedZones ? { zones: clonedZones } : {}),
         ...(clonedDimensions.length > 0 ? { dimensions: clonedDimensions } : {}),
-        // Plan notes (#1181) get fresh ids too.
-        ...(source.notes ? { notes: source.notes.map((note, idx) => ({ ...note, id: `note-${action.idSuffix}-${idx}` })) } : {}),
+        ...(clonedNotes.length > 0 ? { notes: clonedNotes } : {}),
         // Fresh ids, as for every other copied thing (#1117).
         ...(source.balconies ? { balconies: source.balconies.map((balcony, idx) => ({ ...balcony, id: `balcony-${action.idSuffix}-${idx}` })) } : {}),
       };
