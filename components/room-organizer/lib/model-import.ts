@@ -27,7 +27,9 @@
  *   file's, one JSON chunk first, one binary chunk second, no other of either;
  * - buffer views don't overlap (their lengths sum to at most the binary
  *   chunk), primitives use only the standard attributes, each as long as the
- *   positions, and the accessors they use sum to at most the binary chunk;
+ *   positions and of the type glTF gives it, and the buffers the loader
+ *   makes of the accessors they use (an interleaved slice once, at its
+ *   stride) sum to at most the binary chunk;
  * - triangles (per node that shows a mesh), vertices, each texture's edge and
  *   all textures' pixels together (again per extra sampler an image is used
  *   with) are capped; texture sizes come from the PNG header (IHDR first) and
@@ -255,19 +257,42 @@ interface Accessor {
   count: number;
   type: string;
   componentType: number;
-  /** What the loader makes of it: its elements' bytes. */
+  /**
+   * The buffer the loader makes of it, keyed as the loader caches it: an
+   * accessor of its own, or an interleaved slice of a strided view that
+   * accessors of the same view, component type, slice and count share.
+   */
+  buffer: string;
+  /** That buffer's bytes: count × element, or count × stride when interleaved. */
   bytes: number;
 }
 
-/** The vertex attributes a still, textured model draws with; any other is refused (the loader would upload it too). */
-const ATTRIBUTES = new Set(['POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0', 'TEXCOORD_1', 'COLOR_0']);
+const FLOAT = 5126;
+const BYTE = 5120;
+const UNSIGNED_BYTE = 5121;
+const SHORT = 5122;
+const UNSIGNED_SHORT = 5123;
+
+/**
+ * The vertex attributes a still, textured model draws with, each with the
+ * types and component types glTF allows (with KHR_mesh_quantization); any
+ * other attribute is refused (the loader would upload it too).
+ */
+const ATTRIBUTES: ReadonlyMap<string, { types: readonly string[]; components: readonly number[] }> = new Map([
+  ['POSITION', { types: ['VEC3'], components: [FLOAT, BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT] }],
+  ['NORMAL', { types: ['VEC3'], components: [FLOAT, BYTE, SHORT] }],
+  ['TANGENT', { types: ['VEC4'], components: [FLOAT, BYTE, SHORT] }],
+  ['TEXCOORD_0', { types: ['VEC2'], components: [FLOAT, BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT] }],
+  ['TEXCOORD_1', { types: ['VEC2'], components: [FLOAT, BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT] }],
+  ['COLOR_0', { types: ['VEC3', 'VEC4'], components: [FLOAT, UNSIGNED_BYTE, UNSIGNED_SHORT] }],
+]);
 
 /**
  * Each accessor: a known layout, a buffer view it fits inside (none would be
  * zero-filled to its count), no sparse storage. Returns each one's count.
  */
 function checkAccessors(json: Json, views: readonly Json[]): Accessor[] {
-  return objects(json, 'accessors', MODEL_LIMITS.accessors).map((accessor) => {
+  return objects(json, 'accessors', MODEL_LIMITS.accessors).map((accessor, at) => {
     if (accessor.sparse !== undefined) refuseWith('unsupported');
     const componentType = typeof accessor.componentType === 'number' ? accessor.componentType : NaN;
     const componentBytes = COMPONENT_BYTES[componentType];
@@ -285,7 +310,10 @@ function checkAccessors(json: Json, views: readonly Json[]): Accessor[] {
     const stride = count(view.byteStride) ?? element;
     if (stride < element) refuseWith('unreadable');
     if (offset + stride * (items - 1) + element > (view.byteLength as number)) refuseWith('unreadable');
-    return { count: items, type: accessor.type as string, componentType, bytes: items * element };
+    // As the loader reads it: a strided view other than the element's size is an interleaved buffer of count × stride.
+    const interleaved = view.byteStride !== undefined && stride !== element;
+    const buffer = interleaved ? `ib:${String(accessor.bufferView)}:${componentType}:${Math.floor(offset / stride)}:${items}` : `a:${at}`;
+    return { count: items, type: accessor.type as string, componentType, buffer, bytes: items * (interleaved ? stride : element) };
   });
 }
 
@@ -305,12 +333,12 @@ function checkMeshes(json: Json, accessors: readonly Accessor[], materials: numb
   const meshes = objects(json, 'meshes', MODEL_LIMITS.meshes);
   let primitives = 0;
   let vertices = 0;
-  const used = new Uint8Array(accessors.length);
+  const buffers = new Set<string>();
   let usedBytes = 0;
   const use = (at: number): Accessor => {
     const accessor = accessors[at]!;
-    if (!used[at]) {
-      used[at] = 1;
+    if (!buffers.has(accessor.buffer)) {
+      buffers.add(accessor.buffer);
       usedBytes += accessor.bytes;
       if (usedBytes > binBytes) refuseWith('unreadable');
     }
@@ -328,10 +356,12 @@ function checkMeshes(json: Json, accessors: readonly Accessor[], materials: numb
       if (primitive.targets !== undefined) refuseWith('unsupported');
       if (!isObject(primitive.attributes)) refuseWith('unreadable');
       const position = use(indexInto(primitive.attributes.POSITION, accessors.length));
-      if (position.type !== 'VEC3') refuseWith('unreadable');
       for (const [name, index] of Object.entries(primitive.attributes)) {
-        if (!ATTRIBUTES.has(name)) refuseWith('unsupported');
-        if (use(indexInto(index, accessors.length)).count !== position.count) refuseWith('unreadable');
+        const allowed = ATTRIBUTES.get(name);
+        if (!allowed) refuseWith('unsupported');
+        const attribute = use(indexInto(index, accessors.length));
+        if (!allowed.types.includes(attribute.type) || !allowed.components.includes(attribute.componentType)) refuseWith('unreadable');
+        if (attribute.count !== position.count) refuseWith('unreadable');
       }
       vertices += position.count;
       if (vertices > MAX_MODEL_VERTICES) refuseWith('too-complex');
