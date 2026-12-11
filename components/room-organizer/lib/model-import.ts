@@ -23,9 +23,15 @@
  *   (materials, texture transform, quantization, lights, which are dropped):
  *   no instancing, compression or other formats; no rigs, morph targets,
  *   animations, points or lines;
+ * - the container is read as the loader reads it: its declared length is the
+ *   file's, one JSON chunk first, one binary chunk second, no other of either;
+ * - buffer views don't overlap (their lengths sum to at most the binary
+ *   chunk), primitives use only the standard attributes, each as long as the
+ *   positions, and the accessors they use sum to at most the binary chunk;
  * - triangles (per node that shows a mesh), vertices, each texture's edge and
- *   all textures' pixels together are capped; texture sizes come from the
- *   PNG and JPEG headers.
+ *   all textures' pixels together (again per extra sampler an image is used
+ *   with) are capped; texture sizes come from the PNG header (IHDR first) and
+ *   the JPEG's one frame header, and the decoded image must match them.
  *
  * How a piece names its model is `lib/model-ref.ts`, the light half the
  * schema and the scene read at once; this half loads with the import form
@@ -151,17 +157,23 @@ function readContainer(bytes: Uint8Array): { json: Json; bin: Uint8Array | null 
   if (view.getUint32(0, true) !== GLB_MAGIC) return 'not-glb';
   if (view.getUint32(4, true) !== 2) return 'unsupported';
   const length = view.getUint32(8, true);
-  if (length > bytes.byteLength || length < 20) return 'unreadable';
+  // The loader reads chunks up to the declared length, keeping the LAST JSON
+  // and BIN chunk it meets: the length must be the file's, the JSON chunk
+  // first, the BIN chunk (if any) second, and neither may come again.
+  if (length !== bytes.byteLength) return 'unreadable';
   let offset = 12;
+  let index = 0;
   let json: Json | null = null;
   let bin: Uint8Array | null = null;
-  while (offset + 8 <= length) {
+  while (offset < length) {
+    if (offset + 8 > length) return 'unreadable';
     const chunkLength = view.getUint32(offset, true);
     const chunkType = view.getUint32(offset + 4, true);
     const start = offset + 8;
     if (start + chunkLength > length) return 'unreadable';
     const data = bytes.subarray(start, start + chunkLength);
-    if (chunkType === CHUNK_JSON && json === null) {
+    if (index === 0) {
+      if (chunkType !== CHUNK_JSON) return 'unreadable';
       try {
         const parsed: unknown = JSON.parse(new TextDecoder().decode(data));
         if (!isObject(parsed)) return 'unreadable';
@@ -169,12 +181,16 @@ function readContainer(bytes: Uint8Array): { json: Json; bin: Uint8Array | null 
       } catch {
         return 'unreadable';
       }
-    } else if (chunkType === CHUNK_BIN && bin === null) {
+    } else if (chunkType === CHUNK_JSON || (chunkType === CHUNK_BIN && index !== 1)) {
+      return 'unreadable';
+    } else if (chunkType === CHUNK_BIN) {
       bin = data;
     }
+    // Any other chunk type is skipped, as the loader skips it.
     offset = start + chunkLength;
+    index += 1;
   }
-  return json ? { json, bin } : 'unreadable';
+  return json && offset === length ? { json, bin } : 'unreadable';
 }
 
 /**
@@ -209,17 +225,24 @@ function checkEverywhere(json: Json): void {
 const COMPONENT_BYTES: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
 const TYPE_COMPONENTS: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
-/** Each buffer view inside the binary chunk; their lengths. */
+/**
+ * Each buffer view inside the binary chunk, and all of them together no
+ * longer than it: the loader copies every view, so views laid over the same
+ * bytes again and again would copy the file hundreds of times.
+ */
 function checkBufferViews(json: Json, bin: Uint8Array | null): Json[] {
   const buffers = objects(json, 'buffers', 1, 'unsupported');
   const views = objects(json, 'bufferViews', MODEL_LIMITS.bufferViews);
   if (views.length > 0 && (!bin || buffers.length !== 1)) refuseWith('unreadable');
+  let total = 0;
   for (const view of views) {
     // The file's own binary chunk only: another buffer index would be fetched from the page's address.
     if (view.buffer !== 0) refuseWith('unsupported');
     const start = count(view.byteOffset ?? 0);
     const length = count(view.byteLength);
     if (start === null || length === null || !bin || start + length > bin.byteLength) refuseWith('unreadable');
+    total += length;
+    if (total > bin.byteLength) refuseWith('unreadable');
     if (view.byteStride !== undefined) {
       const stride = count(view.byteStride);
       if (stride === null || stride < 4 || stride > 252) refuseWith('unreadable');
@@ -228,11 +251,22 @@ function checkBufferViews(json: Json, bin: Uint8Array | null): Json[] {
   return views;
 }
 
+interface Accessor {
+  count: number;
+  type: string;
+  componentType: number;
+  /** What the loader makes of it: its elements' bytes. */
+  bytes: number;
+}
+
+/** The vertex attributes a still, textured model draws with; any other is refused (the loader would upload it too). */
+const ATTRIBUTES = new Set(['POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0', 'TEXCOORD_1', 'COLOR_0']);
+
 /**
  * Each accessor: a known layout, a buffer view it fits inside (none would be
  * zero-filled to its count), no sparse storage. Returns each one's count.
  */
-function checkAccessors(json: Json, views: readonly Json[]): Array<{ count: number; type: string; componentType: number }> {
+function checkAccessors(json: Json, views: readonly Json[]): Accessor[] {
   return objects(json, 'accessors', MODEL_LIMITS.accessors).map((accessor) => {
     if (accessor.sparse !== undefined) refuseWith('unsupported');
     const componentType = typeof accessor.componentType === 'number' ? accessor.componentType : NaN;
@@ -251,7 +285,7 @@ function checkAccessors(json: Json, views: readonly Json[]): Array<{ count: numb
     const stride = count(view.byteStride) ?? element;
     if (stride < element) refuseWith('unreadable');
     if (offset + stride * (items - 1) + element > (view.byteLength as number)) refuseWith('unreadable');
-    return { count: items, type: accessor.type as string, componentType };
+    return { count: items, type: accessor.type as string, componentType, bytes: items * element };
   });
 }
 
@@ -261,11 +295,27 @@ function primitiveTriangles(mode: number, vertices: number): number {
   return Math.max(0, vertices - 2);
 }
 
-/** The meshes' triangles each and the vertices of all of them. */
-function checkMeshes(json: Json, accessors: ReadonlyArray<{ count: number; type: string; componentType: number }>, materials: number): { triangles: number[]; vertices: number } {
+/**
+ * The meshes' triangles each and the vertices of all of them. Only the
+ * standard attributes, each as long as the positions, and all the accessors
+ * the primitives draw from together no larger than the binary chunk: the
+ * same bytes read as a hundred attributes would be uploaded a hundred times.
+ */
+function checkMeshes(json: Json, accessors: readonly Accessor[], materials: number, binBytes: number): { triangles: number[]; vertices: number } {
   const meshes = objects(json, 'meshes', MODEL_LIMITS.meshes);
   let primitives = 0;
   let vertices = 0;
+  const used = new Uint8Array(accessors.length);
+  let usedBytes = 0;
+  const use = (at: number): Accessor => {
+    const accessor = accessors[at]!;
+    if (!used[at]) {
+      used[at] = 1;
+      usedBytes += accessor.bytes;
+      if (usedBytes > binBytes) refuseWith('unreadable');
+    }
+    return accessor;
+  };
   const triangles = meshes.map((mesh) => {
     const parts = objects(mesh, 'primitives', MODEL_LIMITS.primitives);
     primitives += parts.length;
@@ -277,14 +327,17 @@ function checkMeshes(json: Json, accessors: ReadonlyArray<{ count: number; type:
       // Morph targets: refused, as animations are.
       if (primitive.targets !== undefined) refuseWith('unsupported');
       if (!isObject(primitive.attributes)) refuseWith('unreadable');
-      for (const index of Object.values(primitive.attributes)) indexInto(index, accessors.length);
-      const position = accessors[indexInto(primitive.attributes.POSITION, accessors.length)]!;
+      const position = use(indexInto(primitive.attributes.POSITION, accessors.length));
       if (position.type !== 'VEC3') refuseWith('unreadable');
+      for (const [name, index] of Object.entries(primitive.attributes)) {
+        if (!ATTRIBUTES.has(name)) refuseWith('unsupported');
+        if (use(indexInto(index, accessors.length)).count !== position.count) refuseWith('unreadable');
+      }
       vertices += position.count;
       if (vertices > MAX_MODEL_VERTICES) refuseWith('too-complex');
       let drawnVertices = position.count;
       if (primitive.indices !== undefined) {
-        const indices = accessors[indexInto(primitive.indices, accessors.length)]!;
+        const indices = use(indexInto(primitive.indices, accessors.length));
         if (indices.type !== 'SCALAR' || ![5121, 5123, 5125].includes(indices.componentType)) refuseWith('unreadable');
         drawnVertices = indices.count;
       }
@@ -328,31 +381,90 @@ function checkNodes(json: Json, meshTriangles: readonly number[]): number {
   return triangles;
 }
 
-/** Width and height of a PNG or JPEG from its header, or null. */
-export function imageSize(data: Uint8Array): { width: number; height: number } | null {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  // PNG: the signature, then IHDR's width and height.
-  if (data.byteLength >= 24 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) {
-    return { width: view.getUint32(16), height: view.getUint32(20) };
-  }
-  // JPEG: walk the markers to the first start-of-frame.
-  if (data.byteLength >= 4 && data[0] === 0xff && data[1] === 0xd8) {
-    let offset = 2;
-    while (offset + 9 <= data.byteLength) {
-      if (data[offset] !== 0xff) return null;
-      const marker = data[offset + 1]!;
-      if (marker === 0xff) {
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const IHDR = 0x49484452;
+
+/** A start-of-frame marker: the one that gives the image's size. */
+function isFrameMarker(marker: number): boolean {
+  return marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+}
+
+/** Markers with a length a JPEG may carry outside its scans: tables, restart interval, comments, APPn. */
+function isTableMarker(marker: number): boolean {
+  return marker === 0xc4 || marker === 0xcc || marker === 0xdb || marker === 0xdd || marker === 0xfe || (marker >= 0xe0 && marker <= 0xef);
+}
+
+/**
+ * A JPEG's size from its one frame header. The whole file is walked, scans
+ * included, so a small decoy frame can't hide the real one behind it:
+ * a second frame, a marker it doesn't know, a restart or a scan before the
+ * frame, or a height set later (DNL) are refused.
+ */
+function jpegSize(data: Uint8Array, view: DataView): { width: number; height: number } | null {
+  let offset = 2;
+  let size: { width: number; height: number } | null = null;
+  let inScan = false;
+  while (offset < data.byteLength) {
+    if (inScan) {
+      // Entropy-coded bytes: FF 00 is a data byte, FF D0-D7 a restart, FF FF fill.
+      if (data[offset] !== 0xff) {
         offset += 1;
         continue;
       }
-      const segment = view.getUint16(offset + 2);
-      const isFrame = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-      if (isFrame) return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) };
-      if (segment < 2) return null;
-      offset += 2 + segment;
+      const next = data[offset + 1];
+      if (next === undefined) break;
+      if (next === 0xff) offset += 1;
+      else if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) offset += 2;
+      else inScan = false;
+      continue;
     }
+    if (data[offset] !== 0xff) return null;
+    const marker = data[offset + 1];
+    if (marker === undefined) break;
+    if (marker === 0xff) {
+      offset += 1;
+      continue;
+    }
+    // TEM and restarts carry no length.
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      if (!size) return null;
+      offset += 2;
+      continue;
+    }
+    if (marker === 0xd9) break;
+    if (offset + 4 > data.byteLength) break;
+    const segment = view.getUint16(offset + 2);
+    if (segment < 2) return null;
+    if (isFrameMarker(marker)) {
+      if (size || segment < 8 || offset + 9 > data.byteLength) return null;
+      size = { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) };
+    } else if (marker === 0xda) {
+      if (!size) return null;
+      inScan = true;
+    } else if (!isTableMarker(marker)) {
+      return null;
+    }
+    offset += 2 + segment;
   }
+  return size;
+}
+
+/** Width and height of a PNG (its IHDR, the first chunk) or a JPEG (its one frame), or null. */
+export function imageSize(data: Uint8Array): { width: number; height: number } | null {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (data.byteLength >= 24 && PNG_SIGNATURE.every((byte, at) => data[at] === byte)) {
+    if (view.getUint32(8) !== 13 || view.getUint32(12) !== IHDR) return null;
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (data.byteLength >= 4 && data[0] === 0xff && data[1] === 0xd8) return jpegSize(data, view);
   return null;
+}
+
+/** A decoded image is the size its header said (turned a quarter by its EXIF orientation at most). */
+export function decodedAsChecked(bitmap: { width: number; height: number }, expected: { width: number; height: number }): boolean {
+  const same = bitmap.width === expected.width && bitmap.height === expected.height;
+  const turned = bitmap.width === expected.height && bitmap.height === expected.width;
+  return same || turned;
 }
 
 /** The images (PNG or JPEG in the binary chunk), their sizes and pixels together; textures and samplers in range. */
@@ -366,6 +478,7 @@ function checkImages(json: Json, views: readonly Json[], bin: Uint8Array | null)
   }
   let maxTextureEdge = 0;
   let texturePixels = 0;
+  const pixels: number[] = [];
   for (const image of images) {
     if (image.mimeType !== 'image/png' && image.mimeType !== 'image/jpeg') refuseWith('unsupported');
     if (image.bufferView === undefined || !bin) refuseWith('unreadable');
@@ -376,10 +489,22 @@ function checkImages(json: Json, views: readonly Json[], bin: Uint8Array | null)
     const edge = Math.max(size.width, size.height);
     if (edge > MAX_MODEL_TEXTURE_EDGE) refuseWith('texture-too-large');
     maxTextureEdge = Math.max(maxTextureEdge, edge);
+    pixels.push(size.width * size.height);
     texturePixels += size.width * size.height;
     if (texturePixels > MAX_MODEL_TEXTURE_PIXELS) refuseWith('textures-too-large');
   }
-  return { textures: images.length, maxTextureEdge, texturePixels };
+  // One image under two samplers is two textures on the GPU: each pair counts its pixels again.
+  const pairs = new Set<string>();
+  let gpuPixels = 0;
+  for (const texture of textures) {
+    if (texture.source === undefined) continue;
+    const pair = `${String(texture.source)}:${String(texture.sampler)}`;
+    if (pairs.has(pair)) continue;
+    pairs.add(pair);
+    gpuPixels += pixels[texture.source as number]!;
+    if (gpuPixels > MAX_MODEL_TEXTURE_PIXELS) refuseWith('textures-too-large');
+  }
+  return { textures: images.length, maxTextureEdge, texturePixels: Math.max(texturePixels, gpuPixels) };
 }
 
 /**
@@ -402,7 +527,7 @@ export function inspectGlb(bytes: Uint8Array): GlbInspection {
     const accessors = checkAccessors(json, views);
     const materials = objects(json, 'materials', MODEL_LIMITS.materials).length;
     const images = checkImages(json, views, bin);
-    const meshes = checkMeshes(json, accessors, materials);
+    const meshes = checkMeshes(json, accessors, materials, bin?.byteLength ?? 0);
     const triangles = checkNodes(json, meshes.triangles);
     if (triangles === 0) refuseWith('no-geometry');
     return { ok: true, summary: { triangles, vertices: meshes.vertices, ...images } };
