@@ -215,3 +215,17 @@ describe('buildExportBuilding (#373)', () => {
     for (const spy of disposed) expect(spy).toHaveBeenCalled();
   });
 });
+
+describe('half walls in the GLB (#1178)', () => {
+  it('builds a half wall at its own height', () => {
+    const layout = twoStoreys();
+    const ground = layout.floors[0]!;
+    const half = { ...layout, floors: [{ ...ground, interiorWalls: [{ ...ground.interiorWalls![0]!, height: 1.1 }] }, layout.floors[1]!] };
+    const root = buildExportBuilding(THREE, half);
+    const wall = storeys(root)[0]!.children.find((child) => child.name === 'Interior wall iw1')!;
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(wall);
+    expect(box.max.y - box.min.y).toBeCloseTo(1.1, 6);
+    disposeObject(root);
+  });
+});

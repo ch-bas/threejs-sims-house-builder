@@ -16,6 +16,8 @@ export function describeCollision(reason: CollisionReason, items: readonly Furni
       return t('refusals.collisionStairwell');
     case 'partition':
       return t('refusals.collisionPartition');
+    case 'halfWall':
+      return t('halfWalls.decorAbove');
     case 'post':
       return t('extensions.collisionPost');
     case 'item': {

@@ -275,3 +275,23 @@ describe('a partition end on the shell stops short of it (#660)', () => {
     expect(hits(0)).toBeGreaterThan(0);
   });
 });
+
+describe('half walls (#1178)', () => {
+  const build = (wall: typeof WALL & { height?: number }, wallHeight: number) => {
+    const scene = new THREE.Scene();
+    renderInteriorWalls(THREE, scene, [wall], 3, undefined, { wallHeight });
+    return heightOf(wallMesh(scene));
+  };
+
+  it('stands at its own height, from the storey floor', () => {
+    const { min, max } = build({ ...WALL, height: 1.1 }, 2.6);
+    expect(min).toBeCloseTo(3, 6);
+    expect(max).toBeCloseTo(4.1, 6);
+  });
+
+  it('keeps its height in the walkthrough, never above the storey’s partitions', () => {
+    expect(build({ ...WALL, height: 1.1 }, 2.99).max).toBeCloseTo(4.1, 6);
+    expect(build({ ...WALL, height: 2 }, 1.4).max).toBeCloseTo(4.4, 6);
+    expect(build(WALL, 2.6).max).toBeCloseTo(5.6, 6);
+  });
+});

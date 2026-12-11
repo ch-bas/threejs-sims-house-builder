@@ -19,6 +19,7 @@
 import { outsidePattern } from './facade';
 import { floorKeepOut } from './floor-keep-out';
 import { onFootprintEdge, footprintOutline, shellWalls } from './footprint';
+import { partitionHeight } from './half-walls';
 import { isOpening } from './opening-snap';
 import { detectRooms, floorRooms, hasTooManyWalls, keepOutRing, onRing, pointInRing, type DetectedRoom } from './room-detect';
 import { fitOpeningToStorey, storeyHeight } from './storeys';
@@ -325,17 +326,20 @@ export function measureRooms(layout: RoomLayout): RoomMeasure[] {
           const inside = insidePoint(room, edge);
           // The face's finish: a partition's own side, else the storey's (shell and porch walls).
           let pattern = insidePattern;
+          // A half wall (#1178) is finished to its top.
+          let faceHeight = height;
           if (!onFootprintEdge(layout, mid.x, mid.z, EDGE_TOLERANCE)) {
             coverWalls(covered, walls, edge, inside);
             const wall = walls.find((candidate) => toSegment(wallSegment(candidate), mid).distance <= EDGE_TOLERANCE);
             if (wall) pattern = wallSidePattern(wall, wallSideAt(wall, inside));
+            if (wall) faceHeight = partitionHeight(wall, height);
           }
           const open = length - stripBesideWells(edge, inside, wells);
           if (open < EDGE_TOLERANCE) continue;
           // An opening counts once per room, on the first face it sits in.
           const onFace = openingsOnEdge(edge, openings, height).filter((opening) => !seen.has(opening.id));
           for (const opening of onFace) seen.add(opening.id);
-          const net = Math.max(0, open * height - onFace.reduce((sum, opening) => sum + opening.area, 0));
+          const net = Math.max(0, open * faceHeight - onFace.reduce((sum, opening) => sum + opening.area, 0));
           const doorWidth = onFace.filter((opening) => opening.door).reduce((sum, opening) => sum + opening.width, 0);
           addFace(tally, pattern, net, Math.max(0, open - doorWidth));
         }
@@ -370,7 +374,7 @@ export function measureRooms(layout: RoomLayout): RoomMeasure[] {
             const width = Math.min(item.width, piece);
             return [{ area: width * fitOpeningToStorey(item, height).height, width: item.type === 'door' ? width : 0 }];
           });
-          const net = Math.max(0, piece * height - gaps.reduce((sum, gap) => sum + gap.area, 0));
+          const net = Math.max(0, piece * partitionHeight(wall, height) - gaps.reduce((sum, gap) => sum + gap.area, 0));
           const skirting = Math.max(0, piece - gaps.reduce((sum, gap) => sum + gap.width, 0));
           addFace(tallies[index] ?? loose, wallSidePattern(wall, side), net, skirting);
         }

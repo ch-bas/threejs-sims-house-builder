@@ -1,12 +1,13 @@
 import { canopyBaseAgainst } from './canopy';
 import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
+import { decorAboveHalfWall } from './half-walls';
 import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
 import { isStackable, isStackSurface, restElevation, restingParent } from './stacking';
 import { interiorWallHeight } from './storeys';
+import { FLOOR_HEIGHT_METERS, type FootprintCutout, type FurnitureItem, type InteriorWall, type Vec2 } from './types';
 import { buildWalkColliders, type WalkCollider } from './walk-collision';
-import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
 
 export function boundingRadius(item: Pick<FurnitureItem, 'width' | 'depth'>): number {
   return Math.hypot(item.width / 2, item.depth / 2);
@@ -462,7 +463,7 @@ function hangsClearOfPartitions(item: FurnitureItem, storeyHeight: number | unde
  * room, `bounds` an indoor one leaving it.
  */
 export type CollisionReason =
-  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' | 'post' }
+  | { kind: 'bounds' | 'building' | 'porch' | 'stairwell' | 'partition' | 'post' | 'halfWall' }
   | { kind: 'item'; id: string };
 
 /** The first rule the item breaks, or null when it stands clear. The one home of those rules. */
@@ -508,6 +509,13 @@ export function collisionReason(
     straddlesInteriorWall(item, allItems, interiorWalls, roomWidth, roomDepth, keepOut.find((rect) => rect.cutout)?.cutout)
   ) {
     return { kind: 'partition' };
+  }
+  // Decor hung on a half wall ends below its top (#1178).
+  if (
+    interiorWalls.length > 0 &&
+    decorAboveHalfWall(item, interiorWalls, context.storeyHeight ?? FLOOR_HEIGHT_METERS, roomWidth, roomDepth, keepOut.find((rect) => rect.cutout)?.cutout)
+  ) {
+    return { kind: 'halfWall' };
   }
   return overlapped();
 }

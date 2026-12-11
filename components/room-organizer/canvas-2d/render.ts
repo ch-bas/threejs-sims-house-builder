@@ -12,6 +12,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWall } from '../lib/half-walls';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { onLotRun } from '../lib/item-run';
@@ -39,7 +40,7 @@ import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
 import type { RoomSunHours } from '../lib/sun-hours';
-import type { FloorLayout, FurnitureItem, GroundKind, RoomLayout, Vec2, WallId } from '../lib/types';
+import type { FloorLayout, FurnitureItem, GroundKind, InteriorWall, RoomLayout, Vec2, WallId } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
 
 export { computeFloorPlanPlacement } from '../lib/floor-plan-fit';
@@ -1128,10 +1129,48 @@ function drawInteriorWalls(
   ctx.strokeStyle = '#555';
   ctx.lineCap = 'butt';
   ctx.lineWidth = Math.max(2, INTERIOR_WALL_THICKNESS * scale);
+  const halves: InteriorWall[] = [];
   for (const wall of walls) {
+    // A half wall (#1178) gets its own line style, after the full walls.
+    if (isHalfWall(wall)) {
+      halves.push(wall);
+      continue;
+    }
     ctx.beginPath();
     ctx.moveTo(offsetX + (wall.x1 + halfW) * scale, offsetY + (wall.z1 + halfD) * scale);
     ctx.lineTo(offsetX + (wall.x2 + halfW) * scale, offsetY + (wall.z2 + halfD) * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (halves.length > 0) drawHalfWalls(ctx, halves, offsetX + halfW * scale, offsetY + halfD * scale, scale);
+}
+
+/**
+ * Half walls (#1178): the wall's band pale, a dashed line down its middle,
+ * the plan convention for a wall you see over. The SVG and DXF draw the same.
+ */
+function drawHalfWalls(ctx: CanvasRenderingContext2D, walls: readonly InteriorWall[], originX: number, originY: number, scale: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#555';
+  ctx.lineCap = 'butt';
+  for (const wall of walls) {
+    const x1 = originX + wall.x1 * scale;
+    const y1 = originY + wall.z1 * scale;
+    const x2 = originX + wall.x2 * scale;
+    const y2 = originY + wall.z2 * scale;
+    ctx.globalAlpha = HALF_WALL_PLAN_ALPHA;
+    ctx.setLineDash([]);
+    ctx.lineWidth = Math.max(2, INTERIOR_WALL_THICKNESS * scale);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash(HALF_WALL_PLAN_DASH);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
     ctx.stroke();
   }
   ctx.restore();

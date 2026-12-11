@@ -11,6 +11,7 @@ import { repairBalconies } from './extensions';
 import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
 import { cutoutFits, footprintOutline, isFootprintCutout } from './footprint';
 import { repairGrounds } from './grounds';
+import { isHalfWallHeight } from './half-walls';
 import { isOpeningStyle } from './opening-style';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensionLength, isPinnedDimension } from './plan-dimensions';
 import { isPlanImageRef } from './plan-image-ref';
@@ -263,6 +264,8 @@ export function isFloorLayout(value: unknown): value is FloorLayout {
       }
       if (!isOptionalString(wall.color) || !isOptionalString(wall.colorB)) return false;
       if (!isOptionalWallPattern(wall.pattern) || !isOptionalWallPattern(wall.patternB)) return false;
+      // A half wall's top (#1178): a number, or the save is not ours; out of range loads full (repairWall).
+      if (wall.height !== undefined && !isFiniteNumber(wall.height)) return false;
     }
   }
   // Storey height feeds every floor's elevation and the roof base: a zero,
@@ -496,7 +499,7 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
-const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true, image: true, imageB: true });
+const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true, image: true, imageB: true, height: true });
 const DIMENSION_KEYS = keysOf<PinnedDimension>({ id: true, a: true, b: true, offset: true });
 const ZONE_KEYS = keysOf<RoomZone>({ id: true, name: true, color: true, x: true, z: true, w: true, d: true, outline: true, holes: true, floorPattern: true, floorColor: true });
 const ROOF_KEYS = keysOf<RoofSpec>({ style: true, color: true, pitch: true, ridge: true, dormers: true });
@@ -684,7 +687,11 @@ function repairWall(wall: InteriorWall): InteriorWall {
   };
   if (wall.color !== undefined) patch.color = capText(wall.color, MAX_COLOR_LENGTH);
   if (wall.colorB !== undefined) patch.colorB = capText(wall.colorB, MAX_COLOR_LENGTH);
-  return repairSurfaceImages(rebuild(wall, WALL_KEYS, patch), ['image', 'imageB']);
+  const repaired = repairSurfaceImages(rebuild(wall, WALL_KEYS, patch), ['image', 'imageB']);
+  // A half wall's top out of range (#1178) is dropped: the wall loads at full height.
+  if (repaired.height === undefined || isHalfWallHeight(repaired.height)) return repaired;
+  const { height: _bad, ...full } = repaired;
+  return full;
 }
 
 /** An empty floor colour means none: the storey's stands in (#720). */
