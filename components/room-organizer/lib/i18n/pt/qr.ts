@@ -19,4 +19,6 @@ export const qr: Translation<typeof en> = {
   tooLong: 'O link desta casa tem {length} caracteres, longo demais para um código QR (no máximo {max}). Compartilhe o link ou o arquivo da casa.',
   tooLargeForLink: 'Esta casa é grande demais para um link, então também não pode virar um código QR. Compartilhe o arquivo da casa.',
   failed: 'Não foi possível criar o código.',
+  notLoaded: 'Não foi possível carregar o criador de código QR. Verifique sua conexão e tente de novo.',
+  noArHere: 'Este navegador não consegue iniciar RA. Abra o link em um iPhone, iPad ou celular Android com RA.',
 };

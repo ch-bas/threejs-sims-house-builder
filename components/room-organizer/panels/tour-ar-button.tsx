@@ -5,10 +5,10 @@ import { useRoomEditor } from '../contexts';
 import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
 import { useWebXrAr } from '../hooks/use-webxr-ar';
-import { takeArRequest } from '../lib/ar-handoff';
+import { takeArRequest, tourArChoice } from '../lib/ar-handoff';
 import { countEvent } from '../lib/visit-count';
 import { InlineIcon } from '../plotcraft/icon';
-import { useImmersiveArSupported } from './webxr-ar-entry';
+import { useImmersiveArProbe } from './webxr-ar-entry';
 
 /** A held Enter or Space presses once, not once per repeat. */
 function swallowRepeat(event: KeyboardEvent<HTMLElement>): void {
@@ -20,8 +20,8 @@ function swallowRepeat(event: KeyboardEvent<HTMLElement>): void {
  * AR code shows "View in AR" in its bar, where the phone can do AR. With
  * Quick Look (iPhone, iPad) the model is built as soon as the house is in,
  * so the first tap is the real `rel="ar"` link Safari needs; with WebXR
- * (Android) the tap starts the session. A tour from a plain link, or a
- * phone without AR, shows nothing.
+ * (Android) the tap starts the session. A phone that can do neither says
+ * so, as the code promised AR; a tour from a plain link shows nothing.
  */
 export function TourArButton({ ready }: { ready: boolean }): JSX.Element | null {
   // Read after mount: the static export prerenders without a location.
@@ -34,7 +34,24 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
   const t = useT();
   const { layout, isReady } = useRoomEditor();
   const usdz = useUsdzExport(layout);
-  const webXrSupported = useImmersiveArSupported();
+  const webXrSupported = useImmersiveArProbe();
+  // Quick Look's own answer, with its wait: "no AR here" only once both checks are in.
+  const [quickLook, setQuickLook] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import('../lib/ar-view').then(
+      (ar) => {
+        if (live) setQuickLook(ar.quickLookSupported());
+      },
+      () => {
+        if (live) setQuickLook(false);
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const choice = tourArChoice(quickLook, webXrSupported);
   const webXr = useWebXrAr();
   const prepared = useRef(false);
   const canPrepare = ready && isReady && usdz.arView;
@@ -46,6 +63,11 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
     prepared.current = true;
     build();
   }, [canPrepare, build]);
+
+  // WebXR: the session's code fetched before the tap, which may lose its activation waiting on the network (#1119).
+  useEffect(() => {
+    if (choice === 'webxr') import('../three/webxr-session').catch(() => {});
+  }, [choice]);
 
   if (usdz.arView) {
     if (usdz.state.kind === 'ready') {
@@ -80,7 +102,14 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
       </button>
     );
   }
-  if (!webXrSupported) return null;
+  if (choice === 'pending') return null;
+  if (choice === 'none') {
+    return (
+      <span role="status" style={{ flex: '1 1 160px', padding: '2px 10px', fontSize: 11, lineHeight: 1.3, color: 'var(--pc-paper-soft)' }}>
+        {t('qr.noArHere')}
+      </span>
+    );
+  }
   return (
     <button
       type="button"

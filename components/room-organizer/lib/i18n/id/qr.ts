@@ -19,4 +19,6 @@ export const qr: Translation<typeof en> = {
   tooLong: 'Tautan rumah ini panjangnya {length} karakter, terlalu panjang untuk kode QR (paling banyak {max}). Bagikan tautan atau file rumah sebagai gantinya.',
   tooLargeForLink: 'Rumah ini terlalu besar untuk tautan, jadi juga tidak dapat menjadi kode QR. Bagikan file rumah sebagai gantinya.',
   failed: 'Kode tidak dapat dibuat.',
+  notLoaded: 'Pembuat kode QR tidak dapat dimuat. Periksa koneksi Anda dan coba lagi.',
+  noArHere: 'Browser ini tidak dapat memulai AR. Buka tautan di iPhone, iPad, atau ponsel Android yang mendukung AR.',
 };

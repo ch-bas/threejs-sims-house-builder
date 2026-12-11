@@ -19,4 +19,6 @@ export const qr: Translation<typeof en> = {
   tooLong: 'Bu evin bağlantısı {length} karakter uzunluğunda; bir QR kodu için çok uzun (en fazla {max}). Bunun yerine bağlantıyı veya ev dosyasını paylaşın.',
   tooLargeForLink: 'Bu ev bir bağlantı için çok büyük, bu yüzden QR kodu da olamaz. Bunun yerine ev dosyasını paylaşın.',
   failed: 'Kod oluşturulamadı.',
+  notLoaded: 'QR kodu oluşturucu yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.',
+  noArHere: 'Bu tarayıcı AR başlatamaz. Bağlantıyı bir iPhone’da, iPad’de veya AR destekli bir Android telefonda açın.',
 };

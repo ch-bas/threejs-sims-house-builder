@@ -9,7 +9,7 @@ import type { RoomLayout } from './types';
 const ORIGIN = 'https://example.com/house/';
 
 function house(): RoomLayout {
-  const layout = parseStoredLayout(JSON.parse(JSON.stringify({ name: 'Test', ...ROOM_TEMPLATES.bedroom })));
+  const layout = parseStoredLayout(JSON.parse(JSON.stringify({ ...ROOM_TEMPLATES.bedroom, name: 'Test' })));
   if (!layout) throw new Error('template did not parse');
   return layout;
 }
