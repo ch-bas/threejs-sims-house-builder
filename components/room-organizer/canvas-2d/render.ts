@@ -12,6 +12,7 @@ import { floorKeepOut } from '../lib/floor-keep-out';
 import { floorPlanPlacement, planIsDrawing, storeyIsTraced, storeyPlanFit } from '../lib/floor-plan-fit';
 import { cutoutRect, rotatedHalfExtents, shellWalls } from '../lib/footprint';
 import { areaInUnit, areaUnitSymbol, formatArea, formatMetres, formatNumber, formatSize, getDisplayUnit, type LengthUnit } from '../lib/format';
+import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWallOn } from '../lib/half-walls';
 import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { onLotRun } from '../lib/item-run';
@@ -29,7 +30,9 @@ import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
+import { drawPlanNotes } from './plan-notes';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
+import { hatchFootprint, heatColor, heatLegendGradient, WARNING_DASH } from './safe-overlays';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
 import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
 import type { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
@@ -39,7 +42,7 @@ import type { GroundRect } from '../lib/grounds';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { Insets, Rect } from '../lib/scene-insets';
 import type { RoomSunHours } from '../lib/sun-hours';
-import type { FloorLayout, FurnitureItem, GroundKind, RoomLayout, Vec2, WallId } from '../lib/types';
+import type { FloorLayout, FurnitureItem, GroundKind, InteriorWall, RoomLayout, Vec2, WallId } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
 
 export { computeFloorPlanPlacement } from '../lib/floor-plan-fit';
@@ -94,6 +97,8 @@ export interface Render2DOptions {
   hasCollision: (item: FurnitureItem) => boolean;
   /** Wash a door's swing amber where something stands in it (#917): the editor's plan, not prints or thumbnails. */
   swingWarnings?: boolean | undefined;
+  /** The editor's own plan on screen: the Show notes switch (#1181) applies here only, never to a print. */
+  editorPlan?: boolean | undefined;
   /** The plan checks (#1107, #1108): the kitchen triangle and the access marks. The editor's plan only. */
   planChecks?: PlanChecksOverlay | undefined;
   /**
@@ -414,6 +419,10 @@ export function render2DTopDown(options: Render2DOptions): void {
   }
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
+  // Plan notes (#1181): over the plan, like the pins, but beneath the
+  // selection: the picked items' outlines go back on top, and the selected
+  // wall's and zone's handles are drawn later. Never on a thumbnail.
+  if (!options.thumbnail && drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale, options.editorPlan === true)) drawSelectionOutlines(ctx, options, offsetX, offsetY, scale);
 
   const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {
@@ -1128,10 +1137,48 @@ function drawInteriorWalls(
   ctx.strokeStyle = '#555';
   ctx.lineCap = 'butt';
   ctx.lineWidth = Math.max(2, INTERIOR_WALL_THICKNESS * scale);
+  const halves: InteriorWall[] = [];
   for (const wall of walls) {
+    // A half wall (#1178) gets its own line style, after the full walls.
+    if (isHalfWallOn(wall, floor)) {
+      halves.push(wall);
+      continue;
+    }
     ctx.beginPath();
     ctx.moveTo(offsetX + (wall.x1 + halfW) * scale, offsetY + (wall.z1 + halfD) * scale);
     ctx.lineTo(offsetX + (wall.x2 + halfW) * scale, offsetY + (wall.z2 + halfD) * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+  if (halves.length > 0) drawHalfWalls(ctx, halves, offsetX + halfW * scale, offsetY + halfD * scale, scale);
+}
+
+/**
+ * Half walls (#1178): the wall's band pale, a dashed line down its middle,
+ * the plan convention for a wall you see over. The SVG and DXF draw the same.
+ */
+function drawHalfWalls(ctx: CanvasRenderingContext2D, walls: readonly InteriorWall[], originX: number, originY: number, scale: number): void {
+  ctx.save();
+  ctx.strokeStyle = '#555';
+  ctx.lineCap = 'butt';
+  for (const wall of walls) {
+    const x1 = originX + wall.x1 * scale;
+    const y1 = originY + wall.z1 * scale;
+    const x2 = originX + wall.x2 * scale;
+    const y2 = originY + wall.z2 * scale;
+    ctx.globalAlpha = HALF_WALL_PLAN_ALPHA;
+    ctx.setLineDash([]);
+    ctx.lineWidth = Math.max(2, INTERIOR_WALL_THICKNESS * scale);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.setLineDash(HALF_WALL_PLAN_DASH);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
     ctx.stroke();
   }
   ctx.restore();
@@ -1292,6 +1339,8 @@ function drawFurniture(
         traceCustomOutline(ctx, item, scale);
         ctx.fill();
       } else ctx.fillRect(-w / 2, -d / 2, w, d);
+      // Hatched as well as red (#1182): a collision reads without telling red from green.
+      if (collision) hatchFootprint(ctx, w, d, shaped ? () => traceCustomOutline(ctx, item, scale) : undefined);
     }
 
     if (options.selectedItemId === item.id) {
@@ -1310,6 +1359,8 @@ function drawFurniture(
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
     if (overhead && !marked) ctx.setLineDash([6, 4]);
+    // A colliding item's selection is dashed, not only pink (#1182).
+    if (collision && (options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true)) ctx.setLineDash([...WARNING_DASH]);
     if (shaped) {
       traceCustomOutline(ctx, item, scale);
       ctx.stroke();
@@ -1394,6 +1445,7 @@ function drawSelectionOutlines(
     ctx.rotate(-(item.rotation ?? 0));
     ctx.strokeStyle = collision ? '#ff6666' : primary ? '#00ff00' : '#00cc00';
     ctx.lineWidth = primary ? 3 : 2;
+    if (collision) ctx.setLineDash([...WARNING_DASH]);
     if (hasCustomOutline(item)) {
       traceCustomOutline(ctx, item, scale);
       ctx.stroke();
@@ -1585,11 +1637,7 @@ function drawHeatmapLegend(
   ctx.strokeRect(spot.x, spot.y, HEATMAP_LEGEND_SIZE.width, HEATMAP_LEGEND_SIZE.height);
 
   // Gradient bar.
-  const gradient = ctx.createLinearGradient(x, 0, x + barWidth, 0);
-  gradient.addColorStop(0, 'rgba(0, 200, 0, 0.9)');
-  gradient.addColorStop(0.5, 'rgba(255, 200, 0, 0.9)');
-  gradient.addColorStop(1, 'rgba(255, 0, 0, 0.9)');
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = heatLegendGradient(ctx, x, barWidth);
   ctx.fillRect(x, y, barWidth, barHeight);
   ctx.strokeStyle = '#666';
   ctx.strokeRect(x, y, barWidth, barHeight);
@@ -1606,19 +1654,6 @@ function drawHeatmapLegend(
     y + barHeight + 12
   );
   ctx.restore();
-}
-
-function heatColor(ratio: number): string {
-  const t = Math.max(0, Math.min(1, ratio));
-  // Green (low) → yellow (mid) → red (high), with constant alpha.
-  if (t < 0.5) {
-    const k = t / 0.5;
-    const r = Math.round(k * 255);
-    return `rgba(${r}, 200, 0, 0.35)`;
-  }
-  const k = (t - 0.5) / 0.5;
-  const g = Math.round((1 - k) * 200);
-  return `rgba(255, ${g}, 0, 0.45)`;
 }
 
 /**

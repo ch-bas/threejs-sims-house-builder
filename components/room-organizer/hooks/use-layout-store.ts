@@ -200,6 +200,14 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
       return id;
     },
     removeDimension: (id) => dispatch({ type: 'removeDimension', id }),
+    // Plan notes (#1181).
+    addNote: (note) => {
+      const id = nextId('note');
+      dispatch({ type: 'addNote', note: { ...note, id } });
+      return id;
+    },
+    updateNote: (id, patch) => dispatch({ type: 'updateNote', id, patch }),
+    removeNote: (id) => dispatch({ type: 'removeNote', id }),
     // Garden surfaces (#924).
     addGround: (ground) => {
       const id = nextId('ground');
@@ -226,6 +234,8 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setItemPhoto: (id, ref, floorId) => dispatch({ type: 'setItemPhoto', id, ref, floorId }),
     setSurfaceImage: (target, image, floorId) => dispatch({ type: 'setSurfaceImage', target, image, floorId }),
     setInteriorWallImage: (id, image, side, floorId) => dispatch({ type: 'setInteriorWallImage', id, image, side, floorId }),
+    // Half walls (#1178).
+    setInteriorWallHeight: (id, height) => dispatch({ type: 'setInteriorWallHeight', id, height }),
   };
 
   return {

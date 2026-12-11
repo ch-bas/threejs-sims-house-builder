@@ -16,7 +16,7 @@ import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCov
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
-import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
+import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, isInsideBuilding, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
@@ -27,6 +27,7 @@ import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
+import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
 import { floorRooms } from '../lib/room-detect';
 import { planRoomTransfer, type RoomTransfer } from '../lib/room-transfer';
@@ -62,7 +63,7 @@ import {
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
-import { itemsOnRemovedWalls, planWallMove, type WallPatch } from '../lib/wall-edit';
+import { halfWallRefusal, itemsOnRemovedWalls, planWallHeight, planWallMove, type WallPatch } from '../lib/wall-edit';
 import { paintWallSide, patternWallSide, type WallSide } from '../lib/wall-sides';
 import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, sweptStrips, zoneInPorch, zoneShapeFits } from '../lib/zones';
 import type {
@@ -83,6 +84,7 @@ import type {
   NeighbourFlag,
   OpeningStyle,
   PinnedDimension,
+  PlanNote,
   RoofRidge,
   RoofStyle,
   RoomLayout,
@@ -194,6 +196,10 @@ export type LayoutAction =
   // pinned dimensions (#921) — target the active floor
   | { type: 'addDimension'; dimension: PinnedDimension }
   | { type: 'removeDimension'; id: string }
+  // plan notes (#1181) — target the active floor
+  | { type: 'addNote'; note: PlanNote }
+  | { type: 'updateNote'; id: string; patch: NotePatch }
+  | { type: 'removeNote'; id: string }
   // garden surfaces (#924) — on the building, not a floor
   | { type: 'addGround'; ground: GroundPatch }
   | { type: 'updateGround'; id: string; patch: GroundPatchEdit }
@@ -217,7 +223,9 @@ export type LayoutAction =
   // `floorId`: the storey the image was picked on (#1111); refused once another is active.
   | { type: 'setItemPhoto'; id: string; ref: string | null; floorId?: string | undefined }
   | { type: 'setSurfaceImage'; target: SurfaceTarget; image: SurfaceImage | null; floorId?: string | undefined }
-  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined };
+  | { type: 'setInteriorWallImage'; id: string; image: SurfaceImage | null; side?: WallSide | undefined; floorId?: string | undefined }
+  // Half walls (#1178): a partition's height on the active floor; null is full height.
+  | { type: 'setInteriorWallHeight'; id: string; height: number | null };
 
 // ---------------------------------------------------------------------------
 // State shape + defaults
@@ -289,6 +297,8 @@ interface ZoneFinishPatch {
 export type ItemRest = Pick<RestSpot, 'on' | 'level'>;
 
 export type ZonePatch = Partial<Omit<RoomZone, 'id' | 'floorPattern' | 'floorColor'>> & ZoneFinishPatch;
+/** A plan note's edit (#1181): new text, a new anchor, or both. */
+export type NotePatch = Partial<Pick<PlanNote, 'text' | 'x' | 'z'>>;
 
 export function layoutReducer(state: LayoutState, action: LayoutAction): LayoutState {
   const next = reduceWithEntrance(state, action);
@@ -818,7 +828,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       }));
 
     case 'resizeItem':
-      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, keepsDoorTrack(state, (item) => {
         // Clamp like the room dimensions (#113): a non-finite or oversized
         // value that reached localStorage would fail schema validation on
         // the next load and cost the whole save.
@@ -840,7 +850,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
               )
             : null;
         return { [action.dimension]: value, ...settled };
-      }));
+      })));
 
     // The shape changes the footprint: geometry, so refused while locked
     // like the stairs shape (#209, #636).
@@ -848,13 +858,13 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return patchItem(state, action.id, (item) => (item.locked ? null : { sofaShape: action.shape }));
 
     case 'setSillHeight':
-      return patchItem(state, action.id, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, (item) => {
         // Geometry like a resize: refused while locked (#209), clamped (#113).
         if (item.locked || item.type !== 'window') return null;
         if (action.sillHeight === null) return item.sillHeight === undefined ? null : { sillHeight: undefined };
         if (!Number.isFinite(action.sillHeight)) return null;
         return { sillHeight: Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight)) };
-      });
+      }));
 
     // Stair shape changes the flight and the hole above it — geometry, so
     // refused while locked (#209); the lead-in is clamped to the step count.
@@ -864,6 +874,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (action.shape === 'straight') {
           if ((item.stairsShape ?? 'straight') === 'straight' && item.stairsLeadIn === undefined) return null;
           return { stairsShape: undefined, stairsLeadIn: undefined };
+        }
+        if (action.shape !== 'winder') {
+          // An L or U on a landing (#1180): no lead-in, the landing splits the flights.
+          if (item.stairsShape === action.shape && item.stairsLeadIn === undefined) return null;
+          return { stairsShape: action.shape, stairsLeadIn: undefined };
         }
         const leadIn = action.leadIn ?? item.stairsLeadIn ?? 0;
         const clamped = Number.isFinite(leadIn) ? Math.max(0, Math.min(MAX_STAIRS_LEAD_IN, Math.round(leadIn))) : 0;
@@ -897,7 +912,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // dearer type is refused over a hard budget like any purchase, and a new
     // width re-seats the opening on its wall like a resize (#408).
     case 'setOpeningStyle':
-      return patchItem(state, action.id, keepsDoorTrack(state, (item) => {
+      return patchItem(state, action.id, keepsHalfWall(state, keepsDoorTrack(state, (item) => {
         if (item.locked) return null;
         const patch = openingStylePatch(item, action.style);
         if (!patch) return null;
@@ -913,7 +928,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
             )
           : null;
         return { ...patch, ...settled };
-      }));
+      })));
 
     case 'setRotation':
       // Raw on purpose apart from the lock: this is the channel the camera
@@ -1214,7 +1229,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       const clonedDimensions = (source.dimensions ?? [])
         .filter((dimension) => dimensionOutsideWalls(state.layout, dimension, PIN_INDOOR_TOLERANCE) === 0)
         .map((dimension, idx) => ({ ...dimension, id: `dim-${action.idSuffix}-${idx}` }));
-      const { dimensions: _sourcePins, ...sourceRest } = source;
+      // Plan notes (#1181) get fresh ids too, and only as many as the house cap still allows.
+      const clonedNotes = (source.notes ?? [])
+        .slice(0, Math.max(0, MAX_NOTES_PER_HOUSE - houseNoteCount(state.layout)))
+        .map((note, idx) => ({ ...note, id: `note-${action.idSuffix}-${idx}` }));
+      const { dimensions: _sourcePins, notes: _sourceNotes, ...sourceRest } = source;
       // Its plan stays with its storey (#936): the copy traces nothing until it gets its own.
       const floor: FloorLayout = {
         ...floorWithoutPlan(sourceRest),
@@ -1224,6 +1243,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         ...(clonedWalls ? { interiorWalls: clonedWalls } : {}),
         ...(clonedZones ? { zones: clonedZones } : {}),
         ...(clonedDimensions.length > 0 ? { dimensions: clonedDimensions } : {}),
+        ...(clonedNotes.length > 0 ? { notes: clonedNotes } : {}),
         // Fresh ids, as for every other copied thing (#1117).
         ...(source.balconies ? { balconies: source.balconies.map((balcony, idx) => ({ ...balcony, id: `balcony-${action.idSuffix}-${idx}` })) } : {}),
       };
@@ -1424,6 +1444,41 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return withDimensions(floor, dimensions.filter((entry) => entry.id !== action.id));
       });
 
+    // Plan notes (#1181): inside the walls, clean text, anchors to the
+    // millimetre, at most a storey's and a house's cap. A note refused or
+    // unchanged changes nothing.
+    case 'addNote':
+      if (houseNoteCount(state.layout) >= MAX_NOTES_PER_HOUSE) return state;
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        const { id } = action.note;
+        const x = noteCoordinate(action.note.x);
+        const z = noteCoordinate(action.note.z);
+        const text = cleanNoteText(action.note.text);
+        if (notes.length >= MAX_NOTES_PER_FLOOR || id === '' || notes.some((note) => note.id === id)) return floor;
+        if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
+        return withNotes(floor, [...notes, { id, x, z, text }]);
+      });
+    case 'updateNote':
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        const index = notes.findIndex((note) => note.id === action.id);
+        const note = notes[index];
+        if (!note) return floor;
+        const text = action.patch.text === undefined ? note.text : cleanNoteText(action.patch.text);
+        const x = action.patch.x === undefined ? note.x : noteCoordinate(action.patch.x);
+        const z = action.patch.z === undefined ? note.z : noteCoordinate(action.patch.z);
+        if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
+        if (text === note.text && x === note.x && z === note.z) return floor;
+        return withNotes(floor, notes.map((entry, i) => (i === index ? { ...entry, x, z, text } : entry)));
+      });
+    case 'removeNote':
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        if (!notes.some((note) => note.id === action.id)) return floor;
+        return withNotes(floor, notes.filter((note) => note.id !== action.id));
+      });
+
     // -- exterior extensions (#1117): fitted in lib/extensions.ts ----------
     case 'setGroundCover':
       return withLayout(state, (layout) => withGroundCover(layout, action.id, action.cover));
@@ -1458,6 +1513,20 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return next === wall ? floor : { ...floor, interiorWalls: walls.map((each, i) => (i === index ? next : each)) };
       });
 
+    // -- half walls (#1178) -------------------------------------------------
+    // Refused while what is on the wall would rise above it (planWallHeight);
+    // polygon zones re-fit in followRooms, as a half wall opens rooms up.
+    case 'setInteriorWallHeight':
+      return withActiveFloor(state, (floor) => {
+        const plan = planWallHeight(floor, action.id, action.height, {
+          roomWidth: state.layout.width,
+          roomDepth: state.layout.height,
+          cutout: state.layout.cutout,
+          porch: entrancePlanOutline(state.layout, state.activeFloorIndex),
+        });
+        return !plan || 'refusal' in plan ? floor : { ...floor, interiorWalls: plan.walls };
+      });
+
     default:
       return assertNever(action);
   }
@@ -1473,7 +1542,10 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
   const from = { width: before.width, height: before.height, cutout: before.cutout };
   const to = { width: after.width, height: after.height, cutout: after.cutout };
   let changed = false;
-  const floors = after.floors.map((floor) => {
+  const floors = after.floors.map((pinned) => {
+    // Plan notes (#1181) the walls passed come back inside, in the same step.
+    const floor = notesFollowFootprint(pinned, to);
+    if (floor !== pinned) changed = true;
     if (!floor.dimensions) return floor;
     const dimensions = dimensionsAfterFootprint(floor.dimensions, from, to);
     if (dimensions === floor.dimensions) return floor;
@@ -1481,6 +1553,13 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
     return withDimensions(floor, dimensions);
   });
   return changed ? { ...after, floors } : after;
+}
+
+/** `floor` with its plan notes (#1181) inside the footprint `to`; `floor` itself when none moves. */
+function notesFollowFootprint(floor: FloorLayout, to: { width: number; height: number; cutout?: RoomLayout['cutout'] }): FloorLayout {
+  if (!floor.notes) return floor;
+  const notes = notesAfterFootprint(floor.notes, to);
+  return notes === floor.notes ? floor : withNotes(floor, notes);
 }
 
 // ---------------------------------------------------------------------------
@@ -1588,6 +1667,25 @@ function keepsDoorTrack(state: LayoutState, patch: (item: FurnitureItem) => Item
     const floor = state.layout.floors[state.activeFloorIndex];
     if (!floor) return fields;
     return doorTrackRefusal(next, floor.items, openingWallContext(state.layout, state.activeFloorIndex), floor.interiorWalls ?? []) === null ? fields : null;
+  };
+}
+
+/**
+ * `patch`, refused when it would make a door, window or camera on a half
+ * wall rise above it (#1178, `halfWallRefusal`).
+ */
+function keepsHalfWall(state: LayoutState, patch: (item: FurnitureItem) => ItemPatch | null): (item: FurnitureItem) => ItemPatch | null {
+  return (item) => {
+    const fields = patch(item);
+    const floor = state.layout.floors[state.activeFloorIndex];
+    if (fields === null || !floor) return fields;
+    const context = {
+      roomWidth: state.layout.width,
+      roomDepth: state.layout.height,
+      cutout: state.layout.cutout,
+      porch: entrancePlanOutline(state.layout, state.activeFloorIndex),
+    };
+    return halfWallRefusal(item, { ...item, ...fields } as FurnitureItem, floor, context) === null ? fields : null;
   };
 }
 

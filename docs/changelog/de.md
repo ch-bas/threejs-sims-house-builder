@@ -2,6 +2,16 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.5.0] - 2026-12-11
+
+### Added
+- QR-Code für den Link zum Teilen, und ein Code „AR auf dem Handy“, der das Haus AR-bereit öffnet ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
+- Halbhohe Wände: jede Innenwand für eine Theke oder einen Raumteiler absenken, in allen Ansichten und Exporten ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
+- Eigenes 3D-Modell (GLB) als Stück in „Meine Möbel“ importieren, passend skaliert ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
+- L- und U-förmige Treppen mit Podest, nach links oder rechts drehend ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
+- Textnotizen im Grundriss, auch im Druck und im SVG- und DXF-Export ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- Eine Hausübersicht, die Geschosse, Räume, Öffnungen und Möbel als Text für Screenreader liest ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
+
 ## [2.3.0] - 2026-12-06
 
 ### Added

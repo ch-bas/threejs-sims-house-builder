@@ -19,11 +19,13 @@ import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
 import { formatAmount, formatArea, formatNumber, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
+import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWallOn } from '../half-walls';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
 import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { noteLines, noteTextWidth } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
@@ -429,6 +431,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     sheet.electrical ? renderElectrical(sheet.electrical, px, py, scale) : '',
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
+    renderPlanNotes(floor, px, py),
     `</g>`,
     // Annotations sit in the margin band around the content — the content
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
@@ -624,6 +627,39 @@ function renderZones(
     .join('\n');
 }
 
+/** A plan note's type (#1181): size, line height and padding, px; a narrow character's width estimate. */
+const NOTE_FONT_PX = 10;
+const NOTE_LINE_PX = 13;
+const NOTE_PAD_PX = 4;
+const NOTE_CHAR_PX = 5.6;
+
+/**
+ * Plan notes (#1181), as the plan draws them: a pale card centred on the
+ * anchor, the text wrapped by `noteLines`. Always printed: the Show notes
+ * switch is the screen's only.
+ */
+function renderPlanNotes(floor: FloorLayout, px: (x: number) => string, py: (z: number) => string): string {
+  const notes = floor.notes ?? [];
+  if (notes.length === 0) return '';
+  const parts = notes.map((note) => {
+    const lines = noteLines(note.text);
+    const width = Math.max(1, ...lines.map(noteTextWidth)) * NOTE_CHAR_PX + NOTE_PAD_PX * 2;
+    const height = lines.length * NOTE_LINE_PX + NOTE_PAD_PX * 2;
+    const cx = Number(px(note.x));
+    const top = Number(py(note.z)) - height / 2;
+    const text = lines
+      .map((line, index) => `<tspan x="${fmt(cx)}" y="${fmt(top + NOTE_PAD_PX + NOTE_LINE_PX * (index + 0.5))}">${escapeHtml(line)}</tspan>`)
+      .join('');
+    return [
+      `<g class="plan-note">`,
+      `<rect x="${fmt(cx - width / 2)}" y="${fmt(top)}" width="${fmt(width)}" height="${fmt(height)}" fill="#fef9c3" stroke="#a16207" stroke-width="1"/>`,
+      `<text font-size="${NOTE_FONT_PX}" text-anchor="middle" dominant-baseline="central" fill="#422006">${text}</text>`,
+      `</g>`,
+    ].join('');
+  });
+  return `<g class="plan-notes">${parts.join('')}</g>`;
+}
+
 /**
  * Garden surfaces (#924) on the ground floor's sheet, as on the plan: after
  * the outline, so the page colour the L's notch is painted in doesn't hide
@@ -688,10 +724,17 @@ function renderInteriorWalls(
   const walls = floor.interiorWalls ?? [];
   if (walls.length === 0) return '';
   const width = fmt(Math.max(2, INTERIOR_WALL_THICKNESS * scale));
-  const lines = walls.map(
+  const lines = walls.filter((wall) => !isHalfWallOn(wall, floor)).map(
     (wall) =>
       `<line class="interior-wall" x1="${px(wall.x1)}" y1="${py(wall.z1)}" x2="${px(wall.x2)}" y2="${py(wall.z2)}" stroke="${theme.interiorWall}" stroke-width="${width}" stroke-linecap="butt"/>`
   );
+  // Half walls (#1178): a pale band with a dashed line down its middle, as on the canvas.
+  for (const wall of walls.filter((wall) => isHalfWallOn(wall, floor))) {
+    const ends = `x1="${px(wall.x1)}" y1="${py(wall.z1)}" x2="${px(wall.x2)}" y2="${py(wall.z2)}"`;
+    lines.push(
+      `<g class="half-wall"><line ${ends} stroke="${theme.interiorWall}" stroke-opacity="${HALF_WALL_PLAN_ALPHA}" stroke-width="${width}" stroke-linecap="butt"/><line ${ends} stroke="${theme.interiorWall}" stroke-width="1" stroke-dasharray="${HALF_WALL_PLAN_DASH.join(' ')}"/></g>`
+    );
+  }
   return lines.join('\n');
 }
 

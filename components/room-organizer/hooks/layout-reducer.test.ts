@@ -602,6 +602,20 @@ describe('layoutReducer — stairs shape (#205)', () => {
     expect(activeItems(state)[0]!.stairsShape).toBeUndefined();
   });
 
+  it('switches to an L or U on a landing (#1180), dropping the lead-in, and back to straight', () => {
+    let state = stateWith([makeItem({ id: 's', type: 'stairs', locked: false })]);
+    state = layoutReducer(state, { type: 'setStairsShape', id: 's', shape: 'winder', leadIn: 3 });
+    state = layoutReducer(state, { type: 'setStairsShape', id: 's', shape: 'l-landing' });
+    expect(activeItems(state)[0]!.stairsShape).toBe('l-landing');
+    expect(activeItems(state)[0]!.stairsLeadIn).toBeUndefined();
+    expect(layoutReducer(state, { type: 'setStairsShape', id: 's', shape: 'l-landing' })).toBe(state);
+    state = layoutReducer(state, { type: 'setStairsShape', id: 's', shape: 'u-landing', leadIn: 4 });
+    expect(activeItems(state)[0]).toMatchObject({ stairsShape: 'u-landing' });
+    expect(activeItems(state)[0]!.stairsLeadIn).toBeUndefined();
+    state = layoutReducer(state, { type: 'setStairsShape', id: 's', shape: 'straight' });
+    expect(activeItems(state)[0]!.stairsShape).toBeUndefined();
+  });
+
   it('refuses locked stairs and non-stairs', () => {
     const state = stateWith([
       makeItem({ id: 'l', type: 'stairs', locked: true }),
@@ -609,6 +623,7 @@ describe('layoutReducer — stairs shape (#205)', () => {
     ]);
     for (const id of ['l', 'c']) {
       expect(layoutReducer(state, { type: 'setStairsShape', id, shape: 'winder' })).toBe(state);
+      expect(layoutReducer(state, { type: 'setStairsShape', id, shape: 'l-landing' })).toBe(state);
     }
   });
 });

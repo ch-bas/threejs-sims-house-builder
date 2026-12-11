@@ -89,6 +89,28 @@ describe('zone floors in the export (#720)', () => {
   });
 });
 
+describe('L and U stairs in the export (#1180)', () => {
+  it('builds the treads and the landing, the same as the scene', () => {
+    const extruded = (root: THREE.Object3D) => {
+      let count = 0;
+      root.traverse((node) => {
+        if (node instanceof THREE.Mesh && node.geometry instanceof THREE.ExtrudeGeometry) count += 1;
+      });
+      return count;
+    };
+    const layout = twoStoreys();
+    const without = buildExportBuilding(THREE, layout);
+    const base = extruded(without);
+    disposeObject(without);
+    for (const stairsShape of ['l-landing', 'u-landing'] as const) {
+      const stair = makeItem({ id: 'st', type: 'stairs', name: 'Stairs', width: 2, depth: 2.6, height: 3, position: { x: 2, z: -1 }, stairsShape });
+      const root = buildExportBuilding(THREE, { ...layout, floors: [{ ...layout.floors[0]!, items: [...layout.floors[0]!.items, stair] }, layout.floors[1]!] });
+      expect(extruded(root) - base).toBeGreaterThanOrEqual(14);
+      disposeObject(root);
+    }
+  });
+});
+
 describe('buildExportBuilding (#373)', () => {
   it('builds every storey and the roof, named, whatever the view', () => {
     const root = buildExportBuilding(THREE, twoStoreys());
@@ -213,5 +235,19 @@ describe('buildExportBuilding (#373)', () => {
     disposeObject(root);
     expect(disposed.length).toBeGreaterThan(10);
     for (const spy of disposed) expect(spy).toHaveBeenCalled();
+  });
+});
+
+describe('half walls in the GLB (#1178)', () => {
+  it('builds a half wall at its own height', () => {
+    const layout = twoStoreys();
+    const ground = layout.floors[0]!;
+    const half = { ...layout, floors: [{ ...ground, interiorWalls: [{ ...ground.interiorWalls![0]!, height: 1.1 }] }, layout.floors[1]!] };
+    const root = buildExportBuilding(THREE, half);
+    const wall = storeys(root)[0]!.children.find((child) => child.name === 'Interior wall iw1')!;
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(wall);
+    expect(box.max.y - box.min.y).toBeCloseTo(1.1, 6);
+    disposeObject(root);
   });
 });

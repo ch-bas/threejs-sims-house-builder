@@ -16,7 +16,7 @@
  * orientation (and a sofa's diagonal depth, tilted back on its legs): clear
  * width and height, then the room to turn in front of the door and behind
  * it, with the classic rectangle-round-a-corner bound. Stairs: clear flight
- * width, headroom square to the pitch (`stairHeadroom`), a winder's turn.
+ * width, headroom square to the pitch (`stairHeadroom`), the turn of a winder, L or U.
  *
  * A real carry turns the item in 3D, which this doesn't search: the model is
  * conservative, and the panel words it "likely fits" / "check this door".
@@ -28,7 +28,7 @@ import { stairwellKeepOut } from './floor-keep-out';
 import { isInsideBuilding } from './footprint';
 import { INTERIOR_WALL_THICKNESS, isOpening } from './opening-snap';
 import { DOOR_FRAME, doorLeafSpans, doorWalkNarrowed, doorWalkSpan } from './opening-style';
-import { floorStairHeadroom, stairSteps, stairToWorld, winderLayout } from './stairs';
+import { floorStairHeadroom, stairEndsLocal, stairFlightWidth, stairGoing, stairSteps, stairToWorld, stairTurns } from './stairs';
 import { stairRise, storeyHeight } from './storeys';
 import { ENTRANCE_DOOR_ID, entrancePlanOutline } from './street';
 import { type WalkCollider, boxCollider, buildShellColliders, buildStreetColliders, buildWalkColliders, streetSiteOf } from './walk-collision';
@@ -72,7 +72,7 @@ export type DeliveryReason =
   | 'passage'
   | 'stair-width'
   | 'stair-headroom'
-  /** A winder's turn is too tight for the item's length. */
+  /** A turn on the stairs is too tight for the item's length. */
   | 'stair-turn'
   /** Nothing leads from one storey to the next. */
   | 'no-stairs'
@@ -621,7 +621,8 @@ interface StairShape {
   item: FurnitureItem;
   /** The flight's clear width (m). */
   width: number;
-  winder: boolean;
+  /** A winder, or an L or U on a landing (#1180): a flight with a turn to carry round. */
+  turns: boolean;
   /** Tangent of the pitch. */
   pitch: number;
   /** Foot (on its storey) and arrival (on the one above), world x, z. */
@@ -633,25 +634,14 @@ function stairShape(building: DeliveryBuilding, floorIndex: number, item: Furnit
   const floor = building.floors[floorIndex]!;
   const rise = stairRise(item, floor);
   const steps = stairSteps(item, rise);
-  const winder = winderLayout(item);
   const toWorld = stairToWorld(item, item.position!);
-  const hw = item.width / 2;
-  const hd = item.depth / 2;
   const stepRise = rise / Math.max(1, steps.length);
-  let foot: [number, number];
-  let arrival: [number, number];
-  let going: number;
-  if (winder) {
-    going = winder.going;
-    const returnTop = Math.min(...steps[steps.length - 1]!.outline.map(([, z]) => z));
-    foot = toWorld(-hw / 2, -hd - 0.35);
-    arrival = toWorld(hw / 2, returnTop - 0.45);
-  } else {
-    going = item.depth / Math.max(1, steps.length);
-    foot = toWorld(0, -hd - 0.35);
-    arrival = toWorld(0, hd + 0.45);
-  }
-  return { item, width: Math.max(0, (winder ? hw : item.width) - STAIR_RAIL), winder: winder !== null, pitch: going > 0 ? stepRise / going : 1, foot, arrival };
+  const going = stairGoing(item);
+  // A step before the foot, and past the head the way the top tread climbs (an L's along +x, #1180).
+  const ends = stairEndsLocal(item, rise);
+  const foot = toWorld(ends.foot[0], ends.foot[1] - 0.35);
+  const arrival = toWorld(ends.head[0] + ends.dir[0] * 0.45, ends.head[1] + ends.dir[1] * 0.45);
+  return { item, width: Math.max(0, stairFlightWidth(item) - STAIR_RAIL), turns: stairTurns(item), pitch: going > 0 ? stepRise / going : 1, foot, arrival };
 }
 
 function stairVerdict(carries: readonly Carry[], stair: StairShape, building: DeliveryBuilding, floorIndex: number): Verdict {
@@ -667,8 +657,8 @@ function stairVerdict(carries: readonly Carry[], stair: StairShape, building: De
   let best: 'clear' | 'tight' | null = null;
   for (const carry of through) {
     let level: 'clear' | 'tight' = carry.tilted || stair.width - carry.across < TIGHT_SPARE || square - carry.up < TIGHT_SPARE ? 'tight' : 'clear';
-    if (stair.winder) {
-      // Two right-angle turns round the newel, flat: the rise only helps, so this is the safe side.
+    if (stair.turns) {
+      // Right-angle turns round the newel (two, or an L's one), flat: the rise only helps, so this is the safe side.
       const corner = cornerLength(stair.width, stair.width, carry.across);
       if (carry.along > corner - PASS_MARGIN) continue;
       if (carry.along > corner - TIGHT_SPARE) level = 'tight';

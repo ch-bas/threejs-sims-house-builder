@@ -3098,3 +3098,25 @@ html:lang(hi) .pc-strip-tile {
   gap: 0 !important;
   padding-block: 3px !important;
 }
+
+/* v25-qr */
+/* The AR hand-off on a phone without AR (#1177): a line of its own above the tour bar. */
+.pc-tour-noar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  padding: 8px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+/* Five buttons with View in AR: a narrow phone wraps them rather than squeeze them. */
+@media (max-width: 768px), (max-height: 500px) {
+  .pc-tour-bar__box:has(.pc-tour-ar) {
+    flex-wrap: wrap;
+  }
+  .pc-tour-bar__box:has(.pc-tour-ar) .pc-tour-button {
+    min-width: min-content;
+  }
+}

@@ -2,6 +2,16 @@
 
 CHANGELOG.md के हर संस्करण की “Added” पंक्तियाँ हिन्दी में, “नया क्या है” कार्ड के लिए (#1047)। हर संस्करण में ठीक उतने ही बिंदु हैं जितने अंग्रेज़ी changelog में, उसी क्रम में; कार्ड पर लिंक और कोष्ठक हट जाते हैं, और 110 अक्षरों से लंबी पंक्ति किसी शब्द पर काट दी जाती है। जिन संस्करणों का अनुवाद नहीं है, वे अंग्रेज़ी में दिखते हैं।
 
+## [2.5.0] - 2026-12-11
+
+### Added
+- शेयर लिंक के लिए QR कोड, और "फ़ोन पर AR" कोड जो घर को फ़ोन पर AR के लिए तैयार खोलता है ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
+- आधी दीवारें: नाश्ते के काउंटर या पार्टीशन के लिए कोई भी अंदरूनी दीवार नीची करें, हर दृश्य और एक्सपोर्ट में ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
+- अपना 3D मॉडल (GLB) मेरा फ़र्नीचर में सामान की तरह लाएँ, सही आकार में ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
+- लैंडिंग वाली L और U आकार की सीढ़ियाँ, बाएँ या दाएँ मुड़ती हुई ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
+- नक्शे पर लिखे नोट, प्रिंट में और SVG व DXF एक्सपोर्ट में भी ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- स्क्रीन रीडर के लिए घर का सार, जो मंज़िलें, कमरे, दरवाज़े-खिड़कियाँ और फ़र्नीचर लिखकर बताता है ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
+
 ## [2.3.0] - 2026-12-06
 
 ### Added

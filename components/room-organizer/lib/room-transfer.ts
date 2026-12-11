@@ -211,6 +211,8 @@ function withRoomFace(side: InteriorWall, source: InteriorWall, anchor: Vec2): I
   // The player's own image on that face (#1111) comes along too.
   const image = from === 'b' ? source.imageB : source.image;
   if (image) wall = imageWallSide(wall, image, to);
+  // A half wall high enough to bound the room (#1178) stays one.
+  if (source.height !== undefined) wall = { ...wall, height: source.height };
   return wall;
 }
 

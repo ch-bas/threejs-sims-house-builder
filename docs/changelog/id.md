@@ -2,6 +2,16 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.5.0] - 2026-12-11
+
+### Added
+- Kode QR untuk tautan berbagi, dan kode "AR di ponsel" yang membuka rumah di ponsel, siap untuk AR ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
+- Dinding setengah: rendahkan dinding dalam untuk meja bar atau penyekat, di setiap tampilan dan ekspor ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
+- Impor model 3D Anda sendiri (GLB) sebagai perabot di Perabot Saya, ukurannya disesuaikan ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
+- Tangga bentuk L dan U dengan bordes, berbelok ke kiri atau ke kanan ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
+- Catatan teks di denah, tampil saat dicetak dan di ekspor SVG dan DXF ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- Ringkasan rumah yang membacakan lantai, ruang, bukaan, dan perabot sebagai teks untuk pembaca layar ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
+
 ## [2.3.0] - 2026-12-06
 
 ### Added

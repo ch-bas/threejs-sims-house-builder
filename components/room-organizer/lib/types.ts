@@ -183,8 +183,11 @@ export type FurnitureType =
 
 export type SofaShape = 'standard' | 'L-shape' | 'U-shape';
 
-/** 'winder': a half-turn dog-leg with a fan of winders (#205). */
-export type StairsShape = 'straight' | 'winder';
+/**
+ * 'winder': a half-turn dog-leg with a fan of winders (#205). 'l-landing' and
+ * 'u-landing': a quarter or half turn on a flat landing (#1180).
+ */
+export type StairsShape = 'straight' | 'winder' | 'l-landing' | 'u-landing';
 
 export type FloorPlanFitMode = 'stretch' | 'cover' | 'contain';
 
@@ -301,7 +304,7 @@ export interface FurnitureItem {
   swingOut?: true;
   /** A door or window type (#922, `lib/opening-style.ts`); absent is a single swinging door or a four-pane window. */
   openingStyle?: OpeningStyle;
-  /** Straight flight (default) or half-turn winder (#205). */
+  /** Straight flight (default), half-turn winder (#205), or an L or U turn on a landing (#1180); `mirrored` turns it the other way. */
   stairsShape?: StairsShape;
   /** Winder only: extra steps on the up flight, taken from the return flight. */
   stairsLeadIn?: number;
@@ -331,6 +334,12 @@ export interface FurnitureItem {
   restLevel?: number;
   /** The player's own photo on a frame, a TV or a rug (#1111): its image store ref; see lib/user-images.ts. */
   photoRef?: string;
+  /**
+   * A piece of the player's own furniture drawn by an imported 3D model
+   * (#1179, type `custom-box`): the SHA-256 ref of its GLB bytes in the
+   * model store. Where they can't be had the piece is its box; see lib/model-import.ts.
+   */
+  modelRef?: string;
 }
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */
@@ -430,6 +439,11 @@ export interface InteriorWall {
   image?: SurfaceImage;
   /** The second face's image finish (#1111). */
   imageB?: SurfaceImage;
+  /**
+   * A half wall's top in metres (#1178), present only for a half wall; absent
+   * is a full partition. See lib/half-walls.ts.
+   */
+  height?: number;
 }
 
 /**
@@ -524,6 +538,16 @@ export interface FloorLayout extends FloorPlanFields {
   floorImage?: SurfaceImage;
   /** The outer walls' inside face as the player's own image (#1111). */
   wallImage?: SurfaceImage;
+  /** Text notes on the plan (#1181), drawn in the plan, print, SVG and DXF; absent: none. */
+  notes?: PlanNote[];
+}
+
+/** A short text note on the plan (#1181): anchored at (`x`, `z`) in world metres, inside the walls. */
+export interface PlanNote {
+  id: string;
+  x: number;
+  z: number;
+  text: string;
 }
 
 /**

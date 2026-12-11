@@ -31,7 +31,10 @@ import { fixCareerA } from './fix-career-a';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
+import { halfWalls } from './half-walls';
+import { houseSummary } from './house-summary';
 import { keys } from './keys';
+import { modelImport } from './model-import';
 import { mood } from './mood';
 import { notices } from './notices';
 import { options } from './options';
@@ -43,10 +46,13 @@ import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
 import { photos } from './photos';
 import { plan } from './plan';
+import { planNotes } from './plan-notes';
+import { qr } from './qr';
 import { refusals } from './refusals';
 import { seasons } from './seasons';
 import { settings } from './settings';
 import { stacking } from './stacking';
+import { stairShapes } from './stair-shapes';
 import { storage } from './storage';
 import { sun } from './sun';
 import { tail } from './tail';
@@ -86,7 +92,10 @@ export const EN = {
   format,
   furniture,
   game,
+  halfWalls,
+  houseSummary,
   keys,
+  modelImport,
   mood,
   notices,
   options,
@@ -97,11 +106,14 @@ export const EN = {
   panelsBWalk,
   panelsB,
   photos,
+  planNotes,
   plan,
+  qr,
   refusals,
   seasons,
   settings,
   stacking,
+  stairShapes,
   storage,
   sun,
   tail,

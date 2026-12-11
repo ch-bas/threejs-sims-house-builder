@@ -38,10 +38,12 @@ import { electricalPlan, legendKey, linkedLampEnds, symbolShape, type Electrical
 import { floorKeepOut } from '../floor-keep-out';
 import { footprintOutline } from '../footprint';
 import { GROUND_LABELS, shownGrounds } from '../grounds';
+import { isHalfWallOn } from '../half-walls';
 import { stripXmlIllegal } from '../html-escape';
 import { electrical as ENGLISH } from '../i18n/en/electrical';
 import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { noteLines } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { stairwellRailSegments } from '../stairwell-rail';
@@ -94,6 +96,7 @@ export const DXF_LAYERS = [
   'STAIR-CUT',
   'GROUNDS',
   'ELECTRICAL',
+  'NOTES',
 ] as const;
 
 export type DxfLayer = (typeof DXF_LAYERS)[number];
@@ -112,6 +115,7 @@ const LAYER_COLOURS: Record<DxfLayer, number> = {
   'STAIR-CUT': 8,
   GROUNDS: 3,
   ELECTRICAL: 200,
+  NOTES: 2,
 };
 
 export interface DxfExportOptions {
@@ -201,6 +205,7 @@ class DxfDocument {
   /** Common entity head: type, handle, owner (model space), layer. */
   private head(type: string, layer: string, out: string[]): void {
     if (layer === 'ELECTRICAL') this.electrical = true;
+    if (layer === 'NOTES') this.notes = true;
     pair(out, 0, type);
     pair(out, 5, this.handle());
     pair(out, 330, this.modelSpaceRecord);
@@ -215,6 +220,8 @@ class DxfDocument {
    * it, so a drawing without fittings stays byte for byte what it was.
    */
   private electrical = false;
+  /** Likewise NOTES (#1181): listed only when a plan note was written on it. */
+  private notes = false;
 
   line(layer: DxfLayer, from: CadPoint, to: CadPoint, dashed = false): void {
     const out = this.entities;
@@ -425,7 +432,7 @@ class DxfDocument {
         pair(out, 74, 0);
       }
     });
-    const layers = DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || this.electrical);
+    const layers = DXF_LAYERS.filter((layer) => (layer !== 'ELECTRICAL' || this.electrical) && (layer !== 'NOTES' || this.notes));
     table('LAYER', layers.length + 1, (owner) => {
       for (const layer of ['0', ...layers] as const) {
         record('LAYER', owner, 'AcDbLayerTableRecord', layer);
@@ -602,8 +609,9 @@ function emitFloor(
   doc.polyline('WALLS', corners, true);
 
   // Interior walls: centrelines (the 0.16 m thickness is a render style).
+  // A half wall (#1178) is dashed, as on the plan.
   for (const wall of floor.interiorWalls ?? []) {
-    doc.line('INTERIOR', cad(wall.x1, wall.z1), cad(wall.x2, wall.z2));
+    doc.line('INTERIOR', cad(wall.x1, wall.z1), cad(wall.x2, wall.z2), isHalfWallOn(wall, floor));
   }
 
   const floorIndex = layout.floors.findIndex((candidate) => candidate === floor || candidate.id === floor.id);
@@ -663,6 +671,8 @@ function emitFloor(
     emitElectricalLegend(doc, electrical, [southWestX - chainBand, southWestY - chainBand - ELECTRICAL_LEGEND_DROP_M]);
   }
 
+  emitPlanNotes(doc, floor, cad);
+
   // Floor title above the plan content (the north wall, unless something stands beyond it).
   const [titleX] = cad(-hw, 0);
   doc.text('LABELS', [titleX, northEastY + 0.5 + chainBand], TITLE_TEXT_HEIGHT, `${layout.name} - ${floor.name}`);
@@ -713,6 +723,17 @@ function emitZones(doc: DxfDocument, floor: FloorLayout, keepOut: readonly KeepO
     const centre = spot.x + spot.w / 2;
     doc.text('ZONES', cad(centre, top + ZONE_NAME_DROP_M), LABEL_TEXT_HEIGHT, zone.name, 'centre');
     doc.text('ZONES', cad(centre, top + ZONE_AREA_DROP_M), DIMENSION_TEXT_HEIGHT, `${zoneArea(zone, keepOut).toFixed(1)} m²`, 'centre');
+  }
+}
+
+/** Plan notes (#1181) on their own layer: each wrapped line as centred TEXT, as the SVG breaks them. */
+function emitPlanNotes(doc: DxfDocument, floor: FloorLayout, cad: (x: number, z: number) => CadPoint): void {
+  const step = DIMENSION_TEXT_HEIGHT * 1.4;
+  for (const note of floor.notes ?? []) {
+    const lines = noteLines(note.text);
+    const [x, y] = cad(note.x, note.z);
+    const top = y + ((lines.length - 1) * step) / 2;
+    lines.forEach((line, index) => doc.text('NOTES', [x, top - index * step], DIMENSION_TEXT_HEIGHT, line, 'middle'));
   }
 }
 
@@ -980,7 +1001,9 @@ function fmt(value: number): string {
  *   no BMP escape and become `?` (#288);
  * - `%%` introduces a TEXT control code (`%%u` underline, `%%d` degree), so
  *   every `%` is written as the `%%%` escape for a literal percent sign —
- *   "%%u" becomes "%%%%%%u", which readers render as "%%u".
+ *   "%%u" becomes "%%%%%%u", which readers render as "%%u";
+ * - `^` before a character is a caret control code (`^J` a line break, `^I`
+ *   a tab), so every `^` is written as `^ `, which readers show as a caret.
  */
 function sanitizeText(value: string): string {
   let out = '';
@@ -988,6 +1011,7 @@ function sanitizeText(value: string): string {
   for (const char of stripXmlIllegal(value.replace(/[\r\n\u0000-\u001f]/g, ' '))) {
     const code = char.codePointAt(0) ?? 0x3f;
     if (char === '%') out += '%%%';
+    else if (char === '^') out += '^ ';
     else if (code <= 0x7e) out += char;
     else if (code <= 0xffff) out += `\\U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
     else out += '?';

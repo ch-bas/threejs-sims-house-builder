@@ -6,6 +6,7 @@ import { useSelection } from '../contexts';
 import { BACK_LAYER, useBackDismiss } from '../hooks/use-back-dismiss';
 import { useDialogFocus } from '../hooks/use-dialog-focus';
 import { useExploring, useNotWhileExploring } from '../hooks/use-exploring';
+import { useHalfWallGuard } from '../hooks/use-half-wall-guard';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
@@ -23,9 +24,10 @@ import { isOpening, isWallMounted } from '../lib/opening-snap';
 import { doorStyle, opensToASide, openingStylePatch, windowStyle } from '../lib/opening-style';
 import { doorTrackRefusalIn, openingOutsideSide } from '../lib/opening-walls';
 import { COMPACT_OVERLAY_QUERY } from '../lib/overlay-queue';
-import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
+import { isLandingShape, MAX_STAIRS_LEAD_IN, stairTurn, type StairTurn } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { PHOTO_TYPES } from '../lib/user-images';
+import { halfWallRefusalIn } from '../lib/wall-edit';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { smallText } from '../plotcraft/type-floor';
 import { cctvTypeLabel } from './cctv-menu';
@@ -79,6 +81,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
   const t = useT();
   const { actions, recentColors, pushColor, layout } = useRoomEditor();
   const refuse = useRefusal();
+  const refusedByHalfWall = useHalfWallGuard();
   const { selectedItem: item } = useSelection();
   const unit = useLengthUnit();
   // EXPLORE never edits the house, the 2D plan included (#643, #699): the
@@ -134,7 +137,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
     const patch = openingStylePatch(item, style);
     const extra = (patch?.price ?? item.price ?? 0) - (item.price ?? 0);
     // A barn or pocket door needs room along its wall (#1034).
-    const refusal = (patch ? doorTrackRefusalIn({ ...item, ...patch } as FurnitureItem, layout) : null) ?? (extra > 0 ? purchaseRefusal(layout, extra) : null);
+    const refusal =
+      (patch ? doorTrackRefusalIn({ ...item, ...patch } as FurnitureItem, layout) ?? halfWallRefusalIn(item, { ...item, ...patch } as FurnitureItem, layout) : null) ??
+      (extra > 0 ? purchaseRefusal(layout, extra) : null);
     if (refusal !== null) refuse(refusal);
     else actions.setOpeningStyle(item.id, style);
   };
@@ -472,7 +477,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                 step={lengthSliderStep(0.1, unit)}
                 value={item[dimension.key]}
                 format={(v) => formatMetres(v, 2, unit)}
-                onChange={(value) => actions.resizeItem(item.id, dimension.key, value)}
+                onChange={(value) => {
+                  if (!refusedByHalfWall(item, { [dimension.key]: value })) actions.resizeItem(item.id, dimension.key, value);
+                }}
                 labelWidth={14}
                 uppercaseLabel={false}
                 disabled={lockedOff}
@@ -499,6 +506,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               <StairHeadroomNote item={item} />
               <SegmentedRow
                 label={t('aItem.stairs')}
+                compact
+                columns={2}
                 value={item.stairsShape ?? 'straight'}
                 options={STAIRS_SHAPES}
                 labelWidth={TYPE_LABEL_WIDTH}
@@ -506,6 +515,19 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
                 title={offHint('Locked — unlock to reshape')}
                 onChange={(shape) => actions.setStairsShape(item.id, shape)}
               />
+              {isLandingShape(item.stairsShape) && (
+                <SegmentedRow
+                  label={t('stairShapes.turn')}
+                  value={stairTurn(item)}
+                  options={STAIR_TURNS}
+                  labelWidth={TYPE_LABEL_WIDTH}
+                  disabled={lockedOff}
+                  title={offHint(t('aItem.lockedMirror'))}
+                  onChange={(turn) => {
+                    if (turn !== stairTurn(item)) actions.toggleMirror(item.id);
+                  }}
+                />
+              )}
               {item.stairsShape === 'winder' && (
                 <SliderRow
                   label={t('aItem.leadIn')}
@@ -573,7 +595,9 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               step={lengthSliderStep(0.05, unit)}
               value={windowSillHeight(item)}
               format={(v) => formatMetres(v, 2, unit)}
-              onChange={(value) => actions.setSillHeight(item.id, value)}
+              onChange={(value) => {
+                if (!refusedByHalfWall(item, { sillHeight: value })) actions.setSillHeight(item.id, value);
+              }}
               labelWidth={TYPE_LABEL_WIDTH}
               disabled={lockedOff}
               title={offHint(t('aItem.lockedSill'))}
@@ -769,6 +793,13 @@ const OPENING_BODY_MAX_HEIGHT = 'max(220px, calc(100vh - 480px))';
 const STAIRS_SHAPES: ReadonlyArray<SegmentOption<StairsShape>> = [
   { key: 'straight', label: 'aItem.stairsStraight' },
   { key: 'winder', label: 'aItem.stairsWinder' },
+  { key: 'l-landing', label: 'stairShapes.lShaped' },
+  { key: 'u-landing', label: 'stairShapes.uShaped' },
+];
+/** Which way an L or U turns (#1180): the mirror, named the way a climber turns. */
+const STAIR_TURNS: ReadonlyArray<SegmentOption<StairTurn>> = [
+  { key: 'left', label: 'stairShapes.turnLeft' },
+  { key: 'right', label: 'stairShapes.turnRight' },
 ];
 
 /** Door and window types (#922). */
@@ -839,9 +870,11 @@ interface SegmentedRowProps<T extends string> {
    * Past four choices they wrap onto rows of three (#1034).
    */
   compact?: boolean;
+  /** A compact row's choices per line, when not the default (the stair shapes' two, #1180). */
+  columns?: number;
 }
 
-function SegmentedRow<T extends string>({ label, value, options, onChange, labelWidth = 48, disabled, title, compact = false }: SegmentedRowProps<T>): JSX.Element {
+function SegmentedRow<T extends string>({ label, value, options, onChange, labelWidth = 48, disabled, title, compact = false, columns }: SegmentedRowProps<T>): JSX.Element {
   const t = useT();
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -863,7 +896,7 @@ function SegmentedRow<T extends string>({ label, value, options, onChange, label
       <div
         role="group"
         aria-label={label}
-        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${options.length > 4 ? COMPACT_ROW_COLUMNS : options.length}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
+        style={{ flex: 1, display: 'grid', gridTemplateColumns: compact ? `repeat(${columns ?? (options.length > 4 ? COMPACT_ROW_COLUMNS : options.length)}, minmax(0, 1fr))` : `repeat(${options.length}, 1fr)`, gap: 4 }}
       >
         {options.map((option) => (
           <button

@@ -5,8 +5,8 @@
  * or interior wall on placement and on drag.
  */
 
-import { CAMERA_BRACKET_ARM } from './constants';
-import { isWallFitting } from './electrical-types';
+import { CAMERA_BRACKET_ARM, WINDOW_SILL_HEIGHT } from './constants';
+import { isWallFitting, LIGHT_SWITCH_TYPE, SOCKET_MOUNT_Y, SWITCH_MOUNT_Y } from './electrical-types';
 import { shellWalls } from './footprint';
 import type { FootprintCutout, InteriorWall, WallId } from './types';
 
@@ -72,6 +72,29 @@ export interface SnapOpeningOptions {
    * lined up with it wins, never the one drawn first (#740).
    */
   preferRotation?: number;
+  /**
+   * The item's top above its floor (`wallItemTop`, #1178): a half wall lower
+   * than it is no wall for it, so it seats on the next wall that holds it.
+   */
+  itemTop?: number | undefined;
+}
+
+/**
+ * How high a door, window, camera or wall fitting reaches on its wall, from
+ * the floor (#1178): what a half wall must reach to hold it. Taken from the
+ * item as stored, not fitted to a low storey, so it never lets one onto a
+ * wall it would rise above.
+ */
+export function wallItemTop(item: { type: string; height?: number | undefined; sillHeight?: number | undefined }): number | undefined {
+  if (item.height === undefined) return undefined;
+  if (item.type === 'window') return (item.sillHeight ?? WINDOW_SILL_HEIGHT) + item.height;
+  if (isWallFitting(item.type)) return (item.type === LIGHT_SWITCH_TYPE ? SWITCH_MOUNT_Y : SOCKET_MOUNT_Y) + item.height;
+  return item.height;
+}
+
+/** Whether a half wall is too low to hold an item `top` high. A full partition holds anything. */
+function tooLowFor(wall: InteriorWall, top: number | undefined): boolean {
+  return top !== undefined && wall.height !== undefined && wall.height < top - 1e-9;
 }
 
 /** Walls this much nearer than another are no nearer: a crossing, where a lined-up wall wins. */
@@ -124,6 +147,7 @@ export function snapOpeningToWall(options: SnapOpeningOptions): OpeningSnap {
   }
 
   for (const wall of interiorWalls) {
+    if (tooLowFor(wall, options.itemTop)) continue;
     const projected = projectOntoSegment(position, wall, half);
     if (!projected) continue;
     candidates.push({
@@ -361,6 +385,8 @@ export function settleWallMountedItem(
     depth: number;
     rotation?: number;
     cameraBracket?: boolean;
+    height?: number;
+    sillHeight?: number;
   },
   position: { x: number; z: number },
   roomWidth: number,
@@ -370,7 +396,11 @@ export function settleWallMountedItem(
   cutout?: FootprintCutout
 ): SettledPlacement | null {
   // At a crossing, the wall it is lined up with keeps it (a bracketed camera pans freely: no say).
-  const prefer = item.rotation !== undefined && !item.cameraBracket ? { preferRotation: item.rotation } : {};
+  const prefer = {
+    ...(item.rotation !== undefined && !item.cameraBracket ? { preferRotation: item.rotation } : {}),
+    // A half wall lower than the item holds none of it (#1178).
+    itemTop: wallItemTop(item),
+  };
   if (isOpening(item.type)) {
     const snapped = snapOpeningToWall({
       position,

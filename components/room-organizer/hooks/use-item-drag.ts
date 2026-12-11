@@ -6,6 +6,7 @@ import { doorTrackRefusal } from '../lib/opening-walls';
 import { isStackable, restElevation, restingChildren, restLevelIndex, snapSpot, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint, type StackRoom } from '../lib/stacking';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
+import { setDragMarks } from '../three/outline-style';
 import { isTvScreen } from '../three/tv-screens';
 import { layoutStore } from './use-layout-store';
 import type { LayoutActions } from './use-layout-state';
@@ -196,7 +197,10 @@ export function useItemDrag({
         placeGroup(group, memberId, origin);
         const y = session.heights.get(memberId);
         if (y !== undefined) group.position.y = y;
-        if (memberId === session.primaryId) dragCollisionTint(group, false);
+        if (memberId === session.primaryId) {
+          dragCollisionTint(group, false);
+          setDragMarks(group, null);
+        }
       }
     },
     [findFurnitureGroup, placeGroup]
@@ -409,6 +413,8 @@ export function useItemDrag({
           hasCollisions(dragged, candidateItems, roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }) ||
           ((dragged.type === 'door' || dragged.type === 'window') && trackRefusalOnDrop(session.latest) !== null);
         setDragCollisionTint(primary, blocked);
+        // The outline's dash and hazard plate follow the drag too, not only the tint (#1182).
+        setDragMarks(primary, blocked);
       }
       invalidateBoxRef.current();
     },
@@ -439,7 +445,10 @@ export function useItemDrag({
       }
       if (session && finalPos && moved) {
         const primaryGroup = findFurnitureGroup(id);
-        if (primaryGroup) setDragCollisionTint(primaryGroup, false);
+        if (primaryGroup) {
+          setDragCollisionTint(primaryGroup, false);
+          setDragMarks(primaryGroup, null);
+        }
         // Single dispatch for the whole gesture; the rebuild effect runs once.
         // A lone small item's drop names where it stands (#1115); the reducer
         // carries what stood on a dragged surface.
@@ -506,7 +515,10 @@ export function useItemDrag({
             if (stored.restsOn !== undefined) group.position.y = stackBase(stored, session.floorY) + restElevation(stored, activeFloor.items);
           }
           // A kept group would otherwise wear the red drag tint for good.
-          if (memberId === id) setDragCollisionTint(group, false);
+          if (memberId === id) {
+            setDragCollisionTint(group, false);
+            setDragMarks(group, null);
+          }
         }
       }
       setPatchesLifted(NO_ITEMS);

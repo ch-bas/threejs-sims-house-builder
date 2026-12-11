@@ -4,6 +4,7 @@ import { facadeColorOf, withPorchFacade } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
 import { laidGrounds, stackStandY } from '../lib/grounds';
+import { itemModelRef, modelRefsOf } from '../lib/model-ref';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { lowestGround } from '../lib/site';
@@ -19,6 +20,7 @@ import { buildBalcony, buildCovers } from './extensions';
 import { createFurnitureModel } from './furniture-builders';
 import { stripDetailMaps } from './furniture-materials';
 import { buildGroundPatches } from './ground-patches';
+import { fitModelNow, loadImportedModel } from './imported-models';
 import { renderInteriorWalls } from './interior-walls';
 import { OUTSIDE_FACE_ATTRIBUTE } from './outdoor-lamps';
 import { openingOnHiddenWall, revealSetbacks } from './reveals';
@@ -43,6 +45,8 @@ export async function prepareExportBuilding(THREE: ThreeModule, layout: RoomLayo
   // it. Every traced storey's (#936).
   const images = new Set(layout.floors.flatMap((_, index) => drawnFloorPlanImage(layout, index) ?? []));
   await Promise.all([...images].map((image) => loadFloorPlanImage(THREE, image)));
+  // Imported models (#1179): the file carries each one that can be had here; a missing one stays its box.
+  await Promise.all(modelRefsOf(layout).map((ref) => loadImportedModel(THREE, ref)));
 }
 
 /**
@@ -184,6 +188,7 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
       // A barn door's leaf and a window's shutters by the wall they are in (#1034).
       const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, wallContext) : undefined;
       const group = createFurnitureModel(THREE, itemForStorey(item, floor, underRoof(layout, index)), false, storeyH, setback, outsideSide, droppedShutters(item, wallContext));
+      fitModelNow(THREE, group, itemModelRef(item));
       stripDetailMaps(group);
       group.name = item.name;
       group.userData.type = ROOM_OBJECT_TAGS.Furniture;

@@ -114,6 +114,18 @@ describe('the stairwell agrees with the keep-out and the walker (#572)', () => {
     }
   }, 30_000);
 
+  it('agrees for L and U stairs on a landing (#1180), turned and mirrored', () => {
+    for (const stairsShape of ['l-landing', 'u-landing'] as const) {
+      for (const storey of [2.4, 3, 3.6, 4.4, 5]) {
+        for (const variant of [{}, { rotation: 0.6 }, { mirrored: true, rotation: -2 }]) {
+          const item = stair({ stairsShape, height: storey, ...variant });
+          const found = disagreements(item, storey);
+          expect({ stairsShape, storey, variant, found: found.slice(0, 3) }).toEqual({ stairsShape, storey, variant, found: [] });
+        }
+      }
+    }
+  }, 30_000);
+
   it('agrees for a straight flight too', () => {
     for (let storey = 2.4; storey <= 6; storey += 0.4) {
       expect(disagreements(stair({ stairsShape: 'straight', width: 1.2, height: storey }), storey)).toEqual([]);

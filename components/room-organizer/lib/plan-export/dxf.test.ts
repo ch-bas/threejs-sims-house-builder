@@ -172,7 +172,9 @@ function expectValidR2000(dxf: string): void {
   expect(tables.get('LTYPE')).toEqual(expect.arrayContaining(['BYBLOCK', 'BYLAYER', 'CONTINUOUS']));
   // ELECTRICAL (#1112) only when something is drawn on it, so older drawings keep their bytes.
   const electrical = sections.get('ENTITIES')!.some((record) => tag(record, 8) === 'ELECTRICAL');
-  expect(tables.get('LAYER')).toEqual(['0', ...DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || electrical)]);
+  // NOTES (#1181) likewise, only with a plan note.
+  const notes = sections.get('ENTITIES')!.some((record) => tag(record, 8) === 'NOTES');
+  expect(tables.get('LAYER')).toEqual(['0', ...DXF_LAYERS.filter((layer) => (layer !== 'ELECTRICAL' || electrical) && (layer !== 'NOTES' || notes))]);
   expect(tables.get('STYLE')).toContain('STANDARD');
   expect(tables.get('APPID')).toContain('ACAD');
   expect(tables.get('DIMSTYLE')).toContain('STANDARD');
@@ -227,10 +229,10 @@ describe('layoutToDxf', () => {
   });
 
   it('keeps the plan layers and adds COVERAGE and DIMENSIONS (ELECTRICAL only with a fitting, #1112)', () => {
-    expect(DXF_LAYERS).toEqual(['WALLS', 'INTERIOR', 'OPENINGS', 'FURNITURE', 'LABELS', 'STAIRWELL', 'COVERAGE', 'DIMENSIONS', 'ZONES', 'STAIR-CUT', 'GROUNDS', 'ELECTRICAL']);
+    expect(DXF_LAYERS).toEqual(['WALLS', 'INTERIOR', 'OPENINGS', 'FURNITURE', 'LABELS', 'STAIRWELL', 'COVERAGE', 'DIMENSIONS', 'ZONES', 'STAIR-CUT', 'GROUNDS', 'ELECTRICAL', 'NOTES']);
     const { layout, floor } = makeFixture();
     const dxf = layoutToDxf(layout, floor);
-    for (const layer of ['0', ...DXF_LAYERS.filter((name) => name !== 'ELECTRICAL')]) {
+    for (const layer of ['0', ...DXF_LAYERS.filter((name) => name !== 'ELECTRICAL' && name !== 'NOTES')]) {
       expect(dxf).toContain(`0\nLAYER\n`);
       expect(dxf).toMatch(new RegExp(`AcDbLayerTableRecord\\n2\\n${layer}\\n`));
     }
@@ -455,6 +457,14 @@ describe('layoutToDxf', () => {
     const dxf = layoutToDxf(makeLayout({ floors: [floor] }), floor);
     // %%% is the literal percent sign, so "%%u" reads back as "%%u".
     expect(dxf).toContain('1\n%%%%%%u\n');
+  });
+
+  it('escapes ^ so text cannot be read as a caret control code (#1181)', () => {
+    const floor = makeFloor({ items: [makeItem({ name: 'Bay^Jwindow', position: { x: 0, z: 0 } })], notes: [{ id: 'n', x: 0, z: 1, text: 'x^2 ^' }] });
+    const dxf = layoutToDxf(makeLayout({ floors: [floor] }), floor);
+    expect(dxf).toContain('1\nBay^ Jwindow\n');
+    expect(dxf).toContain('1\nx^ 2 ^ \n');
+    expect(dxf).not.toMatch(/\^[^ ]/);
   });
 
   it('agrees with the SVG export on which items appear when some sit outside the walls (#287)', () => {

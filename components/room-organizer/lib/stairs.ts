@@ -9,10 +9,15 @@ import type { FloorLayout, FurnitureItem, RoomLayout, StairsShape } from './type
  * and climbs toward +z, like the straight builder. A winder is a half-turn
  * dog-leg: the up flight climbs the −x half, a fan of winders turns through
  * 180° at the +z end, and the return flight comes back down the +x half.
+ * The landing shapes (#1180) turn the same way (toward +x, the climber's
+ * left; `mirrored` turns them right) on one flat landing instead of a fan:
+ * an L climbs the −x side, lands in the far −x corner and goes on along +x
+ * across the far end; a U lands across the whole far end and comes back
+ * down the +x half like a winder.
  */
 export const STAIR_STEP_COUNT = 14;
 export const WINDER_TREADS = 6;
-export const STAIRS_SHAPES: readonly StairsShape[] = ['straight', 'winder'];
+export const STAIRS_SHAPES: readonly StairsShape[] = ['straight', 'winder', 'l-landing', 'u-landing'];
 /** Longest lead-in: the return flight keeps at least one step. */
 export const MAX_STAIRS_LEAD_IN = STAIR_STEP_COUNT - WINDER_TREADS - 2;
 /**
@@ -95,6 +100,161 @@ export function winderLayout(item: StairItem): WinderLayout | null {
   return { up, back, fan, fanZ, going: (fanZ + hd) / up };
 }
 
+/** A quarter turn ('l-landing') or a half turn ('u-landing') on a flat landing (#1180). */
+export type LandingShape = 'l-landing' | 'u-landing';
+
+export function isLandingShape(shape: StairsShape | undefined): shape is LandingShape {
+  return shape === 'l-landing' || shape === 'u-landing';
+}
+
+/** Which way a turning flight turns, as a climber sees it: toward local +x (left) unless mirrored. */
+export type StairTurn = 'left' | 'right';
+
+export function stairTurn(item: Pick<FurnitureItem, 'mirrored'>): StairTurn {
+  return item.mirrored ? 'right' : 'left';
+}
+
+/** Bounds of a rectangle in the stair's local frame. */
+export interface LocalBox {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export interface LandingLayout {
+  shape: LandingShape;
+  /** Clear width of each flight. */
+  flight: number;
+  /** Treads below the landing, and above it. The landing is the tread between: one rise like the rest. */
+  up: number;
+  back: number;
+  /** Going of each tread below the landing, and above it. */
+  going: number;
+  goingBack: number;
+  /** The landing's rectangle. */
+  landing: LocalBox;
+}
+
+/** Treads on the two flights of a landing stair: every rise but the landing's. */
+const LANDING_FLIGHT_TREADS = STAIR_STEP_COUNT - 1;
+
+/**
+ * How an L or U stair fits its footprint, or null when it lays out straight:
+ * another shape, or a box too small for the landing and every tread's
+ * shortest going (`MIN_WINDER_TREAD`, as a winder, #278). Every consumer —
+ * treads, stairwell, plan, walker — reads the same answer here.
+ *
+ * An L's flights are half the box's shorter side wide; the landing is the
+ * square in the far −x corner and the treads are split between the two
+ * runs by their lengths, at least one each. A U's flights are each half the
+ * width (a winder's halves); the landing spans the far end, as deep as a
+ * flight is wide (a box too short for that lays out straight), and the
+ * return flight keeps the up flight's going, so it ends short of the foot.
+ */
+export function landingLayout(item: StairItem): LandingLayout | null {
+  const shape = item.stairsShape;
+  if (shape !== 'l-landing' && shape !== 'u-landing') return null;
+  const hw = item.width / 2;
+  const hd = item.depth / 2;
+  if (shape === 'u-landing') {
+    const up = Math.ceil(LANDING_FLIGHT_TREADS / 2);
+    const back = LANDING_FLIGHT_TREADS - up;
+    // The landing is as deep as a flight is wide: one shallower than its
+    // flights is no landing to turn on, and the delivery check's turn
+    // assumes it. (Negated comparison so a NaN dim also lays out straight.)
+    const room = item.depth - up * MIN_WINDER_TREAD;
+    if (!(hw > 0 && room >= hw)) return null;
+    const going = (item.depth - hw) / up;
+    return { shape, flight: hw, up, back, going, goingBack: going, landing: { x0: -hw, x1: hw, z0: hd - hw, z1: hd } };
+  }
+  const flight = Math.min(item.width, item.depth) / 2;
+  const runUp = item.depth - flight;
+  const runBack = item.width - flight;
+  // The most treads each run holds at the shortest going: together they must hold them all.
+  const fitUp = Math.floor(runUp / MIN_WINDER_TREAD + 1e-9);
+  const fitBack = Math.floor(runBack / MIN_WINDER_TREAD + 1e-9);
+  if (!(fitUp >= 1 && fitBack >= 1 && fitUp + fitBack >= LANDING_FLIGHT_TREADS)) return null;
+  const even = Math.round((LANDING_FLIGHT_TREADS * runUp) / (runUp + runBack));
+  // Both flights keep a tread: a thin box's split would otherwise empty one.
+  // The range is never empty: fitUp + fitBack ≥ every tread, each fit ≥ 1.
+  const up = Math.min(LANDING_FLIGHT_TREADS - 1, fitUp, Math.max(1, LANDING_FLIGHT_TREADS - fitBack, Math.min(fitUp, even)));
+  const back = LANDING_FLIGHT_TREADS - up;
+  return {
+    shape,
+    flight,
+    up,
+    back,
+    going: runUp / up,
+    goingBack: runBack / back,
+    landing: { x0: -hw, x1: -hw + flight, z0: hd - flight, z1: hd },
+  };
+}
+
+/**
+ * Whether the flight turns (a winder, or an L or U that fits its box):
+ * its walk line isn't one straight run up the middle.
+ */
+export function stairTurns(item: StairItem): boolean {
+  return winderLayout(item) !== null || landingLayout(item) !== null;
+}
+
+/**
+ * Which way the top tread climbs, as a unit [x, z] in the stair's frame
+ * (before any mirror): a straight flight's head is its far end (+z), a
+ * winder's or a U's return flight climbs back toward −z, and an L's top
+ * flight runs along +x.
+ */
+export function stairHeadDirection(item: StairItem): [number, number] {
+  if (winderLayout(item)) return [0, -1];
+  const landing = landingLayout(item);
+  if (!landing) return [0, 1];
+  return landing.shape === 'l-landing' ? [1, 0] : [0, -1];
+}
+
+/**
+ * Where a flight starts and ends in its own frame: the middle of the first
+ * tread's foot edge (every shape starts at −z climbing +z) and the middle
+ * of the top tread's head edge, with the way it climbs off (`dir`).
+ */
+export function stairEndsLocal(
+  item: StairItem,
+  rise: number
+): { foot: [number, number]; head: [number, number]; dir: [number, number] } {
+  const steps = stairSteps(item, rise);
+  const middleOf = (points: ReadonlyArray<[number, number]>): [number, number] => [
+    points.reduce((sum, [x]) => sum + x, 0) / Math.max(1, points.length),
+    points.reduce((sum, [, z]) => sum + z, 0) / Math.max(1, points.length),
+  ];
+  const first = steps[0]!.outline;
+  const low = Math.min(...first.map(([, z]) => z));
+  const dir = stairHeadDirection(item);
+  const last = steps[steps.length - 1]!.outline;
+  const along = last.map(([x, z]) => x * dir[0] + z * dir[1]);
+  const high = Math.max(...along);
+  return {
+    foot: middleOf(first.filter(([, z]) => Math.abs(z - low) < 1e-9)),
+    head: middleOf(last.filter((_, i) => Math.abs(along[i]! - high) < 1e-9)),
+    dir,
+  };
+}
+
+/** The clear width of a flight: the whole width of a straight one, a winder's or a U's half, an L's arm. */
+export function stairFlightWidth(item: StairItem): number {
+  const landing = landingLayout(item);
+  if (landing) return landing.flight;
+  return winderLayout(item) ? item.width / 2 : item.width;
+}
+
+/** The going of the first flight's treads: what its pitch is measured on. */
+export function stairGoing(item: StairItem): number {
+  const winder = winderLayout(item);
+  if (winder) return winder.going;
+  const landing = landingLayout(item);
+  if (landing) return landing.going;
+  return item.depth / STAIR_STEP_COUNT;
+}
+
 /** Every tread of a stair of the given rise, in climbing order. */
 export function stairSteps(item: StairItem, rise: number): StairStep[] {
   const hw = item.width / 2;
@@ -102,6 +262,8 @@ export function stairSteps(item: StairItem, rise: number): StairStep[] {
   const stepRise = rise / STAIR_STEP_COUNT;
   const top = (i: number) => stepRise * (i + 1);
 
+  const landing = landingLayout(item);
+  if (landing) return landingSteps(landing, hw, hd, top);
   const layout = winderLayout(item);
   if (!layout) {
     const going = item.depth / STAIR_STEP_COUNT;
@@ -127,6 +289,26 @@ export function stairSteps(item: StairItem, rise: number): StairStep[] {
     steps.push({ outline: rect(0, hw, fanZ - (j + 1) * going, fanZ - j * going), top: top(steps.length) });
   }
   return steps;
+}
+
+/** The treads of an L or U (#1180): up flight, the landing, then the flight past it. */
+function landingSteps(layout: LandingLayout, hw: number, hd: number, top: (i: number) => number): StairStep[] {
+  const { up, back, going, goingBack, flight, landing } = layout;
+  const lShape = layout.shape === 'l-landing';
+  const outlines: Array<Array<[number, number]>> = [];
+  const upX1 = lShape ? -hw + flight : 0;
+  for (let i = 0; i < up; i++) outlines.push(rect(-hw, upX1, -hd + i * going, -hd + (i + 1) * going));
+  outlines.push(rect(landing.x0, landing.x1, landing.z0, landing.z1));
+  for (let j = 0; j < back; j++) {
+    outlines.push(
+      lShape
+        ? // On along +x across the far end, from the landing's side.
+          rect(landing.x1 + j * goingBack, landing.x1 + (j + 1) * goingBack, landing.z0, landing.z1)
+        : // Back toward −z down the +x half, from the landing's near edge.
+          rect(0, hw, landing.z0 - (j + 1) * goingBack, landing.z0 - j * goingBack)
+    );
+  }
+  return outlines.map((outline, i) => ({ outline, top: top(i) }));
 }
 
 /**
@@ -194,6 +376,8 @@ export function stairwellParts(item: StairItem, rise: number, ceiling = rise): S
   if (first < 0) return [];
   const m = HOLE_MARGIN;
   const zsOf = (i: number) => steps[i]!.outline.map(([, z]) => z);
+  const landing = landingLayout(item);
+  if (landing) return landingStairwellParts(item, landing, steps, first);
   const layout = winderLayout(item);
   if (!layout) {
     const hw = item.width / 2;
@@ -218,20 +402,67 @@ export function stairwellParts(item: StairItem, rise: number, ceiling = rise): S
 }
 
 /**
+ * The stairwell of an L or U (#1180), as `stairwellParts` gives it: the cut
+ * from tread `first` round to the top, as rectangles in the stair's frame.
+ * Past the landing it is a strip over the top flight; from the landing or
+ * below, two legs meeting on one x line, both up to the far end — the
+ * winder's L outline (`winderStairwellOutline`). A U's legs are a winder's
+ * halves; an L's are its first flight with the landing, and its top flight.
+ * An L cut from its landing on is the strip across the far end.
+ */
+function landingStairwellParts(item: StairItem, layout: LandingLayout, steps: readonly StairStep[], first: number): StairwellRect[] {
+  const m = HOLE_MARGIN;
+  const hw = item.width / 2;
+  const hd = item.depth / 2;
+  const xsOf = (i: number) => steps[i]!.outline.map(([x]) => x);
+  const zsOf = (i: number) => steps[i]!.outline.map(([, z]) => z);
+  const { landing, up } = layout;
+  if (layout.shape === 'l-landing') {
+    if (first > up) return [localRect(Math.min(...xsOf(first)) - m, hw + m, landing.z0 - m, hd + m)];
+    if (first === up) return [localRect(-hw - m, hw + m, landing.z0 - m, hd + m)];
+    const split = landing.x1 + m;
+    return [
+      localRect(-hw - m, split, Math.min(...zsOf(first)) - m, hd + m),
+      localRect(split, hw + m, landing.z0 - m, hd + m),
+    ];
+  }
+  // The return flight climbs toward −z: its top is its foot on the plan.
+  const returnTop = Math.min(...zsOf(steps.length - 1)) - m;
+  if (first > up) return [localRect(-m, hw + m, returnTop, Math.max(...zsOf(first)) + m)];
+  return [localRect(-hw - m, 0, Math.min(...zsOf(first)) - m, hd + m), localRect(0, hw + m, returnTop, hd + m)];
+}
+
+/**
  * The top tread's outline carried on over the stairwell's margin past the
  * head of the flight (#572): the strip of hole between the top step and
- * the floor above, which a walker crosses at the landing's height. A
- * straight flight's head is its far end (+z); a winder's return flight
- * climbs toward −z.
+ * the floor above, which a walker crosses at the landing's height. The
+ * head is the edge the top tread climbs toward (`stairHeadDirection`).
  */
 export function stairTopNosing(item: StairItem, rise: number): Array<[number, number]> {
   const steps = stairSteps(item, rise);
   const outline = steps[steps.length - 1]!.outline;
-  const winder = winderLayout(item) !== null;
-  const zs = outline.map(([, z]) => z);
-  const head = winder ? Math.min(...zs) : Math.max(...zs);
-  const reach = winder ? -HOLE_MARGIN : HOLE_MARGIN;
-  return outline.map(([x, z]): [number, number] => [x, Math.abs(z - head) < 1e-9 ? z + reach : z]);
+  const [dx, dz] = stairHeadDirection(item);
+  const along = outline.map(([x, z]) => x * dx + z * dz);
+  const head = Math.max(...along);
+  return outline.map(([x, z], i): [number, number] =>
+    Math.abs(along[i]! - head) < 1e-9 ? [x + dx * HOLE_MARGIN, z + dz * HOLE_MARGIN] : [x, z]
+  );
+}
+
+/**
+ * The head edge of the top nosing in the stair's frame, where a walker
+ * steps off onto the floor above, its ends in order of x, then z; null for
+ * a degenerate tread.
+ */
+export function stairHeadEdge(item: StairItem, rise: number): [[number, number], [number, number]] | null {
+  const nosing = stairTopNosing(item, rise);
+  const [dx, dz] = stairHeadDirection(item);
+  const along = nosing.map(([x, z]) => x * dx + z * dz);
+  const head = Math.max(...along);
+  const edge = nosing.filter((_, i) => Math.abs(along[i]! - head) < 1e-6);
+  if (edge.length < 2) return null;
+  const sorted = [...edge].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return [sorted[0]!, sorted[sorted.length - 1]!];
 }
 
 const rectBounds = (part: StairwellRect) => ({
@@ -322,14 +553,15 @@ export function stairwellRect(item: StairItem, rise: number, ceiling = rise): St
  * the box around it, or a strip on the return side.
  * Null for a straight flight (its hole is a plain rectangle) — including a
  * winder too shallow to turn, which stairSteps lays out straight (#278) —
- * or when no tread needs it.
+ * or when no tread needs it. An L or U stair (#1180) has the same outline:
+ * its two legs meet on one x line and both reach the far end.
  */
 export function winderStairwellOutline(
   item: StairItem,
   rise: number,
   ceiling = rise
 ): Array<[number, number]> | null {
-  if (!winderLayout(item)) return null;
+  if (!stairTurns(item)) return null;
   const parts = stairwellParts(item, rise, ceiling).map(rectBounds);
   const [a, b] = parts;
   if (!a) return null;

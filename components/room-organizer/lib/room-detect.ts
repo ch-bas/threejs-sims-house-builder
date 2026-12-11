@@ -1,6 +1,8 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { footprintOutline } from './footprint';
+import { splitsRooms } from './half-walls';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
+import { interiorWallHeight } from './storeys';
 import type { KeepOutRect } from './geometry';
 import type { FloorLayout, InteriorWall, Vec2 } from './types';
 
@@ -356,10 +358,17 @@ function planarRegions({ segments, keeps, minArea, minWidth }: RegionQuery): Pla
  * in mid-floor becomes a hole. A closed partition inside a room is a hole in
  * that room, and a room of its own.
  */
-export function detectRooms(walls: readonly InteriorWall[], outline: readonly Vec2[], keepOut: readonly KeepOutRect[]): DetectedRoom[] {
+export function detectRooms(
+  walls: readonly InteriorWall[],
+  outline: readonly Vec2[],
+  keepOut: readonly KeepOutRect[],
+  /** The storey's partition height (`interiorWallHeight`): a half wall at or over it is full (#1178). */
+  partitionFull = Infinity
+): DetectedRoom[] {
   const keepOutRings = keepOut.map(keepOutRing);
   const fixed = [...ringSegments(outline), ...keepOutRings.flatMap(ringSegments)];
-  const raw = walls.map(wallSegment);
+  // A half wall you see over (#1178) leaves the room either side of it one room.
+  const raw = walls.filter((wall) => splitsRooms(wall, partitionFull)).map(wallSegment);
   const joined = raw.flatMap((wall) => joinWall(wall, [...fixed, ...raw.filter((other) => other !== wall)]) ?? []);
   return planarRegions({
     segments: [...fixed, ...joined],
@@ -417,5 +426,5 @@ export function floorRooms(building: KeepOutBuilding, floorIndex: number): Detec
   const floor = building.floors[floorIndex];
   if (!floor || hasTooManyWalls(floor)) return [];
   const keepOut = floorKeepOut(building, floorIndex).filter((rect) => !rect.cutout);
-  return detectRooms(floor.interiorWalls ?? [], footprintOutline(building), keepOut);
+  return detectRooms(floor.interiorWalls ?? [], footprintOutline(building), keepOut, interiorWallHeight(floor));
 }

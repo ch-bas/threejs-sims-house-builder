@@ -323,6 +323,10 @@ interface ProgressBarProps {
   intent: 'normal' | 'warning' | 'danger';
 }
 
+const DANGER_STRIPES: React.CSSProperties = {
+  backgroundImage: 'repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0 3px, transparent 3px 6px)',
+};
+
 function ProgressBar({ value, label, intent }: ProgressBarProps): JSX.Element {
   const pct = Math.max(0, Math.min(1, value)) * 100;
   const tone =
@@ -336,7 +340,8 @@ function ProgressBar({ value, label, intent }: ProgressBarProps): JSX.Element {
       aria-valuenow={Math.round(pct)}
       className="h-1.5 w-full bg-muted rounded-full overflow-hidden"
     >
-      <div className={`h-full ${tone} transition-all`} style={{ width: `${pct}%` }} />
+      {/* Danger is striped as well as red (#1182): it reads without telling red from green. */}
+      <div className={`h-full ${tone} transition-all`} style={{ width: `${pct}%`, ...(intent === 'danger' ? DANGER_STRIPES : {}) }} />
     </div>
   );
 }
