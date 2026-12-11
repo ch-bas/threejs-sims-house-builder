@@ -867,6 +867,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           if ((item.stairsShape ?? 'straight') === 'straight' && item.stairsLeadIn === undefined) return null;
           return { stairsShape: undefined, stairsLeadIn: undefined };
         }
+        if (action.shape !== 'winder') {
+          // An L or U on a landing (#1180): no lead-in, the landing splits the flights.
+          if (item.stairsShape === action.shape && item.stairsLeadIn === undefined) return null;
+          return { stairsShape: action.shape, stairsLeadIn: undefined };
+        }
         const leadIn = action.leadIn ?? item.stairsLeadIn ?? 0;
         const clamped = Number.isFinite(leadIn) ? Math.max(0, Math.min(MAX_STAIRS_LEAD_IN, Math.round(leadIn))) : 0;
         if (item.stairsShape === 'winder' && (item.stairsLeadIn ?? 0) === clamped) return null;

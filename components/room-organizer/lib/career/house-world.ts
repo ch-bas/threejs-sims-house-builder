@@ -18,7 +18,7 @@ import { type NpcSeat, findNpcSeats } from '../npc-seats';
 import { openingAxes, type PlacedItem } from '../plan-export/plan-geometry';
 import { floorRooms, ringArea } from '../room-detect';
 import { classifyRoom, onZoneEdge, WINDOW_EDGE_REACH, type RoomType } from '../room-score';
-import { stairTopNosing } from '../stairs';
+import { landingLayout, stairEndsLocal, stairHeadEdge, stairToWorld, stairTurns } from '../stairs';
 import { stairRise } from '../storeys';
 import { itemsInZone, regionShape, zoneContains, type ZoneShape } from '../zones';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout } from '../types';
@@ -110,27 +110,23 @@ const PATH_POINTS = 256;
 
 /** A place for each end of a flight, in world metres. */
 function stairEnds(item: FurnitureItem, floorBelow: FloorLayout | undefined): { lower: { x: number; z: number }; upper: { x: number; z: number }; length: number } {
-  const rotation = item.rotation ?? 0;
-  const at = item.position!;
-  const world = (lx: number, lz: number) => ({
-    x: at.x + lx * Math.cos(rotation) + lz * Math.sin(rotation),
-    z: at.z - lx * Math.sin(rotation) + lz * Math.cos(rotation),
-  });
+  const toWorld = stairToWorld(item, item.position!);
+  const world = (lx: number, lz: number) => {
+    const [x, z] = toWorld(lx, lz);
+    return { x, z };
+  };
   const rise = stairRise(item, floorBelow);
-  const winder = item.stairsShape === 'winder';
-  const hw = item.width / 2;
-  const hd = item.depth / 2;
-  // The first tread is at local −z; a winder starts on its −x half.
-  const lower = world(winder ? -hw / 2 : 0, -hd - STAIR_STEP_OFF);
-  // The head: the top nosing's edge, stepped past (#572).
-  const nosing = stairTopNosing(item, rise);
-  const zs = nosing.map(([, z]) => z);
-  const head = winder ? Math.min(...zs) : Math.max(...zs);
-  const onHead = nosing.filter(([, z]) => Math.abs(z - head) < 1e-6);
-  const headX = onHead.reduce((sum, [x]) => sum + x, 0) / Math.max(1, onHead.length);
-  const upper = world(headX, head + (winder ? -STAIR_STEP_OFF : STAIR_STEP_OFF));
-  // Along the treads and up the rise.
-  const going = winder ? item.depth * 2 : item.depth;
+  // The first tread is at local −z (a turning flight starts on its −x side).
+  const ends = stairEndsLocal(item, rise);
+  const lower = world(ends.foot[0], ends.foot[1] - STAIR_STEP_OFF);
+  // The head: the top nosing's edge, stepped past (#572), the way the top tread climbs.
+  const edge = stairHeadEdge(item, rise);
+  const [dx, dz] = ends.dir;
+  const [hx, hz] = edge ? [(edge[0][0] + edge[1][0]) / 2, (edge[0][1] + edge[1][1]) / 2] : ends.head;
+  const upper = world(hx + dx * STAIR_STEP_OFF, hz + dz * STAIR_STEP_OFF);
+  // Along the treads and up the rise: an L runs its depth then its width (#1180).
+  const landing = landingLayout(item);
+  const going = landing?.shape === 'l-landing' ? item.depth + item.width : stairTurns(item) ? item.depth * 2 : item.depth;
   return { lower, upper, length: Math.hypot(going, rise) };
 }
 

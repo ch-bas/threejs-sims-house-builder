@@ -58,6 +58,26 @@ describe('winder stairs (#205)', () => {
   });
 });
 
+describe('L and U stairs on a landing (#1180)', () => {
+  for (const stairsShape of ['l-landing', 'u-landing'] as const) {
+    it(`builds ${stairsShape}: every tread and the landing within the box, a newel at the turn`, () => {
+      const item = { ...winder, stairsShape };
+      const group = buildStairs({ THREE, item, hasCollision: false, baseColor: 0x8b4513, opacity: 1 });
+      const treads = group.children.filter((c) => c instanceof THREE.Mesh && c.geometry instanceof THREE.ExtrudeGeometry);
+      expect(treads).toHaveLength(STAIR_STEP_COUNT);
+      const box = new THREE.Box3().setFromObject(group);
+      expect(box.min.x).toBeGreaterThanOrEqual(-1 - 1e-6);
+      expect(box.max.x).toBeLessThanOrEqual(1 + 1e-6);
+      expect(box.min.z).toBeGreaterThanOrEqual(-1.3 - 1e-6);
+      expect(box.max.z).toBeLessThanOrEqual(1.3 + 1e-6);
+      expect(box.max.y).toBeLessThanOrEqual(3 + 1e-6);
+      const posts = group.children.filter((c) => c instanceof THREE.Mesh && c.geometry instanceof THREE.BoxGeometry);
+      // An L has its newel; a U its newel and the spine between its flights.
+      expect(posts).toHaveLength(stairsShape === 'l-landing' ? 1 : 2);
+    });
+  }
+});
+
 describe('catalogue keys (#205)', () => {
   it('tells Stairs and Winder Stairs apart, and still reads a bare type', () => {
     const winderEntry = FURNITURE_CATALOG.find((entry) => entry.name === 'Winder Stairs')!;

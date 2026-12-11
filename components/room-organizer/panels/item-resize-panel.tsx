@@ -15,16 +15,24 @@ import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMetres, lengthInputValue, lengthRefusal, lengthSliderStep, lengthUnitSymbol, parseLength } from '../lib/format';
 import { itemLabel } from '../lib/i18n/names';
 import { isOpening, isWallMounted, openingTurn } from '../lib/opening-snap';
-import { MAX_STAIRS_LEAD_IN } from '../lib/stairs';
+import { MAX_STAIRS_LEAD_IN, STAIRS_SHAPES } from '../lib/stairs';
 import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
 import { InlineIcon } from '../plotcraft/icon';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
 import type { MessageId } from '../lib/i18n';
-import type { FurnitureItem, SofaShape } from '../lib/types';
+import type { FurnitureItem, SofaShape, StairsShape } from '../lib/types';
 
 type ResizableDimension = 'width' | 'depth' | 'height';
+
+/** Each stair shape's button (#205, #1180). */
+const STAIRS_SHAPE_LABELS: Record<StairsShape, MessageId> = {
+  straight: 'panelsBEdit.stairsStraight',
+  winder: 'panelsBEdit.stairsWinder',
+  'l-landing': 'stairShapes.lShaped',
+  'u-landing': 'stairShapes.uShaped',
+};
 
 interface DimensionConfig {
   /** The label with its `{value}`. */
@@ -207,7 +215,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           <div className="space-y-2">
             <StairHeadroomNote item={item} />
             <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('panelsBEdit.stairsShape')}>
-              {(['straight', 'winder'] as const).map((shape) => {
+              {STAIRS_SHAPES.map((shape) => {
                 const active = (item.stairsShape ?? 'straight') === shape;
                 return (
                   <Button
@@ -220,7 +228,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
                     title={lockedTitle}
                     onClick={() => actions.setStairsShape(item.id, shape)}
                   >
-                    {shape === 'straight' ? t('panelsBEdit.stairsStraight') : t('panelsBEdit.stairsWinder')}
+                    {t(STAIRS_SHAPE_LABELS[shape])}
                   </Button>
                 );
               })}

@@ -1,7 +1,7 @@
 import { floorHoleOutlines } from './floor-holes';
 import { shellWalls } from './footprint';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan } from './opening-snap';
-import { computeFloorOpenings, stairToWorld, stairTopNosing, winderLayout } from './stairs';
+import { computeFloorOpenings, stairHeadDirection, stairHeadEdge, stairToWorld } from './stairs';
 import { stairRise } from './storeys';
 import type { FloorLayout, FootprintCutout, FurnitureItem } from './types';
 
@@ -166,7 +166,7 @@ function solidPieces(
  * a neighbour's reaches across that hole to its far edge.
  */
 function arrivalClearing(item: FurnitureItem, rise: number, holes: ReadonlyArray<readonly Point[]>): Clearing | null {
-  const edge = arrivalEdge(item, rise);
+  const edge = stairHeadEdge(item, rise);
   if (!edge || !item.position) return null;
   const toWorld = stairToWorld(item, item.position);
   const a = toWorld(...edge[0]);
@@ -174,8 +174,8 @@ function arrivalClearing(item: FurnitureItem, rise: number, holes: ReadonlyArray
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (length < 1e-9) return null;
   const u: Point = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-  // Forward, off the flight: a straight flight's head is +z in its frame, a winder's −z.
-  const head = toWorld(0, winderLayout(item) ? -1 : 1);
+  // Forward, off the flight: the way its top tread climbs (+z straight, −z winder or U, +x L).
+  const head = toWorld(...stairHeadDirection(item));
   const base = toWorld(0, 0);
   const f: Point = [head[0] - base[0], head[1] - base[1]];
   const origin: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -228,20 +228,6 @@ function clearingSpan(a: Point, b: Point, c: Clearing): [number, number] | null 
     to = Math.min(to, Math.max(ta, tb));
   }
   return to > from ? [from, to] : null;
-}
-
-/** The head edge of the top tread's nosing, in the stair's frame: where the walker steps off. */
-function arrivalEdge(item: Parameters<typeof stairTopNosing>[0], rise: number): [Point, Point] | null {
-  const nosing = stairTopNosing(item, rise);
-  const zs = nosing.map(([, z]) => z);
-  const head = winderLayout(item) ? Math.min(...zs) : Math.max(...zs);
-  const edge = nosing.filter(([, z]) => Math.abs(z - head) < 1e-9);
-  if (edge.length < 2) return null;
-  const xs = edge.map(([x]) => x);
-  return [
-    [Math.min(...xs), head],
-    [Math.max(...xs), head],
-  ];
 }
 
 /** The rail round one hole: its edges, less what is blocked, set into the hole. */
