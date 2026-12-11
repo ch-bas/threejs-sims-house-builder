@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { describeLayoutChange } from '../lib/history-label';
-import { MAX_NOTES_PER_FLOOR } from '../lib/plan-notes';
+import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE } from '../lib/plan-notes';
 import { layoutReducer, type LayoutState } from './layout-reducer';
 import type { PlanNote } from '../lib/types';
 
@@ -46,6 +46,22 @@ describe('plan notes in the reducer (#1181)', () => {
     expect(layoutReducer(before, { type: 'updateNote', id: 'n1', patch: { text: ' ' } })).toBe(before);
     expect(layoutReducer(before, { type: 'updateNote', id: 'n1', patch: { x: 20 } })).toBe(before);
     expect(layoutReducer(before, { type: 'updateNote', id: 'n1', patch: { text: 'check socket height', x: 0 } })).toBe(before);
+  });
+
+  it('keeps anchors to the millimetre, added or moved', () => {
+    const added = layoutReducer(state(), { type: 'addNote', note: note('n1', 1.23456, -0.98765) });
+    expect(added.layout.floors[0]!.notes![0]).toMatchObject({ x: 1.235, z: -0.988 });
+    const moved = layoutReducer(added, { type: 'updateNote', id: 'n1', patch: { x: 2.0004 } });
+    expect(moved.layout.floors[0]!.notes![0]).toMatchObject({ x: 2, z: -0.988 });
+    // A move that rounds back onto the anchor changes nothing.
+    expect(layoutReducer(moved, { type: 'updateNote', id: 'n1', patch: { x: 2.0001 } })).toBe(moved);
+  });
+
+  it('returns the same state past the house cap, even on a storey with room', () => {
+    const notes = (prefix: string) => Array.from({ length: MAX_NOTES_PER_FLOOR }, (_, index) => note(`${prefix}${index}`));
+    const floors = Array.from({ length: Math.ceil(MAX_NOTES_PER_HOUSE / MAX_NOTES_PER_FLOOR) }, (_, index) => makeFloor({ id: `f${index}`, notes: notes(`f${index}-`) }));
+    const before: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors: [...floors, makeFloor({ id: 'empty' })] }), activeFloorIndex: floors.length };
+    expect(layoutReducer(before, { type: 'addNote', note: note('extra') })).toBe(before);
   });
 
   it('brings notes inside in the same step as a resize or a corner cut', () => {

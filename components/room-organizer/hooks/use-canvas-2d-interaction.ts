@@ -566,6 +566,7 @@ export function useCanvas2DInteraction(
         canvas,
         layout,
         swingWarnings: true,
+        editorPlan: true,
         overlayDrawers: overlays,
         // The checks measure the committed house: mid-gesture they would mark
         // where things were, so they step aside until the release (#1107).

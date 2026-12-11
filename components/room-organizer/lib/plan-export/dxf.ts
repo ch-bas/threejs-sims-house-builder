@@ -43,7 +43,7 @@ import { stripXmlIllegal } from '../html-escape';
 import { electrical as ENGLISH } from '../i18n/en/electrical';
 import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
-import { noteLines, shownNotes } from '../plan-notes';
+import { noteLines } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { stairwellRailSegments } from '../stairwell-rail';
@@ -729,7 +729,7 @@ function emitZones(doc: DxfDocument, floor: FloorLayout, keepOut: readonly KeepO
 /** Plan notes (#1181) on their own layer: each wrapped line as centred TEXT, as the SVG breaks them. */
 function emitPlanNotes(doc: DxfDocument, floor: FloorLayout, cad: (x: number, z: number) => CadPoint): void {
   const step = DIMENSION_TEXT_HEIGHT * 1.4;
-  for (const note of shownNotes(floor)) {
+  for (const note of floor.notes ?? []) {
     const lines = noteLines(note.text);
     const [x, y] = cad(note.x, note.z);
     const top = y + ((lines.length - 1) * step) / 2;
@@ -1001,7 +1001,9 @@ function fmt(value: number): string {
  *   no BMP escape and become `?` (#288);
  * - `%%` introduces a TEXT control code (`%%u` underline, `%%d` degree), so
  *   every `%` is written as the `%%%` escape for a literal percent sign —
- *   "%%u" becomes "%%%%%%u", which readers render as "%%u".
+ *   "%%u" becomes "%%%%%%u", which readers render as "%%u";
+ * - `^` before a character is a caret control code (`^J` a line break, `^I`
+ *   a tab), so every `^` is written as `^ `, which readers show as a caret.
  */
 function sanitizeText(value: string): string {
   let out = '';
@@ -1009,6 +1011,7 @@ function sanitizeText(value: string): string {
   for (const char of stripXmlIllegal(value.replace(/[\r\n\u0000-\u001f]/g, ' '))) {
     const code = char.codePointAt(0) ?? 0x3f;
     if (char === '%') out += '%%%';
+    else if (char === '^') out += '^ ';
     else if (code <= 0x7e) out += char;
     else if (code <= 0xffff) out += `\\U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
     else out += '?';

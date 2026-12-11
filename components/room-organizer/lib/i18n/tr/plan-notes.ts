@@ -22,6 +22,7 @@ export const planNotes: Translation<typeof en> = {
   cancel: 'İptal',
   delete: 'Sil',
   full: 'Bu katta zaten {max} not var. Yeni bir not eklemek için birini silin.',
+  houseFull: 'Bu evde zaten {max} not var. Yeni bir not eklemek için birini silin.',
   outside: 'Notlar duvarların içinde olmalıdır.',
   added: 'Not eklendi.',
   saved: 'Not kaydedildi.',

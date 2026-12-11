@@ -1,23 +1,21 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { makeFloor } from './__testfixtures__/fixtures';
 import {
   MAX_NOTE_LENGTH,
   MAX_NOTE_LINES,
   NOTE_LINE_WIDTH,
   cleanNoteText,
+  houseNoteCount,
   isPlanNote,
+  noteCoordinate,
   noteLines,
   noteTextWidth,
   notesAfterFootprint,
-  setPlanNotesHidden,
-  shownNotes,
   withNotes,
 } from './plan-notes';
 import type { PlanNote } from './types';
 
 const note = (id: string, x = 0, z = 0, text = 'check socket height'): PlanNote => ({ id, x, z, text });
-
-afterEach(() => setPlanNotesHidden(false));
 
 describe('plan note text (#1181)', () => {
   it('flattens whitespace, drops control characters and caps the length', () => {
@@ -85,10 +83,9 @@ describe('plan notes on the storey (#1181)', () => {
     expect('notes' in withNotes(floor, [])).toBe(false);
   });
 
-  it('shows none while the switch hides them', () => {
-    const floor = { notes: [note('n')] };
-    expect(shownNotes(floor)).toHaveLength(1);
-    setPlanNotesHidden(true);
-    expect(shownNotes(floor)).toEqual([]);
+  it('keeps anchors to the millimetre and counts the house\'s notes', () => {
+    expect(noteCoordinate(1.23456)).toBe(1.235);
+    expect(noteCoordinate(-0.0004)).toBe(-0);
+    expect(houseNoteCount({ floors: [{ notes: [note('a'), note('b')] }, {}, { notes: [note('c')] }] })).toBe(3);
   });
 });

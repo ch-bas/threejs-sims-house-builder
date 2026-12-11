@@ -10,8 +10,20 @@ import type { FloorLayout, PlanNote, Vec2 } from './types';
  * `noteLines`, so it breaks in the same places everywhere.
  */
 
+/** A coordinate rounded to the millimetre, as a note's anchor is kept. */
+export function noteCoordinate(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** How many notes the house holds over all its storeys. */
+export function houseNoteCount(layout: { floors: ReadonlyArray<Pick<FloorLayout, 'notes'>> }): number {
+  return layout.floors.reduce((sum, floor) => sum + (floor.notes?.length ?? 0), 0);
+}
+
 /** A storey keeps at most this many notes (share-link size). */
 export const MAX_NOTES_PER_FLOOR = 40;
+/** A house keeps at most this many notes over all its storeys (share-link size). */
+export const MAX_NOTES_PER_HOUSE = 100;
 /** A note is at most this many characters. */
 export const MAX_NOTE_LENGTH = 120;
 /** A wrapped line is at most this wide, in narrow-character widths (a wide CJK character is two). */
@@ -142,27 +154,4 @@ export function withNotes(floor: FloorLayout, notes: readonly PlanNote[]): Floor
   if (notes.length > 0) return { ...floor, notes: [...notes] };
   const { notes: _none, ...rest } = floor;
   return rest;
-}
-
-/** The notes the plan and the exports draw: none while the switch hides them. */
-export function shownNotes(floor: Pick<FloorLayout, 'notes'>): readonly PlanNote[] {
-  return notesHidden ? [] : (floor.notes ?? []);
-}
-
-/*
- * The Show notes switch (#1181): view state, never part of the house. The
- * note tool's store sets this mirror, as the view store sets the display
- * unit's (`lib/format`), so the plan, the print and the exports read one
- * answer without each caller passing it.
- */
-let notesHidden = false;
-
-/** Whether the switch hides the notes now. */
-export function planNotesHidden(): boolean {
-  return notesHidden;
-}
-
-/** Set by the note tool's store only. */
-export function setPlanNotesHidden(hidden: boolean): void {
-  notesHidden = hidden;
 }

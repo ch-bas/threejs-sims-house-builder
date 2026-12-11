@@ -1805,6 +1805,7 @@ export function useSceneEffects({
         canvas,
         layout,
         swingWarnings: true,
+        editorPlan: true,
         overlayDrawers: overlays,
         planChecks: getPlanChecks(),
         floor: activeFloor,

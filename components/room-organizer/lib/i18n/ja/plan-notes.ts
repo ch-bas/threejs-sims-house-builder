@@ -22,6 +22,7 @@ export const planNotes: Translation<typeof en> = {
   cancel: 'キャンセル',
   delete: '削除',
   full: 'この階にはすでに {max} 件のメモがあります。追加するには 1 件削除してください。',
+  houseFull: 'この家にはすでに {max} 件のメモがあります。追加するには 1 件削除してください。',
   outside: 'メモは壁の内側に置いてください。',
   added: 'メモを追加しました。',
   saved: 'メモを保存しました。',

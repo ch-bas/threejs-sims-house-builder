@@ -179,7 +179,7 @@ components/
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
-    │   ├── plan-notes.ts                Text notes on the plan (#1181): clean text and caps for the schema and reducer, the shared line wrap (plan, SVG, DXF), notes the walls passed come back inside on a resize or a cut, the Show notes mirror
+    │   ├── plan-notes.ts                Text notes on the plan (#1181): clean text and caps for the schema and reducer, the shared line wrap (plan, SVG, DXF), notes the walls passed come back inside on a resize or a cut, anchors to the millimetre, the storey and house caps
     │   ├── plan-image-ref.ts            The light half of the plan image store (#936): ref checks, the images this tab confirmed stored, a save's compact form; loads the store on first use
     │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; nothing is ever deleted (an older tab's undo can name an image again)
     │   ├── user-images.ts               The player's own images (#1111): photo types, surface-image validation, refs a house names, the share link's stripped copy, the reducer's photo and finish edits; the stored-image signal, told to other tabs on a BroadcastChannel (#1163; without one a tab retries when shown again)
@@ -454,7 +454,7 @@ components/
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
     ├── canvas-2d/safe-overlays.ts       Colour-blind-safe plan marks (#1182): the collision hatch, the warning dash, the heat map's tint and legend bar
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
-    ├── canvas-2d/plan-notes.ts          Plan notes (#1181) as cards on the plan and blueprint (never a thumbnail), the picked and dragged note, and their hit test
+    ├── canvas-2d/plan-notes.ts          Plan notes (#1181) as cards on the plan and blueprint (never a thumbnail), the picked and dragged note, the Show notes switch (the editor's plan only, never a print), and their hit test
     ├── canvas-2d/plan-checks.ts         The plan checks on the editor's plan only (#1107, #1108): the kitchen triangle with its leg lengths, narrow aisles, door clashes, and while switched on the access marks and step-free routes
     ├── canvas-2d/plan-zoom.ts           The on-screen plan's view zoom and pan (pinch, wheel, double tap back to the fit): view state over the fit, kept per canvas
     ├── canvas-2d/electrical-plan.ts     The electrical layer on the plan (#1112): symbols with a halo, dashed switch links, the legend box
@@ -710,7 +710,7 @@ components/
         ├── zone-name-chip.tsx           Zone tool chip: the draw-mode status and Done (#439), the selected room's stars and what it lacks (#905) and its cosiness with reasons (#1125), then the inline name field
         ├── plan-calibration-chip.tsx    Floor plan calibration chip (#726): pick two points, type the length, drag into place, then offer the house size from two outside corners
         ├── ground-draw-chip.tsx         The garden-surface tool's chip (#924): what a drag lays, Done; ends the tool off the ground floor's plan
-        ├── plan-notes-layer.tsx         The plan-note tool's presses (#1181, capture-phase as the pipette's: tap adds or opens, drag moves, one dispatch), its chip and the note editor
+        ├── plan-notes-layer.tsx         The plan-note tool's presses (#1181, capture-phase as the pipette's: tap adds or opens, drag moves, one dispatch; a pan or a second finger is handed back to the plan), its chip and the note editor (a dialog)
         ├── plan-notes-panel.tsx         Plan notes in the Build drawer (#1181): the tool's switch, Show notes, the storey's notes to edit or delete
         ├── dev-diagnostics.tsx          `?debug` overlay: draw calls, triangles, geometries, textures, programs, frames
         ├── chip-controls.tsx            Chip buttons + inline name field (no native prompts)

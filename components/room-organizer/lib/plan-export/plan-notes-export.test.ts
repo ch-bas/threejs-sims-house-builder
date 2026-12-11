@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { drawPlanNotes, hitPlanNote, noteBoxSizePx } from '../../canvas-2d/plan-notes';
+import { drawPlanNotes, hitPlanNote, noteBoxSizePx, setPlanNotesPaint } from '../../canvas-2d/plan-notes';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
-import { setPlanNotesHidden } from '../plan-notes';
 import { layoutToDxf } from './dxf';
 import { layoutToSvg } from './svg';
 import type { PlanNote } from '../types';
@@ -13,7 +12,9 @@ function setup(notes: PlanNote[]) {
   return { layout: makeLayout({ width: 8, height: 6, floors: [floor] }), floor };
 }
 
-afterEach(() => setPlanNotesHidden(false));
+const hide = (hidden: boolean): void => setPlanNotesPaint({ hidden, picked: null, drag: null });
+
+afterEach(() => hide(false));
 
 describe('plan notes in the SVG (#1181)', () => {
   it('draws each note as a card with its text escaped, one tspan a line', () => {
@@ -26,11 +27,10 @@ describe('plan notes in the SVG (#1181)', () => {
     expect(second.slice(0, second.indexOf('</g>')).split('<tspan').length - 1).toBeGreaterThan(1);
   });
 
-  it('leaves them out while the switch hides them, and draws nothing for a storey without', () => {
+  it('keeps them while the screen\'s switch hides them, and draws nothing for a storey without', () => {
     const { layout, floor } = setup([note('a', 'paint: sage')]);
-    setPlanNotesHidden(true);
-    expect(layoutToSvg(layout, floor)).not.toContain('plan-note');
-    setPlanNotesHidden(false);
+    hide(true);
+    expect(layoutToSvg(layout, floor)).toContain('plan-note');
     const plain = setup([]);
     expect(layoutToSvg(plain.layout, plain.floor)).not.toContain('plan-note');
   });
@@ -43,8 +43,8 @@ describe('plan notes in the DXF (#1181)', () => {
     const texts = dxf.split('\n0\nTEXT\n').slice(1).filter((entity) => entity.startsWith('5\n') && entity.includes('\n8\nNOTES\n'));
     expect(texts.length).toBeGreaterThanOrEqual(3);
     expect(dxf).toContain('\n1\npaint: sage\n');
-    setPlanNotesHidden(true);
-    expect(layoutToDxf(layout, floor)).not.toContain('\n8\nNOTES\n');
+    hide(true);
+    expect(layoutToDxf(layout, floor)).toContain('\n8\nNOTES\n');
   });
 });
 
@@ -65,15 +65,19 @@ describe('plan notes on the canvas (#1181)', () => {
     return { ctx, texts };
   }
 
-  it('writes the wrapped lines, and none while hidden', () => {
+  it('writes the wrapped lines; the switch empties the editor\'s plan only, never a print', () => {
     const { layout, floor } = setup([note('a', 'paint: sage')]);
     const shown = recording();
-    drawPlanNotes(shown.ctx, layout, floor, 0, 0, 40);
+    drawPlanNotes(shown.ctx, layout, floor, 0, 0, 40, true);
     expect(shown.texts).toEqual(['paint: sage']);
-    setPlanNotesHidden(true);
+    hide(true);
     const hidden = recording();
-    drawPlanNotes(hidden.ctx, layout, floor, 0, 0, 40);
+    drawPlanNotes(hidden.ctx, layout, floor, 0, 0, 40, true);
     expect(hidden.texts).toEqual([]);
+    const printed = recording();
+    drawPlanNotes(printed.ctx, layout, floor, 0, 0, 40);
+    expect(printed.texts).toEqual(['paint: sage']);
+    expect(hitPlanNote(floor, { x: 1, z: -1 }, 1 / 40)).toBeNull();
   });
 
   it('hits a note within its card, the top-most first, and nothing past it', () => {
