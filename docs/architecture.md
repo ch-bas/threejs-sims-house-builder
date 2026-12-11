@@ -151,6 +151,9 @@ components/
     │   ├── custom-sets.ts               User-saved furniture sets: localStorage I/O + parser (#302)
     │   ├── custom-furniture.ts          The player's own furniture (#1110): type `custom-box` + `customShape` (box, L-shape, cylinder), plan outline, the new-piece form's reading (parseLength), the piece as a catalogue entry
     │   ├── my-furniture.ts              My furniture (#1110): the saved pieces under their own key, validated, unreadable ones kept, nothing in a tour; backup import (add-only)
+    │   ├── model-import.ts              Imported 3D models as furniture (#1179): GLB checks before decoding (no uri, supported extensions, triangle/texture caps, PNG/JPEG header sizes), the form's first size and kept proportions (loads with the form)
+    │   ├── model-ref.ts                 The light half of model-import (#1179): `isModelRef`, `itemModelRef` (a piece of My furniture only), `modelRefsOf`; read by the schema, the scene and the GLB export
+    │   ├── model-store.ts               Imported models' GLB bytes in their own IndexedDB under the SHA-256 of the bytes (#1179): strict write read back, session copy, hash-checked reads, nothing in a tour, never deleted
     │   ├── clipboard.ts                 In-memory copy/paste: the selection normalised around its centroid, pasted with fresh ids (#153); or a copied room (#925)
     │   ├── copy-price.ts                What a copy is bought at (#1132): the source's own price, or its catalogue entry's when the source came free (duplicate, paste, sets, room copy, storey clone)
     │   ├── groups.ts                    Persistent group selection helpers (#154)
@@ -327,6 +330,7 @@ components/
     │   │   ├── career-mode.ts           Game or Home builder, the house menu and the mode switch's notices (#1036, #1028; one per language folder)
     │   │   ├── career-progress.ts       The career panel, locked tiles and storeys, the career save's notices (#1025, #1026; one per language folder)
     │   │   ├── furniture.ts             My furniture (#1110): the panel, its form and the backup counts (one per language folder)
+    │   │   ├── model-import.ts          Imported 3D models (#1179): the import form, its refusals and the missing-model note (one per language folder)
     │   │   ├── wiring.ts                The garden-surface chip's sentences and the lock badge, added when the panels' shown names were wired (#1041; one per language folder)
     │   │   ├── extensions.ts            Pergolas, carports and balconies: the panel, wall names, misfit reasons (#1117; one per language folder)
     │   │   ├── sun.ts                   The true sun panel, the date slider, the sun-hours overlay's labels and the city list (#1106; one per language folder)
@@ -436,6 +440,8 @@ components/
     │   ├── tv-screens.ts                TV screens switched on in EXPLORE, or by a walker watching (a separate set): emissive values on the marked screen material, no light, no recompile (#910)
     │   ├── user-image-textures.ts       The player's own images in the scene (#1111): an LRU of decoded masters by ref, clones per surface, the photo plane on a frame, TV or rug (WeakMap markers), the floor and wall finish material; never in the GLB/USDZ; retries an image at once when this or another tab stores it (#1163), also one stored while its load was in flight
     │   ├── user-image-loader.ts         Decodes a kept image into a CanvasTexture capped at 1024 px, 512 on phones, and builds the cropped photo plane (#1111, loaded with import())
+    │   ├── imported-models.ts           Imported models in the scene (#1179): parsed models by ref (pinned, freed when unnamed), a piece's box slot (WeakMap), the fitted copy with its own materials, missing-model state, the GLB export's sync fit
+    │   ├── model-loader.ts              GLTFLoader parse of an imported model's bytes (#1179, loaded with import()): images decoded from buffer views with createImageBitmap (no blob: URLs), lights and cameras dropped, geometry and textures marked shared
     │   ├── walker-moods.ts              Mood diamonds over the walkers while a walker card is open: one unlit instanced mesh, one draw call, uploads only on change (#617)
     │   ├── outdoor-lamps.ts             Keeps indoor lamps off outdoor materials: shared per-slot mask, patched light chunk (#664); the roof, and the outside face of shell walls and dormers (#814)
     │   ├── outdoor.ts                   Garden / path / bush scenery; perimeter trees merged per part
@@ -485,6 +491,7 @@ components/
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
     │   ├── use-people-model.ts          Loads people.glb the first time a person or a walker needs it
+    │   ├── use-imported-models.ts       Pins the imported models the house names and says once when one isn't on this device (#1179)
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities
     │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget
     │   ├── pet-runtime.ts               The pet's runtime (#1123, lazy): hides the placed pet, walks the figure on the walkers' nav (out through a pet flap in garden hours), parks it with its storey (the placed pet shows meanwhile), shares its body with the walkers and the player and steps out of the player's way, never stopping in a doorway
@@ -637,6 +644,7 @@ components/
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
         ├── my-furniture-panel.tsx       My furniture (#1110): the player's own pieces in the Buy tab, placed through the catalogue's add; the new-piece form
+        ├── model-import-form.tsx        Import a 3D model (#1179) inside My furniture: pick a GLB, refusals with their reason, name, real size (proportions kept), category, price
         ├── statistics-panel.tsx
         ├── room-mood-section.tsx        Statistics' cosiness rows: each zone's hearts and reasons, from the held editor (#1125)
         ├── takeoff-panel.tsx            Materials estimate under Statistics (#1105): per-room lines, the rates editor (one undo step per committed rate), total, CSV and print

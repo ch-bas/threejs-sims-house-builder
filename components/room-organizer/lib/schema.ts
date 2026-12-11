@@ -12,6 +12,7 @@ import { isFloorPlanMode, repairFloorPlanTransform } from './floor-plan-fit';
 import { cutoutFits, footprintOutline, isFootprintCutout } from './footprint';
 import { repairGrounds } from './grounds';
 import { isHalfWallHeight } from './half-walls';
+import { itemModelRef } from './model-ref';
 import { isOpeningStyle } from './opening-style';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensionLength, isPinnedDimension } from './plan-dimensions';
 import { isPlanImageRef } from './plan-image-ref';
@@ -222,6 +223,8 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   // Free stacking (#1115): the surface's id, and a shelf index; pruneRests keeps them to real surfaces.
   if (v.restsOn !== undefined && (typeof v.restsOn !== 'string' || v.restsOn === '')) return false;
   if (v.restLevel !== undefined && !(Number.isInteger(v.restLevel) && (v.restLevel as number) >= 0 && (v.restLevel as number) < 64)) return false;
+  // An imported model's ref (#1179): any string here; repairItem drops one that isn't a ref on a piece.
+  if (!isOptionalString(v.modelRef)) return false;
   return true;
 }
 
@@ -499,6 +502,7 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   restsOn: true,
   restLevel: true,
   photoRef: true,
+  modelRef: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
@@ -645,7 +649,9 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   // A style no door or window comes in is no style (#922); readers ignore one on the wrong type.
   const styled = swung.openingStyle !== undefined && !isOpeningStyle(swung.openingStyle) ? withoutOpeningStyle(swung) : swung;
   // A photo names its image by ref (#1111): anything else is dropped, never the item.
-  const repaired = styled.photoRef !== undefined && !isPlanImageRef(styled.photoRef) ? withoutPhoto(styled) : styled;
+  const photoChecked = styled.photoRef !== undefined && !isPlanImageRef(styled.photoRef) ? withoutPhoto(styled) : styled;
+  // An imported model is named by ref, and only by a piece of My furniture (#1179): anything else is dropped, never the item.
+  const repaired = photoChecked.modelRef !== undefined && itemModelRef(photoChecked) === null ? withoutModel(photoChecked) : photoChecked;
   if (knownCategory || catalogCategory || repaired.category === undefined) return repaired;
   const { category: _unknown, ...rest } = repaired;
   return rest;
@@ -653,6 +659,11 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
 
 function withoutSwingOut(item: FurnitureItem): FurnitureItem {
   const { swingOut: _default, ...rest } = item;
+  return rest;
+}
+
+function withoutModel(item: FurnitureItem): FurnitureItem {
+  const { modelRef: _bad, ...rest } = item;
   return rest;
 }
 

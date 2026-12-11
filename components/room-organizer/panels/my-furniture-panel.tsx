@@ -41,6 +41,7 @@ import {
   type MyPiece,
 } from '../lib/my-furniture';
 import { Icon, InlineIcon } from '../plotcraft/icon';
+import { ModelImportSection } from './model-import-form';
 import type { CatalogItem, CustomShape } from '../lib/types';
 
 export interface MyFurniturePanelProps {
@@ -193,7 +194,7 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
               const item = pieceToCatalogItem(piece);
               const blockedReason = catalogTileBlockedReason(item, activeFloorIndex) ?? budgetBlockedReason(item.price, remaining);
               const line = t('furniture.pieceLine', {
-                shape: t(SHAPE_KEYS[piece.shape]),
+                shape: piece.modelRef ? t('modelImport.pieceShape') : t(SHAPE_KEYS[piece.shape]),
                 size: formatSize(piece.width, piece.depth, undefined, unit),
                 height: formatMetres(piece.height, undefined, unit),
                 price: formatMoney(piece.price),
@@ -345,6 +346,7 @@ function MyFurnitureCard({ onAdd }: MyFurniturePanelProps): JSX.Element {
             </div>
           </form>
         )}
+        <ModelImportSection />
       </CardContent>
     </Card>
   );

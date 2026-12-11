@@ -17,6 +17,7 @@ import {
   isCustomShape,
   type CustomPieceSpec,
 } from './custom-furniture';
+import { isModelRef } from './model-ref';
 import { isTourSession } from './tour-session';
 import { setItemEvictingSnapshots, type VersionHistoryStore } from './version-history';
 
@@ -82,6 +83,8 @@ export function parseMyPiece(value: unknown): MyPiece | null {
     category: v.category,
     price: v.price,
     savedAt: v.savedAt,
+    // An imported model (#1179) on a box: a bad ref leaves the piece its box.
+    ...(isModelRef(v.modelRef) && v.shape === 'box' ? { modelRef: v.modelRef } : {}),
   };
 }
 

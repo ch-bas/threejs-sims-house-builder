@@ -20,6 +20,7 @@ import {
 import { hasCollisions } from '../lib/geometry';
 import { stackStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey } from '../lib/grounds';
 import { subscribeLanguage } from '../lib/i18n';
+import { itemModelRef } from '../lib/model-ref';
 import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
@@ -50,6 +51,7 @@ import { buildEntrance } from '../three/entrance';
 import { addBalconies } from '../three/extensions';
 import { createFurnitureModel } from '../three/furniture-builders';
 import { releaseDetailTextures } from '../three/furniture-materials';
+import { dressItemModel } from '../three/imported-models';
 import {
   addWallHandles,
   clearInteriorWalls,
@@ -94,6 +96,7 @@ import { planOverlays, planOverlaysPart } from './plan-overlays';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
+import { useImportedModels } from './use-imported-models';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useGardenLooks } from './use-seasons';
 import { useLanguage } from './use-t';
@@ -410,6 +413,8 @@ export function useSceneEffects({
     keepUserImageTextures(userImageRefsKey === '' ? [] : userImageRefsKey.split(' '));
   }, [userImageRefsKey]);
   useEffect(() => () => resetUserImageScene(), []);
+  // Imported models (#1179): the ones the house names stay parsed; a missing one is said once.
+  useImportedModels(layout.floors);
 
   // Which outer walls each storey builds: a door or window in one stands back
   // in its reveal (#758).
@@ -890,6 +895,9 @@ export function useSceneEffects({
       // the collision tint or on a ghosted storey.
       const photo = spec.collision || (ghostOtherFloors && !spec.isActive) ? null : itemPhotoRef(spec.fitted);
       if (photo) dressItemPhoto(THREE, group, photo, invalidate);
+      // An imported model (#1179) in a piece's box, once parsed; not on a ghosted storey.
+      const model = ghostOtherFloors && !spec.isActive ? null : itemModelRef(spec.fitted);
+      if (model) dressItemModel(THREE, group, model, spec.collision, () => { requestShadowUpdate(); invalidate(); });
       meshes.set(key, { group, buildKey });
       changed = true;
     }

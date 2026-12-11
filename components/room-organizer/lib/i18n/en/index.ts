@@ -34,6 +34,7 @@ import { game } from './game';
 import { halfWalls } from './half-walls';
 import { houseSummary } from './house-summary';
 import { keys } from './keys';
+import { modelImport } from './model-import';
 import { mood } from './mood';
 import { notices } from './notices';
 import { options } from './options';
@@ -94,6 +95,7 @@ export const EN = {
   halfWalls,
   houseSummary,
   keys,
+  modelImport,
   mood,
   notices,
   options,
