@@ -38,6 +38,7 @@ export {
   LatheGeometry,
   Line,
   LineBasicMaterial,
+  LineDashedMaterial,
   LineSegments,
   LinearFilter,
   LinearMipmapLinearFilter,

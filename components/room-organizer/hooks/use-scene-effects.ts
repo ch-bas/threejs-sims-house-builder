@@ -67,6 +67,7 @@ import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
 import { markOcclusionOverlay } from '../three/occlusion-overlays';
 import { setOutdoorVisible } from '../three/outdoor';
+import { COLLISION_PLATE_LIFT, collisionPlate, outlineMaterial, outlineStyle, type OutlineStyle } from '../three/outline-style';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
 import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
@@ -1019,24 +1020,24 @@ export function useSceneEffects({
       if (group.userData.type !== ROOM_OBJECT_TAGS.Furniture) continue;
       const current = group.children.find((child) => child.userData.type === 'selection-outline');
       const id = group.userData.id as string;
-      const planIndex = group.userData.floorIndex === activeFloorIndex && outlineIds.has(id) ? planIndexById.get(id) : undefined;
+      const planIndex = group.userData.floorIndex === activeFloorIndex ? planIndexById.get(id) : undefined;
       const item = planIndex === undefined ? undefined : activePlan?.items[planIndex];
+      // A colliding item is outlined too, dashed (#1182).
+      const style = item && planIndex !== undefined && activePlan
+        ? outlineStyle({
+            primary: selectedItemId === id,
+            extra: selectedItemId !== id && extraSelectedIds.has(id),
+            highlighted: outlineIds.has(id),
+            collision: activePlan.collisions[planIndex] === true,
+          })
+        : null;
 
-      let wanted: { accent: number; width: number; depth: number; band: { bottom: number; top: number }; signature: string } | null = null;
-      if (item && planIndex !== undefined && activePlan) {
-        const isSelected = selectedItemId === id || extraSelectedIds.has(id);
-        const collision = activePlan.collisions[planIndex] === true;
-        const accent = isSelected
-          ? selectedItemId === id
-            ? collision
-              ? 0xff6666
-              : 0x00ff00
-            : 0x42a5f5
-          : 0xfacc15;
+      let wanted: { style: OutlineStyle; width: number; depth: number; band: { bottom: number; top: number }; signature: string } | null = null;
+      if (item && style) {
         // Around the built mesh, not floor-to-height: a painting hangs at 0.8 m
         // and a window starts at its sill (#376).
         const band = mountBand(itemForStorey(item, activeFloor, underRoof(layout, activeFloorIndex)), storeyHeight(activeFloor));
-        wanted = { accent, width: item.width, depth: item.depth, band, signature: `${accent}|${item.width}|${item.depth}|${band.bottom}|${band.top}` };
+        wanted = { style, width: item.width, depth: item.depth, band, signature: `${style.accent}|${style.dashed}|${item.width}|${item.depth}|${band.bottom}|${band.top}` };
       }
 
       // An outline that already matches stays: the group carries it through a
@@ -1049,14 +1050,20 @@ export function useSceneEffects({
       }
       if (!wanted) continue;
 
-      const { accent, width, depth, band } = wanted;
+      const { style: outlineLook, width, depth, band } = wanted;
       const geometry = new THREE.BoxGeometry(width, band.top - band.bottom, depth);
       const edges = new THREE.EdgesGeometry(geometry);
       geometry.dispose();
-      const outline = new THREE.LineSegments(
-        edges,
-        new THREE.LineBasicMaterial({ color: accent, linewidth: 2 })
-      );
+      const outline = new THREE.LineSegments(edges, outlineMaterial(THREE, outlineLook));
+      if (outlineLook.dashed) {
+        outline.computeLineDistances();
+        // Hazard stripes on the floor under it: the clash reads without its red (#1182).
+        const plate = collisionPlate(THREE, width, depth, band.bottom);
+        if (plate) {
+          plate.position.y = -(band.bottom + band.top) / 2 + COLLISION_PLATE_LIFT;
+          outline.add(plate);
+        }
+      }
       outline.position.y = (band.bottom + band.top) / 2;
       // Around the frame where it stands, back in its reveal (#758).
       outline.position.z = (group.userData.revealSetback as number | undefined) ?? 0;

@@ -30,6 +30,7 @@ import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
+import { hatchFootprint, heatColor, heatLegendGradient, WARNING_DASH } from './safe-overlays';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
 import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
 import type { drawElectricalLayer, drawElectricalLegend, electricalLegendSize } from './electrical-plan';
@@ -1292,6 +1293,8 @@ function drawFurniture(
         traceCustomOutline(ctx, item, scale);
         ctx.fill();
       } else ctx.fillRect(-w / 2, -d / 2, w, d);
+      // Hatched as well as red (#1182): a collision reads without telling red from green.
+      if (collision) hatchFootprint(ctx, w, d, shaped ? () => traceCustomOutline(ctx, item, scale) : undefined);
     }
 
     if (options.selectedItemId === item.id) {
@@ -1310,6 +1313,8 @@ function drawFurniture(
     }
     const marked = collision || options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true;
     if (overhead && !marked) ctx.setLineDash([6, 4]);
+    // A colliding item's selection is dashed, not only pink (#1182).
+    if (collision && (options.selectedItemId === item.id || options.extraSelectedIds?.has(item.id) === true)) ctx.setLineDash([...WARNING_DASH]);
     if (shaped) {
       traceCustomOutline(ctx, item, scale);
       ctx.stroke();
@@ -1394,6 +1399,7 @@ function drawSelectionOutlines(
     ctx.rotate(-(item.rotation ?? 0));
     ctx.strokeStyle = collision ? '#ff6666' : primary ? '#00ff00' : '#00cc00';
     ctx.lineWidth = primary ? 3 : 2;
+    if (collision) ctx.setLineDash([...WARNING_DASH]);
     if (hasCustomOutline(item)) {
       traceCustomOutline(ctx, item, scale);
       ctx.stroke();
@@ -1585,11 +1591,7 @@ function drawHeatmapLegend(
   ctx.strokeRect(spot.x, spot.y, HEATMAP_LEGEND_SIZE.width, HEATMAP_LEGEND_SIZE.height);
 
   // Gradient bar.
-  const gradient = ctx.createLinearGradient(x, 0, x + barWidth, 0);
-  gradient.addColorStop(0, 'rgba(0, 200, 0, 0.9)');
-  gradient.addColorStop(0.5, 'rgba(255, 200, 0, 0.9)');
-  gradient.addColorStop(1, 'rgba(255, 0, 0, 0.9)');
-  ctx.fillStyle = gradient;
+  ctx.fillStyle = heatLegendGradient(ctx, x, barWidth);
   ctx.fillRect(x, y, barWidth, barHeight);
   ctx.strokeStyle = '#666';
   ctx.strokeRect(x, y, barWidth, barHeight);
@@ -1606,19 +1608,6 @@ function drawHeatmapLegend(
     y + barHeight + 12
   );
   ctx.restore();
-}
-
-function heatColor(ratio: number): string {
-  const t = Math.max(0, Math.min(1, ratio));
-  // Green (low) → yellow (mid) → red (high), with constant alpha.
-  if (t < 0.5) {
-    const k = t / 0.5;
-    const r = Math.round(k * 255);
-    return `rgba(${r}, 200, 0, 0.35)`;
-  }
-  const k = (t - 0.5) / 0.5;
-  const g = Math.round((1 - k) * 200);
-  return `rgba(255, ${g}, 0, 0.45)`;
 }
 
 /**
