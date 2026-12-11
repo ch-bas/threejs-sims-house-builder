@@ -28,6 +28,7 @@ import { fixCareerA } from './fix-career-a';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
+import { houseSummary } from './house-summary';
 import { keys } from './keys';
 import { mood } from './mood';
 import { notices } from './notices';
@@ -84,6 +85,7 @@ const DE: LanguageCatalogue = {
   format,
   furniture,
   game,
+  houseSummary,
   keys,
   mood,
   notices,

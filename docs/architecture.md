@@ -210,6 +210,8 @@ components/
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
     │   ├── shortcut-overlay.ts          Whether the `?` shortcut overlay is open: toggled by `?` and the Help menu; the ghost and wall-length keys give way to it (#932)
+    │   ├── house-summary.ts             The house as structured text for screen readers (#1182): storeys, rooms (the walls' rooms named after their zones; an open plan by its zones) with sizes, their doors and windows, furniture grouped by name, elsewhere and outside
+    │   ├── house-summary-open.ts        Whether the house summary dialog is open: the house menu's entry opens it, its host shows it (#1182)
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
@@ -328,6 +330,7 @@ components/
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
     │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)
+    │   │   ├── house-summary.ts         The house summary dialog and its house menu entry (#1182; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -654,6 +657,8 @@ components/
         ├── shortcuts-panel.tsx          Shortcut sheet, drawn from the key table (lib/keymap) by context, platform-aware (#932)
         ├── shortcuts-overlay.tsx        The `?` overlay's host (state in lib/shortcut-overlay); loads the dialog on first use (#932)
         ├── shortcuts-dialog.tsx         The `?` overlay: the key table in a focus-trapped modal, closed by ?, Escape, back or the backdrop (#932)
+        ├── house-summary.tsx            The house summary's host (state in lib/house-summary-open; loads the dialog on first use) and the house menu's entry (#1182)
+        ├── house-summary-dialog.tsx     The house as text in a focus-trapped modal: headings per storey and room, counts as definition lists, furniture as lists (#1182)
         ├── welcome-banner.tsx           First-run start chooser: the language and Game or Home builder first (#1036), then start empty, a template (with its plan), or a random one (#721)
         ├── first-steps-card.tsx         Getting started checklist: each step arms its tool, the next one shows its tips; a thin occluding line on phones (#721)
         ├── whats-new-card.tsx           What's new card (#931): loads the lines when it opens and shows them in Getting started's place (which steps aside); closes quietly when nothing is news
