@@ -215,6 +215,9 @@ components/
     │   ├── storeys.ts                   Per-storey heights: elevations, eaves, stair rise
     │   ├── show-me.ts                   What's new "Show me" places (#931): place ids named by `<!-- show-me: id -->` changelog markers (issue numbers of the shown release as fallback), and when a link can open (tour, EXPLORE, game tools, 2D)
     │   ├── shortcut-overlay.ts          Whether the `?` shortcut overlay is open: toggled by `?` and the Help menu; the ghost and wall-length keys give way to it (#932)
+    │   ├── house-summary.ts             The house as structured text for screen readers (#1182): storeys, rooms (the walls' rooms named after their zones; an open plan by its zones) with sizes, their doors and windows, furniture grouped by name, elsewhere and outside
+    │   ├── house-summary-open.ts        Whether the house summary dialog is open: the house menu's entry opens it, its host shows it (#1182)
+    │   ├── colour-vision.ts             Colour-blind-safe overlays (#1182): the heat map's blue → yellow → red ramp, deuteranopia/protanopia simulation (Machado 2009) and ΔE for the tests
     │   ├── site.ts                      Sloped ground (garden items stand on it, #665), neighbour flags, lot/road dimensions
     │   ├── street-row.ts                Seeded street generator: house specs + window rules
     │   ├── sun-shadow.ts                Shadow-caster box + sun shadow-camera fit (#282)
@@ -336,6 +339,7 @@ components/
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
     │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)
+    │   │   ├── house-summary.ts         The house summary dialog and its house menu entry (#1182; one per language folder)
     │   │   ├── tail.ts                  Walls and floor, the start chooser, the zones panel and the zone chip (#1039; one per language folder, fr/zh/ja beside en/de/tr; tail.test.ts checks their keys)
     │   │   └── names.ts                 Shown names of catalogue items, styles, themes and templates; saves keep English (#1041): `itemLabel`/`catalogueName` translate only a name the type's catalogue knows (or `NAME_ALIASES`), plus `variantLabel`, `categoryLabel`, `openingStyleLabel`, `themeLabel`, `setLabel`, `templateLabel`, `roomShapeLabel`, `groundLabel`, `shotPresetLabel`, `qualityLabel`, `weatherLabel`, `timePresetLabel`
     │   └── plan-export/                 2D-plan exporters (#230); svg, dxf, print and the blueprint load on click (#589); SVG, print and blueprint text in the current language (namespace `exports`), the DXF always English, an English export byte for byte as before (#1047)
@@ -354,6 +358,7 @@ components/
     │   ├── builder-utils.ts             Shared types + mesh()/material()/softBox() helpers (soft chamfered edges, #755), dispose helpers (disposeScene on unmount, #213)
     │   ├── three-runtime.ts             The named three.js symbols the app uses; the engine's only runtime import (#411)
     │   ├── collision-tint.ts            See-through tint over every part of a colliding item (#167)
+    │   ├── outline-style.ts             The 3D item outline's colour and dash: selection, highlight, and every colliding item dashed red over red and white floor stripes (#1182)
     │   ├── placement-ghost.ts           The placement ghost's faded mesh + footprint pad (#463 d)
     │   ├── drag-handlers.ts             Canvas mouse events: select/drag/hover/wall-pick
     │   ├── door-leaves.ts               Finds the door leaves in the scene and swings each for the nearest person on its storey, the player or a walker (#605, #908), telling the ambience when one starts to open or shuts (#911); shuts them all
@@ -441,6 +446,7 @@ components/
     ├── canvas-2d/delivery-overlay.ts    The delivery route on the editor's plan (#1109): the way in per storey, tight spots amber, the pinch point red; never prints or exports
     ├── canvas-2d/opening-symbol.ts      Door swings and window double lines on the plan, minimap and blueprint
     ├── canvas-2d/plan-edit.ts           What only the on-screen plan draws while editing: wall draft, selected wall, zone handles, and their hit tests and drag maths
+    ├── canvas-2d/safe-overlays.ts       Colour-blind-safe plan marks (#1182): the collision hatch, the warning dash, the heat map's tint and legend bar
     ├── canvas-2d/plan-measure.ts        The measure tool on the plan (#921): the points and the snapped tip (edit layer), the pinned dimensions (plan and blueprint) and their hit test
     ├── canvas-2d/plan-notes.ts          Plan notes (#1181) as cards on the plan and blueprint (never a thumbnail), the picked and dragged note, and their hit test
     ├── canvas-2d/plan-checks.ts         The plan checks on the editor's plan only (#1107, #1108): the kitchen triangle with its leg lengths, narrow aisles, door clashes, and while switched on the access marks and step-free routes
@@ -667,6 +673,8 @@ components/
         ├── shortcuts-panel.tsx          Shortcut sheet, drawn from the key table (lib/keymap) by context, platform-aware (#932)
         ├── shortcuts-overlay.tsx        The `?` overlay's host (state in lib/shortcut-overlay); loads the dialog on first use (#932)
         ├── shortcuts-dialog.tsx         The `?` overlay: the key table in a focus-trapped modal, closed by ?, Escape, back or the backdrop (#932)
+        ├── house-summary.tsx            The house summary's host (state in lib/house-summary-open; loads the dialog on first use) and the house menu's entry (#1182)
+        ├── house-summary-dialog.tsx     The house as text in a focus-trapped modal: headings per storey and room, counts as definition lists, furniture as lists (#1182)
         ├── welcome-banner.tsx           First-run start chooser: the language and Game or Home builder first (#1036), then start empty, a template (with its plan), or a random one (#721)
         ├── first-steps-card.tsx         Getting started checklist: each step arms its tool, the next one shows its tips; a thin occluding line on phones (#721)
         ├── whats-new-card.tsx           What's new card (#931): loads the lines when it opens and shows them in Getting started's place (which steps aside); closes quietly when nothing is news

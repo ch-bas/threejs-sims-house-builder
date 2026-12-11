@@ -4,6 +4,7 @@ import { INTERIOR_WALL_THICKNESS } from '../lib/opening-snap';
 import { ENTRANCE_WALL_ID } from '../lib/street';
 import { wallAngleDegrees } from '../lib/wall-snap';
 import { clampZoneRect, MIN_ZONE_SIZE, zoneClearOfCutout, zoneContains, zoneFromCorners, zoneInPorch, zoneRings, type ZoneRect, type ZoneShape } from '../lib/zones';
+import { WARNING_DASH } from './safe-overlays';
 import type { EntrancePlanOutline } from '../lib/street';
 import type { FootprintCutout, InteriorWall, RoomLayout, RoomZone, Vec2 } from '../lib/types';
 import type { WallSide } from '../lib/wall-sides';
@@ -73,12 +74,15 @@ export function drawSelectedWall(
   const toY = (z: number) => offsetY + (z + layout.height / 2) * scale;
   ctx.save();
   ctx.strokeStyle = refused ? '#ef4444' : '#00ff00';
-  ctx.lineCap = 'round';
+  // Refused is dashed as well as red (#1182): it reads without telling red from green.
+  ctx.lineCap = refused ? 'butt' : 'round';
+  if (refused) ctx.setLineDash([...WARNING_DASH]);
   ctx.lineWidth = Math.max(4, INTERIOR_WALL_THICKNESS * scale + 2);
   ctx.beginPath();
   ctx.moveTo(toX(wall.x1), toY(wall.z1));
   ctx.lineTo(toX(wall.x2), toY(wall.z2));
   ctx.stroke();
+  ctx.setLineDash([]);
   if (wall.id !== ENTRANCE_WALL_ID) {
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = DRAFT_INK;

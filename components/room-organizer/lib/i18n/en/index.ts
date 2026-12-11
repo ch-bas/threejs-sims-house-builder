@@ -32,6 +32,7 @@ import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
 import { halfWalls } from './half-walls';
+import { houseSummary } from './house-summary';
 import { keys } from './keys';
 import { mood } from './mood';
 import { notices } from './notices';
@@ -91,6 +92,7 @@ export const EN = {
   furniture,
   game,
   halfWalls,
+  houseSummary,
   keys,
   mood,
   notices,

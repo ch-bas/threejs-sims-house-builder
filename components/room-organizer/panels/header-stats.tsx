@@ -138,7 +138,8 @@ export function HeaderStats({
       <Chip icon="ruler" label={t('aHeader.room')} value={room} caption={captions} />
       {costShown && (
         <Chip
-          icon="coin"
+          // Over budget shows a warning sign as well as red (#1182).
+          icon={overBudget ? 'warn' : 'coin'}
           label={t('aHeader.cost')}
           value={costText}
           intent={overBudget ? 'danger' : ratio > 0.85 ? 'warning' : 'normal'}
