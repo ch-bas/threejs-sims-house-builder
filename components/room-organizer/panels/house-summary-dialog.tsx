@@ -109,7 +109,14 @@ export function HouseSummaryDialog({ onClose }: { onClose(): void }): JSX.Elemen
             {t('houseSummary.overview')}
           </h3>
           <dl style={FACTS}>
-            <Fact label={t('houseSummary.footprint')} value={formatSize(summary.width, summary.depth, undefined, unit)} />
+            <Fact
+              label={t('houseSummary.footprint')}
+              value={
+                summary.lShaped
+                  ? t('houseSummary.footprintL', { area: formatArea(summary.area, unit), size: formatSize(summary.width, summary.depth, undefined, unit) })
+                  : formatSize(summary.width, summary.depth, undefined, unit)
+              }
+            />
             <Fact label={t('houseSummary.storeys')} value={count(summary.storeys.length)} />
             <Fact label={t('houseSummary.rooms')} value={count(summary.rooms)} />
             <Fact label={t('houseSummary.doors')} value={count(summary.doors)} />
@@ -120,7 +127,7 @@ export function HouseSummaryDialog({ onClose }: { onClose(): void }): JSX.Elemen
 
         {summary.storeys.map((storey, storeyIndex) => {
           const headingId = `pc-house-summary-storey-${storeyIndex}`;
-          const empty = storey.items === 0 && storey.doors === 0 && storey.windows === 0;
+          const empty = storey.rooms.length === 0 && storey.items === 0 && storey.doors === 0 && storey.windows === 0;
           return (
             <section key={storeyIndex} aria-labelledby={headingId} style={{ borderTop: '1px solid var(--pc-glass-stroke)', paddingTop: 10 }}>
               <h3 id={headingId} style={H3}>

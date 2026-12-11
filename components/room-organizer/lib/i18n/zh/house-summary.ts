@@ -9,6 +9,7 @@ export const houseSummary: Translation<typeof en> = {
   untitled: "未命名房屋",
   overview: "概览",
   footprint: "占地",
+  footprintL: "L 形，{area}（在 {size} 范围内）",
   storeys: "楼层",
   rooms: "房间",
   doors: "门",

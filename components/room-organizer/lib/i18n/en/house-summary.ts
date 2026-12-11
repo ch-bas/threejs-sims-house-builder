@@ -8,6 +8,8 @@ export const houseSummary = {
   untitled: 'Untitled house',
   overview: 'Overview',
   footprint: 'Footprint',
+  /** A house with a cut corner: {area} is its floor area, {size} the rectangle it stands in. */
+  footprintL: 'L-shaped, {area} (within {size})',
   storeys: 'Storeys',
   rooms: 'Rooms',
   doors: 'Doors',

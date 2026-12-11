@@ -9,6 +9,7 @@ export const houseSummary: Translation<typeof en> = {
   untitled: "Rumah tanpa nama",
   overview: "Ikhtisar",
   footprint: "Luas tapak",
+  footprintL: "Bentuk L, {area} (di dalam {size})",
   storeys: "Lantai",
   rooms: "Ruangan",
   doors: "Pintu",
