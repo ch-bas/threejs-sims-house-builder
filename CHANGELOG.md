@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-11
+
+**Building & sharing** adds half walls, L- and U-shaped stairs with a landing, your own 3D models as furniture, and text notes on the plan. A QR code takes the house from the computer to a phone in one scan, ready for AR. A text summary of the house reads it out for screen readers, and overlays no longer tell good from bad by red and green alone.
+
+### Added
+- A QR code for the share link, and an "AR on your phone" code that opens the house on a phone ready for AR ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- Half walls: lower any interior wall for a breakfast bar or a divider, in every view and export ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
+- Import your own 3D model (GLB) as a piece of My furniture, sized to fit ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- L- and U-shaped stairs with a landing, turning left or right ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
+- Text notes on the plan, shown in print and in SVG and DXF exports ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
+- A house summary that reads storeys, rooms, openings and furniture as text for screen readers ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+
+### Changed
+- Overlays use hatching, dashes and a blue-to-red scale, so colour-blind players can tell clashes and costs apart ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+
+### Fixed
+- In the career, clients walk a mirrored winder stair from its real ends, and a winder too shallow to turn as a straight flight ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
+
 ## [2.4.1] - 2026-12-06
 
 **Audit 14 follow-ups** puts right nine smaller problems found while fixing 2.4.0: garden seats, storey limits in challenges, resizing an L-shaped house, kitchen labels, the loading screen in your language, Hindi keyboards and names, and photos and design options across tabs.
