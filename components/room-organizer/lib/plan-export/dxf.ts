@@ -43,6 +43,7 @@ import { stripXmlIllegal } from '../html-escape';
 import { electrical as ENGLISH } from '../i18n/en/electrical';
 import { doorLeafSpans } from '../opening-style';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { noteLines, shownNotes } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { stairwellRailSegments } from '../stairwell-rail';
@@ -95,6 +96,7 @@ export const DXF_LAYERS = [
   'STAIR-CUT',
   'GROUNDS',
   'ELECTRICAL',
+  'NOTES',
 ] as const;
 
 export type DxfLayer = (typeof DXF_LAYERS)[number];
@@ -113,6 +115,7 @@ const LAYER_COLOURS: Record<DxfLayer, number> = {
   'STAIR-CUT': 8,
   GROUNDS: 3,
   ELECTRICAL: 200,
+  NOTES: 2,
 };
 
 export interface DxfExportOptions {
@@ -202,6 +205,7 @@ class DxfDocument {
   /** Common entity head: type, handle, owner (model space), layer. */
   private head(type: string, layer: string, out: string[]): void {
     if (layer === 'ELECTRICAL') this.electrical = true;
+    if (layer === 'NOTES') this.notes = true;
     pair(out, 0, type);
     pair(out, 5, this.handle());
     pair(out, 330, this.modelSpaceRecord);
@@ -216,6 +220,8 @@ class DxfDocument {
    * it, so a drawing without fittings stays byte for byte what it was.
    */
   private electrical = false;
+  /** Likewise NOTES (#1181): listed only when a plan note was written on it. */
+  private notes = false;
 
   line(layer: DxfLayer, from: CadPoint, to: CadPoint, dashed = false): void {
     const out = this.entities;
@@ -426,7 +432,7 @@ class DxfDocument {
         pair(out, 74, 0);
       }
     });
-    const layers = DXF_LAYERS.filter((layer) => layer !== 'ELECTRICAL' || this.electrical);
+    const layers = DXF_LAYERS.filter((layer) => (layer !== 'ELECTRICAL' || this.electrical) && (layer !== 'NOTES' || this.notes));
     table('LAYER', layers.length + 1, (owner) => {
       for (const layer of ['0', ...layers] as const) {
         record('LAYER', owner, 'AcDbLayerTableRecord', layer);
@@ -665,6 +671,8 @@ function emitFloor(
     emitElectricalLegend(doc, electrical, [southWestX - chainBand, southWestY - chainBand - ELECTRICAL_LEGEND_DROP_M]);
   }
 
+  emitPlanNotes(doc, floor, cad);
+
   // Floor title above the plan content (the north wall, unless something stands beyond it).
   const [titleX] = cad(-hw, 0);
   doc.text('LABELS', [titleX, northEastY + 0.5 + chainBand], TITLE_TEXT_HEIGHT, `${layout.name} - ${floor.name}`);
@@ -715,6 +723,17 @@ function emitZones(doc: DxfDocument, floor: FloorLayout, keepOut: readonly KeepO
     const centre = spot.x + spot.w / 2;
     doc.text('ZONES', cad(centre, top + ZONE_NAME_DROP_M), LABEL_TEXT_HEIGHT, zone.name, 'centre');
     doc.text('ZONES', cad(centre, top + ZONE_AREA_DROP_M), DIMENSION_TEXT_HEIGHT, `${zoneArea(zone, keepOut).toFixed(1)} m²`, 'centre');
+  }
+}
+
+/** Plan notes (#1181) on their own layer: each wrapped line as centred TEXT, as the SVG breaks them. */
+function emitPlanNotes(doc: DxfDocument, floor: FloorLayout, cad: (x: number, z: number) => CadPoint): void {
+  const step = DIMENSION_TEXT_HEIGHT * 1.4;
+  for (const note of shownNotes(floor)) {
+    const lines = noteLines(note.text);
+    const [x, y] = cad(note.x, note.z);
+    const top = y + ((lines.length - 1) * step) / 2;
+    lines.forEach((line, index) => doc.text('NOTES', [x, top - index * step], DIMENSION_TEXT_HEIGHT, line, 'middle'));
   }
 }
 

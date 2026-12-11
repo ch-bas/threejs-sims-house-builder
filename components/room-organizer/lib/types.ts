@@ -532,6 +532,16 @@ export interface FloorLayout extends FloorPlanFields {
   floorImage?: SurfaceImage;
   /** The outer walls' inside face as the player's own image (#1111). */
   wallImage?: SurfaceImage;
+  /** Text notes on the plan (#1181), drawn in the plan, print, SVG and DXF; absent: none. */
+  notes?: PlanNote[];
+}
+
+/** A short text note on the plan (#1181): anchored at (`x`, `z`) in world metres, inside the walls. */
+export interface PlanNote {
+  id: string;
+  x: number;
+  z: number;
+  text: string;
 }
 
 /**

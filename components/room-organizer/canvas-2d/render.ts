@@ -30,6 +30,7 @@ import { drawGroundDraft, drawGrounds } from './ground-plan';
 import { drawOpeningSymbol, traceOpeningGaps } from './opening-symbol';
 import { drawSelectedWall, drawStampGhost, drawWallPreview, drawWallSideMark, drawZoneHandles, type StampGhost, type WallPreview } from './plan-edit';
 import { drawMeasurePreview, drawPinnedDimensions, type MeasurePreview } from './plan-measure';
+import { drawPlanNotes } from './plan-notes';
 import { zoomedTransform, type PlanZoom } from './plan-zoom';
 import { drawStairCutHatch, drawStairsSymbol, drawStairwellHoles } from './stairs-symbol';
 import type { drawDeliveryRoute, DeliveryOverlay } from './delivery-overlay';
@@ -415,6 +416,8 @@ export function render2DTopDown(options: Render2DOptions): void {
   }
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
+  // Plan notes (#1181): over everything drawn so far, like the pins; never on a thumbnail.
+  if (!options.thumbnail) drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale);
 
   const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {

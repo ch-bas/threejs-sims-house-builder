@@ -6,6 +6,7 @@ import {
   type ItemRest,
   type LayoutAction,
   type LayoutState,
+  type NotePatch,
   type ZonePatch,
 } from './layout-reducer';
 import {
@@ -35,6 +36,7 @@ import type {
   NeighbourFlag,
   OpeningStyle,
   PinnedDimension,
+  PlanNote,
   RoofRidge,
   RoofStyle,
   RoomLayout,
@@ -175,6 +177,10 @@ export interface LayoutActions {
   /** A dimension pinned on the active floor (#921); returns its id. */
   addDimension(dimension: Omit<PinnedDimension, 'id'>): string;
   removeDimension(id: string): void;
+  /** A text note on the active floor's plan (#1181); returns its id (refused: absent from the floor). */
+  addNote(note: Omit<PlanNote, 'id'>): string;
+  updateNote(id: string, patch: NotePatch): void;
+  removeNote(id: string): void;
   /** Garden surfaces on the lot (#924). `addGround` returns the new surface's id. */
   addGround(ground: Omit<GroundPatch, 'id'>): string;
   updateGround(id: string, patch: GroundPatchEdit): void;

@@ -5,6 +5,7 @@ import { budgetOf, furnitureSpend } from '../lib/budget';
 import { createSnapTicker, haptic } from '../lib/haptics';
 import { noteRecentPiece } from './catalogue-picks-store';
 import { setGroundDrawKind } from './ground-draw';
+import { setPlanNotesArmed } from './plan-note-tool';
 import { useItemPlacement, type UseItemPlacementParams, type UseItemPlacementResult } from './use-item-placement';
 import { useKeyboardPlacement, type UseKeyboardPlacementParams, type UseKeyboardPlacementResult } from './use-keyboard-placement';
 import type { StackDragHint } from '../lib/stacking';
@@ -189,6 +190,7 @@ export function usePlacementFlow({
     // tool puts the ghost down.
     onGhostPickUp: useCallback(() => {
       setGroundDrawKind(null);
+      setPlanNotesArmed(false);
       setSidebarCollapsed(true);
     }, [setSidebarCollapsed]),
   });

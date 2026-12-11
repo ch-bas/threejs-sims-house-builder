@@ -41,6 +41,7 @@ import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
 import { photos } from './photos';
 import { plan } from './plan';
+import { planNotes } from './plan-notes';
 import { qr } from './qr';
 import { refusals } from './refusals';
 import { seasons } from './seasons';
@@ -99,6 +100,7 @@ const FR: LanguageCatalogue = {
   panelsBWalk,
   panelsB,
   photos,
+  planNotes,
   plan,
   qr,
   refusals,
