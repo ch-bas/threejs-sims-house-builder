@@ -78,6 +78,7 @@ function describeFloorFields(before: FloorLayout, after: FloorLayout, floor: str
   if (before.hiddenWalls !== after.hiddenWalls) return floorStep('editor.stepWallShown', floor);
   if (before.zones !== after.zones) return floorStep('editor.stepZones', floor);
   if (before.dimensions !== after.dimensions) return floorStep('editor.stepDimension', floor);
+  if (before.notes !== after.notes) return floorStep('planNotes.stepNote', floor);
   if (before.height !== after.height) return floorStep('editor.stepStoreyHeight', floor);
   const finishes = before.floorColor !== after.floorColor || before.floorPattern !== after.floorPattern;
   const walls = before.wallPattern !== after.wallPattern || before.wallColors !== after.wallColors || before.facade !== after.facade;

@@ -45,6 +45,7 @@ import { ItemResizePanel } from './item-resize-panel';
 import { CozyPromptsPanel, DesignOptionsPanel, MyFurniturePanel, PlanChecksPanel, SunSitePanel } from './lazy-panels';
 import { LibraryPanel } from './library-panel';
 import { PlacedItemsPanel } from './placed-items-panel';
+import { PlanNotesPanel } from './plan-notes-panel';
 import { RoofPanel } from './roof-panel';
 import { RoomSettingsPanel } from './room-settings-panel';
 import { SetsPanel } from './sets-panel';
@@ -360,6 +361,7 @@ const DrawerBody = memo(function DrawerBody({
               the mode on folds the drawer away (#323). */}
           <ShowMeSection name="drawer.zones">
             <ZonesPanel onDrawStart={onCollapse} />
+            <PlanNotesPanel onDrawStart={onCollapse} />
           </ShowMeSection>
 
           <ShowMeSection name="drawer.roof">

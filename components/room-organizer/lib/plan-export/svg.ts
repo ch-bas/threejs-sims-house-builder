@@ -24,6 +24,7 @@ import { t } from '../i18n';
 import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/names';
 import { INTERIOR_WALL_THICKNESS } from '../opening-snap';
 import { openingWallContext, type OpeningWallContext } from '../opening-walls';
+import { noteLines, noteTextWidth, shownNotes } from '../plan-notes';
 import { isOverheadUnit, planDrawOrder } from '../plan-order';
 import { northArrowTurn } from '../solar';
 import { planRailInset, stairwellRailSegments } from '../stairwell-rail';
@@ -429,6 +430,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     sheet.electrical ? renderElectrical(sheet.electrical, px, py, scale) : '',
     renderStairCutHatch(layout, floor, px, py, theme),
     options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
+    renderPlanNotes(floor, px, py),
     `</g>`,
     // Annotations sit in the margin band around the content — the content
     // spans (margin, margin) → (totalW − margin, totalH − margin) on the
@@ -622,6 +624,38 @@ function renderZones(
       ].join('');
     })
     .join('\n');
+}
+
+/** A plan note's type (#1181): size, line height and padding, px; a narrow character's width estimate. */
+const NOTE_FONT_PX = 10;
+const NOTE_LINE_PX = 13;
+const NOTE_PAD_PX = 4;
+const NOTE_CHAR_PX = 5.6;
+
+/**
+ * Plan notes (#1181), as the plan draws them: a pale card centred on the
+ * anchor, the text wrapped by `noteLines`. Hidden by the Show notes switch.
+ */
+function renderPlanNotes(floor: FloorLayout, px: (x: number) => string, py: (z: number) => string): string {
+  const notes = shownNotes(floor);
+  if (notes.length === 0) return '';
+  const parts = notes.map((note) => {
+    const lines = noteLines(note.text);
+    const width = Math.max(1, ...lines.map(noteTextWidth)) * NOTE_CHAR_PX + NOTE_PAD_PX * 2;
+    const height = lines.length * NOTE_LINE_PX + NOTE_PAD_PX * 2;
+    const cx = Number(px(note.x));
+    const top = Number(py(note.z)) - height / 2;
+    const text = lines
+      .map((line, index) => `<tspan x="${fmt(cx)}" y="${fmt(top + NOTE_PAD_PX + NOTE_LINE_PX * (index + 0.5))}">${escapeHtml(line)}</tspan>`)
+      .join('');
+    return [
+      `<g class="plan-note">`,
+      `<rect x="${fmt(cx - width / 2)}" y="${fmt(top)}" width="${fmt(width)}" height="${fmt(height)}" fill="#fef9c3" stroke="#a16207" stroke-width="1"/>`,
+      `<text font-size="${NOTE_FONT_PX}" text-anchor="middle" dominant-baseline="central" fill="#422006">${text}</text>`,
+      `</g>`,
+    ].join('');
+  });
+  return `<g class="plan-notes">${parts.join('')}</g>`;
 }
 
 /**

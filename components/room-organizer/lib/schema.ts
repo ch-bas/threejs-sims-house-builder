@@ -14,6 +14,7 @@ import { repairGrounds } from './grounds';
 import { isOpeningStyle } from './opening-style';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensionLength, isPinnedDimension } from './plan-dimensions';
 import { isPlanImageRef } from './plan-image-ref';
+import { MAX_NOTES_PER_FLOOR, cleanNoteText, isPlanNote } from './plan-notes';
 import { clampRoofPitch } from './roof-shape';
 import { NEIGHBOUR_FLAGS, isStreetSeed, isTerrainY } from './site';
 import { cleanSunSite } from './solar';
@@ -38,6 +39,7 @@ import type {
   InteriorWall,
   NeighbourFlag,
   PinnedDimension,
+  PlanNote,
   RoofSpec,
   RoofStyle,
   RoomLayout,
@@ -456,6 +458,7 @@ const FLOOR_KEYS = keysOf<FloorLayout>({
   floorPlanMode: true,
   floorImage: true,
   wallImage: true,
+  notes: true,
 });
 const ITEM_KEYS = keysOf<FurnitureItem>({
   id: true,
@@ -498,6 +501,7 @@ const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
 const WALL_KEYS = keysOf<InteriorWall>({ id: true, x1: true, z1: true, x2: true, z2: true, color: true, colorB: true, pattern: true, patternB: true, image: true, imageB: true });
 const DIMENSION_KEYS = keysOf<PinnedDimension>({ id: true, a: true, b: true, offset: true });
+const NOTE_KEYS = keysOf<PlanNote>({ id: true, x: true, z: true, text: true });
 const ZONE_KEYS = keysOf<RoomZone>({ id: true, name: true, color: true, x: true, z: true, w: true, d: true, outline: true, holes: true, floorPattern: true, floorColor: true });
 const ROOF_KEYS = keysOf<RoofSpec>({ style: true, color: true, pitch: true, ridge: true, dormers: true });
 const DORMER_KEYS = keysOf<DormerSpec>({
@@ -760,6 +764,9 @@ function repairFloor(floor: FloorLayout): FloorLayout {
   // Balconies (#1117) are repaired, never refused: malformed ones go.
   const balconies = floor.balconies === undefined ? undefined : repairBalconies(floor.balconies as unknown) ?? null;
   if (balconies) patch.balconies = balconies;
+  // Plan notes (#1181), like the pins: a bad one is dropped, never the house.
+  const notes = floor.notes === undefined ? undefined : repairNotes(floor.notes as unknown);
+  if (notes) patch.notes = notes;
   let repaired = repairSurfaceImages(repairStoreyPlan(rebuild(floor, FLOOR_KEYS, patch)), ['floorImage', 'wallImage']);
   if (facade === null) {
     const { facade: _empty, ...rest } = repaired;
@@ -773,7 +780,38 @@ function repairFloor(floor: FloorLayout): FloorLayout {
     const { balconies: _none, ...rest } = repaired;
     repaired = rest;
   }
+  if (notes === null) {
+    const { notes: _none, ...rest } = repaired;
+    repaired = rest;
+  }
   return repaired;
+}
+
+/**
+ * A storey's plan notes as stored (#1181): only well-formed notes with an id
+ * of their own, at most `MAX_NOTES_PER_FLOOR`, the anchor in range, the text
+ * clean (`cleanNoteText`) and not empty, and no other keys. Null when none
+ * is left: the key goes.
+ */
+function repairNotes(value: unknown): PlanNote[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  const kept: PlanNote[] = [];
+  let changed = value.length > MAX_NOTES_PER_FLOOR;
+  for (const entry of value.slice(0, MAX_NOTES_PER_FLOOR) as unknown[]) {
+    const id = isPlanNote(entry) ? capText(entry.id, MAX_ID_LENGTH) : null;
+    const text = isPlanNote(entry) ? cleanNoteText(entry.text) : '';
+    if (!isPlanNote(entry) || id === null || seen.has(id) || text === '') {
+      changed = true;
+      continue;
+    }
+    const note = rebuild(entry, NOTE_KEYS, { id, x: clampCoordinate(entry.x), z: clampCoordinate(entry.z), text });
+    if (note !== entry) changed = true;
+    seen.add(id);
+    kept.push(note);
+  }
+  if (kept.length === 0) return null;
+  return changed ? kept : (value as PlanNote[]);
 }
 
 /**

@@ -16,7 +16,7 @@ import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCov
 import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
-import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
+import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, isInsideBuilding, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
 import { formatMetres } from '../lib/format';
 import { withGroundAdded, withGroundRemoved, withGroundUpdated, type GroundPatchEdit } from '../lib/grounds';
 import { remapGroupIds } from '../lib/groups';
@@ -27,6 +27,7 @@ import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
+import { MAX_NOTES_PER_FLOOR, cleanNoteText, notesAfterFootprint, withNotes } from '../lib/plan-notes';
 import { DEFAULT_ROOF_PITCH, clampRoofPitch, partyWallsHoldRidge } from '../lib/roof-shape';
 import { floorRooms } from '../lib/room-detect';
 import { planRoomTransfer, type RoomTransfer } from '../lib/room-transfer';
@@ -83,6 +84,7 @@ import type {
   NeighbourFlag,
   OpeningStyle,
   PinnedDimension,
+  PlanNote,
   RoofRidge,
   RoofStyle,
   RoomLayout,
@@ -194,6 +196,10 @@ export type LayoutAction =
   // pinned dimensions (#921) — target the active floor
   | { type: 'addDimension'; dimension: PinnedDimension }
   | { type: 'removeDimension'; id: string }
+  // plan notes (#1181) — target the active floor
+  | { type: 'addNote'; note: PlanNote }
+  | { type: 'updateNote'; id: string; patch: NotePatch }
+  | { type: 'removeNote'; id: string }
   // garden surfaces (#924) — on the building, not a floor
   | { type: 'addGround'; ground: GroundPatch }
   | { type: 'updateGround'; id: string; patch: GroundPatchEdit }
@@ -289,6 +295,8 @@ interface ZoneFinishPatch {
 export type ItemRest = Pick<RestSpot, 'on' | 'level'>;
 
 export type ZonePatch = Partial<Omit<RoomZone, 'id' | 'floorPattern' | 'floorColor'>> & ZoneFinishPatch;
+/** A plan note's edit (#1181): new text, a new anchor, or both. */
+export type NotePatch = Partial<Pick<PlanNote, 'text' | 'x' | 'z'>>;
 
 export function layoutReducer(state: LayoutState, action: LayoutAction): LayoutState {
   const next = reduceWithEntrance(state, action);
@@ -1224,6 +1232,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         ...(clonedWalls ? { interiorWalls: clonedWalls } : {}),
         ...(clonedZones ? { zones: clonedZones } : {}),
         ...(clonedDimensions.length > 0 ? { dimensions: clonedDimensions } : {}),
+        // Plan notes (#1181) get fresh ids too.
+        ...(source.notes ? { notes: source.notes.map((note, idx) => ({ ...note, id: `note-${action.idSuffix}-${idx}` })) } : {}),
         // Fresh ids, as for every other copied thing (#1117).
         ...(source.balconies ? { balconies: source.balconies.map((balcony, idx) => ({ ...balcony, id: `balcony-${action.idSuffix}-${idx}` })) } : {}),
       };
@@ -1424,6 +1434,37 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         return withDimensions(floor, dimensions.filter((entry) => entry.id !== action.id));
       });
 
+    // Plan notes (#1181): inside the walls, clean text, at most a storey's
+    // cap. A note refused or unchanged changes nothing.
+    case 'addNote':
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        const { id, x, z } = action.note;
+        const text = cleanNoteText(action.note.text);
+        if (notes.length >= MAX_NOTES_PER_FLOOR || id === '' || notes.some((note) => note.id === id)) return floor;
+        if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
+        return withNotes(floor, [...notes, { id, x, z, text }]);
+      });
+    case 'updateNote':
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        const index = notes.findIndex((note) => note.id === action.id);
+        const note = notes[index];
+        if (!note) return floor;
+        const text = action.patch.text === undefined ? note.text : cleanNoteText(action.patch.text);
+        const x = action.patch.x ?? note.x;
+        const z = action.patch.z ?? note.z;
+        if (text === '' || !Number.isFinite(x) || !Number.isFinite(z) || !isInsideBuilding(state.layout, x, z)) return floor;
+        if (text === note.text && x === note.x && z === note.z) return floor;
+        return withNotes(floor, notes.map((entry, i) => (i === index ? { ...entry, x, z, text } : entry)));
+      });
+    case 'removeNote':
+      return withActiveFloor(state, (floor) => {
+        const notes = floor.notes ?? [];
+        if (!notes.some((note) => note.id === action.id)) return floor;
+        return withNotes(floor, notes.filter((note) => note.id !== action.id));
+      });
+
     // -- exterior extensions (#1117): fitted in lib/extensions.ts ----------
     case 'setGroundCover':
       return withLayout(state, (layout) => withGroundCover(layout, action.id, action.cover));
@@ -1473,7 +1514,10 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
   const from = { width: before.width, height: before.height, cutout: before.cutout };
   const to = { width: after.width, height: after.height, cutout: after.cutout };
   let changed = false;
-  const floors = after.floors.map((floor) => {
+  const floors = after.floors.map((pinned) => {
+    // Plan notes (#1181) the walls passed come back inside, in the same step.
+    const floor = notesFollowFootprint(pinned, to);
+    if (floor !== pinned) changed = true;
     if (!floor.dimensions) return floor;
     const dimensions = dimensionsAfterFootprint(floor.dimensions, from, to);
     if (dimensions === floor.dimensions) return floor;
@@ -1481,6 +1525,13 @@ function pinsFollowFootprint(before: RoomLayout, after: RoomLayout): RoomLayout 
     return withDimensions(floor, dimensions);
   });
   return changed ? { ...after, floors } : after;
+}
+
+/** `floor` with its plan notes (#1181) inside the footprint `to`; `floor` itself when none moves. */
+function notesFollowFootprint(floor: FloorLayout, to: { width: number; height: number; cutout?: RoomLayout['cutout'] }): FloorLayout {
+  if (!floor.notes) return floor;
+  const notes = notesAfterFootprint(floor.notes, to);
+  return notes === floor.notes ? floor : withNotes(floor, notes);
 }
 
 // ---------------------------------------------------------------------------
