@@ -5,12 +5,12 @@ CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler ka
 ## [2.5.0] - 2026-12-11
 
 ### Added
-- Paylaşım bağlantısı için bir QR kod ve evi telefonda AR'ye hazır açan bir "Telefonunda AR" kodu ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- Paylaşım bağlantısı için bir QR kod ve evi telefonda AR'ye hazır açan bir "Telefonunda AR" kodu ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - Yarım duvarlar: kahvaltı barı ya da bölücü için bir iç duvarı alçaltın, her görünümde ve dışa aktarımda ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- Kendi 3D modelinizi (GLB) Mobilyalarım'a bir eşya olarak aktarın, boyutu ayarlanır ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- Kendi 3D modelinizi (GLB) Mobilyalarım'a bir eşya olarak aktarın, boyutu ayarlanır ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - Sahanlıklı L ve U biçimli merdivenler, sola ya da sağa dönen ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- Planda metin notları, baskıda ve SVG ile DXF dışa aktarımlarında da görünür ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- Ekran okuyucular için katları, odaları, açıklıkları ve mobilyaları metin olarak okuyan bir ev özeti ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- Planda metin notları, baskıda ve SVG ile DXF dışa aktarımlarında da görünür ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- Ekran okuyucular için katları, odaları, açıklıkları ve mobilyaları metin olarak okuyan bir ev özeti ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ## [2.3.0] - 2026-12-06
 

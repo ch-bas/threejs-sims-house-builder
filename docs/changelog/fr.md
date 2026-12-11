@@ -5,12 +5,12 @@ Les lignes « Added » des versions de CHANGELOG.md en français, pour la cart
 ## [2.5.0] - 2026-12-11
 
 ### Added
-- Un QR code pour le lien de partage, et un code « RA sur votre téléphone » qui ouvre la maison prête pour la RA ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- Un QR code pour le lien de partage, et un code « RA sur votre téléphone » qui ouvre la maison prête pour la RA ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - Murets : abaissez un mur intérieur pour un bar ou une séparation, dans chaque vue et chaque export ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- Importez votre propre modèle 3D (GLB) comme meuble dans Mes meubles, mis à la bonne taille ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- Importez votre propre modèle 3D (GLB) comme meuble dans Mes meubles, mis à la bonne taille ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - Escaliers en L et en U avec palier, tournant à gauche ou à droite ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- Des notes de texte sur le plan, visibles à l’impression et dans les exports SVG et DXF ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- Un résumé de la maison qui lit niveaux, pièces, ouvertures et meubles pour les lecteurs d’écran ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- Des notes de texte sur le plan, visibles à l’impression et dans les exports SVG et DXF ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- Un résumé de la maison qui lit niveaux, pièces, ouvertures et meubles pour les lecteurs d’écran ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ## [2.3.0] - 2026-12-06
 

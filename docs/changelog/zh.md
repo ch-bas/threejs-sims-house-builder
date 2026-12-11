@@ -5,12 +5,12 @@ CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新�
 ## [2.5.0] - 2026-12-11
 
 ### Added
-- 分享链接的二维码，以及在手机上直接打开房子并可进入 AR 的“在手机上用 AR”二维码 ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- 分享链接的二维码，以及在手机上直接打开房子并可进入 AR 的“在手机上用 AR”二维码 ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - 半墙：降低任意内墙，做早餐吧台或隔断，所有视图和导出都会显示 ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- 把自己的 3D 模型（GLB）导入“我的家具”，自动调整到合适尺寸 ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- 把自己的 3D 模型（GLB）导入“我的家具”，自动调整到合适尺寸 ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - 带平台的 L 形和 U 形楼梯，可向左或向右转 ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- 平面图上的文字备注，打印以及 SVG 和 DXF 导出中都会显示 ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- 房屋摘要以文字读出楼层、房间、门窗和家具，供屏幕阅读器使用 ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- 平面图上的文字备注，打印以及 SVG 和 DXF 导出中都会显示 ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- 房屋摘要以文字读出楼层、房间、门窗和家具，供屏幕阅读器使用 ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ## [2.3.0] - 2026-12-06
 

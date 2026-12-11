@@ -11,12 +11,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 **Building & sharing** adds half walls, L- and U-shaped stairs with a landing, your own 3D models as furniture, and text notes on the plan. A QR code takes the house from the computer to a phone in one scan, ready for AR. A text summary of the house reads it out for screen readers, and overlays no longer tell good from bad by red and green alone.
 
 ### Added
-- A QR code for the share link, and an "AR on your phone" code that opens the house on a phone ready for AR ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- A QR code for the share link, and an "AR on your phone" code that opens the house on a phone ready for AR ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - Half walls: lower any interior wall for a breakfast bar or a divider, in every view and export ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- Import your own 3D model (GLB) as a piece of My furniture, sized to fit ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- Import your own 3D model (GLB) as a piece of My furniture, sized to fit ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - L- and U-shaped stairs with a landing, turning left or right ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- Text notes on the plan, shown in print and in SVG and DXF exports ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- A house summary that reads storeys, rooms, openings and furniture as text for screen readers ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- Text notes on the plan, shown in print and in SVG and DXF exports ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- A house summary that reads storeys, rooms, openings and furniture as text for screen readers ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ### Changed
 - Overlays use hatching, dashes and a blue-to-red scale, so colour-blind players can tell clashes and costs apart ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))

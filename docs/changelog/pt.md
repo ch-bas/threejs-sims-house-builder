@@ -5,12 +5,12 @@ As linhas “Added” das versões do CHANGELOG.md em português do Brasil, para
 ## [2.5.0] - 2026-12-11
 
 ### Added
-- Um QR code para o link de compartilhamento, e um código "RA no celular" que abre a casa pronta para RA ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- Um QR code para o link de compartilhamento, e um código "RA no celular" que abre a casa pronta para RA ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - Meias-paredes: abaixe qualquer parede interna para um balcão ou divisória, em todas as vistas e exportações ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- Importe seu próprio modelo 3D (GLB) como peça de Meus móveis, no tamanho certo ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- Importe seu próprio modelo 3D (GLB) como peça de Meus móveis, no tamanho certo ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - Escadas em L e em U com patamar, virando à esquerda ou à direita ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- Notas de texto na planta, que aparecem na impressão e nas exportações SVG e DXF ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- Um resumo da casa que lê andares, cômodos, aberturas e móveis como texto para leitores de tela ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- Notas de texto na planta, que aparecem na impressão e nas exportações SVG e DXF ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- Um resumo da casa que lê andares, cômodos, aberturas e móveis como texto para leitores de tela ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ## [2.3.0] - 2026-12-06
 

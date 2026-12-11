@@ -5,12 +5,12 @@ CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「�
 ## [2.5.0] - 2026-12-11
 
 ### Added
-- 共有リンクの QR コードと、家をスマホで AR の準備ができた状態で開く「スマホで AR」コード ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177))
+- 共有リンクの QR コードと、家をスマホで AR の準備ができた状態で開く「スマホで AR」コード ([#1177](https://github.com/ch-bas/threejs-sims-house-builder/issues/1177)) <!-- show-me: export -->
 - 腰壁：朝食カウンターや間仕切りに、どの内壁も低くでき、すべての表示とエクスポートに反映 ([#1178](https://github.com/ch-bas/threejs-sims-house-builder/issues/1178))
-- 自分の 3D モデル（GLB）をマイ家具に取り込み、ちょうどよい大きさに ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179))
+- 自分の 3D モデル（GLB）をマイ家具に取り込み、ちょうどよい大きさに ([#1179](https://github.com/ch-bas/threejs-sims-house-builder/issues/1179)) <!-- show-me: catalogue -->
 - 踊り場付きの L 字・U 字階段、左回りにも右回りにも ([#1180](https://github.com/ch-bas/threejs-sims-house-builder/issues/1180))
-- 図面にテキストのメモ。印刷や SVG・DXF の書き出しにも表示 ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181))
-- 階、部屋、ドアと窓、家具を文章で読み上げる、スクリーンリーダー向けの家の概要 ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182))
+- 図面にテキストのメモ。印刷や SVG・DXF の書き出しにも表示 ([#1181](https://github.com/ch-bas/threejs-sims-house-builder/issues/1181)) <!-- show-me: zones -->
+- 階、部屋、ドアと窓、家具を文章で読み上げる、スクリーンリーダー向けの家の概要 ([#1182](https://github.com/ch-bas/threejs-sims-house-builder/issues/1182)) <!-- show-me: house-menu -->
 
 ## [2.3.0] - 2026-12-06
 
