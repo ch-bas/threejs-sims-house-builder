@@ -83,6 +83,22 @@ describe('plan notes in the reducer (#1181)', () => {
     expect(copy?.notes).toEqual([{ ...note('n1'), id: 'note-x-0' }]);
   });
 
+  it('copies only as many notes as the house cap still allows when a storey is duplicated', () => {
+    const notes = (prefix: string) => Array.from({ length: MAX_NOTES_PER_FLOOR }, (_, index) => note(`${prefix}${index}`));
+    const floors = [makeFloor({ id: 'a', notes: notes('a') }), makeFloor({ id: 'b', notes: notes('b') })];
+    const before: LayoutState = { layout: makeLayout({ width: 10, height: 8, floors }), activeFloorIndex: 0 };
+    const room = MAX_NOTES_PER_HOUSE - 2 * MAX_NOTES_PER_FLOOR;
+    const copied = layoutReducer(before, { type: 'duplicateFloor', sourceIndex: 0, newId: 'copy', idSuffix: 'x' });
+    const copy = copied.layout.floors.find((floor) => floor.id === 'copy')!;
+    expect(copy.notes).toHaveLength(room);
+    expect(copy.notes!.map((n) => n.text)).toEqual(notes('a').slice(0, room).map((n) => n.text));
+    // A full house copies the storey without any notes, and without the key.
+    const full = layoutReducer(copied, { type: 'duplicateFloor', sourceIndex: 0, newId: 'copy2', idSuffix: 'y' });
+    const second = full.layout.floors.find((floor) => floor.id === 'copy2')!;
+    expect(second).toBeDefined();
+    expect('notes' in second).toBe(false);
+  });
+
   it('labels the undo step', () => {
     const before = state();
     const after = layoutReducer(before, { type: 'addNote', note: note('n1') });
