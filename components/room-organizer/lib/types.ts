@@ -183,8 +183,11 @@ export type FurnitureType =
 
 export type SofaShape = 'standard' | 'L-shape' | 'U-shape';
 
-/** 'winder': a half-turn dog-leg with a fan of winders (#205). */
-export type StairsShape = 'straight' | 'winder';
+/**
+ * 'winder': a half-turn dog-leg with a fan of winders (#205). 'l-landing' and
+ * 'u-landing': a quarter or half turn on a flat landing (#1180).
+ */
+export type StairsShape = 'straight' | 'winder' | 'l-landing' | 'u-landing';
 
 export type FloorPlanFitMode = 'stretch' | 'cover' | 'contain';
 
@@ -301,7 +304,7 @@ export interface FurnitureItem {
   swingOut?: true;
   /** A door or window type (#922, `lib/opening-style.ts`); absent is a single swinging door or a four-pane window. */
   openingStyle?: OpeningStyle;
-  /** Straight flight (default) or half-turn winder (#205). */
+  /** Straight flight (default), half-turn winder (#205), or an L or U turn on a landing (#1180); `mirrored` turns it the other way. */
   stairsShape?: StairsShape;
   /** Winder only: extra steps on the up flight, taken from the return flight. */
   stairsLeadIn?: number;

@@ -231,7 +231,7 @@ components/
     │   ├── door-swing.ts                How a door swings open in EXPLORE: openness by distance, eased angle, side away from the walker (#605)
     │   ├── opening-style.ts             Door and window types: single, double, sliding, arch; standard, tall, fixed; leaf spans and the arch head (#922)
     │   ├── opening-walls.ts             The wall an opening is in (#1034): its outdoor side, barn and pocket door track refusals, barn and shutter placement
-    │   ├── stairs.ts                    Tread layout (straight / winder), headroom stairwells, plan symbol
+    │   ├── stairs.ts                    Tread layout (straight / winder / L or U on a landing, #1180), headroom stairwells, plan symbol
     │   ├── stairwell-rail.ts            The guard rail round a stairwell on the floor above: runs along the hole, open at the arrival and along walls; scene, walker, plan and exports (#923)
     │   ├── zones.ts                     Room zones: rect and polygon validation, clamping, re-fit to detected rooms (#719), per-zone stats (the storey's keep-out left out: porch, stairwells, #582, #774)
     │   ├── view-options.ts              View-menu switches and the view each one needs (#341); view invariants (zone drawing is 2D only, #439; wall or zone drawing parks the distance tool, #921)
@@ -325,6 +325,7 @@ components/
     │   │   ├── stacking.ts              Free stacking: what an item stands on, Put on the floor, drag hints (#1115; one per language folder)
     │   │   ├── photos.ts                The player's own photos and image finishes: popover section, paint panel row, tile size, refusals (#1111; one per language folder)
     │   │   ├── delivery.ts              The delivery check's verdicts and pinch sentences (#1109; one per language folder)
+    │   │   ├── stair-shapes.ts          L- and U-shaped stairs: the shape choices and the Turn row (#1180; one per language folder)
     │   │   ├── capture.ts               Video clip and 360° panorama text for photo mode (#1118, #1120; one per language folder)
     │   │   ├── checks.ts                The plan checks' panel: access findings and the kitchen work triangle (#1107, #1108; one per language folder)
     │   │   ├── webxr.ts                 AR on Android: the two buttons, the session's hints, Turn and Close, its failures (#1119; one per language folder)

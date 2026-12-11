@@ -47,6 +47,7 @@ import { refusals } from './refusals';
 import { seasons } from './seasons';
 import { settings } from './settings';
 import { stacking } from './stacking';
+import { stairShapes } from './stair-shapes';
 import { storage } from './storage';
 import { sun } from './sun';
 import { tail } from './tail';
@@ -102,6 +103,7 @@ export const EN = {
   seasons,
   settings,
   stacking,
+  stairShapes,
   storage,
   sun,
   tail,

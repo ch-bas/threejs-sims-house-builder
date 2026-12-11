@@ -13,7 +13,7 @@ import {
   windowStyle,
 } from '../../lib/opening-style';
 import { BARN_LEAF, BARN_RAIL_RISE, BARN_STANDOFF, SHUTTER_GAP, barnLeafFace, barnLeafTop } from '../../lib/opening-walls';
-import { STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
+import { landingLayout, STAIR_STEP_COUNT, stairSteps, winderLayout } from '../../lib/stairs';
 import { windowSillHeight } from '../../lib/street';
 import { type BuilderContext, EDGE, material, mergeParts, mesh, softBox } from '../builder-utils';
 import { markOcclusionOverlayMaterial } from '../occlusion-overlays';
@@ -1087,7 +1087,7 @@ function addOutsideSill(THREE: BuilderContext['THREE'], group: ThreeNS.Group, it
 
 
 export function buildStairs(ctx: BuilderContext): ThreeNS.Group {
-  if (ctx.item.stairsShape === 'winder') return buildWinderStairs(ctx);
+  if (ctx.item.stairsShape === 'winder' || landingLayout(ctx.item)) return buildWinderStairs(ctx);
   return buildStraightStairs(ctx);
 }
 
@@ -1216,23 +1216,49 @@ function buildWinderStairs({ THREE, item, hasCollision, baseColor, opacity }: Bu
     group.add(tread);
   }
 
+  // An L or U on a landing (#1180): a newel at the landing's inner corner,
+  // and a U's spine between its flights up to the landing.
+  const landing = landingLayout(item);
+  if (landing) {
+    const turnX = landing.shape === 'l-landing' ? landing.landing.x1 : 0;
+    addNewel(THREE, group, newelMat, item.height, turnX, landing.landing.z0);
+    if (landing.shape === 'u-landing') addSpine(THREE, group, spineMat, item.depth, landing.landing.z0, steps);
+    return group;
+  }
+
   // Spine wall between the flights, up to the turn, and the newel at the turn.
   // The turn comes from the same layout the treads and the stairwell hole use
   // — a winder too shallow for its fan lays out straight and gets neither (#278).
   const layout = winderLayout(item);
   if (!layout) return group;
-  const { fanZ } = layout;
-  const spineLength = fanZ + item.depth / 2;
+  addSpine(THREE, group, spineMat, item.depth, layout.fanZ, steps);
+  addNewel(THREE, group, newelMat, item.height, 0, layout.fanZ);
+
+  return group;
+}
+
+/** The wall between a half-turn's flights, from the foot up to the turn at `turnZ`. */
+function addSpine(
+  THREE: BuilderContext['THREE'],
+  group: ThreeNS.Group,
+  spineMat: ThreeNS.Material,
+  depth: number,
+  turnZ: number,
+  steps: ReturnType<typeof stairSteps>
+): void {
+  const spineLength = turnZ + depth / 2;
   const spineHeight = Math.max(0.9, steps[steps.length - 1]!.top * 0.5);
   if (spineLength > 0.05) {
     const spine = mesh(THREE, new THREE.BoxGeometry(0.08, spineHeight, spineLength), spineMat);
-    spine.position.set(0, spineHeight / 2, -item.depth / 2 + spineLength / 2);
+    spine.position.set(0, spineHeight / 2, -depth / 2 + spineLength / 2);
     group.add(spine);
   }
-  const newelHeight = item.height * 0.55 + 0.9;
-  const newel = mesh(THREE, new THREE.BoxGeometry(0.1, newelHeight, 0.1), newelMat);
-  newel.position.set(0, newelHeight / 2, fanZ);
-  group.add(newel);
+}
 
-  return group;
+/** The newel post at a flight's turn. */
+function addNewel(THREE: BuilderContext['THREE'], group: ThreeNS.Group, newelMat: ThreeNS.Material, height: number, x: number, z: number): void {
+  const newelHeight = height * 0.55 + 0.9;
+  const newel = mesh(THREE, new THREE.BoxGeometry(0.1, newelHeight, 0.1), newelMat);
+  newel.position.set(x, newelHeight / 2, z);
+  group.add(newel);
 }
