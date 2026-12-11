@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { drawPlanNotes, hitPlanNote, noteBoxSizePx, setPlanNotesPaint } from '../../canvas-2d/plan-notes';
+import { NOTE_MARKER_PX, drawPlanNotes, hitPlanNote, noteBoxSizePx, screenNoteSizing, setPlanNotesPaint } from '../../canvas-2d/plan-notes';
 import { makeFloor, makeLayout } from '../__testfixtures__/fixtures';
 import { layoutToDxf } from './dxf';
 import { layoutToSvg } from './svg';
@@ -49,20 +49,26 @@ describe('plan notes in the DXF (#1181)', () => {
 });
 
 describe('plan notes on the canvas (#1181)', () => {
-  function recording(): { ctx: CanvasRenderingContext2D; texts: string[] } {
+  function recording(): { ctx: CanvasRenderingContext2D; texts: string[]; arcs: number[]; fonts: string[] } {
     const texts: string[] = [];
+    const arcs: number[] = [];
+    const fonts: string[] = [];
     const ctx = new Proxy(
       {},
       {
         get(_target, key) {
           if (key === 'fillText') return (text: string) => texts.push(text);
+          if (key === 'arc') return (_x: number, _y: number, radius: number) => arcs.push(radius);
           if (key === 'measureText') return (text: string) => ({ width: text.length * 6 });
           return () => {};
         },
-        set: () => true,
+        set(_target, key, value) {
+          if (key === 'font') fonts.push(String(value));
+          return true;
+        },
       }
     ) as unknown as CanvasRenderingContext2D;
-    return { ctx, texts };
+    return { ctx, texts, arcs, fonts };
   }
 
   it('writes the wrapped lines; the switch empties the editor\'s plan only, never a print', () => {
@@ -84,8 +90,37 @@ describe('plan notes on the canvas (#1181)', () => {
     const floor = { notes: [note('under', 'paint: sage', 0, 0), note('over', 'paint: grey', 0.05, 0)] };
     const metresPerPx = 1 / 40;
     expect(hitPlanNote(floor, { x: 0, z: 0 }, metresPerPx)?.id).toBe('over');
-    const { width } = noteBoxSizePx(floor.notes[0]!);
-    expect(hitPlanNote(floor, { x: (width / 2 + 40) * metresPerPx, z: 0 }, metresPerPx)).toBeNull();
+    const { width } = noteBoxSizePx(floor.notes[0]!, screenNoteSizing(40)!);
+    expect(hitPlanNote(floor, { x: (width / 2 + 7) * metresPerPx, z: 0 }, metresPerPx)).toBeNull();
+    expect(hitPlanNote(floor, { x: -(width / 2 + 3) * metresPerPx, z: 0 }, metresPerPx)?.id).toBe('under');
     expect(hitPlanNote(floor, { x: 0, z: 0 }, 0)).toBeNull();
+  });
+
+  it('scales the editor\'s card with the plan, within a min and max, and keeps the print at the sheet size', () => {
+    const { layout, floor } = setup([note('a', 'paint: sage')]);
+    const at = (scale: number, onScreen: boolean) => {
+      const run = recording();
+      drawPlanNotes(run.ctx, layout, floor, 0, 0, scale, onScreen);
+      return run;
+    };
+    expect(at(40, true).fonts).toEqual(['10px Arial']);
+    expect(at(400, true).fonts).toEqual(['12px Arial']);
+    expect(at(10, false).fonts).toEqual(['11px Arial']);
+    expect(at(400, false).fonts).toEqual(['11px Arial']);
+  });
+
+  it('draws a marker on a plan too small to read a card, and hits it there', () => {
+    const { layout, floor } = setup([note('a', 'paint: sage', 0, 0)]);
+    const small = recording();
+    expect(drawPlanNotes(small.ctx, layout, floor, 0, 0, 10, true)).toBe(true);
+    expect(small.texts).toEqual([]);
+    expect(small.arcs).toEqual([NOTE_MARKER_PX]);
+    const printed = recording();
+    drawPlanNotes(printed.ctx, layout, floor, 0, 0, 10);
+    expect(printed.texts).toEqual(['paint: sage']);
+    const metresPerPx = 1 / 10;
+    expect(hitPlanNote(floor, { x: (NOTE_MARKER_PX + 3) * metresPerPx, z: 0 }, metresPerPx)?.id).toBe('a');
+    expect(hitPlanNote(floor, { x: (NOTE_MARKER_PX + 6) * metresPerPx, z: 0 }, metresPerPx)).toBeNull();
+    expect(drawPlanNotes(recording().ctx, layout, { notes: [] }, 0, 0, 10, true)).toBe(false);
   });
 });

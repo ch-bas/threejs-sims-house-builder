@@ -417,8 +417,10 @@ export function render2DTopDown(options: Render2DOptions): void {
   }
   // Pinned dimensions (#921): the plan and the blueprint; too small to read on a thumbnail.
   if (!options.thumbnail) drawPinnedDimensions(ctx, layout, floor, offsetX, offsetY, scale, unit, options.selectedDimensionId ?? null);
-  // Plan notes (#1181): over everything drawn so far, like the pins; never on a thumbnail.
-  if (!options.thumbnail) drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale, options.editorPlan === true);
+  // Plan notes (#1181): over the plan, like the pins, but beneath the
+  // selection: the picked items' outlines go back on top, and the selected
+  // wall's and zone's handles are drawn later. Never on a thumbnail.
+  if (!options.thumbnail && drawPlanNotes(ctx, layout, floor, offsetX, offsetY, scale, options.editorPlan === true)) drawSelectionOutlines(ctx, options, offsetX, offsetY, scale);
 
   const legendHud: Rect[] = [...(options.hudRects ?? [])];
   if (heatmapPeak > 0) {
