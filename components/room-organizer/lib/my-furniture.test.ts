@@ -66,7 +66,9 @@ describe('My furniture storage (#1110)', () => {
 
   it('validates every field and keeps only its own', () => {
     const good = { ...sofa, id: 'p1', savedAt: 1 };
-    expect(parseMyPiece({ ...good, sneaky: true })).toEqual(good);
+    // A newer build's field is carried, not dropped (#1179).
+    expect(parseMyPiece({ ...good, sneaky: true })).toEqual({ ...good, sneaky: true });
+    expect(parseMyPiece({ ...good, huge: 'x'.repeat(5000) })).toEqual(good);
     expect(parseMyPiece({ ...good, width: 0 })).toBeNull();
     expect(parseMyPiece({ ...good, height: 50 })).toBeNull();
     expect(parseMyPiece({ ...good, color: 'url(x)' })).toBeNull();

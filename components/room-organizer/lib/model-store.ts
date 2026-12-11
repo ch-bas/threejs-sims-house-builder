@@ -147,16 +147,40 @@ export async function createIndexedDbModelBackend(factory: IDBFactory): Promise<
 
 let backend: Promise<ModelBackend | null> | null = null;
 
+/** Opens IndexedDB; injectable for tests. */
+let openIndexedDb = (factory: IDBFactory): Promise<ModelBackend> => createIndexedDbModelBackend(factory);
+
+/**
+ * The store, opened once; an open that fails (a cold or busy IndexedDB, a
+ * newer tab holding it) is tried again on the next read or write rather than
+ * cached as "no store" for the session.
+ */
 function openBackend(): Promise<ModelBackend | null> {
-  backend ??= (async () => {
+  if (backend) return backend;
+  let failed = false;
+  const opening: Promise<ModelBackend | null> = (async () => {
+    const factory = typeof indexedDB === 'undefined' ? null : indexedDB;
+    if (!factory) return null;
     try {
-      const factory = typeof indexedDB === 'undefined' ? null : indexedDB;
-      return factory ? await createIndexedDbModelBackend(factory) : null;
+      return await openIndexedDb(factory);
     } catch {
+      failed = true;
       return null;
     }
   })();
-  return backend;
+  backend = opening;
+  // Forgotten once it failed, so the next read or write opens again (unless a test put a store in meanwhile).
+  void opening.then(() => {
+    if (failed && backend === opening) backend = null;
+  });
+  return opening;
+}
+
+/** Tests: open IndexedDB through `open` from now on, with no store opened yet. */
+export function setModelOpenerForTests(open: (factory: IDBFactory) => Promise<ModelBackend>): void {
+  session.clear();
+  backend = null;
+  openIndexedDb = open;
 }
 
 /**

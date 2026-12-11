@@ -60,7 +60,12 @@ function isSide(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= MIN_PIECE_SIDE && value <= MAX_PIECE_SIDE;
 }
 
-/** One stored piece, or null. Only its own fields are kept. */
+/**
+ * One stored piece, or null. Fields this version doesn't know (a newer
+ * build's) are carried through every write, as long as the piece stays
+ * small: a build that rebuilt pieces from its own fields alone is how the
+ * v2.5 model ref (#1179) could be lost by an older build's save.
+ */
 export function parseMyPiece(value: unknown): MyPiece | null {
   if (!isPlainObject(value)) return null;
   const v = value;
@@ -72,7 +77,10 @@ export function parseMyPiece(value: unknown): MyPiece | null {
   if (!isCustomCategory(v.category)) return null;
   if (typeof v.price !== 'number' || !Number.isFinite(v.price) || v.price < 0 || v.price > MAX_PIECE_PRICE) return null;
   if (typeof v.savedAt !== 'number' || !Number.isFinite(v.savedAt)) return null;
+  const { modelRef: _model, ...rest } = v;
+  const extras = isKeptPieceEntry(rest) ? rest : {};
   return {
+    ...extras,
     id: v.id,
     name: v.name,
     shape: v.shape,

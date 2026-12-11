@@ -29,9 +29,15 @@ export type ImportedModelState = 'loading' | 'ready' | 'missing';
 
 const models = new Map<string, ImportedModel>();
 const loading = new Map<string, Promise<ImportedModel | null>>();
-const missing = new Set<string>();
+/** Refs that couldn't be had, and when: tried again after `MODEL_RETRY_MS`, on the next pin or when the tab is shown. */
+const missing = new Map<string, number>();
+/** A missing model is tried again after this long (a cold IndexedDB can time out once). */
+export const MODEL_RETRY_MS = 15_000;
 let pinned: ReadonlySet<string> = new Set();
-const waiting = new Map<string, Set<(model: ImportedModel) => void>>();
+/** Pieces waiting for a model, by ref and by group: a group gone from the scene is dropped. */
+const waiting = new Map<string, Map<ThreeNS.Object3D, (model: ImportedModel) => void>>();
+/** The engine the scene loaded, for a retry no scene build asked for. */
+let engine: ThreeModule | null = null;
 const listeners = new Set<() => void>();
 let version = 0;
 /** Bumped at unmount: a load that finishes after it is dropped. */
@@ -63,6 +69,7 @@ export function importedModelState(ref: string): ImportedModelState | 'unknown' 
 
 /** `ref`'s parsed model, starting a load; resolves null when it can't be had. */
 export function loadImportedModel(THREE: ThreeModule, ref: string): Promise<ImportedModel | null> {
+  engine = THREE;
   const ready = models.get(ref);
   if (ready) return Promise.resolve(ready);
   const running = loading.get(ref);
@@ -78,7 +85,7 @@ export function loadImportedModel(THREE: ThreeModule, ref: string): Promise<Impo
       }
       loading.delete(ref);
       if (!model) {
-        missing.add(ref);
+        missing.set(ref, Date.now());
         changed();
         return null;
       }
@@ -86,7 +93,7 @@ export function loadImportedModel(THREE: ThreeModule, ref: string): Promise<Impo
       models.set(ref, model);
       const callbacks = waiting.get(ref);
       waiting.delete(ref);
-      for (const callback of callbacks ?? []) callback(model);
+      for (const callback of callbacks?.values() ?? []) callback(model);
       changed();
       return model;
     });
@@ -100,16 +107,40 @@ export function retryImportedModel(THREE: ThreeModule, ref: string): void {
   if (pinned.has(ref) || waiting.has(ref)) void loadImportedModel(THREE, ref);
 }
 
-/** The house on screen names `refs`: pin them and free any model it no longer names. */
-export function keepImportedModels(refs: Iterable<string>): void {
+/** Drop waiting pieces whose group has left the scene (removed and disposed). */
+function pruneWaiting(): void {
+  for (const [ref, groups] of [...waiting]) {
+    for (const group of [...groups.keys()]) if (!group.parent) groups.delete(group);
+    if (groups.size === 0) waiting.delete(ref);
+  }
+}
+
+/**
+ * Try the missing models the house names again: those missing for longer
+ * than `MODEL_RETRY_MS`, or all of them (`force`, the tab shown again,
+ * where another tab may have stored one).
+ */
+export function retryMissingModels(force = false, now: number = Date.now()): void {
+  if (!engine) return;
+  for (const [ref, at] of [...missing]) {
+    if (!(pinned.has(ref) || waiting.has(ref)) || (!force && now - at < MODEL_RETRY_MS)) continue;
+    missing.delete(ref);
+    void loadImportedModel(engine, ref);
+  }
+}
+
+/** The house on screen names `refs`: pin them, free any model it no longer names, retry old misses. */
+export function keepImportedModels(refs: Iterable<string>, now: number = Date.now()): void {
   pinned = new Set(refs);
   for (const ref of [...waiting.keys()]) if (!pinned.has(ref)) waiting.delete(ref);
+  pruneWaiting();
   for (const [ref, model] of [...models]) {
     if (pinned.has(ref)) continue;
     models.delete(ref);
     model.dispose();
   }
-  for (const ref of [...missing]) if (!pinned.has(ref)) missing.delete(ref);
+  for (const ref of [...missing.keys()]) if (!pinned.has(ref)) missing.delete(ref);
+  retryMissingModels(false, now);
 }
 
 /** The editor unmounts: free every model and forget every load. */
@@ -121,6 +152,12 @@ export function resetImportedModels(): void {
   missing.clear();
   waiting.clear();
   pinned = new Set();
+  engine = null;
+}
+
+/** Tests: how many pieces wait for `ref`. */
+export function waitingPiecesForTests(ref: string): number {
+  return waiting.get(ref)?.size ?? 0;
 }
 
 /** Tests: put `model` in as `ref`'s. */
@@ -211,9 +248,10 @@ export function dressItemModel(THREE: ThreeModule, group: ThreeNS.Object3D, ref:
     show(ready);
     return;
   }
+  pruneWaiting();
   let callbacks = waiting.get(ref);
-  if (!callbacks) waiting.set(ref, (callbacks = new Set()));
-  callbacks.add(show);
+  if (!callbacks) waiting.set(ref, (callbacks = new Map()));
+  callbacks.set(group, show);
   void loadImportedModel(THREE, ref);
 }
 

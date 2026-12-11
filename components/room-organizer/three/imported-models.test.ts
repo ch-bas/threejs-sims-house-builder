@@ -12,8 +12,11 @@ import {
   keepImportedModels,
   loadImportedModel,
   resetImportedModels,
+  MODEL_RETRY_MS,
   retryImportedModel,
+  retryMissingModels,
   setImportedModelForTests,
+  waitingPiecesForTests,
 } from './imported-models';
 import { parseModel } from './model-loader';
 import type { FurnitureItem } from '../lib/types';
@@ -174,5 +177,63 @@ describe('imported models in the scene (#1179)', () => {
   it('marks no slot on a plain piece or a piece of another shape', () => {
     expect(hasModelSlot(createFurnitureModel(engine, piece(), false))).toBe(false);
     expect(hasModelSlot(createFurnitureModel(engine, piece({ type: 'sofa', modelRef: MISSING }), false))).toBe(false);
+  });
+
+  it('checks a stored model again before parsing it: a crafted file is missing, never parsed (blockers 1-3)', async () => {
+    setModelBackendForTests(createMemoryModelBackend());
+    const crafted = tinyGlb({ edit: (json) => { const accessor = (json.accessors as Record<string, unknown>[])[0]!; delete accessor.bufferView; accessor.count = 30_000_000; } });
+    const kept = await keepModel(bytesOf(crafted));
+    keepImportedModels([kept!.ref]);
+    expect(await loadImportedModel(engine, kept!.ref)).toBeNull();
+    expect(importedModelState(kept!.ref)).toBe('missing');
+  });
+
+  it('tries a missing model again on a later pin or when the tab is shown (minor 6)', async () => {
+    const records = new Map<string, ArrayBuffer>();
+    setModelBackendForTests(createMemoryModelBackend(records));
+    const bytes = bytesOf(tinyGlb({ size: [0.9, 0.9, 0.9] }));
+    const { hashModel } = await import('../lib/model-store');
+    const ref = (await hashModel(bytes))!;
+    keepImportedModels([ref]);
+    expect(await loadImportedModel(engine, ref)).toBeNull();
+    expect(importedModelState(ref)).toBe('missing');
+    // Stored meanwhile (another tab, a slow IndexedDB that woke up).
+    records.set(ref, bytes);
+    keepImportedModels([ref]);
+    expect(importedModelState(ref)).toBe('missing');
+    keepImportedModels([ref], Date.now() + MODEL_RETRY_MS + 1);
+    expect(importedModelState(ref)).toBe('loading');
+    await loadImportedModel(engine, ref);
+    expect(importedModelState(ref)).toBe('ready');
+    // Shown again: at once, whatever the time.
+    resetImportedModels();
+    records.delete(ref);
+    setModelBackendForTests(createMemoryModelBackend(records));
+    keepImportedModels([ref]);
+    await loadImportedModel(engine, ref);
+    records.set(ref, bytes);
+    retryMissingModels(true);
+    expect(importedModelState(ref)).toBe('loading');
+  });
+
+  it('drops pieces waiting for a model once their group has left the scene (minor 7)', async () => {
+    setModelBackendForTests(createMemoryModelBackend());
+    const kept = await keepModel(bytesOf(tinyGlb({ size: [0.4, 0.4, 0.4] })));
+    keepImportedModels([kept!.ref]);
+    const scene = new THREE.Scene();
+    const groups = Array.from({ length: 50 }, (_, i) => createFurnitureModel(engine, piece({ id: `p${i}`, modelRef: kept!.ref }), false));
+    for (const group of groups) {
+      scene.add(group);
+      dressItemModel(engine, group, kept!.ref, false, () => undefined);
+      scene.remove(group);
+    }
+    const last = createFurnitureModel(engine, piece({ id: 'last', modelRef: kept!.ref }), false);
+    scene.add(last);
+    const shown = vi.fn();
+    dressItemModel(engine, last, kept!.ref, false, shown);
+    expect(waitingPiecesForTests(kept!.ref)).toBe(1);
+    await loadImportedModel(engine, kept!.ref);
+    expect(shown).toHaveBeenCalledOnce();
+    expect(groups.every((group) => group.getObjectByName('imported-model') === undefined)).toBe(true);
   });
 });

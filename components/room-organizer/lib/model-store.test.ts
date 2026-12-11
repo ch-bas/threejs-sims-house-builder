@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tinyGlb } from './__testfixtures__/tiny-glb';
-import { createMemoryModelBackend, hashModel, keepModel, readModel, setModelBackendForTests, type ModelBackend } from './model-store';
+import { createMemoryModelBackend, hashModel, keepModel, readModel, setModelBackendForTests, setModelOpenerForTests, type ModelBackend } from './model-store';
 import { resetTourPhaseForTests, setTourPhase } from './tour-session';
 
 function bytesOf(data: Uint8Array): ArrayBuffer {
@@ -8,6 +8,7 @@ function bytesOf(data: Uint8Array): ArrayBuffer {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   resetTourPhaseForTests();
   setModelBackendForTests(null);
 });
@@ -59,5 +60,22 @@ describe('model store (#1179)', () => {
     expect(await readModel(kept!.ref)).toBeNull();
     expect(await keepModel(bytesOf(tinyGlb({ size: [4, 1, 1] })))).toBeNull();
     expect(records.size).toBe(1);
+  });
+
+  it('tries IndexedDB again after an open that failed, not "no store" for the session (minor 6)', async () => {
+    vi.stubGlobal('indexedDB', {});
+    const records = new Map<string, ArrayBuffer>();
+    const open = vi.fn<(factory: IDBFactory) => Promise<ModelBackend>>()
+      .mockRejectedValueOnce(new DOMException('Blocked', 'VersionError'))
+      .mockResolvedValue(createMemoryModelBackend(records));
+    setModelOpenerForTests(open);
+    const first = await keepModel(bytesOf(tinyGlb({ size: [5, 1, 1] })));
+    expect(first?.stored).toBe(false);
+    const second = await keepModel(bytesOf(tinyGlb({ size: [6, 1, 1] })));
+    expect(second?.stored).toBe(true);
+    expect(open).toHaveBeenCalledTimes(2);
+    // Opened now: kept for the rest of the session.
+    await keepModel(bytesOf(tinyGlb({ size: [7, 1, 1] })));
+    expect(open).toHaveBeenCalledTimes(2);
   });
 });

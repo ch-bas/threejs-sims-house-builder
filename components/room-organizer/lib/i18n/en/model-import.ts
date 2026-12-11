@@ -19,6 +19,8 @@ export const modelImport = {
   tooManyTriangles: 'That model has more than {limit} triangles. Simplify it and try again.',
   textureTooLarge: 'One of the model’s textures is larger than {size} pixels on a side.',
   tooManyTextures: 'That model carries more than {limit} textures.',
+  tooComplex: 'That model is too complex: it has too many parts or points. Simplify it and try again.',
+  texturesTooLarge: 'That model’s textures are too large together. Use fewer or smaller textures and try again.',
   noGeometry: 'That model has nothing to draw.',
   unreadable: 'That model couldn’t be read.',
   notKept: 'This browser couldn’t keep the model.',
