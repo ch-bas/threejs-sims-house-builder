@@ -698,7 +698,7 @@ components/
         ├── capture-tools.tsx            The shutter's Record (orbit, dawn to night, through the rooms; progress, Cancel, Save video, Share) and 360° here buttons (#1118, #1120)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
         ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
-        ├── tour-ar-button.tsx           The AR hand-off on the phone (#1177): View in AR in the tour bar when the page opened with `?ar` and the phone can do AR (Quick Look model built up front, WebXR on the tap)
+        ├── tour-ar-button.tsx           The AR hand-off on the phone (#1177): View in AR in the tour bar when the page opened with `?ar` and the phone can do AR (Quick Look model built up front, WebXR session code fetched before the tap); a phone with neither says so
         ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief (Play again once played: a practice run, never paid; folded to its title on phones)
         ├── daily-result-card.tsx        The daily brief's result (#1027): stars, score, money left, top reason, a thumbnail, the score to beat, Share result
         ├── daily-score-to-beat.tsx      The tour's score to beat when its link carried a daily result (#1027): under the name, or one line in the phone bar

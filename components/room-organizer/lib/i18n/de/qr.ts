@@ -19,4 +19,6 @@ export const qr: Translation<typeof en> = {
   tooLong: 'Der Link zu diesem Haus ist {length} Zeichen lang, zu lang für einen QR-Code (höchstens {max}). Teile stattdessen den Link oder die Hausdatei.',
   tooLargeForLink: 'Dieses Haus ist zu groß für einen Link und damit auch für einen QR-Code. Teile stattdessen die Hausdatei.',
   failed: 'Der Code konnte nicht erstellt werden.',
+  notLoaded: 'Der QR-Code-Ersteller konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.',
+  noArHere: 'Dieser Browser kann kein AR starten. Öffne den Link auf einem iPhone, iPad oder Android-Handy mit AR.',
 };

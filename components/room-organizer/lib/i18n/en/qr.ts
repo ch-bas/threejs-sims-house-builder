@@ -19,4 +19,7 @@ export const qr = {
   tooLong: 'This house’s link is {length} characters long, too long for a QR code (at most {max}). Share the link or the house file instead.',
   tooLargeForLink: 'This house is too large for a link, so it can’t be a QR code either. Share the house file instead.',
   failed: 'The code couldn’t be made.',
+  notLoaded: 'Couldn’t load the QR code maker. Check your connection and try again.',
+  // panels/tour-ar-button.tsx: a phone that opened an AR code but can do no AR
+  noArHere: 'This browser can’t start AR. Open the link on an iPhone, an iPad or an Android phone with AR.',
 };

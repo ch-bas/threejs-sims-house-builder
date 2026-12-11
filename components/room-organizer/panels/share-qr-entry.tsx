@@ -1,14 +1,15 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRoomEditor } from '../contexts';
 import { loadOptionalChunk } from '../hooks/lazy-part';
 import { useT } from '../hooks/use-t';
+import { handoffButtonShown } from '../lib/ar-handoff';
 import { notify } from '../lib/editor-notices';
 import { t as translate } from '../lib/i18n';
 import { InlineIcon } from '../plotcraft/icon';
-import { useImmersiveArSupported } from './webxr-ar-entry';
+import { useImmersiveArProbe } from './webxr-ar-entry';
 import type { ShareQrDialogProps } from './share-qr-dialog';
 import type { ShareQrMode } from '../lib/share-qr';
 import type { ComponentType } from 'react';
@@ -20,6 +21,11 @@ import type { ComponentType } from 'react';
  */
 
 type Dialog = ComponentType<ShareQrDialogProps>;
+
+/** A held Enter or Space presses once: the dialog's close hands focus back here, and repeats must not reopen it. */
+function swallowRepeat(event: KeyboardEvent<HTMLButtonElement>): void {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+}
 let loaded: Dialog | null = null;
 
 function useQrDialog(): { open(mode: ShareQrMode): void; dialog: JSX.Element | null } {
@@ -40,7 +46,8 @@ function useQrDialog(): { open(mode: ShareQrMode): void; dialog: JSX.Element | n
           loaded = module.ShareQrDialog;
           setShown({ mode, Dialog: module.ShareQrDialog });
         },
-        () => notify(translate('qr.failed'), 'error')
+        // Offline before the chunk was cached: say it's the connection.
+        () => notify(translate('qr.notLoaded'), 'error')
       )
       .finally(() => {
         loading.current = false;
@@ -57,7 +64,7 @@ export function ShareQrButton(): JSX.Element {
   const { open, dialog } = useQrDialog();
   return (
     <>
-      <Button onClick={() => open('share')} variant="outline" size="sm" className="col-span-2 text-xs" disabled={!isReady} title={t('qr.buttonHint')}>
+      <Button onClick={() => open('share')} onKeyDown={swallowRepeat} variant="outline" size="sm" className="col-span-2 text-xs" disabled={!isReady} title={t('qr.buttonHint')}>
         <InlineIcon name="grid" />
         {t('qr.button')}
       </Button>
@@ -74,12 +81,13 @@ export function ShareQrButton(): JSX.Element {
 export function ArHandoffButton({ arView }: { arView: boolean }): JSX.Element | null {
   const t = useT();
   const { isReady } = useRoomEditor();
-  const webXr = useImmersiveArSupported();
+  // null while the probe is out: a WebXR tablet must not see the button flash.
+  const webXr = useImmersiveArProbe();
   const { open, dialog } = useQrDialog();
-  if (arView || webXr) return null;
+  if (!handoffButtonShown(arView, webXr)) return null;
   return (
     <>
-      <Button onClick={() => open('ar')} variant="outline" size="sm" className="pc-usdz-file col-span-2 text-xs" disabled={!isReady} title={t('qr.arButtonHint')}>
+      <Button onClick={() => open('ar')} onKeyDown={swallowRepeat} variant="outline" size="sm" className="pc-usdz-file col-span-2 text-xs" disabled={!isReady} title={t('qr.arButtonHint')}>
         <InlineIcon name="phone" />
         {t('qr.arButton')}
       </Button>

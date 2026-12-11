@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arHandoffUrl, arRequested, withoutArParam } from './ar-handoff';
+import { arHandoffUrl, arRequested, handoffButtonShown, tourArChoice, withoutArParam } from './ar-handoff';
 import { isShareHash } from './share';
 
 describe('AR hand-off links', () => {
@@ -23,5 +23,25 @@ describe('AR hand-off links', () => {
     expect(arRequested('?x=1&ar')).toBe(true);
     expect(withoutArParam('?ar')).toBe('');
     expect(withoutArParam('?x=1&ar=1')).toBe('?x=1');
+  });
+});
+
+describe('what each end of the hand-off shows', () => {
+  it('offers Quick Look first, then WebXR, and says "no AR" only once both checks are in', () => {
+    expect(tourArChoice(true, null)).toBe('quick-look');
+    expect(tourArChoice(true, true)).toBe('quick-look');
+    expect(tourArChoice(false, true)).toBe('webxr');
+    expect(tourArChoice(null, true)).toBe('webxr');
+    expect(tourArChoice(null, false)).toBe('pending');
+    expect(tourArChoice(false, null)).toBe('pending');
+    expect(tourArChoice(false, false)).toBe('none');
+  });
+
+  it('shows the desktop button only once AR is known not to start here', () => {
+    expect(handoffButtonShown(false, false)).toBe(true);
+    // The WebXR probe still out (a wide Android tablet): nothing yet, no flash.
+    expect(handoffButtonShown(false, null)).toBe(false);
+    expect(handoffButtonShown(false, true)).toBe(false);
+    expect(handoffButtonShown(true, false)).toBe(false);
   });
 });

@@ -64,6 +64,32 @@ export function useImmersiveArSupported(): boolean {
   return supported;
 }
 
+/**
+ * The probe's answer with its wait (#1177): null while it is out, so a
+ * caller can show nothing rather than guess; false at once without `navigator.xr`.
+ */
+export function useImmersiveArProbe(): boolean | null {
+  const [answer, setAnswer] = useState<boolean | null>(() => known);
+  useEffect(() => {
+    if (known !== null) {
+      setAnswer(known);
+      return undefined;
+    }
+    if (typeof navigator === 'undefined' || !navigator.xr) {
+      setAnswer(false);
+      return undefined;
+    }
+    let live = true;
+    void probeImmersiveAr().then((yes) => {
+      if (live) setAnswer(yes);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return answer;
+}
+
 /** The WebXR AR buttons where the browser offers `immersive-ar`; nothing elsewhere. */
 export function WebXrArEntry(): JSX.Element | null {
   const supported = useImmersiveArSupported();

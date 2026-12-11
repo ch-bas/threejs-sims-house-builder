@@ -32,6 +32,22 @@ export function withoutArParam(search: string): string {
   return rest ? `?${rest}` : '';
 }
 
+/** What the phone end of the hand-off offers; null in an answer is a check still out. */
+export type TourArChoice = 'quick-look' | 'webxr' | 'none' | 'pending';
+
+/** Quick Look first (iPhone, iPad), then WebXR; "none" only once both have said no. */
+export function tourArChoice(quickLook: boolean | null, webXr: boolean | null): TourArChoice {
+  if (quickLook === true) return 'quick-look';
+  if (webXr === true) return 'webxr';
+  if (quickLook === null || webXr === null) return 'pending';
+  return 'none';
+}
+
+/** The desktop's "AR on your phone": only once AR is known not to start here (no flash while a probe is out). */
+export function handoffButtonShown(quickLook: boolean, webXr: boolean | null): boolean {
+  return !quickLook && webXr === false;
+}
+
 let requested: boolean | null = null;
 
 /**

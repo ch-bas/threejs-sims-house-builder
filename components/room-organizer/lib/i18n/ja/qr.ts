@@ -19,4 +19,6 @@ export const qr: Translation<typeof en> = {
   tooLong: 'この家のリンクは {length} 文字あり、QR コードには長すぎます（最大 {max} 文字）。代わりにリンクか家のファイルを共有してください。',
   tooLargeForLink: 'この家はリンクにするには大きすぎるため、QR コードにもできません。代わりに家のファイルを共有してください。',
   failed: 'コードを作成できませんでした。',
+  notLoaded: 'QR コード作成ツールを読み込めませんでした。接続を確認して、もう一度お試しください。',
+  noArHere: 'このブラウザーでは AR を開始できません。iPhone、iPad、または AR 対応の Android スマートフォンでリンクを開いてください。',
 };

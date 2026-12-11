@@ -122,7 +122,7 @@ export function ShareQrDialog({ mode, layout, onClose }: ShareQrDialogProps): JS
           <h2 id={titleId} style={{ margin: 0, fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 16 }}>
             {t(mode === 'ar' ? 'qr.arTitle' : 'qr.shareTitle')}
           </h2>
-          <button type="button" className="pc-tile" aria-label={t('common.close')} title={t('common.close')} onClick={onClose} style={CLOSE}>
+          <button type="button" className="pc-tile" aria-label={t('common.close')} title={t('common.close')} onKeyDown={swallowRepeat} onClick={onClose} style={CLOSE}>
             <Icon name="close" size={16} />
           </button>
         </div>
