@@ -353,6 +353,58 @@ describe('inspectGlb (#1179)', () => {
       expect(refusalOf(shared)).toBeNull();
     });
 
+    it('counts a strided accessor at its stride, once per buffer the loader makes of it (third review)', () => {
+      // Stride 252 with 12-byte positions: each count makes its own count × 252 interleaved buffer.
+      const vertices = 1000;
+      const strided = tinyGlb({
+        extraBytes: vertices * 252,
+        edit: (json) => {
+          at(json, 'bufferViews')[2]!.byteStride = 252;
+          for (let i = 0; i < 4; i += 1) at(json, 'accessors').push({ bufferView: 2, componentType: 5126, count: vertices - i, type: 'VEC3' });
+          at(json, 'meshes')[0]!.primitives = [2, 3, 4, 5].map((position) => ({ attributes: { POSITION: position } }));
+        },
+      });
+      expect(refusalOf(strided)).toBe('unreadable');
+      // One of them alone is the view's own size, and passes.
+      const one = tinyGlb({
+        extraBytes: vertices * 252,
+        edit: (json) => {
+          at(json, 'bufferViews')[2]!.byteStride = 252;
+          at(json, 'accessors').push({ bufferView: 2, componentType: 5126, count: vertices, type: 'VEC3' });
+          at(json, 'meshes')[0]!.primitives = [{ attributes: { POSITION: 2 } }];
+        },
+      });
+      expect(refusalOf(one)).toBeNull();
+      // Positions and normals interleaved in one slice share the loader's buffer: counted once.
+      const interleaved = tinyGlb({
+        extraBytes: 8 * 24,
+        edit: (json) => {
+          at(json, 'bufferViews')[2]!.byteStride = 24;
+          at(json, 'accessors').push({ bufferView: 2, componentType: 5126, count: 8, type: 'VEC3' }, { bufferView: 2, byteOffset: 12, componentType: 5126, count: 8, type: 'VEC3' });
+          primitiveOf(json).attributes = { POSITION: 2, NORMAL: 3 };
+        },
+      });
+      expect(refusalOf(interleaved)).toBeNull();
+    });
+
+    it('wants each attribute in the types glTF gives it', () => {
+      const attribute = (name: string, type: string, componentType: number, bytes: number) => tinyGlb({
+        extraBytes: bytes,
+        edit: (json) => {
+          at(json, 'accessors').push({ bufferView: 2, componentType, count: 8, type });
+          (primitiveOf(json).attributes as JsonObject)[name] = 2;
+        },
+      });
+      expect(refusalOf(attribute('NORMAL', 'VEC2', 5126, 64))).toBe('unreadable');
+      expect(refusalOf(attribute('TANGENT', 'VEC3', 5126, 96))).toBe('unreadable');
+      expect(refusalOf(attribute('COLOR_0', 'VEC4', 5120, 32))).toBe('unreadable');
+      expect(refusalOf(attribute('TEXCOORD_0', 'SCALAR', 5126, 32))).toBe('unreadable');
+      expect(refusalOf(attribute('TEXCOORD_0', 'VEC2', 5123, 32))).toBeNull();
+      expect(refusalOf(attribute('COLOR_0', 'VEC3', 5121, 24))).toBeNull();
+      expect(refusalOf(attribute('TANGENT', 'VEC4', 5126, 128))).toBeNull();
+      expect(refusalOf(tinyGlb({ edit: (json) => (at(json, 'accessors')[0]!.type = 'VEC4') }))).not.toBeNull();
+    });
+
     it('counts an image again for each other sampler it is used with', () => {
       const edge = MAX_MODEL_TEXTURE_EDGE;
       const image = { bytes: pngHeader(edge, edge), mimeType: 'image/png' };
