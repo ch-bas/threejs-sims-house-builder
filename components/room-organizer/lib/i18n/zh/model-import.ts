@@ -17,6 +17,8 @@ export const modelImport: Translation<typeof en> = {
   tooManyTriangles: "该模型的三角面超过 {limit} 个。请简化后重试。",
   textureTooLarge: "该模型有一张纹理的边长超过 {size} 像素。",
   tooManyTextures: "该模型包含超过 {limit} 张纹理。",
+  tooComplex: "该模型过于复杂：部件或顶点太多。请简化后重试。",
+  texturesTooLarge: "该模型的纹理合计过大。请使用更少或更小的纹理后重试。",
   noGeometry: "该模型没有可绘制的内容。",
   unreadable: "无法读取该模型。",
   notKept: "此浏览器无法保存该模型。",

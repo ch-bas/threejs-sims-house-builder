@@ -9,6 +9,8 @@ export interface TinyGlbOptions {
   size?: readonly [number, number, number];
   /** An image carried in the binary chunk and used as the material's base colour map. */
   image?: { bytes: Uint8Array; mimeType: string };
+  /** Zero bytes appended to the binary chunk as one more buffer view (index 2 without an image, 3 with one). */
+  extraBytes?: number;
   /** Change the JSON (add a uri, an extension, more nodes…) before it is written. */
   edit?: (json: Record<string, unknown>) => void;
 }
@@ -60,6 +62,13 @@ export function tinyGlb(options: TinyGlbOptions = {}): Uint8Array {
     json.images = [{ bufferView: 2, mimeType: options.image.mimeType }];
     json.textures = [{ source: 0 }];
     json.materials = [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }];
+  }
+  if (options.extraBytes) {
+    const start = Math.ceil(offset / 4) * 4;
+    if (start > offset) parts.push(new Uint8Array(start - offset));
+    parts.push(new Uint8Array(options.extraBytes));
+    bufferViews.push({ buffer: 0, byteOffset: start, byteLength: options.extraBytes });
+    offset = start + options.extraBytes;
   }
   const bin = new Uint8Array(offset);
   let at = 0;

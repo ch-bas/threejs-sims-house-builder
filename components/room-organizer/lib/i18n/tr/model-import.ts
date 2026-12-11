@@ -19,6 +19,8 @@ export const modelImport: Translation<typeof en> = {
   tooManyTriangles: "Bu modelde {limit} üçgenden fazlası var. Sadeleştirip yeniden deneyin.",
   textureTooLarge: "Modelin dokularından biri bir kenarda {size} pikselden büyük.",
   tooManyTextures: "Bu model {limit} dokudan fazlasını içeriyor.",
+  tooComplex: "Bu model çok karmaşık: çok fazla parçası ya da noktası var. Sadeleştirip yeniden deneyin.",
+  texturesTooLarge: "Bu modelin dokuları toplamda çok büyük. Daha az ya da daha küçük doku kullanıp yeniden deneyin.",
   noGeometry: "Bu modelde çizilecek bir şey yok.",
   unreadable: "Bu model okunamadı.",
   notKept: "Bu tarayıcı modeli saklayamadı.",

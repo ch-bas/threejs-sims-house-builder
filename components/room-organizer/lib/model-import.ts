@@ -10,13 +10,26 @@
  * the SVG and the DXF draw.
  *
  * The file is untrusted: `inspectGlb` reads only the GLB's container and its
- * JSON, never decodes an image or a mesh, and refuses with a reason past the
- * caps (file size, triangles, texture size and count), for anything that
- * would fetch (a `uri` of any kind: the file must carry everything) and for
- * features the scene can't draw (compressed meshes or textures, rigs).
+ * JSON, never decodes an image or a mesh, and refuses with a reason anything
+ * the loader could turn into a hang or a large allocation, both on import and
+ * before every load from the store:
+ * - every count is capped before it is walked (nodes, meshes, primitives,
+ *   accessors, buffer views, materials, textures, samplers, images);
+ * - every accessor has a buffer view and fits inside it, and every buffer
+ *   view fits inside the file's own binary chunk (the loader zero-fills an
+ *   accessor without one, whatever its count); sparse accessors are refused;
+ * - nothing fetches: no `uri` anywhere, one buffer at most, the file's own;
+ * - every `extensions` object anywhere holds only extensions on an allow-list
+ *   (materials, texture transform, quantization, lights, which are dropped):
+ *   no instancing, compression or other formats; no rigs, morph targets,
+ *   animations, points or lines;
+ * - triangles (per node that shows a mesh), vertices, each texture's edge and
+ *   all textures' pixels together are capped; texture sizes come from the
+ *   PNG and JPEG headers.
  *
  * How a piece names its model is `lib/model-ref.ts`, the light half the
- * schema and the scene read at once; this half loads with the import form.
+ * schema and the scene read at once; this half loads with the import form
+ * and the model loader.
  *
  * Pure: no React, no Three.js.
  */
@@ -27,10 +40,29 @@ import { MAX_PIECE_SIDE, MIN_PIECE_SIDE } from './custom-furniture';
 export const MAX_MODEL_FILE_BYTES = 20 * 1024 * 1024;
 /** Most triangles one model may draw (every node that shows a mesh counts it again). */
 export const MAX_MODEL_TRIANGLES = 200_000;
+/** Most vertices all of a model's primitives hold together. */
+export const MAX_MODEL_VERTICES = 300_000;
 /** Longest texture edge, in pixels. */
 export const MAX_MODEL_TEXTURE_EDGE = 4096;
-/** Most images one model may carry. */
+/** Most images (and textures, and samplers) one model may carry. */
 export const MAX_MODEL_TEXTURES = 32;
+/** All of a model's images decoded together, pixels: four textures of the largest edge. */
+export const MAX_MODEL_TEXTURE_PIXELS = 4 * MAX_MODEL_TEXTURE_EDGE * MAX_MODEL_TEXTURE_EDGE;
+
+/** Most objects of each kind a model may hold, checked before any list is walked. */
+export const MODEL_LIMITS = {
+  nodes: 2000,
+  meshes: 1000,
+  primitives: 2000,
+  accessors: 4000,
+  bufferViews: 4000,
+  materials: 256,
+  scenes: 16,
+  cameras: 16,
+} as const;
+
+/** Deepest nesting of the JSON walked for extensions. */
+const MAX_JSON_DEPTH = 64;
 
 /** Why a file isn't imported. */
 export type ModelRefusal =
@@ -39,17 +71,22 @@ export type ModelRefusal =
   | 'external-files'
   | 'unsupported'
   | 'too-many-triangles'
+  | 'too-complex'
   | 'texture-too-large'
   | 'too-many-textures'
+  | 'textures-too-large'
   | 'no-geometry'
   | 'unreadable';
 
 /** What the container says about a model that passed every check. */
 export interface GlbSummary {
   triangles: number;
+  vertices: number;
   textures: number;
   /** Longest edge of any texture, pixels (0 without textures). */
   maxTextureEdge: number;
+  /** All textures' pixels together. */
+  texturePixels: number;
 }
 
 export type GlbInspection = { ok: true; summary: GlbSummary } | { ok: false; refusal: ModelRefusal };
@@ -58,11 +95,11 @@ const GLB_MAGIC = 0x46546c67; // 'glTF'
 const CHUNK_JSON = 0x4e4f534a; // 'JSON'
 const CHUNK_BIN = 0x004e4942; // 'BIN\0'
 
-/** Extensions the loader reads; a model that requires any other is refused. */
-const SUPPORTED_REQUIRED = new Set(['KHR_texture_transform', 'KHR_mesh_quantization', 'KHR_lights_punctual']);
+/** Extensions the loader may act on; any other anywhere in the file is refused. */
+const ALLOWED_EXTENSIONS = new Set(['KHR_texture_transform', 'KHR_mesh_quantization', 'KHR_lights_punctual']);
 
-function isSupportedRequired(name: unknown): boolean {
-  return typeof name === 'string' && (name.startsWith('KHR_materials_') || SUPPORTED_REQUIRED.has(name));
+function isAllowedExtension(name: unknown): boolean {
+  return typeof name === 'string' && (name.startsWith('KHR_materials_') || ALLOWED_EXTENSIONS.has(name));
 }
 
 type Json = Record<string, unknown>;
@@ -77,6 +114,34 @@ function list(value: unknown): unknown[] {
 
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** Thrown inside the walk; turned into the refusal at the top. */
+class Refused extends Error {
+  constructor(readonly refusal: ModelRefusal) {
+    super(refusal);
+  }
+}
+
+function refuseWith(refusal: ModelRefusal): never {
+  throw new Refused(refusal);
+}
+
+/** `json[key]` as a list of at most `max` objects; refuses a longer list or one holding anything else. */
+function objects(json: Json, key: string, max: number, refusal: ModelRefusal = 'too-complex'): Json[] {
+  const value = json[key];
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) refuseWith('unreadable');
+  if (value.length > max) refuseWith(refusal);
+  for (const entry of value) if (!isObject(entry)) refuseWith('unreadable');
+  return value as Json[];
+}
+
+/** An index into a list of `length`, or a refusal. */
+function indexInto(value: unknown, length: number): number {
+  const at = count(value);
+  if (at === null || at >= length) refuseWith('unreadable');
+  return at;
 }
 
 /** The JSON chunk and the binary chunk of a GLB, or why not. */
@@ -112,19 +177,155 @@ function readContainer(bytes: Uint8Array): { json: Json; bin: Uint8Array | null 
   return json ? { json, bin } : 'unreadable';
 }
 
-/** Triangles one primitive draws: a list, a strip or a fan; points and lines draw none. */
-function primitiveTriangles(primitive: Json, accessors: unknown[]): number | null {
-  const mode = primitive.mode === undefined ? 4 : primitive.mode;
-  const attributes = isObject(primitive.attributes) ? primitive.attributes : {};
-  const source = primitive.indices !== undefined ? primitive.indices : attributes.POSITION;
-  const index = count(source);
-  const accessor = index === null ? undefined : accessors[index];
-  const vertices = isObject(accessor) ? count(accessor.count) : null;
-  if (vertices === null) return null;
+/**
+ * Every `extensions` object anywhere in the JSON holds only allowed names,
+ * and nothing anywhere names a `uri`. Walked without recursion, to a depth.
+ */
+function checkEverywhere(json: Json): void {
+  const stack: Array<[unknown, number]> = [[json, 0]];
+  while (stack.length > 0) {
+    const [value, depth] = stack.pop()!;
+    if (depth > MAX_JSON_DEPTH) refuseWith('unreadable');
+    if (Array.isArray(value)) {
+      for (const entry of value) if (typeof entry === 'object' && entry !== null) stack.push([entry, depth + 1]);
+      continue;
+    }
+    if (!isObject(value)) continue;
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === 'extras') continue;
+      if (key === 'uri') refuseWith('external-files');
+      if (key === 'extensions') {
+        if (!isObject(inner)) refuseWith('unreadable');
+        if (!Object.keys(inner).every(isAllowedExtension)) refuseWith('unsupported');
+      }
+      if (typeof inner === 'object' && inner !== null) stack.push([inner, depth + 1]);
+    }
+  }
+  for (const key of ['extensionsUsed', 'extensionsRequired']) {
+    if (!list(json[key]).every(isAllowedExtension)) refuseWith('unsupported');
+  }
+}
+
+const COMPONENT_BYTES: Readonly<Record<number, number>> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+const TYPE_COMPONENTS: Readonly<Record<string, number>> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+
+/** Each buffer view inside the binary chunk; their lengths. */
+function checkBufferViews(json: Json, bin: Uint8Array | null): Json[] {
+  const buffers = objects(json, 'buffers', 1, 'unsupported');
+  const views = objects(json, 'bufferViews', MODEL_LIMITS.bufferViews);
+  if (views.length > 0 && (!bin || buffers.length !== 1)) refuseWith('unreadable');
+  for (const view of views) {
+    // The file's own binary chunk only: another buffer index would be fetched from the page's address.
+    if (view.buffer !== 0) refuseWith('unsupported');
+    const start = count(view.byteOffset ?? 0);
+    const length = count(view.byteLength);
+    if (start === null || length === null || !bin || start + length > bin.byteLength) refuseWith('unreadable');
+    if (view.byteStride !== undefined) {
+      const stride = count(view.byteStride);
+      if (stride === null || stride < 4 || stride > 252) refuseWith('unreadable');
+    }
+  }
+  return views;
+}
+
+/**
+ * Each accessor: a known layout, a buffer view it fits inside (none would be
+ * zero-filled to its count), no sparse storage. Returns each one's count.
+ */
+function checkAccessors(json: Json, views: readonly Json[]): Array<{ count: number; type: string; componentType: number }> {
+  return objects(json, 'accessors', MODEL_LIMITS.accessors).map((accessor) => {
+    if (accessor.sparse !== undefined) refuseWith('unsupported');
+    const componentType = typeof accessor.componentType === 'number' ? accessor.componentType : NaN;
+    const componentBytes = COMPONENT_BYTES[componentType];
+    const components = typeof accessor.type === 'string' && Object.hasOwn(TYPE_COMPONENTS, accessor.type) ? TYPE_COMPONENTS[accessor.type] : undefined;
+    // Matrices only serve rigs and instancing, which are refused.
+    if (componentBytes === undefined || components === undefined) refuseWith('unsupported');
+    const items = count(accessor.count);
+    if (items === null || items < 1) refuseWith('unreadable');
+    if (items > MAX_MODEL_VERTICES * 3) refuseWith('too-complex');
+    if (accessor.bufferView === undefined) refuseWith('unreadable');
+    const view = views[indexInto(accessor.bufferView, views.length)]!;
+    const offset = count(accessor.byteOffset ?? 0);
+    if (offset === null) refuseWith('unreadable');
+    const element = componentBytes * components;
+    const stride = count(view.byteStride) ?? element;
+    if (stride < element) refuseWith('unreadable');
+    if (offset + stride * (items - 1) + element > (view.byteLength as number)) refuseWith('unreadable');
+    return { count: items, type: accessor.type as string, componentType };
+  });
+}
+
+/** Triangles a primitive draws: lists, strips and fans; anything else is refused. */
+function primitiveTriangles(mode: number, vertices: number): number {
   if (mode === 4) return Math.floor(vertices / 3);
-  if (mode === 5 || mode === 6) return Math.max(0, vertices - 2);
-  if (mode === 0 || mode === 1 || mode === 2 || mode === 3) return 0;
-  return null;
+  return Math.max(0, vertices - 2);
+}
+
+/** The meshes' triangles each and the vertices of all of them. */
+function checkMeshes(json: Json, accessors: ReadonlyArray<{ count: number; type: string; componentType: number }>, materials: number): { triangles: number[]; vertices: number } {
+  const meshes = objects(json, 'meshes', MODEL_LIMITS.meshes);
+  let primitives = 0;
+  let vertices = 0;
+  const triangles = meshes.map((mesh) => {
+    const parts = objects(mesh, 'primitives', MODEL_LIMITS.primitives);
+    primitives += parts.length;
+    if (primitives > MODEL_LIMITS.primitives) refuseWith('too-complex');
+    let drawn = 0;
+    for (const primitive of parts) {
+      const mode = primitive.mode === undefined ? 4 : primitive.mode;
+      if (mode !== 4 && mode !== 5 && mode !== 6) refuseWith('unsupported');
+      // Morph targets: refused, as animations are.
+      if (primitive.targets !== undefined) refuseWith('unsupported');
+      if (!isObject(primitive.attributes)) refuseWith('unreadable');
+      for (const index of Object.values(primitive.attributes)) indexInto(index, accessors.length);
+      const position = accessors[indexInto(primitive.attributes.POSITION, accessors.length)]!;
+      if (position.type !== 'VEC3') refuseWith('unreadable');
+      vertices += position.count;
+      if (vertices > MAX_MODEL_VERTICES) refuseWith('too-complex');
+      let drawnVertices = position.count;
+      if (primitive.indices !== undefined) {
+        const indices = accessors[indexInto(primitive.indices, accessors.length)]!;
+        if (indices.type !== 'SCALAR' || ![5121, 5123, 5125].includes(indices.componentType)) refuseWith('unreadable');
+        drawnVertices = indices.count;
+      }
+      if (primitive.material !== undefined) indexInto(primitive.material, materials);
+      drawn += primitiveTriangles(mode as number, drawnVertices);
+    }
+    return drawn;
+  });
+  return { triangles, vertices };
+}
+
+/**
+ * The node graph: each node at most once anywhere (as a scene's root or a
+ * child), so nothing is cloned or loops; no rigs; the triangles every node
+ * that shows a mesh draws.
+ */
+function checkNodes(json: Json, meshTriangles: readonly number[]): number {
+  const nodes = objects(json, 'nodes', MODEL_LIMITS.nodes);
+  const scenes = objects(json, 'scenes', MODEL_LIMITS.scenes);
+  objects(json, 'cameras', MODEL_LIMITS.cameras);
+  // Rigs and animations: the scene draws still furniture.
+  objects(json, 'skins', 0, 'unsupported');
+  objects(json, 'animations', 0, 'unsupported');
+  const placed = new Uint8Array(nodes.length);
+  const place = (value: unknown): void => {
+    const at = indexInto(value, nodes.length);
+    if (placed[at]) refuseWith('unreadable');
+    placed[at] = 1;
+  };
+  for (const scene of scenes) for (const root of list(scene.nodes)) place(root);
+  let triangles = 0;
+  for (const node of nodes) {
+    if (node.skin !== undefined) refuseWith('unsupported');
+    if (node.weights !== undefined) refuseWith('unsupported');
+    for (const child of list(node.children)) place(child);
+    if (node.mesh !== undefined) {
+      triangles += meshTriangles[indexInto(node.mesh, meshTriangles.length)]!;
+      if (triangles > MAX_MODEL_TRIANGLES) refuseWith('too-many-triangles');
+    }
+  }
+  return triangles;
 }
 
 /** Width and height of a PNG or JPEG from its header, or null. */
@@ -154,70 +355,61 @@ export function imageSize(data: Uint8Array): { width: number; height: number } |
   return null;
 }
 
-/** The bytes of buffer view `index` inside the GLB's binary chunk, or null. */
-function bufferViewBytes(json: Json, bin: Uint8Array | null, index: unknown): Uint8Array | null {
-  const at = count(index);
-  const bufferView = at === null ? undefined : list(json.bufferViews)[at];
-  if (!bin || !isObject(bufferView) || (bufferView.buffer ?? 0) !== 0) return null;
-  const start = count(bufferView.byteOffset ?? 0);
-  const length = count(bufferView.byteLength);
-  if (start === null || length === null || start + length > bin.byteLength) return null;
-  return bin.subarray(start, start + length);
+/** The images (PNG or JPEG in the binary chunk), their sizes and pixels together; textures and samplers in range. */
+function checkImages(json: Json, views: readonly Json[], bin: Uint8Array | null): { textures: number; maxTextureEdge: number; texturePixels: number } {
+  const images = objects(json, 'images', MAX_MODEL_TEXTURES, 'too-many-textures');
+  const textures = objects(json, 'textures', MAX_MODEL_TEXTURES, 'too-many-textures');
+  const samplers = objects(json, 'samplers', MAX_MODEL_TEXTURES, 'too-many-textures');
+  for (const texture of textures) {
+    if (texture.source !== undefined) indexInto(texture.source, images.length);
+    if (texture.sampler !== undefined) indexInto(texture.sampler, samplers.length);
+  }
+  let maxTextureEdge = 0;
+  let texturePixels = 0;
+  for (const image of images) {
+    if (image.mimeType !== 'image/png' && image.mimeType !== 'image/jpeg') refuseWith('unsupported');
+    if (image.bufferView === undefined || !bin) refuseWith('unreadable');
+    const view = views[indexInto(image.bufferView, views.length)]!;
+    const start = view.byteOffset === undefined ? 0 : (view.byteOffset as number);
+    const size = imageSize(bin.subarray(start, start + (view.byteLength as number)));
+    if (!size || size.width < 1 || size.height < 1) refuseWith('unreadable');
+    const edge = Math.max(size.width, size.height);
+    if (edge > MAX_MODEL_TEXTURE_EDGE) refuseWith('texture-too-large');
+    maxTextureEdge = Math.max(maxTextureEdge, edge);
+    texturePixels += size.width * size.height;
+    if (texturePixels > MAX_MODEL_TEXTURE_PIXELS) refuseWith('textures-too-large');
+  }
+  return { textures: images.length, maxTextureEdge, texturePixels };
 }
 
 /**
- * Check a picked file's bytes before anything decodes them: a GLB (glTF 2.0
- * binary) that carries every buffer and image itself, needs no extension
- * the loader lacks, has no rig, and stays under the caps.
+ * Check a file's bytes before anything decodes them, on import and before
+ * every load from the store: see the module comment for what is refused.
  */
 export function inspectGlb(bytes: Uint8Array): GlbInspection {
-  const refuse = (refusal: ModelRefusal): GlbInspection => ({ ok: false, refusal });
-  if (bytes.byteLength > MAX_MODEL_FILE_BYTES) return refuse('too-large');
+  if (bytes.byteLength > MAX_MODEL_FILE_BYTES) return { ok: false, refusal: 'too-large' };
   const container = readContainer(bytes);
-  if (typeof container === 'string') return refuse(container);
+  if (typeof container === 'string') return { ok: false, refusal: container };
   const { json, bin } = container;
-  const asset = isObject(json.asset) ? json.asset : null;
-  if (!asset || typeof asset.version !== 'string' || !asset.version.startsWith('2')) return refuse('unsupported');
-  // Everything inside the file: no uri of any kind, so nothing is fetched (and the page's CSP never meets a data: or blob: URL).
-  for (const entry of [...list(json.buffers), ...list(json.images)]) {
-    if (isObject(entry) && entry.uri !== undefined) return refuse('external-files');
+  try {
+    const asset = isObject(json.asset) ? json.asset : null;
+    if (!asset || typeof asset.version !== 'string' || !asset.version.startsWith('2')) refuseWith('unsupported');
+    // Every list's length first, before anything walks one.
+    for (const [key, max] of Object.entries(MODEL_LIMITS)) objects(json, key, max);
+    for (const key of ['images', 'textures', 'samplers']) objects(json, key, MAX_MODEL_TEXTURES, 'too-many-textures');
+    checkEverywhere(json);
+    const views = checkBufferViews(json, bin);
+    const accessors = checkAccessors(json, views);
+    const materials = objects(json, 'materials', MODEL_LIMITS.materials).length;
+    const images = checkImages(json, views, bin);
+    const meshes = checkMeshes(json, accessors, materials);
+    const triangles = checkNodes(json, meshes.triangles);
+    if (triangles === 0) refuseWith('no-geometry');
+    return { ok: true, summary: { triangles, vertices: meshes.vertices, ...images } };
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, refusal: error.refusal };
+    return { ok: false, refusal: 'unreadable' };
   }
-  if (!list(json.extensionsRequired).every(isSupportedRequired)) return refuse('unsupported');
-  // A rig would need its own cloning and pose; the scene draws still furniture.
-  if (list(json.skins).length > 0) return refuse('unsupported');
-
-  const accessors = list(json.accessors);
-  const meshes = list(json.meshes);
-  let triangles = 0;
-  for (const node of list(json.nodes)) {
-    if (!isObject(node) || node.mesh === undefined) continue;
-    const meshIndex = count(node.mesh);
-    const mesh = meshIndex === null ? undefined : meshes[meshIndex];
-    if (!isObject(mesh)) return refuse('unreadable');
-    for (const primitive of list(mesh.primitives)) {
-      if (!isObject(primitive)) return refuse('unreadable');
-      const drawn = primitiveTriangles(primitive, accessors);
-      if (drawn === null) return refuse('unreadable');
-      triangles += drawn;
-    }
-    if (triangles > MAX_MODEL_TRIANGLES) return refuse('too-many-triangles');
-  }
-  if (triangles === 0) return refuse('no-geometry');
-
-  const images = list(json.images);
-  if (images.length > MAX_MODEL_TEXTURES) return refuse('too-many-textures');
-  let maxTextureEdge = 0;
-  for (const image of images) {
-    if (!isObject(image)) return refuse('unreadable');
-    if (image.mimeType !== 'image/png' && image.mimeType !== 'image/jpeg') return refuse('unsupported');
-    const data = bufferViewBytes(json, bin, image.bufferView);
-    const size = data && imageSize(data);
-    if (!size) return refuse('unreadable');
-    const edge = Math.max(size.width, size.height);
-    if (edge > MAX_MODEL_TEXTURE_EDGE) return refuse('texture-too-large');
-    maxTextureEdge = Math.max(maxTextureEdge, edge);
-  }
-  return { ok: true, summary: { triangles, textures: images.length, maxTextureEdge } };
 }
 
 /** A model's size, metres: x across (width), z front to back (depth), y up (height). */

@@ -17,6 +17,8 @@ export const modelImport: Translation<typeof en> = {
   tooManyTriangles: "Model itu memiliki lebih dari {limit} segitiga. Sederhanakan lalu coba lagi.",
   textureTooLarge: "Salah satu tekstur model lebih besar dari {size} piksel di satu sisi.",
   tooManyTextures: "Model itu memuat lebih dari {limit} tekstur.",
+  tooComplex: "Model itu terlalu rumit: bagian atau titiknya terlalu banyak. Sederhanakan lalu coba lagi.",
+  texturesTooLarge: "Tekstur model itu terlalu besar jika dijumlahkan. Gunakan tekstur yang lebih sedikit atau lebih kecil lalu coba lagi.",
   noGeometry: "Model itu tidak memiliki apa pun untuk digambar.",
   unreadable: "Model itu tidak bisa dibaca.",
   notKept: "Browser ini tidak bisa menyimpan model.",

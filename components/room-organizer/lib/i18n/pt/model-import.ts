@@ -19,6 +19,8 @@ export const modelImport: Translation<typeof en> = {
   tooManyTriangles: "Esse modelo tem mais de {limit} triângulos. Simplifique-o e tente de novo.",
   textureTooLarge: "Uma das texturas do modelo passa de {size} pixels de lado.",
   tooManyTextures: "Esse modelo traz mais de {limit} texturas.",
+  tooComplex: "Esse modelo é complexo demais: tem partes ou pontos demais. Simplifique-o e tente de novo.",
+  texturesTooLarge: "As texturas desse modelo são grandes demais juntas. Use menos texturas ou texturas menores e tente de novo.",
   noGeometry: "Esse modelo não tem nada para desenhar.",
   unreadable: "Não foi possível ler esse modelo.",
   notKept: "Este navegador não conseguiu guardar o modelo.",

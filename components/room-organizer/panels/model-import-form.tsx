@@ -95,6 +95,10 @@ export function ModelImportSection(): JSX.Element {
         return t('modelImport.textureTooLarge', { size: formatNumber(MAX_MODEL_TEXTURE_EDGE) });
       case 'too-many-textures':
         return t('modelImport.tooManyTextures', { limit: formatNumber(MAX_MODEL_TEXTURES) });
+      case 'too-complex':
+        return t('modelImport.tooComplex');
+      case 'textures-too-large':
+        return t('modelImport.texturesTooLarge');
       case 'no-geometry':
         return t('modelImport.noGeometry');
       default:

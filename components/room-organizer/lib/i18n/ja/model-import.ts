@@ -17,6 +17,8 @@ export const modelImport: Translation<typeof en> = {
   tooManyTriangles: "このモデルの三角形は {limit} 個を超えています。簡略化してから、もう一度お試しください。",
   textureTooLarge: "このモデルのテクスチャの 1 つが、一辺 {size} ピクセルを超えています。",
   tooManyTextures: "このモデルのテクスチャは {limit} 枚を超えています。",
+  tooComplex: "このモデルは複雑すぎます。パーツや頂点が多すぎます。簡略化してから、もう一度お試しください。",
+  texturesTooLarge: "このモデルのテクスチャは合計で大きすぎます。テクスチャの数を減らすか小さくしてから、もう一度お試しください。",
   noGeometry: "このモデルには描画するものがありません。",
   unreadable: "このモデルを読み込めませんでした。",
   notKept: "このブラウザーではモデルを保存できませんでした。",
