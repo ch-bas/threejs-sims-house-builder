@@ -9,6 +9,7 @@ export const houseSummary: Translation<typeof en> = {
   untitled: "無題の家",
   overview: "概要",
   footprint: "建築面積",
+  footprintL: "L字形、{area}（{size} の範囲内）",
   storeys: "階数",
   rooms: "部屋",
   doors: "ドア",

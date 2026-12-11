@@ -28,7 +28,7 @@ import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
 import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
-import { hasNeighbours, lowestGround } from '../lib/site';
+import { gardenGroundY, hasNeighbours, lowestGround } from '../lib/site';
 import { stylisedHour } from '../lib/solar';
 import { restElevation } from '../lib/stacking';
 import { stairwellRailSegments } from '../lib/stairwell-rail';
@@ -69,7 +69,7 @@ import { buildNeighbours, removeNeighbours } from '../three/neighbours';
 import { applyNightGlow } from '../three/night-glow';
 import { markOcclusionOverlay } from '../three/occlusion-overlays';
 import { setOutdoorVisible } from '../three/outdoor';
-import { COLLISION_PLATE_LIFT, collisionPlate, outlineMaterial, outlineStyle, type OutlineStyle } from '../three/outline-style';
+import { builtLook, COLLISION_PLATE_LIFT, collisionPlate, outlineLooks, outlineMaterial, plateFits, rememberLooks, type OutlineLooks } from '../three/outline-style';
 import { openingOnHiddenWall, revealSetbacks } from '../three/reveals';
 import { buildAtticCeiling, buildRoof, gableWallsOf, removeAtticCeiling, removeRoof, setRoofOnStorey, setRoofShellHidden } from '../three/roof';
 import { HIDDEN_OWNER_KEY, OFF_STOREY_KEY, ROOM_OBJECT_TAGS, STOREY_KEY, applyWallDisplay, buildRoom, keepFloorPlanImages, removeTagged, shellWallFaces, wallDisplayId } from '../three/room-builder';
@@ -96,11 +96,13 @@ import { planOverlays, planOverlaysPart } from './plan-overlays';
 import { observeSceneOccluders, planFit } from './scene-occluders';
 import { useToolShown } from './use-app-mode';
 import { cameraMoveEnd } from './use-camera-presets';
+import { useExploring } from './use-exploring';
 import { useImportedModels } from './use-imported-models';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useGardenLooks } from './use-seasons';
 import { useLanguage } from './use-t';
 import { currentQuality } from './use-three-scene';
+import { useTourPhase } from './use-tour-phase';
 import type { StampGhost } from '../canvas-2d/plan-edit';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { GardenLook } from '../lib/seasons';
@@ -1009,6 +1011,14 @@ export function useSceneEffects({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady, invalidate, threeModuleRef, sceneRef, contactKey]);
 
+  // The collision marks (#1182) are editing aids: none in a photo, EXPLORE,
+  // the walkthrough or a tour, where a colliding item keeps its red tint alone.
+  const outlinePhoto = usePhotoModeActive();
+  const exploring = useExploring();
+  const touring = useTourPhase() === 'touring';
+  const collisionMarks = !outlinePhoto && !exploring && !walkthroughActive && !touring;
+  const sloped = layout.terrain !== undefined && layout.terrain.frontY !== layout.terrain.backY;
+
   // Selection / highlight outlines. Kept out of the furniture effect above so
   // a selection click only swaps the outline LineSegments instead of
   // touching the furniture meshes.
@@ -1030,22 +1040,36 @@ export function useSceneEffects({
       const id = group.userData.id as string;
       const planIndex = group.userData.floorIndex === activeFloorIndex ? planIndexById.get(id) : undefined;
       const item = planIndex === undefined ? undefined : activePlan?.items[planIndex];
-      // A colliding item is outlined too, dashed (#1182).
-      const style = item && planIndex !== undefined && activePlan
-        ? outlineStyle({
-            primary: selectedItemId === id,
-            extra: selectedItemId !== id && extraSelectedIds.has(id),
+      // A colliding item is outlined too, dashed, over hazard stripes (#1182):
+      // editing aids, never in a photo, EXPLORE, the walkthrough or a tour.
+      const primary = selectedItemId === id;
+      const looks = item && planIndex !== undefined && activePlan
+        ? outlineLooks({
+            primary,
+            extra: !primary && extraSelectedIds.has(id),
             highlighted: outlineIds.has(id),
             collision: activePlan.collisions[planIndex] === true,
+            marks: collisionMarks,
           })
         : null;
 
-      let wanted: { style: OutlineStyle; width: number; depth: number; band: { bottom: number; top: number }; signature: string } | null = null;
-      if (item && style) {
+      let wanted: { looks: OutlineLooks; plate: boolean; width: number; depth: number; band: { bottom: number; top: number }; signature: string } | null = null;
+      if (item && looks) {
         // Around the built mesh, not floor-to-height: a painting hangs at 0.8 m
         // and a window starts at its sill (#376).
         const band = mountBand(itemForStorey(item, activeFloor, underRoof(layout, activeFloorIndex)), storeyHeight(activeFloor));
-        wanted = { style, width: item.width, depth: item.depth, band, signature: `${style.accent}|${style.dashed}|${item.width}|${item.depth}|${band.bottom}|${band.top}` };
+        // The primary keeps a hidden plate, for a drag to show live.
+        const onSlope = sloped && item.position !== undefined && gardenGroundY(activeFloorIndex, item.position, layout) !== null;
+        const plate = looks.colliding?.dashed === true && (looks.collision || primary) && plateFits(band.bottom, onSlope);
+        const look = builtLook(looks);
+        wanted = {
+          looks,
+          plate,
+          width: item.width,
+          depth: item.depth,
+          band,
+          signature: `${look?.accent}|${look?.dashed}|${looks.clear?.accent}|${looks.colliding?.accent}|${looks.colliding?.dashed}|${plate}|${item.width}|${item.depth}|${band.bottom}|${band.top}`,
+        };
       }
 
       // An outline that already matches stays: the group carries it through a
@@ -1058,20 +1082,21 @@ export function useSceneEffects({
       }
       if (!wanted) continue;
 
-      const { style: outlineLook, width, depth, band } = wanted;
+      const { looks: outlineLooksWanted, width, depth, band } = wanted;
       const geometry = new THREE.BoxGeometry(width, band.top - band.bottom, depth);
       const edges = new THREE.EdgesGeometry(geometry);
       geometry.dispose();
-      const outline = new THREE.LineSegments(edges, outlineMaterial(THREE, outlineLook));
-      if (outlineLook.dashed) {
-        outline.computeLineDistances();
-        // Hazard stripes on the floor under it: the clash reads without its red (#1182).
-        const plate = collisionPlate(THREE, width, depth, band.bottom);
+      const outline = new THREE.LineSegments(edges, outlineMaterial(THREE, builtLook(outlineLooksWanted) ?? { accent: 0, dashed: false }));
+      outline.computeLineDistances();
+      if (wanted.plate) {
+        const plate = collisionPlate(THREE, width, depth);
         if (plate) {
           plate.position.y = -(band.bottom + band.top) / 2 + COLLISION_PLATE_LIFT;
+          plate.visible = outlineLooksWanted.collision;
           outline.add(plate);
         }
       }
+      rememberLooks(outline, outlineLooksWanted);
       outline.position.y = (band.bottom + band.top) / 2;
       // Around the frame where it stands, back in its reveal (#758).
       outline.position.z = (group.userData.revealSetback as number | undefined) ?? 0;
@@ -1092,7 +1117,7 @@ export function useSceneEffects({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isReady, invalidate, threeModuleRef, sceneRef,
-    activeFloorIndex, selectedItemId, extraSelectedIds, highlightedIds,
+    activeFloorIndex, selectedItemId, extraSelectedIds, highlightedIds, collisionMarks, sloped,
     itemsKey, collisionKey, storeyHeightsKey, allFloors, ghostOtherFloors, peopleModelReady,
     roofStyle, layout.floors.length,
     // A door or window rebuilt for its reveal (#758) loses its outline too.

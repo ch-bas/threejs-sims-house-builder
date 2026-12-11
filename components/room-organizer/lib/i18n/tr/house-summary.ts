@@ -9,6 +9,7 @@ export const houseSummary: Translation<typeof en> = {
   untitled: "Adsız ev",
   overview: "Genel bakış",
   footprint: "Taban alanı",
+  footprintL: "L biçiminde, {area} ({size} içinde)",
   storeys: "Katlar",
   rooms: "Odalar",
   doors: "Kapılar",

@@ -96,6 +96,16 @@ describe('houseSummary (#1182)', () => {
     expect(summary.rooms).toBe(1);
   });
 
+  it('gives a cut-corner house its own floor area and calls it L-shaped', () => {
+    const plain = houseSummary(makeLayout());
+    expect(plain.lShaped).toBe(false);
+    expect(plain.area).toBeCloseTo(64);
+    const cut = houseSummary(makeLayout({ cutout: { corner: 'ne', width: 3, depth: 2 } }));
+    expect(cut.lShaped).toBe(true);
+    expect(cut.area).toBeCloseTo(58);
+    expect(cut.width).toBe(8);
+  });
+
   it('skips furniture not yet placed', () => {
     const { position: _none, ...unplaced } = at('u', 'sofa', 'Sofa', 0, 0);
     const summary = houseSummary(makeLayout({ floors: [makeFloor({ items: [unplaced] })] }));

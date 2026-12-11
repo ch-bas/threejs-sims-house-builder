@@ -13,10 +13,10 @@
  * dialog, so this stays pure (no React, no Three.js).
  */
 import { floorKeepOut } from './floor-keep-out';
-import { isInsideBuilding } from './footprint';
+import { footprintOutline, isInsideBuilding } from './footprint';
 import { itemLabel } from './i18n/names';
 import { isOpening } from './opening-snap';
-import { floorRooms } from './room-detect';
+import { floorRooms, ringArea } from './room-detect';
 import { ENTRANCE_WALL_ID } from './street';
 import { regionShape, zoneArea, zoneContains, type ZoneShape } from './zones';
 import type { FurnitureItem, RoomLayout } from './types';
@@ -58,8 +58,13 @@ export interface SummaryStorey {
 }
 
 export interface HouseSummary {
+  /** The full rectangle the house stands in (m). */
   width: number;
   depth: number;
+  /** The footprint's own floor area (m²): less a cut corner. */
+  area: number;
+  /** A corner is cut (`layout.cutout`): the footprint is an L. */
+  lShaped: boolean;
   storeys: SummaryStorey[];
   rooms: number;
   doors: number;
@@ -194,6 +199,8 @@ export function houseSummary(layout: RoomLayout): HouseSummary {
   return {
     width: layout.width,
     depth: layout.height,
+    area: ringArea(footprintOutline(layout)),
+    lShaped: layout.cutout !== undefined,
     storeys,
     rooms: storeys.reduce((sum, storey) => sum + storey.rooms.length, 0),
     doors: storeys.reduce((sum, storey) => sum + storey.doors, 0),
