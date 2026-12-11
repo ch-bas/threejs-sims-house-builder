@@ -169,6 +169,7 @@ components/
     │   ├── haptics.ts                   Touch buzz beside the cues (place, wall snap, refused): coarse pointer, reduced motion, per-device switch
     │   ├── visit-count.ts               The anonymous GoatCounter count (#1037): one page view per load (`/`, or `/tour` for a share link, never the URL or hash), a few events once per visit; referrer origin only; no code, off-host, webdriver, DNT/GPC, offline or the per-device switch (held for the page even when storage can't keep it; a tour's choice stored when the tour ends) send nothing; a credential-free keepalive fetch, never sendBeacon (it sends cookies)
     │   ├── wall-edit.ts                 Moving drawn walls: slide, end moves, corners that follow, what rides along (#718), what goes when a wall does (#740)
+    │   ├── half-walls.ts                Half walls (#1178): the height range, built height, rooms they don't split, decor that would rise above one, the plan line style
     │   ├── wall-snap.ts                 Wall endpoint snap: vertices, wall bodies, 15° steps, the 0.1 m grid; typed lengths (#723)
     │   ├── measure-snap.ts              The measure tool's snap (#921): corners, item centres and side middles, then item sides and wall faces; no clamp to the house
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
@@ -302,6 +303,7 @@ components/
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
     │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
+    │   │   ├── half-walls.ts            The wall height row and why a half wall's height is refused (#1178; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
     │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)
     │   │   ├── mood.ts                  Room cosiness: the plan badge's reading, its reasons and the Statistics section (#1125; one per language folder)
@@ -649,6 +651,7 @@ components/
         ├── wall-display-pill.tsx
         ├── top-right-pills.tsx          The floor pill and wall display at the top right; publishes its bottom edge as --pc-top-pills-bottom (#308)
         ├── wall-paint-panel.tsx
+        ├── wall-height-row.tsx          A selected partition's height in the wall popover: Full or Half at a chosen top, refusals from planWallHeight (#1178)
         ├── actions-panel.tsx
         ├── print-options.tsx            Print / PDF button and its folding options (paper, orientation, scale, outdoor, every floor)
         ├── shortcuts-panel.tsx          Shortcut sheet, drawn from the key table (lib/keymap) by context, platform-aware (#932)
