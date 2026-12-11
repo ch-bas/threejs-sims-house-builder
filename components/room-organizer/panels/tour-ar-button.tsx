@@ -76,7 +76,7 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
           rel="ar"
           href={usdz.state.url}
           download={usdz.state.fileName}
-          className="pc-tile pc-tour-button"
+          className="pc-tile pc-tour-button pc-tour-ar"
           onClick={() => countEvent('ar-view')}
           onKeyDown={swallowRepeat}
           style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, textDecoration: 'none' }}
@@ -92,7 +92,7 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
     return (
       <button
         type="button"
-        className="pc-tile pc-tour-button"
+        className="pc-tile pc-tour-button pc-tour-ar"
         onKeyDown={swallowRepeat}
         disabled={!ready || !isReady}
         aria-busy={building}
@@ -105,7 +105,8 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
   if (choice === 'pending') return null;
   if (choice === 'none') {
     return (
-      <span role="status" style={{ flex: '1 1 160px', padding: '2px 10px', fontSize: 11, lineHeight: 1.3, color: 'var(--pc-paper-soft)' }}>
+      // Its own line above the bar, out of the button row: the row keeps its size.
+      <span role="status" className="pc-glass pc-glass--dark pc-tour-noar" data-scene-occluder="">
         {t('qr.noArHere')}
       </span>
     );
@@ -113,7 +114,7 @@ function TourAr({ ready }: { ready: boolean }): JSX.Element | null {
   return (
     <button
       type="button"
-      className="pc-tile pc-tour-button"
+      className="pc-tile pc-tour-button pc-tour-ar"
       onKeyDown={swallowRepeat}
       disabled={!ready || !isReady}
       aria-busy={webXr.running}
