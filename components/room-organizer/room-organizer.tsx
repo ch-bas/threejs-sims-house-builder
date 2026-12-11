@@ -67,8 +67,10 @@ import { FileDropOverlay } from './panels/file-drop-overlay';
 import { FirstRunCards } from './panels/first-run-cards';
 import { GroundDrawChip } from './panels/ground-draw-chip';
 import { HeaderStatsBar } from './panels/header-stats-bar';
+import { HouseSummaryHost } from './panels/house-summary';
 import { LotBadge } from './panels/lot-badge';
 import { PlacementHint } from './panels/placement-hint';
+import { PlanNotesLayer } from './panels/plan-notes-layer';
 import { PlanCalibrationChip } from './panels/plan-calibration-chip';
 import { SelectionPopover } from './panels/selection-popover';
 import { ShortcutsOverlayHost } from './panels/shortcuts-overlay';
@@ -822,6 +824,7 @@ export function RoomOrganizer(): JSX.Element {
       <ZoneNameChip selectedZoneId={planZoneId} onZoneSelect={setSelectedZoneId} />
       {/* The garden-surface tool's chip (#924) */}
       <GroundDrawChip />
+      <PlanNotesLayer canvas2DRef={canvas2DRef} clientToWorld2D={clientToWorld2D} />
       {/* The challenge checklist (#909): none in a shared-link tour; a kept copy is the player's own */}
       {!touring && <ChallengeChip />}
       <CozyPromptChip onFit={stable.fitToRoom} />
@@ -861,6 +864,7 @@ export function RoomOrganizer(): JSX.Element {
       )}
       {/* #932: the `?` shortcut overlay, under a confirm */}
       <ShortcutsOverlayHost />
+      <HouseSummaryHost />
       {fileDragging && <FileDropOverlay lockedReason={fileDropBlocked} />}
 
       {/* Achievement toast */}
