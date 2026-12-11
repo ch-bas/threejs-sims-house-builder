@@ -76,6 +76,18 @@ describe('L and U stairs on a landing (#1180)', () => {
       expect(posts).toHaveLength(stairsShape === 'l-landing' ? 1 : 2);
     });
   }
+
+  for (const stairsShape of ['winder', 'l-landing', 'u-landing'] as const) {
+    it(`keeps a short ${stairsShape} stair's newel inside its box`, () => {
+      for (const height of [0.5, 1, 1.8]) {
+        const item = { ...winder, stairsShape, height };
+        const group = buildStairs({ THREE, item, hasCollision: false, baseColor: 0x8b4513, opacity: 1 });
+        const box = new THREE.Box3().setFromObject(group);
+        expect(box.max.y).toBeLessThanOrEqual(height + 1e-6);
+        expect(box.min.y).toBeGreaterThanOrEqual(-1e-6);
+      }
+    });
+  }
 });
 
 describe('catalogue keys (#205)', () => {
