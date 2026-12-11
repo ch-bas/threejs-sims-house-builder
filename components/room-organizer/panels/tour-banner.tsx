@@ -5,6 +5,7 @@ import { localDateKey } from '../lib/career/daily-result';
 import { Icon } from '../plotcraft/icon';
 import { smallText } from '../plotcraft/type-floor';
 import { DailyScoreToBeat } from './daily-score-to-beat';
+import { TourArButton } from './tour-ar-button';
 import type { KeyboardEvent } from 'react';
 
 export interface TourBannerProps {
@@ -118,6 +119,7 @@ export function TourBanner({ name, walking, plan, onTogglePlan, onWalk, onKeepCo
           <button type="button" className="pc-tile pc-tour-button" onKeyDown={swallowRepeat} disabled={!ready} onClick={onWalk}>
             {t('panelsBView.walkThrough')}
           </button>
+          <TourArButton ready={ready} />
           <button
             type="button"
             className="pc-tile pc-tile--active pc-tour-button"

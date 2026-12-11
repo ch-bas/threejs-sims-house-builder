@@ -95,6 +95,7 @@ components/
     │   ├── alignment.ts                 Align/distribute pure functions
     │   ├── announce.ts                  The one screen-reader status line: `announce` (de-duped), `announceSettled` (held keys), the nudge/lock/undo wording (#929)
     │   ├── ar-view.ts                   AR view (#937): Quick Look detection (`relList.supports('ar')`), the USDZ blob (exporter loaded on the click), file name, failure wording, the AR link's image
+    │   ├── ar-handoff.ts                The AR hand-off (#1177): `?ar` on a share link (a query, never in the hash), read once per page and taken out of the address bar
     │   ├── webxr-ar.ts                  AR on Android (#1119): the `immersive-ar` probe (never throws or hangs), the session's features (hit test required, DOM overlay optional), 1:50 house / 1:1 item scales, hit-pose maths (upward surfaces only, the model's front turned to the viewer) and the one item a 1:1 session shows
     │   ├── achievements.ts              19 predicate-based achievements with count progress, four of them room goals read from `houseRoomScores` (#903); `achievementsEarned` (loaded / edit)
     │   ├── first-steps.ts               The Getting started card's five steps: progress from edits like achievements (loads do none), per-step tips, the stored record (card state, a boolean per step) (#721)
@@ -118,6 +119,8 @@ components/
     │   ├── ids.ts                       Collision-resistant ids; withHouseId mints a house id (#342, #479)
     │   ├── share.ts                     Share-URL encode/decode (base64url); positions rounded to mm on encode
     │   ├── share-delivery.ts            Share-link delivery: share sheet on touch, clipboard inside the tap, copy field last; the house as a file when a link leaves part of it out (#934)
+    │   ├── share-qr.ts                  A house's share link as a QR code view (#1177): the link, the AR hand-off link, the SVG path, or why there is no code (too long, too large)
+    │   ├── qr-code.ts                   QR encoder (#1177): byte mode, ECC M/L, versions 1–40, lowest-penalty mask, a refusal with the limit above 2953 bytes; SVG path with the quiet zone
     │   ├── tour-session.ts              The shared-link tour's page phase (touring, kept, none), read from the hash on first use (#722)
     │   ├── chunk-reload.ts              Stale-chunk detection + the one-reload-per-window guard shared with the head script
     │   ├── service-worker.ts            The offline worker's registration: production only, after the first frame; NEXT_PUBLIC_SERVICE_WORKER=off removes this site's worker and caches; a newer worker takes over once installed when this is the only tab (#933); otherwise, unless the worker says the page is already of its build (is-mine), it is offered (`updateKind`: newer; or stale when another tab updated, or the page opened under a newer worker) and `applyUpdate` saves, sends skip-waiting and reloads once on controllerchange
@@ -300,6 +303,7 @@ components/
     │   │   ├── career-quick.ts          The quick job's start question and hint chain (#1029; one per language folder)
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
+    │   │   ├── qr.ts                    The QR code dialog and the AR hand-off (#1177; one per language folder)
     │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
     │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
@@ -615,6 +619,8 @@ components/
         ├── library-panel.tsx
         ├── design-options-panel.tsx     Design options (#1113) in the Manage tab: Make an option (or keep an unattached house as one), open (a whole-house load committed with the main save like a mode switch, history cleared) or delete one, Compare; hidden in a tour
         ├── option-compare-dialog.tsx    The compare view (#1113, loaded on demand): two plans by the pure renderer at one scale, no zoom; a swipe divider on phones; the delta table
+        ├── share-qr-dialog.tsx          The QR code dialog (#1177, loaded on demand): dark on white with its quiet zone in every theme, the link to copy, or the reason there is no code
+        ├── share-qr-entry.tsx           Export & share's QR entries (#1177): QR code, and AR on your phone where AR can't start here (not on phones)
         ├── career-panel.tsx             The career screen (#1025): earnings, reputation and level with what the next opens, finished houses with a plan thumbnail, reopened read-only (a share-link tour in a new tab) or as a copy (a new library entry, opened like a library load); in the Manage tab in game mode, with the clients' offers under the totals
         ├── recovery-entry.tsx           History rows for kept recovery copies: restore, download, delete
         ├── sets-panel.tsx
@@ -669,6 +675,7 @@ components/
         ├── capture-tools.tsx            The shutter's Record (orbit, dawn to night, through the rooms; progress, Cancel, Save video, Share) and 360° here buttons (#1118, #1120)
         ├── photo-album.tsx              The album above the shutter: each photo's age, hour and weather, Share (where the sheet takes an image), Download and Delete (#912)
         ├── tour-banner.tsx              The shared-link tour's HUD: the house's name, Walk through, Keep a copy, Build your own (#722); a daily result's score to beat under the name (#1027)
+        ├── tour-ar-button.tsx           The AR hand-off on the phone (#1177): View in AR in the tour bar when the page opened with `?ar` and the phone can do AR (Quick Look model built up front, WebXR on the tap)
         ├── daily-card.tsx               The daily brief's card (#1027): today's client, lot, budget, fee, wishes, the streak, Start today's brief (Play again once played: a practice run, never paid; folded to its title on phones)
         ├── daily-result-card.tsx        The daily brief's result (#1027): stars, score, money left, top reason, a thumbnail, the score to beat, Share result
         ├── daily-score-to-beat.tsx      The tour's score to beat when its link carried a daily result (#1027): under the name, or one line in the phone bar

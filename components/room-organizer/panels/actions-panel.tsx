@@ -31,6 +31,7 @@ import { arrangeByZone } from '../lib/zones';
 import { InlineIcon } from '../plotcraft/icon';
 import { capsTracking } from '../plotcraft/type-floor';
 import { PrintPlanControl } from './print-options';
+import { ArHandoffButton, ShareQrButton } from './share-qr-entry';
 import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
 
@@ -439,11 +440,13 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             )}
             {/* AR on Android (#1119): WebXR, where Quick Look isn't. */}
             {!usdz.arView && <WebXrArEntry />}
+            <ArHandoffButton arView={usdz.arView} />
             {/* Print to scale with paper / scale / floor options (#435, #405). */}
             {shows('printToScale') && <PrintPlanControl />}
             <Button onClick={props.onShareLink} variant="outline" size="sm" className="col-span-2 text-xs">
               <InlineIcon name="link" />{t('aTools.link')}
             </Button>
+            <ShareQrButton />
           </div>
           {importedFile !== null && (
             <p role="status" className="text-xs text-muted-foreground">
