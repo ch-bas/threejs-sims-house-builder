@@ -1,7 +1,7 @@
 import { canopyBaseAgainst } from './canopy';
 import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
-import { decorAboveHalfWall } from './half-walls';
+import { decorAboveHalfWall, partitionHeight } from './half-walls';
 import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
 import { isStackable, isStackSurface, restElevation, restingParent } from './stacking';
@@ -448,14 +448,17 @@ export interface CollisionContext {
 }
 
 /**
- * Whether a hung item clears the storey's partitions: wall decor hangs on
- * them by design, a pendant only when it ends above their top (#470).
+ * The partitions an item may not stand in: all of them for a floor item; none
+ * for wall decor, which hangs on them by design; for a pendant, only those
+ * reaching up to it, each by its own height, so one over a half wall (a
+ * breakfast bar, #1178) hangs clear of it (#470).
  */
-function hangsClearOfPartitions(item: FurnitureItem, storeyHeight: number | undefined): boolean {
-  if (!isWallHung(item.type)) return false;
-  if (!isCeilingHung(item.type)) return true;
-  const floor = storeyHeight === undefined ? undefined : { height: storeyHeight };
-  return mountBand(item, storeyHeight).bottom >= interiorWallHeight(floor);
+function partitionsInTheWay(item: FurnitureItem, walls: readonly InteriorWall[], storeyHeight: number | undefined): readonly InteriorWall[] {
+  if (!isWallHung(item.type)) return walls;
+  if (!isCeilingHung(item.type)) return [];
+  const full = interiorWallHeight(storeyHeight === undefined ? undefined : { height: storeyHeight });
+  const bottom = mountBand(item, storeyHeight).bottom;
+  return walls.filter((wall) => partitionHeight(wall, full) > bottom);
 }
 
 /**
@@ -502,12 +505,8 @@ export function collisionReason(
   if (barred) return { kind: barred.hole ? 'stairwell' : barred.cutout ? 'bounds' : barred.post ? 'post' : 'porch' };
   // Rugs run under a partition's baseboard and decor hangs on it; anything
   // else standing inside one is impassable in the walkthrough too (#368).
-  if (
-    interiorWalls.length > 0 &&
-    !isLowProfile(item) &&
-    !hangsClearOfPartitions(item, context.storeyHeight) &&
-    straddlesInteriorWall(item, allItems, interiorWalls, roomWidth, roomDepth, keepOut.find((rect) => rect.cutout)?.cutout)
-  ) {
+  const inTheWay = interiorWalls.length > 0 && !isLowProfile(item) ? partitionsInTheWay(item, interiorWalls, context.storeyHeight) : [];
+  if (inTheWay.length > 0 && straddlesInteriorWall(item, allItems, inTheWay, roomWidth, roomDepth, keepOut.find((rect) => rect.cutout)?.cutout)) {
     return { kind: 'partition' };
   }
   // Decor hung on a half wall ends below its top (#1178).
@@ -605,7 +604,7 @@ export function autoOrganize(
     const rects = keepOut.filter((rect) => keepOutApplies(item, rect));
     const obstacles = [...lockedRects, ...rects.filter((rect) => !rect.rotation)];
     const angled = rects.filter((rect) => rect.rotation);
-    const blockedByPartition = interiorWalls.length > 0 && !isLowProfile(item) && !hangsClearOfPartitions(item, context.storeyHeight);
+    const blockedByPartition = interiorWalls.length > 0 && !isLowProfile(item) && partitionsInTheWay(item, interiorWalls, context.storeyHeight).length > 0;
     const probeHits = (centre: Vec2): boolean => {
       if (angled.length === 0 && !blockedByPartition) return false;
       const probe = { ...item, position: centre, rotation: 0, width: item.width + 2 * margin, depth: item.depth + 2 * margin };

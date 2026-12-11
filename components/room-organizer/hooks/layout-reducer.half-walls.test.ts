@@ -58,6 +58,29 @@ describe('setInteriorWallHeight (#1178)', () => {
   });
 });
 
+describe('a window on a half wall can’t outgrow it (#1178)', () => {
+  const window = makeItem({ id: 'win', type: 'window', name: 'Window', width: 0.8, depth: 0.1, height: 0.6, sillHeight: 0.9, position: { x: 0, z: 0 }, rotation: Math.PI / 2 });
+  const onWall = (height?: number): LayoutState => ({
+    layout: makeLayout({ floors: [makeFloor({ interiorWalls: [{ ...wall('d', 0, -4, 0, 4), ...(height === undefined ? {} : { height }) }], items: [window] })] }),
+    activeFloorIndex: 0,
+  });
+  const itemOf = (state: LayoutState) => state.layout.floors[0]!.items[0]!;
+
+  it('refuses a taller window, a higher sill and the tall type, keeping the same state', () => {
+    const start = onWall(1.6);
+    expect(layoutReducer(start, { type: 'resizeItem', id: 'win', dimension: 'height', value: 1.4 })).toBe(start);
+    expect(layoutReducer(start, { type: 'setSillHeight', id: 'win', sillHeight: 1.2 })).toBe(start);
+    expect(layoutReducer(start, { type: 'setOpeningStyle', id: 'win', style: 'tall' })).toBe(start);
+  });
+
+  it('allows a change that still fits, and any change on a full wall', () => {
+    expect(itemOf(layoutReducer(onWall(1.6), { type: 'resizeItem', id: 'win', dimension: 'height', value: 0.7 })).height).toBe(0.7);
+    const full = layoutReducer(onWall(), { type: 'resizeItem', id: 'win', dimension: 'height', value: 1.4 });
+    expect(itemOf(full).height).toBe(1.4);
+    expect(itemOf(full).position).toEqual(window.position);
+  });
+});
+
 describe('half walls in the exports (#1178)', () => {
   const half = layoutReducer(stateWith(), { type: 'setInteriorWallHeight', id: 'd', height: 1.1 });
   const floor = half.layout.floors[0]!;

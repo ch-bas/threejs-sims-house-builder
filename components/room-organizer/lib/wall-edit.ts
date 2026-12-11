@@ -2,15 +2,15 @@ import { CAMERA_BRACKET_ARM } from './constants';
 import { clipWallToCutout } from './cutout';
 import { cutoutRect, shellWalls } from './footprint';
 import { decorNewlyOverOpening } from './geometry';
-import { hungOnWall, withWallHeight } from './half-walls';
+import { hungOnWall, isHalfWall, withWallHeight } from './half-walls';
 import { t } from './i18n';
 import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOnWallAxis, isOpening, isWallMounted, projectOntoSegment, settleWallMountedItem, snapOpeningToWall, wallItemTop } from './opening-snap';
-import { storeyHeight } from './storeys';
-import { clipWallToPorch, ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, type EntrancePlanOutline } from './street';
+import { interiorWallHeight, storeyHeight } from './storeys';
+import { clipWallToPorch, ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, entrancePlanOutline, type EntrancePlanOutline } from './street';
 import { MIN_WALL_LENGTH, reachInLot, snapWallEndpoint, WALL_GRID } from './wall-snap';
-import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, Vec2, WallId } from './types';
+import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, RoomLayout, Vec2, WallId } from './types';
 
 /**
  * Moving interior walls after they are drawn (#718). Pure: the plan and the 3D
@@ -532,7 +532,8 @@ export function planWallHeight(floor: FloorLayout, id: string, height: number | 
   if (!wall || id === ENTRANCE_WALL_ID) return null;
   const next = withWallHeight(wall, height);
   if (next === wall) return null;
-  const top = next.height;
+  // A height at or over the storey's partitions builds full: nothing to check (#1178).
+  const top = next.height !== undefined && isHalfWall(next, interiorWallHeight(floor)) ? next.height : undefined;
   if (top !== undefined && (wall.height === undefined || top < wall.height)) {
     const storey = storeyHeight(floor);
     for (const item of floor.items) {
@@ -552,4 +553,34 @@ export function planWallHeight(floor: FloorLayout, id: string, height: number | 
     }
   }
   return { walls: walls.map((each, i) => (i === index ? next : each)) };
+}
+
+/**
+ * Why a door, window or camera can't take a new size, sill or type (#1178):
+ * seated on a half wall, it would rise above it. `before` is the item as it
+ * stands, `after` with the change. Null when it still fits, or isn't on one.
+ * The reducer's rule (resize, sill, type) and the panels' refusal.
+ */
+export function halfWallRefusal(before: FurnitureItem, after: FurnitureItem, floor: FloorLayout, context: WallMoveContext): string | null {
+  const position = before.position;
+  if (!position || !isWallMounted(after.type)) return null;
+  const walls = floor.interiorWalls ?? [];
+  if (!walls.some((wall) => wall.height !== undefined)) return null;
+  const owner = seatedOn(before, position, walls, context);
+  if (!owner || owner.height === undefined || !isHalfWall(owner, interiorWallHeight(floor))) return null;
+  const top = wallItemTop(after);
+  return top !== undefined && top > owner.height + 1e-6 ? t('halfWalls.openingTooTall', { item: itemLabel(after) }) : null;
+}
+
+/** `halfWallRefusal` for an item on whichever storey of `layout` holds it. */
+export function halfWallRefusalIn(before: FurnitureItem, after: FurnitureItem, layout: Pick<RoomLayout, 'width' | 'height' | 'cutout' | 'floors' | 'entrance' | 'terrain'>): string | null {
+  const index = layout.floors.findIndex((floor) => floor.items.some((entry) => entry.id === before.id));
+  const floor = layout.floors[index];
+  if (!floor) return null;
+  return halfWallRefusal(before, after, floor, {
+    roomWidth: layout.width,
+    roomDepth: layout.height,
+    cutout: layout.cutout,
+    porch: entrancePlanOutline(layout, index),
+  });
 }

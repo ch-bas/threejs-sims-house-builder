@@ -264,8 +264,6 @@ export function isFloorLayout(value: unknown): value is FloorLayout {
       }
       if (!isOptionalString(wall.color) || !isOptionalString(wall.colorB)) return false;
       if (!isOptionalWallPattern(wall.pattern) || !isOptionalWallPattern(wall.patternB)) return false;
-      // A half wall's top (#1178): a number, or the save is not ours; out of range loads full (repairWall).
-      if (wall.height !== undefined && !isFiniteNumber(wall.height)) return false;
     }
   }
   // Storey height feeds every floor's elevation and the roof base: a zero,
@@ -688,7 +686,8 @@ function repairWall(wall: InteriorWall): InteriorWall {
   if (wall.color !== undefined) patch.color = capText(wall.color, MAX_COLOR_LENGTH);
   if (wall.colorB !== undefined) patch.colorB = capText(wall.colorB, MAX_COLOR_LENGTH);
   const repaired = repairSurfaceImages(rebuild(wall, WALL_KEYS, patch), ['image', 'imageB']);
-  // A half wall's top out of range (#1178) is dropped: the wall loads at full height.
+  // A half wall's top (#1178) that isn't one, or out of range, is dropped:
+  // the wall loads at full height. Never a reason to refuse the save.
   if (repaired.height === undefined || isHalfWallHeight(repaired.height)) return repaired;
   const { height: _bad, ...full } = repaired;
   return full;

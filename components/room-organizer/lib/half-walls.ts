@@ -1,7 +1,8 @@
 import { shellWalls } from './footprint';
 import { isCeilingHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, isOnWallAxis, projectOntoSegment } from './opening-snap';
-import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
+import { interiorWallHeight } from './storeys';
+import type { FloorLayout, FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
 
 /**
  * Half walls (#1178): a partition can stop at a chosen height, for a
@@ -46,9 +47,18 @@ export function clampHalfWallHeight(value: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
-/** Whether a wall is a half wall. */
-export function isHalfWall(wall: { height?: number | undefined }): boolean {
-  return wall.height !== undefined;
+/**
+ * Whether a wall is a half wall: one stopping below the storey's partitions
+ * (`full`, `interiorWallHeight`). A stored height at or over them builds
+ * full on a low storey, so it is drawn and counted as a full wall too.
+ */
+export function isHalfWall(wall: { height?: number | undefined }, full = Infinity): boolean {
+  return wall.height !== undefined && wall.height < full - 1e-9;
+}
+
+/** `isHalfWall` on its storey: what the plan, the SVG and the DXF draw as a half wall. */
+export function isHalfWallOn(wall: { height?: number | undefined }, floor: Pick<FloorLayout, 'height'>): boolean {
+  return isHalfWall(wall, interiorWallHeight(floor));
 }
 
 /** How tall a wall is built: its own height, never above the storey's partitions (`full`). */
@@ -71,9 +81,18 @@ export function withWallHeight(wall: InteriorWall, height: number | null): Inter
   return wall.height === next ? wall : { ...wall, height: next };
 }
 
-/** Whether a wall bounds rooms: a full wall does, a half wall only from `HALF_WALL_OPEN_BELOW` up. */
-export function splitsRooms(wall: { height?: number | undefined }): boolean {
-  return wall.height === undefined || wall.height >= HALF_WALL_OPEN_BELOW;
+/**
+ * Whether a wall bounds rooms and blocks the view: a full wall does, a half
+ * wall only from `HALF_WALL_OPEN_BELOW` up (or from the storey's partition
+ * height `full`, on a storey lower than that).
+ */
+export function splitsRooms(wall: { height?: number | undefined }, full = Infinity): boolean {
+  return wall.height === undefined || wall.height >= Math.min(HALF_WALL_OPEN_BELOW, full) - 1e-9;
+}
+
+/** The slider's top for a storey whose partitions stand `full` high: over it, a wall is full. */
+export function halfWallMaxFor(full: number): number {
+  return Math.max(HALF_WALL_MIN_HEIGHT, Math.min(HALF_WALL_MAX_HEIGHT, Math.floor(full * 100) / 100));
 }
 
 /** Past its depth and the wall's half, how far a hung item may sit and still be on the wall. */
@@ -127,8 +146,8 @@ export function decorAboveHalfWall(
   cutout?: FootprintCutout | undefined
 ): InteriorWall | null {
   if (!item.position || !isWallHung(item.type) || isCeilingHung(item.type)) return null;
-  if (!walls.some(isHalfWall)) return null;
+  if (!walls.some((wall) => wall.height !== undefined)) return null;
   const wall = hungOnWall(item, item.position, walls, roomWidth, roomDepth, cutout);
-  if (!wall || wall.height === undefined || !isOnWallAxis(item.rotation ?? 0, wallYaw(wall))) return null;
+  if (!wall || wall.height === undefined || !isHalfWall(wall, interiorWallHeight({ height: storeyHeight })) || !isOnWallAxis(item.rotation ?? 0, wallYaw(wall))) return null;
   return mountBand(item, storeyHeight).top > wall.height + 1e-6 ? wall : null;
 }

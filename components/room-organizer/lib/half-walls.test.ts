@@ -6,17 +6,20 @@ import {
   HALF_WALL_MAX_HEIGHT,
   HALF_WALL_MIN_HEIGHT,
   decorAboveHalfWall,
+  halfWallMaxFor,
+  isHalfWall,
   isHalfWallHeight,
   partitionHeight,
   splitsRooms,
   withWallHeight,
 } from './half-walls';
+import { roomLampReach } from './night-lights';
 import { settleWallMountedItem, snapOpeningToWall, wallItemTop } from './opening-snap';
 import { detectRooms } from './room-detect';
 import { parseStoredLayout } from './schema';
 import { ENTRANCE_WALL_ID } from './street';
-import { buildWalkColliders } from './walk-collision';
-import { planWallHeight } from './wall-edit';
+import { buildWalkColliders, resolveWalkerPosition, sightBlocked } from './walk-collision';
+import { halfWallRefusal, planWallHeight } from './wall-edit';
 import type { InteriorWall } from './types';
 
 const wall = (id: string, x1: number, z1: number, x2: number, z2: number, extra: Partial<InteriorWall> = {}): InteriorWall => ({ id, x1, z1, x2, z2, ...extra });
@@ -77,8 +80,9 @@ describe('saves (#1178)', () => {
     expect(loaded?.floors[0]?.interiorWalls?.[0]).toEqual(wall('a', 0, 0, 2, 0));
   });
 
-  it('refuses a height that is not a number', () => {
-    expect(parseStoredLayout(withWalls([{ ...wall('a', 0, 0, 2, 0), height: 'low' }]))).toBeNull();
+  it('loads a wall whose height is not a number at full height: never a refused save', () => {
+    const loaded = parseStoredLayout(withWalls([{ ...wall('a', 0, 0, 2, 0), height: 'low' }, { ...wall('b', 0, 1, 2, 1), height: null }]));
+    expect(loaded?.floors[0]?.interiorWalls).toEqual([wall('a', 0, 0, 2, 0), wall('b', 0, 1, 2, 1)]);
   });
 });
 
@@ -175,9 +179,78 @@ describe('decor on a half wall (#1178)', () => {
   });
 });
 
-describe('walking (#1178)', () => {
-  it('a half wall still blocks the walker', () => {
-    const colliders = buildWalkColliders([], [wall('low', -3, 0, 3, 0, { height: 0.5 })]);
-    expect(colliders.filter((collider) => collider.wall)).toHaveLength(1);
+describe('walking and seeing (#1178)', () => {
+  const across = (height?: number) => [wall('w', -3, 0, 3, 0, height === undefined ? {} : { height })];
+
+  it('a half wall still blocks the walker, up to its own top', () => {
+    const colliders = buildWalkColliders([], across(0.5)).filter((collider) => collider.wall);
+    expect(colliders).toHaveLength(1);
+    expect(colliders[0]!.top).toBeCloseTo(0.5, 9);
+    const to = resolveWalkerPosition({ x: 0, z: 1 }, { x: 0, z: -1 }, 0.3, [], across(1.1));
+    expect(to.z).toBeGreaterThan(0);
+  });
+
+  it('the view passes over a half wall you see over, not over a full or tall one', () => {
+    expect(sightBlocked(buildWalkColliders([], across(1.1)), 0, 1, 0, -1)).toBe(false);
+    expect(sightBlocked(buildWalkColliders([], across(1.8)), 0, 1, 0, -1)).toBe(true);
+    expect(sightBlocked(buildWalkColliders([], across()), 0, 1, 0, -1)).toBe(true);
+  });
+
+  it('a lamp lights over a half wall', () => {
+    const lamp = { x: 0, z: 1, range: 6, outdoors: false } as unknown as Parameters<typeof roomLampReach>[0][number];
+    expect(roomLampReach([lamp], { x: 0, z: -1 }, across(1.1))).toBeGreaterThan(0);
+    expect(roomLampReach([lamp], { x: 0, z: -1 }, across())).toBe(0);
+  });
+});
+
+describe('ceiling items over a half wall (#1178)', () => {
+  const pendant = makeItem({ id: 'pendant', type: 'pendant-light', name: 'Pendant', width: 0.4, depth: 0.4, height: 0.6, position: { x: 0, z: 0 } });
+  const reason = (height?: number) =>
+    collisionReason(pendant, [pendant], 10, 8, { interiorWalls: [wall('w', -3, 0, 3, 0, height === undefined ? {} : { height })], storeyHeight: 3 });
+
+  it('a pendant over a breakfast bar hangs clear of it', () => {
+    expect(reason(1.1)).toBeNull();
+  });
+
+  it('one hanging into a full partition is still refused', () => {
+    expect(reason()).toEqual({ kind: 'partition' });
+  });
+});
+
+describe('openings that grow on a half wall (#1178)', () => {
+  const low = wall('low', -3, 0, 3, 0, { height: 1.6 });
+  const window = makeItem({ id: 'win', type: 'window', name: 'Window', width: 0.8, depth: 0.1, height: 0.6, sillHeight: 0.9, position: { x: 0, z: 0 }, rotation: 0 });
+  const floor = makeFloor({ interiorWalls: [low], items: [window] });
+
+  it('refuses a height, a sill or a type that would rise above the wall, naming it', () => {
+    expect(halfWallRefusal(window, { ...window, height: 1.4 }, floor, CONTEXT)).toContain('Window');
+    expect(halfWallRefusal(window, { ...window, sillHeight: 1.2 }, floor, CONTEXT)).not.toBeNull();
+  });
+
+  it('lets it change within the wall, and anywhere on a full wall', () => {
+    expect(halfWallRefusal(window, { ...window, height: 0.7 }, floor, CONTEXT)).toBeNull();
+    const full = makeFloor({ interiorWalls: [wall('low', -3, 0, 3, 0)], items: [window] });
+    expect(halfWallRefusal(window, { ...window, height: 1.4 }, full, CONTEXT)).toBeNull();
+  });
+});
+
+describe('a low storey (#1178)', () => {
+  it('a stored height at or over the storey’s partitions is a full wall', () => {
+    // A 2.4 m storey's partitions stand 2.0 m.
+    expect(isHalfWall({ height: 2 }, 2)).toBe(false);
+    expect(isHalfWall({ height: 1.9 }, 2)).toBe(true);
+    expect(splitsRooms({ height: 1.3 }, 1.4)).toBe(false);
+    expect(splitsRooms({ height: 1.4 }, 1.4)).toBe(true);
+  });
+
+  it('the slider stops at the storey’s partition height', () => {
+    expect(halfWallMaxFor(2.6)).toBe(HALF_WALL_MAX_HEIGHT);
+    expect(halfWallMaxFor(1.44)).toBe(1.44);
+  });
+
+  it('draws and detects rooms as built', () => {
+    const outline = [{ x: -5, z: -4 }, { x: 5, z: -4 }, { x: 5, z: 4 }, { x: -5, z: 4 }];
+    expect(detectRooms([wall('d', 0, -4, 0, 4, { height: 1.45 })], outline, [], 1.44)).toHaveLength(2);
+    expect(detectRooms([wall('d', 0, -4, 0, 4, { height: 1.45 })], outline, [])).toHaveLength(1);
   });
 });

@@ -6,7 +6,8 @@ import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useT } from '../hooks/use-t';
 import { notifyRefusedOnce } from '../lib/editor-notices';
 import { formatMetres, lengthSliderStep } from '../lib/format';
-import { HALF_WALL_DEFAULT_HEIGHT, HALF_WALL_MAX_HEIGHT, HALF_WALL_MIN_HEIGHT, HALF_WALL_STEP } from '../lib/half-walls';
+import { HALF_WALL_DEFAULT_HEIGHT, HALF_WALL_MIN_HEIGHT, HALF_WALL_STEP, halfWallMaxFor, isHalfWallOn } from '../lib/half-walls';
+import { interiorWallHeight } from '../lib/storeys';
 import { entrancePlanOutline, ENTRANCE_WALL_ID } from '../lib/street';
 import { planWallHeight } from '../lib/wall-edit';
 import { smallText } from '../plotcraft/type-floor';
@@ -42,10 +43,14 @@ export function WallHeightRow({ wallId }: { wallId: string }): JSX.Element | nul
     actions.setInteriorWallHeight(wallId, height);
   };
 
-  const half = wall.height !== undefined;
+  // A height at or over the storey's partitions builds full, so it reads Full;
+  // the slider stops below them (#1178).
+  const half = isHalfWallOn(wall, floor);
+  const max = halfWallMaxFor(interiorWallHeight(floor));
+  const value = Math.min(max, half && wall.height !== undefined ? wall.height : HALF_WALL_DEFAULT_HEIGHT);
   const options = [
     { id: 'full', label: t('halfWalls.full'), height: null },
-    { id: 'half', label: t('halfWalls.half'), height: wall.height ?? HALF_WALL_DEFAULT_HEIGHT },
+    { id: 'half', label: t('halfWalls.half'), height: value },
   ] as const;
 
   return (
@@ -94,9 +99,9 @@ export function WallHeightRow({ wallId }: { wallId: string }): JSX.Element | nul
           <SliderRow
             label={t('halfWalls.top')}
             min={HALF_WALL_MIN_HEIGHT}
-            max={HALF_WALL_MAX_HEIGHT}
+            max={max}
             step={lengthSliderStep(HALF_WALL_STEP, unit)}
-            value={wall.height ?? HALF_WALL_DEFAULT_HEIGHT}
+            value={value}
             format={(value) => formatMetres(value, 2, unit)}
             onChange={(value) => setHeight(value)}
           />

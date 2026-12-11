@@ -7,5 +7,6 @@ export const halfWalls: Translation<typeof en> = {
   half: 'Media',
   top: 'Arriba',
   itemTooTall: 'El objeto «{item}» de esta pared no cabría bajo esa altura. Muévelo primero.',
+  openingTooTall: 'El objeto «{item}» sobresaldría por encima del murete en el que está.',
   decorAbove: 'Sobresaldría por encima del murete en el que cuelga.',
 };

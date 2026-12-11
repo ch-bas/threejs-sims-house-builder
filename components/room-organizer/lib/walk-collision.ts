@@ -17,6 +17,7 @@ import { canopyOf } from './canopy';
 import { BALCONY_RAIL_HEIGHT, COVER_POST, allShownBalconies, balconyRails, standingCovers } from './extensions';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding, rotatedHalfExtents, shellWalls, type ShellWall } from './footprint';
 import { gardenStandY } from './grounds';
+import { partitionHeight, splitsRooms } from './half-walls';
 import { isSolidHung, isWallHung, mountBand } from './mount-band';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isWallMounted } from './opening-snap';
 import { doorWalkNarrowed, doorWalkSpan } from './opening-style';
@@ -58,6 +59,11 @@ export interface WalkCollider {
    * walker (#566, #590). Furniture blocks the walker but not the view.
    */
   wall?: boolean;
+  /**
+   * A half wall you see over (#1178, `splitsRooms`): it still stops the
+   * walker, but no view (`sightBlocked`).
+   */
+  seeOver?: boolean;
 }
 
 export interface WalkerPosition {
@@ -191,8 +197,10 @@ export function buildWalkColliders(
     for (const [from, to] of solidRuns(wall, length, items, doorOwners)) {
       const mid = (from + to) / 2;
       colliders.push({
-        ...boxCollider(cx + ux * mid, cz + uz * mid, to - from, INTERIOR_WALL_THICKNESS, rotation, false, baseY, wallTop),
+        // A half wall (#1178) stops at its own top, still far over a step: it blocks the walker.
+        ...boxCollider(cx + ux * mid, cz + uz * mid, to - from, INTERIOR_WALL_THICKNESS, rotation, false, baseY, baseY + partitionHeight(wall, wallTop - baseY)),
         wall: true,
+        ...(splitsRooms(wall, wallTop - baseY) ? {} : { seeOver: true }),
       });
     }
   }
@@ -777,7 +785,7 @@ export function sightBlocked(
   const dx = x2 - x1;
   const dz = z2 - z1;
   for (const box of colliders) {
-    if (!box.wall) continue;
+    if (!box.wall || box.seeOver) continue;
     if (feetY !== undefined && !blocksAt(box, feetY)) continue;
     // The segment in the box's local frame.
     const ox = x1 - box.cx;

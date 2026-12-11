@@ -19,7 +19,7 @@ import { floorKeepOut } from '../floor-keep-out';
 import { cutoutRect, footprintOutline, shellWalls } from '../footprint';
 import { formatAmount, formatArea, formatNumber, formatSize, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { GROUND_PLAN_COLORS, shownGrounds } from '../grounds';
-import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWall } from '../half-walls';
+import { HALF_WALL_PLAN_ALPHA, HALF_WALL_PLAN_DASH, isHalfWallOn } from '../half-walls';
 import { escapeHtml } from '../html-escape';
 import { t } from '../i18n';
 import { floorLabel, groundLabel, itemLabel, shownHouseName } from '../i18n/names';
@@ -689,12 +689,12 @@ function renderInteriorWalls(
   const walls = floor.interiorWalls ?? [];
   if (walls.length === 0) return '';
   const width = fmt(Math.max(2, INTERIOR_WALL_THICKNESS * scale));
-  const lines = walls.filter((wall) => !isHalfWall(wall)).map(
+  const lines = walls.filter((wall) => !isHalfWallOn(wall, floor)).map(
     (wall) =>
       `<line class="interior-wall" x1="${px(wall.x1)}" y1="${py(wall.z1)}" x2="${px(wall.x2)}" y2="${py(wall.z2)}" stroke="${theme.interiorWall}" stroke-width="${width}" stroke-linecap="butt"/>`
   );
   // Half walls (#1178): a pale band with a dashed line down its middle, as on the canvas.
-  for (const wall of walls.filter(isHalfWall)) {
+  for (const wall of walls.filter((wall) => isHalfWallOn(wall, floor))) {
     const ends = `x1="${px(wall.x1)}" y1="${py(wall.z1)}" x2="${px(wall.x2)}" y2="${py(wall.z2)}"`;
     lines.push(
       `<g class="half-wall"><line ${ends} stroke="${theme.interiorWall}" stroke-opacity="${HALF_WALL_PLAN_ALPHA}" stroke-width="${width}" stroke-linecap="butt"/><line ${ends} stroke="${theme.interiorWall}" stroke-width="1" stroke-dasharray="${HALF_WALL_PLAN_DASH.join(' ')}"/></g>`
