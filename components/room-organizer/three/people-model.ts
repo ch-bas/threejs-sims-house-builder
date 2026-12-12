@@ -1,4 +1,4 @@
-import { markSharedGeometry } from './builder-utils';
+import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import {
   HEAD_BONE,
   type HairStyle,
@@ -14,9 +14,10 @@ type ThreeModule = typeof import('./three-runtime');
 
 /**
  * Rigged, animated people from Quaternius' Universal Animation Library
- * (CC0). The procedural figure in builders/human-figure.ts stays the
- * fallback: it renders until the model loads, and for good if it fails.
- * See assets/README.md for provenance and how people.glb is rebuilt.
+ * (CC0), or, in the realistic style, two Microsoft Rocketbox avatars (MIT).
+ * The procedural figure in builders/human-figure.ts stays the fallback: it
+ * renders until the model loads, and for good if it fails. See
+ * assets/README.md for provenance and how the files are rebuilt.
  */
 export const PEOPLE_CLIPS = {
   idle: 'Idle_Loop',
@@ -42,7 +43,42 @@ export const SIT_SURFACE_HEIGHT = 0.42;
 /** Ground speed (m/s) at which Walk_Loop's feet don't slide at timeScale 1. */
 export const WALK_CLIP_SPEED = 1.1;
 
+/**
+ * Which people the scene draws: the dressed mannequin (people.glb), or two
+ * Microsoft Rocketbox avatars, a woman and a man (people-rb.glb, built by
+ * scripts/build-people-rocketbox.mjs). A spike: the mannequin stays the
+ * default, and `?people=realistic` in the page URL picks the avatars.
+ */
+export type PeopleStyle = 'mannequin' | 'realistic';
+
+let styleOverride: PeopleStyle | null = null;
+
+export function peopleStyle(): PeopleStyle {
+  if (styleOverride) return styleOverride;
+  if (typeof location === 'undefined') return 'mannequin';
+  return new URLSearchParams(location.search).get('people') === 'realistic' ? 'realistic' : 'mannequin';
+}
+
+/** Tests only: force a style (null: back to the URL). */
+export function setPeopleStyleForTests(style: PeopleStyle | null): void {
+  styleOverride = style;
+}
+
+/**
+ * The Rocketbox bodies' own measures, taken from people-rb.glb by playing its
+ * clips on each body scaled to 1.75 m (like the constants above): where the
+ * hips sit behind the feet (sit_down_chair steps back a whole thigh), the
+ * seat surface under them (the lowest point of the seat of the trousers in
+ * sit_chair_idle), and the walk's ground speed before the build took its
+ * travel out (1.214 and 1.012 m/s on the 1.743 and 1.824 m rigs).
+ */
+const ROCKETBOX_BODIES = {
+  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.46, walkClipSpeed: 1.22 },
+  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.424, walkClipSpeed: 0.97 },
+} as const;
+
 export interface PeopleModel {
+  style: PeopleStyle;
   scene: ThreeNS.Group;
   animations: ThreeNS.AnimationClip[];
   /** Standing height of the model in its own units (feet at y = 0). */
@@ -56,6 +92,19 @@ export interface PeopleModel {
    * group layout (`lookGeometry`). Shared by every person.
    */
   lookGeometries: Map<ThreeNS.BufferGeometry, Map<string, ThreeNS.BufferGeometry>>;
+  /** Where the seated hips sit behind the feet, at 1.75 m (`SIT_HIP_BACK`). */
+  sitHipBack: number;
+  /** The seat height the sitting pose suits, at 1.75 m (`SIT_SURFACE_HEIGHT`). */
+  sitSurfaceHeight: number;
+  /** Ground speed of the walk clip at timeScale 1, at 1.75 m (`WALK_CLIP_SPEED`). */
+  walkClipSpeed: number;
+  /** The dance clip plays once (the avatars wave instead; a wave doesn't loop). */
+  danceOnce: boolean;
+  /**
+   * Realistic style: every body, the woman first; the model itself is the
+   * first. Mannequin: absent (one body, dressed per person).
+   */
+  bodies?: readonly PeopleModel[];
 }
 
 export interface PersonOptions {
@@ -88,6 +137,12 @@ export function loadPeopleModel(THREE: ThreeModule): Promise<PeopleModel | null>
         ]);
         // webpack emits the file with a content hash and applies the Pages
         // assetPrefix, so this URL is right in dev and on GitHub Pages.
+        if (peopleStyle() === 'realistic') {
+          const url = new URL('../assets/people-rb.glb', import.meta.url).href;
+          const gltf = await new GLTFLoader().loadAsync(url);
+          model = prepareRealisticPeople(THREE, gltf.scenes, gltf.animations, SkeletonUtils.clone);
+          return model;
+        }
         const url = new URL('../assets/people.glb', import.meta.url).href;
         const gltf = await new GLTFLoader().loadAsync(url);
         model = preparePeopleModel(THREE, gltf.scene, gltf.animations, SkeletonUtils.clone);
@@ -126,7 +181,95 @@ export function preparePeopleModel(
   });
   const hair = buildHairGeometries(THREE, scene);
   for (const parts of hair.values()) parts.forEach(markSharedGeometry);
-  return { scene, animations, height: height > 0 ? height : 1.8, cloneSkinned, hair, lookGeometries: new Map() };
+  return {
+    style: 'mannequin',
+    scene,
+    animations,
+    height: height > 0 ? height : 1.8,
+    cloneSkinned,
+    hair,
+    lookGeometries: new Map(),
+    sitHipBack: SIT_HIP_BACK,
+    sitSurfaceHeight: SIT_SURFACE_HEIGHT,
+    walkClipSpeed: WALK_CLIP_SPEED,
+    danceOnce: false,
+  };
+}
+
+/**
+ * people-rb.glb's clips are named `<body>/<key of PEOPLE_CLIPS>`; each body
+ * gets its own, renamed to the mannequin's names so every caller finds them
+ * the same way. The Rocketbox take of sitting idle stands in for the
+ * mannequin's seated talk too.
+ */
+function bodyClips(animations: readonly ThreeNS.AnimationClip[], body: string): ThreeNS.AnimationClip[] {
+  const clips: ThreeNS.AnimationClip[] = [];
+  for (const clip of animations) {
+    const [owner, key] = clip.name.split('/');
+    if (owner !== body || !key || !Object.hasOwn(PEOPLE_CLIPS, key)) continue;
+    clip.name = PEOPLE_CLIPS[key as keyof typeof PEOPLE_CLIPS];
+    clips.push(clip);
+  }
+  return clips;
+}
+
+/**
+ * The two Rocketbox bodies, one scene each, wearing their own clothes and
+ * textures: no regions, no hair meshes. The textures are shared by every
+ * person (each person's materials are its own copies), so they are flagged
+ * shared and freed by `releasePeopleGeometry`. The hair and lashes card
+ * blends; its alpha test keeps the cut-out out of the shadow map's quads.
+ * Exposed for tests.
+ */
+export function prepareRealisticPeople(
+  THREE: ThreeModule,
+  scenes: readonly ThreeNS.Group[],
+  animations: readonly ThreeNS.AnimationClip[],
+  cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D
+): PeopleModel {
+  const bodies = (['female', 'male'] as const).flatMap((body) => {
+    const scene = scenes.find((candidate) => candidate.name === body);
+    if (!scene) return [];
+    scene.traverse((node) => {
+      const mesh = node as ThreeNS.Mesh;
+      if (!mesh.isMesh) return;
+      markSharedGeometry(mesh.geometry);
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const standard = material as ThreeNS.MeshStandardMaterial;
+        if (standard.map) markSharedTexture(standard.map);
+        if (standard.transparent) standard.alphaTest = 0.35;
+      }
+    });
+    const box = new THREE.Box3().setFromObject(scene);
+    const height = box.max.y - Math.min(0, box.min.y);
+    const measures = ROCKETBOX_BODIES[body];
+    const model: PeopleModel = {
+      style: 'realistic',
+      scene,
+      animations: bodyClips(animations, body),
+      height: height > 0 ? height : 1.75,
+      cloneSkinned,
+      hair: new Map(),
+      lookGeometries: new Map(),
+      ...measures,
+      danceOnce: true,
+    };
+    return [model];
+  });
+  const [first] = bodies;
+  if (!first) throw new Error('people-rb.glb has no bodies');
+  return { ...first, bodies };
+}
+
+/**
+ * The body a person is drawn with: the model itself for the mannequin; for
+ * the avatars, by the seat's parity (walkers alternate, placed people go by
+ * their id's hash).
+ */
+export function pickBody(source: PeopleModel, seed: number): PeopleModel {
+  const bodies = source.bodies;
+  if (!bodies || bodies.length === 0) return source;
+  return bodies[Math.abs(seed) % bodies.length] ?? source;
 }
 
 /**
@@ -180,6 +323,7 @@ export function clonePerson(
   look: PersonLook,
   options: PersonOptions = {}
 ): ThreeNS.Object3D {
+  if (source.style === 'realistic') return cloneRealisticPerson(source, options);
   const root = source.cloneSkinned(source.scene);
   const opacity = options.opacity ?? 1;
   const cache = new Map<number, ThreeNS.MeshStandardMaterial>();
@@ -227,6 +371,39 @@ export function clonePerson(
 }
 
 /**
+ * A Rocketbox body with its own skeleton and its own copies of the body's
+ * materials (sharing their textures): its own clothes, so `look` doesn't
+ * apply. A ghost fades, a collision glows red, like the mannequin.
+ */
+function cloneRealisticPerson(source: PeopleModel, options: PersonOptions): ThreeNS.Object3D {
+  const root = source.cloneSkinned(source.scene);
+  const opacity = options.opacity ?? 1;
+  const copies = new Map<ThreeNS.Material, ThreeNS.Material>();
+  const copy = (material: ThreeNS.Material) => {
+    let made = copies.get(material);
+    if (!made) {
+      const standard = material.clone() as ThreeNS.MeshStandardMaterial;
+      if (opacity < 1) {
+        standard.transparent = true;
+        standard.opacity = opacity;
+      }
+      if (options.collision) standard.emissive.setHex(0x7f1d1d);
+      made = standard;
+      copies.set(material, made);
+    }
+    return made;
+  };
+  root.traverse((node) => {
+    const mesh = node as ThreeNS.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  });
+  return root;
+}
+
+/**
  * Pick a person by the box it stands in instead of its skinned triangles
  * (#284): three skins every tested vertex on the CPU, ~13.7k triangles per
  * hover move. The box is `box` in `frame`'s local space; the hit reports
@@ -256,10 +433,17 @@ export function pickByBox(THREE: ThreeModule, frame: ThreeNS.Object3D, box: Thre
  * stays cached; the next renderer uploads it again on first draw.
  */
 export function releasePeopleGeometry(): void {
-  model?.scene.traverse((node) => {
-    const mesh = node as ThreeNS.Mesh;
-    if (mesh.isMesh) mesh.geometry.dispose();
-  });
+  for (const body of model?.bodies ?? (model ? [model] : [])) {
+    body.scene.traverse((node) => {
+      const mesh = node as ThreeNS.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      // The avatars' textures, shared by every person (prepareRealisticPeople).
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        (material as ThreeNS.MeshStandardMaterial).map?.dispose();
+      }
+    });
+  }
   for (const parts of model?.hair.values() ?? []) parts.forEach((geometry) => geometry.dispose());
   for (const views of model?.lookGeometries.values() ?? []) views.forEach((geometry) => geometry.dispose());
 }

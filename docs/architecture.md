@@ -47,13 +47,14 @@ scripts/
 ├── release-notes.d.mts                  Types of release-notes.mjs's export, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
-├── licenses/                            Licence texts of the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign), for third-party-notices.mjs
+├── licenses/                            Licence texts for third-party-notices.mjs: the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign) and Microsoft Rocketbox (people-rb.glb)
 ├── check-bundle.mjs                     CI: gzip sizes of the export (first-load JS, largest chunk, CSS) against bundle-budget.json (#732)
 ├── check-bundle.d.mts                   Types for check-bundle.mjs, for its unit test
 ├── bundle-budget.json                   The gzip budgets check-bundle.mjs enforces; raised with `npm run check:bundle -- --update`
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
-└── build-people-glb.mjs                 Rebuilds assets/people.glb from the Universal Animation Library
+├── build-people-glb.mjs                 Rebuilds assets/people.glb from the Universal Animation Library
+└── build-people-rocketbox.mjs           Builds assets/people-rb.glb (two Microsoft Rocketbox avatars and their clips) for the realistic people style
 components/
 ├── ui/                                  shadcn-style primitives
 └── room-organizer/
@@ -393,7 +394,7 @@ components/
     │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
     │   │   ├── builders-pets.ts         The pet's things (#1123): pet bed, bowls, cat tree, pet flap
     │   │   └── builders-structure.ts    Door, window, stairs
-    │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
+    │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names; the realistic style (people-rb.glb, two bodies, `pickBody`)
     │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone
     │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
@@ -465,6 +466,7 @@ components/
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
     ├── plotcraft/type-floor.ts          Small label sizes, tight line-heights and caps tracking through the hi/zh/ja floor tokens (#1148)
     ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
+    ├── assets/people-rb.glb             Two Rocketbox avatars (MIT) and their clips, for the realistic people style
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors

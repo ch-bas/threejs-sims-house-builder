@@ -1,5 +1,5 @@
 import { type BuilderContext, cornerPositions, material, mesh } from '../builder-utils';
-import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, pickByBox } from '../people-model';
+import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, pickBody, pickByBox } from '../people-model';
 import { hashSeed, lookForSeed } from '../people-outfits';
 import { FIGURE_HEIGHT, buildHumanFigure } from './human-figure';
 import type * as ThreeNS from 'three';
@@ -13,12 +13,16 @@ export function buildPerson(ctx: BuilderContext): ThreeNS.Group {
  * loaded — the scene rebuilds furniture once it has (see usePeopleModel).
  */
 function buildRiggedPerson({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group | null {
-  const people = getPeopleModel();
+  const model = getPeopleModel();
+  const seed = hashSeed(item.id);
+  // The realistic style alternates its woman and man by the id's hash.
+  const people = model && pickBody(model, seed);
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
   // The item colour is the top; the rest of the outfit, the skin and the hair
-  // follow from the id, so a person keeps their look across rebuilds.
-  const look = { ...lookForSeed(hashSeed(item.id)), top: new THREE.Color(baseColor).getHex() };
+  // follow from the id, so a person keeps their look across rebuilds. The
+  // realistic bodies wear their own clothes and ignore the look.
+  const look = { ...lookForSeed(seed), top: new THREE.Color(baseColor).getHex() };
   const person = clonePerson(THREE, people, look, { opacity, collision: hasCollision });
   // Sample the idle clip once to leave the skeleton in a relaxed stance. The
   // mixer is dropped rather than stopped: stopping restores the T-pose.

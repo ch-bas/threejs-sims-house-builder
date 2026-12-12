@@ -119,7 +119,7 @@ export function noticesText(packages, bundled, assets) {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
-/** The fonts in app/fonts and the people model, with their notices. */
+/** The fonts in app/fonts and the people models, with their notices. */
 async function assetNotices(root) {
   const fonts = path.join(root, 'app/fonts');
   return [
@@ -129,6 +129,11 @@ async function assetNotices(root) {
       name: 'people.glb: mannequin and animations from the Universal Animation Library by Quaternius',
       license: 'CC0-1.0',
       text: 'Released into the public domain under CC0 1.0 Universal; no attribution is required.\nhttps://quaternius.itch.io/universal-animation-library\nhttps://creativecommons.org/publicdomain/zero/1.0/',
+    },
+    {
+      name: 'people-rb.glb: avatars and animations from Microsoft Rocketbox',
+      license: 'MIT',
+      text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox`,
     },
   ];
 }

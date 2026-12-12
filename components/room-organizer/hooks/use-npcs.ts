@@ -47,13 +47,14 @@ import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
   PEOPLE_CLIPS,
+  type PeopleModel,
   SIT_HIP_BACK,
   SIT_SURFACE_HEIGHT,
   WALK_CLIP_SPEED,
-  type PeopleModel,
   clonePerson,
   findClip,
   getPeopleModel,
+  pickBody,
 } from '../three/people-model';
 import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
@@ -172,6 +173,10 @@ export interface NpcAnimation {
   pickUp?: ThreeNS.AnimationAction | null;
   sit?: NpcSitAnimation | null;
   current: ThreeNS.AnimationAction;
+  /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
+  sitHipBack?: number;
+  sitSurfaceHeight?: number;
+  walkClipSpeed?: number;
 }
 
 export interface NpcSitAnimation {
@@ -989,7 +994,7 @@ function createNpc(
   floorY: number,
   floorIndex: number,
   index: number,
-  people: PeopleModel | null,
+  model: PeopleModel | null,
   others: readonly NpcState[],
   avoid: PlayerBody | null = null,
   bubbles: NeedBubbleAtlas | null = null,
@@ -1006,6 +1011,8 @@ function createNpc(
   let rig: HumanFigureRig | null = null;
   let anim: NpcAnimation | null = null;
 
+  // The realistic style alternates its woman and man.
+  const people = model && pickBody(model, index);
   const clip = (name: string) => (people ? findClip(people, name) : null);
   const walkClip = clip(PEOPLE_CLIPS.walk);
   const idleClip = clip(PEOPLE_CLIPS.idle);
@@ -1030,7 +1037,7 @@ function createNpc(
     const stand = present([action(idleClip), action(clip(PEOPLE_CLIPS.talk))]);
     const interact = action(clip(PEOPLE_CLIPS.interact), true);
     const pickUp = action(clip(PEOPLE_CLIPS.pickUp), true);
-    const activities = present([action(clip(PEOPLE_CLIPS.dance)), interact, pickUp]);
+    const activities = present([action(clip(PEOPLE_CLIPS.dance), people.danceOnce), interact, pickUp]);
     const down = action(clip(PEOPLE_CLIPS.sitDown), true);
     const up = action(clip(PEOPLE_CLIPS.standUp), true);
     const sitIdle = present([action(clip(PEOPLE_CLIPS.sitIdle)), action(clip(PEOPLE_CLIPS.sitTalk))]);
@@ -1038,7 +1045,19 @@ function createNpc(
     walk.play();
     // Desynchronise the walkers so their steps don't land in unison.
     walk.time = Math.random() * walkClip.duration;
-    anim = { mixer, walk, stand, activities, interact, pickUp, sit, current: walk };
+    anim = {
+      mixer,
+      walk,
+      stand,
+      activities,
+      interact,
+      pickUp,
+      sit,
+      current: walk,
+      sitHipBack: people.sitHipBack,
+      sitSurfaceHeight: people.sitSurfaceHeight,
+      walkClipSpeed: people.walkClipSpeed,
+    };
   } else {
     const figure = buildHumanFigure(THREE, {
       top: new THREE.MeshStandardMaterial({ color: pick(palette), roughness: 0.8 }),
@@ -1076,7 +1095,7 @@ function createNpc(
   scene.add(group);
 
   const speed = 0.6 + Math.random() * 0.5;
-  if (anim) anim.walk.timeScale = speed / WALK_CLIP_SPEED;
+  if (anim) anim.walk.timeScale = speed / (anim.walkClipSpeed ?? WALK_CLIP_SPEED);
 
   const npc: NpcState = {
     group,
@@ -2116,14 +2135,14 @@ function bumpsPlayer(npc: NpcState, player: PlayerBody, x: number, z: number): b
 
 /** Where the feet stand so the sitting clip lands the hips on the seat, into `out`. */
 function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): void {
-  const back = SIT_HIP_BACK * npc.scale;
+  const back = (npc.anim?.sitHipBack ?? SIT_HIP_BACK) * npc.scale;
   out.x = seat.x + Math.sin(seat.rotation) * back;
   out.z = seat.z + Math.cos(seat.rotation) * back;
 }
 
 /** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
 function sitLift(npc: NpcState, seat: NpcSeat): number {
-  return clamp(seat.seatHeight - SIT_SURFACE_HEIGHT * npc.scale, -0.05, 0.2);
+  return clamp(seat.seatHeight - (npc.anim?.sitSurfaceHeight ?? SIT_SURFACE_HEIGHT) * npc.scale, -0.05, 0.2);
 }
 
 function randomOf<T>(list: readonly T[], random: () => number): T {

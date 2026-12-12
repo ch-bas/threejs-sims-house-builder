@@ -173,6 +173,11 @@ written at build time by `scripts/third-party-notices.mjs`.
   from Quaternius' [Universal Animation Library](https://quaternius.itch.io/universal-animation-library),
   CC0 1.0. Thank you, Quaternius. Details in
   [`assets/README.md`](components/room-organizer/assets/README.md).
+- `components/room-organizer/assets/people-rb.glb` — two avatars and their
+  animations from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
+  MIT License, Copyright (c) 2020 Microsoft
+  ([notice](scripts/licenses/microsoft-rocketbox.txt)). Used only by the
+  optional realistic people style.
 - `app/fonts/` — the [Sora](https://github.com/sora-xor/sora-font) and
   [Nunito](https://github.com/googlefonts/nunito) typefaces, SIL Open Font
   License 1.1 ([Sora](app/fonts/Sora-OFL.txt), [Nunito](app/fonts/Nunito-OFL.txt)).
