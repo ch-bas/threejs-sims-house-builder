@@ -150,7 +150,8 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     const length = Math.min(0.36, armFront - 0.01);
     for (const dx of [-1, 1]) {
       const color = pillowColors[(dx + 1) / 2 % pillowColors.length]!;
-      const pillowMat = surfaceMaterial(ctx, color, 'fabric', { detailed: true });
+      // Plain fabric: the weave detail needs UVs in metres, which a capsule lacks.
+      const pillowMat = surfaceMaterial(ctx, color, 'fabric');
       const geometry = new THREE.CapsuleGeometry(radius, length - 2 * radius, 6, 16).rotateX(Math.PI / 2);
       const pillow = mesh(THREE, geometry, pillowMat);
       pillow.position.set(dx * (w / 2 - radius - 0.005), armTop + radius * 0.85, armFront - 0.01 - length / 2);
