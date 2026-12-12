@@ -1,20 +1,25 @@
 'use client';
 
+import { useState } from 'react';
 import portraits from '../assets/person-portraits.webp';
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
+import { withSingleSlashes } from '../lib/asset-url';
 import { personBodyLabel } from '../lib/i18n/names';
 import { PERSON_BODY_NAMES, nextPersonBody, personBodyIndex, personBodyOf } from '../lib/person-look';
+import { Icon } from '../plotcraft/icon';
 import type { CatalogItem, FurnitureItem, PersonBodyName } from '../lib/types';
 
 /**
  * The eight bodies' portraits (#1201): one WebP strip, a square cell per
  * body in PERSON_BODIES order, rendered from the people files by
  * scripts/build-person-portraits.mjs and committed. A static import, so the
- * file is fetched only when a portrait first shows.
+ * file is fetched only when a portrait first shows; its src without the
+ * doubled slash the Pages assetPrefix leaves, so the service worker's
+ * precache serves it offline.
  */
-const STRIP_SRC: string = typeof portraits === 'string' ? portraits : (portraits as { src: string }).src;
+const STRIP_SRC: string = withSingleSlashes(typeof portraits === 'string' ? portraits : (portraits as { src: string }).src);
 
 export interface PersonPortraitProps {
   body: PersonBodyName;
@@ -23,25 +28,45 @@ export interface PersonPortraitProps {
   className?: string;
 }
 
-/** One body's portrait, decorative: whatever shows it names the body. */
+/**
+ * One body's portrait, decorative: whatever shows it names the body. The
+ * strip is an image clipped to the body's cell; if it can't load, a person
+ * icon stands in rather than an empty box.
+ */
 export function PersonPortrait({ body, size, className }: PersonPortraitProps): JSX.Element {
+  const [failed, setFailed] = useState(false);
   return (
     <span
       aria-hidden="true"
       data-person-portrait={body}
       {...(className ? { className } : {})}
       style={{
-        display: 'block',
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         width: size,
         height: size,
         flexShrink: 0,
+        overflow: 'hidden',
         borderRadius: 6,
-        backgroundImage: `url(${STRIP_SRC})`,
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: `${size * PERSON_BODY_NAMES.length}px ${size}px`,
-        backgroundPosition: `${-size * personBodyIndex(body)}px 0`,
       }}
-    />
+    >
+      {failed ? (
+        <Icon name="person" size={Math.round(size * 0.6)} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={STRIP_SRC}
+          alt=""
+          draggable={false}
+          width={size * PERSON_BODY_NAMES.length}
+          height={size}
+          onError={() => setFailed(true)}
+          style={{ position: 'absolute', top: 0, left: -size * personBodyIndex(body), maxWidth: 'none', height: size, pointerEvents: 'none' }}
+        />
+      )}
+    </span>
   );
 }
 
@@ -108,9 +133,11 @@ export function PersonBodyPicker({ item, onPick, disabled = false, title, labelW
               title={title ?? name}
               onClick={() => pick(body)}
               onKeyDown={(event) => onRovingKeyDown(event, (index) => pick(PERSON_BODY_NAMES[index]!))}
-              className={`pc-tile${checked ? ' pc-tile--active' : ''}`}
+              // pc-person-body: 44 px tall on a touch screen (globals.css).
+              className={`pc-tile pc-person-body${checked ? ' pc-tile--active' : ''}`}
               style={{
                 display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
                 padding: 2,
                 borderRadius: 8,

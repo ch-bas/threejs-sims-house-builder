@@ -204,6 +204,7 @@ components/
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623); where each backrest's inner face is; where a sofa's or an armchair's base stops under the seat, and how far a sitter sinks into its cushions
     │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed) and the seat rules drawn from them
+    │   ├── asset-url.ts                 A static asset's URL without the doubled slash the Pages assetPrefix leaves, so the service worker's precache matches (#1201)
     │   ├── person-look.ts               Who a placed person is (#1201): `personBody` (absent is the body its id's hash gives, as before), the storey's next body for the catalogue card
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
