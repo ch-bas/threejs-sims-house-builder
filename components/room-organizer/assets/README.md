@@ -106,3 +106,12 @@ skeleton (where the hips sit, the seat height the sitting pose suits, the
 buttocks and shins, the walk's speed), are in `lib/person-measures.ts`;
 re-measure them when the files are rebuilt from other avatars or clips
 (`three/people-model.test.ts` checks every body against them).
+
+## person-portraits.webp
+
+The eight bodies' portraits for the person picker and the catalogue card
+(#1201): one 96 px square per body, in `PERSON_BODIES` order, head and
+shoulders in the idle pose on a transparent ground. Rendered from
+people-rb.glb and people-rb-more.glb (so the same Microsoft Rocketbox MIT
+licence applies) by `scripts/build-person-portraits.mjs`; rerun it when
+those files change.

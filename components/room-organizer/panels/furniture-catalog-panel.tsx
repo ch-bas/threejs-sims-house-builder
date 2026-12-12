@@ -16,11 +16,12 @@ import { catalogDragKey, withVariant } from '../lib/catalog-variants';
 import { CCTV_MODELS } from '../lib/cctv-models';
 import { CATEGORIES, FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
-import { catalogueName, categoryLabel, variantLabel } from '../lib/i18n/names';
+import { catalogueName, categoryLabel, personBodyLabel, variantLabel } from '../lib/i18n/names';
 import { Icon, iconForCategory, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { smallText } from '../plotcraft/type-floor';
 import { CareerLockBadge } from './catalog-strip';
 import { CctvMenu } from './cctv-menu';
+import { PersonPortrait, useNextPersonBody, withNextPerson } from './person-picker';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { CatalogItem, CategoryMeta, FurnitureCategory } from '../lib/types';
 
@@ -50,6 +51,7 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
   // Career unlocks (#1026): game mode only; a locked tile shows its level.
   const { lockedLevel, lockReason } = useCareerLocks();
   const { pickOf, setPick } = useVariantPicks();
+  const nextBody = useNextPersonBody();
   const [filter, setFilter] = useState<FilterKey>('all');
   // The search lives in the editor view store, shared with the 3D highlight;
   // subscribing here keeps a keystroke from re-rendering the drawer (#148).
@@ -112,7 +114,8 @@ export function FurnitureCatalogPanel({ onAdd }: FurnitureCatalogPanelProps): JS
           <div ref={gridRef} className="grid grid-cols-3 gap-2 max-h-[460px] overflow-y-auto pr-1">
             {filtered.map((entry, index) => {
               // The tile places the colour its dots picked (#621).
-              const item = withVariant(entry, pickOf(entry));
+              // A person tile places, and shows, the storey's next body (#1201).
+              const item = withNextPerson(withVariant(entry, pickOf(entry)), nextBody);
               const blockedReason =
                 catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
               const add = () => {
@@ -227,7 +230,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
   const price = overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
   const variant = entry.variants?.[picked]?.name;
-  const colour = variant === undefined ? undefined : variantLabel(variant);
+  // A person names the body it places (#1201), as a colour does.
+  const colour = item.personBody ? personBodyLabel(item.personBody) : variant === undefined ? undefined : variantLabel(variant);
   const tile = (
     <button
       type="button"
@@ -263,7 +267,11 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
       }`}
     >
       <div className="flex items-center justify-center aspect-square text-3xl bg-muted/40">
-        <Icon name={iconForItem(item.type, item.category, item.openingStyle)} size={30} />
+        {item.personBody ? (
+          <PersonPortrait body={item.personBody} size={44} />
+        ) : (
+          <Icon name={iconForItem(item.type, item.category, item.openingStyle)} size={30} />
+        )}
       </div>
       <div className="px-1.5 py-1 text-center">
         <p className="pc-fit-clamp text-[10px] leading-tight font-medium truncate">{name}</p>

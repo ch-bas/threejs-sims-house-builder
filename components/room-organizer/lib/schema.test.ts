@@ -695,7 +695,8 @@ describe('persisted-field whitelist and bounds (#350)', () => {
     // A switch, so its lamp links (#1112) are kept: they name the lamp beside it.
     // A rest (#1115) is only kept on a real surface: lib/stacking.test.ts covers it.
     // A model ref (#1179) is only kept on a piece of My furniture: lib/model-import.schema.test.ts covers it.
-    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel' | 'modelRef'> = {
+    // A body and a pose (#1201, #1202) are only kept on a person: lib/person-look.test.ts covers them.
+    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel' | 'modelRef' | 'personBody' | 'personPose'> = {
       id: 'cam',
       type: 'light-switch',
       name: 'Camera',
