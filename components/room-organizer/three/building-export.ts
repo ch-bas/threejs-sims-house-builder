@@ -244,10 +244,32 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
   root.traverse((node) => {
     const material = (node as ThreeNS.Mesh).material as ThreeNS.Material | ThreeNS.Material[] | undefined;
     if (!material) return;
-    for (const m of Array.isArray(material) ? material : [material]) stripRelief(m);
+    for (const m of Array.isArray(material) ? material : [material]) {
+      stripRelief(m);
+      writeMapsAsPng(m);
+    }
     // Which face of a wall is outdoors is a lighting detail of the view (#814).
     (node as ThreeNS.Mesh).geometry.deleteAttribute(OUTSIDE_FACE_ATTRIBUTE);
   });
 
   return root;
+}
+
+/**
+ * The people's textures come from WebP (assets/people-rb.glb), and
+ * GLTFExporter writes a texture in the format it was loaded from, adding
+ * `EXT_texture_webp` to the file's required extensions: a viewer without
+ * it would refuse the house. The file gets PNG copies instead. The
+ * material is the person's own (`clonePerson`), so the view keeps its maps;
+ * the copies share the image and go with the export's disposal.
+ */
+function writeMapsAsPng(material: ThreeNS.Material): void {
+  const slots = material as unknown as Record<string, unknown>;
+  for (const key of Object.keys(slots)) {
+    const texture = slots[key] as ThreeNS.Texture | null | undefined;
+    if (!texture || (texture as { isTexture?: boolean }).isTexture !== true || texture.userData.mimeType !== 'image/webp') continue;
+    const copy = texture.clone();
+    copy.userData.mimeType = 'image/png';
+    slots[key] = copy;
+  }
 }

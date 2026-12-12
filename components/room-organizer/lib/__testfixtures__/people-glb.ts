@@ -1,5 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** This folder: under jsdom `import.meta.url` is still the file's, but `new URL` resolves against the page. */
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
  * assets/people-rb.glb without its images, for tests that parse it with
@@ -7,7 +11,7 @@ import { fileURLToPath } from 'node:url';
  * textures for ever. Everything else is the file as shipped.
  */
 export function peopleGlbWithoutImages(): ArrayBuffer {
-  const bytes = readFileSync(fileURLToPath(new URL('../../assets/people-rb.glb', import.meta.url)));
+  const bytes = readFileSync(join(HERE, '../../assets/people-rb.glb'));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jsonLength = view.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as {
