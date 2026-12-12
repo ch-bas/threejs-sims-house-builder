@@ -1169,9 +1169,13 @@ the hips land at most `SEAT_FRONT_REACH` (0.184 m: the nearest shins, 0.212
 m ahead of the hips more than 4 cm under the seat, at the shortest walker,
 less 1.5 cm) behind its front, so the shins clear it; on the deep 0.9 m
 sofa that sits the walker forward of the backrest, as a person whose thighs
-are shorter than the seat sits. A seat with under 10 cm to stand in front of
-the hips is not used, but for a meal seat pulled out from under its table;
-the stand point also keeps 16 cm inside the outer walls (`SeatGround.inShell`). The feet stand the body's
+are shorter than the seat sits. With under 10 cm to stand in front of the
+hips, a chair at a table is pulled out (the walker stands 5 cm clear of its
+seat), a bed keeps its places, any other seat keeps the room it has, and
+only a seat with none at all is not used (`householdLacks` reads the seats
+the same way, so goals agree with the walkers); the stand point also keeps
+16 cm inside the outer walls (`SeatGround.inShell`, from `seatGround(nav)`,
+which the career's house world uses too). The feet stand the body's
 `sitHipBack` in front of the hips, so sit_down_chair lands the hips on the
 spot, and the root is lifted by the seat height less the body's
 `sitSurfaceHeight` (clamped to −5..+20 cm, so feet never sink: a low bed
