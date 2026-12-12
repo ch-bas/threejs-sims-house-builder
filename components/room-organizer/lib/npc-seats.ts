@@ -112,6 +112,12 @@ const STAND_CLEARANCE = 0.16;
 /** Points tested in front of the hips for `standRoom`, this far apart (m). */
 const STAND_STEP = 0.02;
 /**
+ * Less room than this (m) in front of the hips and a walker would stand on
+ * the seat itself to sit down: the seat is not used, but for a meal seat,
+ * which is pulled out from under its table.
+ */
+const MIN_STAND_ROOM = 0.1;
+/**
  * Where a pushed-in chair's way in is tested to (#904): this far (m) in
  * front of a point `HIP_FORWARD` of the depth forward of its centre. A
  * chair whose way in to there crosses only the table it faces is tucked in
@@ -190,7 +196,7 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * walkers pass it over. Where the feet go to sit is the stand point:
  * `SIT_FEET_FORWARD` in front of the hips, or less where a table, a desk or
  * an outer wall is in front (`standRoom`); the walker is drawn in as it
- * sits.
+ * sits. With under `MIN_STAND_ROOM` the seat is left out.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
@@ -248,6 +254,9 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
           mealOnly = table !== null && wayIn(table);
         }
       }
+      // Nowhere to stand but on the seat: a walker can't sit down here, unless
+      // it pulls the chair out from under a table to eat (`mealOnly`).
+      if (room < MIN_STAND_ROOM && !mealOnly) continue;
       seats.push({
         key: `${item.id}:${slot}`,
         itemId: item.id,

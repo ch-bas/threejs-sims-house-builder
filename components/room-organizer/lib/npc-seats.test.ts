@@ -182,14 +182,19 @@ describe('findNpcSeats', () => {
     });
 
     it('a chair tucked under something that is not a table, or a table it does not face, keeps its blocked front', () => {
-      // Under a counter: no meal there, and no other seat either.
+      // Under a counter: no meal there, and nowhere to stand to sit down (the
+      // hips are under the top): no seat at all.
       const counter = [item('counter', 'counter', 0, -0.3, 1.2, 0.6), item('chair', 'chair', 0, 0, 0.45, 0.45, Math.PI)];
-      const found = seatsAt(counter).find((candidate) => candidate.itemId === 'chair')!;
+      expect(seatsAt(counter).find((candidate) => candidate.itemId === 'chair')).toBeUndefined();
+      // Pulled out a little, its front still blocked: a seat with no meal, its blocked front kept.
+      const near = [item('counter', 'counter', 0, -0.62, 1.2, 0.6), item('chair', 'chair', 0, 0, 0.45, 0.45, Math.PI)];
+      const found = seatsAt(near).find((candidate) => candidate.itemId === 'chair')!;
       expect(found.mealOnly).toBeUndefined();
-      expect([found.approachX, found.approachZ]).toEqual([frontOf(counter, 'chair').approachX, frontOf(counter, 'chair').approachZ]);
+      expect([found.approachX, found.approachZ]).toEqual([frontOf(near, 'chair').approachX, frontOf(near, 'chair').approachZ]);
       // Backed into a table: a blocked front it faces away from.
       const backed = [item('table', 'dining-table', 0, 0.6, 1.8, 1.0), item('chair', 'dining-chair', -0.7, 0.6, 0.45, 0.45, -Math.PI / 2)];
-      expect(seatsAt(backed).find((candidate) => candidate.itemId === 'chair')!.mealOnly).toBeUndefined();
+      // (Its hips under the top, it is no seat at all now: no meal seat either.)
+      expect(seatsAt(backed).find((candidate) => candidate.itemId === 'chair')?.mealOnly).toBeUndefined();
     });
 
     it('never comes in through a partition', () => {
