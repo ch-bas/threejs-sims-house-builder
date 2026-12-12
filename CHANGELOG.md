@@ -7,11 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
-- People are now realistic: a woman and a man from Microsoft Rocketbox, in their own clothes, replace the dressed mannequin for placed people and walkers. They walk, sit, wave and sleep, and come along in the GLB and USDZ exports
-- The people file is about 790 KB, against 730 KB for the mannequin, and is still fetched only once a house has a person or the walkers are on
+- People are now realistic: four women and four men from Microsoft Rocketbox, in their own clothes, replace the dressed mannequin for placed people and walkers. They walk, sit, wave and sleep, and come along in the GLB and USDZ exports
+- Walkers in a house all look different (up to eight), and each placed person keeps the same look every time the house opens
+- The first two people (790 KB, against 730 KB for the mannequin) are still fetched only once a house has a person or the walkers are on; the other six (1.4 MB) follow once they are in
+- A person no longer has a colour to pick: the people wear their own clothes
 
 ### Fixed
-- Walkers sit with their back against the chair, sofa or armchair and on its seat, and at a table they stand clear of the top and are drawn in as they sit
+- Walkers sit with their back against a chair and on its seat, on a sofa or an armchair with their shins clear of its base, and at a table they stand clear of the top and are drawn in as they sit
+- Walkers no longer stand in an outer wall to sit on a chair facing it, and skip a seat with no room in front of it
 
 ## [2.5.1] - 2026-12-12
 

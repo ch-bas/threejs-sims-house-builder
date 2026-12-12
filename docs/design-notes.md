@@ -1123,32 +1123,53 @@ Explicit choices come in through `bulkSetPositions(positions, rests)` (a drag's 
 
 **Left out.** Stacking on stacked items, outdoor surfaces (picnic table, deck furniture), wall shelves (their ornaments are built in), the TV on a sideboard, shelf choice in 2D beyond keep-or-top, the shapes of round tops (their box holds things), and a snap to the sill's face.
 
-## People: a woman and a man
+## People: four women and four men
 
-The people are two Microsoft Rocketbox avatars (MIT), `Female_Adult_01`
-and `Male_Adult_01`, in one file, `assets/people-rb.glb`, one scene each with
-the clips made on its own skeleton (scripts/build-people-rocketbox.mjs;
-provenance and the clip table in assets/README.md). They replaced the
-Quaternius mannequin and its per-person outfits: the avatars wear their own
-clothes, so a person's colour dresses only the procedural figure shown
-until the file loads. Placed people pick a body by their id's hash
-(`hashSeed`), walkers alternate by index (`pickBody`). The file needs
+The people are eight Microsoft Rocketbox avatars (MIT): Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02 and Male_Adult_09 (`PERSON_BODIES` in lib/person-measures.ts),
+women on the female reference skeleton and men on the male one, one scene
+each (scripts/build-people-rocketbox.mjs; provenance and the clip table in
+assets/README.md). The first woman and man, with one clip set per skeleton,
+are `assets/people-rb.glb` (789 KB, as before); the other six are
+`assets/people-rb-more.glb` (1.42 MB, no clips), fetched once the first is
+in, so the first people show as soon as before. Bodies on a skeleton share
+its clips (the same bone names) and its scale (the reference body's height:
+an afro is not a taller man). They replaced the Quaternius mannequin and
+its per-person outfits: the avatars wear their own clothes, so a person
+shows no colour picker. A seed picks the body from `PERSON_BODIES`: a placed
+person's id hash (`hashSeed`), so an old save gets the same people every
+time, and a walker's index in the house, so up to eight walkers are all
+different. Until the second file is in, a person drawn with one of its
+bodies shows the first body on the same skeleton. The load goes in stages
+(`peopleModelStage`: 0, 1, 2); a person's build key carries the stage, so
+placed people are rebuilt once when each file lands, and the walkers are
+dressed once, at stage 2 (both files in, or the second failed). The files need
 `blob:` in the CSP's `img-src` and `connect-src`: GLTFLoader loads embedded
-textures through blob URLs. It carries no meshopt compression, whose
-decoder is WebAssembly, which the CSP doesn't allow. Both rigs share bone
-names; GLTFLoader suffixes the second body's (`Bip01_Pelvis_1`) and
-`preparePeopleModel` gives them back, clip tracks included, so exports name
-the bones alike.
+textures through blob URLs. They carry no meshopt compression, whose
+decoder is WebAssembly, which the CSP doesn't allow. The rigs share bone
+names; GLTFLoader suffixes every body's after the first in a file
+(`Bip01_Pelvis_1`) and `preparePeopleModel` gives them back, clip tracks
+included, whatever the order, so exports name the bones alike. The house
+GLB writes the people's WebP textures as PNG, so it needs no
+`EXT_texture_webp`.
 
-**Seating.** The measures live in `lib/person-measures.ts`, taken from the
-file at 1.75 m and checked against it by `three/people-model.test.ts`:
-seated, the woman's hips are 0.455 m behind the spot her feet stood on and
-the seat of her trousers is 0.46 m up, 0.156 m of buttocks behind the hip
-joint; the man's are 0.442, 0.424 and 0.131 m. A seat with a backrest
-(`backrestFace` in `lib/seat-surface.ts`, read off the builders) puts the
-hips `HIPS_FROM_BACKREST` (0.177 m: the deeper buttocks at the tallest
-walker, plus 1.5 cm) in front of its inner face; a seat without one keeps
-the hips 8 % of the depth forward of the centre. The feet stand the body's
+**Seating.** The measures live in `lib/person-measures.ts`, one set per
+skeleton, taken at 1.75 m and checked against every body by
+`three/people-model.test.ts`: seated, the women's hips are 0.455 m behind
+the spot the feet stood on and the seat of the trousers 0.449 m up (the
+middle of the four, each within 1.5 cm), with up to 0.165 m of buttocks
+behind the hip joint; the men's are 0.442, 0.428 and 0.131 m. A seat with a
+backrest (`backrestFace` in `lib/seat-surface.ts`, read off the builders)
+puts the hips `HIPS_FROM_BACKREST` (0.187 m: the deepest buttocks at the
+tallest walker, plus 1.5 cm) in front of its inner face; a seat without one
+keeps the hips 8 % of the depth forward of the centre. An armchair's or a
+sofa's upholstered base goes down to the floor (`solidSeatFront`): there
+the hips land at most `SEAT_FRONT_REACH` (0.184 m: the nearest shins, 0.212
+m ahead of the hips more than 4 cm under the seat, at the shortest walker,
+less 1.5 cm) behind its front, so the shins clear it; on the deep 0.9 m
+sofa that sits the walker forward of the backrest, as a person whose thighs
+are shorter than the seat sits. A seat with under 10 cm to stand in front of
+the hips is not used, but for a meal seat pulled out from under its table;
+the stand point also keeps 16 cm inside the outer walls (`SeatGround.inShell`). The feet stand the body's
 `sitHipBack` in front of the hips, so sit_down_chair lands the hips on the
 spot, and the root is lifted by the seat height less the body's
 `sitSurfaceHeight` (clamped to −5..+20 cm, so feet never sink: a low bed

@@ -171,8 +171,8 @@ below, in
 [`third-party-licenses.txt`](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt),
 written at build time by `scripts/third-party-notices.mjs`.
 
-- `components/room-organizer/assets/people-rb.glb` — the people, a woman and
-  a man, and their animations from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
+- `components/room-organizer/assets/people-rb.glb` and `people-rb-more.glb` —
+  the people, eight avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02 and Male_Adult_09) and their animations from [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox),
   MIT License, Copyright (c) 2020 Microsoft
   ([notice](scripts/licenses/microsoft-rocketbox.txt)). Details in
   [`assets/README.md`](components/room-organizer/assets/README.md).
