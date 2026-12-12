@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- The offline copy no longer downloads the six extra people and the everyday animations (1.7 MB) for visitors who never see people; a house with people still opens offline once it was opened online ([#1210](https://github.com/ch-bas/threejs-sims-house-builder/issues/1210))
+
 ### Fixed
 - The standard sofa's throw pillows sit on the front of its arms, clear of a person on an end seat ([#1212](https://github.com/ch-bas/threejs-sims-house-builder/issues/1212))
 
