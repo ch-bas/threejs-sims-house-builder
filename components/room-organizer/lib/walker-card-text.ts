@@ -48,12 +48,14 @@ const CHORE_LINES: Readonly<Record<GardenChore, MessageId>> = {
   cook: 'seasons.choreCook',
 };
 
-/** The card's line: asleep, at a garden chore, using something, on the way to it, or pottering about. */
+/** The card's line: asleep, at a garden chore, using something, on the way to it, chatting, on the phone, or pottering about. */
 export function walkerActivity(doing: Readonly<WalkerDoing>): string {
   if (doing.asleep) return t('game.walkerAsleep');
   if (doing.chore) return t(CHORE_LINES[doing.chore]);
   if (doing.using) return t(USING_LINES[doing.using]);
   if (doing.seeking) return t(SEEKING_LINES[doing.seeking]);
+  if (doing.chatting) return t('game.walkerChatting');
+  if (doing.phone) return t('game.walkerOnPhone');
   return t(doing.seated ? 'game.walkerSitting' : 'game.walkerPottering');
 }
 

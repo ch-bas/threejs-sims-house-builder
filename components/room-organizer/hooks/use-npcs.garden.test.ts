@@ -97,6 +97,52 @@ describe('walkers in the garden (#913)', () => {
   const layout = makeLayout({ width: 8, height: 8, floors: [makeFloor({ items: ITEMS })], terrain: { frontY: 0, backY: 0.3 } });
   const { nav, seats, spots, indoor } = garden(layout);
 
+  it('strolls out on the lot and walks indoors, at the stroll’s slower pace (#1194)', () => {
+    const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });
+    const stroll = npc.anim!.mixer.clipAction(new THREE.AnimationClip('stroll', 1, []));
+    npc.anim!.extra = { stroll };
+    const random = seeded(913);
+    let strolled = false;
+    let walkedIndoors = false;
+    for (let t = 0; t < 40 && npc.mode !== 'seated'; t += FRAME) {
+      const before = { ...npc.position };
+      stepNpcs([npc], FRAME, nav, 0, random, seats, null, spots, 12);
+      if (npc.mode !== 'walk' || npc.stuck > 0) continue;
+      const outside = !nav.outdoor!.indoors(npc.position.x, npc.position.z);
+      const step = Math.hypot(npc.position.x - before.x, npc.position.z - before.z);
+      if (npc.anim!.current === stroll) {
+        strolled = true;
+        expect(step).toBeLessThanOrEqual(npc.speed * 0.8 * FRAME + 1e-9);
+      }
+      // Well inside: the clip changes at waypoints, not on the threshold.
+      if (!outside && npc.position.z < 2 && npc.anim!.current === npc.anim!.walk) walkedIndoors = true;
+      if (outside && npc.position.z > 6) expect(npc.anim!.current).toBe(stroll);
+    }
+    expect(walkedIndoors).toBe(true);
+    expect(strolled).toBe(true);
+  });
+
+  it('strolls into and out of the garden bench at the stroll’s pace, its feet not sliding (review of #1194)', () => {
+    const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });
+    const stroll = npc.anim!.mixer.clipAction(new THREE.AnimationClip('stroll', 1, []));
+    npc.anim!.extra = { stroll };
+    const random = seeded(913);
+    let stepsChecked = 0;
+    let left = false;
+    for (let t = 0; t < 120 && !left; t += FRAME) {
+      const before = { ...npc.position };
+      const mode = npc.mode;
+      stepNpcs([npc], FRAME, nav, 0, random, seats, null, spots, 12);
+      if ((mode === 'settle' || mode === 'leaveSeat') && npc.mode === mode && npc.anim!.current === stroll && npc.stuck === 0) {
+        stepsChecked += 1;
+        expect(Math.hypot(npc.position.x - before.x, npc.position.z - before.z)).toBeLessThanOrEqual(npc.speed * 0.8 * FRAME + 1e-9);
+      }
+      if (mode === 'leaveSeat' && npc.mode !== 'leaveSeat') left = true;
+    }
+    expect(left).toBe(true);
+    expect(stepsChecked).toBeGreaterThan(5);
+  });
+
   it('a tired walker goes out of the back door, sits on the bench at the lawn’s height, and is rested', () => {
     expect(nav.outdoor).not.toBeNull();
     const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });

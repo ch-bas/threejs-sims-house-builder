@@ -304,3 +304,35 @@ describe('straight stairs stringers (#658)', () => {
     }
   });
 });
+
+describe('a sofa and an armchair leave room for a sitter’s legs (review of #1194)', () => {
+  it('sits the walkers back near the backrest, with nothing solid where their shins hang', async () => {
+    const { findNpcSeats } = await import('../lib/npc-seats');
+    const { HIPS_FROM_BACKREST, SEAT_FRONT_REACH } = await import('../lib/person-measures');
+    const { backrestFace } = await import('../lib/seat-surface');
+    for (const type of ['sofa', 'armchair']) {
+      const item = { ...catalogItem(type), position: { x: 0, z: 0 }, rotation: 0 };
+      const seats = findNpcSeats([item]);
+      expect(seats.length, type).toBeGreaterThan(0);
+      const group = build(item);
+      const point = new THREE.Vector3();
+      for (const seat of seats) {
+        // Within 10 cm of sitting right back against the backrest.
+        expect(seat.z - (backrestFace(item)! + HIPS_FROM_BACKREST), type).toBeLessThan(0.1);
+        // The sitter sinks into the cushions, enough for the feet to reach the floor.
+        expect(seat.sink ?? 0, type).toBeGreaterThan(0.04);
+        // Below the thighs, between the knees' outer sides, nothing stands further out than the shins.
+        const thighs = seat.seatHeight - (seat.sink ?? 0) - 0.04;
+        let front = -Infinity;
+        for (const node of meshes(group)) {
+          const position = node.geometry.getAttribute('position');
+          for (let i = 0; i < position.count; i++) {
+            point.fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld);
+            if (point.y > 0.06 && point.y < thighs && Math.abs(point.x - seat.x) < 0.12) front = Math.max(front, point.z);
+          }
+        }
+        expect(front, type).toBeLessThanOrEqual(seat.z + SEAT_FRONT_REACH + 0.005);
+      }
+    }
+  });
+});

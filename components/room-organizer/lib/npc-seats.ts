@@ -8,7 +8,7 @@
  */
 
 import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
-import { backrestFace, seatSurfaceHeight, solidSeatFront } from './seat-surface';
+import { backrestFace, seatSink, seatSurfaceHeight, solidSeatFront } from './seat-surface';
 import type { FurnitureItem } from './types';
 import type { WalkCollider } from './walk-collision';
 
@@ -25,6 +25,8 @@ export interface NpcSeat {
   rotation: number;
   /** Height of the sitting surface above the floor, metres. */
   seatHeight: number;
+  /** How far a sitter sinks into its cushions (`seatSink`, m); absent on a hard seat. */
+  sink?: number;
   /**
    * How far in front of the hips the feet may stand to sit down, when that
    * is less than `SIT_FEET_FORWARD`: a table or a desk in front, whose top
@@ -45,6 +47,11 @@ export interface NpcSeat {
    * it out, coming in from the side or behind; it is no seat to rest in.
    */
   mealOnly?: true;
+  /**
+   * A table or a desk top in front of the hips (`topInFront`): a sitter
+   * there rests the arms on it (#1194). Absent: nothing in front.
+   */
+  atTop?: true;
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
@@ -162,6 +169,8 @@ const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1031)
   'round-dining-table', 'farmhouse-table', 'bistro-table',
 ]);
+/** Tops a sitter rests the arms on (#1194): the meal tables, and desks. */
+const WORK_TOP_TYPES: ReadonlySet<string> = new Set([...MEAL_TABLE_TYPES, 'desk', 'vanity-table']);
 /** A chair is at a table when the point this far in front of its hips (m) is over the table top. */
 const MEAL_REACH = 0.6;
 /** The walk from a side or rear approach to the feet keeps this clear of everything else (m). */
@@ -281,11 +290,13 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
         z: cz + fz * forward,
         rotation,
         seatHeight,
+        ...(seatSink(item) > 0 ? { sink: seatSink(item) } : {}),
         ...(stand < SIT_FEET_FORWARD ? { standRoom: stand } : {}),
         approachX,
         approachZ,
         places,
         ...(mealOnly ? { mealOnly: true as const } : {}),
+        ...(!isBedType(item.type) && topInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) ? { atTop: true as const } : {}),
       });
     }
   }
@@ -386,10 +397,23 @@ function isOwnBox(box: WalkCollider, item: FurnitureItem): boolean {
  * `MEAL_REACH` of the hips (#904); null for none.
  */
 export function tableInFront(items: readonly FurnitureItem[], sitter: { x: number; z: number; rotation: number }): FurnitureItem | null {
+  return topOfTypeInFront(items, sitter, MEAL_TABLE_TYPES);
+}
+
+/** A table or a desk top within `MEAL_REACH` in front of a sitter at (x, z) facing `rotation` (#1194); null for none. */
+export function topInFront(items: readonly FurnitureItem[], sitter: { x: number; z: number; rotation: number }): FurnitureItem | null {
+  return topOfTypeInFront(items, sitter, WORK_TOP_TYPES);
+}
+
+function topOfTypeInFront(
+  items: readonly FurnitureItem[],
+  sitter: { x: number; z: number; rotation: number },
+  types: ReadonlySet<string>
+): FurnitureItem | null {
   const px = sitter.x + Math.sin(sitter.rotation) * MEAL_REACH;
   const pz = sitter.z + Math.cos(sitter.rotation) * MEAL_REACH;
   for (const item of items) {
-    if (!item.position || !MEAL_TABLE_TYPES.has(item.type)) continue;
+    if (!item.position || !types.has(item.type)) continue;
     // The reach point in the table's own frame.
     const rotation = item.rotation ?? 0;
     const dx = px - item.position.x;

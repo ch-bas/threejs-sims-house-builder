@@ -67,17 +67,19 @@ export interface PersonMeasures {
   shinsAheadOfHips: number;
   /** Ground speed (m/s) at which the walk clip's feet don't slide at timeScale 1. */
   walkClipSpeed: number;
+  /** The same for the stroll (#1194), the garden's slower walk. */
+  strollClipSpeed: number;
 }
 
 /**
  * Measured on the bodies' skinned meshes in their sitting pose, all four on
  * each skeleton (three/people-model.test.ts checks every one), and from the
  * walk's travel before the build took it out (1.214 and 1.012 m/s on the
- * 1.743 and 1.824 m reference rigs).
+ * 1.743 and 1.824 m reference rigs; the stroll's 0.926 and 0.693 m/s).
  */
 export const PERSON_MEASURES: Readonly<Record<Skeleton, PersonMeasures>> = {
-  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.449, buttocksBehindHips: 0.165, shinsAheadOfHips: 0.241, walkClipSpeed: 1.22 },
-  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.428, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.212, walkClipSpeed: 0.97 },
+  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.449, buttocksBehindHips: 0.165, shinsAheadOfHips: 0.241, walkClipSpeed: 1.22, strollClipSpeed: 0.93 },
+  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.428, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.212, walkClipSpeed: 0.97, strollClipSpeed: 0.66 },
 };
 
 const SKELETONS: readonly Skeleton[] = ['female', 'male'];

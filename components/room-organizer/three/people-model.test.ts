@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { PERSON_BODIES, PERSON_MEASURES } from '../lib/person-measures';
 import { disposeObject } from './builder-utils';
-import { buildPerson } from './builders/builders-people';
+import { buildPerson, placedPose } from './builders/builders-people';
 import {
   PEOPLE_CLIPS,
+  addSkeletonClips,
   type PeopleModel,
   type PersonBody,
   clonePerson,
@@ -18,7 +19,9 @@ import {
   preparePeopleModel,
   releasePeopleGeometry,
   setPeopleModelForTests,
+  upperBodyOver,
 } from './people-model';
+import { createPersonFace } from './person-face';
 import type { FurnitureItem } from '../lib/types';
 
 async function loadAsset(): Promise<PeopleModel> {
@@ -26,11 +29,12 @@ async function loadAsset(): Promise<PeopleModel> {
   return preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
 }
 
-/** Both files, as the app ends up with them: eight bodies. */
+/** All three files, as the app ends up with them: eight bodies and every clip. */
 async function loadAll(): Promise<PeopleModel> {
   const first = await loadAsset();
   const more = await new GLTFLoader().parseAsync(peopleGlbWithoutImages('people-rb-more.glb'), '');
-  return preparePeopleModel(THREE, more.scenes, more.animations, cloneSkinned, first);
+  const clips = await new GLTFLoader().parseAsync(peopleGlbWithoutImages('people-rb-clips.glb'), '');
+  return addSkeletonClips(preparePeopleModel(THREE, more.scenes, more.animations, cloneSkinned, first), clips.animations);
 }
 
 const skinnedMeshes = (root: THREE.Object3D) => {
@@ -89,6 +93,50 @@ describe('people-rb.glb and people-rb-more.glb', () => {
       expect(body.height).toBeGreaterThan(1.6);
       expect(body.height).toBeLessThan(1.9);
     }
+  });
+
+  it('every body has a face rig to blink, talk and smile with (#1196)', async () => {
+    const people = await loadAll();
+    for (const body of people.bodies) {
+      const face = createPersonFace(THREE, clonePerson(body));
+      expect(face, body.name).not.toBeNull();
+      expect(face!.jaw, body.name).not.toBeNull();
+      expect(face!.lids.top.length, body.name).toBe(2);
+      expect(face!.lids.bottom.length, body.name).toBe(2);
+      expect(face!.corners.length, body.name).toBe(2);
+    }
+  });
+
+  it('the meal sits where the chair clip sits: the seated clips start where sitDown ends (#1194)', async () => {
+    const people = await loadAll();
+    for (const body of people.bodies.slice(0, 2)) {
+      const down = findClip(body, PEOPLE_CLIPS.sitDown)!;
+      const seated = posed(body, PEOPLE_CLIPS.sitDown, down.duration).pelvis;
+      for (const name of [PEOPLE_CLIPS.sitIdle, PEOPLE_CLIPS.sitTable]) {
+        const start = posed(body, name, 0).pelvis;
+        expect(start.distanceTo(seated), `${body.name} ${name}`).toBeLessThan(0.04);
+      }
+    }
+  });
+
+  it('joins the seated legs to the phone in the hands, the same length as the seated loop (#1194)', async () => {
+    const people = await loadAll();
+    const body = people.bodies[0]!;
+    const legs = findClip(body, PEOPLE_CLIPS.sitIdle)!;
+    const upper = findClip(body, PEOPLE_CLIPS.phoneText)!;
+    const joined = upperBodyOver(THREE, legs, upper);
+    expect(upperBodyOver(THREE, legs, upper)).toBe(joined);
+    expect(joined.duration).toBe(legs.duration);
+    expect(Math.abs(upper.duration - legs.duration)).toBeLessThan(0.05);
+    const from = (clip: THREE.AnimationClip) => new Set(clip.tracks);
+    const own = from(legs);
+    const arms = from(upper);
+    for (const track of joined.tracks) {
+      const bone = track.name.slice(0, track.name.lastIndexOf('.'));
+      expect(/Neck|Head|Clavicle|UpperArm|Forearm|Hand/.test(bone) ? arms.has(track) : own.has(track), track.name).toBe(true);
+    }
+    expect(joined.tracks.some((track) => track.name.startsWith('Bip01_Pelvis'))).toBe(true);
+    expect(joined.tracks.some((track) => track.name.startsWith('Bip01_R_Forearm'))).toBe(true);
   });
 
   it('carries no face shapes', async () => {
@@ -156,12 +204,12 @@ describe('people', () => {
     }
   });
 
-  it('steps 0, 1, 2 as the files load', async () => {
+  it('steps 0, 1, 3 as the files load (2 is the bodies in and the clips still loading)', async () => {
     expect(peopleModelStage()).toBe(0);
     setPeopleModelForTests(await loadAsset(), false);
     expect(peopleModelStage()).toBe(1);
     setPeopleModelForTests(await loadAll());
-    expect(peopleModelStage()).toBe(2);
+    expect(peopleModelStage()).toBe(3);
   });
 
   it("frees every body's geometry and textures with releasePeopleGeometry, eight bodies", async () => {
@@ -294,5 +342,24 @@ describe('buildPerson', () => {
     const box = new THREE.Box3().setFromObject(group, true);
     expect(box.max.y).toBeGreaterThan(1.5);
     expect(box.max.y).toBeLessThan(1.7);
+  });
+});
+
+describe('placedPose (#1194)', () => {
+  it('poses most placed people in the idle, the rest in a few still moments, any body in any pose', () => {
+    const counts = new Map<string, number>();
+    // With two bodies (people-rb.glb) or three (with the second file), every body meets every pose.
+    const byBody = new Set<string>();
+    for (let seed = 0; seed < 4000; seed++) {
+      const pose = placedPose(seed);
+      expect(pose.at).toBeGreaterThanOrEqual(0);
+      expect(pose.at).toBeLessThan(1);
+      counts.set(pose.clip, (counts.get(pose.clip) ?? 0) + 1);
+      byBody.add(`of 2: ${seed % 2} ${pose.clip}`);
+      byBody.add(`of 3: ${seed % 3} ${pose.clip}`);
+    }
+    expect([...counts.keys()].sort()).toEqual([PEOPLE_CLIPS.idle, PEOPLE_CLIPS.idleLook, PEOPLE_CLIPS.listen, PEOPLE_CLIPS.phoneText, PEOPLE_CLIPS.talk].sort());
+    expect(counts.get(PEOPLE_CLIPS.idle)! / 4000).toBeGreaterThan(0.3);
+    expect(byBody.size).toBe(counts.size * 5);
   });
 });

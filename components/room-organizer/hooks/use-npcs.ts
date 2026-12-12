@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
+import { type FacePose, blinkAt, blinkCycle, easeToward, hash01, mouthAt, restingFace, smileAt } from '../lib/face-motion';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
+import { type Chat, chatOver, CHAT_CHANCE, headingTo, inChatRange, startChat, stepChat } from '../lib/npc-chat';
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot, standGardenSeats } from '../lib/npc-garden';
 import {
   type NeedKind,
@@ -40,7 +42,8 @@ import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedu
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
 import { PERSON_MEASURES } from '../lib/person-measures';
 import { floorElevation, storeyHeight } from '../lib/storeys';
-import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
+import { type WalkerPosition, resolveWalkerStep, sightBlocked } from '../lib/walk-collision';
+import { LOOP_SECONDS, STROLL_PACE, seatedClip, standingClip, clipForUse } from '../lib/walker-activity';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, moodSize, strandedNeeds, walkerMood } from '../lib/walker-card';
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
@@ -50,11 +53,14 @@ import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbl
 import {
   PEOPLE_CLIPS,
   type PeopleModel,
+  type PersonBody,
   clonePerson,
   findClip,
   getPeopleModel,
   pickBody,
+  upperBodyOver,
 } from '../three/people-model';
+import { type PersonFace, createPersonFace, poseFace } from '../three/person-face';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
@@ -158,7 +164,54 @@ export interface NpcState {
   careSpot?: NeedSpot | null;
   nextChore?: GardenChore | null;
   nextCareSpot?: NeedSpot | null;
+  /** #1195: the chat it is in, shared with the other walker; null or absent for none. */
+  chat?: NpcChat | null;
+  /** #1194: on the phone (a call, a text, standing or sitting): the card says so, a call moves the mouth. */
+  phone?: 'call' | 'text' | null;
+  /** #1194: out on the lot the walk is a stroll. */
+  strolling?: boolean;
+  /** #1195: whether this stop's one chance at a chat has been taken. */
+  chatTried?: boolean;
+  /** #1194: seconds before it waves at the player again. */
+  greetCooldown?: number;
+  /** Seconds of a greeting's wave left to play (#1194); absent when not waving. */
+  waveLeft?: number;
+  /** #1196: the face's clock, its eased pose, and seconds of smile left. */
+  face?: NpcFace;
 }
+
+/** Two walkers' chat (#1195): the turn-taking (lib/npc-chat) and who is in it. */
+export interface NpcChat {
+  chat: Chat;
+  members: readonly [NpcState, NpcState];
+}
+
+/** A walker's face in motion (#1196). */
+export interface NpcFace {
+  /** Seconds the face has run: blinks and syllables are functions of it. */
+  time: number;
+  /** The pose written last, eased toward the next. */
+  pose: FacePose;
+  /** Seconds of smile left, out of `smileLength`. */
+  smileLeft: number;
+  smileLength: number;
+  /** The walker's blink gaps and their sum (`blinkCycle`), worked out once. */
+  blinks: Float32Array;
+}
+
+/** The everyday clips a walker plays when its body has them (#1194, three/people-model PEOPLE_CLIPS). */
+export type NpcExtraClip =
+  | 'idleLook'
+  | 'yawn'
+  | 'talk'
+  | 'listen'
+  | 'phoneTalk'
+  | 'phoneText'
+  | 'work'
+  | 'sitTable'
+  | 'sitPhone'
+  | 'stroll'
+  | 'wave';
 
 export interface NpcAnimation {
   mixer: ThreeNS.AnimationMixer;
@@ -171,10 +224,17 @@ export interface NpcAnimation {
   pickUp?: ThreeNS.AnimationAction | null;
   sit?: NpcSitAnimation | null;
   current: ThreeNS.AnimationAction;
+  /** #1194: the everyday clips the body has; absent for one it lacks (the clips file not in). */
+  extra?: Partial<Record<NpcExtraClip, ThreeNS.AnimationAction>>;
+  /** #1196: the face's bones; null for a body without a face rig. */
+  face?: PersonFace | null;
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
   walkClipSpeed?: number;
+  strollClipSpeed?: number;
+  /** The body (`PersonBody.name`) the walker wears: the everyday clips that come later are its (#1194). */
+  bodyName?: string;
 }
 
 export interface NpcSitAnimation {
@@ -210,7 +270,6 @@ const SPAWN_TRIES = 24;
 /** cos of the half-angle of the cone a walker watches for other people. */
 const NPC_VIEW_COS = 0.6;
 const BLOCKED_SECONDS = [0.7, 1.4] as const;
-const ACTIVITY_CHANCE = 0.4;
 const SEAT_CHANCE = 0.35;
 const SEATED_SECONDS = [5, 11] as const;
 /** A rest in the sofa or a programme on TV takes longer than a sit down (#617). */
@@ -265,6 +324,11 @@ export interface UseNpcsOptions {
    * rigged figures; until then (or if it never loads) they're procedural.
    */
   riggedModelReady?: boolean;
+  /**
+   * True once people-rb-clips.glb is settled (#1194): walkers dressed before
+   * it take its clips in place, without a respawn.
+   */
+  everydayClipsReady?: boolean;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
@@ -366,7 +430,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, everydayClipsReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -590,6 +654,15 @@ export function useNpcs(options: UseNpcsOptions): void {
     }
   }, [arrivalKey, enabled, riggedModelReady, invalidate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
 
+  // #1194: the everyday clips came after the walkers were dressed: they take them in place.
+  useEffect(() => {
+    const stage = stageRef.current;
+    const model = getPeopleModel();
+    if (!everydayClipsReady || !stage?.people || !model || model === stage.people) return;
+    stage.people = model;
+    for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) addEverydayClips(stage.THREE, npc, model);
+  }, [everydayClipsReady, enabled, riggedModelReady]);
+
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
     if (sunRef.current()) inputsRef.current.invalidate?.();
@@ -745,7 +818,7 @@ function publishCard(cards: WalkerCards, storeys: ReadonlyMap<string, StoreyWalk
     if (!storey.shown && !storey.outdoorsOnly) continue;
     for (const npc of storey.npcs) {
       if (npc.id !== id || !npc.group.visible) continue;
-      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using, chore: npc.chore ?? null };
+      const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using, chore: npc.chore ?? null, chatting: Boolean(npc.chat), phone: Boolean(npc.phone) };
       cards.publish({ id, seed: npc.nameSeed ?? 0, doing, needs: { ...npc.needs }, wants: bubbleNeed(npc.needs, npc.stranded ?? 0, doing) });
       return;
     }
@@ -985,6 +1058,66 @@ function removeNpcs(scene: ThreeNS.Scene, npcs: readonly NpcState[]): void {
   }
 }
 
+/**
+ * The everyday actions (#1194) of a body's clips that `extra` lacks, made
+ * on the walker's mixer and added to it: all of them for a new walker, the
+ * clips file's for a walker dressed before it came (`addEverydayClips`).
+ */
+function everydayActions(
+  THREE: ThreeModule,
+  mixer: ThreeNS.AnimationMixer,
+  people: PersonBody,
+  extra: Partial<Record<NpcExtraClip, ThreeNS.AnimationAction>>
+): Partial<Record<NpcExtraClip, ThreeNS.AnimationAction>> {
+  const clip = (name: string) => findClip(people, name);
+  const add = (name: NpcExtraClip, source: ThreeNS.AnimationClip | null, once = false) => {
+    if (extra[name] || !source) return;
+    const made = mixer.clipAction(source);
+    if (once) {
+      made.setLoop(THREE.LoopOnce, 1);
+      made.clampWhenFinished = true;
+    }
+    extra[name] = made;
+  };
+  add('idleLook', clip(PEOPLE_CLIPS.idleLook));
+  add('yawn', clip(PEOPLE_CLIPS.yawn), true);
+  add('talk', clip(PEOPLE_CLIPS.talk));
+  add('listen', clip(PEOPLE_CLIPS.listen));
+  add('phoneTalk', clip(PEOPLE_CLIPS.phoneTalk));
+  add('phoneText', clip(PEOPLE_CLIPS.phoneText));
+  add('work', clip(PEOPLE_CLIPS.work));
+  add('sitTable', clip(PEOPLE_CLIPS.sitTable));
+  add('stroll', clip(PEOPLE_CLIPS.stroll));
+  add('wave', clip(PEOPLE_CLIPS.wave), true);
+  const sitIdle = clip(PEOPLE_CLIPS.sitIdle);
+  const phoneText = clip(PEOPLE_CLIPS.phoneText);
+  // On the sofa: the seated legs with the phone in the hands.
+  if (sitIdle && phoneText) add('sitPhone', upperBodyOver(THREE, sitIdle, phoneText));
+  return extra;
+}
+
+/** The stroll plays slower than the walk, its feet kept on the ground the same way (#1194). */
+function paceStroll(anim: NpcAnimation, speed: number): void {
+  const stroll = anim.extra?.stroll;
+  if (stroll) stroll.timeScale = (speed * STROLL_PACE) / (anim.strollClipSpeed ?? PERSON_MEASURES.female.strollClipSpeed);
+}
+
+/**
+ * The everyday clips came after the walker was dressed (people-rb-clips.glb
+ * settles after the bodies, #1194): its actions are added in place, with
+ * no respawn. Until then it keeps to the first file's clips. True when any
+ * were added.
+ */
+export function addEverydayClips(THREE: ThreeModule, npc: NpcState, model: PeopleModel): boolean {
+  const anim = npc.anim;
+  const people = anim?.bodyName ? model.bodies.find((body) => body.name === anim.bodyName) : undefined;
+  if (!anim || !people) return false;
+  const before = Object.keys(anim.extra ?? {}).length;
+  anim.extra = everydayActions(THREE, anim.mixer, people, anim.extra ?? {});
+  paceStroll(anim, npc.speed);
+  return Object.keys(anim.extra).length > before;
+}
+
 function createNpc(
   THREE: ThreeModule,
   scene: ThreeNS.Scene,
@@ -1033,15 +1166,17 @@ function createNpc(
     const present = (list: Array<ThreeNS.AnimationAction | null>) =>
       list.filter((entry): entry is ThreeNS.AnimationAction => entry !== null);
     const walk = mixer.clipAction(walkClip);
-    const stand = present([action(idleClip), action(clip(PEOPLE_CLIPS.talk))]);
+    // #1195: the talk is for chats now, not a stop on its own.
+    const stand = present([action(idleClip)]);
     const interact = action(clip(PEOPLE_CLIPS.interact), true);
     const pickUp = action(clip(PEOPLE_CLIPS.pickUp), true);
-    // The wave doesn't loop (Rocketbox has no dance): played once.
-    const activities = present([action(clip(PEOPLE_CLIPS.wave), true), interact, pickUp]);
     const down = action(clip(PEOPLE_CLIPS.sitDown), true);
     const up = action(clip(PEOPLE_CLIPS.standUp), true);
-    const sitIdle = present([action(clip(PEOPLE_CLIPS.sitIdle))]);
+    const sitIdleClip = clip(PEOPLE_CLIPS.sitIdle);
+    const sitIdle = present([action(sitIdleClip)]);
     const sit = down && up && sitIdle.length > 0 ? { down, up, idle: sitIdle } : null;
+    // #1194: the everyday clips, when the body has them (people-rb-clips.glb).
+    const extra = everydayActions(THREE, mixer, people, {});
     walk.play();
     // Desynchronise the walkers so their steps don't land in unison.
     walk.time = Math.random() * walkClip.duration;
@@ -1049,14 +1184,18 @@ function createNpc(
       mixer,
       walk,
       stand,
-      activities,
+      activities: [],
       interact,
       pickUp,
       sit,
       current: walk,
+      extra,
+      face: createPersonFace(THREE, person),
       sitHipBack: people.sitHipBack,
       sitSurfaceHeight: people.sitSurfaceHeight,
       walkClipSpeed: people.walkClipSpeed,
+      strollClipSpeed: people.strollClipSpeed,
+      bodyName: people.name,
     };
   } else {
     const figure = buildHumanFigure(THREE, {
@@ -1096,6 +1235,7 @@ function createNpc(
 
   const speed = 0.6 + Math.random() * 0.5;
   if (anim) anim.walk.timeScale = speed / (anim.walkClipSpeed ?? PERSON_MEASURES.female.walkClipSpeed);
+  if (anim) paceStroll(anim, speed);
 
   const npc: NpcState = {
     group,
@@ -1488,6 +1628,235 @@ function crossFadeTo(anim: NpcAnimation, next: ThreeNS.AnimationAction): void {
   anim.current = next;
 }
 
+/** The walk or, out on the lot, the stroll (#1194). */
+/**
+ * How much of its speed a walker covers: slower while it strolls, as long
+ * as the stroll clip plays it (or it is the procedural figure), so the clip
+ * and the ground agree.
+ */
+function stridePace(npc: NpcState): number {
+  return npc.strolling && (!npc.anim || npc.anim.extra?.stroll) ? STROLL_PACE : 1;
+}
+
+function gaitOf(npc: NpcState): ThreeNS.AnimationAction {
+  const anim = npc.anim!;
+  return (npc.strolling ? anim.extra?.stroll : undefined) ?? anim.walk;
+}
+
+/**
+ * Out on the lot the walk becomes a stroll, back indoors a walk again
+ * (#1194): checked at each waypoint, not every frame.
+ */
+function followGait(npc: NpcState, nav: NpcNav): void {
+  const out = nav.outdoor !== null && nav.outdoor !== undefined && !nav.outdoor.indoors(npc.position.x, npc.position.z);
+  if (out === Boolean(npc.strolling)) return;
+  npc.strolling = out;
+  if (npc.anim && npc.mode === 'walk' && (npc.anim.current === npc.anim.walk || npc.anim.current === npc.anim.extra?.stroll)) crossFadeTo(npc.anim, gaitOf(npc));
+}
+
+/** A walker stops this close to another (m) at most to wave at the player, and no nearer than this. */
+const GREET_RANGE = 3.2;
+const GREET_MIN = 0.7;
+/** Seconds before a walker waves at the player again. */
+const GREET_COOLDOWN = 45;
+/** Seconds a greeting's smile lasts. */
+const GREET_SMILE = 3;
+/** A chat starts only with this long (s) of the stop left: none on the way out. */
+const CHAT_MIN_LEFT = 1.5;
+/** Seconds of smile a chat ends with. */
+const CHAT_SMILE = 1.5;
+
+/**
+ * In EXPLORE, the player walking up close (#1194): a walker standing about
+ * with nothing in hand turns and waves, with a smile (#1196), once in a
+ * while. True when it started.
+ */
+function greetPlayer(npc: NpcState, player: PlayerBody | null, nav: NpcNav): boolean {
+  const wave = npc.anim?.extra?.wave;
+  if (!wave || !player?.present || player.floorIndex !== npc.body.floorIndex) return false;
+  if (npc.using || npc.asleep || npc.chat || (npc.greetCooldown ?? 0) > 0 || !Number.isNaN(player.seatX)) return false;
+  const gap = Math.hypot(player.x - npc.position.x, player.z - npc.position.z);
+  if (gap > GREET_RANGE || gap < GREET_MIN) return false;
+  // Not through a wall: only a player it can see (review of #1194).
+  if (sightBlocked(nav.colliders, npc.position.x, npc.position.z, player.x, player.z)) return false;
+  npc.greetCooldown = GREET_COOLDOWN;
+  npc.standHeading = headingTo(npc.position.x, npc.position.z, player.x, player.z);
+  npc.phone = null;
+  const length = wave.getClip().duration;
+  npc.pause = Math.max(npc.pause, length + 0.3);
+  // The wave ends in the stand clip, whatever the stop was playing (`stepWave`).
+  npc.waveLeft = length;
+  crossFadeTo(npc.anim!, wave);
+  npc.repaintSettle = length + FADE_SECONDS;
+  smile(npc, GREET_SMILE);
+  return true;
+}
+
+/** A wave played out (#1194): back to standing, not the wave's last frame held. True when it ended now. */
+function stepWave(npc: NpcState, delta: number): boolean {
+  if (npc.waveLeft === undefined) return false;
+  npc.waveLeft -= delta;
+  if (npc.waveLeft > 0) return false;
+  delete npc.waveLeft;
+  const anim = npc.anim;
+  if (anim && anim.current === anim.extra?.wave) standStill(npc, npc.group.position.y, anim.stand[0]);
+  return true;
+}
+
+/** Starts a smile of `seconds` (#1196). */
+function smile(npc: NpcState, seconds: number): void {
+  const face = faceOf(npc);
+  face.smileLength = seconds;
+  face.smileLeft = seconds;
+}
+
+/**
+ * Whether `other` is free to chat with: standing about at a stop, with
+ * nothing in hand and no pressing need to go and meet (#1195).
+ */
+function chatFree(other: NpcState): boolean {
+  return (
+    other.mode === 'pause' &&
+    !other.using &&
+    !other.seeking &&
+    !other.chat &&
+    !other.asleep &&
+    other.pause > CHAT_MIN_LEFT &&
+    Boolean(other.anim?.extra?.talk && other.anim.extra.listen)
+  );
+}
+
+/**
+ * A walker just stopped (`chatTried` unset) next to another standing about:
+ * now and then the two have a chat (#1195), face to face. True when one
+ * started. One random draw per stop, and three more for the chat.
+ */
+function startNpcChat(npc: NpcState, npcs: readonly NpcState[], random: () => number, nav: NpcNav): boolean {
+  if (npc.chatTried) return false;
+  npc.chatTried = true;
+  if (!chatFree(npc)) return false;
+  let partner: NpcState | null = null;
+  for (const other of npcs) {
+    if (other === npc || !chatFree(other)) continue;
+    if (!inChatRange(Math.hypot(other.position.x - npc.position.x, other.position.z - npc.position.z))) continue;
+    // Never through a wall: a partition, or the shell between one indoors and one out (review of #1195).
+    if (!sightBlocked(nav.colliders, npc.position.x, npc.position.z, other.position.x, other.position.z)) {
+      partner = other;
+      break;
+    }
+  }
+  if (!partner || random() >= CHAT_CHANCE) return false;
+  const link: NpcChat = { chat: startChat(random), members: [npc, partner] };
+  for (const member of link.members) {
+    const other = member === npc ? partner : npc;
+    member.chat = link;
+    member.phone = null;
+    member.chatTried = true;
+    member.standHeading = headingTo(member.position.x, member.position.z, other.position.x, other.position.z);
+    // The chat decides when it is over (`endNpcChat`).
+    member.pause = Number.POSITIVE_INFINITY;
+  }
+  playChatTurn(link);
+  return true;
+}
+
+/** The speaker talks, the other listens. */
+function playChatTurn(link: NpcChat): void {
+  link.members.forEach((member, index) => {
+    const action = index === link.chat.speaker ? member.anim?.extra?.talk : member.anim?.extra?.listen;
+    if (member.anim && action) {
+      crossFadeTo(member.anim, action);
+      member.repaintSettle = FADE_SECONDS;
+    }
+  });
+}
+
+/**
+ * One step of a walker's chat: the first member steps the turn-taking; both
+ * leave it if the other has gone (parked, removed, walked off). True when
+ * the turn passed or the chat ended (a repaint).
+ */
+function stepNpcChat(npc: NpcState, npcs: readonly NpcState[], delta: number, random: () => number): boolean {
+  const link = npc.chat!;
+  const other = link.members[0] === npc ? link.members[1] : link.members[0];
+  if (other.chat !== link || other.mode !== 'pause' || !npcs.includes(other)) {
+    endNpcChat(link);
+    return true;
+  }
+  if (link.members[0] !== npc) return false;
+  const turned = stepChat(link.chat, delta, random);
+  if (chatOver(link.chat)) {
+    endNpcChat(link);
+    // They part a moment apart.
+    for (const member of link.members) member.pause = between(random, 0.4, 1.6);
+    return true;
+  }
+  if (turned) playChatTurn(link);
+  return turned;
+}
+
+/** The chat is over: both go back to standing (and set off once their pause runs out), smiling. */
+function endNpcChat(link: NpcChat): void {
+  for (const member of link.members) {
+    if (member.chat !== link) continue;
+    member.chat = null;
+    if (!Number.isFinite(member.pause)) member.pause = 0.5;
+    smile(member, CHAT_SMILE);
+    if (member.anim && member.mode === 'pause') standStill(member, member.group.position.y, member.anim.stand[0]);
+  }
+}
+
+/** A walker's face state, made on first use. */
+function faceOf(npc: NpcState): NpcFace {
+  if (!npc.face) npc.face = { time: hash01(npc.id ?? 0, 1) * 10, pose: restingFace(), smileLeft: 0, smileLength: 0, blinks: blinkCycle(npc.id ?? 0) };
+  return npc.face;
+}
+
+const faceScratch: FacePose = restingFace();
+/** How fast the mouth follows its syllables, and a smile its target (s). */
+const MOUTH_EASE = 0.04;
+const SMILE_EASE = 0.2;
+/** A friendly look while chatting. */
+const CHAT_SMILE_LEVEL = 0.25;
+
+/** Whether the walker is talking now: its turn in a chat, or on a call (in phrases with pauses). */
+function speaking(npc: NpcState, time: number): boolean {
+  if (npc.chat) return npc.chat.members[npc.chat.chat.speaker] === npc;
+  if (npc.phone !== 'call') return false;
+  // On a call it listens as much as it talks: 2.5 s spells.
+  return hash01(npc.id ?? 0, Math.floor(time / 2.5)) < 0.55;
+}
+
+/**
+ * The walker's face, one step on (#1196): a blink now and then (shut while
+ * it sleeps), the mouth moving while it talks, a smile after a greeting or
+ * a chat. Decorative, so it only runs with the walk step, which reduced
+ * motion turns off. Allocation-free.
+ */
+function driveFace(npc: NpcState, delta: number): void {
+  const bones = npc.anim?.face;
+  if (!bones) return;
+  const face = faceOf(npc);
+  face.time += delta;
+  const seed = npc.id ?? 0;
+  const pose = face.pose;
+  pose.blink = npc.asleep ? 1 : blinkAt(face.time, seed, face.blinks);
+  if (speaking(npc, face.time)) mouthAt(face.time, seed, faceScratch);
+  else {
+    faceScratch.jaw = 0;
+    faceScratch.round = 0;
+  }
+  pose.jaw = easeToward(pose.jaw, faceScratch.jaw, delta, MOUTH_EASE);
+  pose.round = easeToward(pose.round, faceScratch.round, delta, MOUTH_EASE);
+  let smiling = npc.chat ? CHAT_SMILE_LEVEL : 0;
+  if (face.smileLeft > 0) {
+    face.smileLeft = Math.max(0, face.smileLeft - delta);
+    smiling = Math.max(smiling, smileAt(face.smileLength - face.smileLeft, face.smileLength));
+  }
+  pose.smile = easeToward(pose.smile, smiling, delta, SMILE_EASE);
+  poseFace(bones, pose);
+}
+
 /** Turn a walker toward a heading at `TURN_RATE`; true when it turned. */
 function turnToward(group: ThreeNS.Group, heading: number, delta: number): boolean {
   const current = group.rotation.y;
@@ -1615,8 +1984,11 @@ export function stepNpcs(
     if (npc.using && (npc.mode === 'pause' || npc.mode === 'seated')) refillNeed(npc.needs, npc.using, delta);
     // A rigged figure breathes and shifts its weight even while standing, so
     // it needs frames whenever it exists; the procedural one only when moving.
+    if (npc.greetCooldown) npc.greetCooldown = Math.max(0, npc.greetCooldown - delta);
     if (npc.anim) {
       npc.anim.mixer.update(delta);
+      // #1196: blinks, the talking mouth and the smile, over whatever the clip does.
+      driveFace(npc, delta);
       if (change === NPC_STILL) change = NPC_REPAINT;
     }
     dropVanishedSeat(npc, seats, floorY, nav);
@@ -1633,6 +2005,13 @@ export function stepNpcs(
         // Turn to look at whatever it stopped by.
         if (npc.mode === 'pause' && !Number.isNaN(npc.standHeading) && turnToward(npc.group, npc.standHeading, delta)) {
           change = NPC_MOVED_REPAINT;
+        }
+        if (npc.mode === 'pause' && npc.anim) {
+          // #1195: a chat with another walker standing by, turn by turn.
+          if (npc.chat) {
+            if (stepNpcChat(npc, npcs, delta, random)) change = NPC_MOVED_REPAINT;
+          } else if (stepWave(npc, delta) || greetPlayer(npc, player, nav)) change = NPC_MOVED_REPAINT;
+          else if (npc.waveLeft === undefined && npc.pause > CHAT_MIN_LEFT && !npc.using && startNpcChat(npc, npcs, random, nav)) change = NPC_MOVED_REPAINT;
         }
         // Asleep (#907): up at morning, or when the player comes for the bed or the sofa.
         if (npc.asleep && npc.pause > 0 && (!isSleepHour(hour) || playerWantsSeat(npc, player))) npc.pause = 0;
@@ -1683,7 +2062,11 @@ export function stepNpcs(
           npc.asleep = npc.using === 'energy' && isSleepHour(hour);
           const sitFor = npc.asleep ? SLEEP_SECONDS : npc.using ? SEATED_USE_SECONDS : SEATED_SECONDS;
           npc.pause = between(random, sitFor[0], sitFor[1]);
-          crossFadeTo(npc.anim, randomOf(sit.idle, random));
+          // #1194: at the table or the desk, the arms on the top; on the sofa, now and then the phone.
+          const seated = seatedClip({ using: npc.using, watchingTv: Boolean(npc.watching), asleep: npc.asleep, atTop: Boolean(npc.seat?.atTop) }, random);
+          const chosen = seated === 'sitTable' ? npc.anim.extra?.sitTable : seated === 'sitPhone' ? npc.anim.extra?.sitPhone : undefined;
+          npc.phone = chosen && seated === 'sitPhone' ? 'text' : null;
+          crossFadeTo(npc.anim, chosen ?? randomOf(sit.idle, random));
           npc.repaintSettle = FADE_SECONDS;
         } else {
           leaveSeat(npc, floorY, nav);
@@ -1730,7 +2113,8 @@ export function stepNpcs(
           }
           break;
         }
-        const stride = Math.min(distance, npc.speed * delta);
+        // The stroll's own pace: its feet don't slide (#1194).
+        const stride = Math.min(distance, npc.speed * stridePace(npc) * delta);
         // The player stands in the way (#585): stand and wait; a player who
         // stays gets walked round, out to free floor clear of it.
         if (player && bumpsPlayer(npc, player, npc.position.x + (dx / distance) * stride, npc.position.z + (dz / distance) * stride)) {
@@ -1743,7 +2127,7 @@ export function stepNpcs(
         }
         if (npc.stuck > 0) {
           npc.stuck = 0;
-          if (npc.anim) crossFadeTo(npc.anim, npc.anim.walk);
+          if (npc.anim) crossFadeTo(npc.anim, gaitOf(npc));
         }
         change = NPC_MOVED_REPAINT;
         npc.position.x += (dx / distance) * stride;
@@ -1769,6 +2153,8 @@ export function stepNpcs(
           const wz = npc.path[npc.pathIndex * 2 + 1]!;
           if (Math.hypot(wx - npc.position.x, wz - npc.position.z) >= WAYPOINT_REACHED) break;
           npc.pathIndex += 1;
+          // #1194: out on the lot it strolls, indoors it walks.
+          followGait(npc, nav);
         }
 
         if (npc.pathIndex >= npc.pathLength && !continueRoute(npc, nav)) {
@@ -1799,7 +2185,7 @@ export function stepNpcs(
         const dx = wx - npc.position.x;
         const dz = wz - npc.position.z;
         const distance = Math.hypot(dx, dz);
-        const stride = Math.min(npc.speed * delta, distance);
+        const stride = Math.min(npc.speed * stridePace(npc) * delta, distance);
         targetScratch.x = npc.position.x + (dx / distance) * stride;
         targetScratch.z = npc.position.z + (dz / distance) * stride;
         // The route keeps clear of everything; the resolver is the guarantee
@@ -1917,14 +2303,22 @@ function arriveAtStop(
   npc.using = using;
   npc.watching = tv;
   npc.mode = 'pause';
-  const activities = npc.anim?.activities ?? [];
+  npc.phone = null;
+  // A stop's chance at a chat comes once, when it arrives (#1195).
+  npc.chatTried = false;
   if (using) {
-    // Reach into the fridge or the stove, take a book, wash at the basin or
-    // the shower (#904); a screen, used standing, has no clip: just a while
-    // in front of it.
+    // #1194: cook at the stove, reach into the fridge, wash at the basin or
+    // the shower (#904), take a book; a screen, used standing, has no clip:
+    // just a while in front of it.
     const itemType = nearestSpotType(spots, using, npc.position.x, npc.position.z);
-    const use = itemType === 'bookshelf' ? npc.anim?.pickUp : using === 'hunger' || using === 'hygiene' ? npc.anim?.interact : null;
-    if (use) {
+    const choice = npc.chore === 'cook' ? 'work' : clipForUse(itemType, using);
+    const work = choice === 'work' ? npc.anim?.extra?.work : undefined;
+    const use = work ?? (choice === 'pickUp' ? npc.anim?.pickUp : choice === 'interact' || choice === 'work' ? npc.anim?.interact : null);
+    if (work) {
+      npc.pause = between(random, LOOP_SECONDS.work[0], LOOP_SECONDS.work[1]);
+      standStill(npc, floorY, work);
+      npc.repaintSettle = npc.pause;
+    } else if (use) {
       npc.pause = use.getClip().duration + 0.3;
       standStill(npc, floorY, use);
       npc.repaintSettle = npc.pause;
@@ -1932,16 +2326,25 @@ function arriveAtStop(
       npc.pause = between(random, STAND_USE_SECONDS[0], STAND_USE_SECONDS[1]);
       standStill(npc, floorY, npc.anim?.stand[0]);
     }
-  } else if (activities.length > 0 && random() < ACTIVITY_CHANCE) {
-    const activity = randomOf(activities, random);
-    // Only the one-shot clips are clamped (see createNpc): play those once.
-    npc.pause = activity.clampWhenFinished ? activity.getClip().duration + 0.3 : between(random, 3, 6);
-    standStill(npc, floorY, activity);
-    // The whole body moves: keep repainting with it.
-    npc.repaintSettle = npc.pause;
   } else {
-    npc.pause = 1.5 + random() * 3;
-    standStill(npc, floorY, npc.anim ? randomOf(npc.anim.stand, random) : undefined);
+    // #1194: mostly the idle; now and then a look round, a yawn (more when
+    // tired or late), a call or a look at the phone.
+    const choice = npc.anim?.extra ? standingClip(npc.needs.energy, isSleepHour(hour), random) : 'idle';
+    const action = choice === 'idle' ? undefined : npc.anim?.extra?.[choice];
+    if (action && choice === 'yawn') {
+      npc.pause = action.getClip().duration + 0.3;
+      standStill(npc, floorY, action);
+      npc.repaintSettle = npc.pause;
+    } else if (action && choice !== 'idle' && choice !== 'yawn') {
+      const [low, high] = LOOP_SECONDS[choice];
+      npc.pause = between(random, low, high);
+      npc.phone = choice === 'phoneTalk' ? 'call' : choice === 'phoneText' ? 'text' : null;
+      standStill(npc, floorY, action);
+      npc.repaintSettle = npc.pause;
+    } else {
+      npc.pause = 1.5 + random() * 3;
+      standStill(npc, floorY, npc.anim ? randomOf(npc.anim.stand, random) : undefined);
+    }
   }
 }
 
@@ -1963,6 +2366,10 @@ function playerWantsSeat(npc: NpcState, player: PlayerBody | null): boolean {
 }
 
 function startWalking(npc: NpcState): void {
+  // #1195: off it goes; the other walker in the chat stays a moment.
+  if (npc.chat) endNpcChat(npc.chat);
+  npc.phone = null;
+  delete npc.waveLeft;
   // The trip planned at the last stop is under way (#1121).
   npc.chore = npc.nextChore ?? null;
   npc.careSpot = npc.nextCareSpot ?? null;
@@ -1975,11 +2382,12 @@ function startWalking(npc: NpcState): void {
   npc.mode = 'walk';
   npc.pause = 0;
   npc.stuck = 0;
-  if (npc.anim && npc.pathIndex < npc.pathLength) crossFadeTo(npc.anim, npc.anim.walk);
+  if (npc.anim && npc.pathIndex < npc.pathLength) crossFadeTo(npc.anim, gaitOf(npc));
 }
 
 function standUp(npc: NpcState): void {
   npc.asleep = false;
+  npc.phone = null;
   // #910: up off the sofa, the TV goes off.
   npc.watching = null;
   npc.mode = 'standUp';
@@ -2010,7 +2418,7 @@ function leaveSeat(npc: NpcState, floorY: number, nav: NpcNav): void {
     npc.target.x = cell >= 0 ? cellX(nav, cell) : npc.position.x;
     npc.target.z = cell >= 0 ? cellZ(nav, cell) : npc.position.z;
   }
-  if (npc.anim) crossFadeTo(npc.anim, npc.anim.walk);
+  if (npc.anim) crossFadeTo(npc.anim, gaitOf(npc));
 }
 
 /** The seat was moved or deleted: give it up, standing first if sat on it. */
@@ -2109,7 +2517,7 @@ function stepAroundPlayer(npc: NpcState, nav: NpcNav, player: PlayerBody): void 
     npc.target.x = cellX(nav, best);
     npc.target.z = cellZ(nav, best);
   }
-  if (npc.anim) crossFadeTo(npc.anim, npc.anim.walk);
+  if (npc.anim) crossFadeTo(npc.anim, gaitOf(npc));
 }
 
 /** Whether a walker stands within reach of the player's body. */
@@ -2162,7 +2570,8 @@ function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): v
 
 /** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
 function sitLift(npc: NpcState, seat: NpcSeat): number {
-  return clamp(seat.seatHeight - (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, 0.2);
+  // Into a sofa's cushions (`NpcSeat.sink`): the feet reach the floor.
+  return clamp(seat.seatHeight - (seat.sink ?? 0) - (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, 0.2);
 }
 
 function randomOf<T>(list: readonly T[], random: () => number): T {

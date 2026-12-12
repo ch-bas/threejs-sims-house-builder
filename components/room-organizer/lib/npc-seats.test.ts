@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNpcNav, isFreeAt, seatGround } from './npc-path';
 import { type SeatGround, findNpcSeats, isNpcSeat } from './npc-seats';
 import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
+import { UPHOLSTERED_BASE_FRONT } from './seat-surface';
 import type { FurnitureItem, InteriorWall } from './types';
 
 function seat(overrides: Partial<FurnitureItem>): FurnitureItem {
@@ -26,6 +27,15 @@ function unplaced(): FurnitureItem {
 }
 
 describe('findNpcSeats', () => {
+  it('knows a seat with a table or a desk top in front, and one with only a computer or a TV (review of #1194)', () => {
+    const chair = seat({ id: 'c', position: { x: 0, z: -0.55 }, rotation: Math.PI });
+    const desk = seat({ id: 'd', type: 'desk', name: 'Desk', width: 1.2, depth: 0.6, height: 0.75, position: { x: 0, z: -1.4 } });
+    expect(findNpcSeats([chair, desk])[0]!.atTop).toBe(true);
+    const sofa = seat({ id: 'f', type: 'sofa', name: 'Sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: 0 } });
+    const computer = seat({ id: 'p', type: 'computer', name: 'Computer', width: 0.5, depth: 0.5, height: 0.5, position: { x: 0, z: 0.9 } });
+    expect(findNpcSeats([sofa, computer]).every((slot) => slot.atTop === undefined)).toBe(true);
+  });
+
   it('puts a chair seat in front of the backrest, facing +z, with the approach outside the footprint', () => {
     const [only] = findNpcSeats([seat({})]);
     expect(only).toMatchObject({ key: 's:0', rotation: 0, seatHeight: 0.8 * 0.55 });
@@ -61,7 +71,7 @@ describe('findNpcSeats', () => {
   });
 
   it('sits on a sofa or an armchair near enough its front for the shins to clear the upholstered base', () => {
-    for (const [type, depth, frontShare, backShare] of [['sofa', 0.9, 0.4, -0.325], ['armchair', 0.9, 0.425, -0.32], ['sofa', 0.6, 0.4, -0.325]] as const) {
+    for (const [type, depth, frontShare, backShare] of [['sofa', 0.9, UPHOLSTERED_BASE_FRONT, -0.325], ['armchair', 0.9, UPHOLSTERED_BASE_FRONT, -0.32], ['sofa', 0.6, UPHOLSTERED_BASE_FRONT, -0.325]] as const) {
       const [found] = findNpcSeats([seat({ type, width: 1, depth, height: 0.85 })]);
       const front = depth * frontShare;
       // Never further back than the reach, nor in front of the backrest's own spot.
@@ -70,7 +80,7 @@ describe('findNpcSeats', () => {
     }
     // A shallow sofa still sits against its backrest.
     const [shallow] = findNpcSeats([seat({ type: 'sofa', width: 1, depth: 0.6, height: 0.85 })]);
-    expect(shallow!.z).toBeCloseTo(Math.max(0.6 * -0.325 + HIPS_FROM_BACKREST, 0.6 * 0.4 - SEAT_FRONT_REACH), 9);
+    expect(shallow!.z).toBeCloseTo(Math.max(0.6 * -0.325 + HIPS_FROM_BACKREST, 0.6 * UPHOLSTERED_BASE_FRONT - SEAT_FRONT_REACH), 9);
   });
 
   describe('a chair pushed in (#904)', () => {

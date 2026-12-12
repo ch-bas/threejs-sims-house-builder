@@ -159,6 +159,8 @@ export const game = {
   walkerOffToWash: 'Off for a wash',
   walkerSitting: 'Sitting down',
   walkerPottering: 'Pottering about',
+  walkerChatting: 'Chatting',
+  walkerOnPhone: 'On the phone',
   needFood: 'Food',
   needEnergy: 'Energy',
   needFun: 'Fun',

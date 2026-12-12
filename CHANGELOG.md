@@ -6,11 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Walkers live their day in more ways: they eat with their arms on the table, work at the desk, cook at the stove, look at their phone on the sofa, take calls, look around, yawn when tired, and stroll in the garden ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Two walkers who stop near each other have a chat, face to face, taking turns to talk and listen ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- People blink, move their mouth while they talk, and smile when they wave at you in EXPLORE or finish a chat ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+- Placed people stand in different poses: listening, talking, looking around or at their phone
+
 ### Changed
 - People are now realistic: four women and four men from Microsoft Rocketbox, in their own clothes, replace the dressed mannequin for placed people and walkers. They walk, sit, wave and sleep, and come along in the GLB and USDZ exports
 - Walkers in a house all look different (up to eight), and each placed person keeps the same look every time the house opens
-- The first two people (790 KB, against 730 KB for the mannequin) are still fetched only once a house has a person or the walkers are on; the other six (1.4 MB) follow once they are in
+- The first two people (790 KB, against 730 KB for the mannequin) are still fetched only once a house has a person or the walkers are on; the other six (1.4 MB) and the everyday clips (280 KB) follow once they are in
 - A person no longer has a colour to pick: the people wear their own clothes
+- Sofas and armchairs have panel arms down to the floor, a base set back under the seat and thinner seat cushions, so walkers sit back on them with their feet on the floor
 
 ### Fixed
 - Walkers sit with their back against a chair and on its seat, on a sofa or an armchair with their shins clear of its base, and at a table they stand clear of the top and are drawn in as they sit

@@ -11,7 +11,7 @@
 // folder: `<Name>.low.glb` and `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4 meshoptimizer sharp
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]
 //
 // What it writes, and why:
 // - one scene per body (lib/person-measures PERSON_BODIES: 'female', 'male',
@@ -28,12 +28,14 @@
 //   body themselves), keys thinned to 15 per second;
 // - finger and face bones not animated at all: their pose from the first
 //   frame of the idle is written into the rig instead (a relaxed hand), so
-//   they cost no tracks;
+//   they cost no tracks. The face is moved at run time instead, by its
+//   bones (three/person-face.ts: blinks, a talking jaw, a smile), which
+//   costs no bytes: the face shapes would cost about 100 KB a body;
 // - no meshopt compression: decoding it needs WebAssembly, which the app's
 //   CSP does not allow. Rotations stay 16-bit (core glTF), mesh attributes
 //   stay quantized (KHR_mesh_quantization, decoded natively by GLTFLoader).
 import path from 'node:path';
-import { NodeIO } from '@gltf-transform/core';
+import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, mergeDocuments, prune, textureCompress, unpartition } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -72,6 +74,25 @@ const CLIPS = [
   { name: 'pickUp', from: 'drink', loop: false, cut: 4.5, blend: 0.8, settle: true },
   { name: 'wave', from: 'wave', loop: false, cut: 5.6 },
 ];
+/**
+ * The everyday clips (people-rb-clips.glb), per skeleton, fetched later.
+ * `fps` thins slow loops further; `start` skips the opening (the phone
+ * taken out). `emit: false`: shaped only so that
+ * another clip can start where it ends. The seated loops are cut as long as
+ * `sitIdle` (9 s), so the run time can join one's legs to another's arms
+ * (three/people-model `upperBodyOver`) without a hitch at the loop.
+ */
+const EXTRA_CLIPS = [
+  { name: 'sitDown', from: 'sit_down_chair', loop: false, emit: false },
+  { name: 'idleLook', from: 'idle_look_around', loop: true, fps: 12 },
+  { name: 'yawn', from: 'yawn', loop: false, cut: 6, blend: 0.8, settle: true, fps: 12 },
+  { name: 'listen', from: 'listen', loop: true, cut: 7, blend: 0.8, fps: 10 },
+  { name: 'phoneTalk', from: 'phone_talk', loop: true, start: 4, cut: 7, blend: 0.8, fps: 10 },
+  { name: 'phoneText', from: 'phone_text', loop: true, start: 3, cut: 9, blend: 0.8, fps: 10 },
+  { name: 'work', from: 'work_table', loop: true, cut: 7, blend: 0.8, fps: 12 },
+  { name: 'sitTable', from: 'sit_table_idle', loop: true, cut: 9, blend: 0.8, fps: 10, after: 'sitDown' },
+  { name: 'stroll', from: 'stroll', loop: true, inPlace: true },
+];
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
@@ -79,6 +100,7 @@ const HEAD = 'Bip01 Head';
 const src = process.argv[2];
 const output = process.argv[3] ?? 'components/room-organizer/assets/people-rb.glb';
 const outputMore = process.argv[4] ?? 'components/room-organizer/assets/people-rb-more.glb';
+const outputClips = process.argv[5] ?? 'components/room-organizer/assets/people-rb-clips.glb';
 if (!src) {
   console.error('usage: node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb]');
   process.exit(1);
@@ -133,10 +155,12 @@ function readChannel(channel) {
 
 /** Cut, close, thin and flatten one clip's channels (see the header). */
 function shapeClip(channels, spec) {
-  const end = channels[0].times[channels[0].times.length - 1];
+  // `start`: the clip begins this far in (a phone already in hand).
+  const start = spec.start ?? 0;
+  const end = channels[0].times[channels[0].times.length - 1] - start;
   const cut = Math.min(spec.cut ?? end, end);
   const blend = spec.blend ?? 0;
-  const step = 1 / FPS;
+  const step = 1 / (spec.fps ?? FPS);
   const times = [];
   for (let t = 0; t < cut - 1e-4; t += step) times.push(Number(t.toFixed(5)));
   times.push(Number(cut.toFixed(5)));
@@ -152,7 +176,7 @@ function shapeClip(channels, spec) {
     return ch.path === 'rotation' ? slerp(a, b, f) : a.map((v, k) => v + (b[k] - v) * f);
   };
   return channels.map((ch) => {
-    let values = times.map((t) => sample(ch, t));
+    let values = times.map((t) => sample(ch, start + t));
     // The walk travels forward: keep the sway, drop the drift (x and z).
     if (spec.inPlace && ch.path === 'translation') {
       const first = values[0];
@@ -174,6 +198,70 @@ function shapeClip(channels, spec) {
     }
     return { ...ch, times, values };
   });
+}
+
+/**
+ * Shapes `specs` from a skeleton's set (`anims`) into `doc`, named
+ * `<prefix>/<name>`, on the nodes of `nodes` (by bone name), the prefix
+ * stored in the clip's extras as `owner`. With no prefix, only the held pose (fingers and face) is taken from the idle.
+ */
+function addClips(doc, nodes, anims, skeleton, specs, prefix, owner = 'body') {
+  const byName = new Map(anims.getRoot().listAnimations().map((a) => [a.getName(), a]));
+  const inputs = new Map();
+  const timeAccessor = (times) => {
+    const key = `${times.length}:${times[times.length - 1]}`;
+    let accessor = inputs.get(key);
+    if (!accessor) {
+      accessor = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(times));
+      inputs.set(key, accessor);
+    }
+    return accessor;
+  };
+  const ends = new Map();
+  for (const spec of specs) {
+    const source = byName.get(spec.from);
+    if (!source) throw new Error(`${skeleton} set has no ${spec.from}`);
+    const channels = source
+      .listChannels()
+      .map(readChannel)
+      // No scale tracks exist; only the pelvis translates.
+      .filter((ch) => ch.path === 'rotation' || (ch.path === 'translation' && ch.node.getName() === PELVIS));
+    // Fingers and the face: posed once from the idle (below), never animated.
+    const moving = channels.filter((ch) => !(ch.path === 'rotation' && heldStill(ch.node)));
+    if (spec.name === 'idle') {
+      for (const ch of channels) {
+        if (ch.path === 'rotation' && heldStill(ch.node)) nodes.get(ch.node.getName())?.setRotation(ch.values[0]);
+      }
+    }
+    // A body without its own set only takes the held pose from the idle.
+    if (!prefix) continue;
+    const shaped = shapeClip(moving, spec);
+    const pelvis = shaped.find((ch) => ch.path === 'translation');
+    if (pelvis) ends.set(spec.name, pelvis.values[pelvis.values.length - 1]);
+    if (pelvis && spec.after) {
+      const end = ends.get(spec.after);
+      if (!end) throw new Error(`${spec.name} must come after ${spec.after}`);
+      const [dx, , dz] = pelvis.values[0].map((v, k) => end[k] - v);
+      pelvis.values = pelvis.values.map(([x, y, z]) => [x + dx, y, z + dz]);
+    }
+    if (spec.emit === false) continue;
+    const anim = doc.createAnimation(`${prefix}/${spec.name}`);
+    anim.setExtras({ [owner]: prefix, loop: spec.loop, source: spec.from });
+    for (const ch of shaped) {
+      const target = nodes.get(ch.node.getName());
+      if (!target) continue;
+      let output;
+      if (ch.path === 'rotation') {
+        const array = new Int16Array(ch.values.length * 4);
+        ch.values.forEach((q, i) => q.forEach((v, k) => (array[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, v)) * 32767))));
+        output = doc.createAccessor().setType('VEC4').setArray(array).setNormalized(true);
+      } else {
+        output = doc.createAccessor().setType('VEC3').setArray(new Float32Array(ch.values.flat()));
+      }
+      const sampler = doc.createAnimationSampler().setInput(timeAccessor(ch.times)).setOutput(output).setInterpolation('LINEAR');
+      anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(ch.path).setSampler(sampler));
+    }
+  }
 }
 
 async function buildBody({ body, avatar, skeleton, clips }) {
@@ -200,61 +288,7 @@ async function buildBody({ body, avatar, skeleton, clips }) {
   const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
 
   const anims = await io.read(path.join(src, 'animations', `rocketbox-anims-${skeleton}.glb`));
-  const byName = new Map(anims.getRoot().listAnimations().map((a) => [a.getName(), a]));
-  const inputs = new Map();
-  const timeAccessor = (times) => {
-    const key = `${times.length}:${times[times.length - 1]}`;
-    let accessor = inputs.get(key);
-    if (!accessor) {
-      accessor = doc.createAccessor().setType('SCALAR').setArray(new Float32Array(times));
-      inputs.set(key, accessor);
-    }
-    return accessor;
-  };
-  const ends = new Map();
-  for (const spec of CLIPS) {
-    const source = byName.get(spec.from);
-    if (!source) throw new Error(`${skeleton} set has no ${spec.from}`);
-    const channels = source
-      .listChannels()
-      .map(readChannel)
-      // No scale tracks exist; only the pelvis translates.
-      .filter((ch) => ch.path === 'rotation' || (ch.path === 'translation' && ch.node.getName() === PELVIS));
-    // Fingers and the face: posed once from the idle (below), never animated.
-    const moving = channels.filter((ch) => !(ch.path === 'rotation' && heldStill(ch.node)));
-    if (spec.name === 'idle') {
-      for (const ch of channels) {
-        if (ch.path === 'rotation' && heldStill(ch.node)) nodes.get(ch.node.getName())?.setRotation(ch.values[0]);
-      }
-    }
-    // A body without its own set only takes the held pose from the idle.
-    if (!clips) continue;
-    const shaped = shapeClip(moving, spec);
-    const pelvis = shaped.find((ch) => ch.path === 'translation');
-    if (pelvis) ends.set(spec.name, pelvis.values[pelvis.values.length - 1]);
-    if (pelvis && spec.after) {
-      const end = ends.get(spec.after);
-      if (!end) throw new Error(`${spec.name} must come after ${spec.after}`);
-      const [dx, , dz] = pelvis.values[0].map((v, k) => end[k] - v);
-      pelvis.values = pelvis.values.map(([x, y, z]) => [x + dx, y, z + dz]);
-    }
-    const anim = doc.createAnimation(`${body}/${spec.name}`);
-    anim.setExtras({ body, loop: spec.loop, source: spec.from });
-    for (const ch of shaped) {
-      const target = nodes.get(ch.node.getName());
-      if (!target) continue;
-      let output;
-      if (ch.path === 'rotation') {
-        const array = new Int16Array(ch.values.length * 4);
-        ch.values.forEach((q, i) => q.forEach((v, k) => (array[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, v)) * 32767))));
-        output = doc.createAccessor().setType('VEC4').setArray(array).setNormalized(true);
-      } else {
-        output = doc.createAccessor().setType('VEC3').setArray(new Float32Array(ch.values.flat()));
-      }
-      const sampler = doc.createAnimationSampler().setInput(timeAccessor(ch.times)).setOutput(output).setInterpolation('LINEAR');
-      anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(ch.path).setSampler(sampler));
-    }
-  }
+  addClips(doc, nodes, anims, skeleton, CLIPS, clips ? body : null);
   return doc;
 }
 
@@ -282,3 +316,38 @@ async function writeFile(file, specs) {
 
 await writeFile(output, BODIES.filter((spec) => spec.clips));
 await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
+
+/**
+ * The everyday clips (see EXTRA_CLIPS): a bare rig, one node per bone the
+ * clips move, named as on the bodies (both skeletons name them alike), and
+ * one set per skeleton, `<skeleton>/<name>`.
+ */
+async function writeClips(file) {
+  const doc = new Document();
+  doc.createBuffer();
+  const scene = doc.createScene('clips-rig');
+  const nodes = new Map();
+  const reference = await io.read(path.join(src, 'Female_Adult_01.low.glb'));
+  for (const node of reference.getRoot().listNodes()) {
+    if (node.getMesh() || node.getSkin() || heldStill(node)) continue;
+    const bone = doc.createNode(node.getName());
+    scene.addChild(bone);
+    nodes.set(node.getName(), bone);
+  }
+  for (const skeleton of ['female', 'male']) {
+    const anims = await io.read(path.join(src, 'animations', `rocketbox-anims-${skeleton}.glb`));
+    addClips(doc, nodes, anims, skeleton, EXTRA_CLIPS, skeleton, 'skeleton');
+  }
+  // Bones no clip moves (the fingers have no node here already).
+  for (const [name, node] of nodes) {
+    if (node.listParents().filter((p) => p.propertyType === 'AnimationChannel').length === 0) {
+      nodes.delete(name);
+      node.dispose();
+    }
+  }
+  await doc.transform(prune(), dedup(), unpartition());
+  await io.write(file, doc);
+  console.log(`wrote ${file}: ${doc.getRoot().listAnimations().length} clips`);
+}
+
+await writeClips(outputClips);

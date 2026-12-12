@@ -8,21 +8,51 @@ export function buildPerson(ctx: BuilderContext): ThreeNS.Group {
 }
 
 /**
- * A rigged person, the body the id's hash picks, held in a still idle pose,
- * in its own clothes. Null until people-rb.glb has loaded — the scene
- * rebuilds furniture once it has (see usePeopleModel).
+ * The still poses placed people stand in (#1194), picked by the id's hash:
+ * mostly the idle, else a moment of looking round, listening, talking or
+ * looking at the phone. A pose whose clip isn't loaded yet (the everyday
+ * clips come with the second file) falls back to the idle; the scene
+ * rebuilds placed people when it arrives. Sampled once: no frame cost.
+ */
+const PLACED_POSES: readonly string[] = [
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idleLook,
+  PEOPLE_CLIPS.listen,
+  PEOPLE_CLIPS.talk,
+  PEOPLE_CLIPS.phoneText,
+  PEOPLE_CLIPS.idleLook,
+];
+
+/** The clip and how far into it (0 to 1) a placed person is posed, from its id's hash. */
+export function placedPose(seed: number): { clip: string; at: number } {
+  // The high bits of a multiply, so the pose doesn't follow the body (pickBody
+  // takes the hash modulo the bodies, which only the low bits decide).
+  const mixed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) >>> 0;
+  const mixedAgain = Math.imul(mixed ^ (mixed >>> 12), 0x297a2d39) >>> 0;
+  return { clip: PLACED_POSES[(mixed >>> 24) % PLACED_POSES.length]!, at: ((mixedAgain >>> 16) % 1000) / 1000 };
+}
+
+/**
+ * A rigged person, the body the id's hash picks, held in a still pose
+ * (`placedPose`), in its own clothes. Null until people-rb.glb has loaded —
+ * the scene rebuilds furniture once it has (see usePeopleModel).
  */
 function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
   const model = getPeopleModel();
-  const people = model && pickBody(model, hashSeed(item.id));
+  const seed = hashSeed(item.id);
+  const people = model && pickBody(model, seed);
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
   const person = clonePerson(people, { opacity, collision: hasCollision });
-  // Sample the idle clip once to leave the skeleton in a relaxed stance. The
+  const pose = placedPose(seed);
+  const clip = findClip(people, pose.clip);
+  // Sample the clip once to leave the skeleton in a relaxed stance. The
   // mixer is dropped rather than stopped: stopping restores the bind pose.
   const mixer = new THREE.AnimationMixer(person);
-  mixer.clipAction(idle).play();
-  mixer.update(0.6);
+  mixer.clipAction(clip ?? idle).play();
+  mixer.update(clip ? clip.duration * pose.at : 0.6);
   person.scale.setScalar(item.height / people.height);
   const group = new THREE.Group();
   group.add(person);
