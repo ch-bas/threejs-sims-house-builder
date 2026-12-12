@@ -39,3 +39,5 @@ export function writeNotices(
   root: string,
   outDir: string,
 ): Promise<{ file: string; packages: number; bundled: number; missing: string[] }>;
+
+export function peopleSource(record: { release?: string; url?: string; upstream?: { repository?: string; commit?: string } }): string;
