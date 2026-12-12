@@ -255,6 +255,18 @@ describe('buildPerson', () => {
     expect(skinnedMeshes(group)).toHaveLength(0);
   });
 
+  it('draws the procedural figure in the same colours whatever the item colour: a person has no colour to pick', () => {
+    const colours = (color: string) => {
+      const found: number[] = [];
+      buildPerson({ THREE, item: { ...adult, color }, hasCollision: false, baseColor: color, opacity: 1 }).traverse((node) => {
+        const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if (material?.color) found.push(material.color.getHex());
+      });
+      return found.sort();
+    };
+    expect(colours('#ff0000')).toEqual(colours('#00ff00'));
+  });
+
   it("draws the body the id's hash picks; before the second file, the first body on its skeleton", async () => {
     // An id whose hash picks a body of the second file.
     const id = Array.from({ length: 64 }, (_, n) => `p${n}`).find((candidate) => hashSeed(candidate) % PERSON_BODIES.length === 4)!;

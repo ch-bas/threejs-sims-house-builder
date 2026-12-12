@@ -8,9 +8,8 @@ export function buildPerson(ctx: BuilderContext): ThreeNS.Group {
 }
 
 /**
- * A rigged person, the woman or the man by the id's hash, held in a still
- * idle pose. They wear their own clothes: the item colour dresses only the
- * procedural figure. Null until people-rb.glb has loaded — the scene
+ * A rigged person, the body the id's hash picks, held in a still idle pose,
+ * in its own clothes. Null until people-rb.glb has loaded — the scene
  * rebuilds furniture once it has (see usePeopleModel).
  */
 function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
@@ -33,10 +32,11 @@ function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContex
   return group;
 }
 
-function buildProceduralPerson({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
-  // The item colour dresses the figure; skin, trousers, shoes and hair are fixed.
+function buildProceduralPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group {
+  // Shown until the people load (or if they can't): fixed colours, the item
+  // colour ignored, since a person has no colour picker (`takesColour`).
   const { group: figure } = buildHumanFigure(THREE, {
-    top: material(THREE, baseColor, hasCollision, opacity, { roughness: 0.8 }),
+    top: material(THREE, FIGURE_TOP, hasCollision, opacity, { roughness: 0.8 }),
     skin: material(THREE, 0xd9a787, hasCollision, opacity, { roughness: 0.65 }),
     bottom: material(THREE, 0x2f3542, hasCollision, opacity, { roughness: 0.85 }),
     shoes: material(THREE, 0x1c1c1c, hasCollision, opacity, { roughness: 0.6 }),
@@ -48,6 +48,9 @@ function buildProceduralPerson({ THREE, item, hasCollision, baseColor, opacity }
   group.add(figure);
   return group;
 }
+
+/** The procedural figure's top: one colour for everyone, as a person has no colour to pick. */
+const FIGURE_TOP = 0x8fa3bf;
 
 /**
  * A dog laid out nose-to-tail along the item's depth (−z is the nose) and
