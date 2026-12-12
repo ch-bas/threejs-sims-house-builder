@@ -80,26 +80,36 @@ export interface PersonOptions {
 let model: PeopleModel | null = null;
 let pending: Promise<PeopleModel | null> | null = null;
 let failed = false;
-/** The second file: loading, and whether it is settled (loaded, or failed for good). */
+/**
+ * The second and third files: loading, and whether each is settled (loaded,
+ * or failed for good). Each is published as it settles (#1194).
+ */
 let pendingMore: Promise<PeopleModel | null> | null = null;
+let pendingBodies: Promise<void> | null = null;
 let moreSettled = false;
+let clipsSettled = false;
+/** Which first-file model each published model grew from: a test swapping the model drops a late file. */
+const ownedBy = new WeakMap<PeopleModel, PeopleModel>();
 
 export function getPeopleModel(): PeopleModel | null {
   return model;
 }
 
 /** See `peopleModelStage`. */
-export type PeopleStage = 0 | 1 | 2;
+export type PeopleStage = 0 | 1 | 2 | 3;
 
 /**
  * How far the people have loaded: 0 nothing (procedural figures), 1 the
- * first file (every person shows the first body on its skeleton), 2 all
- * there is to load (both files, or the second failed or took 20 s). A person's build
- * key carries it, so placed people are rebuilt once per step, no more.
+ * first file (every person shows the first body on its skeleton), 2 the
+ * bodies of the second file settled (loaded, failed or past 20 s: the
+ * walkers are dressed), 3 all there is to load (the everyday clips too,
+ * #1194). A person's build key carries it, so placed people are rebuilt
+ * once per step, no more.
  */
 export function peopleModelStage(): PeopleStage {
   if (!model) return 0;
-  return moreSettled ? 2 : 1;
+  if (!moreSettled) return 1;
+  return clipsSettled ? 3 : 2;
 }
 
 /** The loaders the people files need, loaded on demand. */
@@ -151,14 +161,15 @@ export const MORE_PEOPLE_TIMEOUT_MS = 20_000;
 
 /**
  * Load people-rb-more.glb and people-rb-clips.glb, side by side, once the
- * first file is in, and add their bodies and clips to the model (a new
- * object: `getPeopleModel` then has all eight and every clip). Resolves the
- * model as it stands once both are settled; a failure or
- * `MORE_PEOPLE_TIMEOUT_MS` leaves the first two bodies to stand in, or the
- * first nine clips (#1194).
+ * first file is in, and add each one's bodies or clips to the model as it
+ * arrives (a new object: `getPeopleModel` then has all eight bodies and
+ * every clip). A stalled clips file never holds the bodies back
+ * (`morePeopleBodies`). Resolves the model as it stands once both are
+ * settled; a failure or `MORE_PEOPLE_TIMEOUT_MS` leaves the first two
+ * bodies to stand in, or the first nine clips (#1194).
  */
 export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> {
-  if (moreSettled || !model) return Promise.resolve(model);
+  if ((moreSettled && clipsSettled) || !model) return Promise.resolve(model);
   if (!pendingMore) {
     const base = model;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -187,25 +198,45 @@ export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> 
         return null;
       }
     };
+    // Too late, or the first file's model swapped out meanwhile (tests): keep what stands.
+    const current = () => model !== null && (model === base || ownedBy.get(model) === base);
+    const publish = (next: PeopleModel) => {
+      ownedBy.set(next, base);
+      model = next;
+    };
+    pendingBodies = (async () => {
+      const more = await load('more', 'More people; the first two stand in for them');
+      if (more && current()) publish(preparePeopleModel(THREE, more.scenes, more.animations, (await loaders).cloneSkinned, model));
+      if (current()) moreSettled = true;
+    })();
+    const clips = (async () => {
+      const file = await load('clips', 'The everyday clips; the walkers keep to the first nine');
+      // Bodies from the second file that arrive later take their skeleton's clips with them.
+      if (file && current()) publish(addSkeletonClips(model!, file.animations));
+      if (current()) clipsSettled = true;
+    })();
     pendingMore = (async () => {
-      const [more, clips] = await Promise.all([
-        load('more', 'More people; the first two stand in for them'),
-        load('clips', 'The everyday clips; the walkers keep to the first nine'),
-      ]);
+      await Promise.all([pendingBodies, clips]);
       clearTimeout(timer);
-      // Too late, or the first file's model swapped out meanwhile (tests): keep what stands.
-      if (model === base) {
-        let next = base;
-        if (more) next = preparePeopleModel(THREE, more.scenes, more.animations, (await loaders).cloneSkinned, next);
-        if (clips) next = addSkeletonClips(next, clips.animations);
-        model = next;
+      if (current()) {
+        pendingMore = null;
+        pendingBodies = null;
       }
-      moreSettled = true;
-      pendingMore = null;
       return model;
     })();
   }
   return pendingMore;
+}
+
+/**
+ * Settles once the second file's bodies are in (or failed, or timed out),
+ * whatever the clips file is doing: the walkers are dressed then (#1194).
+ * Starts the loads if they haven't started.
+ */
+export async function morePeopleBodies(THREE: ThreeModule): Promise<void> {
+  const all = loadMorePeople(THREE);
+  if (pendingBodies) await pendingBodies;
+  else await all;
 }
 
 /**
@@ -268,7 +299,9 @@ export function setPeopleModelForTests(next: PeopleModel | null, complete = true
   failed = false;
   pending = null;
   pendingMore = null;
+  pendingBodies = null;
   moreSettled = next !== null && complete;
+  clipsSettled = moreSettled;
 }
 
 /**

@@ -204,12 +204,12 @@ describe('people', () => {
     }
   });
 
-  it('steps 0, 1, 2 as the files load', async () => {
+  it('steps 0, 1, 3 as the files load (2 is the bodies in and the clips still loading)', async () => {
     expect(peopleModelStage()).toBe(0);
     setPeopleModelForTests(await loadAsset(), false);
     expect(peopleModelStage()).toBe(1);
     setPeopleModelForTests(await loadAll());
-    expect(peopleModelStage()).toBe(2);
+    expect(peopleModelStage()).toBe(3);
   });
 
   it("frees every body's geometry and textures with releasePeopleGeometry, eight bodies", async () => {
