@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- People are now realistic: a woman and a man from Microsoft Rocketbox, in their own clothes, replace the dressed mannequin for placed people and walkers. They walk, sit, wave and sleep, and come along in the GLB and USDZ exports
+- The people file is about 790 KB, against 730 KB for the mannequin, and is still fetched only once a house has a person or the walkers are on
+
+### Fixed
+- Walkers sit with their back against the chair, sofa or armchair and on its seat, and at a table they stand clear of the top and are drawn in as they sit
+
 ## [2.5.1] - 2026-12-12
 
 **Follow-ups IV** gives the app its own name, Three.js House Builder, and puts right three smaller problems found after 2.5.0: dimension labels on half walls, the notes hint on phones, and notes left behind when a room moves.
