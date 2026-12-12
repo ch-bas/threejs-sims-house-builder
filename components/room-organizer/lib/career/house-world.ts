@@ -13,7 +13,7 @@ import { floorKeepOut } from '../floor-keep-out';
 import { isInsideBuilding } from '../footprint';
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput } from '../npc-garden';
 import { type NeedSpot, findNeedSpots } from '../npc-needs';
-import { type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt, nearestFreeCell } from '../npc-path';
+import { type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt, nearestFreeCell, seatGround } from '../npc-path';
 import { type NpcSeat, findNpcSeats } from '../npc-seats';
 import { openingAxes, type PlacedItem } from '../plan-export/plan-geometry';
 import { floorRooms, ringArea } from '../room-detect';
@@ -256,7 +256,8 @@ export function buildHouseWorld(given: RoomLayout): HouseWorld {
     const outdoor = gardenNavInput(building, index);
     const nav = buildNpcNav({ items: floor.items, interiorWalls: floor.interiorWalls ?? [], keepOut, roomWidth: layout.width, roomDepth: layout.height, outdoor });
     if (nav) nav.outdoorOpen = true;
-    const seats = findNpcSeats(floor.items, nav ? { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders } : undefined);
+    // The ground the live walkers use (`seatGround`): outer walls included.
+    const seats = findNpcSeats(floor.items, nav ? seatGround(nav) : undefined);
     if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
     let spots = findNeedSpots(floor.items, seats);
     if (nav?.outdoor) spots = [...spots, ...findGardenSpots(floor.items, seats)];
