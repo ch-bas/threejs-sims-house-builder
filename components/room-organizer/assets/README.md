@@ -56,13 +56,13 @@ URL switches, see `three/people-model.ts`).
   | `Dance_Loop` | `wave` (Rocketbox has no dance) | whole, played once |
 
   Rocketbox has no lying clip either: a sleeper sits on the bed, as the
-  mannequin does. Fingers and the face rig are held still; keys are thinned
+  mannequin does. Fingers and the face rig take their pose from the idle's first frame, baked into the rig, and are never animated; keys are thinned
   to 15 per second.
 - **Processing:** no meshopt compression (its decoder is WebAssembly, which
   the CSP doesn't allow); mesh attributes stay quantized
   (`KHR_mesh_quantization`), rotations 16-bit. The textures need `blob:` in
   the CSP's `img-src` and `connect-src` (GLTFLoader's embedded images).
-  About 870 KB, fetched only in the realistic style, once a layout contains
+  About 790 KB, fetched only in the realistic style, once a layout contains
   a person or the walkers are switched on.
 
 Rebuild with `scripts/build-people-rocketbox.mjs` (instructions in its
