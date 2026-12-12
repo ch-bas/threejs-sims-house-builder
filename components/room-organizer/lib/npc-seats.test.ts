@@ -166,6 +166,14 @@ describe('findNpcSeats', () => {
       expect(found!.z + found!.standRoom!).toBeGreaterThan(1.5 - 0.16 - 0.021);
     });
 
+    it('a chair pulled in at a table with no room in front stands its walker just clear of its seat', () => {
+      // The garden dining set of the career's move-in test: the chair's hips within 16 cm of the table.
+      const items = [item('lt', 'table', 0, 7.5 - 7, 1.2, 0.8), item('l1', 'dining-chair', 0, 6.95 - 7, 0.45, 0.5)];
+      const found = seatsAt(items).find((candidate) => candidate.itemId === 'l1')!;
+      // On its front edge plus 5 cm, never on the seat.
+      expect(found.z + found.standRoom!).toBeCloseTo(-0.05 + 0.25 + 0.05, 9);
+    });
+
     it("the Dining set's four chairs, as the set lays them out, are all meal seats with a way in", () => {
       // lib/furniture-sets.ts: the table at the set's origin, the chairs at its offsets.
       const at = { x: 0.5, z: -0.4 };
