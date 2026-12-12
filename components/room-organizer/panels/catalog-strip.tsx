@@ -18,11 +18,12 @@ import { favouriteTiles, recentTiles } from '../lib/catalogue-picks';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { catalogFitsItsTiles, catalogPageSize, COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
-import { catalogueName, variantLabel } from '../lib/i18n/names';
+import { catalogueName, personBodyLabel, variantLabel } from '../lib/i18n/names';
 import { buildToolLabel, buildToolsTitle } from '../lib/modes';
 import { Icon, iconForItem, type PlotcraftIconName } from '../plotcraft/icon';
 import { capsTracking, smallText } from '../plotcraft/type-floor';
 import { CctvMenu } from './cctv-menu';
+import { PersonPortrait, useNextPersonBody, withNextPerson } from './person-picker';
 import { useVariantPicks, VariantDots } from './variant-dots';
 import type { PickedTile } from '../lib/catalogue-picks';
 import type { CatalogItem, FurnitureCategory } from '../lib/types';
@@ -65,6 +66,7 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
 
   // Game mode leaves CCTV and Wi-Fi out (#1028).
   const shown = useCatalogShown();
+  const nextBody = useNextPersonBody();
   const listed: readonly PickedTile[] =
     pickView === 'favourites'
       ? favouriteTiles(FURNITURE_CATALOG, favourites)
@@ -95,7 +97,8 @@ export function CatalogStrip({ category, onAdd }: CatalogStripProps): JSX.Elemen
     // piece in the colour it was placed in, its dots its own (#1116).
     const pickKey = pickView === 'recent' ? `recent:${catalogDragKey(entry, tile.variant)}` : catalogKey(entry);
     const picked = pickOf(entry, tile.variant, pickKey);
-    const item = withVariant(entry, picked);
+    // A person tile places, and shows, the storey's next body (#1201).
+    const item = withNextPerson(withVariant(entry, picked), nextBody);
     const blockedReason =
       catalogTileBlockedReason(item, activeFloorIndex) ?? lockReason(item.type) ?? budgetBlockedReason(item.price, remaining);
     const add = () => {
@@ -413,7 +416,8 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
   const price = showName && overBudget ? t('aCatalogue.overBudget') : formatMoney(item.price);
   // The colour the tile places, named (#621): "Sofa, Rust, $650".
   const variant = entry.variants?.[picked]?.name;
-  const colour = variant === undefined ? undefined : variantLabel(variant);
+  // A person names the body it places (#1201), as a colour does: "Adult, Woman, pink blouse".
+  const colour = item.personBody ? personBodyLabel(item.personBody) : variant === undefined ? undefined : variantLabel(variant);
   const named = colour ? `${name}, ${colour}` : name;
   const tile = (
     <button
@@ -458,7 +462,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         opacity: blocked ? 0.35 : 1,
       }}
     >
-      <Icon name={icon} size={showName ? 18 : 20} />
+      {item.personBody ? <PersonPortrait body={item.personBody} size={showName ? 22 : 26} /> : <Icon name={icon} size={showName ? 18 : 20} />}
       {showName && (
         <span
           className="pc-strip-name"

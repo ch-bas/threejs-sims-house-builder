@@ -33,6 +33,7 @@ import { smallText } from '../plotcraft/type-floor';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { DeliveryCheck, ItemRestRow, SwitchLinks } from './lazy-panels';
+import { PersonBodyPicker, PersonPosePicker } from './person-picker';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
@@ -630,7 +631,25 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             </Suspense>
           )}
 
-          {/* A person wears its body's own clothes: no colour to pick. */}
+          {/* A person wears its body's own clothes: no colour to pick, but who they are (#1201). */}
+          {item.type === 'person' && (
+            <PersonBodyPicker
+              item={item}
+              labelWidth={TYPE_LABEL_WIDTH}
+              disabled={exploring}
+              title={exploring ? notWhileExploring : undefined}
+              onPick={(body) => actions.setPersonBody(item.id, body)}
+            />
+          )}
+          {item.type === 'person' && (
+            <PersonPosePicker
+              item={item}
+              labelWidth={TYPE_LABEL_WIDTH}
+              disabled={exploring}
+              title={exploring ? notWhileExploring : undefined}
+              onPick={(pose) => actions.setPersonPose(item.id, pose)}
+            />
+          )}
           {!takesColour(item.type) ? null : exploring ? (
             // The picker has no disabled state of its own; a disabled
             // fieldset turns off its colour input and swatches.
