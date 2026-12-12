@@ -2,6 +2,15 @@
 
 Las líneas «Added» de las versiones de CHANGELOG.md en español, para la tarjeta Novedades (#1047). Cada versión tiene exactamente tantos puntos como el changelog en inglés, en el mismo orden; los enlaces y los paréntesis desaparecen en la tarjeta, y una línea de más de 110 caracteres se corta en una palabra. Las versiones sin traducir se muestran en inglés.
 
+## [2.7.0] - 2026-12-12
+
+### Added
+- Elige quién es una persona colocada entre ocho retratos; la tarjeta del catálogo muestra a quién colocarás ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Elige la postura de una persona: de pie, mirando alrededor, hablando, escuchando, al teléfono o saludando ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
+- Los habitantes entran en la cama por un lado si los pies están bloqueados; dos toman un lado cada uno ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
+- Los habitantes leen el periódico de vez en cuando en el sofá o el sillón, con las dos manos ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
+- Los habitantes se sientan a la mesa desde un lado de la silla y se levantan por el otro, si hay sitio ([#1203](https://github.com/ch-bas/threejs-sims-house-builder/issues/1203))
+
 ## [2.6.0] - 2026-12-12
 
 ### Added

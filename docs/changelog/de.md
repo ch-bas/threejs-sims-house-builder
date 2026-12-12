@@ -2,6 +2,15 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.7.0] - 2026-12-12
+
+### Added
+- Wählen Sie aus acht Porträts, wer eine platzierte Person ist; die Katalogkarte zeigt die nächste Person ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Wählen Sie die Haltung einer Person: stehen, umsehen, sprechen, zuhören, telefonieren oder winken ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
+- Bewohner steigen von der Seite ins Bett, wenn das Fußende verstellt ist; zu zweit nimmt jeder eine Seite ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
+- Bewohner lesen ab und zu auf dem Sofa oder im Sessel Zeitung und halten sie mit beiden Händen ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
+- Bewohner setzen sich von der Seite an den Tisch und stehen zur anderen Seite auf, wo Platz ist ([#1203](https://github.com/ch-bas/threejs-sims-house-builder/issues/1203))
+
 ## [2.6.0] - 2026-12-12
 
 ### Added
