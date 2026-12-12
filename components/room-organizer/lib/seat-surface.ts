@@ -21,9 +21,9 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   // builders-seating.ts: a 0.1 h seat board centred at 0.5 h.
   chair: { fraction: 0.55 },
   'dining-chair': { fraction: 0.55 },
-  // The seat block, 0.45 h tall at 0.35 h.
+  // The seat lip over the set-back base, its top at 0.575 h.
   armchair: { fraction: 0.575 },
-  // The seat block, 0.5 h tall at 0.4 h; the cushions on it give under the sitter.
+  // The seat lip over the set-back base, its top at 0.65 h; the cushions on it give under the sitter.
   sofa: { fraction: 0.65 },
   // The top board is the item's top.
   bench: { fraction: 1 },

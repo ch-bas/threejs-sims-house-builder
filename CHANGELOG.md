@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Walkers in a house all look different (up to eight), and each placed person keeps the same look every time the house opens
 - The first two people (790 KB, against 730 KB for the mannequin) are still fetched only once a house has a person or the walkers are on; the other six (1.4 MB) and the everyday clips (280 KB) follow once they are in
 - A person no longer has a colour to pick: the people wear their own clothes
-- Sofas and armchairs stand on a base set back under the seat, so walkers sit back on them with their feet on the floor
+- Sofas and armchairs have panel arms down to the floor, a base set back under the seat and thinner seat cushions, so walkers sit back on them with their feet on the floor
 
 ### Fixed
 - Walkers sit with their back against a chair and on its seat, on a sofa or an armchair with their shins clear of its base, and at a table they stand clear of the top and are drawn in as they sit
