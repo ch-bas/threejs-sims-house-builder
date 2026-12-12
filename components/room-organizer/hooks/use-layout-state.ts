@@ -51,6 +51,7 @@ import type {
   WallPattern,
   FootprintCutout,
   PersonBodyName,
+  PersonPose,
 } from '../lib/types';
 import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
@@ -136,6 +137,8 @@ export interface LayoutActions {
   setColor(id: string, color: string): void;
   /** Which of the eight bodies a placed person is (#1201). */
   setPersonBody(id: string, body: PersonBodyName): void;
+  /** The still pose a placed person stands in (#1202). */
+  setPersonPose(id: string, pose: PersonPose): void;
   setLocked(id: string, locked: boolean): void;
   toggleMirror(id: string): void;
   /** A door opens out of the room instead of into it, or back (#917). */

@@ -3,10 +3,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../../lib/__testfixtures__/people-glb';
-import { PERSON_BODY_NAMES, personBodyOf } from '../../lib/person-look';
+import { PERSON_BODY_NAMES, personBodyOf, personSeed } from '../../lib/person-look';
 import { disposeObject } from '../builder-utils';
 import { type PeopleModel, addSkeletonClips, preparePeopleModel, releasePeopleGeometry, setPeopleModelForTests } from '../people-model';
-import { buildPerson } from './builders-people';
+import { buildPerson, personPoseClip, placedPose } from './builders-people';
 import type { FurnitureItem } from '../../lib/types';
 
 /** All three files, as the app ends up with them: eight bodies and every clip. */
@@ -62,5 +62,37 @@ describe('a placed person’s body (#1201)', () => {
       expect(bodyDrawn(all, group)).toBe(personBodyOf({ id }));
       disposeObject(group);
     }
+  });
+});
+
+describe('a placed person’s pose (#1202)', () => {
+  /** The right hand's height above the feet, as built. */
+  const handHeight = (item: FurnitureItem) => {
+    const group = buildPerson({ THREE, item, hasCollision: false, baseColor: adult.color, opacity: 1 });
+    group.updateMatrixWorld(true);
+    let y = 0;
+    group.traverse((node) => {
+      if (/^Bip01_R_Hand$/.test(node.name)) y = node.getWorldPosition(new THREE.Vector3()).y;
+    });
+    disposeObject(group);
+    return y;
+  };
+
+  it('holds each chosen pose; the wave with the hand up by the head', () => {
+    setPeopleModelForTests(all);
+    const body = { ...adult, personBody: 'male' as const };
+    const standing = handHeight({ ...body, personPose: 'standing' });
+    expect(standing).toBeGreaterThan(0.6);
+    expect(standing).toBeLessThan(1.0);
+    expect(handHeight({ ...body, personPose: 'waving' })).toBeGreaterThan(1.4);
+    expect(handHeight({ ...body, personPose: 'phone' })).toBeGreaterThan(standing + 0.1);
+  });
+
+  it('keeps the pose its id gave without a choice', () => {
+    setPeopleModelForTests(all);
+    for (const id of ['p1', 'p2', 'p3']) {
+      expect(personPoseClip({ id })).toEqual(placedPose(personSeed(id)));
+    }
+    expect(personPoseClip({ id: 'p1', personPose: 'waving' }).clip).toBe('wave');
   });
 });

@@ -12,4 +12,12 @@ export const people: Translation<typeof en> = {
   male3: 'Homme, veste en tweed',
   female4: 'Femme, veste bordeaux',
   male4: 'Homme, t-shirt noir',
+  pose: 'Pose',
+  poseGroup: 'La pose de cette personne',
+  poseStanding: 'Debout',
+  poseLooking: 'Regarde autour',
+  poseTalking: 'Parle',
+  poseListening: 'Écoute',
+  posePhone: 'Au téléphone',
+  poseWaving: 'Fait signe',
 };

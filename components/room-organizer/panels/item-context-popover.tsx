@@ -33,7 +33,7 @@ import { smallText } from '../plotcraft/type-floor';
 import { cctvTypeLabel } from './cctv-menu';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
 import { DeliveryCheck, ItemRestRow, SwitchLinks } from './lazy-panels';
-import { PersonBodyPicker } from './person-picker';
+import { PersonBodyPicker, PersonPosePicker } from './person-picker';
 import { DRAWER_FULL_SCREEN_QUERY } from './sidebar-tabs';
 import { SliderRow } from './slider-row';
 import { StairHeadroomNote } from './stair-headroom-note';
@@ -639,6 +639,15 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               disabled={exploring}
               title={exploring ? notWhileExploring : undefined}
               onPick={(body) => actions.setPersonBody(item.id, body)}
+            />
+          )}
+          {item.type === 'person' && (
+            <PersonPosePicker
+              item={item}
+              labelWidth={TYPE_LABEL_WIDTH}
+              disabled={exploring}
+              title={exploring ? notWhileExploring : undefined}
+              onPick={(pose) => actions.setPersonPose(item.id, pose)}
             />
           )}
           {!takesColour(item.type) ? null : exploring ? (

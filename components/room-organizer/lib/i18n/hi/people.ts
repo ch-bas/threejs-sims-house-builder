@@ -12,4 +12,12 @@ export const people: Translation<typeof en> = {
   male3: 'पुरुष, ट्वीड जैकेट',
   female4: 'महिला, मैरून जैकेट',
   male4: 'पुरुष, काली टी-शर्ट',
+  pose: 'मुद्रा',
+  poseGroup: 'इस व्यक्ति की मुद्रा',
+  poseStanding: 'खड़े होना',
+  poseLooking: 'इधर-उधर देखना',
+  poseTalking: 'बात करना',
+  poseListening: 'सुनना',
+  posePhone: 'फ़ोन पर',
+  poseWaving: 'हाथ हिलाना',
 };

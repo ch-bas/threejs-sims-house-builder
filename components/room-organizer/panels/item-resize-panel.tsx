@@ -22,7 +22,7 @@ import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/stree
 import { isComposingKey } from '../lib/walk-input';
 import { InlineIcon } from '../plotcraft/icon';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
-import { PersonBodyPicker } from './person-picker';
+import { PersonBodyPicker, PersonPosePicker } from './person-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
 import type { MessageId } from '../lib/i18n';
 import type { FurnitureItem, SofaShape, StairsShape } from '../lib/types';
@@ -193,6 +193,13 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             item={item}
             disabled={exploring}
             onPick={(body) => actions.setPersonBody(item.id, body)}
+          />
+        )}
+        {item.type === 'person' && (
+          <PersonPosePicker
+            item={item}
+            disabled={exploring}
+            onPick={(pose) => actions.setPersonPose(item.id, pose)}
           />
         )}
         {takesColour(item.type) && (

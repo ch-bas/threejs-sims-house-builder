@@ -1,4 +1,4 @@
-/** Placed people (#1201): who a person is. */
+/** Placed people (#1201, #1202): who a person is and how they stand. */
 export const people = {
   // panels/person-picker.tsx: the row and its group
   body: 'Person',
@@ -12,4 +12,13 @@ export const people = {
   male3: 'Man, tweed jacket',
   female4: 'Woman, burgundy jacket',
   male4: 'Man, black T-shirt',
+  // #1202: the pose row and the still poses
+  pose: 'Pose',
+  poseGroup: 'How this person stands',
+  poseStanding: 'Standing',
+  poseLooking: 'Looking round',
+  poseTalking: 'Talking',
+  poseListening: 'Listening',
+  posePhone: 'On the phone',
+  poseWaving: 'Waving',
 };

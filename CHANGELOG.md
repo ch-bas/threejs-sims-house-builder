@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choose how a placed person stands: standing, looking round, talking, listening, on the phone or waving ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 
 ## [2.6.0] - 2026-12-12
 

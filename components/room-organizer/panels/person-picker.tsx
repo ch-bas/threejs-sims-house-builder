@@ -7,9 +7,11 @@ import { useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
 import { withSingleSlashes } from '../lib/asset-url';
 import { personBodyLabel } from '../lib/i18n/names';
-import { PERSON_BODY_NAMES, nextPersonBody, personBodyIndex, personBodyOf } from '../lib/person-look';
+import { PERSON_BODY_NAMES, PERSON_POSES, nextPersonBody, personBodyIndex, personBodyOf, personPoseOf } from '../lib/person-look';
 import { Icon } from '../plotcraft/icon';
-import type { CatalogItem, FurnitureItem, PersonBodyName } from '../lib/types';
+import type { MessageId } from '../lib/i18n';
+import type { CatalogItem, FurnitureItem, PersonBodyName, PersonPose } from '../lib/types';
+import type { ReactNode } from 'react';
 
 /**
  * The eight bodies' portraits (#1201): one WebP strip, a square cell per
@@ -70,9 +72,7 @@ export function PersonPortrait({ body, size, className }: PersonPortraitProps): 
   );
 }
 
-export interface PersonBodyPickerProps {
-  item: Pick<FurnitureItem, 'id' | 'personBody'>;
-  onPick(body: PersonBodyName): void;
+interface PickerProps {
   /** Off while exploring: the reason, as the hint. */
   disabled?: boolean;
   title?: string | undefined;
@@ -80,11 +80,16 @@ export interface PersonBodyPickerProps {
   labelWidth?: number;
 }
 
+export interface PersonBodyPickerProps extends PickerProps {
+  item: Pick<FurnitureItem, 'id' | 'personBody'>;
+  onPick(body: PersonBodyName): void;
+}
+
 /**
  * Who a placed person is (#1201): the eight portraits as a radio group, in
  * the person's popover and resize panel. A person without a choice shows
  * the body its id gives as the checked one, and picking that one again
- * changes nothing (no undo step for a look that didn't change).
+ * changes nothing.
  */
 export function PersonBodyPicker({ item, onPick, disabled = false, title, labelWidth }: PersonBodyPickerProps): JSX.Element {
   const t = useT();
@@ -92,65 +97,144 @@ export function PersonBodyPicker({ item, onPick, disabled = false, title, labelW
   const pick = (body: PersonBodyName) => {
     if (!disabled && body !== current) onPick(body);
   };
-  const label = (
-    <span
-      className="pc-row-label"
-      style={{
-        ...(labelWidth !== undefined ? { width: labelWidth, flexShrink: 0 } : {}),
-        fontFamily: 'var(--pc-font-display)',
-        fontWeight: 600,
-        fontSize: 10,
-        letterSpacing: 'var(--pc-tr-caps)',
-        textTransform: 'uppercase',
-        color: 'var(--pc-paper-soft)',
-      }}
-    >
-      {t('people.body')}
-    </span>
-  );
   return (
-    <div style={{ display: 'flex', flexDirection: labelWidth !== undefined ? 'row' : 'column', alignItems: labelWidth !== undefined ? 'center' : 'stretch', gap: labelWidth !== undefined ? 8 : 4 }}>
-      {label}
+    <PickerRow label={t('people.body')} group={t('people.bodyGroup')} columns={PERSON_BODY_NAMES.length / 2} disabled={disabled} labelWidth={labelWidth}>
+      {PERSON_BODY_NAMES.map((body) => {
+        const name = personBodyLabel(body);
+        return (
+          <Choice key={body} checked={body === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-body': body }} onPick={() => pick(body)} onRove={(index) => pick(PERSON_BODY_NAMES[index]!)} padding={2} className="pc-person-body">
+            <PersonPortrait body={body} size={36} />
+          </Choice>
+        );
+      })}
+    </PickerRow>
+  );
+}
+
+/** Each pose's name (#1202). */
+const POSE_LABELS: Readonly<Record<PersonPose, MessageId>> = {
+  standing: 'people.poseStanding',
+  looking: 'people.poseLooking',
+  talking: 'people.poseTalking',
+  listening: 'people.poseListening',
+  phone: 'people.posePhone',
+  waving: 'people.poseWaving',
+};
+
+export interface PersonPosePickerProps extends PickerProps {
+  item: Pick<FurnitureItem, 'id' | 'personPose'>;
+  onPick(pose: PersonPose): void;
+}
+
+/**
+ * How a placed person stands (#1202): the still poses as a radio group,
+ * beside the body picker. A person without a choice shows the pose its id
+ * gives as the checked one.
+ */
+export function PersonPosePicker({ item, onPick, disabled = false, title, labelWidth }: PersonPosePickerProps): JSX.Element {
+  const t = useT();
+  const current = personPoseOf(item);
+  const pick = (pose: PersonPose) => {
+    if (!disabled && pose !== current) onPick(pose);
+  };
+  return (
+    <PickerRow label={t('people.pose')} group={t('people.poseGroup')} columns={2} disabled={disabled} labelWidth={labelWidth}>
+      {PERSON_POSES.map((pose) => {
+        const name = t(POSE_LABELS[pose]);
+        return (
+          <Choice key={pose} checked={pose === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-pose': pose }} onPick={() => pick(pose)} onRove={(index) => pick(PERSON_POSES[index]!)} padding="4px 2px" className="pc-person-pose">
+            {/* A long name (hi, es) wraps to a second line rather than losing its end. */}
+            <span style={{ fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 10, textAlign: 'center', overflowWrap: 'anywhere' }}>{name}</span>
+          </Choice>
+        );
+      })}
+    </PickerRow>
+  );
+}
+
+interface PickerRowProps {
+  label: string;
+  group: string;
+  columns: number;
+  disabled: boolean;
+  labelWidth?: number | undefined;
+  children: ReactNode;
+}
+
+/** A labelled radio group: label beside it in the popover, above it in the resize panel. */
+function PickerRow({ label, group, columns, disabled, labelWidth, children }: PickerRowProps): JSX.Element {
+  const beside = labelWidth !== undefined;
+  return (
+    <div style={{ display: 'flex', flexDirection: beside ? 'row' : 'column', alignItems: beside ? 'center' : 'stretch', gap: beside ? 8 : 4 }}>
+      <span
+        className="pc-row-label"
+        style={{
+          ...(beside ? { width: labelWidth, flexShrink: 0 } : {}),
+          fontFamily: 'var(--pc-font-display)',
+          fontWeight: 600,
+          fontSize: 10,
+          letterSpacing: 'var(--pc-tr-caps)',
+          textTransform: 'uppercase',
+          color: 'var(--pc-paper-soft)',
+        }}
+      >
+        {label}
+      </span>
       <div
         role="radiogroup"
-        aria-label={t('people.bodyGroup')}
+        aria-label={group}
         {...(disabled ? { 'aria-disabled': true } : {})}
-        style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${PERSON_BODY_NAMES.length / 2}, minmax(0, 1fr))`, gap: 4 }}
+        style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 4 }}
       >
-        {PERSON_BODY_NAMES.map((body) => {
-          const checked = body === current;
-          const name = personBodyLabel(body);
-          return (
-            <button
-              key={body}
-              type="button"
-              role="radio"
-              aria-checked={checked}
-              aria-label={name}
-              data-person-body={body}
-              tabIndex={checked ? 0 : -1}
-              disabled={disabled}
-              title={title ?? name}
-              onClick={() => pick(body)}
-              onKeyDown={(event) => onRovingKeyDown(event, (index) => pick(PERSON_BODY_NAMES[index]!))}
-              // pc-person-body: 44 px tall on a touch screen (globals.css).
-              className={`pc-tile pc-person-body${checked ? ' pc-tile--active' : ''}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 2,
-                borderRadius: 8,
-                ...(disabled ? { cursor: 'not-allowed' } : {}),
-                ...(disabled && !checked ? { borderStyle: 'dashed', boxShadow: 'none', background: 'transparent', opacity: 0.6 } : {}),
-              }}
-            >
-              <PersonPortrait body={body} size={36} />
-            </button>
-          );
-        })}
+        {children}
       </div>
     </div>
+  );
+}
+
+interface ChoiceProps {
+  checked: boolean;
+  label: string;
+  disabled: boolean;
+  title: string;
+  data: Readonly<Record<`data-${string}`, string>>;
+  padding: number | string;
+  /** Its touch sizing in globals.css: `pc-person-body` or `pc-person-pose`. */
+  className: string;
+  onPick(): void;
+  /** The arrow keys' pick: the index in the group. */
+  onRove(index: number): void;
+  children: ReactNode;
+}
+
+/** One radio of a picker: a tile, the checked one lit, one tab stop for the group. */
+function Choice({ checked, label, disabled, title, data, padding, className, onPick, onRove, children }: ChoiceProps): JSX.Element {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      aria-label={label}
+      {...data}
+      tabIndex={checked ? 0 : -1}
+      disabled={disabled}
+      title={title}
+      onClick={onPick}
+      onKeyDown={(event) => onRovingKeyDown(event, onRove)}
+      className={`pc-tile ${className}${checked ? ' pc-tile--active' : ''}`}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minWidth: 0,
+        padding,
+        borderRadius: 8,
+        ...(disabled ? { cursor: 'not-allowed' } : {}),
+        ...(disabled && !checked ? { borderStyle: 'dashed', boxShadow: 'none', background: 'transparent', opacity: 0.6 } : {}),
+      }}
+    >
+      {children}
+    </button>
   );
 }
 

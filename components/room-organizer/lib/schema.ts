@@ -14,7 +14,7 @@ import { repairGrounds } from './grounds';
 import { isHalfWallHeight } from './half-walls';
 import { itemModelRef } from './model-ref';
 import { isOpeningStyle } from './opening-style';
-import { isPersonBodyName } from './person-look';
+import { isPersonBodyName, isPersonPose } from './person-look';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensionLength, isPinnedDimension } from './plan-dimensions';
 import { isPlanImageRef } from './plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, cleanNoteText, isPlanNote } from './plan-notes';
@@ -228,6 +228,8 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   if (!isOptionalString(v.modelRef)) return false;
   // A person's body (#1201): any string here; repairItem drops one that isn't a body, or not on a person.
   if (!isOptionalString(v.personBody)) return false;
+  // A person's pose (#1202): the same, dropped by repairItem unless it is a pose on a person.
+  if (!isOptionalString(v.personPose)) return false;
   return true;
 }
 
@@ -505,6 +507,7 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   photoRef: true,
   modelRef: true,
   personBody: true,
+  personPose: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
@@ -655,10 +658,15 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   // An imported model is named by ref, and only by a piece of My furniture (#1179): anything else is dropped, never the item.
   const modelChecked = photoChecked.modelRef !== undefined && itemModelRef(photoChecked) === null ? withoutModel(photoChecked) : photoChecked;
   // A body is one of the eight, and only a person has one (#1201): anything else is dropped, never the item.
-  const repaired =
+  const bodyChecked =
     modelChecked.personBody !== undefined && (modelChecked.type !== 'person' || !isPersonBodyName(modelChecked.personBody))
       ? withoutPersonBody(modelChecked)
       : modelChecked;
+  // A pose is one of the poses, and only a person has one (#1202).
+  const repaired =
+    bodyChecked.personPose !== undefined && (bodyChecked.type !== 'person' || !isPersonPose(bodyChecked.personPose))
+      ? withoutPersonPose(bodyChecked)
+      : bodyChecked;
   if (knownCategory || catalogCategory || repaired.category === undefined) return repaired;
   const { category: _unknown, ...rest } = repaired;
   return rest;
@@ -666,6 +674,11 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
 
 function withoutSwingOut(item: FurnitureItem): FurnitureItem {
   const { swingOut: _default, ...rest } = item;
+  return rest;
+}
+
+function withoutPersonPose(item: FurnitureItem): FurnitureItem {
+  const { personPose: _bad, ...rest } = item;
   return rest;
 }
 
