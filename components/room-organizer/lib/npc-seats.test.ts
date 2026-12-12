@@ -128,6 +128,21 @@ describe('findNpcSeats', () => {
       }
     });
 
+    it('a chair near a table with a free side way in stays a seat to rest on', () => {
+      for (const z of [-0.9, -0.95]) {
+        // The table's edge 0.15 or 0.2 m in front of the chair's: the side is free, as on main.
+        const items = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('chair', 'chair', 0, z, 0.5, 0.5)];
+        const found = seatsAt(items).find((candidate) => candidate.itemId === 'chair')!;
+        expect(found.mealOnly).toBeUndefined();
+        expect(found.approachX).not.toBeCloseTo(0);
+        // It stands clear of the top to sit down.
+        expect(found.z + found.standRoom!).toBeLessThanOrEqual(-0.5 - 0.16 + 1e-9);
+      }
+      // Pushed in closer (its way-in test point within 0.1 m of the top), it is tucked in: a meal seat.
+      const tucked = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('chair', 'chair', 0, -0.8, 0.5, 0.5)];
+      expect(seatsAt(tucked).find((candidate) => candidate.itemId === 'chair')!.mealOnly).toBe(true);
+    });
+
     it("the Dining set's four chairs, as the set lays them out, are all meal seats with a way in", () => {
       // lib/furniture-sets.ts: the table at the set's origin, the chairs at its offsets.
       const at = { x: 0.5, z: -0.4 };

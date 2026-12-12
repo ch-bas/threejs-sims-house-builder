@@ -111,6 +111,14 @@ const HIP_FORWARD = 0.08;
 const STAND_CLEARANCE = 0.16;
 /** Points tested in front of the hips for `standRoom`, this far apart (m). */
 const STAND_STEP = 0.02;
+/**
+ * Where a pushed-in chair's way in is tested to (#904): this far (m) in
+ * front of a point `HIP_FORWARD` of the depth forward of its centre. A
+ * chair whose way in to there crosses only the table it faces is tucked in
+ * at it, a place to eat; one with a way in is a seat like any other. The
+ * walker then stands at its own stand point (`standRoom`), not here.
+ */
+const TUCK_PROBE = 0.24;
 /** On a bed the hips sit this far in from the foot end. */
 const BED_EDGE = 0.25;
 /** A bed this wide (m) or wider sleeps two. */
@@ -168,14 +176,14 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * chair whose front is blocked, pushed in at a desk or a table, is
  * approached from whichever side is free, or else from behind (#904), but
  * only when the straight walk from there to where the feet go crosses
- * nothing but the chair itself, partitions included. Where the feet go is
- * the stand point: `SIT_FEET_FORWARD` in front of the hips, or less where a
- * table or a desk is in front (`standRoom`); the walker is drawn in under
- * the top as it sits. A chair tucked in at a table it faces, as the Dining
- * set and the Kitchen template lay them out, is a place to eat (`mealOnly`);
- * with no way in it is tested again with that one table left out (the chair
- * is pulled out to eat). Any other blocked chair keeps its blocked front,
- * and the walkers pass it over.
+ * nothing but the chair itself, partitions included (tested to
+ * `TUCK_PROBE`). A chair tucked under a table it faces, as the Dining set
+ * and the Kitchen template lay them out, is still a place to eat: tested
+ * again with that one table left out, it gets its side or rear way in and
+ * `mealOnly`. Any other blocked chair keeps its blocked front, and the
+ * walkers pass it over. Where the feet go to sit is the stand point:
+ * `SIT_FEET_FORWARD` in front of the hips, or less where a table or a desk
+ * is in front (`standRoom`); the walker is drawn in as it sits.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
@@ -200,8 +208,7 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
         : back !== null
           ? Math.min(back + HIPS_FROM_BACKREST, item.depth / 2)
           : item.depth * HIP_FORWARD;
-      const room = ground ? standRoom(ground.blockers, item, cx + fx * forward, cz + fz * forward, fx, fz) : SIT_FEET_FORWARD;
-      const feetForward = Math.min(SIT_FEET_FORWARD, room);
+      const room = ground ? standRoom(ground, item, cx + fx * forward, cz + fz * forward, fx, fz) : SIT_FEET_FORWARD;
       const approach = item.depth / 2 + APPROACH_GAP;
       let approachX = cx + fx * approach;
       let approachZ = cz + fz * approach;
@@ -209,8 +216,9 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
       const benchSlot = slots > 1 && PULLED_IN_BENCH_TYPES.has(item.type);
       if (ground && (slots === 1 || benchSlot) && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
         const side = item.width / 2 + APPROACH_GAP;
-        const feetX = cx + fx * (forward + feetForward);
-        const feetZ = cz + fz * (forward + feetForward);
+        const probe = item.depth * HIP_FORWARD + TUCK_PROBE;
+        const feetX = cx + fx * probe;
+        const feetZ = cz + fz * probe;
         // Right, left, then behind: the first a walker can stand on and walk in from.
         const candidates = benchSlot
           ? benchWaysIn(item, slot, slots, { cx, cz, fx, fz, wx, wz, approach, side })
@@ -226,14 +234,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
           }
           return false;
         };
-        // Tucked in at the table it faces (a standing walker's feet would be
-        // under the top): a place to eat. Its stand point keeps clear of the
-        // top (`standRoom`); failing a way in to it, the table is left out of
-        // the test: the chair is pulled out to eat.
-        const tucked = room < SIT_FEET_FORWARD && MEAL_SEAT_TYPES.has(item.type);
-        const table = tucked ? tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) : null;
-        const found = wayIn(null);
-        mealOnly = table !== null && (found || wayIn(table));
+        // No way in: tucked in at the table it faces, it is tested again with
+        // that table left out, and is a place to eat only (#904).
+        if (!wayIn(null) && MEAL_SEAT_TYPES.has(item.type)) {
+          const table = tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation });
+          mealOnly = table !== null && wayIn(table);
+        }
       }
       seats.push({
         key: `${item.id}:${slot}`,
@@ -259,7 +265,8 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
  * walker keeps `STAND_CLEARANCE` from every blocker but the seat itself:
  * up to `SIT_FEET_FORWARD`, less at a table, a desk or a wall.
  */
-function standRoom(blockers: readonly WalkCollider[], seat: FurnitureItem, x: number, z: number, fx: number, fz: number): number {
+function standRoom(ground: SeatGround, seat: FurnitureItem, x: number, z: number, fx: number, fz: number): number {
+  const { blockers } = ground;
   let room = 0;
   for (let t = 0; t <= SIT_FEET_FORWARD + 1e-9; t += STAND_STEP) {
     const px = x + fx * t;
