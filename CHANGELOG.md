@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 **Real people II** lets you choose who each placed person is and how they stand, and gives walkers more to do: they read the paper on the sofa, sit down at a table from the side, and get into a bed from its side. People appear sooner, and visitors who never see one download less.
 
 ### Added
-- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - Choose how a placed person stands: standing, looking round, talking, listening, on the phone or waving ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Walkers get into a bed from the side when its foot is blocked; two sleepers take a side each ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Walkers read the newspaper on a sofa or an armchair now and then, the paper held up in both hands ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

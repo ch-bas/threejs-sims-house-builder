@@ -5,7 +5,7 @@ Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte 
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- Wählen Sie aus acht Porträts, wer eine platzierte Person ist; die Katalogkarte zeigt die nächste Person ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Wählen Sie aus acht Porträts, wer eine platzierte Person ist; die Katalogkarte zeigt die nächste Person ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - Wählen Sie die Haltung einer Person: stehen, umsehen, sprechen, zuhören, telefonieren oder winken ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Bewohner steigen von der Seite ins Bett, wenn das Fußende verstellt ist; zu zweit nimmt jeder eine Seite ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Bewohner lesen ab und zu auf dem Sofa oder im Sessel Zeitung und halten sie mit beiden Händen ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

@@ -5,7 +5,7 @@ CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler ka
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- Yerleştirilen kişinin kim olduğunu sekiz portreden seçin; katalog kartı sıradaki kişiyi gösterir ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Yerleştirilen kişinin kim olduğunu sekiz portreden seçin; katalog kartı sıradaki kişiyi gösterir ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - Kişinin duruşunu seçin: ayakta, etrafa bakıyor, konuşuyor, dinliyor, telefonda veya el sallıyor ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Ayak ucu kapalıysa sakinler yatağa yandan giriyor; iki kişiyse her biri bir yanı alıyor ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Sakinler ara sıra kanepede veya koltukta gazete okuyor, iki eliyle tutarak ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

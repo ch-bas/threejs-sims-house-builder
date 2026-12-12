@@ -5,7 +5,7 @@ CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新�
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- 从八张肖像中选择放置的人物是谁；目录卡片会显示下一个要放置的人 ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- 从八张肖像中选择放置的人物是谁；目录卡片会显示下一个要放置的人 ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - 选择人物的姿势：站立、环顾、说话、倾听、打电话或挥手 ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - 床尾被挡住时，居民会从侧面上床；两人时各占一侧 ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - 居民偶尔会在沙发或扶手椅上读报纸，双手举着报纸 ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

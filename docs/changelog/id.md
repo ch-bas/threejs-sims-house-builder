@@ -5,7 +5,7 @@ Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untu
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- Pilih siapa orang yang ditempatkan dari delapan potret; kartu katalog menampilkan orang berikutnya ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Pilih siapa orang yang ditempatkan dari delapan potret; kartu katalog menampilkan orang berikutnya ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - Pilih pose orang: berdiri, melihat sekeliling, berbicara, mendengarkan, menelepon, atau melambai ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Penghuni naik ke tempat tidur dari samping bila kakinya terhalang; berdua, masing-masing satu sisi ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Penghuni sesekali membaca koran di sofa atau kursi berlengan, dipegang dengan kedua tangan ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

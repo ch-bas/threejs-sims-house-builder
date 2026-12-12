@@ -5,7 +5,7 @@ CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「�
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- 配置した人物を 8 枚のポートレートから選べます。カタログのカードには次に置く人物が表示されます ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- 配置した人物を 8 枚のポートレートから選べます。カタログのカードには次に置く人物が表示されます ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - 人物のポーズを選べます：立つ、見回す、話す、聞く、電話する、手を振る ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - 足元がふさがっているベッドには横から入ります。2 人の場合は片側ずつ使います ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - 住人がソファやアームチェアでときどき新聞を読みます。両手で持ち上げて読みます ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

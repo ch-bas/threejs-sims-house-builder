@@ -5,7 +5,7 @@ Les lignes « Added » des versions de CHANGELOG.md en français, pour la cart
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- Choisissez qui est une personne placée parmi huit portraits ; la carte du catalogue montre la suivante ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choisissez qui est une personne placée parmi huit portraits ; la carte du catalogue montre la suivante ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - Choisissez la pose d’une personne : debout, regard autour, parle, écoute, au téléphone ou salue ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Les habitants entrent dans le lit par le côté si le pied est bloqué ; à deux, chacun prend un côté ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Les habitants lisent parfois le journal sur le canapé ou dans le fauteuil, tenu à deux mains ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))

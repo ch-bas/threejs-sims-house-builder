@@ -5,7 +5,7 @@ CHANGELOG.md के हर संस्करण की “Added” पंक्
 ## [2.7.0] - 2026-12-12
 
 ### Added
-- आठ तस्वीरों में से चुनें कि रखा गया व्यक्ति कौन है; कैटलॉग कार्ड दिखाता है कि अगला कौन होगा ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- आठ तस्वीरों में से चुनें कि रखा गया व्यक्ति कौन है; कैटलॉग कार्ड दिखाता है कि अगला कौन होगा ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
 - रखे गए व्यक्ति की मुद्रा चुनें: खड़े होना, इधर-उधर देखना, बोलना, सुनना, फ़ोन पर बात या हाथ हिलाना ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - पैताना बंद हो तो निवासी बगल से बिस्तर पर आते हैं; दो हों तो हर एक अपनी तरफ़ लेता है ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - निवासी कभी-कभी सोफ़े या आरामकुर्सी पर अख़बार पढ़ते हैं, उसे दोनों हाथों में थामे ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
