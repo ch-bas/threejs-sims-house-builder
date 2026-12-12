@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { layoutReducer, type LayoutState } from '../hooks/layout-reducer';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, houseNoteCount } from './plan-notes';
 import { floorRooms, ringArea } from './room-detect';
 import { pasteSpot, planRoomTransfer, roomArrangement, type RoomTransferResult, type RoomTransfer } from './room-transfer';
 import { zoneFromRoom } from './zones';
-import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, RoomZone } from './types';
+import type { FloorLayout, FurnitureItem, InteriorWall, PinnedDimension, PlanNote, RoomLayout, RoomZone } from './types';
 
 // A 10 × 8 house: x from -5 to 5, z from -4 to 4.
 const W = 10;
@@ -322,5 +323,90 @@ describe('speed (#925)', () => {
     const { result, cpuMs } = measureCpu(() => planRoomTransfer(layout, 0, { kind: 'move', at: { x: 0, z: 0 }, dx: 1, dz: 0 }));
     expect(result).not.toBeNull();
     expect(cpuMs).toBeLessThan(500);
+  });
+});
+
+describe('plan notes and pinned dimensions go with the room (#1189)', () => {
+  const note = (id: string, x: number, z: number, text = id): PlanNote => ({ id, x, z, text });
+  const pin = (id: string, ax: number, az: number, bx: number, bz: number, offset?: number): PinnedDimension => ({
+    id,
+    a: { x: ax, z: az },
+    b: { x: bx, z: bz },
+    ...(offset !== undefined ? { offset } : {}),
+  });
+  const marked = (): RoomLayout =>
+    house({
+      interiorWalls: CORNER,
+      notes: [note('in', -4, -3, 'socket'), note('out', 3, 3)],
+      dimensions: [pin('across', -5, -1, -2, -1, 0.3), pin('long', -4, -3, 3, 3)],
+    });
+
+  it('picks the notes and pins inside the room', () => {
+    const room = roomArrangement(marked(), 0, { x: -3.5, z: -2 });
+    if ('refusal' in room) throw new Error(room.refusal);
+    expect(room.notes.map((entry) => entry.id)).toEqual(['in']);
+    expect(room.dimensions.map((entry) => entry.id)).toEqual(['across']);
+  });
+
+  it('a move carries them, keeping their ids', () => {
+    const result = plan(marked(), { kind: 'move', at: { x: -3.5, z: -2 }, dx: 1, dz: 0 });
+    expect(result.floor.notes).toEqual([note('in', -3, -3, 'socket'), note('out', 3, 3)]);
+    expect(result.floor.dimensions).toEqual([pin('across', -4, -1, -1, -1, 0.3), pin('long', -4, -3, 3, 3)]);
+  });
+
+  it('a mirror reflects them; a pin swaps its ends so its line stays on the same side of the points', () => {
+    // The room runs x -5..-2, z -4..0: a mirror flips it about x = -3.5 or z = -2.
+    const acrossX = plan(marked(), { kind: 'mirror', at: { x: -3.5, z: -2 }, axis: 'x' });
+    expect(acrossX.floor.notes![0]).toEqual(note('in', -3, -3, 'socket'));
+    expect(acrossX.floor.dimensions![0]).toEqual(pin('across', -5, -1, -2, -1, 0.3));
+    const acrossZ = plan(marked(), { kind: 'mirror', at: { x: -3.5, z: -2 }, axis: 'z' });
+    expect(acrossZ.floor.notes![0]).toEqual(note('in', -4, -1, 'socket'));
+    expect(acrossZ.floor.dimensions![0]).toEqual(pin('across', -2, -3, -5, -3, 0.3));
+  });
+
+  it('a copy gives them fresh ids and keeps the originals', () => {
+    const plain = house({ interiorWalls: BOX, notes: [note('n1', 0.5, 0.5)], dimensions: [pin('d1', -1, 0, 1, 0)] });
+    const result = plan(plain, { kind: 'copy', at: { x: 0, z: 0 }, dx: 3, dz: 0, idTag: 't' });
+    expect(result.floor.notes).toEqual([note('n1', 0.5, 0.5), { id: 'note-room-t-0', x: 3.5, z: 0.5, text: 'n1' }]);
+    expect(result.floor.dimensions).toEqual([pin('d1', -1, 0, 1, 0), pin('dim-room-t-0', 2, 0, 4, 0)]);
+  });
+
+  it('a paste on another storey lays copies there', () => {
+    const plain = house({ interiorWalls: BOX, notes: [note('n1', 0.5, 0.5)], dimensions: [pin('d1', -1, 0, 1, 0)] });
+    const room = roomArrangement(plain, 0, { x: 0, z: 0 });
+    if ('refusal' in room) throw new Error(room.refusal);
+    const layout: RoomLayout = { ...plain, floors: [plain.floors[0]!, makeFloor({ id: 'up', name: 'First' })] };
+    const result = planRoomTransfer(layout, 1, { kind: 'paste', room, dx: 0, dz: 0, idTag: 'p' });
+    if (!result || 'refusal' in result) throw new Error('refused');
+    expect(result.floor.notes).toEqual([{ id: 'note-room-p-0', x: 0.5, z: 0.5, text: 'n1' }]);
+    expect(result.floor.dimensions).toEqual([pin('dim-room-p-0', -1, 0, 1, 0)]);
+  });
+
+  it('a copy brings only as many notes as the storey and house caps allow', () => {
+    const inside = Array.from({ length: 5 }, (_, i) => note(`r${i}`, -0.5 + i * 0.2, 0));
+    const outside = Array.from({ length: MAX_NOTES_PER_FLOOR - 7 }, (_, i) => note(`o${i}`, 3, -3.5 + i * 0.2));
+    const layout = house({ interiorWalls: BOX, notes: [...inside, ...outside] });
+    const result = plan(layout, { kind: 'copy', at: { x: 0, z: 0 }, dx: 3, dz: 0, idTag: 't' });
+    expect(result.floor.notes).toHaveLength(MAX_NOTES_PER_FLOOR);
+
+    const others = Array.from({ length: MAX_NOTES_PER_HOUSE - 8 }, (_, i) => note(`u${i}`, 0, 0));
+    const full: RoomLayout = {
+      ...layout,
+      floors: [
+        makeFloor({ id: 'g', interiorWalls: BOX, notes: inside }),
+        makeFloor({ id: 'up', notes: others.slice(0, 40) }),
+        makeFloor({ id: 'top', notes: others.slice(40) }),
+      ],
+    };
+    expect(houseNoteCount(full)).toBe(MAX_NOTES_PER_HOUSE - 3);
+    const copied = plan(full, { kind: 'copy', at: { x: 0, z: 0 }, dx: 3, dz: 0, idTag: 't' });
+    expect(copied.floor.notes).toHaveLength(8);
+  });
+
+  it('through the reducer, a move carries the note in one step', () => {
+    const before: LayoutState = { layout: marked(), activeFloorIndex: 0 };
+    const after = layoutReducer(before, { type: 'transferRoom', transfer: { kind: 'move', at: { x: -3.5, z: -2 }, dx: 1, dz: 0 } });
+    expect(after.layout.floors[0]!.notes![0]).toEqual(note('in', -3, -3, 'socket'));
+    expect(before.layout.floors[0]!.notes![0]).toEqual(note('in', -4, -3, 'socket'));
   });
 });

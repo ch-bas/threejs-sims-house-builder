@@ -115,6 +115,8 @@ describe('a copied room on the clipboard (#925)', () => {
     sides: [],
     items: [makeItem({ id: 'bed' })],
     zones: [],
+    notes: [],
+    dimensions: [],
   };
 
   it('the last copy wins: a room replaces the items, items replace the room', () => {
