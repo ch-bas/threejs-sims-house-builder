@@ -270,12 +270,18 @@ async function install() {
       await cache.put(entry, response);
     }
     // Fetched once already: kept for offline use, never downloaded here.
+    // Optional: a file that can't be carried over (no room, say) is left
+    // for its next fetch, and the install goes on.
     for (const entry of ON_DEMAND) {
-      for (const name of older) {
-        const response = await checked(await (await caches.open(name)).match(entry), entry);
-        if (!response) continue;
-        await cache.put(entry, response);
-        break;
+      try {
+        for (const name of older) {
+          const response = await checked(await (await caches.open(name)).match(entry), entry);
+          if (!response) continue;
+          await cache.put(entry, response);
+          break;
+        }
+      } catch {
+        // Skipped.
       }
     }
   } catch (error) {
