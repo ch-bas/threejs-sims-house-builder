@@ -58,13 +58,14 @@ export interface PersonBodyPickerProps {
 /**
  * Who a placed person is (#1201): the eight portraits as a radio group, in
  * the person's popover and resize panel. A person without a choice shows
- * the body its id gives as the checked one.
+ * the body its id gives as the checked one, and picking that one again
+ * changes nothing (no undo step for a look that didn't change).
  */
 export function PersonBodyPicker({ item, onPick, disabled = false, title, labelWidth }: PersonBodyPickerProps): JSX.Element {
   const t = useT();
   const current = personBodyOf(item);
   const pick = (body: PersonBodyName) => {
-    if (!disabled && body !== item.personBody) onPick(body);
+    if (!disabled && body !== current) onPick(body);
   };
   const label = (
     <span
