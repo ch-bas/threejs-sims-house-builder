@@ -882,7 +882,7 @@ function emitDimensions(
   doc.line('DIMENSIONS', [x0, y1], [dx - tick, y1]);
   dimension(doc, [dx, y0], [dx, y1], layout.height, [-1, 0]);
 
-  for (const dim of interiorWallDimensions(floor, 'metric')) {
+  for (const dim of interiorWallDimensions(floor, 'metric', layout)) {
     const from = cad(dim.from.x, dim.from.z);
     const to = cad(dim.to.x, dim.to.z);
     // The side plan-geometry chose, shared with the SVG: world (x, z) → CAD (x, −z).

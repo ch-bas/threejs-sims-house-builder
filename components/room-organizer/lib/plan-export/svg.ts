@@ -202,8 +202,10 @@ const MIN_LABEL_EDGE_PX = 22;
 
 /** Gap between the plan content and a room dimension line, px. */
 const DIMENSION_OFFSET_PX = 14;
-/** Offset of an interior wall's dimension line off the wall's centreline, px. */
+/** Offset of an interior wall's dimension line off the wall's centreline, px, at least. */
 const WALL_DIMENSION_OFFSET_PX = 10;
+/** Clear space between a wall's band and its dimension line's end ticks, px (#1187). */
+const WALL_DIMENSION_CLEAR_PX = 2;
 /** Half-length of a dimension line's end tick, px. */
 const DIMENSION_TICK_PX = 4;
 /** Distance from a dimension line to the centre of its label, px. */
@@ -430,7 +432,7 @@ function renderSheet(layout: RoomLayout, floor: FloorLayout, options: SvgExportO
     ...furniture.map((item) => renderFurniture(item, px, py, scale, theme)),
     sheet.electrical ? renderElectrical(sheet.electrical, px, py, scale) : '',
     renderStairCutHatch(layout, floor, px, py, theme),
-    options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
+    options.dimensions === false ? '' : renderDimensions(layout, floor, px, py, scale, content, theme, openingChains(layout, floor, options, scale), chainBand, unit),
     renderPlanNotes(floor, px, py),
     `</g>`,
     // Annotations sit in the margin band around the content — the content
@@ -714,6 +716,11 @@ function ringPath(ring: readonly Vec2[], px: (x: number) => string, py: (z: numb
   return `${ring.map((point, index) => `${index === 0 ? 'M' : 'L'} ${px(point.x)} ${py(point.z)}`).join(' ')} Z`;
 }
 
+/** An interior wall's band on the sheet, px: never thinner than 2 px. */
+function interiorWallBandPx(scale: number): number {
+  return Math.max(2, INTERIOR_WALL_THICKNESS * scale);
+}
+
 function renderInteriorWalls(
   floor: FloorLayout,
   px: (x: number) => string,
@@ -723,7 +730,7 @@ function renderInteriorWalls(
 ): string {
   const walls = floor.interiorWalls ?? [];
   if (walls.length === 0) return '';
-  const width = fmt(Math.max(2, INTERIOR_WALL_THICKNESS * scale));
+  const width = fmt(interiorWallBandPx(scale));
   const lines = walls.filter((wall) => !isHalfWallOn(wall, floor)).map(
     (wall) =>
       `<line class="interior-wall" x1="${px(wall.x1)}" y1="${py(wall.z1)}" x2="${px(wall.x2)}" y2="${py(wall.z2)}" stroke="${theme.interiorWall}" stroke-width="${width}" stroke-linecap="butt"/>`
@@ -992,6 +999,7 @@ function renderDimensions(
   floor: FloorLayout,
   px: (x: number) => string,
   py: (z: number) => string,
+  scale: number,
   content: PlanBounds,
   theme: SvgPlanTheme,
   chains: readonly OpeningChain[],
@@ -1022,7 +1030,11 @@ function renderDimensions(
     dimensionLine(dx, dy1, dx, dy0, depth, { x: -1, z: 0 }, 'room-dimension')
   );
 
-  for (const dim of interiorWallDimensions(floor, unit)) {
+  // Past the wall's band, ticks included (#1187): at a fine print scale the
+  // band outgrows the fixed offset (1:20 is 32 px wide), so the line sat on it.
+  // At the default 50 px/m the band is 8 px and the offset stays 10 px.
+  const wallOffset = Math.max(WALL_DIMENSION_OFFSET_PX, interiorWallBandPx(scale) / 2 + DIMENSION_TICK_PX + WALL_DIMENSION_CLEAR_PX);
+  for (const dim of interiorWallDimensions(floor, unit, layout)) {
     const x0 = Number(px(dim.from.x));
     const y0 = Number(py(dim.from.z));
     const x1 = Number(px(dim.to.x));
@@ -1031,8 +1043,8 @@ function renderDimensions(
     if (len === 0) continue;
     // Offset to the side plan-geometry chose (shared with the DXF), clear of
     // the 0.16 m wall. Sheet axes run like world axes (x right, z down).
-    const nx = dim.normal.x * WALL_DIMENSION_OFFSET_PX;
-    const ny = dim.normal.z * WALL_DIMENSION_OFFSET_PX;
+    const nx = dim.normal.x * wallOffset;
+    const ny = dim.normal.z * wallOffset;
     const labelShiftPx = (dim.labelShiftM / dim.lengthM) * len;
     parts.push(dimensionLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, dim, dim.normal, 'wall-dimension', labelShiftPx));
   }
