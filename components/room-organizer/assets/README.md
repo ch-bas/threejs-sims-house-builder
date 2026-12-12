@@ -1,6 +1,6 @@
 # Assets
 
-## people-rb.glb and people-rb-more.glb
+## people-rb.glb, people-rb-more.glb and people-rb-clips.glb
 
 The people: four women and four men, used for placed people and the
 walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
@@ -45,8 +45,38 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 
   Rocketbox has no dance (the wave stands in), no seated talk and no lying
   clip: a sleeper sits on the bed. Fingers and the face rig take their pose
-  from the idle's first frame, baked into the rig, and are never animated;
-  keys are thinned to 15 per second.
+  from the idle's first frame, baked into the rig, and no clip animates
+  them; keys are thinned to 15 per second. The face is moved at run time
+  by its bones instead (`three/person-face.ts`: blinks, a talking jaw, a
+  smile), which costs no bytes; keeping even a few face shapes (morph
+  targets: blink, smile, a few visemes) would cost about 10 KB of positions
+  and normals per shape per body, some 100 KB a body.
+- **people-rb-clips.glb** (about 280 KB, 160 KB gzipped): the everyday
+  clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
+  node per animated bone, no mesh, no texture), fetched beside
+  people-rb-more.glb; every body on a skeleton plays them. Until it is in, or
+  if it fails, the walkers keep to the nine above.
+
+  | Clip | Rocketbox clip | Cut | Used for |
+  | --- | --- | --- | --- |
+  | `idleLook` | `idle_look_around` | whole, 12 keys/s | looking round at a stop; placed people's poses |
+  | `yawn` | `yawn` | first 6 s, settled | tired or late, at a stop |
+  | `listen` | `listen` | first 7 s, closed, 10 keys/s | the other side of a chat |
+  | `phoneTalk` | `phone_talk` | 7 s from 4 s in, closed | a call at a stop |
+  | `phoneText` | `phone_text` | 9 s from 3 s in, closed | a look at the phone; its arms over `sitIdle`'s legs on the sofa |
+  | `work` | `work_table` | first 7 s, closed | cooking at the stove or the oven |
+  | `sitTable` | `sit_table_idle` | first 9 s, closed; moved to start where `sitDown` ends | the meal at the table, the desk |
+  | `stroll` | `stroll` | whole, in place | walking in the garden |
+
+  Left out: `newspaper` (the source is a standing idle with a paper held at
+  the side, not reading, and there is no paper), `sit_down_table` and
+  `stand_up_table` (they come in from the side with a quarter turn and
+  0.65 m of travel, where the walkers sit from the front on the chair clips
+  and are drawn in under the top), `walk_start`, `walk_stop` and the turns
+  (their travel would have to drive the walker to keep the feet from
+  sliding; the walk's 0.35 s blend and the turn rate read well enough), and
+  `idle` (the breathing idle stands in), `drink` and `knock_door` already
+  being in the first file.
 - **Processing:** no meshopt compression (its decoder is WebAssembly, which
   the CSP doesn't allow); mesh attributes stay quantized
   (`KHR_mesh_quantization`, decoded natively by `GLTFLoader`), rotations

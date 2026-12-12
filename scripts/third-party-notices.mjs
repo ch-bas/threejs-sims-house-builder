@@ -126,7 +126,7 @@ async function assetNotices(root) {
     { name: 'Sora typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Sora-OFL.txt'), 'utf8')).trim() },
     { name: 'Nunito typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Nunito-OFL.txt'), 'utf8')).trim() },
     {
-      name: 'people-rb.glb and people-rb-more.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09) and animations from Microsoft Rocketbox',
+      name: 'people-rb.glb, people-rb-more.glb and people-rb-clips.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09) and animations from Microsoft Rocketbox',
       license: 'MIT',
       text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox`,
     },
