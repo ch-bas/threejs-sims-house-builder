@@ -228,6 +228,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const slots = Object.hasOwn(SEAT_SLOTS, item.type) ? SEAT_SLOTS[item.type]! : Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
     const places = isBedType(item.type) ? bedPlaces(item) : slots;
+    // #1206: a bed whose foot is blocked is got into from the side.
+    const fromSide = ground && isBedType(item.type) && !LENGTHWISE_BEDS.has(item.type) ? bedSideSeats(item, ground, slots, places, seatHeight) : null;
+    if (fromSide) {
+      seats.push(...fromSide);
+      continue;
+    }
     for (let slot = 0; slot < slots; slot++) {
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
@@ -301,6 +307,94 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     }
   }
   return seats;
+}
+
+/**
+ * Along a bed's length (m, from its middle toward the foot), where a sleeper
+ * getting in from the side sits (#1206): one in the middle, or nearer the
+ * foot when a bedside table is in the way; two on one side a slot's width
+ * apart.
+ */
+const BED_SIDE_ONE = [0, 0.3, 0.5] as const;
+const BED_SIDE_TWO = [-SLOT_WIDTH / 2, SLOT_WIDTH / 2] as const;
+
+/**
+ * #1206: a bed with no full room at its foot (a blanket box, a wall, a
+ * partition) is got into from the side: the walker stands beside it and
+ * sits on its edge, facing out, the hips `BED_EDGE` in. A double bed puts
+ * its two sleepers one on each side, each on its own half; with only one
+ * side free, both on that side, a slot apart along it. A side counts when
+ * the stand point has its full room (`SIT_FEET_FORWARD`) and the approach
+ * is free floor. Null when the foot has its room (the walker sits on the
+ * end, as before) or no side does better.
+ */
+function bedSideSeats(item: FurnitureItem, ground: SeatGround, slots: number, places: number, seatHeight: number): NpcSeat[] | null {
+  const rotation = item.rotation ?? 0;
+  const fx = Math.sin(rotation);
+  const fz = Math.cos(rotation);
+  const wx = Math.cos(rotation);
+  const wz = -Math.sin(rotation);
+  const at = item.position!;
+  const footBlocked = Array.from({ length: slots }, (_, slot) => (slot + 0.5) * (item.width / slots) - item.width / 2).some((along) => {
+    const cx = at.x + wx * along;
+    const cz = at.z + wz * along;
+    const forward = Math.max(0, item.depth / 2 - BED_EDGE);
+    const approach = item.depth / 2 + APPROACH_GAP;
+    return !ground.isFree(cx + fx * approach, cz + fz * approach) || standRoom(ground, item, cx + fx * forward, cz + fz * forward, fx, fz) < SIT_FEET_FORWARD;
+  });
+  if (!footBlocked) return null;
+  const sink = seatSink(item);
+  /** The seat on side `side` (+1 local +x, -1 local -x), `length` toward the foot; null when it has no room. */
+  const sideSeat = (side: 1 | -1, length: number): Omit<NpcSeat, 'key'> | null => {
+    const ox = wx * side;
+    const oz = wz * side;
+    const inset = item.width / 2 - BED_EDGE;
+    const x = at.x + ox * inset + fx * length;
+    const z = at.z + oz * inset + fz * length;
+    const approachX = x + ox * (BED_EDGE + APPROACH_GAP);
+    const approachZ = z + oz * (BED_EDGE + APPROACH_GAP);
+    if (!ground.isFree(approachX, approachZ) || standRoom(ground, item, x, z, ox, oz) < SIT_FEET_FORWARD) return null;
+    return {
+      itemId: item.id,
+      itemType: item.type,
+      x,
+      z,
+      // Facing out of the side: a quarter turn from the bed's own facing.
+      rotation: rotation + (side * Math.PI) / 2,
+      seatHeight,
+      ...(sink > 0 ? { sink } : {}),
+      approachX,
+      approachZ,
+      places,
+    };
+  };
+  const firstFit = (side: 1 | -1, lengths: readonly number[]) => {
+    for (const length of lengths) {
+      // The hips stay a bed's edge in from the foot.
+      if (length > item.depth / 2 - BED_EDGE) continue;
+      const found = sideSeat(side, length);
+      if (found) return found;
+    }
+    return null;
+  };
+  const found: Array<Omit<NpcSeat, 'key'>> = [];
+  const right = firstFit(1, BED_SIDE_ONE);
+  const left = firstFit(-1, BED_SIDE_ONE);
+  if (places < 2 || slots < 2) {
+    const one = right ?? left;
+    if (one) found.push(one);
+  } else if (right && left) {
+    // Slot 0 is the local -x half, slot 1 the +x half: each sleeper on its own.
+    found.push(left, right);
+  } else {
+    const side = right ? 1 : left ? -1 : 0;
+    if (side !== 0) for (const length of BED_SIDE_TWO) {
+      const seat = sideSeat(side, length);
+      if (seat) found.push(seat);
+    }
+  }
+  if (found.length === 0) return null;
+  return found.map((seat, slot) => ({ key: `${item.id}:${slot}`, ...seat }));
 }
 
 /**

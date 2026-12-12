@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { type FigureSun, NO_FIGURE_SUN, figureSlopeScale, figureSun } from '../lib/contact-shadow';
-import { type FacePose, blinkAt, blinkCycle, easeToward, hash01, mouthAt, restingFace, smileAt } from '../lib/face-motion';
+import { DOZE_EASE, type FacePose, blinkAt, blinkCycle, dozeAngles, easeToward, hash01, mouthAt, restingFace, smileAt } from '../lib/face-motion';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-chores';
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
@@ -197,6 +197,8 @@ export interface NpcFace {
   smileLength: number;
   /** The walker's blink gaps and their sum (`blinkCycle`), worked out once. */
   blinks: Float32Array;
+  /** #1206 review: 0 awake, 1 nodded off in its seat asleep. */
+  doze?: number;
 }
 
 /** The everyday clips a walker plays when its body has them (#1194, three/people-model PEOPLE_CLIPS). */
@@ -228,6 +230,8 @@ export interface NpcAnimation {
   extra?: Partial<Record<NpcExtraClip, ThreeNS.AnimationAction>>;
   /** #1196: the face's bones; null for a body without a face rig. */
   face?: PersonFace | null;
+  /** #1206 review: the neck and the head a sleeper nods off with; null for a body without them, absent until looked up. */
+  dozeBones?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
@@ -1239,6 +1243,8 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   anim.mixer = mixer;
   // The face bones are read at rest, before any pose; then the face it had.
   anim.face = createPersonFace(THREE, person);
+  // Looked up again on the new body.
+  delete anim.dozeBones;
   if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
   mixer.update(0);
   holder.remove(old);
@@ -1991,6 +1997,57 @@ function driveFace(npc: NpcState, delta: number): void {
   }
   pose.smile = easeToward(pose.smile, smiling, delta, SMILE_EASE);
   poseFace(bones, pose);
+  // #1206 review: asleep in its seat (there is no lying clip), it nods off.
+  face.doze = easeToward(face.doze ?? 0, npc.asleep && npc.mode === 'seated' ? 1 : 0, delta, DOZE_EASE);
+  if (face.doze > 1e-3) nodOff(npc, face.doze);
+}
+
+const dozeScratch = { pitch: 0, roll: 0 };
+/** Scratch turns for `nodOff`, made from the first bone's (the runtime module isn't at hand here). */
+let dozeTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: ThreeNS.Quaternion; axis: ThreeNS.Vector3 } | null = null;
+
+/**
+ * Turns the neck and the head, half each, forward and to the side by
+ * `level` of a doze, about the walker's own left and forward axes: over
+ * the clip's pose, which the next mixer update writes again.
+ * Allocation-free once the bones are found.
+ */
+function nodOff(npc: NpcState, level: number): void {
+  const anim = npc.anim;
+  if (!anim) return;
+  if (anim.dozeBones === undefined) {
+    const person = anim.mixer.getRoot() as ThreeNS.Object3D;
+    const neck = person.getObjectByName('Bip01_Neck');
+    const head = person.getObjectByName('Bip01_Head');
+    anim.dozeBones = neck && head ? [neck, head] : null;
+  }
+  const bones = anim.dozeBones;
+  if (!bones) return;
+  const { pitch, roll } = dozeAngles(level, npc.id ?? 0, dozeScratch);
+  const scratch = (dozeTurns ??= { turn: bones[0].quaternion.clone(), world: bones[0].quaternion.clone(), group: bones[0].quaternion.clone(), axis: bones[0].position.clone() });
+  for (const bone of bones) {
+    // A turn about a world axis, in the bone's own frame: Q' = Q · (W⁻¹ R W).
+    const world = bone.getWorldQuaternion(scratch.world);
+    const group = npc.group.getWorldQuaternion(scratch.group);
+    turnAbout(bone, world, group, scratch, 1, 0, pitch / 2);
+    turnAbout(bone, bone.getWorldQuaternion(scratch.world), group, scratch, 0, 1, roll / 2);
+  }
+}
+
+/** Turn `bone` by `angle` about its walker's left (`left` 1) or forward (`forward` 1) axis; `world`: the bone's world turn. */
+function turnAbout(
+  bone: ThreeNS.Object3D,
+  world: ThreeNS.Quaternion,
+  group: ThreeNS.Quaternion,
+  scratch: NonNullable<typeof dozeTurns>,
+  left: number,
+  forward: number,
+  angle: number
+): void {
+  if (angle === 0) return;
+  scratch.axis.set(left, 0, forward).applyQuaternion(group).applyQuaternion(world.invert()).normalize();
+  bone.quaternion.multiply(scratch.turn.setFromAxisAngle(scratch.axis, angle));
+  bone.updateMatrixWorld(true);
 }
 
 /** Turn a walker toward a heading at `TURN_RATE`; true when it turned. */
