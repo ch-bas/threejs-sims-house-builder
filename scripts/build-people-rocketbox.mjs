@@ -25,6 +25,8 @@
 // is taken from an archive but the files named in the index. --check builds
 // into a temporary folder and compares with the committed files byte for
 // byte (and with the hashes in assets/people-source.json), writing nothing.
+// Temporary folders are removed however the build ends; a download that
+// fails or stalls (10 min per archive) stops it with one line, not a stack.
 // The versions above are the ones the committed files were built with: the
 // WebP encoder (sharp's libvips) decides the texture bytes, so another
 // version builds a working but different file.
@@ -50,15 +52,14 @@
 // - no meshopt compression: decoding it needs WebAssembly, which the app's
 //   CSP does not allow. Rotations stay 16-bit (core glTF), mesh attributes
 //   stay quantized (KHR_mesh_quantization, decoded natively by GLTFLoader).
-import { mkdir, mkdtemp, readFile, rm, writeFile as writeBytes } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdir, readFile, writeFile as writeBytes } from 'node:fs/promises';
 import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, mergeDocuments, prune, textureCompress, unpartition } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
-import { releaseFiles, sha256, unzipEntries, verify } from './people-release.mjs';
+import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from './people-release.mjs';
 
 /** Kept in step with PERSON_BODIES in lib/person-measures.ts. `clips`: the body that carries its skeleton's set. */
 const BODIES = [
@@ -131,10 +132,8 @@ const folder = release ? null : positional.shift();
 if (releaseAt >= 0 && !/^v\d+\.\d+\.\d+$/.test(release ?? '')) usage('--release takes a version, vX.Y.Z');
 if (!release && !folder) usage();
 if (check && (!release || positional.length > 0)) usage('--check takes a release and no file names');
-const checkDir = check ? await mkdtemp(path.join(tmpdir(), 'people-check-')) : null;
-const [output, outputMore, outputClips] = checkDir
-  ? COMMITTED.map((file) => path.join(checkDir, path.basename(file)))
-  : [0, 1, 2].map((i) => positional[i] ?? COMMITTED[i]);
+/** The release's files, laid out as a checkout's out/ (set by `main`); else the folder given. */
+let src = folder;
 
 function usage(problem) {
   if (problem) console.error(problem);
@@ -145,29 +144,21 @@ function usage(problem) {
   process.exit(1);
 }
 
-/** Downloads a release asset (public: no token needed). */
-async function download(url) {
-  const response = await fetch(url, { headers: { 'user-agent': 'people-build' } });
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-}
-
 /** The release's index.json, checked (see the header). */
 async function releaseIndex(tag) {
   const base = `https://github.com/${REPOSITORY}/releases/download/${tag}`;
-  const bytes = await download(`${base}/index.json`);
+  const bytes = await download(`${base}/index.json`, { timeoutMs: 30_000 });
   const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8').catch(() => '{}'));
   if (record.release === tag) {
     verify(`${tag} index.json`, bytes, record.index);
   } else {
-    const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases/tags/${tag}`, { headers: { 'user-agent': 'people-build' } });
-    if (!response.ok) throw new Error(`release ${tag}: HTTP ${response.status}`);
-    const digest = (await response.json()).assets?.find((asset) => asset.name === 'index.json')?.digest;
-    if (!/^sha256:[0-9a-f]{64}$/.test(digest ?? '')) throw new Error(`release ${tag} lists no SHA-256 for index.json`);
+    const listing = JSON.parse((await download(`https://api.github.com/repos/${REPOSITORY}/releases/tags/${tag}`, { timeoutMs: 30_000 })).toString('utf8'));
+    const digest = listing.assets?.find((asset) => asset.name === 'index.json')?.digest;
+    if (!/^sha256:[0-9a-f]{64}$/.test(digest ?? '')) throw new ReleaseError(`release ${tag} lists no SHA-256 for index.json`);
     verify(`${tag} index.json`, bytes, digest.slice('sha256:'.length));
   }
   const index = JSON.parse(bytes.toString('utf8'));
-  if (`v${index.version}` !== tag) throw new Error(`${tag} index.json is of version ${index.version}`);
+  if (`v${index.version}` !== tag) throw new ReleaseError(`${tag} index.json is of version ${index.version}`);
   return { base, index, sha256: sha256(bytes) };
 }
 
@@ -175,9 +166,9 @@ async function releaseIndex(tag) {
  * Downloads and checks the release's two archives, and writes the files the
  * build reads into a temporary folder laid out as a checkout's out/.
  */
-async function releaseFolder(tag) {
+async function releaseFolder(tag, folder) {
   const { base, index, sha256: indexHash } = await releaseIndex(tag);
-  const dir = await mkdtemp(path.join(tmpdir(), 'people-release-'));
+  const dir = await folder('people-release-');
   await mkdir(path.join(dir, 'animations'));
   const plan = releaseFiles(index, BODIES.map(({ avatar }) => avatar));
   for (const { archive, files } of plan) {
@@ -197,8 +188,6 @@ async function releaseFolder(tag) {
   return { dir, index, indexHash };
 }
 
-const source = release ? await releaseFolder(release) : null;
-const src = source ? source.dir : folder;
 
 await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
@@ -408,8 +397,6 @@ async function writeFile(file, specs) {
   console.log(`wrote ${file}: ${root.listScenes().map((s) => s.getName()).join(', ')}; ${anims.length} clips`);
 }
 
-await writeFile(output, BODIES.filter((spec) => spec.clips));
-await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
 
 /**
  * The everyday clips (see EXTRA_CLIPS): a bare rig, one node per bone the
@@ -444,39 +431,55 @@ async function writeClips(file) {
   console.log(`wrote ${file}: ${doc.getRoot().listAnimations().length} clips`);
 }
 
-await writeClips(outputClips);
-
-const outputs = [output, outputMore, outputClips];
-if (source) await rm(source.dir, { recursive: true, force: true });
-if (checkDir) {
-  // --check: the rebuild against the committed files and the recorded hashes.
-  const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));
-  let same = record.release === release;
-  if (!same) console.log(`${SOURCE_RECORD} records ${record.release}, not ${release}`);
-  for (const [i, file] of outputs.entries()) {
-    const built = await readFile(file);
-    const committed = await readFile(COMMITTED[i]);
-    const name = path.basename(COMMITTED[i]);
-    const match = Buffer.compare(built, committed) === 0 && record.files?.[name] === sha256(built);
-    same &&= match;
-    console.log(`${name}: ${match ? 'the same' : `DIFFERS (rebuilt ${built.length} bytes, ${sha256(built)}; committed ${committed.length} bytes, ${sha256(committed)})`}`);
+/** The build, in temporary folders removed however it ends (see the header). */
+async function main(folder) {
+  const source = release ? await releaseFolder(release, folder) : null;
+  if (source) src = source.dir;
+  const checkDir = check ? await folder('people-check-') : null;
+  const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : [0, 1, 2].map((i) => positional[i] ?? COMMITTED[i]);
+  const [output, outputMore, outputClips] = outputs;
+  await writeFile(output, BODIES.filter((spec) => spec.clips));
+  await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
+  await writeClips(outputClips);
+  if (checkDir) {
+    // --check: the rebuild against the committed files and the recorded hashes.
+    const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));
+    let same = record.release === release;
+    if (!same) console.log(`${SOURCE_RECORD} records ${record.release}, not ${release}`);
+    for (const [i, file] of outputs.entries()) {
+      const built = await readFile(file);
+      const committed = await readFile(COMMITTED[i]);
+      const name = path.basename(COMMITTED[i]);
+      const match = Buffer.compare(built, committed) === 0 && record.files?.[name] === sha256(built);
+      same &&= match;
+      console.log(`${name}: ${match ? 'the same' : `DIFFERS (rebuilt ${built.length} bytes, ${sha256(built)}; committed ${committed.length} bytes, ${sha256(committed)})`}`);
+    }
+    if (!same) return 1;
+    console.log(`The committed people files are a rebuild of rocketbox-threejs ${release}.`);
+  } else if (source && outputs.every((file, i) => path.resolve(file) === path.resolve(COMMITTED[i]))) {
+    // A release build of the committed files records where they came from.
+    const files = {};
+    for (const file of outputs) files[path.basename(file)] = sha256(await readFile(file));
+    const upstream = source.index.upstream ?? {};
+    const record = {
+      release,
+      url: `https://github.com/${REPOSITORY}/releases/tag/${release}`,
+      index: source.indexHash,
+      upstream: { repository: upstream.repository, commit: upstream.commit },
+      archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar)).map(({ archive }) => [archive.file, archive.sha256])),
+      files,
+    };
+    await writeBytes(SOURCE_RECORD, `${JSON.stringify(record, null, 2)}\n`);
+    console.log(`wrote ${SOURCE_RECORD}`);
   }
-  await rm(checkDir, { recursive: true, force: true });
-  if (!same) process.exit(1);
-  console.log(`The committed people files are a rebuild of rocketbox-threejs ${release}.`);
-} else if (source && outputs.every((file, i) => path.resolve(file) === path.resolve(COMMITTED[i]))) {
-  // A release build of the committed files records where they came from.
-  const files = {};
-  for (const file of outputs) files[path.basename(file)] = sha256(await readFile(file));
-  const upstream = source.index.upstream ?? {};
-  const record = {
-    release,
-    url: `https://github.com/${REPOSITORY}/releases/tag/${release}`,
-    index: source.indexHash,
-    upstream: { repository: upstream.repository, commit: upstream.commit },
-    archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar)).map(({ archive }) => [archive.file, archive.sha256])),
-    files,
-  };
-  await writeBytes(SOURCE_RECORD, `${JSON.stringify(record, null, 2)}\n`);
-  console.log(`wrote ${SOURCE_RECORD}`);
+  return 0;
+}
+
+try {
+  process.exitCode = await withTemporaryFolders(main);
+} catch (error) {
+  // A refused or unreachable release: one line, not a stack trace.
+  if (!(error instanceof ReleaseError)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
 }

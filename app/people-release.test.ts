@@ -1,15 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { releaseFiles, sha256, unzipEntries, verify } from '../scripts/people-release.mjs';
+import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from '../scripts/people-release.mjs';
 
 // The people files are built from a published rocketbox-threejs release (#1213).
 
 const ASSETS = join(__dirname, '../components/room-organizer/assets');
 
-/** A zip archive of the given files, the first stored, the rest deflated. */
-function zip(files: Record<string, string>): Buffer {
+/** A zip archive of the given files, the first stored, the rest deflated; `claims` overrides an entry's stated size. */
+function zip(files: Record<string, string>, claims: Record<string, number> = {}): Buffer {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
@@ -22,13 +22,13 @@ function zip(files: Record<string, string>): Buffer {
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(method, 8);
     local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt32LE(claims[name] ?? raw.length, 22);
     local.writeUInt16LE(nameBytes.length, 26);
     const entry = Buffer.alloc(46);
     entry.writeUInt32LE(0x02014b50, 0);
     entry.writeUInt16LE(method, 10);
     entry.writeUInt32LE(data.length, 20);
-    entry.writeUInt32LE(raw.length, 24);
+    entry.writeUInt32LE(claims[name] ?? raw.length, 24);
     entry.writeUInt16LE(nameBytes.length, 28);
     entry.writeUInt32LE(offset, 42);
     locals.push(local, nameBytes, data);
@@ -54,6 +54,11 @@ describe('unzipEntries', () => {
     expect(found.get('LICENSE.md')?.toString()).toBe('mit');
   });
 
+  it('never inflates an entry past the size the archive states', () => {
+    const archive = zip({ 'LICENSE.md': 'mit', 'bomb.glb': '0'.repeat(1_000_000) }, { 'bomb.glb': 10 });
+    expect(() => unzipEntries(archive, ['bomb.glb'])).toThrow(new ReleaseError('bomb.glb: doesn’t inflate to its stated 10 bytes'));
+  });
+
   it('refuses a missing entry and anything that is not a zip', () => {
     expect(() => unzipEntries(zip({ a: 'a' }), ['b'])).toThrow(/b is not in the archive/);
     expect(() => unzipEntries(Buffer.from('not a zip at all, not even close'), ['a'])).toThrow(/not a zip/);
@@ -65,6 +70,47 @@ describe('verify', () => {
     const bytes = Buffer.from('avatar');
     expect(() => verify('avatar', bytes, sha256(bytes))).not.toThrow();
     expect(() => verify('avatar', bytes, sha256('another avatar'))).toThrow(/avatar: SHA-256 .* expected/);
+  });
+});
+
+describe('download', () => {
+  it('fetches the bytes', async () => {
+    const fetchFn = async () => new Response('bytes');
+    expect((await download('https://example.org/a.zip', { fetchFn })).toString()).toBe('bytes');
+  });
+
+  it('says in one line when the network is down, an answer fails or takes too long', async () => {
+    const offline = async () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND github.com'), { code: 'ENOTFOUND' }) });
+    };
+    await expect(download('https://example.org/a.zip', { fetchFn: offline })).rejects.toThrow(
+      new ReleaseError('Couldn’t download https://example.org/a.zip: offline? (ENOTFOUND)'),
+    );
+    const missing = async () => new Response('gone', { status: 404 });
+    await expect(download('https://example.org/a.zip', { fetchFn: missing })).rejects.toThrow(new ReleaseError('Couldn’t download https://example.org/a.zip: HTTP 404'));
+    const stalled = (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason)));
+    await expect(download('https://example.org/a.zip', { fetchFn: stalled, timeoutMs: 20 })).rejects.toThrow(
+      new ReleaseError('Couldn’t download https://example.org/a.zip: no answer in 0.02 s'),
+    );
+  });
+
+  it('marks a wrong checksum as a refusal, not a crash', () => {
+    expect(() => verify('avatar', Buffer.from('a'), sha256('b'))).toThrow(ReleaseError);
+  });
+});
+
+describe('withTemporaryFolders', () => {
+  it('removes every folder it made, when the work fails too', async () => {
+    const made: string[] = [];
+    await expect(
+      withTemporaryFolders(async (folder) => {
+        made.push(await folder('people-release-'), await folder('people-check-'));
+        throw new Error('build failed');
+      }),
+    ).rejects.toThrow('build failed');
+    expect(made).toHaveLength(2);
+    for (const dir of made) expect(existsSync(dir)).toBe(false);
   });
 });
 

@@ -54,7 +54,7 @@ scripts/
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561), offline with and without people (#933, #1210)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
 ├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb and people-rb-clips.glb: the people, eight Microsoft Rocketbox avatars, and the clips, one set per skeleton (the everyday ones in the third file), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
-├── people-release.mjs                   The release checks of build-people-rocketbox.mjs: SHA-256, the named entries of a zip, the files a build takes from a release's index (#1213)
+├── people-release.mjs                   The release checks of build-people-rocketbox.mjs: SHA-256, the named entries of a zip, the files a build takes from a release's index, downloads with a time limit, temporary folders that never outlive the build (#1213)
 └── people-release.d.mts                 Types of people-release.mjs's exports, for its test
 components/
 ├── ui/                                  shadcn-style primitives
