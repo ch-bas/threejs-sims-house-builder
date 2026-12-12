@@ -336,3 +336,29 @@ describe('a sofa and an armchair leave room for a sitter’s legs (review of #11
     }
   });
 });
+
+describe('the sofa’s arm bolsters stay clear of a sitter on an end seat (#1212)', () => {
+  // A walker on an end seat fills it from the backrest to the arm: the
+  // knees reach over the arm's inner edge, the shoulder and a resting elbow
+  // lie over the arm's back half (measured on the bodies in the app). The
+  // bolsters lie low along the front half of the arm, outside those.
+  const PILLOWS = [0xf2d488, 0xeb9d6b];
+  it.each([1.5, 2.0, 2.6])('low on the arms’ front halves, inside the box, %s m wide', (width) => {
+    const item = { ...catalogItem('sofa'), width, sofaShape: 'standard' as const };
+    const group = build(item);
+    const pillows = meshes(group).filter((node) => PILLOWS.includes(materialOf(node).color.getHex()));
+    expect(pillows).toHaveLength(2);
+    const armWidth = item.width * 0.1;
+    const armTop = item.height * 0.7;
+    for (const pillow of pillows) {
+      const box = bounds(pillow);
+      expect(Math.min(Math.abs(box.min.x), Math.abs(box.max.x))).toBeGreaterThanOrEqual(item.width / 2 - armWidth * 0.75);
+      expect(Math.max(Math.abs(box.min.x), Math.abs(box.max.x))).toBeLessThanOrEqual(item.width / 2);
+      expect(box.min.z).toBeGreaterThanOrEqual(0);
+      expect(box.max.z).toBeLessThanOrEqual(item.depth * 0.4);
+      expect(box.min.y).toBeGreaterThanOrEqual(armTop - 0.015);
+      // Lying, not standing: clear of an elbow and shoulder above the arm.
+      expect(box.max.y).toBeLessThanOrEqual(armTop + 0.15);
+    }
+  });
+});
