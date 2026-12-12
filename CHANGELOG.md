@@ -14,7 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Walkers sit down at a table from beside the chair and get up to its other side, where there is room ([#1203](https://github.com/ch-bas/threejs-sims-house-builder/issues/1203))
 
 ### Changed
+- The offline copy no longer downloads the six extra people and the everyday animations (1.7 MB) for visitors who never see people; a house with people still opens offline once it was opened online ([#1210](https://github.com/ch-bas/threejs-sims-house-builder/issues/1210))
+- The people files are built from a published avatar release (rocketbox-threejs v0.1.1), checked against its SHA-256 list, and a rebuild reproduces them byte for byte ([#1213](https://github.com/ch-bas/threejs-sims-house-builder/issues/1213))
 - Walkers appear as people as soon as the first two are loaded, and each changes into their own look in place when the other six arrive ([#1211](https://github.com/ch-bas/threejs-sims-house-builder/issues/1211))
+
+### Fixed
+- The standard sofa's accent pillows are bolsters lying on the front of its arms, clear of a person on an end seat ([#1212](https://github.com/ch-bas/threejs-sims-house-builder/issues/1212))
 
 ## [2.6.0] - 2026-12-12
 

@@ -136,21 +136,25 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     );
     group.add(mesh(THREE, mergeParts(THREE, cushions), cushionMat));
 
-    // A throw pillow at each end, leaning on the back, its top no higher
-    // than the sofa's.
+    // A bolster on each arm, lying along its front half (#1212), clear of a
+    // sitter's elbow resting on the back half. Not on the
+    // seat or against the back: a walker on an end seat fills the seat from
+    // the backrest to the arm, knees reaching over the arm's inner edge and
+    // the shoulder and resting hand over its back half, so a throw pillow in
+    // the corner went through the sitter. Inside the sofa's box.
     const pillowColors: ReadonlyArray<number> = [0xf2d488, 0xeb9d6b, 0x9ec6c0];
+    const armTop = h * 0.7;
+    const armWidth = w * 0.1;
+    const radius = Math.min(0.07, armWidth * 0.35, (h - armTop) * 0.3);
+    const armFront = d * 0.4;
+    const length = Math.min(0.36, armFront - 0.01);
     for (const dx of [-1, 1]) {
       const color = pillowColors[(dx + 1) / 2 % pillowColors.length]!;
-      const pillowMat = surfaceMaterial(ctx, color, 'fabric', { detailed: true });
-      // Turned in the geometry, Z then Y then X, as Euler (-0.3, dx·0.12, dx·0.08) would.
-      const geometry = softBox(THREE, w * 0.2, h * 0.3, 0.13, EDGE.cushion, { puff: 0.45 })
-        .rotateZ(dx * 0.08)
-        .rotateY(dx * 0.12)
-        .rotateX(-0.3);
-      geometry.computeBoundingBox();
-      const lift = Math.min(h * 0.92, h - (geometry.boundingBox?.max.y ?? 0));
+      // Plain fabric: the weave detail needs UVs in metres, which a capsule lacks.
+      const pillowMat = surfaceMaterial(ctx, color, 'fabric');
+      const geometry = new THREE.CapsuleGeometry(radius, length - 2 * radius, 6, 16).rotateX(Math.PI / 2);
       const pillow = mesh(THREE, geometry, pillowMat);
-      pillow.position.set(dx * w * 0.32, lift, -d * 0.2);
+      pillow.position.set(dx * (w / 2 - radius - 0.005), armTop + radius * 0.85, armFront - 0.01 - length / 2);
       group.add(pillow);
     }
   } else if (shape === 'L-shape') {
