@@ -160,7 +160,7 @@ nothing stored to recognise you.
 
 [MIT](LICENSE)
 
-People: Microsoft Rocketbox avatars (MIT License, Copyright (c) 2020 Microsoft), converted with [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs).
+People: Microsoft Rocketbox avatars (MIT License, Copyright (c) 2020 Microsoft), converted with [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs). This project is not affiliated with Microsoft.
 
 ### Third-party assets
 

@@ -69,4 +69,4 @@ Canlı site, ziyaretleri [GoatCounter](https://www.goatcounter.com/) ile anonim 
 
 [MIT](LICENSE). Üçüncü taraf lisansları [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt) dosyasında listelenir.
 
-İnsanlar: Microsoft Rocketbox avatarları (MIT Lisansı, Copyright (c) 2020 Microsoft), [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) ile dönüştürüldü.
+İnsanlar: Microsoft Rocketbox avatarları (MIT Lisansı, Copyright (c) 2020 Microsoft), [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) ile dönüştürüldü. Bu projenin Microsoft ile bir bağlantısı yoktur.
