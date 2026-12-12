@@ -102,8 +102,8 @@ export type PeopleStage = 0 | 1 | 2 | 3;
  * How far the people have loaded: 0 nothing (procedural figures), 1 the
  * first file (every person shows the first body on its skeleton), 2 the
  * bodies of the second file settled (loaded, failed or past 20 s: the
- * walkers are dressed), 3 all there is to load (the everyday clips too,
- * #1194). A person's build key carries it, so placed people are rebuilt
+ * walkers take their own bodies, #1211), 3 all there is to load (the
+ * everyday clips too, #1194). A person's build key carries it, so placed people are rebuilt
  * once per step, no more.
  */
 export function peopleModelStage(): PeopleStage {
@@ -230,7 +230,7 @@ export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> 
 
 /**
  * Settles once the second file's bodies are in (or failed, or timed out),
- * whatever the clips file is doing: the walkers are dressed then (#1194).
+ * whatever the clips file is doing: the walkers take their own bodies then (#1211).
  * Starts the loads if they haven't started.
  */
 export async function morePeopleBodies(THREE: ThreeModule): Promise<void> {
