@@ -42,6 +42,7 @@ import { panelsBEdit } from './panels-b-edit';
 import { panelsBHouse } from './panels-b-house';
 import { panelsBView } from './panels-b-view';
 import { panelsBWalk } from './panels-b-walk';
+import { people } from './people';
 import { photos } from './photos';
 import { plan } from './plan';
 import { planNotes } from './plan-notes';
@@ -105,6 +106,7 @@ const TR: LanguageCatalogue = {
   panelsBView,
   panelsBWalk,
   panelsB,
+  people,
   photos,
   planNotes,
   plan,

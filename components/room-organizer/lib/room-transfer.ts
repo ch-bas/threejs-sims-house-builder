@@ -8,6 +8,7 @@ import { t } from './i18n';
 import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
 import { isOpening, isWallMounted, settleWallMountedItem, INTERIOR_WALL_THICKNESS } from './opening-snap';
+import { withCopiedLook } from './person-look';
 import { MAX_DIMENSIONS_PER_FLOOR, withDimensions } from './plan-dimensions';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, houseNoteCount, noteCoordinate, withNotes } from './plan-notes';
 import { floorRooms, onRing, pointInRing, type DetectedRoom } from './room-detect';
@@ -457,7 +458,8 @@ function layDown(
     if (!isInsideBuilding(layout, placed.position!.x, placed.position!.z)) strayed ??= t('refusals.itemOutsideHouse', { item: itemLabel(item) });
     if (idTag === null) return placed;
     // A copy of a free piece is bought at its catalogue price (#1132).
-    const { locked: _locked, ...copy } = pricedCopy(placed);
+    // A copy of a person looks like its source (#1201).
+    const { locked: _locked, ...copy } = pricedCopy(withCopiedLook(placed));
     let id = `${item.type}-room-${idTag}-${index}`;
     for (let n = 2; takenItems.has(id); n++) id = `${item.type}-room-${idTag}-${index}-${n}`;
     takenItems.add(id);
