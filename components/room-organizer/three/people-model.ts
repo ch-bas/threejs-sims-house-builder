@@ -76,7 +76,7 @@ export type PeopleStage = 0 | 1 | 2;
 /**
  * How far the people have loaded: 0 nothing (procedural figures), 1 the
  * first file (every person shows the first body on its skeleton), 2 all
- * there is to load (both files, or the second failed). A person's build
+ * there is to load (both files, or the second failed or took 20 s). A person's build
  * key carries it, so placed people are rebuilt once per step, no more.
  */
 export function peopleModelStage(): PeopleStage {
@@ -123,24 +123,46 @@ export function loadPeopleModel(THREE: ThreeModule): Promise<PeopleModel | null>
 }
 
 /**
+ * How long (ms) the second file may take: past it the load counts as failed
+ * (the first two bodies stand in for good, a late arrival is dropped), so a
+ * stalled download never keeps the walkers undressed or an export waiting.
+ */
+export const MORE_PEOPLE_TIMEOUT_MS = 20_000;
+
+/**
  * Load people-rb-more.glb once the first file is in, and add its bodies to
  * the model (a new object: `getPeopleModel` then has all eight). Resolves
- * the model as it stands; a failure leaves the first two to stand in.
+ * the model as it stands; a failure or `MORE_PEOPLE_TIMEOUT_MS` leaves the
+ * first two to stand in.
  */
 export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> {
   if (moreSettled || !model) return Promise.resolve(model);
   if (!pendingMore) {
     const base = model;
+    let timedOut = false;
+    const load = (async () => {
+      const { GLTFLoader, cloneSkinned } = await peopleLoaders();
+      const url = new URL('../assets/people-rb-more.glb', import.meta.url).href;
+      const gltf = await new GLTFLoader().loadAsync(url);
+      // Too late, or the first file's model swapped out meanwhile (tests): keep what stands.
+      if (!timedOut && model === base) model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, base);
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        timedOut = true;
+        reject(new Error(`no answer in ${MORE_PEOPLE_TIMEOUT_MS / 1000} s`));
+      }, MORE_PEOPLE_TIMEOUT_MS);
+    });
+    // A late failure, after the timeout, is nobody's business.
+    load.catch(() => {});
     pendingMore = (async () => {
       try {
-        const { GLTFLoader, cloneSkinned } = await peopleLoaders();
-        const url = new URL('../assets/people-rb-more.glb', import.meta.url).href;
-        const gltf = await new GLTFLoader().loadAsync(url);
-        // The first file's model may have been swapped out meanwhile (tests): keep the latest.
-        if (model === base) model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, base);
+        await Promise.race([load, timeout]);
       } catch (error) {
         console.warn('More people failed to load; the first two stand in for them.', error);
       } finally {
+        clearTimeout(timer);
         moreSettled = true;
         pendingMore = null;
       }

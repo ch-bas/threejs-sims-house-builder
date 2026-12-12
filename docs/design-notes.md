@@ -1142,7 +1142,9 @@ different. Until the second file is in, a person drawn with one of its
 bodies shows the first body on the same skeleton. The load goes in stages
 (`peopleModelStage`: 0, 1, 2); a person's build key carries the stage, so
 placed people are rebuilt once when each file lands, and the walkers are
-dressed once, at stage 2 (both files in, or the second failed). The files need
+dressed once, at stage 2 (both files in, or the second failed or gave no
+answer in 20 s, `MORE_PEOPLE_TIMEOUT_MS`; a late arrival is dropped, and an
+export waits no longer than that either). The files need
 `blob:` in the CSP's `img-src` and `connect-src`: GLTFLoader loads embedded
 textures through blob URLs. They carry no meshopt compression, whose
 decoder is WebAssembly, which the CSP doesn't allow. The rigs share bone
