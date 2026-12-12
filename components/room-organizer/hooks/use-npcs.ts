@@ -1080,16 +1080,28 @@ function removeNpcs(scene: ThreeNS.Scene, npcs: readonly NpcState[]): void {
 }
 
 /**
- * #1211: every walker given its own body from `model` that can be now:
- * those that don't step (parked, or `still`: reduced motion) at once, the
- * others once their fade has ended. Keeps `model` on the stage while any
- * still wait. True when any changed.
+ * #1211: walkers given their own bodies from `model`, one per call (each is
+ * a skinned clone and a new mixer: one a frame-budget step spreads the cost),
+ * or all at once when `still` (reduced motion: the walkers don't step). A
+ * walker that doesn't step (parked) changes at once; one that does, once
+ * its fade has ended. Keeps `model` on the stage while any still wait.
+ * True when any changed. Exposed for tests.
  */
-function redressWalkers(stage: NpcStage, storeys: ReadonlyMap<string, StoreyWalkers>, model: PeopleModel, still: boolean): boolean {
+export function redressWalkers(
+  stage: { THREE: ThreeModule; redressing?: PeopleModel | null },
+  storeys: ReadonlyMap<string, { readonly npcs: readonly NpcState[] }>,
+  model: PeopleModel,
+  still: boolean
+): boolean {
   let changed = false;
   let waiting = false;
   for (const storey of storeys.values()) {
     for (const npc of storey.npcs) {
+      if (changed && !still) {
+        // Its turn comes on a later step, unless it already wears its own.
+        if (npc.anim && npc.nameSeed !== undefined && pickBody(model, npc.nameSeed).name !== npc.anim.bodyName) waiting = true;
+        continue;
+      }
       const done = redressNpc(stage.THREE, npc, model, still || !npc.group.visible);
       if (done === 'dressed') changed = true;
       else if (done === 'later') waiting = true;
