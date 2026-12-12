@@ -7,7 +7,7 @@ export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Three.js Sims-like House Builder',
+    name: 'Three.js House Builder',
     short_name: 'House Builder',
     description: 'Build, furnish and walk through a house in your browser.',
     start_url: '.',

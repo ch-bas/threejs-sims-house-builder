@@ -78,5 +78,5 @@ describe('the blueprint and the language (#1047)', () => {
   });
 });
 
-/** The English sheet before the blueprint was translated. */
-const ENGLISH_HASH = '8bcdbe7bb994a377bb0f4bbf96a1f6db812504b19c5de36cbff19c92157c0ae9';
+/** The English sheet before the blueprint was translated, footer renamed (#1190). */
+const ENGLISH_HASH = '7044362116000ff71c859284f244a16ef0c3c31cff710a795e48d87e5b3917b3';

@@ -50,8 +50,8 @@ function previewCardSvg() {
   </g>
   <rect x="610" y="100" width="720" height="450" rx="24" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="3"/>
   <image href="${icon}" x="64" y="88" width="112" height="112"/>
-  ${text(64, 290, 58, 800, '#FFFFFF', 'Three.js Sims-like')}
-  ${text(64, 358, 58, 800, '#FFFFFF', 'House Builder')}
+  ${text(64, 290, 58, 800, '#FFFFFF', 'Three.js House')}
+  ${text(64, 358, 58, 800, '#FFFFFF', 'Builder')}
   ${text(64, 420, 28, 600, INK, 'Build, furnish and walk through')}
   ${text(64, 458, 28, 600, INK, 'a house in your browser.')}
   ${text(64, 560, 22, 700, 'rgba(255,255,255,0.9)', 'ch-bas.github.io/threejs-sims-house-builder')}

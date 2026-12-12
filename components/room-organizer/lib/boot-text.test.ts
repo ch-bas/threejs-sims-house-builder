@@ -135,11 +135,11 @@ describe('boot texts (#1159)', () => {
   });
 
   it('keeps the tab title when React writes the page’s own back', async () => {
-    document.head.innerHTML = '<title>Page not found · Three.js Sims-like House Builder</title>';
+    document.head.innerHTML = '<title>Page not found · Three.js House Builder</title>';
     document.documentElement.lang = 'hi';
     runAfterBox(NOT_FOUND_BOX, bootTextScript(NOT_FOUND_TEXT, NOT_FOUND_TITLE_AT));
     expect(document.title).toBe(NOT_FOUND_TEXT.hi?.[3]);
-    (document.querySelector('title')?.firstChild as Text).data = 'Page not found · Three.js Sims-like House Builder';
+    (document.querySelector('title')?.firstChild as Text).data = 'Page not found · Three.js House Builder';
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.title).toBe(NOT_FOUND_TEXT.hi?.[3]);
   });
