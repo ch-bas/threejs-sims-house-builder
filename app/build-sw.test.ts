@@ -184,13 +184,19 @@ interface Harness {
 const abs = (key: Request | string) => new URL(typeof key === 'string' ? key : key.url, SCOPE).href;
 const strip = (href: string) => href.replace(/[?#].*$/, '');
 
-function harness(source: string, network: Record<string, string>, stores = new Map<string, Map<string, Response>>()): Harness {
+function harness(
+  source: string,
+  network: Record<string, string>,
+  stores = new Map<string, Map<string, Response>>(),
+  { refusePut = (_href: string) => false } = {},
+): Harness {
   const listeners = new Map<string, Listener>();
   const net = new Map(Object.entries(network).map(([path, body]) => [new URL(path, SCOPE).href, body]));
   const online = { value: true };
   const fetched: string[] = [];
   const cacheOf = (store: Map<string, Response>) => ({
     async put(key: Request | string, response: Response) {
+      if (refusePut(abs(key))) throw new DOMException('Quota exceeded', 'QuotaExceededError');
       store.set(abs(key), response);
     },
     async match(key: Request | string) {
@@ -605,6 +611,22 @@ describe('the generated worker, with files cached on first fetch (#1210)', () =>
     second.online.value = false;
     expect(await (await second.fetch(`${SCOPE}${MORE}`))?.text()).toBe('more people');
     await expect(second.fetch(`${SCOPE}${CLIPS}`)).rejects.toThrow();
+  });
+
+  it('still installs when there is no room to carry one forward: that file is left for its next fetch', async () => {
+    const first = harness(LAZY, PEOPLE);
+    await first.install();
+    await first.fetch(`${SCOPE}${MORE}`);
+    await first.settle();
+    const site = { ...PEOPLE, '_next/static/chunks/b.js': 'b' };
+    const second = harness(workerSource({ hashes: hashesOf(site), onDemand: [MORE, CLIPS] }), site, first.stores, {
+      refusePut: (href) => href.endsWith(MORE),
+    });
+    await second.install();
+    await second.activate();
+    expect(ownCaches(second)).toHaveLength(1);
+    expect(ownStore(second).has(`${SCOPE}${MORE}`)).toBe(false);
+    expect(ownStore(second).has(`${SCOPE}_next/static/chunks/b.js`)).toBe(true);
   });
 });
 

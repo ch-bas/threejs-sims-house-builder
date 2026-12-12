@@ -270,12 +270,18 @@ async function install() {
       await cache.put(entry, response);
     }
     // Fetched once already: kept for offline use, never downloaded here.
+    // Optional: a file that can't be carried over (no room, say) is left
+    // for its next fetch, and the install goes on.
     for (const entry of ON_DEMAND) {
-      for (const name of older) {
-        const response = await checked(await (await caches.open(name)).match(entry), entry);
-        if (!response) continue;
-        await cache.put(entry, response);
-        break;
+      try {
+        for (const name of older) {
+          const response = await checked(await (await caches.open(name)).match(entry), entry);
+          if (!response) continue;
+          await cache.put(entry, response);
+          break;
+        }
+      } catch {
+        // Skipped.
       }
     }
   } catch (error) {
@@ -386,9 +392,11 @@ async function heal(entry, response) {
 
 /**
  * An on-demand file's first fetch (#1210): read whole, then stored if its
- * bytes are this build's, and answered from those bytes either way (not a
- * stream shared with the cache write, which Chromium can cut off when the
- * server says no-store).
+ * bytes are this build's, and answered from those bytes either way. Not a
+ * stream shared with the cache write (the response returned as it is and a
+ * clone read for the cache): Chromium cuts the page's request off then when
+ * the server says no-store. Reading it whole first costs the page no time:
+ * GLTFLoader parses the file only once all of it is in.
  */
 async function firstFetch(request, entry, waitUntil) {
   const response = await fetch(request);

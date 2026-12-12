@@ -136,32 +136,24 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     );
     group.add(mesh(THREE, mergeParts(THREE, cushions), cushionMat));
 
-    // A throw pillow at each end, propped on the front half of the arm and
-    // leaning out a little (#1212). Not on the seat: a walker on an end seat
-    // fills it from the backrest to the arm, the shoulder over the arm's back
-    // half, so a pillow in the corner went through the sitter. Inside the
-    // arm's top and the sofa's box.
+    // A bolster on each arm, lying along its front half (#1212), clear of a
+    // sitter's elbow resting on the back half. Not on the
+    // seat or against the back: a walker on an end seat fills the seat from
+    // the backrest to the arm, knees reaching over the arm's inner edge and
+    // the shoulder and resting hand over its back half, so a throw pillow in
+    // the corner went through the sitter. Inside the sofa's box.
     const pillowColors: ReadonlyArray<number> = [0xf2d488, 0xeb9d6b, 0x9ec6c0];
     const armTop = h * 0.7;
+    const armWidth = w * 0.1;
+    const radius = Math.min(0.07, armWidth * 0.35, (h - armTop) * 0.3);
     const armFront = d * 0.4;
-    const pillowLength = Math.min(0.3, armFront * 0.83);
-    const pillowThickness = Math.min(0.11, w * 0.1 * 0.75);
-    const pillowHeight = Math.min(0.22, (h - armTop) * 0.95);
+    const length = Math.min(0.36, armFront - 0.01);
     for (const dx of [-1, 1]) {
       const color = pillowColors[(dx + 1) / 2 % pillowColors.length]!;
       const pillowMat = surfaceMaterial(ctx, color, 'fabric', { detailed: true });
-      // Standing on its long edge, its face to the seat, the top out.
-      const geometry = softBox(THREE, pillowThickness, pillowHeight, pillowLength, EDGE.cushion, { puff: 0.45 }).rotateZ(-dx * 0.12);
-      geometry.computeBoundingBox();
-      const box = geometry.boundingBox;
-      const outer = dx > 0 ? (box?.max.x ?? 0) : -(box?.min.x ?? 0);
+      const geometry = new THREE.CapsuleGeometry(radius, length - 2 * radius, 6, 16).rotateX(Math.PI / 2);
       const pillow = mesh(THREE, geometry, pillowMat);
-      pillow.position.set(
-        dx * (w / 2 - 0.005 - outer),
-        // Sunk 1 cm into the arm's top; no higher than the sofa.
-        Math.min(armTop - 0.01 - (box?.min.y ?? 0), h - (box?.max.y ?? 0)),
-        armFront - 0.01 - pillowLength / 2
-      );
+      pillow.position.set(dx * (w / 2 - radius - 0.005), armTop + radius * 0.85, armFront - 0.01 - length / 2);
       group.add(pillow);
     }
   } else if (shape === 'L-shape') {
