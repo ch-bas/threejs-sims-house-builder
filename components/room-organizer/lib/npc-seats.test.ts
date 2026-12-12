@@ -114,6 +114,20 @@ describe('findNpcSeats', () => {
       }
     });
 
+    it('at a table, the feet stand clear of the top; the hips still land against the backrest', () => {
+      // lib/furniture-sets.ts: the Dining set's table and its west and east chairs.
+      const items = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('w', 'dining-chair', -1.2, 0, 0.45, 0.45, Math.PI / 2), item('e', 'dining-chair', 1.2, 0, 0.45, 0.45, -Math.PI / 2)];
+      for (const found of seatsAt(items).filter((candidate) => candidate.itemId !== 'table')) {
+        // The hips: the backrest's inner face (0.4 d behind the chair's centre) plus HIPS_FROM_BACKREST.
+        expect(Math.abs(found.x)).toBeCloseTo(1.2 - (-0.4 * 0.45 + HIPS_FROM_BACKREST), 6);
+        // Less room than the thigh wants, and the stand point 16 cm short of the table's end.
+        expect(found.standRoom).toBeLessThan(SIT_FEET_FORWARD);
+        const feet = Math.abs(found.x) - found.standRoom!;
+        expect(feet).toBeGreaterThanOrEqual(0.9 + 0.16 - 1e-9);
+        expect(feet).toBeLessThan(0.9 + 0.16 + 0.021);
+      }
+    });
+
     it("the Dining set's four chairs, as the set lays them out, are all meal seats with a way in", () => {
       // lib/furniture-sets.ts: the table at the set's origin, the chairs at its offsets.
       const at = { x: 0.5, z: -0.4 };

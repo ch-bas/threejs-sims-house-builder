@@ -226,10 +226,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
           }
           return false;
         };
-        // Tucked in at the table it faces: a place to eat. Its stand point
-        // keeps clear of the top (`standRoom`); failing a way in to it, the
-        // table is left out of the test: the chair is pulled out to eat.
-        const table = MEAL_SEAT_TYPES.has(item.type) ? tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) : null;
+        // Tucked in at the table it faces (a standing walker's feet would be
+        // under the top): a place to eat. Its stand point keeps clear of the
+        // top (`standRoom`); failing a way in to it, the table is left out of
+        // the test: the chair is pulled out to eat.
+        const tucked = room < SIT_FEET_FORWARD && MEAL_SEAT_TYPES.has(item.type);
+        const table = tucked ? tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) : null;
         const found = wayIn(null);
         mealOnly = table !== null && (found || wayIn(table));
       }
