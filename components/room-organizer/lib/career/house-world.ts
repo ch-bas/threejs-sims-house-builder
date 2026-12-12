@@ -13,7 +13,7 @@ import { floorKeepOut } from '../floor-keep-out';
 import { isInsideBuilding } from '../footprint';
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput } from '../npc-garden';
 import { type NeedSpot, findNeedSpots } from '../npc-needs';
-import { type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt, nearestFreeCell, seatGround } from '../npc-path';
+import { type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, nearestFreeCell, seatGround } from '../npc-path';
 import { type NpcSeat, findNpcSeats } from '../npc-seats';
 import { openingAxes, type PlacedItem } from '../plan-export/plan-geometry';
 import { floorRooms, ringArea } from '../room-detect';
