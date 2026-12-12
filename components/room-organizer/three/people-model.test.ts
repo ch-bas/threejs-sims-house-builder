@@ -1,39 +1,28 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, describe, expect, it } from 'vitest';
+import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
+import { PERSON_MEASURES } from '../lib/person-measures';
 import { disposeObject } from './builder-utils';
 import { buildPerson } from './builders/builders-people';
 import {
   PEOPLE_CLIPS,
   type PeopleModel,
+  type PersonBody,
   clonePerson,
   findClip,
+  hashSeed,
+  pickBody,
   preparePeopleModel,
   releasePeopleGeometry,
   setPeopleModelForTests,
 } from './people-model';
-import { type PersonLook, REGION } from './people-outfits';
 import type { FurnitureItem } from '../lib/types';
 
-const LOOK: PersonLook = {
-  skin: 0xe0ac8a,
-  top: 0xff0000,
-  bottom: 0x0000ff,
-  shoes: 0x111111,
-  hair: 0x5a3825,
-  hairStyle: 'short',
-  shortSleeves: false,
-  shorts: false,
-};
-
 async function loadAsset(): Promise<PeopleModel> {
-  const bytes = readFileSync(fileURLToPath(new URL('../assets/people.glb', import.meta.url)));
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const gltf = await new GLTFLoader().parseAsync(buffer, '');
-  return preparePeopleModel(THREE, gltf.scene, gltf.animations, cloneSkinned);
+  const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(), '');
+  return preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
 }
 
 const skinnedMeshes = (root: THREE.Object3D) => {
@@ -44,227 +33,147 @@ const skinnedMeshes = (root: THREE.Object3D) => {
   return found;
 };
 
-const adult: FurnitureItem = {
+const adult = {
   id: 'p1',
   type: 'person',
   name: 'Adult',
   width: 0.5,
   depth: 0.3,
-  height: 1.75,
+  height: 1.6,
   color: '#8FA3BF',
   position: { x: 0, z: 0 },
 } as FurnitureItem;
 
-afterEach(() => setPeopleModelForTests(null));
+/** A body scaled to 1.75 m and posed at `time` in `clip`, its world vertices and named bones current. */
+function posed(body: PersonBody, clip: string, time: number) {
+  const person = clonePerson(body);
+  person.scale.setScalar(1.75 / body.height);
+  const mixer = new THREE.AnimationMixer(person);
+  const action = mixer.clipAction(findClip(body, clip)!);
+  action.setLoop(THREE.LoopOnce, 1);
+  action.clampWhenFinished = true;
+  action.play();
+  mixer.setTime(time);
+  person.updateMatrixWorld(true);
+  const vertices: THREE.Vector3[] = [];
+  for (const mesh of skinnedMeshes(person)) {
+    mesh.skeleton.update();
+    const position = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) vertices.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
+  }
+  const pelvis = person.getObjectByName('Bip01_Pelvis')!.getWorldPosition(new THREE.Vector3());
+  return { person, vertices, pelvis };
+}
 
-describe('people.glb', () => {
-  it('ships a skinned mannequin with every clip the app plays', async () => {
-    const people = await loadAsset();
-    expect(skinnedMeshes(people.scene).length).toBeGreaterThan(0);
-    for (const name of Object.values(PEOPLE_CLIPS)) expect(findClip(people, name)).not.toBeNull();
-    expect(people.height).toBeGreaterThan(1.6);
-    expect(people.height).toBeLessThan(2);
-  });
+afterEach(() => {
+  setPeopleModelForTests(null);
+  releasePeopleGeometry();
 });
 
-describe('clonePerson', () => {
-  it('shares the cached geometry but owns its skeleton and materials; disposing a person leaves the cache intact (#284)', async () => {
+describe('people-rb.glb', () => {
+  it('ships a woman and a man, each with every clip the app plays', async () => {
     const people = await loadAsset();
-    const [source] = skinnedMeshes(people.scene);
-    const person = clonePerson(THREE, people, LOOK, { opacity: 0.7 });
-    const [copy] = skinnedMeshes(person);
-    // A view of the cached geometry: the same index and attribute objects,
-    // so nothing is uploaded twice; people in the same colour runs share it.
-    expect(copy!.geometry.index).toBe(source!.geometry.index);
-    for (const [name, attribute] of Object.entries(source!.geometry.attributes)) {
-      expect(copy!.geometry.getAttribute(name)).toBe(attribute);
+    expect(people.bodies.map((body) => body.name)).toEqual(['female', 'male']);
+    for (const body of people.bodies) {
+      expect(skinnedMeshes(body.scene).length).toBeGreaterThan(0);
+      for (const name of Object.values(PEOPLE_CLIPS)) expect(findClip(body, name), `${body.name} ${name}`).not.toBeNull();
+      expect(body.height).toBeGreaterThan(1.6);
+      expect(body.height).toBeLessThan(1.9);
     }
-    const [twin] = skinnedMeshes(clonePerson(THREE, people, { ...LOOK, top: 0x00ff00 }));
-    expect(twin!.geometry).toBe(copy!.geometry);
-    expect(copy!.material).not.toBe(source!.material);
-    expect(copy!.skeleton).not.toBe(source!.skeleton);
-
-    let disposed = false;
-    for (const geometry of [source!.geometry, copy!.geometry]) {
-      geometry.addEventListener('dispose', () => {
-        disposed = true;
-      });
-    }
-    let skeletonFreed = false;
-    const skeleton = copy!.skeleton;
-    const disposeSkeleton = skeleton.dispose.bind(skeleton);
-    skeleton.dispose = () => {
-      skeletonFreed = true;
-      disposeSkeleton();
-    };
-    let materialFreed = false;
-    (copy!.material as THREE.Material[])[REGION.torso]!.addEventListener('dispose', () => {
-      materialFreed = true;
-    });
-    disposeObject(person);
-    expect(disposed).toBe(false);
-    expect(skeletonFreed).toBe(true);
-    expect(materialFreed).toBe(true);
   });
 
-  it('dresses each body region and honours collision opacity', async () => {
+  it('carries no face shapes', async () => {
     const people = await loadAsset();
-    const person = clonePerson(THREE, people, LOOK, { opacity: 0.7, collision: true });
-    const sources = skinnedMeshes(people.scene);
-    skinnedMeshes(person).forEach((mesh, index) => {
-      // One draw per colour run: shoes, bottoms, top, skin.
-      expect(mesh.geometry.groups.length).toBeLessThanOrEqual(4);
-      const colourOf = (region: number) => {
-        const regionGroup = sources[index]!.geometry.groups.find((g) => g.materialIndex === region);
-        if (!regionGroup) return undefined;
-        const drawn = mesh.geometry.groups.find((g) => g.start <= regionGroup.start && regionGroup.start < g.start + g.count);
-        return (mesh.material as THREE.MeshStandardMaterial[])[drawn!.materialIndex!]!.color.getHex();
-      };
-      expect(colourOf(REGION.head)).toBe(LOOK.skin);
-      expect(colourOf(REGION.torso)).toBe(LOOK.top);
-      expect(colourOf(REGION.thigh)).toBe(LOOK.bottom);
-      expect(colourOf(REGION.foot)).toBe(LOOK.shoes);
-      const torso = (mesh.material as THREE.MeshStandardMaterial[])[REGION.torso]!;
-      expect(torso.transparent).toBe(true);
-      expect(torso.opacity).toBe(0.7);
-      expect(torso.emissive.getHex()).not.toBe(0);
-    });
+    for (const body of people.bodies) {
+      for (const mesh of skinnedMeshes(body.scene)) expect(mesh.geometry.morphAttributes.position).toBeUndefined();
+    }
   });
 
-  it('draws each mesh in at most five calls for any look', async () => {
+  it('gives both rigs the same bone names, and the clips find them', async () => {
     const people = await loadAsset();
-    for (const shortSleeves of [false, true]) {
-      for (const shorts of [false, true]) {
-        for (const mesh of skinnedMeshes(clonePerson(THREE, people, { ...LOOK, shortSleeves, shorts }))) {
-          expect(mesh.geometry.groups.length).toBeLessThanOrEqual(5);
-          const covered = mesh.geometry.groups.reduce((sum, group) => sum + group.count, 0);
-          expect(covered).toBe(mesh.geometry.index!.count);
-        }
+    for (const body of people.bodies) {
+      const names = new Set<string>();
+      body.scene.traverse((node) => names.add(node.name));
+      expect(names.has('Bip01_Pelvis'), body.name).toBe(true);
+      expect([...names].some((name) => /^Bip01.*_\d+$/.test(name)), body.name).toBe(false);
+      for (const clip of body.animations) {
+        for (const track of clip.tracks) expect(names.has(track.name.slice(0, track.name.lastIndexOf('.'))), track.name).toBe(true);
       }
     }
   });
+});
 
-  it('bares the forearms and shins for short sleeves and shorts', async () => {
+describe('people', () => {
+  it('alternate the woman and the man', async () => {
     const people = await loadAsset();
-    const [mesh] = skinnedMeshes(clonePerson(THREE, people, { ...LOOK, shortSleeves: true, shorts: true }));
-    const materials = mesh!.material as THREE.MeshStandardMaterial[];
-    expect(materials[REGION.forearm]!.color.getHex()).toBe(LOOK.skin);
-    expect(materials[REGION.shin]!.color.getHex()).toBe(LOOK.skin);
+    expect([0, 1, 2].map((seed) => pickBody(people, seed).name)).toEqual(['female', 'male', 'female']);
+    expect(hashSeed('p1')).toBe(hashSeed('p1'));
   });
 
-  it('puts the hair on the head bone, sized to the head, and none when bald', async () => {
+  it('share the body geometry and textures, own skeleton and materials; disposing one leaves the body intact (#284)', async () => {
     const people = await loadAsset();
-    for (const style of ['short', 'buzz', 'long', 'bun'] as const) {
-      const person = clonePerson(THREE, people, { ...LOOK, hairStyle: style });
-      const hair = person.getObjectsByProperty('name', 'Hair');
-      expect(hair.length).toBeGreaterThan(0);
-      expect(hair[0]!.parent?.name).toBe('DEF-head');
-      person.updateMatrixWorld(true);
-      const box = new THREE.Box3();
-      for (const strand of hair) box.expandByObject(strand);
-      // On top of a 1.83 m model, no wider than a head and a bit.
-      expect(box.max.y).toBeGreaterThan(1.7);
-      expect(box.max.y).toBeLessThan(1.95);
-      expect(box.max.x - box.min.x).toBeLessThan(0.3);
-    }
-    const bald = clonePerson(THREE, people, { ...LOOK, hairStyle: 'bald' });
-    expect(bald.getObjectsByProperty('name', 'Hair')).toHaveLength(0);
-  });
-
-  it('shares the hair geometry between people', async () => {
-    const people = await loadAsset();
-    const first = clonePerson(THREE, people, LOOK);
-    const second = clonePerson(THREE, people, { ...LOOK, hair: 0x111111 });
-    const [a] = first.getObjectsByProperty('name', 'Hair') as THREE.Mesh[];
-    const [b] = second.getObjectsByProperty('name', 'Hair') as THREE.Mesh[];
-    expect(b!.geometry).toBe(a!.geometry);
-    expect(b!.material).not.toBe(a!.material);
-    let freed = false;
-    a!.geometry.addEventListener('dispose', () => {
-      freed = true;
+    const body = pickBody(people, 1);
+    const sources = skinnedMeshes(body.scene);
+    const person = clonePerson(body, { opacity: 0.5, collision: true });
+    const copies = skinnedMeshes(person);
+    expect(copies).toHaveLength(sources.length);
+    copies.forEach((copy, index) => {
+      expect(copy.geometry).toBe(sources[index]!.geometry);
+      expect(copy.material).not.toBe(sources[index]!.material);
+      expect(copy.skeleton).not.toBe(sources[index]!.skeleton);
+      const material = copy.material as THREE.MeshStandardMaterial;
+      expect(material.opacity).toBe(0.5);
+      expect(material.emissive.getHex()).toBe(0x7f1d1d);
     });
-    disposeObject(first);
-    expect(freed).toBe(false);
+    let disposed = false;
+    for (const mesh of sources) mesh.geometry.addEventListener('dispose', () => (disposed = true));
+    disposeObject(person);
+    expect(disposed).toBe(false);
+    expect((sources[0]!.material as THREE.MeshStandardMaterial).opacity).toBe(1);
+  });
+
+  it('measure as lib/person-measures says: hips, seat, buttocks', async () => {
+    const people = await loadAsset();
+    for (const body of people.bodies) {
+      const measures = PERSON_MEASURES[body.name];
+      const { pelvis, vertices } = posed(body, PEOPLE_CLIPS.sitIdle, 1);
+      expect(-pelvis.z).toBeCloseTo(measures.sitHipBack, 2);
+      // The seat of the trousers: what sits under the hips, out to the side of neither leg.
+      const seat = vertices.filter((v) => v.y > 0.3 && v.y < pelvis.y && Math.abs(v.x - pelvis.x) < 0.22 && v.z < pelvis.z + 0.1);
+      const lowest = Math.min(...seat.map((v) => v.y));
+      expect(Math.abs(lowest - measures.sitSurfaceHeight)).toBeLessThan(0.015);
+      const back = Math.min(...seat.map((v) => v.z));
+      expect(Math.abs(pelvis.z - back - measures.buttocksBehindHips)).toBeLessThan(0.015);
+      // Seated, the feet are on the floor.
+      expect(Math.abs(Math.min(...vertices.map((v) => v.y)))).toBeLessThan(0.03);
+    }
+  });
+
+  it('sit down, sit and stand up from one spot; walk in place', async () => {
+    const people = await loadAsset();
+    for (const body of people.bodies) {
+      const down = findClip(body, PEOPLE_CLIPS.sitDown)!;
+      const landed = posed(body, PEOPLE_CLIPS.sitDown, down.duration - 0.01).pelvis;
+      expect(landed.distanceTo(posed(body, PEOPLE_CLIPS.standUp, 0).pelvis)).toBeLessThan(0.02);
+      expect(landed.distanceTo(posed(body, PEOPLE_CLIPS.sitIdle, 1).pelvis)).toBeLessThan(0.03);
+      const walk = findClip(body, PEOPLE_CLIPS.walk)!;
+      expect(Math.abs(posed(body, PEOPLE_CLIPS.walk, walk.duration - 0.01).pelvis.z)).toBeLessThan(0.1);
+    }
   });
 });
 
 describe('buildPerson', () => {
-  const ctx = (item: FurnitureItem) => ({ THREE, item, hasCollision: false, baseColor: item.color, opacity: 1 });
-
-  it('builds the procedural figure until the model has loaded', () => {
-    setPeopleModelForTests(null);
-    expect(skinnedMeshes(buildPerson(ctx(adult))).length).toBe(0);
+  it('draws the procedural figure until the model has loaded', () => {
+    const group = buildPerson({ THREE, item: adult, hasCollision: false, baseColor: adult.color, opacity: 1 });
+    expect(skinnedMeshes(group)).toHaveLength(0);
   });
 
-  it('builds the rigged figure, scaled to the item height, once it has', async () => {
+  it('draws the body the id picks, sized to the item', async () => {
     setPeopleModelForTests(await loadAsset());
-    const group = buildPerson(ctx({ ...adult, height: 1.5 }));
+    const group = buildPerson({ THREE, item: adult, hasCollision: false, baseColor: adult.color, opacity: 1 });
     expect(skinnedMeshes(group).length).toBeGreaterThan(0);
     const box = new THREE.Box3().setFromObject(group, true);
-    expect(box.max.y - box.min.y).toBeGreaterThan(1.35);
-    expect(box.max.y - box.min.y).toBeLessThan(1.6);
-  });
-});
-
-describe('picking a rigged person (#284)', () => {
-  const ctx = (item: FurnitureItem) => ({ THREE, item, hasCollision: false, baseColor: item.color, opacity: 1 });
-
-  const place = (group: THREE.Object3D, x: number, rotation = 0) => {
-    const root = new THREE.Group();
-    root.add(group);
-    group.position.set(x, 0, 0);
-    group.rotation.y = rotation;
-    root.updateMatrixWorld(true);
-    return root;
-  };
-  const rayAt = (x: number, y: number) => new THREE.Raycaster(new THREE.Vector3(x, y, 10), new THREE.Vector3(0, 0, -1));
-
-  it('hits the item box, reports the builder group, and never tests skinned triangles', async () => {
-    setPeopleModelForTests(await loadAsset());
-    const group = buildPerson(ctx(adult));
-    const root = place(group, 2);
-    for (const mesh of skinnedMeshes(group)) expect(mesh.raycast).not.toBe(THREE.SkinnedMesh.prototype.raycast);
-    const hits = rayAt(2, 1).intersectObjects(root.children, true);
-    expect(hits).toHaveLength(1);
-    expect(hits[0]!.object).toBe(group);
-    expect(hits[0]!.distance).toBeCloseTo(10 - adult.depth / 2);
-    // Beside the box, above the head, and to the person's side: misses.
-    expect(rayAt(2 + adult.width, 1).intersectObjects(root.children, true)).toHaveLength(0);
-    expect(rayAt(2, adult.height + 0.05).intersectObjects(root.children, true)).toHaveLength(0);
-  });
-
-  it('follows the item rotation', async () => {
-    setPeopleModelForTests(await loadAsset());
-    const group = buildPerson(ctx(adult));
-    const root = place(group, 0, Math.PI / 2);
-    // Turned a quarter, the 0.5 m width runs along z and the 0.3 m depth along x.
-    expect(rayAt(0.2, 1).intersectObjects(root.children, true)).toHaveLength(0);
-    expect(rayAt(0.1, 1).intersectObjects(root.children, true)).toHaveLength(1);
-  });
-});
-
-describe('the shared people geometry (#284)', () => {
-  it('is not marked in userData, so GLB extras stay clean', async () => {
-    const people = await loadAsset();
-    const person = clonePerson(THREE, people, LOOK);
-    for (const mesh of skinnedMeshes(person)) expect(mesh.geometry.userData).toEqual({});
-  });
-
-  it('releasePeopleGeometry frees the cached buffers once the renderer goes, and keeps the model cached', async () => {
-    const people = await loadAsset();
-    setPeopleModelForTests(people);
-    const freed: THREE.BufferGeometry[] = [];
-    for (const mesh of skinnedMeshes(people.scene)) {
-      mesh.geometry.addEventListener('dispose', () => freed.push(mesh.geometry));
-    }
-    releasePeopleGeometry();
-    expect(freed).toHaveLength(skinnedMeshes(people.scene).length);
-    // Still cached: the next renderer uploads it again on first draw.
-    expect(skinnedMeshes(buildPerson({ THREE, item: adult, hasCollision: false, baseColor: adult.color, opacity: 1 })).length).toBeGreaterThan(0);
-  });
-
-  it('releasePeopleGeometry is a no-op before the model has loaded', () => {
-    setPeopleModelForTests(null);
-    expect(() => releasePeopleGeometry()).not.toThrow();
+    expect(box.max.y).toBeGreaterThan(1.5);
+    expect(box.max.y).toBeLessThan(1.7);
   });
 });

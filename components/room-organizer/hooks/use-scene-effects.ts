@@ -190,7 +190,7 @@ const STAMP_GHOST_DOWN_HEIGHT = 0.12;
 
 export interface UseSceneEffectsParams {
   isReady: boolean;
-  /** Flips once people.glb loads, so placed people rebuild as rigged figures. */
+  /** Flips once people-rb.glb loads, so placed people rebuild as rigged figures. */
   peopleModelReady?: boolean;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate: () => void;

@@ -1,6 +1,5 @@
 import { type BuilderContext, cornerPositions, material, mesh } from '../builder-utils';
-import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, pickBody, pickByBox } from '../people-model';
-import { hashSeed, lookForSeed } from '../people-outfits';
+import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, hashSeed, pickBody, pickByBox } from '../people-model';
 import { FIGURE_HEIGHT, buildHumanFigure } from './human-figure';
 import type * as ThreeNS from 'three';
 
@@ -9,23 +8,19 @@ export function buildPerson(ctx: BuilderContext): ThreeNS.Group {
 }
 
 /**
- * The rigged, dressed mannequin, held in a still idle pose. Null until people.glb has
- * loaded — the scene rebuilds furniture once it has (see usePeopleModel).
+ * A rigged person, the woman or the man by the id's hash, held in a still
+ * idle pose. They wear their own clothes: the item colour dresses only the
+ * procedural figure. Null until people-rb.glb has loaded — the scene
+ * rebuilds furniture once it has (see usePeopleModel).
  */
-function buildRiggedPerson({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group | null {
+function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
   const model = getPeopleModel();
-  const seed = hashSeed(item.id);
-  // The realistic style alternates its woman and man by the id's hash.
-  const people = model && pickBody(model, seed);
+  const people = model && pickBody(model, hashSeed(item.id));
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
-  // The item colour is the top; the rest of the outfit, the skin and the hair
-  // follow from the id, so a person keeps their look across rebuilds. The
-  // realistic bodies wear their own clothes and ignore the look.
-  const look = { ...lookForSeed(seed), top: new THREE.Color(baseColor).getHex() };
-  const person = clonePerson(THREE, people, look, { opacity, collision: hasCollision });
+  const person = clonePerson(people, { opacity, collision: hasCollision });
   // Sample the idle clip once to leave the skeleton in a relaxed stance. The
-  // mixer is dropped rather than stopped: stopping restores the T-pose.
+  // mixer is dropped rather than stopped: stopping restores the bind pose.
   const mixer = new THREE.AnimationMixer(person);
   mixer.clipAction(idle).play();
   mixer.update(0.6);

@@ -37,6 +37,7 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
+import { PERSON_MEASURES } from '../lib/person-measures';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep } from '../lib/walk-collision';
 import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, moodColour, moodSize, strandedNeeds, walkerMood } from '../lib/walker-card';
@@ -48,15 +49,11 @@ import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbl
 import {
   PEOPLE_CLIPS,
   type PeopleModel,
-  SIT_HIP_BACK,
-  SIT_SURFACE_HEIGHT,
-  WALK_CLIP_SPEED,
   clonePerson,
   findClip,
   getPeopleModel,
   pickBody,
 } from '../three/people-model';
-import { lookForSeed } from '../three/people-outfits';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
@@ -263,7 +260,7 @@ export interface UseNpcsOptions {
   shownFrom: number;
   shownTo: number;
   /**
-   * True once people.glb has loaded. Flipping it re-spawns the walkers as
+   * True once people-rb.glb has loaded. Flipping it re-spawns the walkers as
    * rigged figures; until then (or if it never loads) they're procedural.
    */
   riggedModelReady?: boolean;
@@ -1011,14 +1008,14 @@ function createNpc(
   let rig: HumanFigureRig | null = null;
   let anim: NpcAnimation | null = null;
 
-  // The realistic style alternates its woman and man.
+  // The woman and the man, alternately.
   const people = model && pickBody(model, index);
   const clip = (name: string) => (people ? findClip(people, name) : null);
   const walkClip = clip(PEOPLE_CLIPS.walk);
   const idleClip = clip(PEOPLE_CLIPS.idle);
   if (people && walkClip && idleClip) {
     group = new THREE.Group();
-    const person = clonePerson(THREE, people, lookForSeed(index));
+    const person = clonePerson(people);
     person.scale.setScalar((1.75 / people.height) * heightScale);
     group.add(person);
     const mixer = new THREE.AnimationMixer(person);
@@ -1037,10 +1034,11 @@ function createNpc(
     const stand = present([action(idleClip), action(clip(PEOPLE_CLIPS.talk))]);
     const interact = action(clip(PEOPLE_CLIPS.interact), true);
     const pickUp = action(clip(PEOPLE_CLIPS.pickUp), true);
-    const activities = present([action(clip(PEOPLE_CLIPS.dance), people.danceOnce), interact, pickUp]);
+    // The wave doesn't loop (Rocketbox has no dance): played once.
+    const activities = present([action(clip(PEOPLE_CLIPS.wave), true), interact, pickUp]);
     const down = action(clip(PEOPLE_CLIPS.sitDown), true);
     const up = action(clip(PEOPLE_CLIPS.standUp), true);
-    const sitIdle = present([action(clip(PEOPLE_CLIPS.sitIdle)), action(clip(PEOPLE_CLIPS.sitTalk))]);
+    const sitIdle = present([action(clip(PEOPLE_CLIPS.sitIdle))]);
     const sit = down && up && sitIdle.length > 0 ? { down, up, idle: sitIdle } : null;
     walk.play();
     // Desynchronise the walkers so their steps don't land in unison.
@@ -1095,7 +1093,7 @@ function createNpc(
   scene.add(group);
 
   const speed = 0.6 + Math.random() * 0.5;
-  if (anim) anim.walk.timeScale = speed / (anim.walkClipSpeed ?? WALK_CLIP_SPEED);
+  if (anim) anim.walk.timeScale = speed / (anim.walkClipSpeed ?? PERSON_MEASURES.female.walkClipSpeed);
 
   const npc: NpcState = {
     group,
@@ -1663,8 +1661,13 @@ export function stepNpcs(
         const sit = npc.anim?.sit;
         const total = sit ? (npc.mode === 'sitDown' ? sit.down : sit.up).getClip().duration : 0;
         const progress = total > 0 ? clamp(1 - npc.pause / total, 0, 1) : 1;
-        npc.lift = npc.mode === 'sitDown' ? goal * progress : goal * (1 - progress);
+        const drawn = npc.mode === 'sitDown' ? progress : 1 - progress;
+        npc.lift = goal * drawn;
         npc.group.position.y = floorY + npc.lift;
+        // Drawn in under a table as it sits, out again as it gets up.
+        const scoot = seat ? sitScoot(npc, seat) * drawn : 0;
+        npc.group.position.x = npc.position.x + (seat ? Math.sin(seat.rotation) * scoot : 0);
+        npc.group.position.z = npc.position.z + (seat ? Math.cos(seat.rotation) * scoot : 0);
         change = NPC_MOVED_REPAINT;
         if (npc.pause > 0) break;
         if (npc.mode === 'sitDown' && npc.anim && sit) {
@@ -2133,16 +2136,31 @@ function bumpsPlayer(npc: NpcState, player: PlayerBody, x: number, z: number): b
   return after < PLAYER_GAP && after < Math.hypot(player.x - npc.position.x, player.z - npc.position.z);
 }
 
+/** How far in front of the hips the sitting clip wants the feet: the body's thigh, at its height. */
+function sitHipBack(npc: NpcState): number {
+  return (npc.anim?.sitHipBack ?? PERSON_MEASURES.female.sitHipBack) * npc.scale;
+}
+
+/**
+ * How far the body slides forward while it sits down (and back while it
+ * gets up): at a table or a desk the feet can't stand where the clip wants
+ * them, under the top (`NpcSeat.standRoom`), so the walker stands clear of
+ * it and is drawn in as it sits, its legs ending under the table.
+ */
+function sitScoot(npc: NpcState, seat: NpcSeat): number {
+  return Math.max(0, sitHipBack(npc) - (seat.standRoom ?? Number.POSITIVE_INFINITY));
+}
+
 /** Where the feet stand so the sitting clip lands the hips on the seat, into `out`. */
 function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): void {
-  const back = (npc.anim?.sitHipBack ?? SIT_HIP_BACK) * npc.scale;
-  out.x = seat.x + Math.sin(seat.rotation) * back;
-  out.z = seat.z + Math.cos(seat.rotation) * back;
+  const forward = sitHipBack(npc) - sitScoot(npc, seat);
+  out.x = seat.x + Math.sin(seat.rotation) * forward;
+  out.z = seat.z + Math.cos(seat.rotation) * forward;
 }
 
 /** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
 function sitLift(npc: NpcState, seat: NpcSeat): number {
-  return clamp(seat.seatHeight - (npc.anim?.sitSurfaceHeight ?? SIT_SURFACE_HEIGHT) * npc.scale, -0.05, 0.2);
+  return clamp(seat.seatHeight - (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, 0.2);
 }
 
 function randomOf<T>(list: readonly T[], random: () => number): T {

@@ -373,7 +373,7 @@ export function useThreeScene(options: UseThreeSceneOptions): UseThreeSceneResul
         if (!canvas.isConnected) renderer.forceContextLoss();
       });
       // Runs after the scene is freed: placed people and walkers share the
-      // cached people.glb geometry, which no disposeObject call frees (#284).
+      // cached people-rb.glb geometry, which no disposeObject call frees (#284).
       cleanup.push(() => releasePeopleGeometry());
       // Likewise the ground maps and the lit-window texture, shared by every
       // material that uses them and skipped by disposeObject.

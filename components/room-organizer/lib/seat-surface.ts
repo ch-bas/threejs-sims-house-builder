@@ -80,3 +80,33 @@ export function seatSurfaceHeight(item: Pick<FurnitureItem, 'type' | 'height'>):
   if (!surface) return null;
   return Math.min(item.height, item.height * surface.fraction + (surface.offset ?? 0));
 }
+
+/**
+ * Where a seat's backrest meets the sitter: its inner face, as a share of
+ * the item depth from the item's centre towards the back (−z), plus a
+ * fixed thickness where the builder uses one. Only seats people sit up
+ * against; the rest (stools, benches, beds, loungers) have none here.
+ */
+const BACKRESTS: Readonly<Record<string, SeatSurface>> = {
+  // builders-seating.ts: a 0.1 d back centred at −0.45 d.
+  chair: { fraction: -0.4 },
+  'dining-chair': { fraction: -0.4 },
+  // The back block, 0.18 d deep at −0.41 d.
+  armchair: { fraction: -0.32 },
+  // The back block, 0.15 d deep at −0.4 d.
+  sofa: { fraction: -0.325 },
+  // builders-outdoor.ts: a 6 cm back board at −0.3 d.
+  'garden-bench': { fraction: -0.3, offset: 0.03 },
+  // builders-seating-ii.ts: a 7 cm back pad at −0.4 d.
+  'office-chair': { fraction: -0.4, offset: 0.035 },
+};
+
+/**
+ * The backrest's inner face along the item's depth (local z, metres from
+ * its centre, negative: behind it); null for a seat without one.
+ */
+export function backrestFace(item: Pick<FurnitureItem, 'type' | 'depth'>): number | null {
+  if (!Object.hasOwn(BACKRESTS, item.type)) return null;
+  const back = BACKRESTS[item.type]!;
+  return item.depth * back.fraction + (back.offset ?? 0);
+}

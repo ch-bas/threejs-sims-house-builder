@@ -55,9 +55,10 @@ export function policy(scriptHashes, scriptSource = "'self'", countSource = null
     "style-src 'self' 'unsafe-inline'",
     // data: for the blueprint popup's plan image and imported floor plans.
     // Downloads use blob: URLs, but as navigations, which no directive
-    // governs. blob: for the textures inside the realistic people's GLB:
-    // GLTFLoader hands each embedded image to the browser as a blob: URL,
-    // fetched (connect-src) or, on older Safari and Firefox, an <img>.
+    // governs. blob: for the textures embedded in the people's GLB
+    // (assets/people-rb.glb): GLTFLoader turns each embedded image into a
+    // blob: URL and loads it with fetch (connect-src) or, on older Safari
+    // and Firefox, an <img> (img-src). Without it the people draw untextured.
     "img-src 'self' data: blob:",
     "font-src 'self'",
     // The people GLB, fetched by GLTFLoader (and its textures, see img-src),

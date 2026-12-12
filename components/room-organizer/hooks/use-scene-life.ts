@@ -235,7 +235,7 @@ export function useSceneLife({
     };
   }, [doorsWanted, doorsReducedMotion, sceneRef, npcHandOff, addDecorativeStep, requestShadowUpdate, invalidate, doorSound]);
 
-  // people.glb is fetched only once a person is placed or the walkers are on.
+  // people-rb.glb is fetched only once a person is placed or the walkers are on.
   const layoutHasPeople = useMemo(
     () => layout.floors.some((floor) => floor.items.some((item) => item.type === 'person')),
     [layout.floors]

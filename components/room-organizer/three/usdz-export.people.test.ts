@@ -1,20 +1,17 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { disposeObject } from './builder-utils';
 import { buildExportBuilding } from './building-export';
 import { type PeopleModel, preparePeopleModel, releasePeopleGeometry, setPeopleModelForTests } from './people-model';
 import { buildingToUsdz, prepareUsdzGraph } from './usdz-export';
 
 async function loadAsset(): Promise<PeopleModel> {
-  const bytes = readFileSync(fileURLToPath(new URL('../assets/people.glb', import.meta.url)));
-  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const gltf = await new GLTFLoader().parseAsync(buffer, '');
-  return preparePeopleModel(THREE, gltf.scene, gltf.animations, cloneSkinned);
+  const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(), '');
+  return preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
 }
 
 function personLayout() {
@@ -65,7 +62,7 @@ describe('people in the USDZ (#937)', () => {
       return mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
     });
     expect(bind.some((box, index) => box.min.distanceTo(pieces[index]!.box.min) + box.max.distanceTo(pieces[index]!.box.max) > 0.02)).toBe(true);
-    // The shared people.glb buffers, as they were.
+    // The shared people-rb.glb buffers, as they were.
     const sources = rigged.map((mesh) => ({ geometry: mesh.geometry, position: Float32Array.from(mesh.geometry.getAttribute('position').array) }));
 
     prepareUsdzGraph(THREE, building);

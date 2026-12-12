@@ -1,6 +1,7 @@
 // Builds components/room-organizer/assets/people-rb.glb: two Microsoft
-// Rocketbox avatars (MIT) with the clips the walkers use, for the
-// 'realistic' people style (three/people-model.ts). Not part of the app build.
+// Rocketbox avatars (MIT), a woman and a man, with the clips the walkers
+// use: the people of the house builder (three/people-model.ts). Not part
+// of the app build.
 //
 // The input is the output of the rocketbox-threejs conversion (its `out/`
 // folder: `<Name>.low.glb` and `animations/rocketbox-anims-<skeleton>.glb`).
@@ -56,7 +57,7 @@ const CLIPS = [
   { name: 'standUp', from: 'stand_up_chair', loop: false, after: 'sitDown' },
   { name: 'interact', from: 'knock_door', loop: false, cut: 3.2 },
   { name: 'pickUp', from: 'drink', loop: false, cut: 4.5, blend: 0.8, settle: true },
-  { name: 'dance', from: 'wave', loop: false, cut: 5.6 },
+  { name: 'wave', from: 'wave', loop: false, cut: 5.6 },
 ];
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';

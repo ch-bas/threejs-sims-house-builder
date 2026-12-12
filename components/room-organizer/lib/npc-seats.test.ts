@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildNpcNav, isFreeAt } from './npc-path';
 import { type SeatGround, findNpcSeats, isNpcSeat } from './npc-seats';
+import { HIPS_FROM_BACKREST, SIT_FEET_FORWARD } from './person-measures';
 import type { FurnitureItem, InteriorWall } from './types';
 
 function seat(overrides: Partial<FurnitureItem>): FurnitureItem {
@@ -28,7 +29,8 @@ describe('findNpcSeats', () => {
   it('puts a chair seat in front of the backrest, facing +z, with the approach outside the footprint', () => {
     const [only] = findNpcSeats([seat({})]);
     expect(only).toMatchObject({ key: 's:0', rotation: 0, seatHeight: 0.8 * 0.55 });
-    expect(only!.z).toBeGreaterThan(0);
+    // The buttocks against the backrest's inner face, 0.4 d behind the centre.
+    expect(only!.z).toBeCloseTo(-0.4 * 0.5 + HIPS_FROM_BACKREST, 6);
     expect(only!.approachZ).toBeGreaterThan(0.25 + 0.3);
     expect(only!.approachX).toBeCloseTo(0);
   });
@@ -168,7 +170,11 @@ describe('findNpcSeats', () => {
       const desk = [item('chair', 'chair', 0, 0, 0.5, 0.5, Math.PI)];
       expect(seatsAt(desk)).toEqual(findNpcSeats(desk));
       const sofa = [item('desk', 'desk', 0, -0.9, 1.2, 0.6), seat({ type: 'sofa', width: 0.6, rotation: Math.PI })];
-      expect(seatsAt(sofa)).toEqual(findNpcSeats(sofa));
+      // The desk in front leaves less room to stand in: that is all.
+      const [withGround] = seatsAt(sofa);
+      expect(withGround!.standRoom).toBeLessThan(SIT_FEET_FORWARD);
+      const { standRoom: _room, ...rest } = withGround!;
+      expect(rest).toEqual(findNpcSeats(sofa)[0]);
     });
   });
 });
