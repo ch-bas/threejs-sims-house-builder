@@ -189,6 +189,8 @@ export interface NpcState {
    * with the table clips (`NpcSeat.tableIn`), decided as it sets off.
    */
   tableWay?: boolean;
+  /** #1203 review: the table clips' places for the seat last asked about (`tablePlaces`). */
+  tablePlan?: { seat: NpcSeat; frames: TableSitFrames; places: TablePlaces };
 }
 
 /** Two walkers' chat (#1195): the turn-taking (lib/npc-chat) and who is in it. */
@@ -2310,7 +2312,7 @@ export function stepNpcs(
         if (npc.pause > 0) break;
         // A use that ran its course meets the need (#617).
         if (npc.using) refillNeed(npc.needs, npc.using, Number.POSITIVE_INFINITY);
-        if (npc.mode === 'seated') standUp(npc);
+        if (npc.mode === 'seated') standUp(npc, npc.seat ? seats.get(npc.seat.key) : undefined);
         else {
           if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet)) {
             // Still in the way: head somewhere else, preferably not straight
@@ -2352,7 +2354,7 @@ export function stepNpcs(
         if (npc.mode === 'sitDown' && fromSide && seat) cutToSeated(npc, seat);
         // #1203: the table stand-up done: the group moves to where the body stands, the idle on.
         if (npc.mode === 'standUp' && fromSide && seat) {
-          cutToStanding(npc, seat, floorY);
+          cutToStanding(npc, seat, floorY, nav);
           break;
         }
         if (npc.mode === 'sitDown' && npc.anim && sit) {
@@ -2702,7 +2704,12 @@ function startWalking(npc: NpcState): void {
   if (npc.anim && npc.pathIndex < npc.pathLength) crossFadeTo(npc.anim, gaitOf(npc));
 }
 
-function standUp(npc: NpcState): void {
+/**
+ * Up out of the seat. `current`: the seat as the floor has it now (#1203
+ * review): a walker that sat down from the side gets up to the other side
+ * only if that way is still free, not by what was free when it sat down.
+ */
+function standUp(npc: NpcState, current?: NpcSeat): void {
   npc.asleep = false;
   npc.phone = null;
   // #1205: the newspaper is put away first.
@@ -2713,8 +2720,9 @@ function standUp(npc: NpcState): void {
   npc.pause = 0;
   if (!npc.anim?.sit) return;
   // #1203: sat down from the side, up to the other side when that is free.
-  const side = npc.tableWay && npc.seat?.tableOut ? npc.anim.extra?.standUpTable : undefined;
-  const up = side && tablePlaces(npc, npc.seat!) ? side : npc.anim.sit.up;
+  const side = npc.tableWay && current?.tableOut ? npc.anim.extra?.standUpTable : undefined;
+  if (side && current) npc.seat = current;
+  const up = side && tablePlaces(npc, current!) ? side : npc.anim.sit.up;
   npc.pause = up.getClip().duration;
   crossFadeTo(npc.anim, up);
 }
@@ -2726,12 +2734,19 @@ function canSitFromSide(npc: NpcState, seat: NpcSeat): boolean {
 }
 
 /** #1203: the group's places for the table clips at `seat`, at the walker's size; null without them. */
-function tablePlaces(npc: NpcState, seat: NpcSeat): { start: GroupPlace; seated: GroupPlace; exit: GroupPlace } | null {
+function tablePlaces(npc: NpcState, seat: NpcSeat): TablePlaces | null {
   const anim = npc.anim;
   if (!anim?.tableSit) return null;
+  // Worked out once per seat (#1203 review: not every frame of the turn).
+  const kept = npc.tablePlan;
+  if (kept && kept.seat === seat && kept.frames === anim.tableSit) return kept.places;
   const person = anim.mixer.getRoot() as ThreeNS.Object3D;
-  return tableSitPlaces(seat, seat.rotation, person.scale.x, anim.tableSit);
+  const places = tableSitPlaces(seat, seat.rotation, person.scale.x, anim.tableSit);
+  npc.tablePlan = { seat, frames: anim.tableSit, places };
+  return places;
 }
+
+type TablePlaces = { start: GroupPlace; seated: GroupPlace; exit: GroupPlace };
 
 /**
  * Switch to `action` at once, no fade (#1203): at a cut the two clips'
@@ -2773,7 +2788,7 @@ function cutToSeated(npc: NpcState, seat: NpcSeat): void {
  * to the sitter's left. The group moves under it, the idle on, and it is
  * out of the seat there.
  */
-function cutToStanding(npc: NpcState, seat: NpcSeat, floorY: number): void {
+function cutToStanding(npc: NpcState, seat: NpcSeat, floorY: number, nav: NpcNav): void {
   const anim = npc.anim;
   const places = tablePlaces(npc, seat);
   const idle = anim?.stand[0];
@@ -2787,10 +2802,12 @@ function cutToStanding(npc: NpcState, seat: NpcSeat, floorY: number): void {
   npc.using = null;
   npc.stuck = 0;
   npc.tableWay = false;
-  // A step back from the table, onto free floor.
+  // A step back from the table, onto free floor; the nearest, if something was put there meanwhile.
   npc.mode = 'leaveSeat';
-  npc.target.x = seat.tableOut?.x ?? npc.position.x;
-  npc.target.z = seat.tableOut?.z ?? npc.position.z;
+  const out = seat.tableOut && isFreeAt(nav, seat.tableOut.x, seat.tableOut.z) ? seat.tableOut : null;
+  const cell = out ? -1 : nearestFreeCell(nav, npc.position.x, npc.position.z);
+  npc.target.x = out ? out.x : cell >= 0 ? cellX(nav, cell) : npc.position.x;
+  npc.target.z = out ? out.z : cell >= 0 ? cellZ(nav, cell) : npc.position.z;
   crossFadeTo(anim, gaitOf(npc));
 }
 
@@ -2838,8 +2855,14 @@ function dropVanishedSeat(npc: NpcState, seats: NpcSeats, floorY: number, nav: N
     // still cover (turned in place): step out to the nearest free floor.
     npc.seat = null;
     leaveSeat(npc, floorY, nav);
+  } else if (npc.mode === 'sitDown' && npc.anim && npc.anim.current === npc.anim.extra?.sitDownTable) {
+    // #1203 review: sitting down from the side, the chair gone: no seat to
+    // land on. Back up on its feet where it stood, then to free floor.
+    npc.seat = null;
+    npc.tableWay = false;
+    leaveSeat(npc, floorY, nav);
   }
-  // Mid sit-down, stand-up or leaving: finish with the old seat's numbers.
+  // Mid regular sit-down, stand-up or leaving: finish with the old seat's numbers.
 }
 
 /**

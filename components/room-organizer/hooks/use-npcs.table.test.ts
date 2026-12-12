@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
-import { buildNpcNav, seatGround } from '../lib/npc-path';
+import { buildNpcNav, isFreeAt, seatGround } from '../lib/npc-path';
 import { findNpcSeats } from '../lib/npc-seats';
 import { type PeopleModel, addSkeletonClips, preparePeopleModel } from '../three/people-model';
 import { type NpcState, createNpc, planSeat, stepNpcs } from './use-npcs';
@@ -159,5 +159,73 @@ describe('sitting down at a table from the side (#1203)', () => {
     const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 0, firstOnly, [], null);
     expect(planSeat(npc, nav, plan, () => 0.5)).toBe(true);
     expect(npc.tableWay).toBe(false);
+  });
+});
+
+describe('the table way, when the floor changes meanwhile (#1203 review)', () => {
+  /** A walker seated at the end chair from the side (seed 0), and the steps to it. */
+  function seatedFromSide(): NpcState {
+    const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 0, model, [], null);
+    npc.position.x = 2;
+    npc.position.z = 2;
+    npc.group.position.set(2, 0, 2);
+    expect(planSeat(npc, nav, plan, () => 0.5)).toBe(true);
+    let places: unknown = null;
+    for (let t = 0; t < 30 && npc.mode !== 'seated'; t += FRAME) {
+      stepNpcs([npc], FRAME, nav, 0, () => 0.5, seats);
+      // The places are worked out once, not every frame of the turn.
+      if (npc.mode === 'turn' || npc.mode === 'sitDown') {
+        places ??= npc.tablePlan!.places;
+        expect(npc.tablePlan!.places).toBe(places);
+      }
+    }
+    expect(places).not.toBeNull();
+    expect(npc.mode).toBe('seated');
+    return npc;
+  }
+
+  it('something put where it would stand up: it gets up the regular way, not into it', () => {
+    const npc = seatedFromSide();
+    // A cabinet at the side way out.
+    const cabinet = item('cab', 'cabinet', seat.tableOut!.x, seat.z - 0.2, 0.5, 0.45, 0, 0.9);
+    const now = [...items, cabinet];
+    const ground = buildNpcNav({ items: now, interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!;
+    const fresh = new Map(findNpcSeats(now, seatGround(ground)).map((one) => [one.key, one]));
+    expect(fresh.get(seat.key)!.tableOut).toBeUndefined();
+    npc.pause = 0;
+    stepNpcs([npc], FRAME, ground, 0, () => 0.5, fresh);
+    expect(npc.anim!.current).toBe(npc.anim!.sit!.up);
+    const person = npc.anim!.mixer.getRoot() as THREE.Object3D;
+    for (let t = 0; t < 10 && npc.seat; t += FRAME) {
+      stepNpcs([npc], FRAME, ground, 0, () => 0.5, fresh);
+      npc.group.updateMatrixWorld(true);
+      const hips = person.getObjectByName('Bip01_Pelvis')!.getWorldPosition(new THREE.Vector3());
+      expect(inside(cabinet, hips.x, hips.z)).toBe(false);
+    }
+    expect(npc.seat).toBeNull();
+    expect(inside(cabinet, npc.position.x, npc.position.z, 0.1)).toBe(false);
+  });
+
+  it('the chair taken away while it sits down from the side: back on its feet, to free floor, never seated in the air', () => {
+    const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 1, model, [], null);
+    npc.position.x = 2;
+    npc.position.z = 2;
+    npc.group.position.set(2, 0, 2);
+    expect(planSeat(npc, nav, plan, () => 0.5)).toBe(true);
+    for (let t = 0; t < 30 && !(npc.mode === 'sitDown' && npc.anim!.current!.time > 1.5); t += FRAME) stepNpcs([npc], FRAME, nav, 0, () => 0.5, seats);
+    expect(npc.anim!.current).toBe(npc.anim!.extra!.sitDownTable);
+    const now = [table, other];
+    const ground = buildNpcNav({ items: now, interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!;
+    const fresh = new Map(findNpcSeats(now, seatGround(ground)).map((one) => [one.key, one]));
+    stepNpcs([npc], FRAME, ground, 0, () => 0.5, fresh);
+    expect(npc.seat).toBeNull();
+    expect(npc.mode).toBe('leaveSeat');
+    expect(npc.group.position.y).toBe(0);
+    for (let t = 0; t < 5 && npc.mode === 'leaveSeat'; t += FRAME) {
+      stepNpcs([npc], FRAME, ground, 0, () => 0.5, fresh);
+      expect(npc.mode).not.toBe('seated');
+    }
+    expect(npc.mode).not.toBe('leaveSeat');
+    expect(isFreeAt(ground, npc.position.x, npc.position.z)).toBe(true);
   });
 });
