@@ -97,18 +97,24 @@ export function setPeopleModelForTests(next: PeopleModel | null): void {
 }
 
 /**
- * Both rigs use the same bone names, and GLTFLoader keeps every name in a
- * file unique: the second body's bones load as `Bip01_Pelvis_1` and so on.
- * Give them back their own names (the clip tracks too), so both bodies and
- * everything exported from them name their bones alike.
+ * The rigs use the same bone names, and GLTFLoader keeps every name in a
+ * file unique: whichever body loads second gets `Bip01_Pelvis_1` and so on.
+ * Give them back their own names (the clip tracks too), so every body and
+ * everything exported from them name their bones alike. A `<base>_<n>` name
+ * is restored when another body has `<base>` (or a suffixed copy of it) and
+ * its own scene doesn't, whatever order the bodies come in.
  */
-function restoreNames(scene: ThreeNS.Object3D, clips: readonly ThreeNS.AnimationClip[], taken: ReadonlySet<string>): void {
+function restoreNames(scene: ThreeNS.Object3D, clips: readonly ThreeNS.AnimationClip[], elsewhere: ReadonlySet<string>): void {
+  const own = new Set<string>();
+  scene.traverse((node) => {
+    if (node !== scene) own.add(node.name);
+  });
   const renamed = new Map<string, string>();
   scene.traverse((node) => {
-    const match = /^(.*)_\d+$/.exec(node.name);
-    if (!match || node === scene || !taken.has(match[1]!)) return;
-    renamed.set(node.name, match[1]!);
-    node.name = match[1]!;
+    const base = suffixBase(node.name);
+    if (base === null || node === scene || own.has(base) || !elsewhere.has(base)) return;
+    renamed.set(node.name, base);
+    node.name = base;
   });
   for (const clip of clips) {
     for (const track of clip.tracks) {
@@ -117,6 +123,27 @@ function restoreNames(scene: ThreeNS.Object3D, clips: readonly ThreeNS.Animation
       if (original) track.name = original + track.name.slice(dot);
     }
   }
+}
+
+/** `Bip01_Pelvis` for `Bip01_Pelvis_1`; null for a name with no `_<n>` suffix. */
+function suffixBase(name: string): string | null {
+  const match = /^(.*)_\d+$/.exec(name);
+  return match ? match[1]! : null;
+}
+
+/** Every node name under the scenes but `except`, with and without a `_<n>` suffix. */
+function namesBesides(scenes: readonly ThreeNS.Object3D[], except: ThreeNS.Object3D): Set<string> {
+  const names = new Set<string>();
+  for (const scene of scenes) {
+    if (scene === except) continue;
+    scene.traverse((node) => {
+      if (node === scene) return;
+      names.add(node.name);
+      const base = suffixBase(node.name);
+      if (base !== null) names.add(base);
+    });
+  }
+  return names;
 }
 
 /**
@@ -148,14 +175,14 @@ export function preparePeopleModel(
   animations: readonly ThreeNS.AnimationClip[],
   cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D
 ): PeopleModel {
-  const taken = new Set<string>();
+  const bodyScenes = scenes.filter((scene) => (BODY_NAMES as readonly string[]).includes(scene.name));
+  const elsewhere = new Map(bodyScenes.map((scene) => [scene, namesBesides(bodyScenes, scene)]));
   const bodies = BODY_NAMES.flatMap((name) => {
-    const scene = scenes.find((candidate) => candidate.name === name);
+    const scene = bodyScenes.find((candidate) => candidate.name === name);
     if (!scene) return [];
     const clips = bodyClips(animations, name);
-    restoreNames(scene, clips, taken);
+    restoreNames(scene, clips, elsewhere.get(scene)!);
     scene.traverse((node) => {
-      if (node !== scene) taken.add(node.name);
       const mesh = node as ThreeNS.Mesh;
       if (!mesh.isMesh) return;
       markSharedGeometry(mesh.geometry);

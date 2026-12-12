@@ -89,8 +89,33 @@ describe('people-rb.glb', () => {
     }
   });
 
-  it('gives both rigs the same bone names, and the clips find them', async () => {
-    const people = await loadAsset();
+  /** The bodies' bones named as GLTFLoader would had `suffixed` loaded second: its own get `_1`, the other's lose it. */
+  async function loadWithSuffixOn(suffixed: string): Promise<PeopleModel> {
+    const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(), '');
+    const prepared = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
+    for (const body of prepared.bodies) {
+      const add = body.name === suffixed;
+      const bones = new Set<string>();
+      body.scene.traverse((node) => {
+        if (node === body.scene || !node.name.startsWith('Bip01')) return;
+        bones.add(node.name);
+        if (add) node.name = `${node.name}_1`;
+      });
+      for (const clip of body.animations) {
+        for (const track of clip.tracks) {
+          const dot = track.name.lastIndexOf('.');
+          if (add && bones.has(track.name.slice(0, dot))) track.name = `${track.name.slice(0, dot)}_1${track.name.slice(dot)}`;
+        }
+        clip.name = `${body.name}/${clip.name}`;
+      }
+    }
+    // The suffixed body first in the file's scene list, the other after it.
+    const scenes = [...prepared.bodies].sort((a, b) => Number(b.name === suffixed) - Number(a.name === suffixed)).map((body) => body.scene as THREE.Group);
+    return preparePeopleModel(THREE, scenes, prepared.bodies.flatMap((body) => body.animations), cloneSkinned);
+  }
+
+  it('gives both rigs the same bone names, and the clips find them, whichever body loaded first', async () => {
+    for (const people of [await loadAsset(), await loadWithSuffixOn('female'), await loadWithSuffixOn('male')])
     for (const body of people.bodies) {
       const names = new Set<string>();
       body.scene.traverse((node) => names.add(node.name));
