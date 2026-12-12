@@ -53,6 +53,7 @@ scripts/
 ├── bundle-budget.json                   The gzip budgets check-bundle.mjs enforces; raised with `npm run check:bundle -- --update`
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
+├── build-person-portraits.mjs         Renders assets/person-portraits.webp, the eight people's portraits for the person picker (#1201), from the people files (Playwright, not part of the build)
 └── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb and people-rb-clips.glb: the people, eight Microsoft Rocketbox avatars, and the clips, one set per skeleton (the everyday ones in the third file)
 components/
 ├── ui/                                  shadcn-style primitives
@@ -204,6 +205,8 @@ components/
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623); where each backrest's inner face is; where a sofa's or an armchair's base stops under the seat, and how far a sitter sinks into its cushions
     │   ├── paper-hold.ts                Where a newspaper held in both hands sits (#1205): level across the hands, its lower edge in the fingers, its top leaning back to the reader
     │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed) and the seat rules drawn from them
+    │   ├── asset-url.ts                 A static asset's URL without the doubled slash the Pages assetPrefix leaves, so the service worker's precache matches (#1201)
+    │   ├── person-look.ts               Who a placed person is and how they stand (#1201, #1202): `personBody` and `personPose` (absent is what the id's hash gives, as before), the storey's next body for the catalogue card
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
@@ -317,6 +320,7 @@ components/
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── qr.ts                    The QR code dialog and the AR hand-off (#1177; one per language folder)
+    │   │   ├── people.ts                Placed people: the person and pose pickers, the eight bodies' and the poses' names (#1201, #1202; one per language folder)
     │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
     │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
     │   │   ├── fix-notes.ts             Why a room copy with its plan notes or pins is refused (#1189; one per language folder)
@@ -392,7 +396,7 @@ components/
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
     │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
     │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
-    │   │   ├── builders-people.ts       Person (rigged, else procedural), pet
+    │   │   ├── builders-people.ts       Person (rigged, else procedural; the chosen body and pose, #1201, #1202), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
     │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
     │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
@@ -473,6 +477,7 @@ components/
     ├── assets/people-rb.glb             The first two people, a woman and a man from Microsoft Rocketbox (MIT), and every body's clips, see assets/README.md
     ├── assets/people-rb-more.glb        Six more people, three women and three men (meshes and rigs, no clips), fetched after people-rb.glb
     ├── assets/people-rb-clips.glb       The everyday clips (meals, the desk, phones, a yawn, chats, cooking, the stroll), one set per skeleton on a bare rig, fetched with people-rb-more.glb
+    ├── assets/person-portraits.webp     The eight bodies' portraits, one 96 px cell each in PERSON_BODIES order, for the person picker and the catalogue card (scripts/build-person-portraits.mjs)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors
@@ -610,6 +615,7 @@ components/
         ├── color-swatch-picker.tsx      Shared swatch + recent-colours picker
         ├── eyedropper-button.tsx        The colour picker's pipette (#1116)
         ├── variant-dots.tsx             Colour dots on a catalogue tile, and the per-tile colour picks (#621)
+        ├── person-picker.tsx            A placed person's body and pose pickers (#1201, #1202) in the popover and the resize panel, the catalogue card's portrait
         ├── slider-row.tsx               Shared label + range + readout row
         ├── floor-switcher.tsx
         ├── walls-panel.tsx

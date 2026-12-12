@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choose how a placed person stands: standing, looking round, talking, listening, on the phone or waving ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
 - Walkers get into a bed whose foot is blocked from the side, sitting on its edge; a double bed's two sleepers take a side each, or share the free side ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Walkers read the newspaper on a sofa or an armchair now and then, the paper held up in both hands ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
 
