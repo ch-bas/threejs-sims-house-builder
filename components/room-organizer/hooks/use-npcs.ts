@@ -40,6 +40,7 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
+import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES } from '../lib/person-measures';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep, sightBlocked } from '../lib/walk-collision';
@@ -236,6 +237,10 @@ export interface NpcAnimation {
   face?: PersonFace | null;
   /** #1206 review: the neck and the head a sleeper nods off with; null for a body without them, absent until looked up. */
   dozeBones?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
+  /** #1205 review: the forearms that come up to hold the paper; null without them, absent until looked up. */
+  readArms?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
+  /** #1205 review: 0 arms as the clip has them, 1 up holding the paper. */
+  readLift?: number;
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
@@ -1258,6 +1263,7 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   anim.face = createPersonFace(THREE, person);
   // Looked up again on the new body.
   delete anim.dozeBones;
+  delete anim.readArms;
   if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
   anim.reading = findReadingBones(person);
   mixer.update(0);
@@ -1973,11 +1979,41 @@ function endNpcChat(link: NpcChat): void {
  * seat) and follows its hands; up from the seat, or onto anything else, it
  * is put away at once.
  */
-function holdPaper(npc: NpcState, paper: ThreeNS.Object3D): void {
+function holdPaper(npc: NpcState, paper: ThreeNS.Object3D, delta: number): void {
   const anim = npc.anim;
   const reading = npc.mode === 'seated' && anim !== null && anim.current === anim.extra?.sitRead && Boolean(anim.reading);
+  // #1205 review: the forearms come up at the elbows to hold it up to read, clear of the legs.
+  if (anim) {
+    anim.readLift = easeToward(anim.readLift ?? 0, reading ? 1 : 0, delta, READ_LIFT_EASE);
+    if (anim.readLift > 1e-3) {
+      liftForearms(npc, anim.readLift * READ_FOREARM_LIFT);
+      // And the eyes down to the page, not over it.
+      bowHead(npc, anim.readLift * READ_HEAD_BOW, 0);
+    }
+  }
   paper.visible = reading;
-  if (reading) holdNewspaper(paper, npc.group, anim.reading!);
+  if (reading) holdNewspaper(paper, npc.group, anim!.reading!);
+}
+
+/** #1205 review: seconds the forearms take to come up to the paper or down again. */
+const READ_LIFT_EASE = 0.15;
+
+/** Bend both elbows up by `angle`, about the walker's left axis, over the clip's pose. */
+function liftForearms(npc: NpcState, angle: number): void {
+  const anim = npc.anim;
+  if (!anim) return;
+  if (anim.readArms === undefined) {
+    const person = anim.mixer.getRoot() as ThreeNS.Object3D;
+    const left = person.getObjectByName('Bip01_L_Forearm');
+    const right = person.getObjectByName('Bip01_R_Forearm');
+    anim.readArms = left && right ? [left, right] : null;
+  }
+  const arms = anim.readArms;
+  if (!arms) return;
+  const scratch = turnScratch(arms[0]);
+  const group = npc.group.getWorldQuaternion(scratch.group);
+  // A forearm reaching forward turns up about the walker's left (+x) by a negative angle.
+  for (const arm of arms) turnAbout(arm, arm.getWorldQuaternion(scratch.world), group, scratch, 1, 0, -angle);
 }
 
 /** A walker's face state, made on first use. */
@@ -2035,8 +2071,12 @@ function driveFace(npc: NpcState, delta: number): void {
 }
 
 const dozeScratch = { pitch: 0, roll: 0 };
-/** Scratch turns for `nodOff`, made from the first bone's (the runtime module isn't at hand here). */
-let dozeTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: ThreeNS.Quaternion; axis: ThreeNS.Vector3 } | null = null;
+/** Scratch turns for `turnAbout`, made from the first bone's (the runtime module isn't at hand here). */
+let boneTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: ThreeNS.Quaternion; axis: ThreeNS.Vector3 } | null = null;
+
+function turnScratch(bone: ThreeNS.Object3D): NonNullable<typeof boneTurns> {
+  return (boneTurns ??= { turn: bone.quaternion.clone(), world: bone.quaternion.clone(), group: bone.quaternion.clone(), axis: bone.position.clone() });
+}
 
 /**
  * Turns the neck and the head, half each, forward and to the side by
@@ -2045,6 +2085,12 @@ let dozeTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: Thr
  * Allocation-free once the bones are found.
  */
 function nodOff(npc: NpcState, level: number): void {
+  const { pitch, roll } = dozeAngles(level, npc.id ?? 0, dozeScratch);
+  bowHead(npc, pitch, roll);
+}
+
+/** Turn the neck and the head, half each, forward by `pitch` and to the side by `roll` (radians), over the clip's pose. */
+function bowHead(npc: NpcState, pitch: number, roll: number): void {
   const anim = npc.anim;
   if (!anim) return;
   if (anim.dozeBones === undefined) {
@@ -2055,8 +2101,7 @@ function nodOff(npc: NpcState, level: number): void {
   }
   const bones = anim.dozeBones;
   if (!bones) return;
-  const { pitch, roll } = dozeAngles(level, npc.id ?? 0, dozeScratch);
-  const scratch = (dozeTurns ??= { turn: bones[0].quaternion.clone(), world: bones[0].quaternion.clone(), group: bones[0].quaternion.clone(), axis: bones[0].position.clone() });
+  const scratch = turnScratch(bones[0]);
   for (const bone of bones) {
     // A turn about a world axis, in the bone's own frame: Q' = Q · (W⁻¹ R W).
     const world = bone.getWorldQuaternion(scratch.world);
@@ -2071,7 +2116,7 @@ function turnAbout(
   bone: ThreeNS.Object3D,
   world: ThreeNS.Quaternion,
   group: ThreeNS.Quaternion,
-  scratch: NonNullable<typeof dozeTurns>,
+  scratch: NonNullable<typeof boneTurns>,
   left: number,
   forward: number,
   angle: number
@@ -2215,7 +2260,7 @@ export function stepNpcs(
       // #1196: blinks, the talking mouth and the smile, over whatever the clip does.
       driveFace(npc, delta);
       // #1205: the newspaper in the hands while it reads.
-      if (npc.paper) holdPaper(npc, npc.paper);
+      if (npc.paper) holdPaper(npc, npc.paper, delta);
       if (change === NPC_STILL) change = NPC_REPAINT;
     }
     dropVanishedSeat(npc, seats, floorY, nav);

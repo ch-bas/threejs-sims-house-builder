@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAPER_GRIP, PAPER_HEIGHT, PAPER_TILT, type Vec3, paperFrame } from './paper-hold';
+import { PAPER_GRIP, PAPER_HEIGHT, PAPER_TILT, type Vec3, emptyPaperFrame, paperFrame } from './paper-hold';
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -51,5 +51,14 @@ describe('paperFrame (#1205)', () => {
     expect(up[0]).toBeLessThan(0);
     const toHead: Vec3 = [-center[0], 1.15 - center[1], -center[2]];
     expect(dot(facing, toHead)).toBeGreaterThan(0);
+  });
+
+  it('writes into a frame it is given, every step the same one (#1205 review: no allocation per reader per step)', () => {
+    const out = emptyPaperFrame();
+    const axes = [out.center, out.across, out.up, out.facing];
+    expect(paperFrame(left, right, head, grip, out)).toBe(out);
+    expect([out.center, out.across, out.up, out.facing]).toEqual(axes);
+    for (let i = 0; i < 4; i++) expect([out.center, out.across, out.up, out.facing][i]).toBe(axes[i]);
+    expect(out).toEqual(paperFrame(left, right, head, grip));
   });
 });
