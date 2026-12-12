@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choose how a placed person stands: standing, looking round, talking, listening, on the phone or waving ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
+
 ### Changed
 - Walkers appear as people as soon as the first two are loaded, and each changes into their own look in place when the other six arrive ([#1211](https://github.com/ch-bas/threejs-sims-house-builder/issues/1211))
 

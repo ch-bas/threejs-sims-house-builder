@@ -19,7 +19,7 @@ import type { CommissionRef } from '../career/types';
 import type { RoomTemplateKey } from '../constants';
 import type { QualityChoice } from '../render-quality';
 import type { RoomShapeId } from '../room-shapes';
-import type { CatalogItem, FurnitureItem, GroundKind, LayoutChallenge, LayoutCozy, ThemeKey } from '../types';
+import type { CatalogItem, FurnitureItem, GroundKind, LayoutChallenge, LayoutCozy, PersonBodyName, ThemeKey } from '../types';
 
 type CatalogueKey = keyof typeof catalogue;
 
@@ -100,6 +100,11 @@ function variantKey(name: string): string {
 /** A colour variant's shown name (the stored name when the catalogue doesn't know it). */
 export function variantLabel(name: string): string {
   return shown(variantKey(name), name);
+}
+
+/** One of the eight bodies a placed person can be (#1201), by what they wear. */
+export function personBodyLabel(body: PersonBodyName): string {
+  return t(`people.${body}`);
 }
 
 /** A catalogue category's label (`CATEGORIES`). */

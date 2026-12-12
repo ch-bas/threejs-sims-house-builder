@@ -11,6 +11,7 @@ import { remapSwitchLinks } from './electrical';
 import { clampToFootprint } from './footprint';
 import { remapGroupIds } from './groups';
 import { settleWallMountedItem } from './opening-snap';
+import { withCopiedLook } from './person-look';
 import { remapRests } from './stacking';
 import type { RoomArrangement } from './room-transfer';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
@@ -138,7 +139,8 @@ export function buildPasteItems(options: PasteOptions): FurnitureItem[] {
   const entries = upperFloor ? content.items.filter((entry) => entry.category !== 'outdoor') : content.items;
 
   // A pasted switch controls the pasted lamps (#1112), not the originals.
-  const fresh = remapSwitchLinks(entries, entries.map((entry, index) => ({ ...entry, id: `${entry.type}-paste-${idTag}-${index}` })));
+  // A pasted person looks like its source (#1201): its body is written on before the new id.
+  const fresh = remapSwitchLinks(entries, entries.map((entry, index) => ({ ...withCopiedLook(entry), id: `${entry.type}-paste-${idTag}-${index}` })));
   // A pasted vase stands on the pasted table (#1115).
   const rested = remapRests(entries, fresh);
   return remapGroupIds(rested, `paste-${idTag}`).map((entry) => {

@@ -3120,3 +3120,14 @@ html:lang(hi) .pc-strip-tile {
     min-width: min-content;
   }
 }
+
+/* The person pickers (#1201, #1202): finger-sized portrait and pose
+   buttons on a touch screen; a mouse keeps their own size. */
+@media (pointer: coarse) {
+  .pc-person-body {
+    min-height: 46px;
+  }
+  .pc-person-pose {
+    min-height: 40px;
+  }
+}
