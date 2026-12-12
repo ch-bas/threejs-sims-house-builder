@@ -4,7 +4,7 @@ import { fontVariables } from './fonts/fonts';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
-const SITE_NAME = 'Three.js Sims-like House Builder';
+const SITE_NAME = 'Three.js House Builder';
 const DESCRIPTION =
   'Build a house in your browser: walls, floors, stairs and a roof, furniture from a catalogue, a first-person walkthrough, and plans to print or export.';
 

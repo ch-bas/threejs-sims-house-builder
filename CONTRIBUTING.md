@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in contributing to the Three.js Sims-like House Builder! Here's how to get started.
+Thanks for your interest in contributing to the Three.js House Builder! Here's how to get started.
 
 ## Getting Started
 

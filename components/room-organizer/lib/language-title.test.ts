@@ -27,18 +27,18 @@ afterEach(async () => {
 
 describe('the tab title (#1159)', () => {
   it('stays in the shown language when the page writes its own title back', async () => {
-    document.head.innerHTML = '<title>Three.js Sims-like House Builder</title>';
+    document.head.innerHTML = '<title>Three.js House Builder</title>';
     expect(await chooseLanguage('de', memoryStorage())).toBe(true);
     expect(document.title).toBe('Three.js Hausplaner');
     // React commits the head's <title> after the boot set it (Next's metadata, on hydration).
     const text = document.querySelector('title')?.firstChild as Text;
-    text.data = 'Three.js Sims-like House Builder';
+    text.data = 'Three.js House Builder';
     await flush();
     expect(document.title).toBe('Three.js Hausplaner');
     expect(await chooseLanguage('en', memoryStorage())).toBe(true);
-    expect(document.title).toBe('Three.js Sims-like House Builder');
-    (document.querySelector('title')?.firstChild as Text).data = 'Three.js Sims-like House Builder';
+    expect(document.title).toBe('Three.js House Builder');
+    (document.querySelector('title')?.firstChild as Text).data = 'Three.js House Builder';
     await flush();
-    expect(document.title).toBe('Three.js Sims-like House Builder');
+    expect(document.title).toBe('Three.js House Builder');
   });
 });
