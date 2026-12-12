@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Choose who a placed person is: eight portraits in the person’s options, and the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+
 ## [2.6.0] - 2026-12-12
 
 **Real people** moves real people into the house: four women and four men from the Microsoft Rocketbox library take the mannequin's place. They eat at the table, work at a desk, cook, text on the sofa, chat in pairs, blink and smile, and wave when you walk up to them.

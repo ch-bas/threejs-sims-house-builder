@@ -50,6 +50,7 @@ import type {
   WallId,
   WallPattern,
   FootprintCutout,
+  PersonBodyName,
 } from '../lib/types';
 import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
@@ -133,6 +134,8 @@ export interface LayoutActions {
   setSofaShape(id: string, shape: SofaShape): void;
   setSignalRange(id: string, range: number): void;
   setColor(id: string, color: string): void;
+  /** Which of the eight bodies a placed person is (#1201). */
+  setPersonBody(id: string, body: PersonBodyName): void;
   setLocked(id: string, locked: boolean): void;
   toggleMirror(id: string): void;
   /** A door opens out of the room instead of into it, or back (#917). */

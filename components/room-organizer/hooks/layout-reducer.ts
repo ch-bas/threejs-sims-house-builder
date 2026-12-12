@@ -25,6 +25,7 @@ import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
+import { isPersonBodyName, nextPersonBody } from '../lib/person-look';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
@@ -98,6 +99,7 @@ import type {
   WallId,
   WallPattern,
   FootprintCutout,
+  PersonBodyName,
 } from '../lib/types';
 
 // ---------------------------------------------------------------------------
@@ -137,6 +139,7 @@ export type LayoutAction =
   | { type: 'setSofaShape'; id: string; shape: SofaShape }
   | { type: 'setSignalRange'; id: string; range: number }
   | { type: 'setColor'; id: string; color: string }
+  | { type: 'setPersonBody'; id: string; body: PersonBodyName }
   | { type: 'setLocked'; id: string; locked: boolean }
   | { type: 'toggleMirror'; id: string }
   | { type: 'toggleSwingOut'; id: string }
@@ -675,7 +678,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // A NaN position slips through clampPosition and makes the save
       // unreadable on the next load (#593).
       if (action.position && !isFinitePosition(action.position)) return state;
-      const newItem: FurnitureItem = {
+      const placed: FurnitureItem = {
         // The entry's colour list stays in the catalogue (#621).
         ...catalogFields(action.catalogItem),
         id: action.id,
@@ -684,11 +687,16 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         rotation: 0,
         ...(action.catalogItem.type === 'sofa' ? { sofaShape: 'standard' as const } : {}),
       };
-      return withActiveFloor(state, (floor) =>
-        hasRoomFor(floor.items, 1, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID)
-          ? { ...floor, items: [...floor.items, newItem] }
-          : floor
-      );
+      return withActiveFloor(state, (floor) => {
+        if (!hasRoomFor(floor.items, 1, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID)) return floor;
+        // A new person is the body the catalogue card showed (#1201): the
+        // tile's own pick, else the storey's next (a drag carries only the key).
+        const newItem: FurnitureItem =
+          placed.type === 'person'
+            ? { ...placed, personBody: isPersonBodyName(placed.personBody) ? placed.personBody : nextPersonBody(floor.items) }
+            : placed;
+        return { ...floor, items: [...floor.items, newItem] };
+      });
     }
 
     // Locks protect geometry, not existence: every item is locked after
@@ -891,6 +899,12 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
 
     case 'setColor':
       return patchItem(state, action.id, () => ({ color: action.color }));
+
+    // Who a placed person is (#1201): looks, not geometry, so a lock doesn't refuse it, like a colour.
+    case 'setPersonBody':
+      return patchItem(state, action.id, (item) =>
+        item.type !== 'person' || !isPersonBodyName(action.body) ? null : { personBody: action.body }
+      );
 
     case 'setLocked':
       return patchItem(state, action.id, () => ({ locked: action.locked }));
