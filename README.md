@@ -1,13 +1,13 @@
 <p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.fr.md">Français</a> · <a href="README.zh-Hans.md">中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="README.es.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.hi.md">हिन्दी</a></p>
 
-# Three.js Sims-like House Builder
+# Three.js House Builder
 
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ch-bas.github.io/threejs-sims-house-builder/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue)](tsconfig.json)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black)](https://nextjs.org)
 
-A lightweight, open-source Sims-like house builder that runs entirely in the
+A lightweight, open-source house builder that runs entirely in the
 browser. Lay out a lot, raise walls, add floors, stairs and a roof, furnish
 every room, then walk through it in first person or export the plan for print
 and CAD. Play it as a game, building homes for clients who move in and rate

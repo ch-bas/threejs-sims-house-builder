@@ -178,7 +178,7 @@ export function applyWallDisplay(
 
     // Id-less Wall-tagged helpers (the snap grid) stay visible in EVERY mode
     // — checking this after the mode branches made walls-down hide the floor
-    // grid, which Sims-style walls-down is supposed to keep (#122).
+    // grid, which the walls-down view is supposed to keep (#122).
     const wallId = obj.userData.wallId as WallId | undefined;
     if (!wallId) {
       setVisible(obj, true);

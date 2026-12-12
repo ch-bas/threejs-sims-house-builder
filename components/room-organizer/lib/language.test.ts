@@ -82,7 +82,7 @@ describe('the picker’s choice', () => {
 describe('the tab title (#1154)', () => {
   it('follows the shown language, and English keeps the page\'s own', async () => {
     const root = { lang: 'en', setAttribute: () => undefined, removeAttribute: () => undefined };
-    const doc = { title: 'Three.js Sims-like House Builder', documentElement: root, getElementsByTagName: () => [] };
+    const doc = { title: 'Three.js House Builder', documentElement: root, getElementsByTagName: () => [] };
     vi.stubGlobal('document', doc);
     try {
       expect(await chooseLanguage('de', storage)).toBe(true);
@@ -90,7 +90,7 @@ describe('the tab title (#1154)', () => {
       expect(await chooseLanguage('hi', storage)).toBe(true);
       expect(doc.title).toBe('Three.js घर निर्माता');
       expect(await chooseLanguage('en', storage)).toBe(true);
-      expect(doc.title).toBe('Three.js Sims-like House Builder');
+      expect(doc.title).toBe('Three.js House Builder');
     } finally {
       vi.unstubAllGlobals();
     }

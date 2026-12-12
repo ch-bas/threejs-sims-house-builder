@@ -11,7 +11,7 @@ import type { Metadata } from 'next';
 const HOME = process.env.GITHUB_PAGES === 'true' ? '/threejs-sims-house-builder/' : '/';
 
 export const metadata: Metadata = {
-  title: 'Page not found · Three.js Sims-like House Builder',
+  title: 'Page not found · Three.js House Builder',
   // The words in other languages (#1159), here rather than in the script:
   // only this page's HTML carries its metadata.
   other: { [BOOT_TEXT_META]: JSON.stringify(NOT_FOUND_TEXT) },
