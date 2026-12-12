@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Choose who a placed person is: eight portraits in the person’s options, and the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
+- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201))
 
 ## [2.6.0] - 2026-12-12
 
