@@ -22,6 +22,7 @@ import { MAX_SILL_HEIGHT, MIN_SILL_HEIGHT, windowSillHeight } from '../lib/stree
 import { isComposingKey } from '../lib/walk-input';
 import { InlineIcon } from '../plotcraft/icon';
 import { COLOR_SWATCHES, ColorSwatchPicker } from './color-swatch-picker';
+import { PersonBodyPicker } from './person-picker';
 import { StairHeadroomNote } from './stair-headroom-note';
 import type { MessageId } from '../lib/i18n';
 import type { FurnitureItem, SofaShape, StairsShape } from '../lib/types';
@@ -186,7 +187,14 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           <InlineIcon name="target" />{t('panelsBEdit.centreInRoom')}
         </Button>
 
-        {/* A person wears its body's own clothes: no colour to pick. */}
+        {/* A person wears its body's own clothes: no colour to pick, but who they are (#1201). */}
+        {item.type === 'person' && (
+          <PersonBodyPicker
+            item={item}
+            disabled={exploring}
+            onPick={(body) => actions.setPersonBody(item.id, body)}
+          />
+        )}
         {takesColour(item.type) && (
           <>
             <ColorSwatchPicker

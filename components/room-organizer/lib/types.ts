@@ -340,7 +340,15 @@ export interface FurnitureItem {
    * model store. Where they can't be had the piece is its box; see lib/model-import.ts.
    */
   modelRef?: string;
+  /**
+   * A person only (#1201, lib/person-look.ts): which of the eight bodies it
+   * is. Absent is the body its id's hash picks, as before the choice existed.
+   */
+  personBody?: PersonBodyName;
 }
+
+/** The eight bodies of the people files (lib/person-measures `PERSON_BODIES`, in its order). */
+export type PersonBodyName = 'female' | 'male' | 'female2' | 'male2' | 'female3' | 'male3' | 'female4' | 'male4';
 
 /** The bodies a piece of the player's own furniture comes in (#1110). */
 export type CustomShape = 'box' | 'l-shape' | 'cylinder';

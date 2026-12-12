@@ -1,0 +1,15 @@
+import type { Translation } from '../core';
+import type { people as en } from '../en/people';
+
+export const people: Translation<typeof en> = {
+  body: 'Kişi',
+  bodyGroup: 'Bu kişi kim',
+  female: 'Kadın, pembe bluz',
+  male: 'Erkek, çizgili polo',
+  female2: 'Kadın, kahverengi bluz',
+  male2: 'Erkek, gri kapüşonlu',
+  female3: 'Kadın, siyah takım',
+  male3: 'Erkek, tüvit ceket',
+  female4: 'Kadın, bordo ceket',
+  male4: 'Erkek, siyah tişört',
+};

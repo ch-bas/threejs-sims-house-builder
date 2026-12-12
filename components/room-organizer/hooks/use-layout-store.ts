@@ -128,6 +128,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setSofaShape: (id, shape: SofaShape) => dispatch({ type: 'setSofaShape', id, shape }),
     setSignalRange: (id, range) => dispatch({ type: 'setSignalRange', id, range }),
     setColor: (id, color) => dispatch({ type: 'setColor', id, color }),
+    setPersonBody: (id, body) => dispatch({ type: 'setPersonBody', id, body }),
     setLocked: (id, locked) => dispatch({ type: 'setLocked', id, locked }),
     toggleMirror: (id) => dispatch({ type: 'toggleMirror', id }),
     toggleSwingOut: (id) => dispatch({ type: 'toggleSwingOut', id }),

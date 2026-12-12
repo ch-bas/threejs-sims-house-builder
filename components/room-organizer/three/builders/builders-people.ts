@@ -1,3 +1,4 @@
+import { personBodyIndex, personBodyOf } from '../../lib/person-look';
 import { type BuilderContext, cornerPositions, material, mesh } from '../builder-utils';
 import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, hashSeed, pickBody, pickByBox } from '../people-model';
 import { FIGURE_HEIGHT, buildHumanFigure } from './human-figure';
@@ -35,14 +36,15 @@ export function placedPose(seed: number): { clip: string; at: number } {
 }
 
 /**
- * A rigged person, the body the id's hash picks, held in a still pose
- * (`placedPose`), in its own clothes. Null until people-rb.glb has loaded —
- * the scene rebuilds furniture once it has (see usePeopleModel).
+ * A rigged person, the body chosen for it (#1201) or else the one its id's
+ * hash picks (`personBodyOf`), held in a still pose (`placedPose`), in its
+ * own clothes. Null until people-rb.glb has loaded — the scene rebuilds
+ * furniture once it has (see usePeopleModel).
  */
 function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
   const model = getPeopleModel();
   const seed = hashSeed(item.id);
-  const people = model && pickBody(model, seed);
+  const people = model && pickBody(model, personBodyIndex(personBodyOf(item)));
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
   const person = clonePerson(people, { opacity, collision: hasCollision });
