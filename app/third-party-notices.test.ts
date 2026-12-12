@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { NEXT_POLYFILLS, noticesText, shippedPackages, writeNotices } from '../scripts/third-party-notices.mjs';
+import { NEXT_POLYFILLS, noticesText, peopleSource, shippedPackages, writeNotices } from '../scripts/third-party-notices.mjs';
 
 // The post-build step that writes out/third-party-licenses.txt (#569).
 
@@ -59,6 +59,25 @@ describe('noticesText', () => {
   });
 });
 
+const PEOPLE_SOURCE = {
+  release: 'v0.1.1',
+  url: 'https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1',
+  upstream: { repository: 'microsoft/Microsoft-Rocketbox', commit: '0943055db6ec570bcef9f2c8b41c9e5467c808f9' },
+};
+
+describe('peopleSource', () => {
+  it('names the avatar release and the Rocketbox commit it converted (#1213)', () => {
+    expect(peopleSource(PEOPLE_SOURCE)).toBe(
+      'Converted to glTF by rocketbox-threejs v0.1.1 (MIT), https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1, ' +
+        'from microsoft/Microsoft-Rocketbox at 0943055db6ec570bcef9f2c8b41c9e5467c808f9.',
+    );
+  });
+
+  it('refuses a record without a release', () => {
+    expect(() => peopleSource({ upstream: PEOPLE_SOURCE.upstream })).toThrow(/no avatar release/);
+  });
+});
+
 // The step runs from the project root, wherever it is checked out: paths
 // with spaces or non-ASCII characters must work (a file URL keeps them
 // percent-encoded).
@@ -92,6 +111,7 @@ describe('writeNotices', () => {
     await put(root, 'node_modules/next/dist/build/polyfills/polyfill-nomodule.js', `!function(){var s={version:"${coreJs}"}}();`);
     await put(root, 'app/fonts/Sora-OFL.txt', 'Sora OFL');
     await put(root, 'app/fonts/Nunito-OFL.txt', 'Nunito OFL');
+    await put(root, 'components/room-organizer/assets/people-source.json', JSON.stringify(PEOPLE_SOURCE));
     return root;
   }
 
@@ -107,6 +127,7 @@ describe('writeNotices', () => {
     expect(text).toContain('Copyright Meta (react-server-dom-webpack)');
     expect(text).toContain('Denis Pushkarev');
     expect(text).toContain('Sora OFL');
+    expect(text).toContain('Converted to glTF by rocketbox-threejs v0.1.1 (MIT)');
   });
 
   it('names a package that is in the lockfile but missing from node_modules', async () => {
@@ -126,6 +147,10 @@ describe('writeNotices', () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const result = await writeNotices(root, await tempDir('real out '));
     expect(result.bundled).toBe(7);
-    expect(await readFile(result.file, 'utf8')).toContain('three.js authors');
+    const text = await readFile(result.file, 'utf8');
+    expect(text).toContain('three.js authors');
+    // The avatar release the committed people files were built from (#1213).
+    const record = JSON.parse(await readFile(path.join(root, 'components/room-organizer/assets/people-source.json'), 'utf8')) as { release: string };
+    expect(text).toContain(`rocketbox-threejs ${record.release} (MIT), https://github.com/ch-bas/rocketbox-threejs/releases/tag/${record.release}`);
   });
 });

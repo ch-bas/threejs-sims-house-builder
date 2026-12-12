@@ -53,7 +53,9 @@ scripts/
 ├── bundle-budget.json                   The gzip budgets check-bundle.mjs enforces; raised with `npm run check:bundle -- --update`
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561), offline with and without people (#933, #1210)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
-└── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb and people-rb-clips.glb: the people, eight Microsoft Rocketbox avatars, and the clips, one set per skeleton (the everyday ones in the third file)
+├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb and people-rb-clips.glb: the people, eight Microsoft Rocketbox avatars, and the clips, one set per skeleton (the everyday ones in the third file), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
+├── people-release.mjs                   The release checks of build-people-rocketbox.mjs: SHA-256, the named entries of a zip, the files a build takes from a release's index (#1213)
+└── people-release.d.mts                 Types of people-release.mjs's exports, for its test
 components/
 ├── ui/                                  shadcn-style primitives
 └── room-organizer/
@@ -471,6 +473,7 @@ components/
     ├── assets/people-rb.glb             The first two people, a woman and a man from Microsoft Rocketbox (MIT), and every body's clips, see assets/README.md
     ├── assets/people-rb-more.glb        Six more people, three women and three men (meshes and rigs, no clips), fetched after people-rb.glb
     ├── assets/people-rb-clips.glb       The everyday clips (meals, the desk, phones, a yawn, chats, cooking, the stroll), one set per skeleton on a bare rig, fetched with people-rb-more.glb
+    ├── assets/people-source.json         The rocketbox-threejs release the three people files were built from, its index's and archives' SHA-256 and the files' own (written by build-people-rocketbox.mjs --release, #1213)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors

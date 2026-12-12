@@ -119,6 +119,19 @@ export function noticesText(packages, bundled, assets) {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
+/**
+ * Where the people files were built from (#1213): the rocketbox-threejs
+ * release recorded by scripts/build-people-rocketbox.mjs, and the Rocketbox
+ * commit it converted.
+ */
+export function peopleSource(record) {
+  if (!/^v\d+\.\d+\.\d+$/.test(record?.release ?? '') || !record.upstream?.commit) throw new Error('people-source.json names no avatar release');
+  return (
+    `Converted to glTF by rocketbox-threejs ${record.release} (MIT), ${record.url}, ` +
+    `from ${record.upstream.repository} at ${record.upstream.commit}.`
+  );
+}
+
 /** The fonts in app/fonts and the people model, with their notices. */
 async function assetNotices(root) {
   const fonts = path.join(root, 'app/fonts');
@@ -128,7 +141,9 @@ async function assetNotices(root) {
     {
       name: 'people-rb.glb, people-rb-more.glb and people-rb-clips.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09) and animations from Microsoft Rocketbox',
       license: 'MIT',
-      text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox`,
+      text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox\n\n${peopleSource(
+        JSON.parse(await readFile(path.join(root, 'components/room-organizer/assets/people-source.json'), 'utf8')),
+      )}`,
     },
   ];
 }

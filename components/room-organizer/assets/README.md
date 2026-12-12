@@ -16,9 +16,12 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 | `female4` | `Business_Female_02` | female | people-rb-more.glb |
 | `male4` | `Male_Adult_09` | male | people-rb-more.glb |
 
-- **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>,
-  converted to glTF by the rocketbox-threejs pipeline (its `low` LOD and its
-  per-skeleton clip sets).
+- **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>
+  (commit `0943055d`), converted to glTF by rocketbox-threejs v0.1.1,
+  <https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1> (its
+  `low` archive and its per-skeleton clip sets, the `animations` archive).
+  `people-source.json` records that release, the SHA-256 of its index and
+  archives, and of the three files built from it.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
@@ -88,8 +91,16 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   shows the first body on the same skeleton. Male_Adult_04's afro shows
   faint card seams up close, from the source; at house scale they don't.
 
-Rebuild both with `scripts/build-people-rocketbox.mjs` (instructions in its
-header; its body list and `PERSON_BODIES` go together). The people wear
+Rebuild all three with `scripts/build-people-rocketbox.mjs --release v0.1.1`
+(instructions in its header; its body list and `PERSON_BODIES` go
+together). It downloads the release's two archives, checks them and every
+file it takes from them against the release's index (and the index against
+`people-source.json`, or GitHub's digest for another release), and stops at
+any mismatch. With the tool versions named in its header, a rebuild from
+v0.1.1 reproduces the committed files byte for byte:
+`node scripts/build-people-rocketbox.mjs --release v0.1.1 --check` says so
+and writes nothing. A local checkout's `out/` folder still works in place
+of `--release`. Building from another release rewrites `people-source.json`. The people wear
 their own clothes, so a person has no colour to pick. Their measures, per
 skeleton (where the hips sit, the seat height the sitting pose suits, the
 buttocks and shins, the walk's speed), are in `lib/person-measures.ts`;
