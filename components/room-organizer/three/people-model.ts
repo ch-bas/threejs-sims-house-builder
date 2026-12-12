@@ -16,9 +16,12 @@ type ThreeModule = typeof import('./three-runtime');
  * fails. See assets/README.md for provenance and how the files are rebuilt
  * (scripts/build-people-rocketbox.mjs).
  *
- * The clips the app plays, by the names the build gives them. Rocketbox has
- * no dance (the wave stands in, played once), no seated talk and no lying
- * pose: a sleeper sits on the bed.
+ * The clips the app plays, by the names the build gives them. Rocketbox
+ * has no dance (the wave stands in, played once), no seated talk and no
+ * lying pose: a sleeper sits on the bed. The first nine are in
+ * people-rb.glb; the everyday ones after them (#1194) are in
+ * assets/people-rb-clips.glb, one set per skeleton, fetched with the second
+ * file: until then (or if it fails) a walker plays the first nine.
  */
 export const PEOPLE_CLIPS = {
   idle: 'idle',
@@ -30,7 +33,22 @@ export const PEOPLE_CLIPS = {
   sitDown: 'sitDown',
   sitIdle: 'sitIdle',
   standUp: 'standUp',
+  // people-rb-clips.glb
+  idleLook: 'idleLook',
+  yawn: 'yawn',
+  listen: 'listen',
+  phoneTalk: 'phoneTalk',
+  phoneText: 'phoneText',
+  work: 'work',
+  sitTable: 'sitTable',
+  stroll: 'stroll',
 } as const;
+
+/**
+ * The bones the arms and the head hang from: a clip joined over another's
+ * legs (`upperBodyOver`) takes these from the upper one.
+ */
+const UPPER_BODY = /Neck|Head|Clavicle|UpperArm|Forearm|Hand/;
 
 /** One body: its scene, its clips and its skeleton's measures (lib/person-measures, at 1.75 m). */
 export interface PersonBody extends PersonMeasures {
@@ -123,53 +141,125 @@ export function loadPeopleModel(THREE: ThreeModule): Promise<PeopleModel | null>
 }
 
 /**
- * How long (ms) the second file may take: past it the load counts as failed
- * (the first two bodies stand in for good, a late arrival is dropped), so a
- * stalled download never keeps the walkers undressed or an export waiting.
+/**
+ * How long (ms) the second and third files may take: past it the load
+ * counts as failed (the first two bodies, or the first nine clips, stand in
+ * for good, a late arrival is dropped), so a stalled download never keeps
+ * the walkers undressed or an export waiting.
  */
 export const MORE_PEOPLE_TIMEOUT_MS = 20_000;
 
 /**
- * Load people-rb-more.glb once the first file is in, and add its bodies to
- * the model (a new object: `getPeopleModel` then has all eight). Resolves
- * the model as it stands; a failure or `MORE_PEOPLE_TIMEOUT_MS` leaves the
- * first two to stand in.
+ * Load people-rb-more.glb and people-rb-clips.glb, side by side, once the
+ * first file is in, and add their bodies and clips to the model (a new
+ * object: `getPeopleModel` then has all eight and every clip). Resolves the
+ * model as it stands once both are settled; a failure or
+ * `MORE_PEOPLE_TIMEOUT_MS` leaves the first two bodies to stand in, or the
+ * first nine clips (#1194).
  */
 export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> {
   if (moreSettled || !model) return Promise.resolve(model);
   if (!pendingMore) {
     const base = model;
-    let timedOut = false;
-    const load = (async () => {
-      const { GLTFLoader, cloneSkinned } = await peopleLoaders();
-      const url = new URL('../assets/people-rb-more.glb', import.meta.url).href;
-      const gltf = await new GLTFLoader().loadAsync(url);
-      // Too late, or the first file's model swapped out meanwhile (tests): keep what stands.
-      if (!timedOut && model === base) model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, base);
-    })();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
+    const timeout = new Promise<null>((resolve) => {
       timer = setTimeout(() => {
-        timedOut = true;
-        reject(new Error(`no answer in ${MORE_PEOPLE_TIMEOUT_MS / 1000} s`));
+        resolve(null);
       }, MORE_PEOPLE_TIMEOUT_MS);
     });
-    // A late failure, after the timeout, is nobody's business.
-    load.catch(() => {});
-    pendingMore = (async () => {
+    const loaders = peopleLoaders();
+    // Each file on its own: a late or failed one is dropped, the other kept.
+    const load = async (file: 'more' | 'clips', what: string) => {
+      const url =
+        file === 'more' ? new URL('../assets/people-rb-more.glb', import.meta.url).href : new URL('../assets/people-rb-clips.glb', import.meta.url).href;
+      const fetched = (async () => {
+        const { GLTFLoader } = await loaders;
+        return new GLTFLoader().loadAsync(url);
+      })();
       try {
-        await Promise.race([load, timeout]);
+        const gltf = await Promise.race([fetched, timeout]);
+        if (gltf === null) throw new Error(`no answer in ${MORE_PEOPLE_TIMEOUT_MS / 1000} s`);
+        return gltf;
       } catch (error) {
-        console.warn('More people failed to load; the first two stand in for them.', error);
-      } finally {
-        clearTimeout(timer);
-        moreSettled = true;
-        pendingMore = null;
+        // A late failure, after the timeout, is nobody's business.
+        fetched.catch(() => {});
+        console.warn(`${what} failed to load.`, error);
+        return null;
       }
+    };
+    pendingMore = (async () => {
+      const [more, clips] = await Promise.all([
+        load('more', 'More people; the first two stand in for them'),
+        load('clips', 'The everyday clips; the walkers keep to the first nine'),
+      ]);
+      clearTimeout(timer);
+      // Too late, or the first file's model swapped out meanwhile (tests): keep what stands.
+      if (model === base) {
+        let next = base;
+        if (more) next = preparePeopleModel(THREE, more.scenes, more.animations, (await loaders).cloneSkinned, next);
+        if (clips) next = addSkeletonClips(next, clips.animations);
+        model = next;
+      }
+      moreSettled = true;
+      pendingMore = null;
       return model;
     })();
   }
   return pendingMore;
+}
+
+/**
+ * The model with the everyday clips (people-rb-clips.glb, named
+ * `<skeleton>/<clip>`) added to every body on that skeleton (#1194): a new
+ * model, so `getPeopleModel` changes with it. A clip a body already has
+ * stays its own; bodies that shared their clips share them still. Exposed
+ * for tests.
+ */
+export function addSkeletonClips(source: PeopleModel, animations: readonly ThreeNS.AnimationClip[]): PeopleModel {
+  const bySkeleton = new Map<string, ThreeNS.AnimationClip[]>();
+  for (const clip of animations) {
+    const [skeleton, name] = clip.name.split('/');
+    if (!skeleton || !name) continue;
+    clip.name = name;
+    let list = bySkeleton.get(skeleton);
+    if (!list) bySkeleton.set(skeleton, (list = []));
+    list.push(clip);
+  }
+  // Bodies that shared a list of clips share the longer one.
+  const longer = new Map<readonly ThreeNS.AnimationClip[], ThreeNS.AnimationClip[]>();
+  return {
+    bodies: source.bodies.map((body) => {
+      const extra = (bySkeleton.get(body.skeleton) ?? []).filter((clip) => !body.animations.some((own) => own.name === clip.name));
+      if (extra.length === 0) return body;
+      let animations = longer.get(body.animations);
+      if (!animations) longer.set(body.animations, (animations = [...body.animations, ...extra]));
+      return { ...body, animations };
+    }),
+  };
+}
+
+/** The clips joined so far, by legs then arms: one clip object per pair. */
+const joined = new WeakMap<ThreeNS.AnimationClip, WeakMap<ThreeNS.AnimationClip, ThreeNS.AnimationClip>>();
+
+/**
+ * One clip with the legs, hips and back of `legs` and the arms and head of
+ * `upper` (#1194): the phone in the hands of someone sitting. The tracks
+ * are the two clips' own (nothing is copied), and the clip lasts as long as
+ * `legs`: the build cuts both to the same length. Cached per pair.
+ */
+export function upperBodyOver(THREE: ThreeModule, legs: ThreeNS.AnimationClip, upper: ThreeNS.AnimationClip): ThreeNS.AnimationClip {
+  let byUpper = joined.get(legs);
+  if (!byUpper) joined.set(legs, (byUpper = new WeakMap()));
+  let clip = byUpper.get(upper);
+  if (!clip) {
+    const bone = (track: ThreeNS.KeyframeTrack) => track.name.slice(0, track.name.lastIndexOf('.'));
+    clip = new THREE.AnimationClip(`${legs.name}+${upper.name}`, legs.duration, [
+      ...legs.tracks.filter((track) => !UPPER_BODY.test(bone(track))),
+      ...upper.tracks.filter((track) => UPPER_BODY.test(bone(track))),
+    ]);
+    byUpper.set(upper, clip);
+  }
+  return clip;
 }
 
 /** Tests only: install (or clear) the cached model without fetching it; `complete`: as if the second file were settled. */

@@ -7,6 +7,7 @@
 export {
   AdditiveBlending,
   AmbientLight,
+  AnimationClip,
   AnimationMixer,
   BackSide,
   Box3,
@@ -61,6 +62,7 @@ export {
   PointLight,
   Points,
   PointsMaterial,
+  Quaternion,
   Ray,
   Raycaster,
   RepeatWrapping,
