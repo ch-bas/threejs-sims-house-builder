@@ -40,6 +40,7 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
+import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES } from '../lib/person-measures';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type WalkerPosition, resolveWalkerStep, sightBlocked } from '../lib/walk-collision';
@@ -63,6 +64,7 @@ import {
 import { type PersonFace, createPersonFace, poseFace } from '../three/person-face';
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
+import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
@@ -178,6 +180,8 @@ export interface NpcState {
   waveLeft?: number;
   /** #1196: the face's clock, its eased pose, and seconds of smile left. */
   face?: NpcFace;
+  /** #1205: the newspaper it reads on the sofa, a hidden child of its group until then; freed with the walker. */
+  paper?: ThreeNS.Mesh | null;
 }
 
 /** Two walkers' chat (#1195): the turn-taking (lib/npc-chat) and who is in it. */
@@ -212,6 +216,7 @@ export type NpcExtraClip =
   | 'work'
   | 'sitTable'
   | 'sitPhone'
+  | 'sitRead'
   | 'stroll'
   | 'wave';
 
@@ -232,6 +237,10 @@ export interface NpcAnimation {
   face?: PersonFace | null;
   /** #1206 review: the neck and the head a sleeper nods off with; null for a body without them, absent until looked up. */
   dozeBones?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
+  /** #1205 review: the forearms that come up to hold the paper; null without them, absent until looked up. */
+  readArms?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
+  /** #1205 review: 0 arms as the clip has them, 1 up holding the paper. */
+  readLift?: number;
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
@@ -241,6 +250,8 @@ export interface NpcAnimation {
   bodyName?: string;
   /** The mixer time the last cross-fade ends at (#1211): a walker is given its own body only once it has. */
   fadeEnds?: number;
+  /** #1205: the hands that hold a newspaper and the head it is turned to; null for a body without them. */
+  reading?: ReadingBones | null;
 }
 
 export interface NpcSitAnimation {
@@ -427,6 +438,8 @@ interface NpcStage {
   moods: WalkerMoods | null;
   /** The discs under the walkers' feet (#670), freed with the walkers. */
   contacts: FigureContacts | null;
+  /** #1205: what the walkers hold (the newspaper's shape and page), freed with the walkers. */
+  props?: WalkerProps | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
   nextSeed: number;
   /** #1211: the model whose bodies some walkers still wait (a fade) to put on; null for none. */
@@ -498,7 +511,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     bubbles.hidden = hideBubblesRef.current;
     const contacts = createFigureContacts(THREE);
     const moods = createWalkerMoods(THREE, scene);
-    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, moods, nextSeed: 0 };
+    const props = createWalkerProps(THREE);
+    stageRef.current = { THREE, scene, people: riggedModelReady ? getPeopleModel() : null, bubbles, contacts, moods, props, nextSeed: 0 };
     // #670: the walkers' sun streaks follow the hour and the weather, set
     // only when either changes: from the walk step, the clock's own
     // subscription and the weather (so reduced motion's standing walkers
@@ -624,6 +638,7 @@ export function useNpcs(options: UseNpcsOptions): void {
       bubbles.dispose();
       contacts.dispose();
       moods.dispose();
+      props.dispose();
       const shared = inputsRef.current.handOff;
       if (shared) shared.bodies = [];
       stageRef.current = null;
@@ -985,7 +1000,7 @@ function syncNpcStoreys(
     } else if (shown && storey.npcs.length === 0) {
       const npcs: NpcState[] = [];
       // Seeded in order across the house, so no two walkers look or are named alike (#906).
-      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles, stage.contacts));
+      for (let i = 0; i < count; i++) npcs.push(createNpc(stage.THREE, stage.scene, nav, floorY, index, stage.nextSeed++, stage.people, npcs, here, stage.bubbles, stage.contacts, stage.props));
       for (const npc of npcs) refreshStranded(npc, nav, usable.spots);
       storey.npcs = npcs;
       stepNpcs(npcs, 0, nav, floorY, Math.random, usable.seats, null, usable.spots);
@@ -1032,7 +1047,7 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
   removeNpcs(stage.scene, storey.npcs);
   const npcs: NpcState[] = [];
   for (let i = 0; i < arrival.count; i++) {
-    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts);
+    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props);
     // Side by side along the front, as a household comes up the path.
     const offset = (i - (arrival.count - 1) / 2) * 0.6;
     const cell = nearestFreeCell(nav, arrival.at.x + offset, arrival.at.z);
@@ -1146,6 +1161,9 @@ function everydayActions(
   const phoneText = clip(PEOPLE_CLIPS.phoneText);
   // On the sofa: the seated legs with the phone in the hands.
   if (sitIdle && phoneText) add('sitPhone', upperBodyOver(THREE, sitIdle, phoneText));
+  // #1205: and with a newspaper: the hands held up in front, as at the table.
+  const sitTable = clip(PEOPLE_CLIPS.sitTable);
+  if (sitIdle && sitTable) add('sitRead', upperBodyOver(THREE, sitIdle, sitTable));
   return extra;
 }
 
@@ -1245,7 +1263,9 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   anim.face = createPersonFace(THREE, person);
   // Looked up again on the new body.
   delete anim.dozeBones;
+  delete anim.readArms;
   if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
+  anim.reading = findReadingBones(person);
   mixer.update(0);
   holder.remove(old);
   holder.add(person);
@@ -1270,7 +1290,8 @@ export function createNpc(
   others: readonly NpcState[],
   avoid: PlayerBody | null = null,
   bubbles: NeedBubbleAtlas | null = null,
-  contacts: FigureContacts | null = null
+  contacts: FigureContacts | null = null,
+  props: WalkerProps | null = null
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
@@ -1332,6 +1353,7 @@ export function createNpc(
       current: walk,
       extra,
       face: createPersonFace(THREE, person),
+      reading: findReadingBones(person),
       sitHipBack: people.sitHipBack,
       sitSurfaceHeight: people.sitSurfaceHeight,
       walkClipSpeed: people.walkClipSpeed,
@@ -1361,6 +1383,9 @@ export function createNpc(
   group.userData.walkerId = id;
   const bubble = bubbles ? buildNeedBubble(THREE, bubbles) : null;
   if (bubble) group.add(bubble.sprite);
+  // #1205: the newspaper it may read on the sofa, hidden till then.
+  const paper = anim && props ? createNewspaper(THREE, props) : null;
+  if (paper) group.add(paper);
 
   // Spawn in free space (never inside the sofa or the stair flight), and
   // not on the player (#585) when there is room elsewhere.
@@ -1408,6 +1433,7 @@ export function createNpc(
     id,
     nameSeed: index,
     ...(bubble ? { bubble } : {}),
+    ...(paper ? { paper } : {}),
   };
   planRoute(npc, nav, Math.random, others);
   return npc;
@@ -1948,6 +1974,48 @@ function endNpcChat(link: NpcChat): void {
   }
 }
 
+/**
+ * #1205: the paper shows while the walker sits reading (the clip, in the
+ * seat) and follows its hands; up from the seat, or onto anything else, it
+ * is put away at once.
+ */
+function holdPaper(npc: NpcState, paper: ThreeNS.Object3D, delta: number): void {
+  const anim = npc.anim;
+  const reading = npc.mode === 'seated' && anim !== null && anim.current === anim.extra?.sitRead && Boolean(anim.reading);
+  // #1205 review: the forearms come up at the elbows to hold it up to read, clear of the legs.
+  if (anim) {
+    anim.readLift = easeToward(anim.readLift ?? 0, reading ? 1 : 0, delta, READ_LIFT_EASE);
+    if (anim.readLift > 1e-3) {
+      liftForearms(npc, anim.readLift * READ_FOREARM_LIFT);
+      // And the eyes down to the page, not over it.
+      bowHead(npc, anim.readLift * READ_HEAD_BOW, 0);
+    }
+  }
+  paper.visible = reading;
+  if (reading) holdNewspaper(paper, npc.group, anim!.reading!);
+}
+
+/** #1205 review: seconds the forearms take to come up to the paper or down again. */
+const READ_LIFT_EASE = 0.15;
+
+/** Bend both elbows up by `angle`, about the walker's left axis, over the clip's pose. */
+function liftForearms(npc: NpcState, angle: number): void {
+  const anim = npc.anim;
+  if (!anim) return;
+  if (anim.readArms === undefined) {
+    const person = anim.mixer.getRoot() as ThreeNS.Object3D;
+    const left = person.getObjectByName('Bip01_L_Forearm');
+    const right = person.getObjectByName('Bip01_R_Forearm');
+    anim.readArms = left && right ? [left, right] : null;
+  }
+  const arms = anim.readArms;
+  if (!arms) return;
+  const scratch = turnScratch(arms[0]);
+  const group = npc.group.getWorldQuaternion(scratch.group);
+  // A forearm reaching forward turns up about the walker's left (+x) by a negative angle.
+  for (const arm of arms) turnAbout(arm, arm.getWorldQuaternion(scratch.world), group, scratch, 1, 0, -angle);
+}
+
 /** A walker's face state, made on first use. */
 function faceOf(npc: NpcState): NpcFace {
   if (!npc.face) npc.face = { time: hash01(npc.id ?? 0, 1) * 10, pose: restingFace(), smileLeft: 0, smileLength: 0, blinks: blinkCycle(npc.id ?? 0) };
@@ -2003,8 +2071,12 @@ function driveFace(npc: NpcState, delta: number): void {
 }
 
 const dozeScratch = { pitch: 0, roll: 0 };
-/** Scratch turns for `nodOff`, made from the first bone's (the runtime module isn't at hand here). */
-let dozeTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: ThreeNS.Quaternion; axis: ThreeNS.Vector3 } | null = null;
+/** Scratch turns for `turnAbout`, made from the first bone's (the runtime module isn't at hand here). */
+let boneTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: ThreeNS.Quaternion; axis: ThreeNS.Vector3 } | null = null;
+
+function turnScratch(bone: ThreeNS.Object3D): NonNullable<typeof boneTurns> {
+  return (boneTurns ??= { turn: bone.quaternion.clone(), world: bone.quaternion.clone(), group: bone.quaternion.clone(), axis: bone.position.clone() });
+}
 
 /**
  * Turns the neck and the head, half each, forward and to the side by
@@ -2013,6 +2085,12 @@ let dozeTurns: { turn: ThreeNS.Quaternion; world: ThreeNS.Quaternion; group: Thr
  * Allocation-free once the bones are found.
  */
 function nodOff(npc: NpcState, level: number): void {
+  const { pitch, roll } = dozeAngles(level, npc.id ?? 0, dozeScratch);
+  bowHead(npc, pitch, roll);
+}
+
+/** Turn the neck and the head, half each, forward by `pitch` and to the side by `roll` (radians), over the clip's pose. */
+function bowHead(npc: NpcState, pitch: number, roll: number): void {
   const anim = npc.anim;
   if (!anim) return;
   if (anim.dozeBones === undefined) {
@@ -2023,8 +2101,7 @@ function nodOff(npc: NpcState, level: number): void {
   }
   const bones = anim.dozeBones;
   if (!bones) return;
-  const { pitch, roll } = dozeAngles(level, npc.id ?? 0, dozeScratch);
-  const scratch = (dozeTurns ??= { turn: bones[0].quaternion.clone(), world: bones[0].quaternion.clone(), group: bones[0].quaternion.clone(), axis: bones[0].position.clone() });
+  const scratch = turnScratch(bones[0]);
   for (const bone of bones) {
     // A turn about a world axis, in the bone's own frame: Q' = Q · (W⁻¹ R W).
     const world = bone.getWorldQuaternion(scratch.world);
@@ -2039,7 +2116,7 @@ function turnAbout(
   bone: ThreeNS.Object3D,
   world: ThreeNS.Quaternion,
   group: ThreeNS.Quaternion,
-  scratch: NonNullable<typeof dozeTurns>,
+  scratch: NonNullable<typeof boneTurns>,
   left: number,
   forward: number,
   angle: number
@@ -2182,6 +2259,8 @@ export function stepNpcs(
       npc.anim.mixer.update(delta);
       // #1196: blinks, the talking mouth and the smile, over whatever the clip does.
       driveFace(npc, delta);
+      // #1205: the newspaper in the hands while it reads.
+      if (npc.paper) holdPaper(npc, npc.paper, delta);
       if (change === NPC_STILL) change = NPC_REPAINT;
     }
     dropVanishedSeat(npc, seats, floorY, nav);
@@ -2256,8 +2335,12 @@ export function stepNpcs(
           const sitFor = npc.asleep ? SLEEP_SECONDS : npc.using ? SEATED_USE_SECONDS : SEATED_SECONDS;
           npc.pause = between(random, sitFor[0], sitFor[1]);
           // #1194: at the table or the desk, the arms on the top; on the sofa, now and then the phone.
-          const seated = seatedClip({ using: npc.using, watchingTv: Boolean(npc.watching), asleep: npc.asleep, atTop: Boolean(npc.seat?.atTop) }, random);
-          const chosen = seated === 'sitTable' ? npc.anim.extra?.sitTable : seated === 'sitPhone' ? npc.anim.extra?.sitPhone : undefined;
+          const seated = seatedClip(
+            { using: npc.using, watchingTv: Boolean(npc.watching), asleep: npc.asleep, atTop: Boolean(npc.seat?.atTop), ...(npc.seat ? { seatType: npc.seat.itemType } : {}) },
+            random
+          );
+          // #1205: the newspaper only with a paper to hold.
+          const chosen = seated === 'sitRead' && !npc.paper ? undefined : seated === 'sitIdle' ? undefined : npc.anim.extra?.[seated];
           npc.phone = chosen && seated === 'sitPhone' ? 'text' : null;
           crossFadeTo(npc.anim, chosen ?? randomOf(sit.idle, random));
           npc.repaintSettle = FADE_SECONDS;
@@ -2581,6 +2664,8 @@ function startWalking(npc: NpcState): void {
 function standUp(npc: NpcState): void {
   npc.asleep = false;
   npc.phone = null;
+  // #1205: the newspaper is put away first.
+  if (npc.paper) npc.paper.visible = false;
   // #910: up off the sofa, the TV goes off.
   npc.watching = null;
   npc.mode = 'standUp';

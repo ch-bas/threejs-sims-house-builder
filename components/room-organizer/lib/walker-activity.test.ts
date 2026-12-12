@@ -5,6 +5,7 @@ import {
   PHONE_TALK_CHANCE,
   PHONE_TEXT_CHANCE,
   SEATED_PHONE_CHANCE,
+  SEATED_READ_CHANCE,
   type StandingClip,
   seatedClip,
   standingClip,
@@ -63,6 +64,28 @@ describe('in a seat (#1194)', () => {
     expect(seatedClip({ using: 'energy', watchingTv: false, asleep: false, atTop: false }, fixed(SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
     expect(seatedClip({ using: null, watchingTv: false, asleep: false, atTop: false }, fixed(IDLE_SEATED_PHONE_CHANCE - 0.01))).toBe('sitPhone');
     expect(seatedClip({ using: null, watchingTv: false, asleep: false, atTop: false }, fixed(IDLE_SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
+  });
+});
+
+describe('the newspaper on the sofa (#1205)', () => {
+  const on = (seatType: string, using: 'energy' | 'fun' | 'hunger' | null, roll: number) =>
+    seatedClip({ using, watchingTv: false, asleep: false, atTop: false, seatType }, fixed(roll));
+  it('reads now and then, resting or for fun, on a sofa or an armchair, after the phone', () => {
+    const reading = SEATED_PHONE_CHANCE + SEATED_READ_CHANCE / 2;
+    for (const seat of ['sofa', 'armchair', 'loveseat', 'recliner']) {
+      expect(on(seat, 'energy', reading)).toBe('sitRead');
+      expect(on(seat, 'fun', reading)).toBe('sitRead');
+      expect(on(seat, 'fun', SEATED_PHONE_CHANCE - 0.01)).toBe('sitPhone');
+      expect(on(seat, 'fun', SEATED_PHONE_CHANCE + SEATED_READ_CHANCE + 0.01)).toBe('sitIdle');
+    }
+  });
+  it('never at a table, in a chair or a bed, asleep, in front of the TV, or just sitting', () => {
+    const reading = SEATED_PHONE_CHANCE + SEATED_READ_CHANCE / 2;
+    for (const seat of ['chair', 'dining-chair', 'bed', 'bench']) expect(on(seat, 'fun', reading)).not.toBe('sitRead');
+    expect(on('sofa', 'hunger', reading)).not.toBe('sitRead');
+    expect(on('sofa', null, reading)).not.toBe('sitRead');
+    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: true, atTop: false, seatType: 'sofa' }, fixed(reading))).toBe('sitIdle');
+    expect(seatedClip({ using: 'fun', watchingTv: true, asleep: false, atTop: false, seatType: 'sofa' }, fixed(reading))).toBe('sitIdle');
   });
 });
 
