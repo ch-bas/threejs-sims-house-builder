@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { isInsideBuilding } from './footprint';
-import { MIN_FOOTPRINT_PX, MIN_REGION_PX, ORBIT_FOV_DEG, ORBIT_LENS_SCALE, ORBIT_MAX_POLAR, WALK_FOV_DEG, clearOfGround, focusCoverFor, focusOffset, frameBox, orbitNear, frameInRegion, houseFrameBox, isCompactViewport, isSliver, regionViewOffset, visibleRegion } from './scene-insets';
+import { MIN_FOOTPRINT_PX, MIN_REGION_PX, ORBIT_FOV_DEG, ORBIT_LENS_SCALE, ORBIT_MAX_POLAR, WALK_FOV_DEG, COMPACT_VIEWPORT_QUERY, clearOfGround, focusCoverFor, focusOffset, frameBox, orbitNear, frameInRegion, houseFrameBox, isCompactViewport, isSliver, regionViewOffset, visibleRegion } from './scene-insets';
 import type { FrameInput, Rect } from './scene-insets';
 
 const rect = (left: number, top: number, right: number, bottom: number): Rect => ({ left, top, right, bottom });
@@ -13,6 +13,10 @@ describe('isCompactViewport', () => {
     expect(isCompactViewport(1100, 900)).toBe(true);
     expect(isCompactViewport(1440, 700)).toBe(true);
     expect(isCompactViewport(390, 664)).toBe(true);
+  });
+
+  it('has a media query twin with the same edges (#1188)', () => {
+    expect(COMPACT_VIEWPORT_QUERY).toBe('(max-width: 1100px), (max-height: 700px)');
   });
 });
 
