@@ -136,21 +136,32 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     );
     group.add(mesh(THREE, mergeParts(THREE, cushions), cushionMat));
 
-    // A throw pillow at each end, leaning on the back, its top no higher
-    // than the sofa's.
+    // A throw pillow at each end, propped on the front half of the arm and
+    // leaning out a little (#1212). Not on the seat: a walker on an end seat
+    // fills it from the backrest to the arm, the shoulder over the arm's back
+    // half, so a pillow in the corner went through the sitter. Inside the
+    // arm's top and the sofa's box.
     const pillowColors: ReadonlyArray<number> = [0xf2d488, 0xeb9d6b, 0x9ec6c0];
+    const armTop = h * 0.7;
+    const armFront = d * 0.4;
+    const pillowLength = Math.min(0.34, armFront * 0.95);
+    const pillowThickness = Math.min(0.11, w * 0.1 * 0.75);
+    const pillowHeight = Math.min(0.22, (h - armTop) * 0.95);
     for (const dx of [-1, 1]) {
       const color = pillowColors[(dx + 1) / 2 % pillowColors.length]!;
       const pillowMat = surfaceMaterial(ctx, color, 'fabric', { detailed: true });
-      // Turned in the geometry, Z then Y then X, as Euler (-0.3, dx·0.12, dx·0.08) would.
-      const geometry = softBox(THREE, w * 0.2, h * 0.3, 0.13, EDGE.cushion, { puff: 0.45 })
-        .rotateZ(dx * 0.08)
-        .rotateY(dx * 0.12)
-        .rotateX(-0.3);
+      // Standing on its long edge, its face to the seat, the top out.
+      const geometry = softBox(THREE, pillowThickness, pillowHeight, pillowLength, EDGE.cushion, { puff: 0.45 }).rotateZ(-dx * 0.12);
       geometry.computeBoundingBox();
-      const lift = Math.min(h * 0.92, h - (geometry.boundingBox?.max.y ?? 0));
+      const box = geometry.boundingBox;
+      const outer = dx > 0 ? (box?.max.x ?? 0) : -(box?.min.x ?? 0);
       const pillow = mesh(THREE, geometry, pillowMat);
-      pillow.position.set(dx * w * 0.32, lift, -d * 0.2);
+      pillow.position.set(
+        dx * (w / 2 - 0.005 - outer),
+        // Sunk 1 cm into the arm's top; no higher than the sofa.
+        Math.min(armTop - 0.01 - (box?.min.y ?? 0), h - (box?.max.y ?? 0)),
+        armFront - 0.01 - pillowLength / 2
+      );
       group.add(pillow);
     }
   } else if (shape === 'L-shape') {

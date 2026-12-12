@@ -336,3 +336,26 @@ describe('a sofa and an armchair leave room for a sitter’s legs (review of #11
     }
   });
 });
+
+describe('the sofa’s throw pillows stay clear of a sitter on an end seat (#1212)', () => {
+  // A walker on an end seat fills it from the backrest to the arm, with the
+  // shoulder and upper arm over the arm's back half (measured on the eight
+  // bodies): the pillows sit on the arms' front halves.
+  const PILLOWS = [0xf2d488, 0xeb9d6b];
+  it.each([1.5, 2.0, 2.6])('on the arms, in front of the shoulders, inside the box, %s m wide', (width) => {
+    const item = { ...catalogItem('sofa'), width, sofaShape: 'standard' as const };
+    const group = build(item);
+    const pillows = meshes(group).filter((node) => PILLOWS.includes(materialOf(node).color.getHex()));
+    expect(pillows).toHaveLength(2);
+    const armInner = item.width / 2 - item.width * 0.1;
+    for (const pillow of pillows) {
+      const box = bounds(pillow);
+      expect(Math.min(Math.abs(box.min.x), Math.abs(box.max.x))).toBeGreaterThanOrEqual(armInner);
+      expect(Math.max(Math.abs(box.min.x), Math.abs(box.max.x))).toBeLessThanOrEqual(item.width / 2);
+      expect(box.min.z).toBeGreaterThanOrEqual(0);
+      expect(box.max.z).toBeLessThanOrEqual(item.depth * 0.4);
+      expect(box.min.y).toBeGreaterThanOrEqual(item.height * 0.7 - 0.015);
+      expect(box.max.y).toBeLessThanOrEqual(item.height);
+    }
+  });
+});
