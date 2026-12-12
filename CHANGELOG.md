@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
-- The standard sofa's throw pillows sit on the front of its arms, clear of a person on an end seat ([#1212](https://github.com/ch-bas/threejs-sims-house-builder/issues/1212))
+- The standard sofa's accent pillows are bolsters lying on the front of its arms, clear of a person on an end seat ([#1212](https://github.com/ch-bas/threejs-sims-house-builder/issues/1212))
 
 ## [2.6.0] - 2026-12-12
 
