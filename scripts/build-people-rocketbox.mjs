@@ -112,6 +112,8 @@ const EXTRA_CLIPS = [
   { name: 'work', from: 'work_table', loop: true, cut: 7, blend: 0.8, fps: 12 },
   { name: 'sitTable', from: 'sit_table_idle', loop: true, cut: 9, blend: 0.8, fps: 10, after: 'sitDown' },
   { name: 'stroll', from: 'stroll', loop: true, inPlace: true },
+  { name: 'sitDownTable', from: 'sit_down_table', loop: false },
+  { name: 'standUpTable', from: 'stand_up_table', loop: false, after: 'sitDown' },
 ];
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';

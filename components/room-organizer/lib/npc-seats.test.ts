@@ -335,3 +335,37 @@ describe('findNpcSeats', () => {
     });
   });
 });
+
+describe('a chair at a table, sat down on from the side (#1203)', () => {
+  const item = (id: string, type: string, x: number, z: number, width: number, depth: number, rotation = 0): FurnitureItem =>
+    seat({ id, type, name: id, width, depth, height: type.includes('chair') ? 0.9 : 0.75, position: { x, z }, rotation });
+  const table = item('table', 'dining-table', 0, 0, 1.4, 0.8);
+  const seatsOf = (items: FurnitureItem[]) => findNpcSeats(items, seatGround(buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!));
+  const chairAt = (x: number, type = 'dining-chair') => item('chair', type, x, 0.4 + 0.225 + 0.05, 0.45, 0.45, Math.PI);
+  const found = (items: FurnitureItem[]) => seatsOf(items).find((one) => one.itemId === 'chair')!;
+
+  it('by the end of the table: in from the right along it, out to the left past the end, each from free floor', () => {
+    const chair = chairAt(-0.7);
+    const one = found([table, chair]);
+    // Facing -z: its right is +x.
+    expect(one.tableIn!.x).toBeGreaterThan(one.x + 0.55);
+    expect(one.tableOut!.x).toBeLessThan(one.x - 0.3);
+    const nav = buildNpcNav({ items: [table, chair], interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!;
+    expect(isFreeAt(nav, one.tableIn!.x, one.tableIn!.z)).toBe(true);
+    expect(isFreeAt(nav, one.tableOut!.x, one.tableOut!.z)).toBe(true);
+  });
+
+  it('in the middle of the long side: in from the side, up the regular way (the table is to its left)', () => {
+    const one = found([table, chairAt(-0.2)]);
+    expect(one.tableIn).toBeDefined();
+    expect(one.tableOut).toBeUndefined();
+  });
+
+  it('not with a chair beside it on the right, nor too near the table, nor for an armchair or a chair at no table', () => {
+    expect(found([table, chairAt(-0.2), item('next', 'dining-chair', 0.35, 0.675, 0.45, 0.45, Math.PI)]).tableIn).toBeUndefined();
+    // Pushed right up: the hips' way in passes too near the top's edge.
+    expect(found([table, item('chair', 'dining-chair', -0.2, 0.4 + 0.2, 0.45, 0.45, Math.PI)]).tableIn).toBeUndefined();
+    expect(found([table, chairAt(-0.2, 'armchair')]).tableIn).toBeUndefined();
+    expect(found([chairAt(-0.2)]).tableIn).toBeUndefined();
+  });
+});
