@@ -314,6 +314,7 @@ components/
     │   │   ├── qr.ts                    The QR code dialog and the AR hand-off (#1177; one per language folder)
     │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
     │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
+    │   │   ├── fix-notes.ts             Why a room copy with its plan notes or pins is refused (#1189; one per language folder)
     │   │   ├── half-walls.ts            The wall height row and why a half wall's height is refused (#1178; one per language folder)
     │   │   ├── catalogue-three.ts       The catalogue's favourites and recent pieces, the colour eyedropper (#1116; one per language folder)
     │   │   ├── options.ts               Design options and their compare view (#1113; one per language folder)

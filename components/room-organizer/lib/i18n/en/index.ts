@@ -28,6 +28,7 @@ import { exports } from './exports';
 import { extensions } from './extensions';
 import { fixBuildShape } from './fix-build-shape';
 import { fixCareerA } from './fix-career-a';
+import { fixNotes } from './fix-notes';
 import { format } from './format';
 import { furniture } from './furniture';
 import { game } from './game';
@@ -89,6 +90,7 @@ export const EN = {
   extensions,
   fixBuildShape,
   fixCareerA,
+  fixNotes,
   format,
   furniture,
   game,

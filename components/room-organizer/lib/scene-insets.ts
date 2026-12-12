@@ -86,6 +86,13 @@ export function isCompactViewport(width: number, height: number): boolean {
 }
 
 /**
+ * `isCompactViewport` as a media query, for a panel that is an occluder only
+ * where the plan fits around occluders (#1188): on a desktop window it would
+ * move the plan.
+ */
+export const COMPACT_VIEWPORT_QUERY = `(max-width: ${DESKTOP_MIN_WIDTH - 1}px), (max-height: ${DESKTOP_MIN_HEIGHT - 1}px)`;
+
+/**
  * The visible region falls back to the whole canvas only when the largest
  * free rectangle is a sliver, narrower or shorter than this in CSS pixels:
  * the gap between two panels, or a mis-measured occluder. Anything larger

@@ -26,6 +26,7 @@ import { t } from '../lib/i18n';
 import { EDIT_KEYS } from '../lib/keymap';
 import { invertClientToWorld } from '../lib/placement-ghost';
 import { MAX_NOTE_LENGTH, MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, houseNoteCount } from '../lib/plan-notes';
+import { COMPACT_VIEWPORT_QUERY } from '../lib/scene-insets';
 import { isShortcutsOverlayOpen } from '../lib/shortcut-overlay';
 import { ignoresKey, isTypingTarget } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
@@ -128,6 +129,7 @@ export function PlanNotesLayer({ canvas2DRef, clientToWorld2D }: PlanNotesLayerP
   const calibrating = usePlanCalibration() !== null;
   const pipette = useEyedropperOwner() !== null;
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
+  const compact = useMediaQuery(COMPACT_VIEWPORT_QUERY);
   const refuse = useRefusal();
   const tool = usePlanNoteTool();
 
@@ -357,7 +359,9 @@ export function PlanNotesLayer({ canvas2DRef, clientToWorld2D }: PlanNotesLayerP
     <>
       {tool.armed && (
         <div className="pc-top-chip" style={CHIP_SLOT} role="status">
-          <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)' }}>
+          {/* Where the plan fits around the HUD (phones, tablets), the chip is
+              one of it, so no note sits under it (#1188). */}
+          <div className="pc-glass pc-glass--dark" style={{ ...CHIP_BODY, color: 'var(--pc-sky)' }} {...(compact ? { 'data-scene-occluder': '' } : {})}>
             <Icon name="tag" size={14} />
             {touch ? translate('planNotes.chipTouch') : `${translate('planNotes.chipPointer')} · ${translate('wiring.escToStop')}`}
             <ChipButton title={translate('planNotes.stopAdding')} onClick={() => setPlanNotesArmed(false)}>
