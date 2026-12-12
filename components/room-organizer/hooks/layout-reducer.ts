@@ -25,7 +25,7 @@ import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
-import { isPersonBodyName, isPersonPose, nextPersonBody } from '../lib/person-look';
+import { isPersonBodyName, isPersonPose, placedPersonBody, withCopiedLook } from '../lib/person-look';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
@@ -692,11 +692,10 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withActiveFloor(state, (floor) => {
         if (!hasRoomFor(floor.items, 1, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID)) return floor;
         // A new person is the body the catalogue card showed (#1201): the
-        // tile's own pick, else the storey's next (a drag carries only the key).
-        const newItem: FurnitureItem =
-          placed.type === 'person'
-            ? { ...placed, personBody: isPersonBodyName(placed.personBody) ? placed.personBody : nextPersonBody(floor.items) }
-            : placed;
+        // tile's own pick while nobody on the storey has it, else the
+        // storey's next. A drag carries only the key, and a ghost kept for
+        // several placements (Shift) keeps the tile's first pick.
+        const newItem: FurnitureItem = placed.type === 'person' ? { ...placed, personBody: placedPersonBody(placed.personBody, floor.items) } : placed;
         return { ...floor, items: [...floor.items, newItem] };
       });
     }
@@ -769,7 +768,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
           state.layout.cutout
         );
         // A copy of a free piece is bought at its catalogue price (#1132).
-        const priced = pricedCopy(source);
+        // A copy of a person looks like its source (#1201).
+        const priced = pricedCopy(withCopiedLook(source));
         const copy: FurnitureItem = settled
           ? { ...priced, id: action.newId, ...settled }
           : {
@@ -1236,7 +1236,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // A switch on the copy controls the copied lamps (#1112).
       // A vase on a copied table stands on the copy (#1115).
       const clonedItems: FurnitureItem[] = remapGroupIds(
-        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...pricedCopy(item), id: `${item.type}-${action.idSuffix}-${idx}` })))),
+        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...pricedCopy(withCopiedLook(item)), id: `${item.type}-${action.idSuffix}-${idx}` })))),
         action.idSuffix
       );
       const clonedWalls: InteriorWall[] | undefined = source.interiorWalls

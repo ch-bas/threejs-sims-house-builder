@@ -1,11 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import portraits from '../assets/person-portraits.webp';
 import { onRovingKeyDown } from '../hooks/roving-keys';
 import { useLayoutStore } from '../hooks/use-layout-store';
 import { useT } from '../hooks/use-t';
+import { withSingleSlashes } from '../lib/asset-url';
 import { personBodyLabel } from '../lib/i18n/names';
 import { PERSON_BODY_NAMES, PERSON_POSES, nextPersonBody, personBodyIndex, personBodyOf, personPoseOf } from '../lib/person-look';
+import { Icon } from '../plotcraft/icon';
 import type { MessageId } from '../lib/i18n';
 import type { CatalogItem, FurnitureItem, PersonBodyName, PersonPose } from '../lib/types';
 import type { ReactNode } from 'react';
@@ -14,9 +17,11 @@ import type { ReactNode } from 'react';
  * The eight bodies' portraits (#1201): one WebP strip, a square cell per
  * body in PERSON_BODIES order, rendered from the people files by
  * scripts/build-person-portraits.mjs and committed. A static import, so the
- * file is fetched only when a portrait first shows.
+ * file is fetched only when a portrait first shows; its src without the
+ * doubled slash the Pages assetPrefix leaves, so the service worker's
+ * precache serves it offline.
  */
-const STRIP_SRC: string = typeof portraits === 'string' ? portraits : (portraits as { src: string }).src;
+const STRIP_SRC: string = withSingleSlashes(typeof portraits === 'string' ? portraits : (portraits as { src: string }).src);
 
 export interface PersonPortraitProps {
   body: PersonBodyName;
@@ -25,25 +30,45 @@ export interface PersonPortraitProps {
   className?: string;
 }
 
-/** One body's portrait, decorative: whatever shows it names the body. */
+/**
+ * One body's portrait, decorative: whatever shows it names the body. The
+ * strip is an image clipped to the body's cell; if it can't load, a person
+ * icon stands in rather than an empty box.
+ */
 export function PersonPortrait({ body, size, className }: PersonPortraitProps): JSX.Element {
+  const [failed, setFailed] = useState(false);
   return (
     <span
       aria-hidden="true"
       data-person-portrait={body}
       {...(className ? { className } : {})}
       style={{
-        display: 'block',
+        position: 'relative',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         width: size,
         height: size,
         flexShrink: 0,
+        overflow: 'hidden',
         borderRadius: 6,
-        backgroundImage: `url(${STRIP_SRC})`,
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: `${size * PERSON_BODY_NAMES.length}px ${size}px`,
-        backgroundPosition: `${-size * personBodyIndex(body)}px 0`,
       }}
-    />
+    >
+      {failed ? (
+        <Icon name="person" size={Math.round(size * 0.6)} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={STRIP_SRC}
+          alt=""
+          draggable={false}
+          width={size * PERSON_BODY_NAMES.length}
+          height={size}
+          onError={() => setFailed(true)}
+          style={{ position: 'absolute', top: 0, left: -size * personBodyIndex(body), maxWidth: 'none', height: size, pointerEvents: 'none' }}
+        />
+      )}
+    </span>
   );
 }
 
@@ -77,7 +102,7 @@ export function PersonBodyPicker({ item, onPick, disabled = false, title, labelW
       {PERSON_BODY_NAMES.map((body) => {
         const name = personBodyLabel(body);
         return (
-          <Choice key={body} checked={body === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-body': body }} onPick={() => pick(body)} onRove={(index) => pick(PERSON_BODY_NAMES[index]!)} padding={2}>
+          <Choice key={body} checked={body === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-body': body }} onPick={() => pick(body)} onRove={(index) => pick(PERSON_BODY_NAMES[index]!)} padding={2} className="pc-person-body">
             <PersonPortrait body={body} size={36} />
           </Choice>
         );
@@ -117,8 +142,9 @@ export function PersonPosePicker({ item, onPick, disabled = false, title, labelW
       {PERSON_POSES.map((pose) => {
         const name = t(POSE_LABELS[pose]);
         return (
-          <Choice key={pose} checked={pose === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-pose': pose }} onPick={() => pick(pose)} onRove={(index) => pick(PERSON_POSES[index]!)} padding="4px 2px">
-            <span style={{ fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 10, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+          <Choice key={pose} checked={pose === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-pose': pose }} onPick={() => pick(pose)} onRove={(index) => pick(PERSON_POSES[index]!)} padding="4px 2px" className="pc-person-pose">
+            {/* A long name (hi, es) wraps to a second line rather than losing its end. */}
+            <span style={{ fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 10, textAlign: 'center', overflowWrap: 'anywhere' }}>{name}</span>
           </Choice>
         );
       })}
@@ -173,6 +199,8 @@ interface ChoiceProps {
   title: string;
   data: Readonly<Record<`data-${string}`, string>>;
   padding: number | string;
+  /** Its touch sizing in globals.css: `pc-person-body` or `pc-person-pose`. */
+  className: string;
   onPick(): void;
   /** The arrow keys' pick: the index in the group. */
   onRove(index: number): void;
@@ -180,7 +208,7 @@ interface ChoiceProps {
 }
 
 /** One radio of a picker: a tile, the checked one lit, one tab stop for the group. */
-function Choice({ checked, label, disabled, title, data, padding, onPick, onRove, children }: ChoiceProps): JSX.Element {
+function Choice({ checked, label, disabled, title, data, padding, className, onPick, onRove, children }: ChoiceProps): JSX.Element {
   return (
     <button
       type="button"
@@ -193,9 +221,10 @@ function Choice({ checked, label, disabled, title, data, padding, onPick, onRove
       title={title}
       onClick={onPick}
       onKeyDown={(event) => onRovingKeyDown(event, onRove)}
-      className={`pc-tile${checked ? ' pc-tile--active' : ''}`}
+      className={`pc-tile ${className}${checked ? ' pc-tile--active' : ''}`}
       style={{
         display: 'flex',
+        alignItems: 'center',
         justifyContent: 'center',
         minWidth: 0,
         padding,

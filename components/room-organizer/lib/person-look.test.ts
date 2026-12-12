@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { layoutReducer, type LayoutState } from '../hooks/layout-reducer';
 import { hashSeed } from '../three/people-model';
 import { makeCatalogItem, makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
 import { FURNITURE_CATALOG } from './constants';
 import { furnitureBuildKey } from './furniture-scene';
-import { PERSON_BODY_NAMES, PERSON_POSES, hashedPose, isPersonBodyName, isPersonPose, nextPersonBody, personBodyIndex, personBodyOf, personPoseOf, personSeed } from './person-look';
+import { PERSON_BODY_NAMES, PERSON_POSES, hashedPose, isPersonBodyName, isPersonPose, nextPersonBody, personBodyIndex, personBodyOf, personPoseOf, personSeed, withCopiedLook } from './person-look';
 import { PERSON_BODIES } from './person-measures';
+import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
 import type { FurnitureItem, PersonBodyName, PersonPose } from './types';
@@ -176,5 +178,71 @@ describe('person poses (#1202)', () => {
     expect(layoutReducer(next, { type: 'setPersonPose', id: 'p1', pose: 'waving' })).toBe(next);
     expect(layoutReducer(state, { type: 'setPersonPose', id: 'chair', pose: 'waving' })).toBe(state);
     expect(layoutReducer(state, { type: 'setPersonPose', id: 'p1', pose: 'seated' as PersonPose })).toBe(state);
+  });
+});
+
+describe('placing several people from one tile (#1201)', () => {
+  it('a kept ghost (Shift) gives each person a body nobody on the storey has, wrapping after eight', () => {
+    const entry = { ...FURNITURE_CATALOG.find((candidate) => candidate.type === 'person')!, personBody: 'male4' as const };
+    let state = stateWith([]);
+    for (let n = 0; n < 9; n++) state = layoutReducer(state, { type: 'addCatalogItem', catalogItem: entry, id: `p${n}`, position: { x: n * 0.5 - 2, z: 0 } });
+    const bodies = state.layout.floors[0]!.items.map((item) => item.personBody);
+    expect(bodies[0]).toBe('male4');
+    expect(new Set(bodies.slice(0, 8)).size).toBe(8);
+    expect(bodies[8]).toBe('female');
+  });
+});
+
+describe('a copy of a person looks like its source (#1201)', () => {
+  // An id whose hash body differs from the copy's id's, so the bug would show.
+  const source = person({ id: 'p1', position: { x: 0, z: 0 } });
+  const shown = personBodyOf(source);
+
+  it('duplicate and storey duplicate write the shown body on the copy; the source stays without it', () => {
+    let state = stateWith([source]);
+    state = layoutReducer(state, { type: 'duplicateItem', sourceId: 'p1', newId: 'p1-copy' });
+    const [original, copy] = state.layout.floors[0]!.items;
+    expect('personBody' in original!).toBe(false);
+    expect(copy!.personBody).toBe(shown);
+    state = layoutReducer(stateWith([source]), { type: 'duplicateFloor', sourceIndex: 0, newId: 'f2', idSuffix: 'x' });
+    expect(state.layout.floors[1]!.items.find((item) => item.type === 'person')!.personBody).toBe(shown);
+  });
+
+  it('paste and a room copy do too', () => {
+    copyToClipboard([source]);
+    expect(buildPasteItems({ roomWidth: 6, roomDepth: 6, idTag: 't' })[0]!.personBody).toBe(shown);
+    clearClipboard();
+    // A 2 × 2 box room in the middle of a 10 × 8 house, copied 3 m east.
+    const box = [
+      { id: 'n', x1: -1, z1: -1, x2: 1, z2: -1 },
+      { id: 'e', x1: 1, z1: -1, x2: 1, z2: 1 },
+      { id: 's', x1: 1, z1: 1, x2: -1, z2: 1 },
+      { id: 'w', x1: -1, z1: 1, x2: -1, z2: -1 },
+    ];
+    const layout = makeLayout({ width: 10, height: 8, floors: [makeFloor({ id: 'g', interiorWalls: box, items: [source] })] });
+    const result = planRoomTransfer(layout, 0, { kind: 'copy', at: { x: 0, z: 0 }, dx: 3, dz: 0, idTag: 't' });
+    if (!result || 'refusal' in result) throw new Error('refused');
+    const copy = result.floor.items.find((item) => item.id !== 'p1')!;
+    expect(copy.personBody).toBe(shown);
+    expect('personBody' in result.floor.items.find((item) => item.id === 'p1')!).toBe(false);
+  });
+
+  it('a chosen body is copied as it is', () => {
+    expect(withCopiedLook(person({ personBody: 'male3' })).personBody).toBe('male3');
+    const chair = makeItem();
+    expect(withCopiedLook(chair)).toBe(chair);
+  });
+});
+
+describe('a copy of a person stands as its source (#1202)', () => {
+  it('writes the shown pose on a copy of an unchosen person, a chosen one as it is', () => {
+    const source = person({ id: 'p1', position: { x: 0, z: 0 } });
+    const state = layoutReducer(stateWith([source]), { type: 'duplicateItem', sourceId: 'p1', newId: 'p1-copy' });
+    const [original, copy] = state.layout.floors[0]!.items;
+    expect('personPose' in original!).toBe(false);
+    expect(copy!.personPose).toBe(personPoseOf(source));
+    expect(withCopiedLook(person({ personBody: 'male', personPose: 'waving' })).personPose).toBe('waving');
+    // A copied person whose body was chosen still gets its pose written.
+    expect(withCopiedLook(person({ personBody: 'male' })).personPose).toBe(personPoseOf(person()));
   });
 });

@@ -90,3 +90,25 @@ export function hashedPose(seed: number): { pose: PersonPose; at: number } {
 export function personPoseOf(item: Pick<FurnitureItem, 'id' | 'personPose'>): PersonPose {
   return isPersonPose(item.personPose) ? item.personPose : hashedPose(personSeed(item.id)).pose;
 }
+
+/**
+ * The body a person placed from the catalogue gets (#1201): the tile's pick
+ * while nobody on the storey has it, else the storey's next
+ * (`nextPersonBody`, which wraps round after eight).
+ */
+export function placedPersonBody(picked: unknown, items: readonly Pick<FurnitureItem, 'id' | 'type' | 'personBody'>[]): PersonBodyName {
+  if (isPersonBodyName(picked) && !items.some((item) => item.type === 'person' && personBodyOf(item) === picked)) return picked;
+  return nextPersonBody(items);
+}
+
+/**
+ * A copy of a person (duplicate, paste, a cloned storey, a room copy) with
+ * the body and the pose its source shows written on it (#1201, #1202): the
+ * copy has a new id, which would hash to another body and pose. The source
+ * itself is left as it is. An unchosen pose is held at its id's moment in
+ * the clip; the copy's is the chosen pose's moment, so it can differ a little.
+ */
+export function withCopiedLook<T extends Pick<FurnitureItem, 'id' | 'type' | 'personBody' | 'personPose'>>(item: T): T {
+  if (item.type !== 'person' || (isPersonBodyName(item.personBody) && isPersonPose(item.personPose))) return item;
+  return { ...item, personBody: personBodyOf(item), personPose: personPoseOf(item) };
+}
