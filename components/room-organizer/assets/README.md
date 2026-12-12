@@ -16,9 +16,12 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 | `female4` | `Business_Female_02` | female | people-rb-more.glb |
 | `male4` | `Male_Adult_09` | male | people-rb-more.glb |
 
-- **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>,
-  converted to glTF by the rocketbox-threejs pipeline (its `low` LOD and its
-  per-skeleton clip sets).
+- **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>
+  (commit `0943055d`), converted to glTF by rocketbox-threejs v0.1.1,
+  <https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1> (its
+  `low` archive and its per-skeleton clip sets, the `animations` archive).
+  `people-source.json` records that release, the SHA-256 of its index and
+  archives, and of the three files built from it.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
@@ -51,7 +54,7 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   smile), which costs no bytes; keeping even a few face shapes (morph
   targets: blink, smile, a few visemes) would cost about 10 KB of positions
   and normals per shape per body, some 100 KB a body.
-- **people-rb-clips.glb** (about 280 KB, 160 KB gzipped): the everyday
+- **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside
   people-rb-more.glb; every body on a skeleton plays them. Until it is in, or
@@ -67,12 +70,16 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   | `work` | `work_table` | first 7 s, closed | cooking at the stove or the oven |
   | `sitTable` | `sit_table_idle` | first 9 s, closed; moved to start where `sitDown` ends | the meal at the table, the desk |
   | `stroll` | `stroll` | whole, in place | walking in the garden |
+  | `sitDownTable` | `sit_down_table` | whole, its travel kept | sitting down at a table from the side (#1203) |
+  | `standUpTable` | `stand_up_table` | whole, its travel kept, moved to start where `sitDown` ends | getting up from a table to the side |
 
-  Left out: `newspaper` (the source is a standing idle with a paper held at
-  the side, not reading, and there is no paper), `sit_down_table` and
-  `stand_up_table` (they come in from the side with a quarter turn and
-  0.65 m of travel, where the walkers sit from the front on the chair clips
-  and are drawn in under the top), `walk_start`, `walk_stop` and the turns
+  The table pair comes in from the sitter's right with a quarter turn and
+  0.65 m of travel and leaves to its left: the walker's group stands still
+  while each plays and moves at the cuts (lib/table-sit), where the source
+  chains its clips pose for pose. Left out: `newspaper` (the source is a
+  standing idle with a paper held at the side, not reading; the walkers
+  read with `sitTable`'s arms and a paper of their own),
+  `walk_start`, `walk_stop` and the turns
   (their travel would have to drive the walker to keep the feet from
   sliding; the walk's 0.35 s blend and the turn rate read well enough), and
   `idle` (the breathing idle stands in), `drink` and `knock_door` already
@@ -88,10 +95,27 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   shows the first body on the same skeleton. Male_Adult_04's afro shows
   faint card seams up close, from the source; at house scale they don't.
 
-Rebuild both with `scripts/build-people-rocketbox.mjs` (instructions in its
-header; its body list and `PERSON_BODIES` go together). The people wear
+Rebuild all three with `scripts/build-people-rocketbox.mjs --release v0.1.1`
+(instructions in its header; its body list and `PERSON_BODIES` go
+together). It downloads the release's two archives, checks them and every
+file it takes from them against the release's index (and the index against
+`people-source.json`, or GitHub's digest for another release), and stops at
+any mismatch. With the tool versions named in its header, a rebuild from
+v0.1.1 reproduces the committed files byte for byte:
+`node scripts/build-people-rocketbox.mjs --release v0.1.1 --check` says so
+and writes nothing. A local checkout's `out/` folder still works in place
+of `--release`. Building from another release rewrites `people-source.json`. The people wear
 their own clothes, so a person has no colour to pick. Their measures, per
 skeleton (where the hips sit, the seat height the sitting pose suits, the
 buttocks and shins, the walk's speed), are in `lib/person-measures.ts`;
 re-measure them when the files are rebuilt from other avatars or clips
 (`three/people-model.test.ts` checks every body against them).
+
+## person-portraits.webp
+
+The eight bodies' portraits for the person picker and the catalogue card
+(#1201): one 96 px square per body, in `PERSON_BODIES` order, head and
+shoulders in the idle pose on a transparent ground. Rendered from
+people-rb.glb and people-rb-more.glb (so the same Microsoft Rocketbox MIT
+licence applies) by `scripts/build-person-portraits.mjs`; rerun it when
+those files change.

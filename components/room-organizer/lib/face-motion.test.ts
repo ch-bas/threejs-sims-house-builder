@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLINK_GAP, BLINK_SECONDS, SMILE_RISE, blinkAt, blinkCycle, easeToward, hash01, mouthAt, restingFace, smileAt } from './face-motion';
+import { BLINK_GAP, BLINK_SECONDS, DOZE_PITCH, DOZE_ROLL, SMILE_RISE, blinkAt, blinkCycle, dozeAngles, easeToward, hash01, mouthAt, restingFace, smileAt } from './face-motion';
 
 describe('blinks (#1196)', () => {
   it('shut briefly every few seconds, at irregular gaps, each person on its own beat', () => {
@@ -101,6 +101,24 @@ describe('blinkCycle (review of #1196)', () => {
     for (const seed of [0, 7, 1234]) {
       const cycle = blinkCycle(seed);
       for (let t = 0; t < 400; t += 0.037) expect(blinkAt(t, seed, cycle)).toBe(blinkAt(t, seed));
+    }
+  });
+});
+
+describe('nodding off (#1206 review)', () => {
+  it('awake upright, asleep the head forward and to a side of its own, smoothly between', () => {
+    const out = { pitch: 1, roll: 1 };
+    expect(dozeAngles(0, 3, out).pitch).toBe(0);
+    expect(Math.abs(dozeAngles(0, 3, out).roll)).toBe(0);
+    expect(dozeAngles(1, 3, out).pitch).toBeCloseTo(DOZE_PITCH);
+    expect(Math.abs(dozeAngles(1, 3, out).roll)).toBeCloseTo(DOZE_ROLL);
+    const sides = new Set([0, 1, 2, 3, 4, 5, 6, 7].map((seed) => Math.sign(dozeAngles(1, seed, out).roll)));
+    expect(sides).toEqual(new Set([-1, 1]));
+    let last = 0;
+    for (let level = 0.1; level <= 1; level += 0.1) {
+      const { pitch } = dozeAngles(level, 3, out);
+      expect(pitch).toBeGreaterThan(last);
+      last = pitch;
     }
   });
 });

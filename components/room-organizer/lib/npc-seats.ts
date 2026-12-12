@@ -7,7 +7,7 @@
  * headboard is at −z, so a walker sits on the end of the bed (#617).
  */
 
-import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
+import { HIPS_FROM_BACKREST, PERSON_MEASURES, SEAT_FRONT_REACH, SHORTEST, SIT_FEET_FORWARD, type PersonMeasures, SKELETONS, TALLEST } from './person-measures';
 import { backrestFace, seatSink, seatSurfaceHeight, solidSeatFront } from './seat-surface';
 import type { FurnitureItem } from './types';
 import type { WalkCollider } from './walk-collision';
@@ -52,6 +52,19 @@ export interface NpcSeat {
    * there rests the arms on it (#1194). Absent: nothing in front.
    */
   atTop?: true;
+  /**
+   * #1203: a chair at a table that can be sat down on from its side with
+   * the table clips (lib/table-sit): where a walker with them heads for
+   * instead of `approachX`/`approachZ`, beside the chair to the sitter's
+   * right. Absent: only the way in above (pulled out, drawn in).
+   */
+  tableIn?: { x: number; z: number };
+  /**
+   * #1203: and the table stand-up's way out, to the sitter's left, is free
+   * too: free floor behind where it stands up, to step back to. Absent: it
+   * gets up as from any chair.
+   */
+  tableOut?: { x: number; z: number };
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
@@ -177,6 +190,18 @@ const MEAL_REACH = 0.6;
 const PULL_OUT_CLEARANCE = 0.1;
 /** Points tested along that walk, this far apart (m): under half the thinnest partition. */
 const PULL_OUT_STEP = 0.04;
+/** #1203: chairs sat down on from the side with the table clips: no arms to come over. */
+const TABLE_SIDE_TYPES: ReadonlySet<string> = new Set(['chair', 'dining-chair']);
+/**
+ * #1203: the table clips walk the hips along the seat's line, standing, past
+ * the table's edge: this far (m) from it at least, so the belly clears the
+ * top, and from anything else but the chair.
+ */
+const TABLE_PASS_CLEARANCE = 0.15;
+/** #1203: at most this far (m) back from a table side stand point to the free floor it is walked to from. */
+const TABLE_WAY_BACK = 0.8;
+/** #1203: getting up, while the hips are still about the seat's height, this far (m) from the table is enough. */
+const TABLE_RISE_CLEARANCE = 0.05;
 
 /** What a pushed-in chair's way in is tested against: the storey's nav (lib/npc-path). */
 export interface SeatGround {
@@ -228,6 +253,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
     const slots = Object.hasOwn(SEAT_SLOTS, item.type) ? SEAT_SLOTS[item.type]! : Math.max(1, Math.floor(item.width / SLOT_WIDTH));
     const seatHeight = seatSurfaceHeight(item) ?? item.height;
     const places = isBedType(item.type) ? bedPlaces(item) : slots;
+    // #1206: a bed whose foot is blocked is got into from the side.
+    const fromSide = ground && isBedType(item.type) && !LENGTHWISE_BEDS.has(item.type) ? bedSideSeats(item, ground, slots, places, seatHeight) : null;
+    if (fromSide) {
+      seats.push(...fromSide);
+      continue;
+    }
     for (let slot = 0; slot < slots; slot++) {
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
@@ -297,10 +328,99 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
         places,
         ...(mealOnly ? { mealOnly: true as const } : {}),
         ...(!isBedType(item.type) && topInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) ? { atTop: true as const } : {}),
+        ...(ground && slots === 1 && (mealOnly || stand < SIT_FEET_FORWARD) ? tableSideWay(items, ground, item, cx + fx * forward, cz + fz * forward) : {}),
       });
     }
   }
   return seats;
+}
+
+/**
+ * Along a bed's length (m, from its middle toward the foot), where a sleeper
+ * getting in from the side sits (#1206): one in the middle, or nearer the
+ * foot when a bedside table is in the way; two on one side a slot's width
+ * apart.
+ */
+const BED_SIDE_ONE = [0, 0.3, 0.5] as const;
+const BED_SIDE_TWO = [-SLOT_WIDTH / 2, SLOT_WIDTH / 2] as const;
+
+/**
+ * #1206: a bed with no full room at its foot (a blanket box, a wall, a
+ * partition) is got into from the side: the walker stands beside it and
+ * sits on its edge, facing out, the hips `BED_EDGE` in. A double bed puts
+ * its two sleepers one on each side, each on its own half; with only one
+ * side free, both on that side, a slot apart along it. A side counts when
+ * the stand point has its full room (`SIT_FEET_FORWARD`) and the approach
+ * is free floor. Null when the foot has its room (the walker sits on the
+ * end, as before) or no side does better.
+ */
+function bedSideSeats(item: FurnitureItem, ground: SeatGround, slots: number, places: number, seatHeight: number): NpcSeat[] | null {
+  const rotation = item.rotation ?? 0;
+  const fx = Math.sin(rotation);
+  const fz = Math.cos(rotation);
+  const wx = Math.cos(rotation);
+  const wz = -Math.sin(rotation);
+  const at = item.position!;
+  const footBlocked = Array.from({ length: slots }, (_, slot) => (slot + 0.5) * (item.width / slots) - item.width / 2).some((along) => {
+    const cx = at.x + wx * along;
+    const cz = at.z + wz * along;
+    const forward = Math.max(0, item.depth / 2 - BED_EDGE);
+    const approach = item.depth / 2 + APPROACH_GAP;
+    return !ground.isFree(cx + fx * approach, cz + fz * approach) || standRoom(ground, item, cx + fx * forward, cz + fz * forward, fx, fz) < SIT_FEET_FORWARD;
+  });
+  if (!footBlocked) return null;
+  const sink = seatSink(item);
+  /** The seat on side `side` (+1 local +x, -1 local -x), `length` toward the foot; null when it has no room. */
+  const sideSeat = (side: 1 | -1, length: number): Omit<NpcSeat, 'key'> | null => {
+    const ox = wx * side;
+    const oz = wz * side;
+    const inset = item.width / 2 - BED_EDGE;
+    const x = at.x + ox * inset + fx * length;
+    const z = at.z + oz * inset + fz * length;
+    const approachX = x + ox * (BED_EDGE + APPROACH_GAP);
+    const approachZ = z + oz * (BED_EDGE + APPROACH_GAP);
+    if (!ground.isFree(approachX, approachZ) || standRoom(ground, item, x, z, ox, oz) < SIT_FEET_FORWARD) return null;
+    return {
+      itemId: item.id,
+      itemType: item.type,
+      x,
+      z,
+      // Facing out of the side: a quarter turn from the bed's own facing.
+      rotation: rotation + (side * Math.PI) / 2,
+      seatHeight,
+      ...(sink > 0 ? { sink } : {}),
+      approachX,
+      approachZ,
+      places,
+    };
+  };
+  const firstFit = (side: 1 | -1, lengths: readonly number[]) => {
+    for (const length of lengths) {
+      // The hips stay a bed's edge in from the foot.
+      if (length > item.depth / 2 - BED_EDGE) continue;
+      const found = sideSeat(side, length);
+      if (found) return found;
+    }
+    return null;
+  };
+  const found: Array<Omit<NpcSeat, 'key'>> = [];
+  const right = firstFit(1, BED_SIDE_ONE);
+  const left = firstFit(-1, BED_SIDE_ONE);
+  if (places < 2 || slots < 2) {
+    const one = right ?? left;
+    if (one) found.push(one);
+  } else if (right && left) {
+    // Slot 0 is the local -x half, slot 1 the +x half: each sleeper on its own.
+    found.push(left, right);
+  } else {
+    const side = right ? 1 : left ? -1 : 0;
+    if (side !== 0) for (const length of BED_SIDE_TWO) {
+      const seat = sideSeat(side, length);
+      if (seat) found.push(seat);
+    }
+  }
+  if (found.length === 0) return null;
+  return found.map((seat, slot) => ({ key: `${item.id}:${slot}`, ...seat }));
 }
 
 /**
@@ -327,6 +447,69 @@ function standRoom(ground: SeatGround, seat: FurnitureItem, x: number, z: number
     room = t;
   }
   return SIT_FEET_FORWARD;
+}
+
+/**
+ * #1203: the side way to a chair at a table, for the table clips. In: every
+ * walker's stand point (both skeletons, shortest and tallest) to the
+ * sitter's right in the house, and the hips' way from there to the seat
+ * (out by the clip's swing toward the table) `TABLE_PASS_CLEARANCE` clear
+ * of all but the chair, with free floor straight behind the stand point to
+ * walk in from (the stand point itself, beside the table, is too near it
+ * for the walkers' paths). Out, the same to its left: the hips rise
+ * clear of the seat, reach toward the table, and come back a little where
+ * it stands up. Nothing when the chair is no armless one at a meal table,
+ * or its right is taken.
+ */
+function tableSideWay(items: readonly FurnitureItem[], ground: SeatGround, chair: FurnitureItem, x: number, z: number): Pick<NpcSeat, 'tableIn' | 'tableOut'> {
+  if (!TABLE_SIDE_TYPES.has(chair.type)) return {};
+  const rotation = chair.rotation ?? 0;
+  if (tableInFront(items, { x, z, rotation }) === null) return {};
+  const fx = Math.sin(rotation);
+  const fz = Math.cos(rotation);
+  // The sitter's left (its right is the other way).
+  const lx = Math.cos(rotation);
+  const lz = -Math.sin(rotation);
+  type Point = [number, number];
+  const spot = (left: number, forward: number): Point => [x + lx * left + fx * forward, z + lz * left + fz * forward];
+  const inHouse = (to: Point) => ground.inShell?.(to[0], to[1]) ?? true;
+  /** The hips' way, point to point, clear of all but the chair. */
+  const clearWay = (points: readonly Point[], clearance: number) =>
+    points.every(inHouse) && points.slice(1).every((to, i) => wayInClear(ground.blockers, chair, points[i]![0], points[i]![1], to[0], to[1], null, clearance));
+  /** Free floor straight back from `from`, away from the table, with a clear walk between. */
+  const backFrom = (from: Point): { x: number; z: number } | null => {
+    for (let back = 0; back <= TABLE_WAY_BACK; back += PULL_OUT_STEP) {
+      const bx = from[0] - fx * back;
+      const bz = from[1] - fz * back;
+      if (ground.isFree(bx, bz)) return wayInClear(ground.blockers, chair, bx, bz, from[0], from[1], null, TABLE_PASS_CLEARANCE) ? { x: bx, z: bz } : null;
+    }
+    return null;
+  };
+  const hips: Point = [x, z];
+  /** Free floor to walk to or from, when `way` holds for every walker: the middle one's. */
+  const ways = (way: (measures: PersonMeasures, scale: number) => boolean, at: (measures: PersonMeasures) => Point) => {
+    for (const skeleton of SKELETONS) {
+      for (const scale of [SHORTEST, TALLEST]) if (!way(PERSON_MEASURES[skeleton], scale)) return null;
+    }
+    return backFrom(at(PERSON_MEASURES.female));
+  };
+  const inAt = (m: PersonMeasures, scale = 1) => spot(-m.tableInRight * scale, m.tableInForward * scale);
+  const outAt = (m: PersonMeasures, scale = 1) => spot(m.tableOutLeft * scale, m.tableOutForward * scale);
+  const wayIn = ways(
+    (m, scale) => clearWay([inAt(m, scale), spot(-m.tableInRight * scale * 0.9, m.tableInSwing * scale), hips], TABLE_PASS_CLEARANCE) && Boolean(backFrom(inAt(m, scale))),
+    (m) => inAt(m)
+  );
+  if (!wayIn) return {};
+  // Out of the seat (still low, under the top's height) the hips need only miss the table; standing, the thighs clear it.
+  const risen = (m: PersonMeasures, scale: number) => spot(m.tableOutLeft * scale * 0.4, 0.1 * scale);
+  const wayOut = ways(
+    (m, scale) =>
+      clearWay([hips, risen(m, scale)], TABLE_RISE_CLEARANCE) &&
+      clearWay([risen(m, scale), spot(m.tableOutLeft * scale, m.tableOutReach * scale), outAt(m, scale)], TABLE_PASS_CLEARANCE) &&
+      Boolean(backFrom(outAt(m, scale))),
+    (m) => outAt(m)
+  );
+  return { tableIn: wayIn, ...(wayOut ? { tableOut: wayOut } : {}) };
 }
 
 /**
@@ -362,7 +545,8 @@ function wayInClear(
   z0: number,
   x1: number,
   z1: number,
-  table: FurnitureItem | null = null
+  table: FurnitureItem | null = null,
+  clearance = PULL_OUT_CLEARANCE
 ): boolean {
   const length = Math.hypot(x1 - x0, z1 - z0);
   const steps = Math.max(1, Math.ceil(length / PULL_OUT_STEP));
@@ -372,7 +556,7 @@ function wayInClear(
       const t = i / steps;
       const dx = x0 + (x1 - x0) * t - box.cx;
       const dz = z0 + (z1 - z0) * t - box.cz;
-      if (Math.abs(dx * box.ax + dz * box.az) < box.hw + PULL_OUT_CLEARANCE && Math.abs(dx * box.bx + dz * box.bz) < box.hd + PULL_OUT_CLEARANCE) {
+      if (Math.abs(dx * box.ax + dz * box.az) < box.hw + clearance && Math.abs(dx * box.bx + dz * box.bz) < box.hd + clearance) {
         return false;
       }
     }

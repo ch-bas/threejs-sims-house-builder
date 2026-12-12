@@ -183,7 +183,8 @@ describe('findNpcSeats', () => {
       const free = seatsAt([bed()]).filter((found) => found.itemId === 'bed').length;
       expect(free).toBeGreaterThan(0);
       expect(boxed).toHaveLength(free);
-      for (const found of boxed) expect(found.standRoom!).toBeLessThan(0.1);
+      // #1206: got into from the side, with full room to stand.
+      for (const found of boxed) expect(found.standRoom).toBeUndefined();
       const wall: InteriorWall = { id: 'w', x1: -2, z1: 1.1, x2: 2, z2: 1.1 };
       expect(seatsAt([bed()], [wall]).filter((found) => found.itemId === 'bed')).toHaveLength(free);
       const chair = item('arm', 'armchair', 0, 0, 0.9, 0.85);
@@ -191,6 +192,70 @@ describe('findNpcSeats', () => {
       const found = seatsAt([chair, ottoman]).find((candidate) => candidate.itemId === 'arm');
       expect(found).toBeDefined();
       expect(found!.standRoom!).toBeGreaterThan(0);
+    });
+
+    describe('a bed with its foot blocked is got into from the side (#1206)', () => {
+      const bed = (width: number, x = 0) => seat({ id: 'bed', type: 'bed', name: 'bed', width, depth: 2.1, height: 0.6, position: { x, z: 0 } });
+      const box = item('box', 'blanket-box', 0, 1.05 + 0.225, 0.9, 0.45);
+      const ofBed = (items: FurnitureItem[], walls: InteriorWall[] = []) => seatsAt(items, walls).filter((found) => found.itemId === 'bed');
+      /** The seat's facing as a unit vector. */
+      const facing = (found: { rotation: number }) => ({ x: Math.sin(found.rotation), z: Math.cos(found.rotation) });
+
+      it('a single bed: the walker stands beside it and sits on the edge, facing out, full room to stand', () => {
+        const [found, ...rest] = ofBed([bed(0.9), box]);
+        expect(rest).toHaveLength(0);
+        expect(found!.standRoom).toBeUndefined();
+        // On the edge, BED_EDGE (0.25) in, facing away from the bed.
+        expect(Math.abs(found!.x)).toBeCloseTo(0.45 - 0.25, 6);
+        expect(facing(found!).x * Math.sign(found!.x)).toBeCloseTo(1, 6);
+        expect(Math.abs(found!.approachX)).toBeCloseTo(0.45 + 0.35, 6);
+        // In the middle half of the bed's length, clear of the head's bedside tables.
+        expect(found!.z).toBeGreaterThanOrEqual(0);
+        expect(found!.z).toBeLessThan(0.5);
+        expect(ground([bed(0.9), box]).isFree(found!.approachX, found!.approachZ)).toBe(true);
+      });
+
+      it('a double bed: one sleeper on each side, each on its own half', () => {
+        const found = ofBed([bed(1.6), box]);
+        expect(found.map((one) => one.key)).toEqual(['bed:0', 'bed:1']);
+        expect(found[0]!.x).toBeLessThan(0);
+        expect(found[1]!.x).toBeGreaterThan(0);
+        for (const one of found) expect(one.places).toBe(2);
+      });
+
+      it('a double bed against a wall uses the free side for both, a slot apart', () => {
+        // The +x side at a partition 0.1 m off the bed's edge.
+        const wall: InteriorWall = { id: 'w', x1: 0.9, z1: -2, x2: 0.9, z2: 2 };
+        const found = ofBed([bed(1.6), box], [wall]);
+        expect(found).toHaveLength(2);
+        for (const one of found) {
+          expect(one.x).toBeLessThan(0);
+          expect(facing(one).x).toBeCloseTo(-1, 6);
+          expect(one.standRoom).toBeUndefined();
+        }
+        expect(Math.abs(found[0]!.z - found[1]!.z)).toBeGreaterThanOrEqual(0.65 - 1e-9);
+      });
+
+      it('a bed with its foot free is sat on at the end, as before; with nowhere free beside it too, the end it is', () => {
+        const free = ofBed([bed(1.6)]);
+        for (const one of free) expect(one.rotation).toBe(0);
+        const walls: InteriorWall[] = [
+          { id: 'a', x1: 0.9, z1: -2, x2: 0.9, z2: 2 },
+          { id: 'b', x1: -0.9, z1: -2, x2: -0.9, z2: 2 },
+        ];
+        const boxedIn = ofBed([bed(1.6), box], walls);
+        expect(boxedIn.length).toBeGreaterThan(0);
+        for (const one of boxedIn) expect(one.rotation).toBe(0);
+      });
+
+      it('turns with the bed', () => {
+        const turned = seat({ id: 'bed', type: 'bed', name: 'bed', width: 0.9, depth: 2.1, height: 0.6, position: { x: 0, z: 0 }, rotation: Math.PI / 2 });
+        // The foot at +x, the box there.
+        const atFoot = item('box', 'blanket-box', 1.05 + 0.225, 0, 0.9, 0.45, Math.PI / 2);
+        const [found] = ofBed([turned, atFoot]);
+        expect(Math.abs(found!.approachZ)).toBeCloseTo(0.45 + 0.35, 6);
+        expect(Math.abs(facing(found!).z)).toBeCloseTo(1, 6);
+      });
     });
 
     it('a chair pulled in at a table with no room in front stands its walker just clear of its seat', () => {
@@ -268,5 +333,39 @@ describe('findNpcSeats', () => {
       const { standRoom: _room, ...rest } = withGround!;
       expect(rest).toEqual(findNpcSeats(sofa)[0]);
     });
+  });
+});
+
+describe('a chair at a table, sat down on from the side (#1203)', () => {
+  const item = (id: string, type: string, x: number, z: number, width: number, depth: number, rotation = 0): FurnitureItem =>
+    seat({ id, type, name: id, width, depth, height: type.includes('chair') ? 0.9 : 0.75, position: { x, z }, rotation });
+  const table = item('table', 'dining-table', 0, 0, 1.4, 0.8);
+  const seatsOf = (items: FurnitureItem[]) => findNpcSeats(items, seatGround(buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!));
+  const chairAt = (x: number, type = 'dining-chair') => item('chair', type, x, 0.4 + 0.225 + 0.05, 0.45, 0.45, Math.PI);
+  const found = (items: FurnitureItem[]) => seatsOf(items).find((one) => one.itemId === 'chair')!;
+
+  it('by the end of the table: in from the right along it, out to the left past the end, each from free floor', () => {
+    const chair = chairAt(-0.7);
+    const one = found([table, chair]);
+    // Facing -z: its right is +x.
+    expect(one.tableIn!.x).toBeGreaterThan(one.x + 0.55);
+    expect(one.tableOut!.x).toBeLessThan(one.x - 0.3);
+    const nav = buildNpcNav({ items: [table, chair], interiorWalls: [], keepOut: [], roomWidth: 6, roomDepth: 6 })!;
+    expect(isFreeAt(nav, one.tableIn!.x, one.tableIn!.z)).toBe(true);
+    expect(isFreeAt(nav, one.tableOut!.x, one.tableOut!.z)).toBe(true);
+  });
+
+  it('in the middle of the long side: in from the side, up the regular way (the table is to its left)', () => {
+    const one = found([table, chairAt(-0.2)]);
+    expect(one.tableIn).toBeDefined();
+    expect(one.tableOut).toBeUndefined();
+  });
+
+  it('not with a chair beside it on the right, nor too near the table, nor for an armchair or a chair at no table', () => {
+    expect(found([table, chairAt(-0.2), item('next', 'dining-chair', 0.35, 0.675, 0.45, 0.45, Math.PI)]).tableIn).toBeUndefined();
+    // Pushed right up: the hips' way in passes too near the top's edge.
+    expect(found([table, item('chair', 'dining-chair', -0.2, 0.4 + 0.2, 0.45, 0.45, Math.PI)]).tableIn).toBeUndefined();
+    expect(found([table, chairAt(-0.2, 'armchair')]).tableIn).toBeUndefined();
+    expect(found([chairAt(-0.2)]).tableIn).toBeUndefined();
   });
 });

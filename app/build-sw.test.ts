@@ -3,6 +3,7 @@ import {
   OWN_PAGES,
   cachePrefix,
   contentType,
+  onDemandEntries,
   pageFallback,
   pageMarker,
   precacheEntries,
@@ -45,6 +46,26 @@ describe('precacheEntries', () => {
 
   it('refuses an export without a page', () => {
     expect(() => precacheEntries(['404.html'])).toThrow(/index\.html/);
+  });
+});
+
+describe('onDemandEntries', () => {
+  it('leaves the extra people and the everyday clips to their first fetch, never the first people file (#1210)', () => {
+    const entries = precacheEntries([
+      'index.html',
+      '_next/static/chunks/b.js',
+      '_next/static/media/people-rb.1a2b.glb',
+      '_next/static/media/people-rb-more.3c4d.glb',
+      '_next/static/media/people-rb-clips.5e6f.glb',
+      '_next/static/media/font.woff2',
+    ]);
+    expect(onDemandEntries(entries)).toEqual(['_next/static/media/people-rb-clips.5e6f.glb', '_next/static/media/people-rb-more.3c4d.glb']);
+    expect(onDemandEntries(['_next/static/chunks/people-rb-more.js', 'people-rb-more.1.glb'])).toEqual([]);
+  });
+
+  it('only for this build\'s hashed files', () => {
+    expect(() => workerSource({ hashes: { './': 'x' }, onDemand: ['_next/static/media/people-rb-more.1.glb'] })).toThrow(/on demand/);
+    expect(() => workerSource({ hashes: { './': 'x' }, onDemand: ['./'] })).toThrow(/on demand/);
   });
 });
 
@@ -163,13 +184,19 @@ interface Harness {
 const abs = (key: Request | string) => new URL(typeof key === 'string' ? key : key.url, SCOPE).href;
 const strip = (href: string) => href.replace(/[?#].*$/, '');
 
-function harness(source: string, network: Record<string, string>, stores = new Map<string, Map<string, Response>>()): Harness {
+function harness(
+  source: string,
+  network: Record<string, string>,
+  stores = new Map<string, Map<string, Response>>(),
+  { refusePut = (_href: string): boolean => false }: { refusePut?: (href: string) => boolean } = {},
+): Harness {
   const listeners = new Map<string, Listener>();
   const net = new Map(Object.entries(network).map(([path, body]) => [new URL(path, SCOPE).href, body]));
   const online = { value: true };
   const fetched: string[] = [];
   const cacheOf = (store: Map<string, Response>) => ({
     async put(key: Request | string, response: Response) {
+      if (refusePut(abs(key))) throw new DOMException('Quota exceeded', 'QuotaExceededError');
       store.set(abs(key), response);
     },
     async match(key: Request | string) {
@@ -515,6 +542,91 @@ describe('the generated worker', () => {
     expect(sw.skipWaiting).toHaveBeenCalledOnce();
     void sw.message('something else');
     expect(sw.skipWaiting).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the generated worker, with files cached on first fetch (#1210)', () => {
+  const MORE = '_next/static/media/people-rb-more.1.glb';
+  const CLIPS = '_next/static/media/people-rb-clips.2.glb';
+  const PEOPLE = { ...SITE, [MORE]: 'more people', [CLIPS]: 'clips' };
+  const LAZY = workerSource({ hashes: hashesOf(PEOPLE), onDemand: [MORE, CLIPS] });
+
+  it('leaves them out of the install', async () => {
+    const sw = harness(LAZY, PEOPLE);
+    await sw.install();
+    expect(sw.fetched).not.toContain(`${SCOPE}${MORE}`);
+    expect(sw.fetched).not.toContain(`${SCOPE}${CLIPS}`);
+    expect(ownStore(sw).size).toBe(4);
+    // Nor do they stop an install while the network lacks them.
+    const { [MORE]: _more, [CLIPS]: _clips, ...rest } = PEOPLE;
+    await harness(LAZY, rest).install();
+  });
+
+  it('stores one on its first fetch, checked, and serves it offline from then on', async () => {
+    const sw = harness(LAZY, PEOPLE);
+    await sw.install();
+    sw.online.value = false;
+    await expect(sw.fetch(`${SCOPE}${MORE}`)).rejects.toThrow();
+    sw.online.value = true;
+    expect(await (await sw.fetch(`${SCOPE}${MORE}`))?.text()).toBe('more people');
+    await sw.settle();
+    sw.online.value = false;
+    sw.fetched.length = 0;
+    const offline = await sw.fetch(`${SCOPE}${MORE}`);
+    expect(await offline?.text()).toBe('more people');
+    expect(offline?.headers.get('content-type')).toBe('model/gltf-binary');
+    expect(sw.fetched).toEqual([]);
+    await expect(sw.fetch(`${SCOPE}${CLIPS}`)).rejects.toThrow();
+  });
+
+  it('never stores bytes that aren\'t this build\'s, nor serves a forged copy', async () => {
+    const sw = harness(LAZY, { ...PEOPLE, [MORE]: 'another deploy' });
+    await sw.install();
+    expect(await (await sw.fetch(`${SCOPE}${MORE}`))?.text()).toBe('another deploy');
+    await sw.settle();
+    expect(ownStore(sw).has(`${SCOPE}${MORE}`)).toBe(false);
+    // A sibling site writes into the cache: deleted, and the network asked.
+    ownStore(sw).set(`${SCOPE}${CLIPS}`, new Response('pwned'));
+    expect(await (await sw.fetch(`${SCOPE}${CLIPS}`))?.text()).toBe('clips');
+    await sw.settle();
+    expect(await ownStore(sw).get(`${SCOPE}${CLIPS}`)?.clone().text()).toBe('clips');
+    ownStore(sw).set(`${SCOPE}${CLIPS}`, new Response('pwned'));
+    sw.online.value = false;
+    await expect(sw.fetch(`${SCOPE}${CLIPS}`)).rejects.toThrow();
+    expect(ownStore(sw).has(`${SCOPE}${CLIPS}`)).toBe(false);
+  });
+
+  it('copies one fetched before forward to the next build, checked, without downloading it', async () => {
+    const first = harness(LAZY, PEOPLE);
+    await first.install();
+    await first.fetch(`${SCOPE}${MORE}`);
+    await first.fetch(`${SCOPE}${CLIPS}`);
+    await first.settle();
+    ownStore(first).set(`${SCOPE}${CLIPS}`, new Response('pwned'));
+    const site = { ...PEOPLE, '_next/static/chunks/b.js': 'b' };
+    const second = harness(workerSource({ hashes: hashesOf(site), onDemand: [MORE, CLIPS] }), site, first.stores);
+    await second.install();
+    expect(second.fetched.filter((href) => href.endsWith('.glb'))).toEqual([]);
+    await second.activate();
+    second.online.value = false;
+    expect(await (await second.fetch(`${SCOPE}${MORE}`))?.text()).toBe('more people');
+    await expect(second.fetch(`${SCOPE}${CLIPS}`)).rejects.toThrow();
+  });
+
+  it('still installs when there is no room to carry one forward: that file is left for its next fetch', async () => {
+    const first = harness(LAZY, PEOPLE);
+    await first.install();
+    await first.fetch(`${SCOPE}${MORE}`);
+    await first.settle();
+    const site = { ...PEOPLE, '_next/static/chunks/b.js': 'b' };
+    const second = harness(workerSource({ hashes: hashesOf(site), onDemand: [MORE, CLIPS] }), site, first.stores, {
+      refusePut: (href) => href.endsWith(MORE),
+    });
+    await second.install();
+    await second.activate();
+    expect(ownCaches(second)).toHaveLength(1);
+    expect(ownStore(second).has(`${SCOPE}${MORE}`)).toBe(false);
+    expect(ownStore(second).has(`${SCOPE}_next/static/chunks/b.js`)).toBe(true);
   });
 });
 

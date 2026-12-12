@@ -12,8 +12,11 @@ import type { NeedKind } from './npc-need-types';
 /** What a walker plays standing at a stop with nothing to use. */
 export type StandingClip = 'idle' | 'idleLook' | 'yawn' | 'phoneTalk' | 'phoneText';
 
-/** What a walker plays in a seat. `sitPhone`: the seated legs with the phone in its hands. */
-export type SeatedClip = 'sitIdle' | 'sitTable' | 'sitPhone';
+/**
+ * What a walker plays in a seat. `sitPhone`: the seated legs with the phone
+ * in its hands; `sitRead`: with a newspaper held in both (#1205).
+ */
+export type SeatedClip = 'sitIdle' | 'sitTable' | 'sitPhone' | 'sitRead';
 
 /** What a walker plays using something standing (#617, #904, #1122). */
 export type UseClip = 'interact' | 'pickUp' | 'work' | 'idle';
@@ -33,6 +36,10 @@ export const YAWN_NIGHT_CHANCE = 0.12;
 export const SEATED_PHONE_CHANCE = 0.4;
 /** On any seat, just sitting a while: the chance of the phone in hand. */
 export const IDLE_SEATED_PHONE_CHANCE = 0.3;
+/** On a sofa or an armchair, resting or for fun: the chance of the newspaper (#1205). */
+export const SEATED_READ_CHANCE = 0.3;
+/** What a newspaper is read in (#1205): the sofas and the armchairs. */
+export const READING_SEAT_TYPES: ReadonlySet<string> = new Set(['sofa', 'armchair', 'loveseat', 'recliner', 'rocking-chair']);
 
 /** How likely a yawn is at a stop: more the more tired, more at night. */
 export function yawnChance(energy: number, night: boolean): number {
@@ -67,12 +74,16 @@ export interface SeatedFor {
   asleep: boolean;
   /** A table or a desk top in front of the seat (`NpcSeat.atTop`). */
   atTop: boolean;
+  /** The seat's item type (`NpcSeat.itemType`): a sofa or an armchair is somewhere to read (#1205). Absent: none. */
+  seatType?: string;
 }
 
 /**
  * In a seat: at a table to eat, or at the desk with the computer, the arms
- * on the top (`sitTable`, only with a top in front); resting on the sofa or just sitting, now and then
- * the phone in hand; asleep or watching TV, still. One random draw at most.
+ * on the top (`sitTable`, only with a top in front); resting on the sofa or
+ * just sitting, now and then the phone in hand, and on a sofa or an
+ * armchair, resting or for fun, now and then the newspaper (#1205); asleep
+ * or watching TV, still. One random draw at most.
  */
 export function seatedClip(seated: Readonly<SeatedFor>, random: () => number): SeatedClip {
   if (seated.asleep || seated.watchingTv) return 'sitIdle';
@@ -80,7 +91,12 @@ export function seatedClip(seated: Readonly<SeatedFor>, random: () => number): S
   if (seated.atTop && (seated.using === 'hunger' || seated.using === 'fun')) return 'sitTable';
   if (seated.using === 'hunger') return 'sitIdle';
   // Fun with no top in front (the computer seen from the sofa): the phone, now and then.
-  if (seated.using === 'energy' || seated.using === 'fun') return random() < SEATED_PHONE_CHANCE ? 'sitPhone' : 'sitIdle';
+  if (seated.using === 'energy' || seated.using === 'fun') {
+    const roll = random();
+    if (roll < SEATED_PHONE_CHANCE) return 'sitPhone';
+    if (seated.seatType !== undefined && READING_SEAT_TYPES.has(seated.seatType) && roll < SEATED_PHONE_CHANCE + SEATED_READ_CHANCE) return 'sitRead';
+    return 'sitIdle';
+  }
   if (seated.using === null) return random() < IDLE_SEATED_PHONE_CHANCE ? 'sitPhone' : 'sitIdle';
   return 'sitIdle';
 }

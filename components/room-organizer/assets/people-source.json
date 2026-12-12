@@ -1,0 +1,18 @@
+{
+  "release": "v0.1.1",
+  "url": "https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1",
+  "index": "22b9d1bccc03d246cbf21501344004ed5b26a541104b9e0df154620446d0cbf4",
+  "upstream": {
+    "repository": "microsoft/Microsoft-Rocketbox",
+    "commit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9"
+  },
+  "archives": {
+    "rocketbox-threejs-low.zip": "0b5af74e31ef87badaac96f2f60c94f377acef6cf46dfb650b7f62c6e6ac1a11",
+    "rocketbox-threejs-animations.zip": "5d55aadd98c6e9eec288f8513334283c7e5680623bb18357aaa2f377cafebf0f"
+  },
+  "files": {
+    "people-rb.glb": "24cf5cae615f34f838a53f7a48d23e4e3e7296990e0c9d350f579ce35f5c5fa1",
+    "people-rb-more.glb": "de4d5d421d09eb5e10d4ea66ed1a6a9bfc8402c38ccd3c1ac750d951cc13adbf",
+    "people-rb-clips.glb": "2eb4281b3f5b902ab57f22a6100d28ce121602f88ffd6b7c34e49d3ce5f6aa26"
+  }
+}

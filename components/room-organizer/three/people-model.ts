@@ -1,4 +1,5 @@
 import { PERSON_BODIES, PERSON_MEASURES, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
+import { type FloorPoint, type Quat, type TableSitFrames, headingTurn } from '../lib/table-sit';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import type * as ThreeNS from 'three';
 
@@ -42,6 +43,9 @@ export const PEOPLE_CLIPS = {
   work: 'work',
   sitTable: 'sitTable',
   stroll: 'stroll',
+  // #1203: at a table from the side, with the clips' own travel.
+  sitDownTable: 'sitDownTable',
+  standUpTable: 'standUpTable',
 } as const;
 
 /**
@@ -102,8 +106,8 @@ export type PeopleStage = 0 | 1 | 2 | 3;
  * How far the people have loaded: 0 nothing (procedural figures), 1 the
  * first file (every person shows the first body on its skeleton), 2 the
  * bodies of the second file settled (loaded, failed or past 20 s: the
- * walkers are dressed), 3 all there is to load (the everyday clips too,
- * #1194). A person's build key carries it, so placed people are rebuilt
+ * walkers take their own bodies, #1211), 3 all there is to load (the
+ * everyday clips too, #1194). A person's build key carries it, so placed people are rebuilt
  * once per step, no more.
  */
 export function peopleModelStage(): PeopleStage {
@@ -230,7 +234,7 @@ export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> 
 
 /**
  * Settles once the second file's bodies are in (or failed, or timed out),
- * whatever the clips file is doing: the walkers are dressed then (#1194).
+ * whatever the clips file is doing: the walkers take their own bodies then (#1211).
  * Starts the loads if they haven't started.
  */
 export async function morePeopleBodies(THREE: ThreeModule): Promise<void> {
@@ -530,4 +534,55 @@ export function releasePeopleGeometry(): void {
 
 export function findClip(source: PersonBody, name: string): ThreeNS.AnimationClip | null {
   return source.animations.find((clip) => clip.name === name) ?? null;
+}
+
+/** The hips' bone, whose tracks carry the body's travel and heading. */
+const HIPS = 'Bip01_Pelvis';
+
+/** One key of a clip's hips track: the first, or the last. */
+function hipsKey(clip: ThreeNS.AnimationClip, property: 'position' | 'quaternion', last: boolean): number[] | null {
+  const track = clip.tracks.find((candidate) => candidate.name === `${HIPS}.${property}`);
+  if (!track) return null;
+  const size = property === 'position' ? 3 : 4;
+  const values = track.values;
+  const at = last ? values.length - size : 0;
+  return Array.from(values.slice(at, at + size));
+}
+
+const tableFrames = new WeakMap<readonly ThreeNS.AnimationClip[], TableSitFrames | null>();
+
+/**
+ * #1203: what the table clips do to the hips (lib/table-sit), read off
+ * their hips tracks: where the hips are at each cut and how far the body
+ * turns across it (the build's hips bone hangs off an unturned root, so its
+ * tracks are the body's own). Null for a body without the table clips (the
+ * clips file not in). Cached per clip set: bodies on a skeleton share it.
+ */
+export function tableSitFrames(source: PersonBody): TableSitFrames | null {
+  if (tableFrames.has(source.animations)) return tableFrames.get(source.animations)!;
+  const down = findClip(source, PEOPLE_CLIPS.sitDownTable);
+  const seated = findClip(source, PEOPLE_CLIPS.sitTable);
+  const up = findClip(source, PEOPLE_CLIPS.standUpTable);
+  const idle = findClip(source, PEOPLE_CLIPS.idle);
+  let frames: TableSitFrames | null = null;
+  if (down && seated && up && idle) {
+    const at = (clip: ThreeNS.AnimationClip, last: boolean) => hipsKey(clip, 'position', last);
+    const turn = (clip: ThreeNS.AnimationClip, last: boolean) => hipsKey(clip, 'quaternion', last);
+    const points = [at(down, true), at(seated, false), at(up, true), at(idle, false)];
+    const turns = [turn(down, true), turn(seated, false), turn(up, true), turn(idle, false)];
+    if (points.every((point) => point !== null) && turns.every((quat) => quat !== null)) {
+      const floor = (point: number[] | null): FloorPoint => [point![0]!, point![2]!];
+      const quat = (value: number[] | null): Quat => [value![0]!, value![1]!, value![2]!, value![3]!];
+      frames = {
+        downEnd: floor(points[0]!),
+        seatHips: floor(points[1]!),
+        upEnd: floor(points[2]!),
+        idleHips: floor(points[3]!),
+        turnIn: headingTurn(quat(turns[0]!), quat(turns[1]!)),
+        turnOut: headingTurn(quat(turns[2]!), quat(turns[3]!)),
+      };
+    }
+  }
+  tableFrames.set(source.animations, frames);
+  return frames;
 }

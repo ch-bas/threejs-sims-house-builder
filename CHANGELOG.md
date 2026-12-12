@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-12
+
+**Real people II** lets you choose who each placed person is and how they stand, and gives walkers more to do: they read the paper on the sofa, sit down at a table from the side, and get into a bed from its side. People appear sooner, and visitors who never see one download less.
+
+### Added
+- Choose who a placed person is from eight portraits; the catalogue card shows who you’ll place ([#1201](https://github.com/ch-bas/threejs-sims-house-builder/issues/1201)) <!-- show-me: catalogue -->
+- Choose how a placed person stands: standing, looking round, talking, listening, on the phone or waving ([#1202](https://github.com/ch-bas/threejs-sims-house-builder/issues/1202))
+- Walkers get into a bed from the side when its foot is blocked; two sleepers take a side each ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
+- Walkers read the newspaper on a sofa or an armchair now and then, the paper held up in both hands ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
+- Walkers sit down at a table from beside the chair and get up to its other side, where there is room ([#1203](https://github.com/ch-bas/threejs-sims-house-builder/issues/1203))
+
+### Changed
+- The offline copy no longer downloads the six extra people and the everyday animations (1.7 MB) for visitors who never see people; a house with people still opens offline once it was opened online ([#1210](https://github.com/ch-bas/threejs-sims-house-builder/issues/1210))
+- The people files are built from a published avatar release (rocketbox-threejs v0.1.1), checked against its SHA-256 list, and a rebuild reproduces them byte for byte ([#1213](https://github.com/ch-bas/threejs-sims-house-builder/issues/1213))
+- Walkers appear as people as soon as the first two are loaded, and each changes into their own look in place when the other six arrive ([#1211](https://github.com/ch-bas/threejs-sims-house-builder/issues/1211))
+- A sleeping walker lets their head drop forward, and lifts it on waking ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
+
+### Fixed
+- The standard sofa's accent pillows are bolsters lying on the front of its arms, clear of a person on an end seat ([#1212](https://github.com/ch-bas/threejs-sims-house-builder/issues/1212))
+
 ## [2.6.0] - 2026-12-12
 
 **Real people** moves real people into the house: four women and four men from the Microsoft Rocketbox library take the mannequin's place. They eat at the table, work at a desk, cook, text on the sofa, chat in pairs, blink and smile, and wave when you walk up to them.

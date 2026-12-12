@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ROOM_TEMPLATES } from '../lib/constants';
 import { type PlayerBody, createNpcBody, createNpcHandOff } from '../lib/npc-bodies';
 import { findNeedSpots } from '../lib/npc-needs';
-import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt } from '../lib/npc-path';
+import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt, seatGround } from '../lib/npc-path';
 import { needBias } from '../lib/npc-schedule';
 import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
 import { moodColour, moodSize } from '../lib/walker-card';
@@ -436,6 +436,49 @@ describe('walkers sit down', () => {
     for (let t = 0; t < 60; t += FRAME) {
       stepNpcs([npc], FRAME, nav, 0, random, seats);
       expect(npc.seat).toBeNull();
+    }
+  });
+});
+
+describe('getting into bed from the side (#1206)', () => {
+  // A double bed, its foot at a blanket box, a bedside table at the head on each side.
+  const bed = { ...furniture('bed', 'bed', 0, 0, 1.6, 2.1), height: 0.6 };
+  const box = furniture('box', 'blanket-box', 0, 1.05 + 0.225, 0.9, 0.45);
+  const tables = [furniture('t1', 'nightstand', -1.05, -0.85, 0.45, 0.4), furniture('t2', 'nightstand', 1.05, -0.85, 0.45, 0.4)];
+  const items = [bed, box, ...tables];
+  const nav = makeNav(items);
+  const seats = new Map(findNpcSeats(items, seatGround(nav)).map((seat) => [seat.key, seat]));
+
+  it('two sleepers walk round the box, sit on the edge, each on its own half, through nothing', () => {
+    // Each comes from the side of the half it picks (so the two don't meet on the way).
+    const npcs: NpcState[] = [];
+    for (let i = 0; i < 2; i++) {
+      const plan = (x: number) => {
+        const npc = seatedRig({ position: { x, z: 2.5 }, pathLength: 0 });
+        expect(planSeat(npc, nav, seats, seeded(2), [...npcs, npc])).toBe(true);
+        return npc;
+      };
+      const first = plan(-2.5);
+      npcs.push(Math.sign(first.seat!.x) < 0 ? first : plan(2.5));
+    }
+    const random = seeded(5);
+    const sat: Array<{ seatX: number; x: number; facing: number } | null> = [null, null];
+    for (let t = 0; t < 20 && sat.some((one) => one === null); t += FRAME) {
+      stepNpcs(npcs, FRAME, nav, 0, random, seats);
+      npcs.forEach((npc, i) => {
+        const { x, z } = npc.position;
+        for (const blocker of [box, ...tables]) expect(gapTo(blocker, x, z)).toBeGreaterThan(NPC_RADIUS - 0.02);
+        // Only into the bed's footprint to sit, from its side.
+        if (npc.mode === 'walk' || npc.mode === 'pause') expect(gapTo(bed, x, z)).toBeGreaterThan(NPC_RADIUS - 0.02);
+        if (npc.mode === 'seated' && !sat[i]) sat[i] = { seatX: npc.seat!.x, x, facing: npc.group.rotation.y };
+      });
+    }
+    expect(sat.every((one) => one !== null)).toBe(true);
+    expect(sat.map((one) => Math.sign(one!.seatX)).sort()).toEqual([-1, 1]);
+    for (const one of sat) {
+      // Facing out of its side, the feet beside the bed.
+      expect(Math.abs(Math.sin(one!.facing))).toBeCloseTo(1, 3);
+      expect(Math.abs(one!.x)).toBeGreaterThan(0.8 - 0.3);
     }
   });
 });

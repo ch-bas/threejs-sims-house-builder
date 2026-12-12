@@ -139,3 +139,22 @@ export function easeToward(current: number, target: number, delta: number, secon
   const k = 1 - Math.exp(-delta / seconds);
   return current + (target - current) * k;
 }
+
+/** Seconds a sleeper takes to nod off, or to lift the head again on waking (#1206 review). */
+export const DOZE_EASE = 1.2;
+/** How far a sleeper's head drops forward (radians), shared by the neck and the head. */
+export const DOZE_PITCH = 0.42;
+/** How far it leans to one side (radians), the side a person's own. */
+export const DOZE_ROLL = 0.16;
+
+/**
+ * A sleeper sitting up nods off (#1206 review: the library has no lying
+ * clip): at `level` 0 awake, 1 dozing, the head's turn forward and to the
+ * side, each person to its own side. Writes `out` (pitch, roll).
+ */
+export function dozeAngles(level: number, seed: number, out: { pitch: number; roll: number }): { pitch: number; roll: number } {
+  const eased = level <= 0 ? 0 : level >= 1 ? 1 : level * level * (3 - 2 * level);
+  out.pitch = DOZE_PITCH * eased;
+  out.roll = DOZE_ROLL * eased * (hash01(seed, 7) < 0.5 ? -1 : 1);
+  return out;
+}
