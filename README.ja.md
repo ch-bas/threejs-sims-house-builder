@@ -68,3 +68,5 @@ npm start
 ## ライセンス
 
 [MIT](LICENSE)。サードパーティーのライセンスは [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt) に記載されています。
+
+人物：Microsoft Rocketbox のアバター（MIT ライセンス、Copyright (c) 2020 Microsoft）。[rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) で変換しています。

@@ -68,3 +68,5 @@ Situs publik menghitung kunjungan secara anonim dengan [GoatCounter](https://www
 ## Lisensi
 
 [MIT](LICENSE). Lisensi pihak ketiga tercantum di [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt).
+
+Orang: avatar Microsoft Rocketbox (Lisensi MIT, Copyright (c) 2020 Microsoft), dikonversi dengan [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs).

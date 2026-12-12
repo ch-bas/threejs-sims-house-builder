@@ -68,3 +68,5 @@ npm start
 ## लाइसेंस
 
 [MIT](LICENSE)। तीसरे पक्ष के लाइसेंस [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt) में दिए गए हैं।
+
+लोग: Microsoft Rocketbox के अवतार (MIT लाइसेंस, Copyright (c) 2020 Microsoft), [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) से रूपांतरित किए गए।

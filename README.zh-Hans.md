@@ -68,3 +68,5 @@ npm start
 ## 许可证
 
 [MIT](LICENSE)。第三方许可证列于 [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt)。
+
+人物：Microsoft Rocketbox 虚拟形象（MIT 许可证，Copyright (c) 2020 Microsoft），使用 [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) 转换。

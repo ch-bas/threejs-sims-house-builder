@@ -68,3 +68,5 @@ Die Live-Seite zählt Besuche anonym mit [GoatCounter](https://www.goatcounter.c
 ## Lizenz
 
 [MIT](LICENSE). Die Lizenzen von Drittanbietern sind in [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt) aufgeführt.
+
+Personen: Avatare aus Microsoft Rocketbox (MIT-Lizenz, Copyright (c) 2020 Microsoft), konvertiert mit [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs).

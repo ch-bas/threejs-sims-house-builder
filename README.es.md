@@ -68,3 +68,5 @@ El sitio público cuenta las visitas de forma anónima con [GoatCounter](https:/
 ## Licencia
 
 [MIT](LICENSE). Las licencias de terceros se enumeran en [third-party-licenses.txt](https://ch-bas.github.io/threejs-sims-house-builder/third-party-licenses.txt).
+
+Personas: avatares de Microsoft Rocketbox (licencia MIT, Copyright (c) 2020 Microsoft), convertidos con [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs).
