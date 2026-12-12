@@ -157,7 +157,7 @@ describe('people', () => {
     expect((sources[0]!.material as THREE.MeshStandardMaterial).opacity).toBe(1);
   });
 
-  it('measure as lib/person-measures says: hips, seat, buttocks', async () => {
+  it('measure as lib/person-measures says: hips, seat, buttocks, shins', async () => {
     const people = await loadAsset();
     for (const body of people.bodies) {
       const measures = PERSON_MEASURES[body.name];
@@ -169,6 +169,9 @@ describe('people', () => {
       expect(Math.abs(lowest - measures.sitSurfaceHeight)).toBeLessThan(0.015);
       const back = Math.min(...seat.map((v) => v.z));
       expect(Math.abs(pelvis.z - back - measures.buttocksBehindHips)).toBeLessThan(0.015);
+      // The backs of the lower legs, below the seat surface: what a solid seat front must clear.
+      const shins = vertices.filter((v) => v.y > 0.06 && v.y < measures.sitSurfaceHeight && Math.abs(v.x - pelvis.x) < 0.3 && v.z > pelvis.z + 0.15);
+      expect(Math.abs(Math.min(...shins.map((v) => v.z)) - pelvis.z - measures.shinsAheadOfHips)).toBeLessThan(0.015);
       // Seated, the feet are on the floor.
       expect(Math.abs(Math.min(...vertices.map((v) => v.y)))).toBeLessThan(0.03);
     }

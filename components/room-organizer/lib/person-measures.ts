@@ -18,6 +18,12 @@ export interface PersonMeasures {
   sitSurfaceHeight: number;
   /** Seated, how far the back of the buttocks is behind the hip joint. */
   buttocksBehindHips: number;
+  /**
+   * Seated, how far ahead of the hip joint the backs of the lower legs are,
+   * below the seat surface: a seat whose solid front stands further out
+   * than this from the hips swallows the shins.
+   */
+  shinsAheadOfHips: number;
   /** Ground speed (m/s) at which the walk clip's feet don't slide at timeScale 1. */
   walkClipSpeed: number;
 }
@@ -28,8 +34,8 @@ export interface PersonMeasures {
  * 1.743 and 1.824 m rigs).
  */
 export const PERSON_MEASURES: Readonly<Record<BodyName, PersonMeasures>> = {
-  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.46, buttocksBehindHips: 0.156, walkClipSpeed: 1.22 },
-  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.424, buttocksBehindHips: 0.131, walkClipSpeed: 0.97 },
+  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.46, buttocksBehindHips: 0.156, shinsAheadOfHips: 0.254, walkClipSpeed: 1.22 },
+  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.424, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.232, walkClipSpeed: 0.97 },
 };
 
 /** The bodies, the woman first: placed people and walkers alternate them. */
@@ -37,6 +43,8 @@ export const BODY_NAMES: readonly BodyName[] = ['female', 'male'];
 
 /** The tallest walker's scale (hooks/use-npcs varies heights by −6 % to +4 %). */
 const TALLEST = 1.04;
+/** The shortest walker's scale. */
+const SHORTEST = 0.94;
 
 /** At most this far in front of the hips (m) the feet stand to sit: the longest thigh, at the tallest walker. */
 export const SIT_FEET_FORWARD = Math.max(...BODY_NAMES.map((body) => PERSON_MEASURES[body].sitHipBack)) * TALLEST;
@@ -46,3 +54,12 @@ export const SIT_FEET_FORWARD = Math.max(...BODY_NAMES.map((body) => PERSON_MEAS
  * deepest buttocks, at the tallest walker, plus a finger's breadth.
  */
 export const HIPS_FROM_BACKREST = Math.max(...BODY_NAMES.map((body) => PERSON_MEASURES[body].buttocksBehindHips)) * TALLEST + 0.015;
+
+/**
+ * At most this far behind a seat's solid front (m) the hips land, so the
+ * shortest walker's shins come out in front of it: an armchair's or a
+ * sofa's upholstered base goes down to the floor (lib/seat-surface
+ * `solidSeatFront`). On a deep seat the sitter then sits forward of the
+ * backrest, as a person does whose thighs are shorter than the seat.
+ */
+export const SEAT_FRONT_REACH = Math.min(...BODY_NAMES.map((body) => PERSON_MEASURES[body].shinsAheadOfHips)) * SHORTEST - 0.015;

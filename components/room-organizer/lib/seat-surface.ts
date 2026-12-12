@@ -102,6 +102,25 @@ const BACKRESTS: Readonly<Record<string, SeatSurface>> = {
 };
 
 /**
+ * Seats whose upholstered base goes down to the floor in front: where its
+ * front face is, as a share of the item depth from the centre (+z).
+ */
+const SOLID_FRONTS: Readonly<Record<string, number>> = {
+  // builders-seating.ts: the seat block, 0.85 d deep, centred.
+  armchair: 0.425,
+  // The body, 0.8 d deep, centred (the cushions stop short of it).
+  sofa: 0.4,
+};
+
+/**
+ * The front face of a seat's solid base along the item's depth (local z,
+ * metres from its centre); null for a seat with legs, which the shins pass.
+ */
+export function solidSeatFront(item: Pick<FurnitureItem, 'type' | 'depth'>): number | null {
+  return Object.hasOwn(SOLID_FRONTS, item.type) ? item.depth * SOLID_FRONTS[item.type]! : null;
+}
+
+/**
  * The backrest's inner face along the item's depth (local z, metres from
  * its centre, negative: behind it); null for a seat without one.
  */

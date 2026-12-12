@@ -7,8 +7,8 @@
  * headboard is at −z, so a walker sits on the end of the bed (#617).
  */
 
-import { HIPS_FROM_BACKREST, SIT_FEET_FORWARD } from './person-measures';
-import { backrestFace, seatSurfaceHeight } from './seat-surface';
+import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
+import { backrestFace, seatSurfaceHeight, solidSeatFront } from './seat-surface';
 import type { FurnitureItem } from './types';
 import type { WalkCollider } from './walk-collision';
 
@@ -216,10 +216,12 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
       const cx = item.position.x + wx * along;
       const cz = item.position.z + wz * along;
       const back = backrestFace(item);
+      const front = solidSeatFront(item);
       const forward = isBedType(item.type)
         ? Math.max(0, item.depth / 2 - BED_EDGE)
         : back !== null
-          ? Math.min(back + HIPS_FROM_BACKREST, item.depth / 2)
+          ? // Against the backrest, but near enough a solid front for the shins to clear it.
+            Math.min(Math.max(back + HIPS_FROM_BACKREST, front !== null ? front - SEAT_FRONT_REACH : -Infinity), item.depth / 2)
           : item.depth * HIP_FORWARD;
       const room = ground ? standRoom(ground, item, cx + fx * forward, cz + fz * forward, fx, fz) : SIT_FEET_FORWARD;
       const approach = item.depth / 2 + APPROACH_GAP;
