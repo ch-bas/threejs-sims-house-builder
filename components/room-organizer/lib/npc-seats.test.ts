@@ -166,6 +166,23 @@ describe('findNpcSeats', () => {
       expect(found!.z + found!.standRoom!).toBeGreaterThan(1.5 - 0.16 - 0.021);
     });
 
+    it('a bed with a blanket box at its foot, or its foot at a partition, still sleeps; an armchair at an ottoman is still a seat', () => {
+      const bed = (rotation = 0) => seat({ id: 'bed', type: 'bed', name: 'bed', width: 1.6, depth: 2.1, height: 0.6, position: { x: 0, z: 0 }, rotation });
+      const box = item('box', 'blanket-box', 0, 1.05 + 0.225, 0.9, 0.45);
+      const boxed = seatsAt([bed(), box]).filter((found) => found.itemId === 'bed');
+      const free = seatsAt([bed()]).filter((found) => found.itemId === 'bed').length;
+      expect(free).toBeGreaterThan(0);
+      expect(boxed).toHaveLength(free);
+      for (const found of boxed) expect(found.standRoom!).toBeLessThan(0.1);
+      const wall: InteriorWall = { id: 'w', x1: -2, z1: 1.1, x2: 2, z2: 1.1 };
+      expect(seatsAt([bed()], [wall]).filter((found) => found.itemId === 'bed')).toHaveLength(free);
+      const chair = item('arm', 'armchair', 0, 0, 0.9, 0.85);
+      const ottoman = item('ott', 'ottoman', 0, 0.425 + 0.3, 0.6, 0.6);
+      const found = seatsAt([chair, ottoman]).find((candidate) => candidate.itemId === 'arm');
+      expect(found).toBeDefined();
+      expect(found!.standRoom!).toBeGreaterThan(0);
+    });
+
     it('a chair pulled in at a table with no room in front stands its walker just clear of its seat', () => {
       // The garden dining set of the career's move-in test: the chair's hips within 16 cm of the table.
       const items = [item('lt', 'table', 0, 7.5 - 7, 1.2, 0.8), item('l1', 'dining-chair', 0, 6.95 - 7, 0.45, 0.5)];

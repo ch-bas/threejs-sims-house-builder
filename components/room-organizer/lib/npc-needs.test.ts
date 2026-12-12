@@ -276,6 +276,19 @@ describe('what the household lacks (#906)', () => {
     ]);
   });
 
+  it('counts a seat as the walkers do: one with no room to stand in front is no rest, a bed with a box at its foot is', () => {
+    const lacks = (items: FurnitureItem[]) => householdLacks({ width: 8, height: 6, floors: [{ items }] })[0]!.lacks;
+    const recliner = makeItem({ id: 'r', type: 'recliner', width: 0.9, depth: 0.9, height: 1, position: { x: 0, z: 0 }, rotation: 0 });
+    // A wardrobe pushed into the recliner's footrest: its hips are against it.
+    const wardrobe = makeItem({ id: 'w', type: 'wardrobe', width: 1.2, depth: 0.6, height: 2, position: { x: 0, z: 0.5 }, rotation: 0 });
+    expect(lacks([recliner])).not.toContain('energy');
+    expect(findNpcSeats([recliner, wardrobe])).toHaveLength(1);
+    expect(lacks([recliner, wardrobe])).toContain('energy');
+    const bed = makeItem({ id: 'b', type: 'bed', width: 1.6, depth: 2.1, height: 0.6, position: { x: 0, z: 0 }, rotation: 0 });
+    const box = makeItem({ id: 'x', type: 'blanket-box', width: 0.9, depth: 0.45, height: 0.48, position: { x: 0, z: 1.275 }, rotation: 0 });
+    expect(lacks([bed, box])).not.toContain('energy');
+  });
+
   it('a corner cut is outside too', () => {
     const building = { width: 8, height: 6, cutout: { corner: 'ne' as const, width: 3, depth: 2 }, floors: [{ items: [at('f', 'fridge', 3.5, -2.5)] }] };
     expect(householdLacks(building)[0]!.lacks).toContain('hunger');

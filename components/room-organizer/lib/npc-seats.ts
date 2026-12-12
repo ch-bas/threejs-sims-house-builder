@@ -115,7 +115,10 @@ const STAND_STEP = 0.02;
  * Less room than this (m) in front of the hips and a walker would stand on
  * the seat itself to sit down. A chair at a table it faces is pulled out:
  * the walker stands `PULLED_OUT_GAP` in front of the seat's front edge and
- * is drawn in as it sits. Any other such seat is not used.
+ * is drawn in as it sits. A bed is got onto from the side, and any other
+ * seat with some room keeps it (the walker is drawn in further); only a
+ * seat with none at all, its hips already against something (a chair
+ * pushed under a counter), is not used.
  */
 const MIN_STAND_ROOM = 0.1;
 /** Where a walker stands to sit on a chair pulled out from a table: this far (m) in front of its front edge. */
@@ -200,7 +203,8 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * `SIT_FEET_FORWARD` in front of the hips, or less where a table, a desk or
  * an outer wall is in front (`standRoom`); the walker is drawn in as it
  * sits. With under `MIN_STAND_ROOM` a chair at a table is pulled out (the
- * stand point just clear of its seat), and any other seat is left out.
+ * stand point just clear of its seat); a seat with no room at all, but a
+ * bed, is left out.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
@@ -260,13 +264,14 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
           mealOnly = table !== null && wayIn(table);
         }
       }
-      // Nowhere to stand but on the seat: a chair at a table is pulled out
-      // (the walker stands clear of the seat); anything else is not used.
+      // Little room in front: a chair at a table is pulled out (the walker
+      // stands clear of the seat); a bed is got onto from the side; anything
+      // else keeps what room it has, and with none at all is not used.
       let stand = room;
-      if (room < MIN_STAND_ROOM) {
+      if (room < MIN_STAND_ROOM && !isBedType(item.type)) {
         const atTable = mealOnly || (MEAL_SEAT_TYPES.has(item.type) && tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) !== null);
-        if (!atTable) continue;
-        stand = Math.min(SIT_FEET_FORWARD, item.depth / 2 - forward + PULLED_OUT_GAP);
+        if (atTable) stand = Math.min(SIT_FEET_FORWARD, item.depth / 2 - forward + PULLED_OUT_GAP);
+        else if (room <= 0) continue;
       }
       seats.push({
         key: `${item.id}:${slot}`,
