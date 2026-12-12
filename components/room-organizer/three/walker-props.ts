@@ -1,4 +1,4 @@
-import { PAPER_HEIGHT, PAPER_WIDTH, type Vec3, paperFrame } from '../lib/paper-hold';
+import { PAPER_HEIGHT, PAPER_WIDTH, type Vec3, emptyPaperFrame, paperFrame } from '../lib/paper-hold';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import type * as ThreeNS from 'three';
 
@@ -97,7 +97,15 @@ export function findReadingBones(person: ThreeNS.Object3D): ReadingBones | null 
 
 /** Made with the first kit (`createWalkerProps`), so a step needs no THREE module. */
 let holdScratch: { inverse: ThreeNS.Matrix4; at: ThreeNS.Vector3 } | null = null;
-const scratch = { left: [0, 0, 0] as Vec3, right: [0, 0, 0] as Vec3, head: [0, 0, 0] as Vec3, a: [0, 0, 0] as Vec3, b: [0, 0, 0] as Vec3, grip: [0, 0, 0] as Vec3 };
+const scratch = { left: [0, 0, 0] as Vec3, right: [0, 0, 0] as Vec3, head: [0, 0, 0] as Vec3, a: [0, 0, 0] as Vec3, b: [0, 0, 0] as Vec3, grip: [0, 0, 0] as Vec3, frame: emptyPaperFrame() };
+
+/** A bone's position in the walker's group, its world matrix up to date. */
+function read(bone: ThreeNS.Object3D, out: Vec3, inverse: ThreeNS.Matrix4): void {
+  const at = holdScratch!.at.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse);
+  out[0] = at.x;
+  out[1] = at.y;
+  out[2] = at.z;
+}
 
 /**
  * Put the paper (a child of `group`, the walker's) between the hands, its
@@ -107,23 +115,19 @@ const scratch = { left: [0, 0, 0] as Vec3, right: [0, 0, 0] as Vec3, head: [0, 0
  */
 export function holdNewspaper(paper: ThreeNS.Object3D, group: ThreeNS.Object3D, bones: ReadingBones): void {
   if (!holdScratch) return;
-  group.updateMatrixWorld(true);
+  // Only the bones read, up their chains (the fingers' brings the hands' and the head's most of the way).
+  group.updateWorldMatrix(true, false);
+  bones.leftFinger.updateWorldMatrix(true, false);
+  bones.rightFinger.updateWorldMatrix(true, false);
+  bones.head.updateWorldMatrix(true, false);
   const inverse = holdScratch.inverse.copy(group.matrixWorld).invert();
-  const at = holdScratch.at;
-  const read = (bone: ThreeNS.Object3D, out: Vec3) => {
-    at.setFromMatrixPosition(bone.matrixWorld).applyMatrix4(inverse);
-    out[0] = at.x;
-    out[1] = at.y;
-    out[2] = at.z;
-  };
-  read(bones.left, scratch.left);
-  read(bones.right, scratch.right);
-  read(bones.head, scratch.head);
-  read(bones.leftFinger, scratch.a);
-  read(bones.rightFinger, scratch.b);
+  read(bones.left, scratch.left, inverse);
+  read(bones.right, scratch.right, inverse);
+  read(bones.head, scratch.head, inverse);
+  read(bones.leftFinger, scratch.a, inverse);
+  read(bones.rightFinger, scratch.b, inverse);
   for (let k = 0; k < 3; k++) scratch.grip[k] = (scratch.a[k]! + scratch.b[k]!) / 2;
-  const frame = paperFrame(scratch.left, scratch.right, scratch.head, scratch.grip);
-  const { across, up, facing, center } = frame;
+  const { across, up, facing, center } = paperFrame(scratch.left, scratch.right, scratch.head, scratch.grip, scratch.frame);
   paper.matrix.set(across[0], up[0], facing[0], center[0], across[1], up[1], facing[1], center[1], across[2], up[2], facing[2], center[2], 0, 0, 0, 1);
   paper.matrixWorldNeedsUpdate = true;
 }
