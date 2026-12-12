@@ -601,3 +601,27 @@ describe('door types in the SVG (#922)', () => {
     expect(arch.match(/stroke-dasharray/g)).toHaveLength(2);
   });
 });
+
+describe('interior wall dimensions clear of the wall band (#1187)', () => {
+  // A half wall across an 8 m room at z = 0, and the line's sheet y against the wall's.
+  const floor = makeFloor({ interiorWalls: [{ id: 'half', x1: -4, z1: 0, x2: 0.5, z2: 0, height: 1.1 }] });
+  const layout = makeLayout({ floors: [floor] });
+  const lineGap = (pxPerMetre: number): { gap: number; band: number } => {
+    const svg = layoutToSvg(layout, floor, { pxPerMetre });
+    const wallY = Number(/class="half-wall"><line x1="[\d.]+" y1="([\d.]+)"/.exec(svg)![1]);
+    const dimY = Number(/class="wall-dimension"><line x1="[\d.]+" y1="([\d.]+)"/.exec(svg)![1]);
+    return { gap: Math.abs(dimY - wallY), band: (0.16 * pxPerMetre) / 2 };
+  };
+
+  it('keep the line and its 4 px ticks off the band at a fine print scale', () => {
+    // 1:20 on paper is 200 px/m: the band is 32 px wide, wider than the old fixed 10 px offset.
+    for (const pxPerMetre of [80, 100, 200]) {
+      const { gap, band } = lineGap(pxPerMetre);
+      expect(gap - 4).toBeGreaterThanOrEqual(band);
+    }
+  });
+
+  it('keep the 10 px offset at the default scale', () => {
+    expect(lineGap(50).gap).toBe(10);
+  });
+});

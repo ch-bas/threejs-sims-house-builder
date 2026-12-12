@@ -193,6 +193,36 @@ describe('dimensions (#424)', () => {
     expect(interiorWallDimensions(makeFloor({ interiorWalls: [wall], items: [desk] }))[0]!.normal).toEqual({ x: 1, z: 0 });
   });
 
+  describe('other walls (#1187)', () => {
+    // The v2.5.0 scene: a full wall along x = 0.5 and a half wall teeing into its middle from the west.
+    const full = { id: 'full', x1: 0.5, z1: -3, x2: 0.5, z2: 3 };
+    const half = { id: 'half', x1: -4, z1: 0, x2: 0.5, z2: 0, height: 1.1 };
+    // How near the label's run (0.35 m either side of its centre, 0.36 m off the wall) comes to the
+    // tee at z = 0, which only reaches west of the wall; east of it the label is clear anyway.
+    const nearestToHalf = (dim: { normal: { x: number }; labelShiftM: number }) =>
+      dim.normal.x > 0 ? Infinity : Math.max(0, Math.abs(dim.labelShiftM) - 0.35);
+
+    it('moves a label off a half wall that tees into its wall', () => {
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, half] })).find((d) => d.lengthM === 6)!;
+      // The half wall's band is 0.08 m either side of z = 0; the 10 px label needs about 0.1 m more.
+      expect(nearestToHalf(dim)).toBeGreaterThanOrEqual(0.18);
+    });
+
+    it('moves a label off a full wall that tees in the same way', () => {
+      const { height: _h, ...partition } = half;
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, partition] })).find((d) => d.lengthM === 6)!;
+      expect(nearestToHalf(dim)).toBeGreaterThanOrEqual(0.18);
+    });
+
+    it('leaves a label alone when the tee is on the other side', () => {
+      const east = { id: 'east', x1: 0.5, z1: 0, x2: 4, z2: 0, height: 1.1 };
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, east] })).find((d) => d.lengthM === 6)!;
+      // The left-hand side of a wall running south is west (−x), clear of a tee to the east.
+      expect(dim.labelShiftM).toBe(0);
+      expect(dim.normal).toEqual({ x: -1, z: 0 });
+    });
+  });
+
   describe('door swings (#592)', () => {
     // A wall running south along x = 0, so the label's default side is west.
     const wall = { id: 'w', x1: 0, z1: -3, x2: 0, z2: 3 };

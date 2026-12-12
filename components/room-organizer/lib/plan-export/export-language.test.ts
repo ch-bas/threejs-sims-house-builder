@@ -124,7 +124,8 @@ const ENGLISH_HASHES: Record<string, string> = {
   dxf: '48ff6aef22aec5c601cc3f8419abb9c3980b5aa0197195b922305278467381b9',
   dxfBuilding: '484657e4393353f5230554b0c04209882078c851dbaecc2f1b2a5b0cb2a2efec',
   print: 'c840874e1903d528660cb7d58e2e5291232a224d9135a9b67375dd8b583f8b6c',
-  printAll: 'c583f21647a4881370e1acefed4b12eb030105248edd81f003613dc674946656',
+  // #1187: at this print's 53 px/m the interior wall's dimension line steps 0.27 px further off its band.
+  printAll: 'f123bcd7eed78062292e5438131bb0b268a101b9c0a0e3732d848976b1213759',
   printHuge: 'ad6df988eed277f2b5c4934c20ab02c73f13f83730a67675e99362589c69c9f0',
   svg: '53ac16ed8ea53c3d97e0c90f58290d319dcc5abcb12630ad31c07ec6c0edfa4b',
   svgImperial: 'e5ab319293637141c07765155ad1de5686cf97ccca984b6e20999885337b6154',

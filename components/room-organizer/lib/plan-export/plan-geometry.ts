@@ -18,7 +18,7 @@ import { formatMetres, getDisplayUnit, localiseDecimal, type LengthUnit } from '
 import { shownGrounds } from '../grounds';
 import { t } from '../i18n';
 import { itemLabel } from '../i18n/names';
-import { isOpening, isWallMounted } from '../opening-snap';
+import { INTERIOR_WALL_THICKNESS, isOpening, isWallMounted } from '../opening-snap';
 import {
   BIFOLD_PLAN_ANGLE,
   DOOR_FRAME,
@@ -812,6 +812,31 @@ const LABEL_CLEARANCE_M = 0.25;
 const WALL_LABEL_HALF_WIDTH_M = 0.35;
 /** How far a crowded label moves along its wall per try, metres. */
 const WALL_LABEL_SHIFT_STEP_M = 0.25;
+/**
+ * How near another wall's centreline a label's run may come, metres (#1187):
+ * half the wall's band and half a 10 px label at the default 50 px/m.
+ */
+const WALL_LABEL_WALL_CLEARANCE_M = INTERIOR_WALL_THICKNESS / 2 + 0.1;
+
+/** Distance from `p` to the segment `a`–`b`. */
+function pointSegmentDistance(p: PlanPoint, a: PlanPoint, b: PlanPoint): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const lengthSquared = dx * dx + dz * dz;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / lengthSquared));
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t));
+}
+
+/** Distance between the segments `a`–`b` and `c`–`d`: 0 when they cross. */
+function segmentDistance(a: PlanPoint, b: PlanPoint, c: PlanPoint, d: PlanPoint): number {
+  const cross = (o: PlanPoint, p: PlanPoint, q: PlanPoint) => (p.x - o.x) * (q.z - o.z) - (p.z - o.z) * (q.x - o.x);
+  const d1 = cross(c, d, a);
+  const d2 = cross(c, d, b);
+  const d3 = cross(a, b, c);
+  const d4 = cross(a, b, d);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d), pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b));
+}
 
 /**
  * The bounding box of a door's swing: its leaves' squares on the side it
@@ -850,9 +875,10 @@ function clearLabelSpot(probe: (side: number, shift: number) => number, preferre
  * One dimension per interior wall at least `MIN_DIMENSIONED_WALL_M` long
  * (#424), each on one side of the wall in world space so the SVG and the DXF
  * agree: the wall's left-hand normal (x right, z down) unless the label
- * there would land on more item footprints and door swings (#592) than on the
- * other side. When both sides are crowded the label slides along the wall to
- * the nearest clear spot, and stays at the middle if there is none.
+ * there would land on more item footprints, door swings (#592) and other
+ * walls (#1187) than on the other side. When both sides are crowded the
+ * label slides along the wall to the nearest clear spot, and stays at the
+ * middle if there is none.
  */
 export function interiorWallDimensions(floor: Pick<FloorLayout, 'interiorWalls' | 'items'>, unit: LengthUnit = getDisplayUnit()): WallDimension[] {
   const { openings, furniture } = splitPlanItems(floor.items);
@@ -869,9 +895,11 @@ export function interiorWallDimensions(floor: Pick<FloorLayout, 'interiorWalls' 
     ...openings.flatMap((item) => (item.type === 'door' ? (doorSwingBounds(item) ?? []) : [])),
   ].map((b) => growBounds(b, LABEL_CLEARANCE_M));
   const dims: WallDimension[] = [];
-  for (const wall of floor.interiorWalls ?? []) {
+  const walls = floor.interiorWalls ?? [];
+  for (const wall of walls) {
     const lengthM = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
     if (lengthM < MIN_DIMENSIONED_WALL_M) continue;
+    const others = walls.filter((other) => other !== wall);
     const along = { x: (wall.x2 - wall.x1) / lengthM, z: (wall.z2 - wall.z1) / lengthM };
     const left = { x: -along.z, z: along.x };
     const mid = { x: (wall.x1 + wall.x2) / 2, z: (wall.z1 + wall.z2) / 2 };
@@ -882,7 +910,10 @@ export function interiorWallDimensions(floor: Pick<FloorLayout, 'interiorWalls' 
         z: mid.z + left.z * WALL_LABEL_PROBE_M * side + along.z * shift,
       };
       const span = [-WALL_LABEL_HALF_WIDTH_M, 0, WALL_LABEL_HALF_WIDTH_M].map((t) => ({ x: centre.x + along.x * t, z: centre.z + along.z * t }));
-      return footprints.filter((b) => span.some((p) => p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ)).length;
+      const onItems = footprints.filter((b) => span.some((p) => p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ)).length;
+      // Other walls (#1187): a half wall teeing in no longer splits the room, and its pale band ran under the label.
+      const onWalls = others.filter((o) => segmentDistance(span[0]!, span[2]!, { x: o.x1, z: o.z1 }, { x: o.x2, z: o.z2 }) < WALL_LABEL_WALL_CLEARANCE_M).length;
+      return onItems + onWalls;
     };
     const preferred = probe(-1) < probe(1) ? -1 : 1;
     const slid = probe(preferred) > 0 ? clearLabelSpot(probe, preferred, lengthM / 2 - WALL_LABEL_HALF_WIDTH_M) : null;
