@@ -69,25 +69,48 @@ export interface PersonMeasures {
   walkClipSpeed: number;
   /** The same for the stroll (#1194), the garden's slower walk. */
   strollClipSpeed: number;
+  /**
+   * #1203, the table clips (lib/table-sit): where the walker stands to sit
+   * down at a table from the side, from the hips it sits on, in the
+   * sitter's frame: this far to its right …
+   */
+  tableInRight: number;
+  /** … and this far in front. */
+  tableInForward: number;
+  /** How far in front of that line the hips swing on the way in, standing (most, near the start). */
+  tableInSwing: number;
+  /** Where the table stand-up leaves it: this far to the sitter's left … */
+  tableOutLeft: number;
+  /** … and this far in front, toward the table. */
+  tableOutForward: number;
+  /** How far in front of the seat's hips the hips reach on the way out, standing, near its end. */
+  tableOutReach: number;
 }
 
 /**
  * Measured on the bodies' skinned meshes in their sitting pose, all four on
  * each skeleton (three/people-model.test.ts checks every one), and from the
  * walk's travel before the build took it out (1.214 and 1.012 m/s on the
- * 1.743 and 1.824 m reference rigs; the stroll's 0.926 and 0.693 m/s).
+ * 1.743 and 1.824 m reference rigs; the stroll's 0.926 and 0.693 m/s); the
+ * table clips' from where their hips are at the cuts (#1203).
  */
 export const PERSON_MEASURES: Readonly<Record<Skeleton, PersonMeasures>> = {
-  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.449, buttocksBehindHips: 0.165, shinsAheadOfHips: 0.241, walkClipSpeed: 1.22, strollClipSpeed: 0.93 },
-  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.428, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.212, walkClipSpeed: 0.97, strollClipSpeed: 0.66 },
+  female: {
+    sitHipBack: 0.455, sitSurfaceHeight: 0.449, buttocksBehindHips: 0.165, shinsAheadOfHips: 0.241, walkClipSpeed: 1.22, strollClipSpeed: 0.93,
+    tableInRight: 0.654, tableInForward: 0.038, tableInSwing: 0.04, tableOutLeft: 0.39, tableOutForward: 0.163, tableOutReach: 0.26,
+  },
+  male: {
+    sitHipBack: 0.442, sitSurfaceHeight: 0.428, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.212, walkClipSpeed: 0.97, strollClipSpeed: 0.66,
+    tableInRight: 0.623, tableInForward: 0, tableInSwing: 0.1, tableOutLeft: 0.53, tableOutForward: 0.243, tableOutReach: 0.29,
+  },
 };
 
-const SKELETONS: readonly Skeleton[] = ['female', 'male'];
+export const SKELETONS: readonly Skeleton[] = ['female', 'male'];
 
 /** The tallest walker's scale (hooks/use-npcs varies heights by −6 % to +4 %). */
-const TALLEST = 1.04;
+export const TALLEST = 1.04;
 /** The shortest walker's scale. */
-const SHORTEST = 0.94;
+export const SHORTEST = 0.94;
 
 /** At most this far in front of the hips (m) the feet stand to sit: the longest thigh, at the tallest walker. */
 export const SIT_FEET_FORWARD = Math.max(...SKELETONS.map((skeleton) => PERSON_MEASURES[skeleton].sitHipBack)) * TALLEST;

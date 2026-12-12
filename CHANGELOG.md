@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Walkers get into a bed whose foot is blocked from the side, sitting on its edge; a double bed's two sleepers take a side each, or share the free side ([#1206](https://github.com/ch-bas/threejs-sims-house-builder/issues/1206))
 - Walkers read the newspaper on a sofa or an armchair now and then, the paper held up in both hands ([#1205](https://github.com/ch-bas/threejs-sims-house-builder/issues/1205))
+- Walkers sit down at a table from beside the chair and get up to its other side, where there is room ([#1203](https://github.com/ch-bas/threejs-sims-house-builder/issues/1203))
 
 ### Changed
 - Walkers appear as people as soon as the first two are loaded, and each changes into their own look in place when the other six arrive ([#1211](https://github.com/ch-bas/threejs-sims-house-builder/issues/1211))

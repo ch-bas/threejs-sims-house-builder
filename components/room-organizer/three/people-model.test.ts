@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { afterEach, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { PERSON_BODIES, PERSON_MEASURES } from '../lib/person-measures';
+import { tableSitPlaces } from '../lib/table-sit';
 import { disposeObject } from './builder-utils';
 import { buildPerson, placedPose } from './builders/builders-people';
 import {
@@ -19,6 +20,7 @@ import {
   preparePeopleModel,
   releasePeopleGeometry,
   setPeopleModelForTests,
+  tableSitFrames,
   upperBodyOver,
 } from './people-model';
 import { createPersonFace } from './person-face';
@@ -293,6 +295,63 @@ describe('people', () => {
       expect(landed.distanceTo(posed(body, PEOPLE_CLIPS.sitIdle, 1).pelvis)).toBeLessThan(0.03);
       const walk = findClip(body, PEOPLE_CLIPS.walk)!;
       expect(Math.abs(posed(body, PEOPLE_CLIPS.walk, walk.duration - 0.01).pelvis.z)).toBeLessThan(0.1);
+    }
+  });
+});
+
+describe('the table clips (#1203)', () => {
+  /** A body at 1.75 m in a group at `place`, posed at `time` in `clip`: the world positions of the bones that show a cut. */
+  function placed(body: PersonBody, clip: string, time: number | 'end', place: { x: number; z: number; yaw: number }) {
+    const group = new THREE.Group();
+    group.position.set(place.x, 0, place.z);
+    group.rotation.y = place.yaw;
+    const person = clonePerson(body);
+    person.scale.setScalar(1.75 / body.height);
+    group.add(person);
+    const mixer = new THREE.AnimationMixer(person);
+    const source = findClip(body, clip)!;
+    const action = mixer.clipAction(source);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.play();
+    mixer.setTime(time === 'end' ? source.duration - 1e-4 : time);
+    group.updateMatrixWorld(true);
+    const at = (name: string) => person.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+    return ['Bip01_Pelvis', 'Bip01_Head', 'Bip01_L_Hand', 'Bip01_R_Hand', 'Bip01_L_Toe0', 'Bip01_R_Toe0', 'Bip01_L_Calf', 'Bip01_R_Calf'].map(at);
+  }
+
+  it('cut seamlessly: the group moves to where the body already is, every body, both skeletons', async () => {
+    const people = await loadAll();
+    for (const body of people.bodies) {
+      const frames = tableSitFrames(body)!;
+      expect(frames, body.name).not.toBeNull();
+      const hips = { x: 0.4, z: -0.3 };
+      const places = tableSitPlaces(hips, 0.7, 1.75 / body.height, frames);
+      const gap = (a: THREE.Vector3[], b: THREE.Vector3[]) => Math.max(...a.map((point, i) => point.distanceTo(b[i]!)));
+      const landed = placed(body, PEOPLE_CLIPS.sitDownTable, 'end', places.start);
+      expect(gap(landed, placed(body, PEOPLE_CLIPS.sitTable, 0, places.seated)), body.name).toBeLessThan(0.01);
+      // The hips on the seat's hips.
+      expect(Math.hypot(landed[0]!.x - hips.x, landed[0]!.z - hips.z), body.name).toBeLessThan(0.005);
+      // The stand-up starts where the seated loop does, and ends in the idle's first pose.
+      expect(gap(placed(body, PEOPLE_CLIPS.sitTable, 0, places.seated), placed(body, PEOPLE_CLIPS.standUpTable, 0, places.seated)), body.name).toBeLessThan(0.01);
+      const up = placed(body, PEOPLE_CLIPS.standUpTable, 'end', places.seated);
+      expect(gap(up, placed(body, PEOPLE_CLIPS.idle, 0, places.exit)), body.name).toBeLessThan(0.01);
+      // The sit-down starts in the idle's first pose too: the walker turns to it standing.
+      expect(gap(placed(body, PEOPLE_CLIPS.idle, 0, places.start), placed(body, PEOPLE_CLIPS.sitDownTable, 0, places.start)), body.name).toBeLessThan(0.01);
+      // Where it stands to sit down and where it stands up, as lib/person-measures says (to 1 cm at 1.75 m).
+      const sitter = (place: { x: number; z: number }) => {
+        const dx = place.x - hips.x;
+        const dz = place.z - hips.z;
+        return { left: dx * Math.cos(0.7) - dz * Math.sin(0.7), forward: dx * Math.sin(0.7) + dz * Math.cos(0.7) };
+      };
+      const measures = PERSON_MEASURES[body.skeleton];
+      expect(-sitter(places.start).left, body.name).toBeCloseTo(measures.tableInRight, 2);
+      expect(sitter(places.start).forward, body.name).toBeCloseTo(measures.tableInForward, 2);
+      expect(sitter(places.exit).left, body.name).toBeCloseTo(measures.tableOutLeft, 2);
+      expect(sitter(places.exit).forward, body.name).toBeCloseTo(measures.tableOutForward, 2);
+      // A quarter turn in, a quarter turn out.
+      expect(frames.turnIn, body.name).toBeCloseTo(-Math.PI / 2, 2);
+      expect(frames.turnOut, body.name).toBeCloseTo(Math.PI / 2, 2);
     }
   });
 });
