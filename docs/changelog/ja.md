@@ -2,6 +2,14 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- リアルな人物：Microsoft Rocketbox の女性 4 人と男性 4 人がマネキンに代わり、すべてのエクスポートにも登場 ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- 住人が一日を過ごします：テーブルでの食事、デスクワーク、料理、ソファでのメール、電話、庭の散歩 ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- 住人が 2 人で会話します：一人が話し、もう一人が聞き、交代します ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- 顔がまばたきし、話し、ほほえみます。探索モードで近づくと住人が手を振ります ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

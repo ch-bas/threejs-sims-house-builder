@@ -2,6 +2,14 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- 逼真的人物：来自 Microsoft Rocketbox 的四位女性和四位男性取代了人体模型，并包含在每种导出中 ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- 居民过着自己的一天：餐桌用餐、书桌工作、做饭、在沙发上发消息、打电话、在花园散步 ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- 居民两两聊天：一人说话，另一人倾听，轮流进行 ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- 脸部会眨眼、说话和微笑；在探索模式中走近时，居民会向你挥手 ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added
