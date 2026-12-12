@@ -390,11 +390,14 @@ async function checkUpdate(launch, basePath) {
     if (!waits) return fail(name, 'the newer worker did not install and wait');
     trace(name, 'newer worker waiting');
     const offer = page.getByRole('button', { name: offerName });
+    // The start chooser asks for a mode first (#1036), then how to start.
+    const mode = page.getByRole('button', { name: /^Just build a home/ });
     const chooser = page.getByRole('button', { name: 'Start empty' });
-    if (await chooser.isVisible()) {
+    if ((await mode.isVisible()) || (await chooser.isVisible())) {
       // Well past the settle time: the offer never comes over a dialog.
       await sleep(4_000);
       if ((await offer.count()) !== 0) fail(name, 'offered over the start chooser');
+      if (await mode.isVisible()) await mode.click();
       await chooser.click();
     }
     await offer.waitFor({ timeout: 20_000 });
