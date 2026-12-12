@@ -11,7 +11,7 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
 import { purchaseRefusal } from '../lib/budget';
-import { placedItemVariants } from '../lib/catalog-variants';
+import { placedItemVariants, takesColour } from '../lib/catalog-variants';
 import { CCTV_MODELS, getCctvModel } from '../lib/cctv-models';
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, FURNITURE_CATALOG } from '../lib/constants';
 import { lockedNote } from '../lib/editor-notices';
@@ -630,7 +630,8 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
             </Suspense>
           )}
 
-          {exploring ? (
+          {/* A person wears its body's own clothes: no colour to pick. */}
+          {!takesColour(item.type) ? null : exploring ? (
             // The picker has no disabled state of its own; a disabled
             // fieldset turns off its colour input and swatches.
             <fieldset disabled title={notWhileExploring} style={{ border: 0, margin: 0, padding: 0, minWidth: 0, opacity: 0.45 }}>

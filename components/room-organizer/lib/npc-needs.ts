@@ -14,7 +14,8 @@ import { t } from './i18n';
 import { type GardenBuilding, reachableGardenSpots } from './npc-garden';
 import { type NeedKind, needOfType } from './npc-need-types';
 import { type NeedBias, isMealHour } from './npc-schedule';
-import { type NpcSeat, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
+import { type NpcSeat, type SeatGround, MEAL_SEAT_TYPES, findNpcSeats, isBedType, isNpcSeatType, tableInFront } from './npc-seats';
+import { buildWalkColliders } from './walk-collision';
 import type { GardenChore } from './garden-chores';
 import type { FurnitureItem } from './types';
 
@@ -310,7 +311,14 @@ export interface StoreyLacks {
 export function householdLacks(building: GardenBuilding): StoreyLacks[] {
   return building.floors.map((floor, floorIndex) => {
     const items = floor.items.filter((item) => item.position && isInsideBuilding(building, item.position.x, item.position.z));
-    const spots = findNeedSpots(items, findNpcSeats(items));
+    // The walkers' own test of room to stand in front of a seat: one with
+    // none is no seat to them, so it meets no need here either.
+    const ground: SeatGround = {
+      isFree: () => true,
+      blockers: buildWalkColliders(floor.items, floor.interiorWalls ?? []),
+      inShell: (x, z) => isInsideBuilding(building, x, z),
+    };
+    const spots = findNeedSpots(items, findNpcSeats(items, ground));
     let lacks = unmetNeeds(spots);
     // Garden walkers (#913): the garden meets rest and fun.
     if (floorIndex === 0 && lacks.some((need) => need === 'energy' || need === 'fun')) {

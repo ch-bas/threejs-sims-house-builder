@@ -29,6 +29,7 @@ import type { UseThreeSceneResult } from './use-three-scene';
 import type { NpcBuilding } from '../lib/npc-garden';
 import type { GameMode, RoomLayout, ViewSettings } from '../lib/types';
 import type { WalkerCards } from '../lib/walker-card';
+import type { PeopleStage } from '../three/people-model';
 
 export interface UseSceneLifeOptions {
   viewStore: EditorViewStore;
@@ -49,7 +50,8 @@ export interface UseSceneLifeOptions {
 export interface SceneLife {
   walk: UseWalkthroughResult;
   exitWalkthrough: () => void;
-  peopleModelReady: boolean;
+  /** How far the people files have loaded (`peopleModelStage` in three/people-model). */
+  peopleModelStage: PeopleStage;
 }
 
 /**
@@ -235,12 +237,12 @@ export function useSceneLife({
     };
   }, [doorsWanted, doorsReducedMotion, sceneRef, npcHandOff, addDecorativeStep, requestShadowUpdate, invalidate, doorSound]);
 
-  // people.glb is fetched only once a person is placed or the walkers are on.
+  // The people files are fetched only once a person is placed or the walkers are on.
   const layoutHasPeople = useMemo(
     () => layout.floors.some((floor) => floor.items.some((item) => item.type === 'person')),
     [layout.floors]
   );
-  const peopleModelReady = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs);
+  const peopleModelStage = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs);
 
   // What the walkers walk around on each storey: its items, partitions and
   // keep-out; on the ground storey the lot, the street and the surfaces (#913).
@@ -299,7 +301,8 @@ export function useSceneLife({
     building: npcBuilding,
     shownFrom: npcShownFrom,
     shownTo: npcShownTo,
-    riggedModelReady: peopleModelReady,
+    // Walkers are dressed once, when every body there is to load is in.
+    riggedModelReady: peopleModelStage === 2,
     handOff: npcHandOff,
     clock: clockRef,
     subscribeClock,
@@ -368,5 +371,5 @@ export function useSceneLife({
     player: npcHandOff.player,
   });
 
-  return { walk, exitWalkthrough, peopleModelReady };
+  return { walk, exitWalkthrough, peopleModelStage };
 }

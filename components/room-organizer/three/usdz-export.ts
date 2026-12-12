@@ -100,7 +100,7 @@ function unmirror(THREE: ThreeModule, node: ThreeNS.Object3D): void {
  * no skinning: a person would stand in the bind pose, the hair on the head
  * bone floating beside it). Positions and normals are skinned on the CPU,
  * the shader's sum: bindMatrixInverse · Σ wᵢ·boneMatrixᵢ · bindMatrix.
- * Every buffer is a copy: the source is the shared people.glb geometry.
+ * Every buffer is a copy: the source is the shared people-rb.glb geometry.
  */
 export function bakeSkinnedMesh(THREE: ThreeModule, skinned: ThreeNS.SkinnedMesh): ThreeNS.Mesh {
   skinned.updateMatrixWorld(true);

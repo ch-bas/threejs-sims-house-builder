@@ -91,7 +91,7 @@ describe('addPolicy', () => {
     expect(policy).toContain("object-src 'none'");
     expect(policy).toContain("base-uri 'self'");
     expect(policy).toContain("form-action 'none'");
-    expect(policy).toContain("img-src 'self' data:");
+    expect(policy).toContain("img-src 'self' data: blob:");
   });
 });
 
@@ -147,7 +147,7 @@ describe('the visit count origin', () => {
     const counter = countOrigin({ NEXT_PUBLIC_GOATCOUNTER: 'housebuilder' });
     expect(counter).toBe('https://housebuilder.goatcounter.com');
     const html = addPolicy(page(''), 'index.html', null, counter).html;
-    expect(directive(html, 'connect-src')).toBe("connect-src 'self' https://housebuilder.goatcounter.com");
+    expect(directive(html, 'connect-src')).toBe("connect-src 'self' blob: https://housebuilder.goatcounter.com");
     const without = policyOf(addPolicy(page(''), 'index.html').html);
     // Only connect-src changes.
     expect(policyOf(html).replace(' https://housebuilder.goatcounter.com', '')).toBe(without);
@@ -157,7 +157,7 @@ describe('the visit count origin', () => {
     expect(countOrigin({})).toBeNull();
     expect(countOrigin({ NEXT_PUBLIC_GOATCOUNTER: '' })).toBeNull();
     expect(countOrigin({ NEXT_PUBLIC_GOATCOUNTER: '  ' })).toBeNull();
-    expect(directive(addPolicy(page(''), 'index.html', null, null).html, 'connect-src')).toBe("connect-src 'self'");
+    expect(directive(addPolicy(page(''), 'index.html', null, null).html, 'connect-src')).toBe("connect-src 'self' blob:");
   });
 
   it('normalises the code and refuses one that is not a DNS label', () => {

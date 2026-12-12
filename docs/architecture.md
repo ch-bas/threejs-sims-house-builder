@@ -47,13 +47,13 @@ scripts/
 ├── release-notes.d.mts                  Types of release-notes.mjs's export, for its test
 ├── third-party-notices.mjs              Post-build: out/third-party-licenses.txt, the licences of the shipped packages and assets (#569)
 ├── third-party-notices.d.mts            Types of third-party-notices.mjs's exports, for its test
-├── licenses/                            Licence texts of the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign), for third-party-notices.mjs
+├── licenses/                            Licence texts for third-party-notices.mjs: the libraries inside Next's polyfills chunk (core-js, whatwg-fetch, object-assign) and Microsoft Rocketbox (the people files)
 ├── check-bundle.mjs                     CI: gzip sizes of the export (first-load JS, largest chunk, CSS) against bundle-budget.json (#732)
 ├── check-bundle.d.mts                   Types for check-bundle.mjs, for its unit test
 ├── bundle-budget.json                   The gzip budgets check-bundle.mjs enforces; raised with `npm run check:bundle -- --update`
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
-└── build-people-glb.mjs                 Rebuilds assets/people.glb from the Universal Animation Library
+└── build-people-rocketbox.mjs           Builds assets/people-rb.glb and people-rb-more.glb: the people, eight Microsoft Rocketbox avatars and one clip set per skeleton
 components/
 ├── ui/                                  shadcn-style primitives
 └── room-organizer/
@@ -195,10 +195,11 @@ components/
     │   ├── garden-care.ts               The growing garden (#1122): the garden's clock in garden days (four of the time cycle's), planted/watered/picked per plant, plants taken away kept a while (undo, paste, options), growth, thirst and wilting (beds on the ground storey's lot only), ripeness, how a plant is drawn; kept beside the house, never in it
     │   ├── npc-path.ts                  Walker (NPC) free-space grid, regions, A* + string-pulled routes, destinations (#452); a coarser lot grid joined at outside doors (#913)
     │   ├── pet-life.ts                  The pet that lives in the house (#1123): the one that walks, its bed, bowl and cat-tree spots, patches of sun under sunlit windows, needs and the plan picker (eat, nap, perch, follow, wander), the pet flap as its way out to the garden and its popover note when it leads nowhere
-    │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), facing, approach points (from the side or behind for a chair pushed in, #904)
+    │   ├── npc-seats.ts                 Where walkers sit: seat slots (the end of a bed too), the hips against the backrest, facing, approach points (from the side or behind for a chair pushed in, #904), room to stand in front of a table
     │   ├── walker-card.ts               What the walkers show (#906): the needs nothing a walker can reach meets (`strandedNeeds`), the thought bubble's need (`bubbleNeed`), and the card store the walk publishes to at 2 Hz
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
-    │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623)
+    │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623); where each backrest's inner face is
+    │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed) and the seat rules drawn from them
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
@@ -393,8 +394,7 @@ components/
     │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
     │   │   ├── builders-pets.ts         The pet's things (#1123): pet bed, bowls, cat tree, pet flap
     │   │   └── builders-structure.ts    Door, window, stairs
-    │   ├── people-model.ts              people.glb loader, cloning (shared geometry), box picking, clip names
-    │   ├── people-outfits.ts            Body regions from skin weights, outfits, hair on the head bone
+    │   ├── people-model.ts              The people files' loaders (first file, then the six more), the bodies and their clips per skeleton, `pickBody` and the load stage, cloning (shared geometry and textures), box picking, stable seeds
     │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
@@ -464,7 +464,8 @@ components/
     ├── plotcraft/icon.tsx               PlotCraft SVG icon set for UI panels (no icon library)
     ├── plotcraft/tokens.css             PlotCraft design tokens (colours, type, spacing, glass) and HUD classes
     ├── plotcraft/type-floor.ts          Small label sizes, tight line-heights and caps tracking through the hi/zh/ja floor tokens (#1148)
-    ├── assets/people.glb                Rigged mannequin + idle, talk and walk clips (CC0, see assets/README.md)
+    ├── assets/people-rb.glb             The first two people, a woman and a man from Microsoft Rocketbox (MIT), and every body's clips, see assets/README.md
+    ├── assets/people-rb-more.glb        Six more people, three women and three men (meshes and rigs, no clips), fetched after people-rb.glb
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
     │   ├── use-layout-store.ts          Zustand store (reuses the reducer) + selectors
@@ -491,7 +492,7 @@ components/
     │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
-    │   ├── use-people-model.ts          Loads people.glb the first time a person or a walker needs it
+    │   ├── use-people-model.ts          Loads the people files the first time a person or a walker needs them, people-rb.glb then people-rb-more.glb; returns the load stage
     │   ├── use-imported-models.ts       Pins the imported models the house names and says once when one isn't on this device (#1179)
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities
     │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget
