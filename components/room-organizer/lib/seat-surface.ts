@@ -102,15 +102,41 @@ const BACKRESTS: Readonly<Record<string, SeatSurface>> = {
 };
 
 /**
+ * Where the base of a sofa or an armchair stops in front, under the seat,
+ * as a share of the item depth from its centre (+z): the seat and its
+ * cushion stand out over it, as on a real sofa, so a sitter's lower legs
+ * tuck in under the seat and the hips sit back near the backrest
+ * (three/builders/builders-seating.ts).
+ */
+export const UPHOLSTERED_BASE_FRONT = 0.18;
+/** The seat's front edge over that base: a lip this share of the item height thick. */
+export const UPHOLSTERED_SEAT_LIP = 0.1;
+
+/**
  * Seats whose upholstered base goes down to the floor in front: where its
- * front face is, as a share of the item depth from the centre (+z).
+ * front face is, as a share of the item depth from the centre (+z). Only
+ * the base counts: the seat's lip over it is level with the thighs.
  */
 const SOLID_FRONTS: Readonly<Record<string, number>> = {
-  // builders-seating.ts: the seat block, 0.85 d deep, centred.
-  armchair: 0.425,
-  // The body, 0.8 d deep, centred (the cushions stop short of it).
-  sofa: 0.4,
+  armchair: UPHOLSTERED_BASE_FRONT,
+  sofa: UPHOLSTERED_BASE_FRONT,
 };
+
+/**
+ * How far a sitter sinks into a seat's cushions below its surface (m): the
+ * walkers' sitting pose is lowered by it (lib/npc-seats `NpcSeat.sink`), so
+ * the feet reach the floor from a deep, soft seat. It stays within the
+ * seat's lip (`UPHOLSTERED_SEAT_LIP`) plus the 4 cm the thighs rest on.
+ */
+const SEAT_SINKS: Readonly<Record<string, number>> = {
+  sofa: 0.07,
+  armchair: 0.05,
+};
+
+/** How far a sitter sinks into the seat's cushions (m), 0 for a hard seat. */
+export function seatSink(item: Pick<FurnitureItem, 'type'>): number {
+  return Object.hasOwn(SEAT_SINKS, item.type) ? SEAT_SINKS[item.type]! : 0;
+}
 
 /**
  * The front face of a seat's solid base along the item's depth (local z,

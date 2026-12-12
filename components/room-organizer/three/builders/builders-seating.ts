@@ -1,3 +1,4 @@
+import { UPHOLSTERED_BASE_FRONT, UPHOLSTERED_SEAT_LIP } from '../../lib/seat-surface';
 import { type BuilderContext, EDGE, mergeParts, mesh, cornerPositions, lightenHex, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
 import type * as ThreeNS from 'three';
@@ -56,13 +57,18 @@ export function buildArmchair(ctx: BuilderContext): ThreeNS.Group {
   const { THREE, item, baseColor } = ctx;
   const group = new THREE.Group();
   const mat = surfaceMaterial(ctx, baseColor, 'leather', { detailed: true });
-  addPlinth(ctx, group, item.height * 0.15, [[item.width, item.depth * 0.85, 0, 0]]);
+  const { width: w, depth: d, height: h } = item;
+  // The base stops short under the seat (lib/seat-surface): a sitter's legs tuck in.
+  const baseDepth = d * (0.425 + UPHOLSTERED_BASE_FRONT);
+  const baseZ = d * ((UPHOLSTERED_BASE_FRONT - 0.425) / 2);
+  addPlinth(ctx, group, h * 0.15, [[w, baseDepth, 0, baseZ]]);
 
   // Seat, back and arms share the leather: one draw call (#755). The back
   // stays inside the item's box.
-  const { width: w, depth: d, height: h } = item;
+  const lip = h * UPHOLSTERED_SEAT_LIP;
   const upholstery = [
-    part(THREE, w, h * 0.45, d * 0.85, EDGE.upholstery, 0, h * 0.35, 0),
+    part(THREE, w, h * 0.45 - lip, baseDepth, EDGE.upholstery, 0, h * 0.35 - lip / 2, baseZ),
+    part(THREE, w, lip, d * 0.85, EDGE.upholstery, 0, h * 0.575 - lip / 2, 0),
     part(THREE, w, h * 0.65, d * 0.18, EDGE.upholstery, 0, h * 0.675, -d * 0.41),
     ...[-1, 1].map((dx) => part(THREE, w * 0.15, h * 0.5, d * 0.75, EDGE.upholstery, dx * w * 0.42, h * 0.45, 0)),
   ];
@@ -102,9 +108,14 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
   };
 
   if (shape === 'standard') {
-    addPlinth(ctx, group, plinthHeight, [[w, d * 0.8, 0, 0]]);
+    // The base stops short under the seat (lib/seat-surface): a sitter's legs tuck in.
+    const baseDepth = d * (0.4 + UPHOLSTERED_BASE_FRONT);
+    const baseZ = d * ((UPHOLSTERED_BASE_FRONT - 0.4) / 2);
+    const lip = h * UPHOLSTERED_SEAT_LIP;
+    addPlinth(ctx, group, plinthHeight, [[w, baseDepth, 0, baseZ]]);
     addBody([
-      part(THREE, w, h * 0.5, d * 0.8, U, 0, h * 0.4, 0),
+      part(THREE, w, h * 0.5 - lip, baseDepth, U, 0, h * 0.4 - lip / 2, baseZ),
+      part(THREE, w, lip, d * 0.8, U, 0, h * 0.65 - lip / 2, 0),
       part(THREE, w, h * 0.6, d * 0.15, U, 0, h * 0.7, -d * 0.4),
       ...[-1, 1].map((dx) => part(THREE, w * 0.1, h * 0.4, d * 0.7, U, dx * w * 0.45, h * 0.5, 0)),
     ]);
