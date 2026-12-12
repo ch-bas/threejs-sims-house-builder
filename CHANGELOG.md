@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - On phones and tablets the plan is framed below the notes hint, so it covers nothing ([#1188](https://github.com/ch-bas/threejs-sims-house-builder/issues/1188))
 - Moving, mirroring or copying a room takes its plan notes and pinned dimensions along; a copy past the note limits is refused with the reason ([#1189](https://github.com/ch-bas/threejs-sims-house-builder/issues/1189))
 
+### Dependencies
+- Updated the Radix label and slot primitives, jsdom (tests only) and the CI Node setup action
+
 ## [2.5.0] - 2026-12-11
 
 **Building & sharing** adds half walls, L- and U-shaped stairs with a landing, your own 3D models as furniture, and text notes on the plan. A QR code takes the house from the computer to a phone in one scan, ready for AR. A text summary of the house reads it out for screen readers, and overlays no longer tell good from bad by red and green alone.
