@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { buildNpcNav } from '../lib/npc-path';
 import { type PeopleModel, addSkeletonClips, pickBody, preparePeopleModel } from '../three/people-model';
-import { type NpcState, createNpc, redressNpc, stepNpcs } from './use-npcs';
+import { type NpcState, createNpc, redressNpc, redressWalkers, stepNpcs } from './use-npcs';
 
 // #1211: walkers dressed with the first file's two bodies, then given their own in place.
 const FRAME = 1 / 30;
@@ -114,5 +114,28 @@ describe('walkers dressed from the first file (#1211)', () => {
     const old = person(npc);
     expect(redressNpc(THREE, npc, full)).toBe('same');
     expect(person(npc)).toBe(old);
+  });
+});
+
+describe('the swap spread over steps (#1211 review)', () => {
+  it('one walker a call, the rest on later calls; all at once under reduced motion', () => {
+    const make = () => {
+      const scene = new THREE.Scene();
+      // Seeds 2, 3, 4, 5: bodies of the second file.
+      const npcs = [2, 3, 4, 5].map((seed) => createNpc(THREE, scene, nav, 0, 0, seed, first, []));
+      return { npcs, storeys: new Map([['f0', { npcs }]]) };
+    };
+    const own = (npc: NpcState) => npc.anim!.bodyName === pickBody(full, npc.nameSeed!).name;
+    const { npcs, storeys } = make();
+    const stage: { THREE: typeof THREE; redressing?: PeopleModel | null } = { THREE };
+    expect(redressWalkers(stage, storeys, full, false)).toBe(true);
+    expect(npcs.filter(own)).toHaveLength(1);
+    expect(stage.redressing).toBe(full);
+    for (let call = 0; call < 3; call++) redressWalkers(stage, storeys, full, false);
+    expect(npcs.every(own)).toBe(true);
+    expect(stage.redressing).toBeNull();
+    const still = make();
+    redressWalkers(stage, still.storeys, full, true);
+    expect(still.npcs.every(own)).toBe(true);
   });
 });
