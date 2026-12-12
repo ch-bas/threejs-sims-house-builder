@@ -25,7 +25,7 @@ import { INITIAL_GROUND_FLOOR, INITIAL_LAYOUT } from '../lib/initial-layout';
 import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, type WallGap } from '../lib/opening-snap';
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
-import { isPersonBodyName, nextPersonBody } from '../lib/person-look';
+import { isPersonBodyName, isPersonPose, nextPersonBody } from '../lib/person-look';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
@@ -100,6 +100,7 @@ import type {
   WallPattern,
   FootprintCutout,
   PersonBodyName,
+  PersonPose,
 } from '../lib/types';
 
 // ---------------------------------------------------------------------------
@@ -140,6 +141,7 @@ export type LayoutAction =
   | { type: 'setSignalRange'; id: string; range: number }
   | { type: 'setColor'; id: string; color: string }
   | { type: 'setPersonBody'; id: string; body: PersonBodyName }
+  | { type: 'setPersonPose'; id: string; pose: PersonPose }
   | { type: 'setLocked'; id: string; locked: boolean }
   | { type: 'toggleMirror'; id: string }
   | { type: 'toggleSwingOut'; id: string }
@@ -904,6 +906,12 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'setPersonBody':
       return patchItem(state, action.id, (item) =>
         item.type !== 'person' || !isPersonBodyName(action.body) ? null : { personBody: action.body }
+      );
+
+    // The still pose a placed person stands in (#1202): looks too, so a lock doesn't refuse it.
+    case 'setPersonPose':
+      return patchItem(state, action.id, (item) =>
+        item.type !== 'person' || !isPersonPose(action.pose) ? null : { personPose: action.pose }
       );
 
     case 'setLocked':

@@ -12,4 +12,12 @@ export const people: Translation<typeof en> = {
   male3: '男性、ツイードのジャケット',
   female4: '女性、ワインレッドのジャケット',
   male4: '男性、黒のTシャツ',
+  pose: 'ポーズ',
+  poseGroup: 'この人物の立ち方',
+  poseStanding: '立つ',
+  poseLooking: '見回す',
+  poseTalking: '話す',
+  poseListening: '聞く',
+  posePhone: 'スマホ',
+  poseWaving: '手を振る',
 };

@@ -204,7 +204,7 @@ components/
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623); where each backrest's inner face is; where a sofa's or an armchair's base stops under the seat, and how far a sitter sinks into its cushions
     │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed) and the seat rules drawn from them
-    │   ├── person-look.ts               Who a placed person is (#1201): `personBody` (absent is the body its id's hash gives, as before), the storey's next body for the catalogue card
+    │   ├── person-look.ts               Who a placed person is and how they stand (#1201, #1202): `personBody` and `personPose` (absent is what the id's hash gives, as before), the storey's next body for the catalogue card
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
@@ -318,7 +318,7 @@ components/
     │   │   ├── wall-paint.ts            The wall paint panel (#1039): surfaces, finishes, palettes, faces, sides, wall visibility (one per language folder, fr/zh/ja too)
     │   │   ├── takeoff.ts               The materials estimate, the shopping list and the furniture cut-outs (#1105, #1127, #1126; one per language folder)
     │   │   ├── qr.ts                    The QR code dialog and the AR hand-off (#1177; one per language folder)
-    │   │   ├── people.ts                Placed people: the person picker and the eight bodies' names (#1201; one per language folder)
+    │   │   ├── people.ts                Placed people: the person and pose pickers, the eight bodies' and the poses' names (#1201, #1202; one per language folder)
     │   │   ├── fix-career-a.ts          Career fixes (#1133, #1136, #1137): a level lost at hand-over, paid re-rolls of the offers, day means on the rating card (one per language folder)
     │   │   ├── fix-build-shape.ts       Why a resize of the house is refused (#1138; one per language folder)
     │   │   ├── fix-notes.ts             Why a room copy with its plan notes or pins is refused (#1189; one per language folder)
@@ -394,7 +394,7 @@ components/
     │   │   ├── builders-outdoor.ts      Fence, pool, BBQ, mailbox, etc.
     │   │   ├── builders-decor-ii.ts     Catalogue II (#1035): chandelier, wall light, arc floor lamp, upright piano, aquarium, hi-fi, cactus, indoor palm; rod and ring helpers
     │   │   ├── builders-garden-ii.ts    Catalogue II (#1035): sun lounger, parasol, hammock, swing set, trampoline, garden shed, vegetable patch, fire pit
-    │   │   ├── builders-people.ts       Person (rigged, else procedural; the chosen body, #1201), pet
+    │   │   ├── builders-people.ts       Person (rigged, else procedural; the chosen body and pose, #1201, #1202), pet
     │   │   ├── human-figure.ts          Procedural jointed figure + walk pose
     │   │   ├── builders-hearth.ts       Fireplace, wood-burning stove, column, room divider (Catalogue II, #1034)
     │   │   ├── builders-flex.ts         Flex and multigenerational pieces (#1114): fold-down wall bed, grab rail, level-access shower, stair lift
@@ -612,7 +612,7 @@ components/
         ├── color-swatch-picker.tsx      Shared swatch + recent-colours picker
         ├── eyedropper-button.tsx        The colour picker's pipette (#1116)
         ├── variant-dots.tsx             Colour dots on a catalogue tile, and the per-tile colour picks (#621)
-        ├── person-picker.tsx            A placed person's body picker (#1201): the eight portraits in the popover and the resize panel, the catalogue card's portrait
+        ├── person-picker.tsx            A placed person's body and pose pickers (#1201, #1202) in the popover and the resize panel, the catalogue card's portrait
         ├── slider-row.tsx               Shared label + range + readout row
         ├── floor-switcher.tsx
         ├── walls-panel.tsx

@@ -1,14 +1,14 @@
 /**
- * Who a placed person is (#1201). A person item may carry `personBody`
- * (one of the eight bodies of lib/person-measures); without it the person
- * keeps the body its id's hash gives, as
- * every house saved before the choice existed does, so those houses look
- * the same. Pure: the builder (three/builders/builders-people.ts), the
+ * Who a placed person is and how they stand (#1201, #1202). A person item
+ * may carry `personBody` (one of the eight bodies of lib/person-measures)
+ * and `personPose`; without them it keeps the body and the pose its id's
+ * hash gives, as every house saved before the choice existed does, so
+ * those houses look the same. Pure: the builder (three/builders/builders-people.ts), the
  * picker and the reducer read the same answers.
  */
 
 import { PERSON_BODIES } from './person-measures';
-import type { FurnitureItem, PersonBodyName } from './types';
+import type { FurnitureItem, PersonBodyName, PersonPose } from './types';
 
 /** The bodies, in PERSON_BODIES order (women and men alternating). */
 export const PERSON_BODY_NAMES: readonly PersonBodyName[] = PERSON_BODIES.map((spec) => spec.name as PersonBodyName);
@@ -57,4 +57,36 @@ export function nextPersonBody(items: readonly Pick<FurnitureItem, 'id' | 'type'
   let best = PERSON_BODY_NAMES[0]!;
   for (const name of PERSON_BODY_NAMES) if (uses.get(name)! < uses.get(best)!) best = name;
   return best;
+}
+
+/** The poses a placed person can be given, in the picker's order (#1202). */
+export const PERSON_POSES: readonly PersonPose[] = ['standing', 'looking', 'talking', 'listening', 'phone', 'waving'];
+
+const POSE_SET: ReadonlySet<string> = new Set(PERSON_POSES);
+
+export function isPersonPose(value: unknown): value is PersonPose {
+  return typeof value === 'string' && POSE_SET.has(value);
+}
+
+/**
+ * The poses an unchosen person is given by its id's hash (#1194): mostly
+ * standing, else a moment of looking round, listening, talking or looking
+ * at the phone. Never waving: that one is only ever chosen.
+ */
+const HASHED_POSES: readonly PersonPose[] = ['standing', 'standing', 'standing', 'looking', 'listening', 'talking', 'phone', 'looking'];
+
+/**
+ * Which pose the seed gives and how far into its clip (0 to 1). The high
+ * bits of a multiply, so the pose doesn't follow the body (which takes the
+ * seed modulo the bodies, decided by the low bits).
+ */
+export function hashedPose(seed: number): { pose: PersonPose; at: number } {
+  const mixed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) >>> 0;
+  const mixedAgain = Math.imul(mixed ^ (mixed >>> 12), 0x297a2d39) >>> 0;
+  return { pose: HASHED_POSES[(mixed >>> 24) % HASHED_POSES.length]!, at: ((mixedAgain >>> 16) % 1000) / 1000 };
+}
+
+/** The pose a placed person stands in: its own choice, else the one its id's hash picks. */
+export function personPoseOf(item: Pick<FurnitureItem, 'id' | 'personPose'>): PersonPose {
+  return isPersonPose(item.personPose) ? item.personPose : hashedPose(personSeed(item.id)).pose;
 }
