@@ -144,7 +144,7 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     const pillowColors: ReadonlyArray<number> = [0xf2d488, 0xeb9d6b, 0x9ec6c0];
     const armTop = h * 0.7;
     const armFront = d * 0.4;
-    const pillowLength = Math.min(0.34, armFront * 0.95);
+    const pillowLength = Math.min(0.3, armFront * 0.83);
     const pillowThickness = Math.min(0.11, w * 0.1 * 0.75);
     const pillowHeight = Math.min(0.22, (h - armTop) * 0.95);
     for (const dx of [-1, 1]) {

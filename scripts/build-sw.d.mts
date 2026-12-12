@@ -6,6 +6,8 @@ export type SwRoute = 'static' | 'page' | 'fresh';
 
 export function precacheEntries(files: readonly string[]): string[];
 
+export function onDemandEntries(entries: readonly string[]): string[];
+
 export function pageMarker(html: string): string;
 
 export function sha256(bytes: string | Uint8Array): string;
@@ -18,7 +20,7 @@ export function pageFallback(url: string, scope: string): string;
 
 export function contentType(entry: string): string;
 
-export function workerSource(build: { hashes: Readonly<Record<string, string>> }): string;
+export function workerSource(build: { hashes: Readonly<Record<string, string>>; onDemand?: readonly string[] }): string;
 
 export function removalWorkerSource(): string;
 

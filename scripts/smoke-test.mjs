@@ -23,7 +23,10 @@
 //    chooser), and Reload must hand over and reload that page exactly once,
 //    the other window left alone (#933, from the local origin: see checkUpdate);
 // 5. after the desktop load, once the service worker is active, a reload
-//    with the network gone must open the editor from its precache (#933).
+//    with the network gone must open the editor from its precache (#933),
+//    having fetched neither on-demand people file (#1210); then a house with
+//    a person, opened once online, must open offline with all three people
+//    files answered by the worker.
 //
 // Browser: `playwright` if installed (its own Chromium), else `playwright-core`
 // with an installed Chrome. SMOKE_BROWSER_CHANNEL picks a channel ("chrome"),
@@ -94,6 +97,8 @@ async function fileFor(urlPath) {
  * can't answer ends that response, never the run.
  */
 let served = 0;
+/** The paths the server answered, in order. */
+const servedPaths = [];
 /** Set by the update check: sw.js is then served as a newer build's. */
 let workerUpdated = false;
 const IS_MINE_ANSWER = 'answer.postMessage(PRECACHE.includes(data.marker));';
@@ -117,6 +122,7 @@ function serve(basePath) {
     };
     try {
       const { pathname } = new URL(req.url ?? '/', 'http://localhost');
+      servedPaths.push(pathname);
       const inBase = basePath === '' || pathname === basePath || pathname.startsWith(`${basePath}/`);
       const file = inBase ? await fileFor(pathname.slice(basePath.length)) : null;
       if (file === undefined) return plain(400);
@@ -159,21 +165,38 @@ let site = { origin: '', local: '' };
 /** A browser context whose requests to the site origin reach the local server. */
 async function newContext(browser, options) {
   const context = await browser.newContext(options);
-  if (site.origin !== site.local) {
-    await context.route(
-      (url) => url.origin === site.origin,
-      async (route) => {
-        const url = new URL(route.request().url());
-        try {
-          const response = await route.fetch({ url: `${site.local}${url.pathname}${url.search}`, maxRedirects: 0 });
-          await route.fulfill({ response });
-        } catch {
-          await route.abort('connectionfailed').catch(() => undefined);
-        }
-      },
-    );
-  }
+  await routeToLocal(context);
   return context;
+}
+
+/** Answers the context's requests to the site origin from the local server. */
+async function routeToLocal(context) {
+  if (site.origin === site.local) return;
+  await context.route(
+    (url) => url.origin === site.origin,
+    async (route) => {
+      const url = new URL(route.request().url());
+      try {
+        const response = await route.fetch({ url: `${site.local}${url.pathname}${url.search}`, maxRedirects: 0 });
+        await route.fulfill({ response });
+      } catch {
+        await route.abort('connectionfailed').catch(() => undefined);
+      }
+    },
+  );
+}
+
+/** Every request to the site fails, routed or not: only the worker can answer. */
+async function goOffline(context) {
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await context.route(() => true, (route) => route.abort('internetdisconnected'));
+  await context.setOffline(true);
+}
+
+async function goOnline(context) {
+  await context.unrouteAll({ behavior: 'ignoreErrors' });
+  await context.setOffline(false);
+  await routeToLocal(context);
 }
 
 async function loadChromium() {
@@ -238,6 +261,7 @@ async function checkEditor(launch, origin, basePath, name, contextOptions, { off
   const page = await context.newPage();
   await page.addInitScript(RECORD_CSP_VIOLATIONS);
   watch(page, name);
+  const servedBefore = servedPaths.length;
   // One document only: a reload here means the head watchdog or the chunk
   // recovery fired on a healthy build (the 20 s watchdog on a slow runner).
   let loads = 0;
@@ -257,7 +281,13 @@ async function checkEditor(launch, origin, basePath, name, contextOptions, { off
     for (const violation of violations) fail(name, `CSP violation: ${violation}`);
     if (loads !== 1) fail(name, `expected no reload (1 document), saw ${loads}`);
     if (name === 'desktop') await checkForcedColours(page, name);
-    if (offline) await checkOffline(context, page, name);
+    if (offline) {
+      await checkOffline(context, page, name);
+      // A visit that never shows people fetches neither on-demand file, the worker's install included (#1210).
+      const people = servedPaths.slice(servedBefore).filter((p) => ON_DEMAND_PEOPLE.test(p));
+      if (people.length > 0) fail(`${name} offline`, `fetched people files no person needed: ${people.join(', ')}`);
+      await checkOfflinePeople(context, page, name);
+    }
   } catch (err) {
     fail(name, `${err instanceof Error ? err.message.split('\n')[0] : String(err)} (after ${loads} document(s))`);
   } finally {
@@ -421,9 +451,7 @@ async function checkOffline(context, page, check) {
   );
   if (!scope) return fail(name, 'no service worker became active');
   trace(name, 'worker active at', scope);
-  await context.unrouteAll({ behavior: 'ignoreErrors' });
-  await context.route(() => true, (route) => route.abort('internetdisconnected'));
-  await context.setOffline(true);
+  await goOffline(context);
   const before = served;
   await page.reload({ waitUntil: 'load' });
   const controlled = await page.evaluate(() => navigator.serviceWorker.controller !== null);
@@ -436,6 +464,85 @@ async function checkOffline(context, page, check) {
   if (!scripts.some((src) => src.endsWith(`/${marker}`))) fail(name, `the page offline is not this build's (no ${marker})`);
   if (served !== before) fail(name, `${served - before} request(s) reached the server while offline`);
   await screenshot(page, name.replace(' ', '-'));
+}
+
+/** The people files cached on first fetch rather than at install (scripts/build-sw.mjs `onDemandEntries`). */
+const ON_DEMAND_PEOPLE = /\/_next\/static\/media\/people-rb-(more|clips)\.[^/]+\.glb$/;
+const PEOPLE_FILES = /\/_next\/static\/media\/people-rb(-more|-clips)?\.[^/]+\.glb$/;
+/** A saved house with one person in it: it loads all three people files. */
+const PEOPLE_HOUSE = {
+  name: 'Smoke test people',
+  width: 6,
+  height: 5,
+  floors: [
+    {
+      id: 'smoke-floor',
+      name: 'Ground Floor',
+      floorColor: '#c8b89a',
+      items: [
+        { id: 'smoke-person', type: 'person', category: 'people', name: 'Adult', width: 0.5, depth: 0.3, height: 1.75, color: '#8FA3BF', icon: '🧍', price: 0, position: { x: 0, z: 0 }, rotation: 0 },
+      ],
+    },
+  ],
+};
+
+/** Waits until the page has had an OK answer for each people file, from the network or the worker. */
+async function peopleAnswered(page, ms) {
+  const answered = new Set();
+  const onResponse = (res) => {
+    const match = PEOPLE_FILES.exec(new URL(res.url()).pathname);
+    if (match && res.ok()) answered.add(match[1] ?? '');
+  };
+  page.on('response', onResponse);
+  const deadline = Date.now() + ms;
+  while (answered.size < 3 && Date.now() < deadline) await sleep(250);
+  page.off('response', onResponse);
+  return answered.size;
+}
+
+/**
+ * 5b. People offline (#1210): the extra people and the everyday clips are
+ * left out of the precache, cached the first time a house with people
+ * fetches them. Online, the page opens a house with a person (all three
+ * files); once the worker holds the two on-demand files, a reload with the
+ * network gone must answer all three from its cache.
+ */
+async function checkOfflinePeople(context, page, check) {
+  const name = `${check} people offline`;
+  await goOnline(context);
+  // Written before the page's own scripts run, so the outgoing page's save can't overwrite it.
+  await context.addInitScript((house) => {
+    localStorage.setItem('standalone-room-organizer-layout', JSON.stringify(house));
+  }, PEOPLE_HOUSE);
+  const answering = peopleAnswered(page, READY_TIMEOUT_MS);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__pcReady === true, null, { timeout: READY_TIMEOUT_MS });
+  const online = await answering;
+  if (online !== 3) return fail(name, `online, ${online} of the 3 people files loaded`);
+  trace(name, 'people loaded online');
+  // The worker stores them beside its answer: wait until both are in.
+  const cached = await until(
+    page,
+    () =>
+      caches.keys().then(async (names) => {
+        const own = names.filter((n) => n.startsWith('pc-shell:'));
+        if (own.length !== 1) return false;
+        const keys = await (await caches.open(own[0])).keys();
+        return keys.filter((request) => /\/people-rb-(more|clips)\.[^/]+\.glb$/.test(new URL(request.url).pathname)).length === 2;
+      }),
+    30_000,
+  );
+  if (!cached) return fail(name, 'the worker did not keep the people files it fetched');
+  await goOffline(context);
+  const before = served;
+  const offline = peopleAnswered(page, READY_TIMEOUT_MS);
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.__pcReady === true, null, { timeout: READY_TIMEOUT_MS });
+  const count = await offline;
+  if (count !== 3) fail(name, `offline, ${count} of the 3 people files loaded`);
+  if (served !== before) fail(name, `${served - before} request(s) reached the server while offline`);
+  trace(name, 'people loaded offline');
+  await screenshot(page, name.replaceAll(' ', '-'));
 }
 
 async function checkNotFound(browser, origin, basePath) {

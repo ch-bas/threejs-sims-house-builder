@@ -352,7 +352,7 @@ describe('the sofa’s throw pillows stay clear of a sitter on an end seat (#121
       const box = bounds(pillow);
       expect(Math.min(Math.abs(box.min.x), Math.abs(box.max.x))).toBeGreaterThanOrEqual(armInner);
       expect(Math.max(Math.abs(box.min.x), Math.abs(box.max.x))).toBeLessThanOrEqual(item.width / 2);
-      expect(box.min.z).toBeGreaterThanOrEqual(0);
+      expect(box.min.z).toBeGreaterThanOrEqual(0.04);
       expect(box.max.z).toBeLessThanOrEqual(item.depth * 0.4);
       expect(box.min.y).toBeGreaterThanOrEqual(item.height * 0.7 - 0.015);
       expect(box.max.y).toBeLessThanOrEqual(item.height);
