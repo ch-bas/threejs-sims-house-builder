@@ -42,21 +42,27 @@ describe('standing at a stop (#1194)', () => {
 
 describe('in a seat (#1194)', () => {
   it('eats and works at the desk with the arms on the top', () => {
-    expect(seatedClip({ using: 'hunger', watchingTv: false, asleep: false }, fixed(0))).toBe('sitTable');
+    expect(seatedClip({ using: 'hunger', watchingTv: false, asleep: false, atTop: true }, fixed(0))).toBe('sitTable');
     // Fun in a seat facing no TV: the computer.
-    expect(seatedClip({ using: 'fun', watchingTv: false, asleep: false }, fixed(0))).toBe('sitTable');
+    expect(seatedClip({ using: 'fun', watchingTv: false, asleep: false, atTop: true }, fixed(0))).toBe('sitTable');
+  });
+
+  it('keeps the arms off a table that isn’t there: the computer seen from the sofa (review of #1194)', () => {
+    expect(seatedClip({ using: 'hunger', watchingTv: false, asleep: false, atTop: false }, fixed(0))).not.toBe('sitTable');
+    expect(seatedClip({ using: 'fun', watchingTv: false, asleep: false, atTop: false }, fixed(0))).not.toBe('sitTable');
+    expect(seatedClip({ using: 'fun', watchingTv: false, asleep: false, atTop: false }, fixed(0.99))).toBe('sitIdle');
   });
 
   it('watches TV and sleeps still', () => {
-    expect(seatedClip({ using: 'fun', watchingTv: true, asleep: false }, fixed(0))).toBe('sitIdle');
-    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: true }, fixed(0))).toBe('sitIdle');
+    expect(seatedClip({ using: 'fun', watchingTv: true, asleep: false, atTop: false }, fixed(0))).toBe('sitIdle');
+    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: true, atTop: false }, fixed(0))).toBe('sitIdle');
   });
 
   it('rests on the sofa now and then with the phone, as it does just sitting', () => {
-    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: false }, fixed(SEATED_PHONE_CHANCE - 0.01))).toBe('sitPhone');
-    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: false }, fixed(SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
-    expect(seatedClip({ using: null, watchingTv: false, asleep: false }, fixed(IDLE_SEATED_PHONE_CHANCE - 0.01))).toBe('sitPhone');
-    expect(seatedClip({ using: null, watchingTv: false, asleep: false }, fixed(IDLE_SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
+    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: false, atTop: false }, fixed(SEATED_PHONE_CHANCE - 0.01))).toBe('sitPhone');
+    expect(seatedClip({ using: 'energy', watchingTv: false, asleep: false, atTop: false }, fixed(SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
+    expect(seatedClip({ using: null, watchingTv: false, asleep: false, atTop: false }, fixed(IDLE_SEATED_PHONE_CHANCE - 0.01))).toBe('sitPhone');
+    expect(seatedClip({ using: null, watchingTv: false, asleep: false, atTop: false }, fixed(IDLE_SEATED_PHONE_CHANCE + 0.01))).toBe('sitIdle');
   });
 });
 

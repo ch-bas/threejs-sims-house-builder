@@ -50,17 +50,35 @@ function blinkGap(seed: number, n: number): number {
   return BLINK_GAP[0] + hash01(seed, n) * (BLINK_GAP[1] - BLINK_GAP[0]);
 }
 
+/** Blinks in a person's cycle: it repeats every this many (minutes), unnoticed. */
+const BLINK_CYCLE = 64;
+
+/**
+ * A person's blink gaps, one cycle of them, and their sum last: worked out
+ * once per person (`NpcFace.blinks` in hooks/use-npcs) rather than on every
+ * frame (`blinkAt`).
+ */
+export function blinkCycle(seed: number): Float32Array {
+  const gaps = new Float32Array(BLINK_CYCLE + 1);
+  let sum = 0;
+  for (let n = 0; n < BLINK_CYCLE; n++) {
+    gaps[n] = blinkGap(seed, n);
+    sum += gaps[n]!;
+  }
+  gaps[BLINK_CYCLE] = sum;
+  return gaps;
+}
+
 /**
  * How shut the eyelids are at time `t` (s): 0 open, 1 shut, in short
- * blinks every 2–5 s at irregular gaps, each person on its own beat. The
- * gaps repeat every 64 blinks (minutes), unnoticed.
+ * blinks every 2–5 s at irregular gaps, each person on its own beat
+ * (`blinkCycle`, pass it in to save working it out again).
  */
-export function blinkAt(t: number, seed: number): number {
-  let cycle = 0;
-  for (let n = 0; n < 64; n++) cycle += blinkGap(seed, n);
-  let local = ((t % cycle) + cycle) % cycle;
-  for (let n = 0; n < 64; n++) {
-    const gap = blinkGap(seed, n);
+export function blinkAt(t: number, seed: number, cycle: Float32Array = blinkCycle(seed)): number {
+  const total = cycle[BLINK_CYCLE]!;
+  let local = ((t % total) + total) % total;
+  for (let n = 0; n < BLINK_CYCLE; n++) {
+    const gap = cycle[n]!;
     if (local < gap) {
       const into = gap - local;
       if (into >= BLINK_SECONDS) return 0;

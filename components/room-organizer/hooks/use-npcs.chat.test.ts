@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { type PlayerBody, createNpcBody } from '../lib/npc-bodies';
 import { MAX_PATH_POINTS, type NpcNav, buildNpcNav } from '../lib/npc-path';
-import { type NpcExtraClip, type NpcState, stepNpcs } from './use-npcs';
+import { PEOPLE_CLIPS, type PeopleModel } from '../three/people-model';
+import { type NpcExtraClip, type NpcState, addEverydayClips, stepNpcs } from './use-npcs';
 
 // Chats (#1195), greetings and faces (#1196) on rigged walkers standing about.
 const FRAME = 1 / 30;
@@ -13,6 +14,12 @@ function makeNav(): NpcNav {
   return nav;
 }
 const OPEN = makeNav();
+/** The same room split down the middle (x = 0) by a partition, no door. */
+const SPLIT = (() => {
+  const nav = buildNpcNav({ items: [], interiorWalls: [{ id: 'w', x1: 0, z1: -4, x2: 0, z2: 4 }], keepOut: [], roomWidth: 8, roomDepth: 8 });
+  if (!nav) throw new Error('no nav');
+  return nav;
+})();
 
 /** A rigged walker standing at (x, z) for `pause` seconds, with every everyday clip (empty ones). */
 function standing(id: number, x: number, z: number, pause = 6): NpcState {
@@ -130,6 +137,11 @@ describe('walkers chat (#1195)', () => {
         }
       }
       expect(Math.max(openA, openB)).toBeGreaterThan(0.05);
+      // The blink cycle is worked out once per walker, not every frame (review of #1196).
+      const blinks = a.face!.blinks;
+      expect(blinks).toBeInstanceOf(Float32Array);
+      stepNpcs(npcs, FRAME, OPEN, 0, () => 0.5);
+      expect(a.face!.blinks).toBe(blinks);
       // The one who just stopped talking closes within a few frames.
       expect(listenerOpen).toBeLessThan(6);
     });
@@ -143,6 +155,19 @@ describe('walkers chat (#1195)', () => {
     busy[1]!.using = 'hunger';
     stepNpcs(busy, FRAME, OPEN, 0, () => 0);
     expect(busy[0]!.chat ?? null).toBeNull();
+  });
+
+  it('nobody chats through a wall (review of #1195)', () => {
+    const a = standing(1, -0.6, 0);
+    const b = standing(2, 0.6, 0);
+    stepNpcs([a, b], FRAME, SPLIT, 0, () => 0);
+    expect(a.chat ?? null).toBeNull();
+    expect(b.chat ?? null).toBeNull();
+    // The same two in one room do.
+    const c = standing(3, -2.2, 0);
+    const d = standing(4, -1.0, 0);
+    stepNpcs([c, d], FRAME, SPLIT, 0, () => 0);
+    expect(c.chat).toBeTruthy();
   });
 
   it('a chat whose other walker has gone ends at once', () => {
@@ -173,6 +198,33 @@ describe('walkers greet the player (#1194)', () => {
     expect(clipOf(npc)).toBe('idle');
   });
 
+  it('nobody waves through a wall, or at a player on another storey (review of #1194)', () => {
+    const behind = standing(1, -0.8, 0);
+    behind.chatTried = true;
+    stepNpcs([behind], FRAME, SPLIT, 0, () => 0.5, undefined, player(0.8, 0));
+    expect(clipOf(behind)).toBe('idle');
+    const below = standing(2, 0, 0);
+    below.chatTried = true;
+    stepNpcs([below], FRAME, OPEN, 0, () => 0.5, undefined, { ...player(0, 2), floorIndex: 1 });
+    expect(clipOf(below)).toBe('idle');
+  });
+
+  it('go back to standing when the wave is over, even at a stop with the phone (review of #1194)', () => {
+    const npc = standing(1, 0, 0, 8);
+    npc.chatTried = true;
+    const phone = npc.anim!.extra!.phoneTalk!;
+    phone.play();
+    npc.anim!.current = phone;
+    npc.phone = 'call';
+    stepNpcs([npc], FRAME, OPEN, 0, () => 0.5, undefined, player(0, 2));
+    expect(clipOf(npc)).toBe('wave');
+    // The wave lasts 2 s; well before the stop's 8 s are over, it stands again.
+    for (let i = 0; i < 30 * 2.5; i++) stepNpcs([npc], FRAME, OPEN, 0, () => 0.5, undefined, player(0, 2));
+    expect(npc.mode).toBe('pause');
+    expect(clipOf(npc)).toBe('idle');
+    expect(npc.phone ?? null).toBeNull();
+  });
+
   it('nobody waves at a player far off, or while busy', () => {
     const far = standing(1, 0, 0);
     far.chatTried = true;
@@ -183,5 +235,26 @@ describe('walkers greet the player (#1194)', () => {
     busy.using = 'fun';
     stepNpcs([busy], FRAME, OPEN, 0, () => 0.5, undefined, player(0, 2));
     expect(clipOf(busy)).toBe('idle');
+  });
+});
+
+describe('the everyday clips coming after the walkers (review of #1194)', () => {
+  it('are added to a walker in place: no respawn, the same mixer, its stroll paced', () => {
+    const npc = standing(1, 0, 0);
+    // Dressed before the clips file: the first file's clips only.
+    npc.anim!.extra = { talk: npc.anim!.extra!.talk!, wave: npc.anim!.extra!.wave! };
+    npc.anim!.bodyName = 'female';
+    const talk = npc.anim!.extra.talk;
+    const clips = Object.values(PEOPLE_CLIPS).map((name) => new THREE.AnimationClip(name, 2, []));
+    const model = { bodies: [{ name: 'female', skeleton: 'female', animations: clips }] } as unknown as PeopleModel;
+    const group = npc.group;
+    expect(addEverydayClips(THREE, npc, model)).toBe(true);
+    expect(npc.group).toBe(group);
+    expect(npc.anim!.extra!.talk).toBe(talk);
+    expect(npc.anim!.extra!.listen?.getClip().name).toBe('listen');
+    expect(npc.anim!.extra!.sitPhone).toBeTruthy();
+    expect(npc.anim!.extra!.stroll!.timeScale).toBeLessThan(1);
+    // Twice is nothing new.
+    expect(addEverydayClips(THREE, npc, model)).toBe(false);
   });
 });

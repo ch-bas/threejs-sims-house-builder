@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLINK_GAP, BLINK_SECONDS, SMILE_RISE, blinkAt, easeToward, hash01, mouthAt, restingFace, smileAt } from './face-motion';
+import { BLINK_GAP, BLINK_SECONDS, SMILE_RISE, blinkAt, blinkCycle, easeToward, hash01, mouthAt, restingFace, smileAt } from './face-motion';
 
 describe('blinks (#1196)', () => {
   it('shut briefly every few seconds, at irregular gaps, each person on its own beat', () => {
@@ -93,5 +93,14 @@ describe('smiles and easing (#1196)', () => {
     }
     expect(sum / 2000).toBeGreaterThan(0.45);
     expect(sum / 2000).toBeLessThan(0.55);
+  });
+});
+
+describe('blinkCycle (review of #1196)', () => {
+  it('works a person’s blinks out once: the cached cycle blinks exactly as the uncached one', () => {
+    for (const seed of [0, 7, 1234]) {
+      const cycle = blinkCycle(seed);
+      for (let t = 0; t < 400; t += 0.037) expect(blinkAt(t, seed, cycle)).toBe(blinkAt(t, seed));
+    }
   });
 });

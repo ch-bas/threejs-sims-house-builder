@@ -65,18 +65,22 @@ export interface SeatedFor {
   /** Watching a TV from the seat (#910). */
   watchingTv: boolean;
   asleep: boolean;
+  /** A table or a desk top in front of the seat (`NpcSeat.atTop`). */
+  atTop: boolean;
 }
 
 /**
  * In a seat: at a table to eat, or at the desk with the computer, the arms
- * on the top (`sitTable`); resting on the sofa or just sitting, now and then
+ * on the top (`sitTable`, only with a top in front); resting on the sofa or just sitting, now and then
  * the phone in hand; asleep or watching TV, still. One random draw at most.
  */
 export function seatedClip(seated: Readonly<SeatedFor>, random: () => number): SeatedClip {
   if (seated.asleep || seated.watchingTv) return 'sitIdle';
-  // The meal (#904), or fun in a seat facing no TV: the computer's desk.
-  if (seated.using === 'hunger' || seated.using === 'fun') return 'sitTable';
-  if (seated.using === 'energy') return random() < SEATED_PHONE_CHANCE ? 'sitPhone' : 'sitIdle';
+  // At a table or a desk, the arms on the top: the meal (#904), or the computer.
+  if (seated.atTop && (seated.using === 'hunger' || seated.using === 'fun')) return 'sitTable';
+  if (seated.using === 'hunger') return 'sitIdle';
+  // Fun with no top in front (the computer seen from the sofa): the phone, now and then.
+  if (seated.using === 'energy' || seated.using === 'fun') return random() < SEATED_PHONE_CHANCE ? 'sitPhone' : 'sitIdle';
   if (seated.using === null) return random() < IDLE_SEATED_PHONE_CHANCE ? 'sitPhone' : 'sitIdle';
   return 'sitIdle';
 }

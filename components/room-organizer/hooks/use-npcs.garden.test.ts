@@ -122,6 +122,27 @@ describe('walkers in the garden (#913)', () => {
     expect(strolled).toBe(true);
   });
 
+  it('strolls into and out of the garden bench at the stroll’s pace, its feet not sliding (review of #1194)', () => {
+    const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });
+    const stroll = npc.anim!.mixer.clipAction(new THREE.AnimationClip('stroll', 1, []));
+    npc.anim!.extra = { stroll };
+    const random = seeded(913);
+    let stepsChecked = 0;
+    let left = false;
+    for (let t = 0; t < 120 && !left; t += FRAME) {
+      const before = { ...npc.position };
+      const mode = npc.mode;
+      stepNpcs([npc], FRAME, nav, 0, random, seats, null, spots, 12);
+      if ((mode === 'settle' || mode === 'leaveSeat') && npc.mode === mode && npc.anim!.current === stroll && npc.stuck === 0) {
+        stepsChecked += 1;
+        expect(Math.hypot(npc.position.x - before.x, npc.position.z - before.z)).toBeLessThanOrEqual(npc.speed * 0.8 * FRAME + 1e-9);
+      }
+      if (mode === 'leaveSeat' && npc.mode !== 'leaveSeat') left = true;
+    }
+    expect(left).toBe(true);
+    expect(stepsChecked).toBeGreaterThan(5);
+  });
+
   it('a tired walker goes out of the back door, sits on the bench at the lawn’s height, and is rested', () => {
     expect(nav.outdoor).not.toBeNull();
     const npc = sitter(-1, -2, { hunger: 1, energy: 0.05, fun: 1, hygiene: 1 });
