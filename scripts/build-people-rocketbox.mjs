@@ -1,22 +1,28 @@
-// Builds components/room-organizer/assets/people-rb.glb: two Microsoft
-// Rocketbox avatars (MIT), a woman and a man, with the clips the walkers
-// use: the people of the house builder (three/people-model.ts). Not part
-// of the app build.
+// Builds the people of the house builder (three/people-model.ts), eight
+// Microsoft Rocketbox avatars (MIT), four women and four men, in two files.
+// Not part of the app build.
+// - components/room-organizer/assets/people-rb.glb: the first woman and man,
+//   with the clips every body plays (one set per skeleton), fetched first;
+// - components/room-organizer/assets/people-rb-more.glb: the other six,
+//   meshes and rigs only, fetched once the first file is in. Each plays the
+//   clips of the first body on its skeleton (the same bone names).
 //
 // The input is the output of the rocketbox-threejs conversion (its `out/`
 // folder: `<Name>.low.glb` and `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4 @gltf-transform/functions@4 @gltf-transform/extensions@4 meshoptimizer sharp
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [out.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb]
 //
 // What it writes, and why:
-// - one scene per body ('female', 'male'), each the avatar's own rig and its
-//   three skinned meshes (body, head, hair/lashes), the `low` mesh;
+// - one scene per body (lib/person-measures PERSON_BODIES: 'female', 'male',
+//   'female2' …), each the avatar's own rig and its skinned meshes (body,
+//   head, hair/lashes; glasses for Business_Female_02), the `low` mesh;
 // - no face shapes (morph targets), no normal or roughness maps: at house
 //   scale they don't show, and they are most of the bytes;
-// - colour textures at 512 px (the hair/lashes cut-out at 256 px), WebP;
-// - each body's clips from its own skeleton's set (both reference rigs, so
-//   nothing is rescaled), renamed `<body>/<name>`;
+// - colour textures at 512 px (the cut-outs, hair, lashes and glasses, at
+//   256 px), WebP;
+// - the first two bodies' clips from their own skeleton's set (both
+//   reference rigs, so nothing is rescaled), renamed `<body>/<name>`;
 // - long loops cut and closed with a short blend back to their first frame,
 //   one-shots cut, the walk's forward travel taken out (the walkers move the
 //   body themselves), keys thinned to 15 per second;
@@ -33,9 +39,16 @@ import { dedup, mergeDocuments, prune, textureCompress, unpartition } from '@glt
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 
+/** Kept in step with PERSON_BODIES in lib/person-measures.ts. `clips`: the body that carries its skeleton's set. */
 const BODIES = [
-  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female' },
-  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male' },
+  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female', clips: true },
+  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male', clips: true },
+  { body: 'female2', avatar: 'Female_Adult_11', skeleton: 'female' },
+  { body: 'male2', avatar: 'Male_Adult_04', skeleton: 'male' },
+  { body: 'female3', avatar: 'Business_Female_01', skeleton: 'female' },
+  { body: 'male3', avatar: 'Male_Adult_03', skeleton: 'male' },
+  { body: 'female4', avatar: 'Business_Female_02', skeleton: 'female' },
+  { body: 'male4', avatar: 'Male_Adult_09', skeleton: 'male' },
 ];
 
 /**
@@ -65,8 +78,9 @@ const HEAD = 'Bip01 Head';
 
 const src = process.argv[2];
 const output = process.argv[3] ?? 'components/room-organizer/assets/people-rb.glb';
+const outputMore = process.argv[4] ?? 'components/room-organizer/assets/people-rb-more.glb';
 if (!src) {
-  console.error('usage: node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [out.glb]');
+  console.error('usage: node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb]');
   process.exit(1);
 }
 
@@ -162,7 +176,7 @@ function shapeClip(channels, spec) {
   });
 }
 
-async function buildBody({ body, avatar, skeleton }) {
+async function buildBody({ body, avatar, skeleton, clips }) {
   const doc = await io.read(path.join(src, `${avatar}.low.glb`));
   const root = doc.getRoot();
   root.listScenes()[0].setName(body);
@@ -213,6 +227,8 @@ async function buildBody({ body, avatar, skeleton }) {
         if (ch.path === 'rotation' && heldStill(ch.node)) nodes.get(ch.node.getName())?.setRotation(ch.values[0]);
       }
     }
+    // A body without its own set only takes the held pose from the idle.
+    if (!clips) continue;
     const shaped = shapeClip(moving, spec);
     const pelvis = shaped.find((ch) => ch.path === 'translation');
     if (pelvis) ends.set(spec.name, pelvis.values[pelvis.values.length - 1]);
@@ -242,22 +258,27 @@ async function buildBody({ body, avatar, skeleton }) {
   return doc;
 }
 
-const [female, male] = await Promise.all(BODIES.map(buildBody));
-mergeDocuments(female, male);
-const doc = female;
-const root = doc.getRoot();
-root.setDefaultScene(root.listScenes()[0]);
-// Meshopt is decoded on read; write it out plain (see the header).
-for (const extension of root.listExtensionsUsed()) {
-  if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
+/** Merges the bodies into one document and writes it (see the header). */
+async function writeFile(file, specs) {
+  const [doc, ...rest] = await Promise.all(specs.map(buildBody));
+  for (const other of rest) mergeDocuments(doc, other);
+  const root = doc.getRoot();
+  root.setDefaultScene(root.listScenes()[0]);
+  // Meshopt is decoded on read; write it out plain (see the header).
+  for (const extension of root.listExtensionsUsed()) {
+    if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
+  }
+  await doc.transform(
+    prune(),
+    dedup(),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [256, 256], quality: 80 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [512, 512], quality: 80 }),
+    unpartition()
+  );
+  await io.write(file, doc);
+  const anims = root.listAnimations().map((a) => a.getName());
+  console.log(`wrote ${file}: ${root.listScenes().map((s) => s.getName()).join(', ')}; ${anims.length} clips`);
 }
-await doc.transform(
-  prune(),
-  dedup(),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [256, 256], quality: 80 }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [512, 512], quality: 80 }),
-  unpartition()
-);
-await io.write(output, doc);
-const anims = root.listAnimations().map((a) => a.getName());
-console.log(`wrote ${output}: ${root.listScenes().map((s) => s.getName()).join(', ')}; ${anims.length} clips`);
+
+await writeFile(output, BODIES.filter((spec) => spec.clips));
+await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
