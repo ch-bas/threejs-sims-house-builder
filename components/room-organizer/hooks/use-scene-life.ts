@@ -301,9 +301,11 @@ export function useSceneLife({
     building: npcBuilding,
     shownFrom: npcShownFrom,
     shownTo: npcShownTo,
-    // Walkers are dressed once, when every body there is to load is in, and
-    // take the everyday clips in place when those come (#1194).
-    riggedModelReady: peopleModelStage >= 2,
+    // Walkers are dressed as soon as the first file is in (#1211), take
+    // their own bodies in place when the second file's come, and the
+    // everyday clips when those do (#1194).
+    riggedModelReady: peopleModelStage >= 1,
+    bodiesReady: peopleModelStage >= 2,
     everydayClipsReady: peopleModelStage === 3,
     handOff: npcHandOff,
     clock: clockRef,

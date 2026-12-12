@@ -235,6 +235,8 @@ export interface NpcAnimation {
   strollClipSpeed?: number;
   /** The body (`PersonBody.name`) the walker wears: the everyday clips that come later are its (#1194). */
   bodyName?: string;
+  /** The mixer time the last cross-fade ends at (#1211): a walker is given its own body only once it has. */
+  fadeEnds?: number;
 }
 
 export interface NpcSitAnimation {
@@ -321,9 +323,15 @@ export interface UseNpcsOptions {
   shownTo: number;
   /**
    * True once people-rb.glb has loaded. Flipping it re-spawns the walkers as
-   * rigged figures; until then (or if it never loads) they're procedural.
+   * rigged figures, each in the first body on its skeleton; until then (or
+   * if it never loads) they're procedural.
    */
   riggedModelReady?: boolean;
+  /**
+   * True once people-rb-more.glb's bodies are settled (#1211): each walker
+   * is given its own body in place (`redressNpc`), without a respawn.
+   */
+  bodiesReady?: boolean;
   /**
    * True once people-rb-clips.glb is settled (#1194): walkers dressed before
    * it take its clips in place, without a respawn.
@@ -417,6 +425,8 @@ interface NpcStage {
   contacts: FigureContacts | null;
   /** The next walker's look and name seed (#906): in order across the house, so no two share a name. */
   nextSeed: number;
+  /** #1211: the model whose bodies some walkers still wait (a fade) to put on; null for none. */
+  redressing?: PeopleModel | null;
 }
 
 /**
@@ -430,7 +440,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, everydayClipsReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -534,6 +544,9 @@ export function useNpcs(options: UseNpcsOptions): void {
     // a repaint. Parked storeys don't step.
     const step = (delta: number): boolean => {
       let change: NpcChange = NPC_STILL;
+      // #1211: the walkers that were mid-fade when their own bodies came.
+      const stageNow = stageRef.current;
+      if (stageNow?.redressing && redressWalkers(stageNow, storeys, stageNow.redressing, false)) change = NPC_REPAINT;
       const seen = inputsRef.current.handOff?.player;
       const hour = inputsRef.current.clock?.current ?? Number.NaN;
       const open = gardenOpen(inputsRef.current.weather, hour);
@@ -654,14 +667,18 @@ export function useNpcs(options: UseNpcsOptions): void {
     }
   }, [arrivalKey, enabled, riggedModelReady, invalidate, addDecorativeStep, threeModuleRef, sceneRef, reducedMotion]);
 
-  // #1194: the everyday clips came after the walkers were dressed: they take them in place.
+  // #1211: the second file's bodies came after the walkers were dressed,
+  // and #1194 the everyday clips: they take them in place, no respawn.
   useEffect(() => {
     const stage = stageRef.current;
     const model = getPeopleModel();
-    if (!everydayClipsReady || !stage?.people || !model || model === stage.people) return;
+    if (!(bodiesReady || everydayClipsReady) || !stage?.people || !model || model === stage.people) return;
     stage.people = model;
-    for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) addEverydayClips(stage.THREE, npc, model);
-  }, [everydayClipsReady, enabled, riggedModelReady]);
+    let changed = false;
+    if (bodiesReady && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (addEverydayClips(stage.THREE, npc, model)) changed = true;
+    if (changed) inputsRef.current.invalidate?.();
+  }, [bodiesReady, everydayClipsReady, enabled, riggedModelReady, reducedMotion]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
@@ -1059,6 +1076,38 @@ function removeNpcs(scene: ThreeNS.Scene, npcs: readonly NpcState[]): void {
 }
 
 /**
+ * #1211: walkers given their own bodies from `model`, one per call (each is
+ * a skinned clone and a new mixer: one a frame-budget step spreads the cost),
+ * or all at once when `still` (reduced motion: the walkers don't step). A
+ * walker that doesn't step (parked) changes at once; one that does, once
+ * its fade has ended. Keeps `model` on the stage while any still wait.
+ * True when any changed. Exposed for tests.
+ */
+export function redressWalkers(
+  stage: { THREE: ThreeModule; redressing?: PeopleModel | null },
+  storeys: ReadonlyMap<string, { readonly npcs: readonly NpcState[] }>,
+  model: PeopleModel,
+  still: boolean
+): boolean {
+  let changed = false;
+  let waiting = false;
+  for (const storey of storeys.values()) {
+    for (const npc of storey.npcs) {
+      if (changed && !still) {
+        // Its turn comes on a later step, unless it already wears its own.
+        if (npc.anim && npc.nameSeed !== undefined && pickBody(model, npc.nameSeed).name !== npc.anim.bodyName) waiting = true;
+        continue;
+      }
+      const done = redressNpc(stage.THREE, npc, model, still || !npc.group.visible);
+      if (done === 'dressed') changed = true;
+      else if (done === 'later') waiting = true;
+    }
+  }
+  stage.redressing = waiting ? model : null;
+  return changed;
+}
+
+/**
  * The everyday actions (#1194) of a body's clips that `extra` lacks, made
  * on the walker's mixer and added to it: all of them for a new walker, the
  * clips file's for a walker dressed before it came (`addEverydayClips`).
@@ -1118,7 +1167,93 @@ export function addEverydayClips(THREE: ThreeModule, npc: NpcState, model: Peopl
   return Object.keys(anim.extra).length > before;
 }
 
-function createNpc(
+/** What `redressNpc` did: gave the walker its own body, has to wait for a fade to end, or had nothing to do. */
+export type Redress = 'dressed' | 'later' | 'same';
+
+/**
+ * #1211: walkers are dressed as soon as the first file is in, each with the
+ * first body on its skeleton (`pickBody`); once the second file's bodies
+ * arrive, each is given its own, in place: the same group, place, mode,
+ * needs and chat, the same clips at the same times and weights (the bodies
+ * of a skeleton share their clips and measures). A walker in the middle of
+ * a cross-fade waits for it to end ('later'), so no fade is cut short,
+ * unless `now` (a walker that doesn't step: parked, or reduced motion),
+ * which lands the fade at its end. The old body is freed.
+ */
+export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel, now = false): Redress {
+  const anim = npc.anim;
+  if (!anim || npc.nameSeed === undefined) return 'same';
+  const body = pickBody(model, npc.nameSeed);
+  if (body.name === anim.bodyName) return 'same';
+  const fading = anim.mixer.time <= (anim.fadeEnds ?? Number.NEGATIVE_INFINITY);
+  if (fading && !now) return 'later';
+  const old = anim.mixer.getRoot() as ThreeNS.Object3D;
+  const holder = old.parent;
+  if (!holder) return 'same';
+  const person = clonePerson(body);
+  person.position.copy(old.position);
+  person.quaternion.copy(old.quaternion);
+  person.scale.copy(old.scale);
+  // #670: walkers cast no shadow.
+  person.traverse((node) => {
+    node.castShadow = false;
+  });
+  const mixer = new THREE.AnimationMixer(person);
+  mixer.time = anim.mixer.time;
+  const made = new Map<ThreeNS.AnimationAction, ThreeNS.AnimationAction>();
+  const swap = (action: ThreeNS.AnimationAction): ThreeNS.AnimationAction => {
+    let next = made.get(action);
+    if (next) return next;
+    const clip = action.getClip();
+    next = mixer.clipAction(findClip(body, clip.name) ?? clip);
+    next.setLoop(action.loop, action.repetitions);
+    next.clampWhenFinished = action.clampWhenFinished;
+    next.timeScale = action.timeScale;
+    next.weight = action.weight;
+    // A fade landed at its end: only the action faded to plays on.
+    next.enabled = action.enabled && (!fading || action === anim.current);
+    next.paused = action.paused;
+    next.time = action.time;
+    if (action.isScheduled()) next.play();
+    made.set(action, next);
+    return next;
+  };
+  const optional = (action: ThreeNS.AnimationAction | null | undefined) => (action ? swap(action) : action);
+  anim.walk = swap(anim.walk);
+  anim.stand = anim.stand.map(swap);
+  if (anim.activities) anim.activities = anim.activities.map(swap);
+  const interact = optional(anim.interact);
+  if (interact !== undefined) anim.interact = interact;
+  const pickUp = optional(anim.pickUp);
+  if (pickUp !== undefined) anim.pickUp = pickUp;
+  if (anim.sit) anim.sit = { down: swap(anim.sit.down), idle: anim.sit.idle.map(swap), up: swap(anim.sit.up) };
+  if (anim.extra) {
+    const extra: Partial<Record<NpcExtraClip, ThreeNS.AnimationAction>> = {};
+    for (const [name, action] of Object.entries(anim.extra) as Array<[NpcExtraClip, ThreeNS.AnimationAction]>) extra[name] = swap(action);
+    anim.extra = extra;
+  }
+  anim.current = swap(anim.current);
+  anim.extra = everydayActions(THREE, mixer, body, anim.extra ?? {});
+  anim.mixer.stopAllAction();
+  anim.mixer.uncacheRoot(old);
+  anim.mixer = mixer;
+  // The face bones are read at rest, before any pose; then the face it had.
+  anim.face = createPersonFace(THREE, person);
+  if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
+  mixer.update(0);
+  holder.remove(old);
+  holder.add(person);
+  disposeObject(old);
+  anim.bodyName = body.name;
+  anim.sitHipBack = body.sitHipBack;
+  anim.sitSurfaceHeight = body.sitSurfaceHeight;
+  anim.walkClipSpeed = body.walkClipSpeed;
+  anim.strollClipSpeed = body.strollClipSpeed;
+  return 'dressed';
+}
+
+/** Exposed for tests. */
+export function createNpc(
   THREE: ThreeModule,
   scene: ThreeNS.Scene,
   nav: NpcNav,
@@ -1626,6 +1761,7 @@ function crossFadeTo(anim: NpcAnimation, next: ThreeNS.AnimationAction): void {
   next.reset().play();
   anim.current.crossFadeTo(next, FADE_SECONDS, false);
   anim.current = next;
+  anim.fadeEnds = anim.mixer.time + FADE_SECONDS;
 }
 
 /** The walk or, out on the lot, the stroll (#1194). */

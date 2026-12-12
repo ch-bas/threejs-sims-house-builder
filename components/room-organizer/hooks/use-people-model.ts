@@ -11,7 +11,8 @@ type ThreeModule = typeof import('../three/three-runtime');
  * everyday clips). Returns how far that has got (`peopleModelStage`): 1
  * once the first file is in, 2 once the bodies are settled, 3 once there
  * is no more to load. The scene effects rebuild placed people at each
- * step; the walkers are dressed at 2 and take the clips in place at 3.
+ * step; the walkers are dressed at 1, take their own bodies in place at 2
+ * (#1211) and the clips in place at 3.
  */
 export function usePeopleModel(
   threeModuleRef: React.MutableRefObject<ThreeModule | null>,
