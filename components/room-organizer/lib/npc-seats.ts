@@ -7,7 +7,8 @@
  * headboard is at −z, so a walker sits on the end of the bed (#617).
  */
 
-import { seatSurfaceHeight } from './seat-surface';
+import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
+import { backrestFace, seatSink, seatSurfaceHeight, solidSeatFront } from './seat-surface';
 import type { FurnitureItem } from './types';
 import type { WalkCollider } from './walk-collision';
 
@@ -24,6 +25,14 @@ export interface NpcSeat {
   rotation: number;
   /** Height of the sitting surface above the floor, metres. */
   seatHeight: number;
+  /** How far a sitter sinks into its cushions (`seatSink`, m); absent on a hard seat. */
+  sink?: number;
+  /**
+   * How far in front of the hips the feet may stand to sit down, when that
+   * is less than `SIT_FEET_FORWARD`: a table or a desk in front, whose top
+   * the standing walker must keep out of. Absent: room enough.
+   */
+  standRoom?: number;
   /** In front of the seat, outside its footprint. */
   approachX: number;
   approachZ: number;
@@ -38,6 +47,11 @@ export interface NpcSeat {
    * it out, coming in from the side or behind; it is no seat to rest in.
    */
   mealOnly?: true;
+  /**
+   * A table or a desk top in front of the hips (`topInFront`): a sitter
+   * there rests the arms on it (#1194). Absent: nothing in front.
+   */
+  atTop?: true;
 }
 
 /** What the walkers sit on; how high comes from lib/seat-surface (#623). */
@@ -94,8 +108,36 @@ const SEAT_SLOTS: Readonly<Record<string, number>> = { hammock: 1, 'sun-lounger'
 const SLOT_WIDTH = 0.65;
 /** How far in front of the seat's front edge the walker turns round. */
 const APPROACH_GAP = 0.35;
-/** The hips sit a little forward of the centre, clear of the backrest. */
+/**
+ * Without a backrest the hips sit a little forward of the centre. With one
+ * they sit `HIPS_FROM_BACKREST` in front of its inner face, the buttocks
+ * against it (lib/person-measures).
+ */
 const HIP_FORWARD = 0.08;
+/** A standing walker keeps this clear (m) of what is in front: half its depth and a little. */
+const STAND_CLEARANCE = 0.16;
+/** Points tested in front of the hips for `standRoom`, this far apart (m). */
+const STAND_STEP = 0.02;
+/**
+ * Less room than this (m) in front of the hips and a walker would stand on
+ * the seat itself to sit down. A chair at a table it faces is pulled out:
+ * the walker stands `PULLED_OUT_GAP` in front of the seat's front edge and
+ * is drawn in as it sits. A bed is got onto from the side, and any other
+ * seat with some room keeps it (the walker is drawn in further); only a
+ * seat with none at all, its hips already against something (a chair
+ * pushed under a counter), is not used.
+ */
+const MIN_STAND_ROOM = 0.1;
+/** Where a walker stands to sit on a chair pulled out from a table: this far (m) in front of its front edge. */
+const PULLED_OUT_GAP = 0.05;
+/**
+ * Where a pushed-in chair's way in is tested to (#904): this far (m) in
+ * front of a point `HIP_FORWARD` of the depth forward of its centre. A
+ * chair whose way in to there crosses only the table it faces is tucked in
+ * at it, a place to eat; one with a way in is a seat like any other. The
+ * walker then stands at its own stand point (`standRoom`), not here.
+ */
+const TUCK_PROBE = 0.24;
 /** On a bed the hips sit this far in from the foot end. */
 const BED_EDGE = 0.25;
 /** A bed this wide (m) or wider sleeps two. */
@@ -109,11 +151,6 @@ const PULLED_IN_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1031): the desk chair, and a short dining bench (one slot).
   'office-chair', 'dining-bench',
 ]);
-/**
- * Where a sitter's feet stand in front of its hips: three/people-model's
- * SIT_HIP_BACK (0.23 m) at the tallest walker. The walk into a seat ends there.
- */
-const SIT_FEET_FORWARD = 0.24;
 /**
  * Catalogue II (#1031): backless benches pulled in at a table with a slot
  * per sitter. When a slot's front isn't free floor, the walker steps over
@@ -132,6 +169,8 @@ const MEAL_TABLE_TYPES: ReadonlySet<string> = new Set([
   // Catalogue II (#1031)
   'round-dining-table', 'farmhouse-table', 'bistro-table',
 ]);
+/** Tops a sitter rests the arms on (#1194): the meal tables, and desks. */
+const WORK_TOP_TYPES: ReadonlySet<string> = new Set([...MEAL_TABLE_TYPES, 'desk', 'vanity-table']);
 /** A chair is at a table when the point this far in front of its hips (m) is over the table top. */
 const MEAL_REACH = 0.6;
 /** The walk from a side or rear approach to the feet keeps this clear of everything else (m). */
@@ -145,6 +184,12 @@ export interface SeatGround {
   isFree(x: number, z: number): boolean;
   /** Everything a walker can't pass through: furniture and partitions (`NpcNav.colliders`). */
   blockers: readonly WalkCollider[];
+  /**
+   * Whether a point is inside the house's outer walls, which are not among
+   * the `blockers`: a seat indoors keeps its stand point `STAND_CLEARANCE`
+   * inside them. Absent: no walls to keep clear of.
+   */
+  inShell?: (x: number, z: number) => boolean;
 }
 
 export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): boolean {
@@ -158,12 +203,17 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * chair whose front is blocked, pushed in at a desk or a table, is
  * approached from whichever side is free, or else from behind (#904), but
  * only when the straight walk from there to where the feet go crosses
- * nothing but the chair itself, partitions included. A chair tucked under
- * a table it faces (its feet would stand inside it), as the Dining set and
- * the Kitchen template lay them out, is still a place to eat: tested again
- * with that one table left out, it gets its side or rear way in and
+ * nothing but the chair itself, partitions included (tested to
+ * `TUCK_PROBE`). A chair tucked under a table it faces, as the Dining set
+ * and the Kitchen template lay them out, is still a place to eat: tested
+ * again with that one table left out, it gets its side or rear way in and
  * `mealOnly`. Any other blocked chair keeps its blocked front, and the
- * walkers pass it over.
+ * walkers pass it over. Where the feet go to sit is the stand point:
+ * `SIT_FEET_FORWARD` in front of the hips, or less where a table, a desk or
+ * an outer wall is in front (`standRoom`); the walker is drawn in as it
+ * sits. With under `MIN_STAND_ROOM` a chair at a table is pulled out (the
+ * stand point just clear of its seat); a seat with no room at all, but a
+ * bed, is left out.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
@@ -182,7 +232,15 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
       const along = (slot + 0.5) * (item.width / slots) - item.width / 2;
       const cx = item.position.x + wx * along;
       const cz = item.position.z + wz * along;
-      const forward = isBedType(item.type) ? Math.max(0, item.depth / 2 - BED_EDGE) : item.depth * HIP_FORWARD;
+      const back = backrestFace(item);
+      const front = solidSeatFront(item);
+      const forward = isBedType(item.type)
+        ? Math.max(0, item.depth / 2 - BED_EDGE)
+        : back !== null
+          ? // Against the backrest, but near enough a solid front for the shins to clear it.
+            Math.min(Math.max(back + HIPS_FROM_BACKREST, front !== null ? front - SEAT_FRONT_REACH : -Infinity), item.depth / 2)
+          : item.depth * HIP_FORWARD;
+      const room = ground ? standRoom(ground, item, cx + fx * forward, cz + fz * forward, fx, fz) : SIT_FEET_FORWARD;
       const approach = item.depth / 2 + APPROACH_GAP;
       let approachX = cx + fx * approach;
       let approachZ = cz + fz * approach;
@@ -190,8 +248,9 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
       const benchSlot = slots > 1 && PULLED_IN_BENCH_TYPES.has(item.type);
       if (ground && (slots === 1 || benchSlot) && PULLED_IN_TYPES.has(item.type) && !ground.isFree(approachX, approachZ)) {
         const side = item.width / 2 + APPROACH_GAP;
-        const feetX = cx + fx * (forward + SIT_FEET_FORWARD);
-        const feetZ = cz + fz * (forward + SIT_FEET_FORWARD);
+        const probe = item.depth * HIP_FORWARD + TUCK_PROBE;
+        const feetX = cx + fx * probe;
+        const feetZ = cz + fz * probe;
         // Right, left, then behind: the first a walker can stand on and walk in from.
         const candidates = benchSlot
           ? benchWaysIn(item, slot, slots, { cx, cz, fx, fz, wx, wz, approach, side })
@@ -207,11 +266,21 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
           }
           return false;
         };
+        // No way in: tucked in at the table it faces, it is tested again with
+        // that table left out, and is a place to eat only (#904).
         if (!wayIn(null) && MEAL_SEAT_TYPES.has(item.type)) {
-          // Tucked in at the table it faces: pulled out to eat, the table left out of the test.
           const table = tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation });
           mealOnly = table !== null && wayIn(table);
         }
+      }
+      // Little room in front: a chair at a table is pulled out (the walker
+      // stands clear of the seat); a bed is got onto from the side; anything
+      // else keeps what room it has, and with none at all is not used.
+      let stand = room;
+      if (room < MIN_STAND_ROOM && !isBedType(item.type)) {
+        const atTable = mealOnly || (MEAL_SEAT_TYPES.has(item.type) && tableInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) !== null);
+        if (atTable) stand = Math.min(SIT_FEET_FORWARD, item.depth / 2 - forward + PULLED_OUT_GAP);
+        else if (room <= 0) continue;
       }
       seats.push({
         key: `${item.id}:${slot}`,
@@ -221,14 +290,43 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
         z: cz + fz * forward,
         rotation,
         seatHeight,
+        ...(seatSink(item) > 0 ? { sink: seatSink(item) } : {}),
+        ...(stand < SIT_FEET_FORWARD ? { standRoom: stand } : {}),
         approachX,
         approachZ,
         places,
         ...(mealOnly ? { mealOnly: true as const } : {}),
+        ...(!isBedType(item.type) && topInFront(items, { x: cx + fx * forward, z: cz + fz * forward, rotation }) ? { atTop: true as const } : {}),
       });
     }
   }
   return seats;
+}
+
+/**
+ * How far in front of the hips at (x, z), facing (fx, fz), a standing
+ * walker keeps `STAND_CLEARANCE` from every blocker but the seat itself,
+ * and from the outer walls when the hips are indoors: up to
+ * `SIT_FEET_FORWARD`, less at a table, a desk or a wall.
+ */
+function standRoom(ground: SeatGround, seat: FurnitureItem, x: number, z: number, fx: number, fz: number): number {
+  const { blockers, inShell } = ground;
+  const walled = inShell !== undefined && inShell(x, z);
+  let room = 0;
+  for (let t = 0; t <= SIT_FEET_FORWARD + 1e-9; t += STAND_STEP) {
+    const px = x + fx * t;
+    const pz = z + fz * t;
+    if (walled && !inShell(px + fx * STAND_CLEARANCE, pz + fz * STAND_CLEARANCE)) return room;
+    const blocked = blockers.some((box) => {
+      if (isOwnBox(box, seat)) return false;
+      const dx = px - box.cx;
+      const dz = pz - box.cz;
+      return Math.abs(dx * box.ax + dz * box.az) < box.hw + STAND_CLEARANCE && Math.abs(dx * box.bx + dz * box.bz) < box.hd + STAND_CLEARANCE;
+    });
+    if (blocked) return room;
+    room = t;
+  }
+  return SIT_FEET_FORWARD;
 }
 
 /**
@@ -299,10 +397,23 @@ function isOwnBox(box: WalkCollider, item: FurnitureItem): boolean {
  * `MEAL_REACH` of the hips (#904); null for none.
  */
 export function tableInFront(items: readonly FurnitureItem[], sitter: { x: number; z: number; rotation: number }): FurnitureItem | null {
+  return topOfTypeInFront(items, sitter, MEAL_TABLE_TYPES);
+}
+
+/** A table or a desk top within `MEAL_REACH` in front of a sitter at (x, z) facing `rotation` (#1194); null for none. */
+export function topInFront(items: readonly FurnitureItem[], sitter: { x: number; z: number; rotation: number }): FurnitureItem | null {
+  return topOfTypeInFront(items, sitter, WORK_TOP_TYPES);
+}
+
+function topOfTypeInFront(
+  items: readonly FurnitureItem[],
+  sitter: { x: number; z: number; rotation: number },
+  types: ReadonlySet<string>
+): FurnitureItem | null {
   const px = sitter.x + Math.sin(sitter.rotation) * MEAL_REACH;
   const pz = sitter.z + Math.cos(sitter.rotation) * MEAL_REACH;
   for (const item of items) {
-    if (!item.position || !MEAL_TABLE_TYPES.has(item.type)) continue;
+    if (!item.position || !types.has(item.type)) continue;
     // The reach point in the table's own frame.
     const rotation = item.rotation ?? 0;
     const dx = px - item.position.x;

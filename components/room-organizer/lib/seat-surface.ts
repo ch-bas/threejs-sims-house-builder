@@ -21,9 +21,9 @@ const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   // builders-seating.ts: a 0.1 h seat board centred at 0.5 h.
   chair: { fraction: 0.55 },
   'dining-chair': { fraction: 0.55 },
-  // The seat block, 0.45 h tall at 0.35 h.
+  // The seat lip over the set-back base, its top at 0.575 h.
   armchair: { fraction: 0.575 },
-  // The seat block, 0.5 h tall at 0.4 h; the cushions on it give under the sitter.
+  // The seat lip over the set-back base, its top at 0.65 h; the cushions on it give under the sitter.
   sofa: { fraction: 0.65 },
   // The top board is the item's top.
   bench: { fraction: 1 },
@@ -79,4 +79,79 @@ export function seatSurfaceHeight(item: Pick<FurnitureItem, 'type' | 'height'>):
   const surface = seatSurfaceOf(item.type);
   if (!surface) return null;
   return Math.min(item.height, item.height * surface.fraction + (surface.offset ?? 0));
+}
+
+/**
+ * Where a seat's backrest meets the sitter: its inner face, as a share of
+ * the item depth from the item's centre towards the back (−z), plus a
+ * fixed thickness where the builder uses one. Only seats people sit up
+ * against; the rest (stools, benches, beds, loungers) have none here.
+ */
+const BACKRESTS: Readonly<Record<string, SeatSurface>> = {
+  // builders-seating.ts: a 0.1 d back centred at −0.45 d.
+  chair: { fraction: -0.4 },
+  'dining-chair': { fraction: -0.4 },
+  // The back block, 0.18 d deep at −0.41 d.
+  armchair: { fraction: -0.32 },
+  // The back block, 0.15 d deep at −0.4 d.
+  sofa: { fraction: -0.325 },
+  // builders-outdoor.ts: a 6 cm back board at −0.3 d.
+  'garden-bench': { fraction: -0.3, offset: 0.03 },
+  // builders-seating-ii.ts: a 7 cm back pad at −0.4 d.
+  'office-chair': { fraction: -0.4, offset: 0.035 },
+};
+
+/**
+ * Where the base of a sofa or an armchair stops in front, under the seat,
+ * as a share of the item depth from its centre (+z): the seat and its
+ * cushion stand out over it, as on a real sofa, so a sitter's lower legs
+ * tuck in under the seat and the hips sit back near the backrest
+ * (three/builders/builders-seating.ts).
+ */
+export const UPHOLSTERED_BASE_FRONT = 0.18;
+/** The seat's front edge over that base: a lip this share of the item height thick. */
+export const UPHOLSTERED_SEAT_LIP = 0.1;
+
+/**
+ * Seats whose upholstered base goes down to the floor in front: where its
+ * front face is, as a share of the item depth from the centre (+z). Only
+ * the base counts: the seat's lip over it is level with the thighs.
+ */
+const SOLID_FRONTS: Readonly<Record<string, number>> = {
+  armchair: UPHOLSTERED_BASE_FRONT,
+  sofa: UPHOLSTERED_BASE_FRONT,
+};
+
+/**
+ * How far a sitter sinks into a seat's cushions below its surface (m): the
+ * walkers' sitting pose is lowered by it (lib/npc-seats `NpcSeat.sink`), so
+ * the feet reach the floor from a deep, soft seat. It stays within the
+ * seat's lip (`UPHOLSTERED_SEAT_LIP`) plus the 4 cm the thighs rest on.
+ */
+const SEAT_SINKS: Readonly<Record<string, number>> = {
+  sofa: 0.07,
+  armchair: 0.05,
+};
+
+/** How far a sitter sinks into the seat's cushions (m), 0 for a hard seat. */
+export function seatSink(item: Pick<FurnitureItem, 'type'>): number {
+  return Object.hasOwn(SEAT_SINKS, item.type) ? SEAT_SINKS[item.type]! : 0;
+}
+
+/**
+ * The front face of a seat's solid base along the item's depth (local z,
+ * metres from its centre); null for a seat with legs, which the shins pass.
+ */
+export function solidSeatFront(item: Pick<FurnitureItem, 'type' | 'depth'>): number | null {
+  return Object.hasOwn(SOLID_FRONTS, item.type) ? item.depth * SOLID_FRONTS[item.type]! : null;
+}
+
+/**
+ * The backrest's inner face along the item's depth (local z, metres from
+ * its centre, negative: behind it); null for a seat without one.
+ */
+export function backrestFace(item: Pick<FurnitureItem, 'type' | 'depth'>): number | null {
+  if (!Object.hasOwn(BACKRESTS, item.type)) return null;
+  const back = BACKRESTS[item.type]!;
+  return item.depth * back.fraction + (back.offset ?? 0);
 }

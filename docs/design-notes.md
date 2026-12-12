@@ -424,12 +424,12 @@ to respect.
   one mesh per kind, part and shade (13 meshes, not ~134), which keeps each
   tree's seeded leaf jitter that instancing would lose (#407).
 - **Rigged people are cheap to rebuild and to hover.** Every clone draws the
-  cached people.glb geometry (`markSharedGeometry`, a WeakSet that
-  `disposeObject` skips; not userData, which GLB export would write) with
-  its own skeleton and materials, so a furniture rebuild doesn't re-upload
-  7.8k skinned vertices per person; the editor's unmount frees it with
-  `releasePeopleGeometry`. A placed person is picked by its item box
-  instead of CPU-skinned triangles (#284).
+  cached people-rb.glb geometry (`markSharedGeometry`, a WeakSet that
+  `disposeObject` skips; not userData, which GLB export would write) and
+  its textures (`markSharedTexture`) with its own skeleton and material
+  copies, so a furniture rebuild doesn't re-upload a body per person; the
+  editor's unmount frees both with `releasePeopleGeometry`. A placed person
+  is picked by its item box instead of CPU-skinned triangles (#284).
   Textures follow the same rule (#559): `disposeObject` frees every texture
   a material holds, and three counts users per Texture object, not per
   mesh, so a texture two groups share must be marked (`markSharedTexture`)
@@ -1122,6 +1122,72 @@ Explicit choices come in through `bulkSetPositions(positions, rests)` (a drag's 
 **Everything else reads the derived height.** Collision: a resting item never collides with its own surface and meets anything else only where vertical bands overlap (its level up vs the other's `mountBand`), the hung-decor rule generalised; doors, windows, fittings and rugs stay out of its way. The plan draws a resting item in the tabletop layer, so it paints over its surface and a click picks it first (SVG/DXF/blueprint follow `planDrawOrder`). Scene, item labels, lamp pool lights and the GLB/USDZ add `restElevation`; resting items cast no floor contact patch, count no floor area, and get no walker collider (their surface already blocks). `restsOn`/`restLevel` are placement fields of `furnitureBuildKey`: a rest change moves the kept group, it never rebuilds the mesh.
 
 **Left out.** Stacking on stacked items, outdoor surfaces (picnic table, deck furniture), wall shelves (their ornaments are built in), the TV on a sideboard, shelf choice in 2D beyond keep-or-top, the shapes of round tops (their box holds things), and a snap to the sill's face.
+
+## People: four women and four men
+
+The people are eight Microsoft Rocketbox avatars (MIT): Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02 and Male_Adult_09 (`PERSON_BODIES` in lib/person-measures.ts),
+women on the female reference skeleton and men on the male one, one scene
+each (scripts/build-people-rocketbox.mjs; provenance and the clip table in
+assets/README.md). The first woman and man, with one clip set per skeleton,
+are `assets/people-rb.glb` (789 KB, as before); the other six are
+`assets/people-rb-more.glb` (1.42 MB, no clips), fetched once the first is
+in, so the first people show as soon as before. Bodies on a skeleton share
+its clips (the same bone names) and its scale (the reference body's height:
+an afro is not a taller man). They replaced the Quaternius mannequin and
+its per-person outfits: the avatars wear their own clothes, so a person
+shows no colour picker. A seed picks the body from `PERSON_BODIES`: a placed
+person's id hash (`hashSeed`), so an old save gets the same people every
+time, and a walker's index in the house, so up to eight walkers are all
+different. Until the second file is in, a person drawn with one of its
+bodies shows the first body on the same skeleton. The load goes in stages
+(`peopleModelStage`: 0, 1, 2); a person's build key carries the stage, so
+placed people are rebuilt once when each file lands, and the walkers are
+dressed once, at stage 2 (both files in, or the second failed or gave no
+answer in 20 s, `MORE_PEOPLE_TIMEOUT_MS`; a late arrival is dropped, and an
+export waits no longer than that either). The files need
+`blob:` in the CSP's `img-src` and `connect-src`: GLTFLoader loads embedded
+textures through blob URLs. They carry no meshopt compression, whose
+decoder is WebAssembly, which the CSP doesn't allow. The rigs share bone
+names; GLTFLoader suffixes every body's after the first in a file
+(`Bip01_Pelvis_1`) and `preparePeopleModel` gives them back, clip tracks
+included, whatever the order, so exports name the bones alike. The house
+GLB writes the people's WebP textures as PNG, so it needs no
+`EXT_texture_webp`.
+
+**Seating.** The measures live in `lib/person-measures.ts`, one set per
+skeleton, taken at 1.75 m and checked against every body by
+`three/people-model.test.ts`: seated, the women's hips are 0.455 m behind
+the spot the feet stood on and the seat of the trousers 0.449 m up (the
+middle of the four, each within 1.5 cm), with up to 0.165 m of buttocks
+behind the hip joint; the men's are 0.442, 0.428 and 0.131 m. A seat with a
+backrest (`backrestFace` in `lib/seat-surface.ts`, read off the builders)
+puts the hips `HIPS_FROM_BACKREST` (0.187 m: the deepest buttocks at the
+tallest walker, plus 1.5 cm) in front of its inner face; a seat without one
+keeps the hips 8 % of the depth forward of the centre. An armchair's or a
+sofa's upholstered base goes down to the floor (`solidSeatFront`): there
+the hips land at most `SEAT_FRONT_REACH` (0.184 m: the nearest shins, 0.212
+m ahead of the hips more than 4 cm under the seat, at the shortest walker,
+less 1.5 cm) behind its front, so the shins clear it; on the deep 0.9 m
+sofa that sits the walker forward of the backrest, as a person whose thighs
+are shorter than the seat sits. With under 10 cm to stand in front of the
+hips, a chair at a table is pulled out (the walker stands 5 cm clear of its
+seat), a bed keeps its places, any other seat keeps the room it has, and
+only a seat with none at all is not used (`householdLacks` reads the seats
+the same way, so goals agree with the walkers); the stand point also keeps
+16 cm inside the outer walls (`SeatGround.inShell`, from `seatGround(nav)`,
+which the career's house world uses too). The feet stand the body's
+`sitHipBack` in front of the hips, so sit_down_chair lands the hips on the
+spot, and the root is lifted by the seat height less the body's
+`sitSurfaceHeight` (clamped to −5..+20 cm, so feet never sink: a low bed
+leaves a sleeper a little above the mattress). At a table or a desk that
+would put the standing walker under the top: `findNpcSeats` measures
+`standRoom` (how far in front of the hips the walker keeps 16 cm clear of
+everything but the seat, up to `SIT_FEET_FORWARD`), the walker stands there
+and is drawn in under the top while it sits down (`sitScoot`), and out again
+as it gets up. The mannequin's numbers, for the record: hips 0.23 m behind
+the feet, 0.42 m seat, hips 8 % forward of the centre whatever the backrest,
+so a Rocketbox body seated by them sat about 10 cm forward of a chair's
+backrest and a few centimetres above the seat.
 
 ## Known limitations
 

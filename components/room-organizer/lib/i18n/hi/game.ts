@@ -161,6 +161,8 @@ export const game: Translation<typeof en> = {
   walkerOffToWash: 'नहाने जा रहे हैं',
   walkerSitting: 'बैठ रहे हैं',
   walkerPottering: 'इधर-उधर टहल रहे हैं',
+  walkerChatting: 'बातें कर रहे हैं',
+  walkerOnPhone: 'फ़ोन पर हैं',
   needFood: 'भोजन',
   needEnergy: 'ऊर्जा',
   needFun: 'मनोरंजन',

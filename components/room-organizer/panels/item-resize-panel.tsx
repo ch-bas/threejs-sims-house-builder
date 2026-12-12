@@ -12,6 +12,7 @@ import { useExploring } from '../hooks/use-exploring';
 import { useHalfWallGuard } from '../hooks/use-half-wall-guard';
 import { useRefusal } from '../hooks/use-refusal';
 import { useT } from '../hooks/use-t';
+import { takesColour } from '../lib/catalog-variants';
 import { FURNITURE_CATALOG } from '../lib/constants';
 import { formatMetres, lengthInputValue, lengthRefusal, lengthSliderStep, lengthUnitSymbol, parseLength } from '../lib/format';
 import { itemLabel } from '../lib/i18n/names';
@@ -185,26 +186,31 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
           <InlineIcon name="target" />{t('panelsBEdit.centreInRoom')}
         </Button>
 
-        <ColorSwatchPicker
-          variant="card"
-          value={item.color}
-          swatches={COLOR_SWATCHES}
-          recent={recentColors}
-          onChange={(color) => {
-            if (!exploring) actions.setColor(item.id, color);
-          }}
-          onCommit={(color) => {
-            if (!exploring) pushColor(color);
-          }}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => actions.setColor(item.id, randomHexColor())}
-          className="text-xs w-full"
-        >
-          <InlineIcon name="dice" />{t('panelsBEdit.randomiseColour')}
-        </Button>
+        {/* A person wears its body's own clothes: no colour to pick. */}
+        {takesColour(item.type) && (
+          <>
+            <ColorSwatchPicker
+              variant="card"
+              value={item.color}
+              swatches={COLOR_SWATCHES}
+              recent={recentColors}
+              onChange={(color) => {
+                if (!exploring) actions.setColor(item.id, color);
+              }}
+              onCommit={(color) => {
+                if (!exploring) pushColor(color);
+              }}
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => actions.setColor(item.id, randomHexColor())}
+              className="text-xs w-full"
+            >
+              <InlineIcon name="dice" />{t('panelsBEdit.randomiseColour')}
+            </Button>
+          </>
+        )}
 
         {item.type === 'sofa' && (
           <SofaShapeSelect

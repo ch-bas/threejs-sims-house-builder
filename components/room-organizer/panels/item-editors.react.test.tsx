@@ -284,3 +284,27 @@ describe('labels with break points (#1044)', () => {
     expect(lock.textContent).toContain('Verrouil­ler');
   });
 });
+
+describe('item editors: a person wears its own clothes', () => {
+  const person = makeItem({ id: 'p', type: 'person', category: 'people', name: 'Adult', width: 0.5, depth: 0.3, height: 1.75 });
+  const chair = makeItem({ id: 'c', type: 'chair', name: 'Chair' });
+  const colourInputs = () => document.querySelectorAll('input[type="color"]').length;
+
+  it('the popover and the Style panel offer no colour for a person', () => {
+    renderEditor('popover', person);
+    expect(colourInputs()).toBe(0);
+    cleanup();
+    renderEditor('panel', person);
+    expect(colourInputs()).toBe(0);
+    expect(screen.queryByRole('button', { name: /Randomise colour/i })).toBeNull();
+  });
+
+  it('a chair keeps its colour picker in both', () => {
+    renderEditor('popover', chair);
+    expect(colourInputs()).toBeGreaterThan(0);
+    cleanup();
+    renderEditor('panel', chair);
+    expect(colourInputs()).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Randomise colour/i })).toBeTruthy();
+  });
+});

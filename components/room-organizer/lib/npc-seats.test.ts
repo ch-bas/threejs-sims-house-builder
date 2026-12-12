@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildNpcNav, isFreeAt } from './npc-path';
+import { buildNpcNav, isFreeAt, seatGround } from './npc-path';
 import { type SeatGround, findNpcSeats, isNpcSeat } from './npc-seats';
+import { HIPS_FROM_BACKREST, SEAT_FRONT_REACH, SIT_FEET_FORWARD } from './person-measures';
+import { UPHOLSTERED_BASE_FRONT } from './seat-surface';
 import type { FurnitureItem, InteriorWall } from './types';
 
 function seat(overrides: Partial<FurnitureItem>): FurnitureItem {
@@ -25,10 +27,20 @@ function unplaced(): FurnitureItem {
 }
 
 describe('findNpcSeats', () => {
+  it('knows a seat with a table or a desk top in front, and one with only a computer or a TV (review of #1194)', () => {
+    const chair = seat({ id: 'c', position: { x: 0, z: -0.55 }, rotation: Math.PI });
+    const desk = seat({ id: 'd', type: 'desk', name: 'Desk', width: 1.2, depth: 0.6, height: 0.75, position: { x: 0, z: -1.4 } });
+    expect(findNpcSeats([chair, desk])[0]!.atTop).toBe(true);
+    const sofa = seat({ id: 'f', type: 'sofa', name: 'Sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: 0 } });
+    const computer = seat({ id: 'p', type: 'computer', name: 'Computer', width: 0.5, depth: 0.5, height: 0.5, position: { x: 0, z: 0.9 } });
+    expect(findNpcSeats([sofa, computer]).every((slot) => slot.atTop === undefined)).toBe(true);
+  });
+
   it('puts a chair seat in front of the backrest, facing +z, with the approach outside the footprint', () => {
     const [only] = findNpcSeats([seat({})]);
     expect(only).toMatchObject({ key: 's:0', rotation: 0, seatHeight: 0.8 * 0.55 });
-    expect(only!.z).toBeGreaterThan(0);
+    // The buttocks against the backrest's inner face, 0.4 d behind the centre.
+    expect(only!.z).toBeCloseTo(-0.4 * 0.5 + HIPS_FROM_BACKREST, 6);
     expect(only!.approachZ).toBeGreaterThan(0.25 + 0.3);
     expect(only!.approachX).toBeCloseTo(0);
   });
@@ -56,6 +68,19 @@ describe('findNpcSeats', () => {
   it('skips corner sofas, unplaced seats and things that are not seats', () => {
     expect(isNpcSeat({ type: 'sofa', sofaShape: 'L-shape' })).toBe(false);
     expect(findNpcSeats([unplaced(), seat({ type: 'table' })])).toEqual([]);
+  });
+
+  it('sits on a sofa or an armchair near enough its front for the shins to clear the upholstered base', () => {
+    for (const [type, depth, frontShare, backShare] of [['sofa', 0.9, UPHOLSTERED_BASE_FRONT, -0.325], ['armchair', 0.9, UPHOLSTERED_BASE_FRONT, -0.32], ['sofa', 0.6, UPHOLSTERED_BASE_FRONT, -0.325]] as const) {
+      const [found] = findNpcSeats([seat({ type, width: 1, depth, height: 0.85 })]);
+      const front = depth * frontShare;
+      // Never further back than the reach, nor in front of the backrest's own spot.
+      expect(front - found!.z).toBeLessThanOrEqual(SEAT_FRONT_REACH + 1e-9);
+      expect(found!.z).toBeGreaterThanOrEqual(depth * backShare + HIPS_FROM_BACKREST - 1e-9);
+    }
+    // A shallow sofa still sits against its backrest.
+    const [shallow] = findNpcSeats([seat({ type: 'sofa', width: 1, depth: 0.6, height: 0.85 })]);
+    expect(shallow!.z).toBeCloseTo(Math.max(0.6 * -0.325 + HIPS_FROM_BACKREST, 0.6 * UPHOLSTERED_BASE_FRONT - SEAT_FRONT_REACH), 9);
   });
 
   describe('a chair pushed in (#904)', () => {
@@ -112,6 +137,70 @@ describe('findNpcSeats', () => {
       }
     });
 
+    it('at a table, the feet stand clear of the top; the hips still land against the backrest', () => {
+      // lib/furniture-sets.ts: the Dining set's table and its west and east chairs.
+      const items = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('w', 'dining-chair', -1.2, 0, 0.45, 0.45, Math.PI / 2), item('e', 'dining-chair', 1.2, 0, 0.45, 0.45, -Math.PI / 2)];
+      for (const found of seatsAt(items).filter((candidate) => candidate.itemId !== 'table')) {
+        // The hips: the backrest's inner face (0.4 d behind the chair's centre) plus HIPS_FROM_BACKREST.
+        expect(Math.abs(found.x)).toBeCloseTo(1.2 - (-0.4 * 0.45 + HIPS_FROM_BACKREST), 6);
+        // Less room than the thigh wants, and the stand point 16 cm short of the table's end.
+        expect(found.standRoom).toBeLessThan(SIT_FEET_FORWARD);
+        const feet = Math.abs(found.x) - found.standRoom!;
+        expect(feet).toBeGreaterThanOrEqual(0.9 + 0.16 - 1e-9);
+        expect(feet).toBeLessThan(0.9 + 0.16 + 0.021);
+      }
+    });
+
+    it('a chair near a table with a free side way in stays a seat to rest on', () => {
+      for (const z of [-0.9, -0.95]) {
+        // The table's edge 0.15 or 0.2 m in front of the chair's: the side is free, as on main.
+        const items = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('chair', 'chair', 0, z, 0.5, 0.5)];
+        const found = seatsAt(items).find((candidate) => candidate.itemId === 'chair')!;
+        expect(found.mealOnly).toBeUndefined();
+        expect(found.approachX).not.toBeCloseTo(0);
+        // It stands clear of the top to sit down.
+        expect(found.z + found.standRoom!).toBeLessThanOrEqual(-0.5 - 0.16 + 1e-9);
+      }
+      // Pushed in closer (its way-in test point within 0.1 m of the top), it is tucked in: a meal seat.
+      const tucked = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('chair', 'chair', 0, -0.8, 0.5, 0.5)];
+      expect(seatsAt(tucked).find((candidate) => candidate.itemId === 'chair')!.mealOnly).toBe(true);
+    });
+
+    it('a chair facing an outer wall: the stand point keeps clear of the wall', () => {
+      // A 3 × 3 m room: the wall's inner face at z = 1.5.
+      const items = [item('chair', 'chair', 0, 1.05, 0.5, 0.5)];
+      const nav = buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 3, roomDepth: 3 })!;
+      const [found] = findNpcSeats(items, seatGround(nav));
+      expect(found!.standRoom).toBeDefined();
+      expect(found!.z + found!.standRoom!).toBeLessThanOrEqual(1.5 - 0.16 + 1e-9);
+      expect(found!.z + found!.standRoom!).toBeGreaterThan(1.5 - 0.16 - 0.021);
+    });
+
+    it('a bed with a blanket box at its foot, or its foot at a partition, still sleeps; an armchair at an ottoman is still a seat', () => {
+      const bed = (rotation = 0) => seat({ id: 'bed', type: 'bed', name: 'bed', width: 1.6, depth: 2.1, height: 0.6, position: { x: 0, z: 0 }, rotation });
+      const box = item('box', 'blanket-box', 0, 1.05 + 0.225, 0.9, 0.45);
+      const boxed = seatsAt([bed(), box]).filter((found) => found.itemId === 'bed');
+      const free = seatsAt([bed()]).filter((found) => found.itemId === 'bed').length;
+      expect(free).toBeGreaterThan(0);
+      expect(boxed).toHaveLength(free);
+      for (const found of boxed) expect(found.standRoom!).toBeLessThan(0.1);
+      const wall: InteriorWall = { id: 'w', x1: -2, z1: 1.1, x2: 2, z2: 1.1 };
+      expect(seatsAt([bed()], [wall]).filter((found) => found.itemId === 'bed')).toHaveLength(free);
+      const chair = item('arm', 'armchair', 0, 0, 0.9, 0.85);
+      const ottoman = item('ott', 'ottoman', 0, 0.425 + 0.3, 0.6, 0.6);
+      const found = seatsAt([chair, ottoman]).find((candidate) => candidate.itemId === 'arm');
+      expect(found).toBeDefined();
+      expect(found!.standRoom!).toBeGreaterThan(0);
+    });
+
+    it('a chair pulled in at a table with no room in front stands its walker just clear of its seat', () => {
+      // The garden dining set of the career's move-in test: the chair's hips within 16 cm of the table.
+      const items = [item('lt', 'table', 0, 7.5 - 7, 1.2, 0.8), item('l1', 'dining-chair', 0, 6.95 - 7, 0.45, 0.5)];
+      const found = seatsAt(items).find((candidate) => candidate.itemId === 'l1')!;
+      // On its front edge plus 5 cm, never on the seat.
+      expect(found.z + found.standRoom!).toBeCloseTo(-0.05 + 0.25 + 0.05, 9);
+    });
+
     it("the Dining set's four chairs, as the set lays them out, are all meal seats with a way in", () => {
       // lib/furniture-sets.ts: the table at the set's origin, the chairs at its offsets.
       const at = { x: 0.5, z: -0.4 };
@@ -141,14 +230,19 @@ describe('findNpcSeats', () => {
     });
 
     it('a chair tucked under something that is not a table, or a table it does not face, keeps its blocked front', () => {
-      // Under a counter: no meal there, and no other seat either.
+      // Under a counter: no meal there, and nowhere to stand to sit down (the
+      // hips are under the top): no seat at all.
       const counter = [item('counter', 'counter', 0, -0.3, 1.2, 0.6), item('chair', 'chair', 0, 0, 0.45, 0.45, Math.PI)];
-      const found = seatsAt(counter).find((candidate) => candidate.itemId === 'chair')!;
+      expect(seatsAt(counter).find((candidate) => candidate.itemId === 'chair')).toBeUndefined();
+      // Pulled out a little, its front still blocked: a seat with no meal, its blocked front kept.
+      const near = [item('counter', 'counter', 0, -0.62, 1.2, 0.6), item('chair', 'chair', 0, 0, 0.45, 0.45, Math.PI)];
+      const found = seatsAt(near).find((candidate) => candidate.itemId === 'chair')!;
       expect(found.mealOnly).toBeUndefined();
-      expect([found.approachX, found.approachZ]).toEqual([frontOf(counter, 'chair').approachX, frontOf(counter, 'chair').approachZ]);
+      expect([found.approachX, found.approachZ]).toEqual([frontOf(near, 'chair').approachX, frontOf(near, 'chair').approachZ]);
       // Backed into a table: a blocked front it faces away from.
       const backed = [item('table', 'dining-table', 0, 0.6, 1.8, 1.0), item('chair', 'dining-chair', -0.7, 0.6, 0.45, 0.45, -Math.PI / 2)];
-      expect(seatsAt(backed).find((candidate) => candidate.itemId === 'chair')!.mealOnly).toBeUndefined();
+      // (Its hips under the top, it is no seat at all now: no meal seat either.)
+      expect(seatsAt(backed).find((candidate) => candidate.itemId === 'chair')?.mealOnly).toBeUndefined();
     });
 
     it('never comes in through a partition', () => {
@@ -168,7 +262,11 @@ describe('findNpcSeats', () => {
       const desk = [item('chair', 'chair', 0, 0, 0.5, 0.5, Math.PI)];
       expect(seatsAt(desk)).toEqual(findNpcSeats(desk));
       const sofa = [item('desk', 'desk', 0, -0.9, 1.2, 0.6), seat({ type: 'sofa', width: 0.6, rotation: Math.PI })];
-      expect(seatsAt(sofa)).toEqual(findNpcSeats(sofa));
+      // The desk in front leaves less room to stand in: that is all.
+      const [withGround] = seatsAt(sofa);
+      expect(withGround!.standRoom).toBeLessThan(SIT_FEET_FORWARD);
+      const { standRoom: _room, ...rest } = withGround!;
+      expect(rest).toEqual(findNpcSeats(sofa)[0]);
     });
   });
 });

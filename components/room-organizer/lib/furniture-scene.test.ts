@@ -71,7 +71,7 @@ describe('planFurniture — storey heights (#470)', () => {
 describe('furnitureBuildKey (#404)', () => {
   const sofa = makeItem({ id: 'sofa', type: 'sofa', width: 2, depth: 0.9, height: 0.8, position: { x: 0, z: 0 } });
   const inputs = (overrides: Partial<FurnitureBuildInputs> = {}): FurnitureBuildInputs => ({
-    item: sofa, collision: false, storeyHeight: 3, ghosted: false, peopleModelReady: false, ...overrides,
+    item: sofa, collision: false, storeyHeight: 3, ghosted: false, peopleModelStage: 0, ...overrides,
   });
   const key = (overrides: Partial<FurnitureBuildInputs> = {}) => furnitureBuildKey(inputs(overrides));
 
@@ -94,10 +94,13 @@ describe('furnitureBuildKey (#404)', () => {
     expect(key({ item: { ...camera, rotation: 1 } })).not.toBe(key({ item: camera }));
   });
 
-  it('only rebuilds a person when the rigged model arrives', () => {
+  it('only rebuilds a person, once per step, as the people files arrive', () => {
     const person = makeItem({ id: 'p', type: 'person', position: { x: 0, z: 0 } });
-    expect(key({ peopleModelReady: true })).toBe(key());
-    expect(key({ item: person, peopleModelReady: true })).not.toBe(key({ item: person }));
+    expect(key({ peopleModelStage: 1 })).toBe(key());
+    expect(key({ peopleModelStage: 2 })).toBe(key());
+    expect(key({ item: person, peopleModelStage: 1 })).not.toBe(key({ item: person }));
+    expect(key({ item: person, peopleModelStage: 2 })).not.toBe(key({ item: person, peopleModelStage: 1 }));
+    expect(key({ item: person, peopleModelStage: 2 })).toBe(key({ item: person, peopleModelStage: 2 }));
   });
 });
 

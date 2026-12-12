@@ -2,6 +2,14 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- Orang realistis: empat perempuan dan empat laki-laki dari Microsoft Rocketbox menggantikan manekin ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- Penghuni menjalani hari: makan, bekerja, memasak, mengetik di sofa, menelepon, jalan-jalan di taman ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Penghuni mengobrol berdua: satu berbicara, yang lain mendengarkan, bergantian ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- Wajah berkedip, berbicara, dan tersenyum, dan penghuni melambai saat Anda mendekat dalam mode Jelajah ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

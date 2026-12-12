@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-12
+
+**Real people** moves real people into the house: four women and four men from the Microsoft Rocketbox library take the mannequin's place. They eat at the table, work at a desk, cook, text on the sofa, chat in pairs, blink and smile, and wave when you walk up to them.
+
+### Added
+- Realistic people: four women and four men from Microsoft Rocketbox replace the mannequin, in every export ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- Walkers live their day: meals, desk work, cooking, texting on the sofa, phone calls, a garden stroll ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Walkers chat in pairs, one talking while the other listens, and take turns ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- Faces blink, talk and smile, and walkers wave when you walk up to them in Explore ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
+### Changed
+- Walkers in a house all look different (up to eight), and each placed person keeps the same look every time the house opens ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192))
+- Placed people stand in one of several relaxed poses ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- The standard sofa and armchair have full-height arms, a base set back under the seat and thinner cushions, so people sit back on them ([#1193](https://github.com/ch-bas/threejs-sims-house-builder/issues/1193))
+- A person no longer has a colour to pick: the people wear their own clothes ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192))
+- The first two people (790 KB, against 730 KB for the mannequin) are still fetched only once a house has a person or the walkers are on; the other six (1.4 MB) and the everyday animations (280 KB) follow ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192))
+
+### Fixed
+- Walkers sit with their back against a chair and on its seat, on a sofa or an armchair with their feet on the floor, and at a table they stand clear of the top and are drawn in as they sit ([#1193](https://github.com/ch-bas/threejs-sims-house-builder/issues/1193))
+- Walkers no longer stand in an outer wall to sit on a chair facing it, and skip a seat with no room in front of it ([#1193](https://github.com/ch-bas/threejs-sims-house-builder/issues/1193))
+- Walkers don't chat or wave through walls ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+
 ## [2.5.1] - 2026-12-12
 
 **Follow-ups IV** gives the app its own name, Three.js House Builder, and puts right three smaller problems found after 2.5.0: dimension labels on half walls, the notes hint on phones, and notes left behind when a room moves.

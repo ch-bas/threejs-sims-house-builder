@@ -152,6 +152,8 @@ export const game: Translation<typeof en> = {
   walkerOffToWash: 'Pergi mandi',
   walkerSitting: 'Duduk',
   walkerPottering: 'Bersantai-santai',
+  walkerChatting: 'Mengobrol',
+  walkerOnPhone: 'Sedang menelepon',
   needFood: 'Makanan',
   needEnergy: 'Energi',
   needFun: 'Kesenangan',

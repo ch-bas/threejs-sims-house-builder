@@ -2,6 +2,14 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- Echte Menschen: vier Frauen und vier Männer aus Microsoft Rocketbox ersetzen die Gliederpuppe, in jedem Export ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- Bewohner leben ihren Tag: Essen, Schreibtisch, Kochen, Tippen auf dem Sofa, Telefonate, Gartenspaziergang ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Bewohner unterhalten sich zu zweit: einer spricht, der andere hört zu, abwechselnd ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- Gesichter blinzeln, sprechen und lächeln, und Bewohner winken, wenn Sie im Erkunden-Modus auf sie zugehen ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

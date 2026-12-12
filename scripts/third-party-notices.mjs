@@ -126,9 +126,9 @@ async function assetNotices(root) {
     { name: 'Sora typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Sora-OFL.txt'), 'utf8')).trim() },
     { name: 'Nunito typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Nunito-OFL.txt'), 'utf8')).trim() },
     {
-      name: 'people.glb: mannequin and animations from the Universal Animation Library by Quaternius',
-      license: 'CC0-1.0',
-      text: 'Released into the public domain under CC0 1.0 Universal; no attribution is required.\nhttps://quaternius.itch.io/universal-animation-library\nhttps://creativecommons.org/publicdomain/zero/1.0/',
+      name: 'people-rb.glb, people-rb-more.glb and people-rb-clips.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09) and animations from Microsoft Rocketbox',
+      license: 'MIT',
+      text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox`,
     },
   ];
 }

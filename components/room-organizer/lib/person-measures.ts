@@ -1,0 +1,108 @@
+/**
+ * The people's bodies and their measures: eight Microsoft Rocketbox
+ * avatars, four women on the female reference skeleton and four men on the
+ * male one (scripts/build-people-rocketbox.mjs). Every body on a skeleton
+ * plays that skeleton's clips, so the measures are per skeleton, taken at
+ * 1.75 m. Pure data, so the seat finder (lib/npc-seats) and the walkers
+ * (hooks/use-npcs, through three/people-model) read the same ones.
+ */
+
+/** A Rocketbox reference skeleton: its clips, and the measures of its sitting pose. */
+export type Skeleton = 'female' | 'male';
+
+/** One body of the people files. */
+export interface PersonBodySpec {
+  /** Its scene's name in the file. */
+  name: string;
+  skeleton: Skeleton;
+  /** The Rocketbox avatar it is (credits, assets/README.md). */
+  avatar: string;
+  /**
+   * `first`: assets/people-rb.glb, fetched when people are first needed,
+   * with the clips; `more`: assets/people-rb-more.glb, fetched after it.
+   */
+  file: 'first' | 'more';
+}
+
+/**
+ * The bodies, women and men alternating: walkers take them in this order
+ * (no two alike up to eight), placed people by their id's hash.
+ */
+export const PERSON_BODIES: readonly PersonBodySpec[] = [
+  { name: 'female', skeleton: 'female', avatar: 'Female_Adult_01', file: 'first' },
+  { name: 'male', skeleton: 'male', avatar: 'Male_Adult_01', file: 'first' },
+  { name: 'female2', skeleton: 'female', avatar: 'Female_Adult_11', file: 'more' },
+  { name: 'male2', skeleton: 'male', avatar: 'Male_Adult_04', file: 'more' },
+  { name: 'female3', skeleton: 'female', avatar: 'Business_Female_01', file: 'more' },
+  { name: 'male3', skeleton: 'male', avatar: 'Male_Adult_03', file: 'more' },
+  { name: 'female4', skeleton: 'female', avatar: 'Business_Female_02', file: 'more' },
+  { name: 'male4', skeleton: 'male', avatar: 'Male_Adult_09', file: 'more' },
+];
+
+/** The body a seed picks: a placed person's id hash, or a walker's index in the house. */
+export function bodyForSeed(seed: number): PersonBodySpec {
+  return PERSON_BODIES[Math.abs(Math.trunc(seed)) % PERSON_BODIES.length]!;
+}
+
+export interface PersonMeasures {
+  /**
+   * Seated (sit_chair_idle), how far the hip joint is behind the spot the
+   * feet stood on: sit_down_chair steps back a whole thigh.
+   */
+  sitHipBack: number;
+  /**
+   * Seated, the height of the underside of the seat of the trousers: the
+   * seat surface the pose suits (the middle of the skeleton's bodies, each
+   * within 1.5 cm).
+   */
+  sitSurfaceHeight: number;
+  /** Seated, how far the back of the buttocks is behind the hip joint: the skeleton's deepest body's. */
+  buttocksBehindHips: number;
+  /**
+   * Seated, how far ahead of the hip joint the backs of the lower legs are,
+   * more than 4 cm under the seat (above that the thighs rest on its edge),
+   * the skeleton's nearest body's: a seat whose solid front stands further
+   * out than this from the hips swallows the shins.
+   */
+  shinsAheadOfHips: number;
+  /** Ground speed (m/s) at which the walk clip's feet don't slide at timeScale 1. */
+  walkClipSpeed: number;
+  /** The same for the stroll (#1194), the garden's slower walk. */
+  strollClipSpeed: number;
+}
+
+/**
+ * Measured on the bodies' skinned meshes in their sitting pose, all four on
+ * each skeleton (three/people-model.test.ts checks every one), and from the
+ * walk's travel before the build took it out (1.214 and 1.012 m/s on the
+ * 1.743 and 1.824 m reference rigs; the stroll's 0.926 and 0.693 m/s).
+ */
+export const PERSON_MEASURES: Readonly<Record<Skeleton, PersonMeasures>> = {
+  female: { sitHipBack: 0.455, sitSurfaceHeight: 0.449, buttocksBehindHips: 0.165, shinsAheadOfHips: 0.241, walkClipSpeed: 1.22, strollClipSpeed: 0.93 },
+  male: { sitHipBack: 0.442, sitSurfaceHeight: 0.428, buttocksBehindHips: 0.131, shinsAheadOfHips: 0.212, walkClipSpeed: 0.97, strollClipSpeed: 0.66 },
+};
+
+const SKELETONS: readonly Skeleton[] = ['female', 'male'];
+
+/** The tallest walker's scale (hooks/use-npcs varies heights by −6 % to +4 %). */
+const TALLEST = 1.04;
+/** The shortest walker's scale. */
+const SHORTEST = 0.94;
+
+/** At most this far in front of the hips (m) the feet stand to sit: the longest thigh, at the tallest walker. */
+export const SIT_FEET_FORWARD = Math.max(...SKELETONS.map((skeleton) => PERSON_MEASURES[skeleton].sitHipBack)) * TALLEST;
+
+/**
+ * How far in front of a backrest's inner face the hips land (m): the
+ * deepest buttocks, at the tallest walker, plus a finger's breadth.
+ */
+export const HIPS_FROM_BACKREST = Math.max(...SKELETONS.map((skeleton) => PERSON_MEASURES[skeleton].buttocksBehindHips)) * TALLEST + 0.015;
+
+/**
+ * At most this far behind a seat's solid front (m) the hips land, so the
+ * shortest walker's shins come out in front of it: an armchair's or a
+ * sofa's upholstered base goes down to the floor (lib/seat-surface
+ * `solidSeatFront`). On a deep seat the sitter then sits forward of the
+ * backrest, as a person does whose thighs are shorter than the seat.
+ */
+export const SEAT_FRONT_REACH = Math.min(...SKELETONS.map((skeleton) => PERSON_MEASURES[skeleton].shinsAheadOfHips)) * SHORTEST - 0.015;

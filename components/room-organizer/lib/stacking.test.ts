@@ -168,7 +168,7 @@ describe('rests across the editor (#1115)', () => {
   });
 
   it('moves the group rather than rebuilding the mesh', () => {
-    const base = { collision: false, storeyHeight: 2.6, ghosted: false, peopleModelReady: false };
+    const base = { collision: false, storeyHeight: 2.6, ghosted: false, peopleModelStage: 0 };
     expect(furnitureBuildKey({ item: resting, ...base })).toBe(furnitureBuildKey({ item: vase, ...base }));
   });
 

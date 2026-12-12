@@ -437,7 +437,7 @@ export function RoomOrganizer(): JSX.Element {
   });
 
 
-  const { walk, exitWalkthrough, peopleModelReady } = useSceneLife({
+  const { walk, exitWalkthrough, peopleModelStage } = useSceneLife({
     viewStore,
     view,
     walkthroughActive,
@@ -470,7 +470,7 @@ export function RoomOrganizer(): JSX.Element {
   // which the scene effects read, re-renders that child alone (#148).
   const sceneEffectsProps: SceneEffectsProps = {
     isReady,
-    peopleModelReady,
+    peopleModelStage,
     invalidate,
     requestShadowUpdate,
     threeModuleRef,

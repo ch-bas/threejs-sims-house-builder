@@ -2,6 +2,14 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- Gerçekçi insanlar: Microsoft Rocketbox’tan dört kadın ve dört erkek mankenin yerini alıyor, her dışa aktarımda ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- Sakinler günlerini yaşıyor: yemek, masa başı iş, mutfak, kanepede mesaj, telefon, bahçe yürüyüşü ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Sakinler ikili sohbet ediyor: biri konuşurken diğeri dinliyor, sırayla ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- Yüzler göz kırpıyor, konuşuyor ve gülümsüyor; Keşfet’te yanlarına gidince sakinler el sallıyor ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

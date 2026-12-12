@@ -2,6 +2,14 @@
 
 Les lignes « Added » des versions de CHANGELOG.md en français, pour la carte Nouveautés (#1047). Chaque version a exactement autant de points que le changelog anglais, dans le même ordre ; les liens et les parenthèses disparaissent sur la carte, et une ligne de plus de 110 caractères est coupée à un mot. Les versions non traduites s’affichent en anglais.
 
+## [2.6.0] - 2026-12-12
+
+### Added
+- Des personnages réalistes : quatre femmes et quatre hommes de Microsoft Rocketbox remplacent le mannequin ([#1192](https://github.com/ch-bas/threejs-sims-house-builder/issues/1192)) <!-- show-me: catalogue -->
+- Les habitants vivent leur journée : repas, bureau, cuisine, SMS sur le canapé, appels, balade au jardin ([#1194](https://github.com/ch-bas/threejs-sims-house-builder/issues/1194))
+- Les habitants discutent à deux : l’un parle pendant que l’autre écoute, à tour de rôle ([#1195](https://github.com/ch-bas/threejs-sims-house-builder/issues/1195))
+- Les visages clignent des yeux, parlent et sourient ; les habitants vous saluent quand vous approchez ([#1196](https://github.com/ch-bas/threejs-sims-house-builder/issues/1196))
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

@@ -1,6 +1,5 @@
 import { type BuilderContext, cornerPositions, material, mesh } from '../builder-utils';
-import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, pickByBox } from '../people-model';
-import { hashSeed, lookForSeed } from '../people-outfits';
+import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, hashSeed, pickBody, pickByBox } from '../people-model';
 import { FIGURE_HEIGHT, buildHumanFigure } from './human-figure';
 import type * as ThreeNS from 'three';
 
@@ -9,22 +8,51 @@ export function buildPerson(ctx: BuilderContext): ThreeNS.Group {
 }
 
 /**
- * The rigged, dressed mannequin, held in a still idle pose. Null until people.glb has
- * loaded — the scene rebuilds furniture once it has (see usePeopleModel).
+ * The still poses placed people stand in (#1194), picked by the id's hash:
+ * mostly the idle, else a moment of looking round, listening, talking or
+ * looking at the phone. A pose whose clip isn't loaded yet (the everyday
+ * clips come with the second file) falls back to the idle; the scene
+ * rebuilds placed people when it arrives. Sampled once: no frame cost.
  */
-function buildRiggedPerson({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group | null {
-  const people = getPeopleModel();
+const PLACED_POSES: readonly string[] = [
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idle,
+  PEOPLE_CLIPS.idleLook,
+  PEOPLE_CLIPS.listen,
+  PEOPLE_CLIPS.talk,
+  PEOPLE_CLIPS.phoneText,
+  PEOPLE_CLIPS.idleLook,
+];
+
+/** The clip and how far into it (0 to 1) a placed person is posed, from its id's hash. */
+export function placedPose(seed: number): { clip: string; at: number } {
+  // The high bits of a multiply, so the pose doesn't follow the body (pickBody
+  // takes the hash modulo the bodies, which only the low bits decide).
+  const mixed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) >>> 0;
+  const mixedAgain = Math.imul(mixed ^ (mixed >>> 12), 0x297a2d39) >>> 0;
+  return { clip: PLACED_POSES[(mixed >>> 24) % PLACED_POSES.length]!, at: ((mixedAgain >>> 16) % 1000) / 1000 };
+}
+
+/**
+ * A rigged person, the body the id's hash picks, held in a still pose
+ * (`placedPose`), in its own clothes. Null until people-rb.glb has loaded —
+ * the scene rebuilds furniture once it has (see usePeopleModel).
+ */
+function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
+  const model = getPeopleModel();
+  const seed = hashSeed(item.id);
+  const people = model && pickBody(model, seed);
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
-  // The item colour is the top; the rest of the outfit, the skin and the hair
-  // follow from the id, so a person keeps their look across rebuilds.
-  const look = { ...lookForSeed(hashSeed(item.id)), top: new THREE.Color(baseColor).getHex() };
-  const person = clonePerson(THREE, people, look, { opacity, collision: hasCollision });
-  // Sample the idle clip once to leave the skeleton in a relaxed stance. The
-  // mixer is dropped rather than stopped: stopping restores the T-pose.
+  const person = clonePerson(people, { opacity, collision: hasCollision });
+  const pose = placedPose(seed);
+  const clip = findClip(people, pose.clip);
+  // Sample the clip once to leave the skeleton in a relaxed stance. The
+  // mixer is dropped rather than stopped: stopping restores the bind pose.
   const mixer = new THREE.AnimationMixer(person);
-  mixer.clipAction(idle).play();
-  mixer.update(0.6);
+  mixer.clipAction(clip ?? idle).play();
+  mixer.update(clip ? clip.duration * pose.at : 0.6);
   person.scale.setScalar(item.height / people.height);
   const group = new THREE.Group();
   group.add(person);
@@ -34,10 +62,11 @@ function buildRiggedPerson({ THREE, item, hasCollision, baseColor, opacity }: Bu
   return group;
 }
 
-function buildProceduralPerson({ THREE, item, hasCollision, baseColor, opacity }: BuilderContext): ThreeNS.Group {
-  // The item colour dresses the figure; skin, trousers, shoes and hair are fixed.
+function buildProceduralPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group {
+  // Shown until the people load (or if they can't): fixed colours, the item
+  // colour ignored, since a person has no colour picker (`takesColour`).
   const { group: figure } = buildHumanFigure(THREE, {
-    top: material(THREE, baseColor, hasCollision, opacity, { roughness: 0.8 }),
+    top: material(THREE, FIGURE_TOP, hasCollision, opacity, { roughness: 0.8 }),
     skin: material(THREE, 0xd9a787, hasCollision, opacity, { roughness: 0.65 }),
     bottom: material(THREE, 0x2f3542, hasCollision, opacity, { roughness: 0.85 }),
     shoes: material(THREE, 0x1c1c1c, hasCollision, opacity, { roughness: 0.6 }),
@@ -49,6 +78,9 @@ function buildProceduralPerson({ THREE, item, hasCollision, baseColor, opacity }
   group.add(figure);
   return group;
 }
+
+/** The procedural figure's top: one colour for everyone, as a person has no colour to pick. */
+const FIGURE_TOP = 0x8fa3bf;
 
 /**
  * A dog laid out nose-to-tail along the item's depth (−z is the nose) and

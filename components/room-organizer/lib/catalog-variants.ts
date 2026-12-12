@@ -8,6 +8,16 @@ import type { CatalogItem, CatalogVariant, FurnitureItem } from './types';
  * colour only, so nothing but `color` and `price` reaches the item.
  */
 
+/**
+ * Whether an item's colour shows: a person wears the clothes of the body it
+ * is drawn with (assets/people-rb.glb), so its colour would change nothing
+ * once the model has loaded. Items that don't take one show no colour
+ * picker; their stored colour stays as it is.
+ */
+export function takesColour(type: string): boolean {
+  return type !== 'person';
+}
+
 /** The entry without its variant list: what a placed item is made from. */
 export function catalogFields(entry: CatalogItem): CatalogItem {
   if (entry.variants === undefined) return entry;

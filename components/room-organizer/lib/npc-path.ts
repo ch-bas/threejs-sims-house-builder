@@ -24,6 +24,7 @@ import { isWallMounted } from './opening-snap';
 import { doorWalkNarrowed } from './opening-style';
 import { type WalkCollider, type WalkCollisionOptions, boxCollider, buildWalkColliders } from './walk-collision';
 import type { KeepOutRect } from './geometry';
+import type { SeatGround } from './npc-seats';
 import type { FurnitureItem, InteriorWall } from './types';
 
 /** A walker's body radius: the circle the grid and the step resolver keep clear. */
@@ -1020,4 +1021,20 @@ function boxDistance(box: WalkCollider, x: number, z: number): number {
   const lx = Math.abs(dx * box.ax + dz * box.az) - box.hw;
   const lz = Math.abs(dx * box.bx + dz * box.bz) - box.hd;
   return Math.hypot(Math.max(0, lx), Math.max(0, lz));
+}
+
+/**
+ * What `findNpcSeats` tests a seat's way in and stand point against on this
+ * storey: free cells, the colliders, and the outer walls (the indoor box,
+ * or with a lot the house's own footprint less the porch).
+ */
+export function seatGround(nav: NpcNav): SeatGround {
+  const halfW = nav.halfW + EXTERIOR_MARGIN;
+  const halfD = nav.halfD + EXTERIOR_MARGIN;
+  const lot = nav.outdoor;
+  return {
+    isFree: (x, z) => isFreeAt(nav, x, z),
+    blockers: nav.colliders,
+    inShell: lot ? (x, z) => lot.indoors(x, z) : (x, z) => Math.abs(x) < halfW && Math.abs(z) < halfD,
+  };
 }

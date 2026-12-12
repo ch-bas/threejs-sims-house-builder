@@ -50,6 +50,10 @@ export interface WalkerDoing {
   using: NeedKind | null;
   /** The garden chore it is doing or on its way to (#1121); absent or null for none. */
   chore?: GardenChore | null;
+  /** Chatting with another walker (#1195). */
+  chatting?: boolean;
+  /** On the phone, a call or a text (#1194). */
+  phone?: boolean;
 }
 
 /**
