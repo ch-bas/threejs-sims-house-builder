@@ -163,6 +163,12 @@ export interface SeatGround {
   isFree(x: number, z: number): boolean;
   /** Everything a walker can't pass through: furniture and partitions (`NpcNav.colliders`). */
   blockers: readonly WalkCollider[];
+  /**
+   * Whether a point is inside the house's outer walls, which are not among
+   * the `blockers`: a seat indoors keeps its stand point `STAND_CLEARANCE`
+   * inside them. Absent: no walls to keep clear of.
+   */
+  inShell?: (x: number, z: number) => boolean;
 }
 
 export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): boolean {
@@ -182,8 +188,9 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * again with that one table left out, it gets its side or rear way in and
  * `mealOnly`. Any other blocked chair keeps its blocked front, and the
  * walkers pass it over. Where the feet go to sit is the stand point:
- * `SIT_FEET_FORWARD` in front of the hips, or less where a table or a desk
- * is in front (`standRoom`); the walker is drawn in as it sits.
+ * `SIT_FEET_FORWARD` in front of the hips, or less where a table, a desk or
+ * an outer wall is in front (`standRoom`); the walker is drawn in as it
+ * sits.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
@@ -262,15 +269,18 @@ export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGroun
 
 /**
  * How far in front of the hips at (x, z), facing (fx, fz), a standing
- * walker keeps `STAND_CLEARANCE` from every blocker but the seat itself:
- * up to `SIT_FEET_FORWARD`, less at a table, a desk or a wall.
+ * walker keeps `STAND_CLEARANCE` from every blocker but the seat itself,
+ * and from the outer walls when the hips are indoors: up to
+ * `SIT_FEET_FORWARD`, less at a table, a desk or a wall.
  */
 function standRoom(ground: SeatGround, seat: FurnitureItem, x: number, z: number, fx: number, fz: number): number {
-  const { blockers } = ground;
+  const { blockers, inShell } = ground;
+  const walled = inShell !== undefined && inShell(x, z);
   let room = 0;
   for (let t = 0; t <= SIT_FEET_FORWARD + 1e-9; t += STAND_STEP) {
     const px = x + fx * t;
     const pz = z + fz * t;
+    if (walled && !inShell(px + fx * STAND_CLEARANCE, pz + fz * STAND_CLEARANCE)) return room;
     const blocked = blockers.some((box) => {
       if (isOwnBox(box, seat)) return false;
       const dx = px - box.cx;

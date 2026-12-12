@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildNpcNav, isFreeAt } from './npc-path';
+import { buildNpcNav, isFreeAt, seatGround } from './npc-path';
 import { type SeatGround, findNpcSeats, isNpcSeat } from './npc-seats';
 import { HIPS_FROM_BACKREST, SIT_FEET_FORWARD } from './person-measures';
 import type { FurnitureItem, InteriorWall } from './types';
@@ -141,6 +141,16 @@ describe('findNpcSeats', () => {
       // Pushed in closer (its way-in test point within 0.1 m of the top), it is tucked in: a meal seat.
       const tucked = [item('table', 'dining-table', 0, 0, 1.8, 1.0), item('chair', 'chair', 0, -0.8, 0.5, 0.5)];
       expect(seatsAt(tucked).find((candidate) => candidate.itemId === 'chair')!.mealOnly).toBe(true);
+    });
+
+    it('a chair facing an outer wall: the stand point keeps clear of the wall', () => {
+      // A 3 × 3 m room: the wall's inner face at z = 1.5.
+      const items = [item('chair', 'chair', 0, 1.05, 0.5, 0.5)];
+      const nav = buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 3, roomDepth: 3 })!;
+      const [found] = findNpcSeats(items, seatGround(nav));
+      expect(found!.standRoom).toBeDefined();
+      expect(found!.z + found!.standRoom!).toBeLessThanOrEqual(1.5 - 0.16 + 1e-9);
+      expect(found!.z + found!.standRoom!).toBeGreaterThan(1.5 - 0.16 - 0.021);
     });
 
     it("the Dining set's four chairs, as the set lays them out, are all meal seats with a way in", () => {

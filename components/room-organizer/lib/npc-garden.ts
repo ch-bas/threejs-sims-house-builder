@@ -24,7 +24,7 @@ import { type KeepOutBuilding, cutoutKeepOut } from './floor-keep-out';
 import { LOW_PROFILE_MAX_HEIGHT, isInsideBuilding } from './footprint';
 import { GROUND_RISE, buildingRects, groundAt as groundPatchAt, groundLot, shownGrounds, stackStandY } from './grounds';
 import { needOfType } from './npc-need-types';
-import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, buildNpcNav, cellAt, isFreeAt, isOutdoorCell, npcGroundY } from './npc-path';
+import { EXTERIOR_MARGIN, type NpcDoorway, type NpcNav, type NpcOutdoorInput, buildNpcNav, cellAt, isFreeAt, isOutdoorCell, npcGroundY, seatGround } from './npc-path';
 import { type NpcSeat, findNpcSeats, isBedType, isNpcSeat } from './npc-seats';
 import { doorWalkSpan } from './opening-style';
 import { entranceKeepOut, entrancePlanOutline } from './street';
@@ -440,7 +440,7 @@ export function reachableGardenSpots(building: GardenBuilding): NeedSpot[] {
   const keepOut = [...entranceKeepOut(building, 0), ...cutoutKeepOut(building)];
   const nav = buildNpcNav({ items: floor.items, interiorWalls: floor.interiorWalls ?? [], keepOut, roomWidth: building.width, roomDepth: building.height, outdoor });
   if (!nav?.outdoor) return [];
-  const seats = [...findNpcSeats(floor.items, { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders }), ...findGardenSeats(floor.items)];
+  const seats = [...findNpcSeats(floor.items, seatGround(nav)), ...findGardenSeats(floor.items)];
   return findGardenSpots(floor.items, seats, { nav, building }).filter(
     (spot) => onTheLot(nav, spot.x, spot.z) && isFreeAt(nav, spot.x, spot.z) && nav.regionIndoors[nav.region[cellAt(nav, spot.x, spot.z)]!] === 1
   );
