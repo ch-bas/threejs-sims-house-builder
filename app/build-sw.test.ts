@@ -188,7 +188,7 @@ function harness(
   source: string,
   network: Record<string, string>,
   stores = new Map<string, Map<string, Response>>(),
-  { refusePut = (_href: string) => false } = {},
+  { refusePut = (_href: string): boolean => false }: { refusePut?: (href: string) => boolean } = {},
 ): Harness {
   const listeners = new Map<string, Listener>();
   const net = new Map(Object.entries(network).map(([path, body]) => [new URL(path, SCOPE).href, body]));
