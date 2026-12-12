@@ -31,8 +31,9 @@ import type { FloorLayout, FurnitureItem, InteriorWall, PinnedDimension, PlanNot
  * - its furniture: every placed item whose centre is inside it, and the doors
  *   and windows in its partitions (those in the outer walls belong to the house);
  * - its zones: every zone lying wholly within it;
- * - its plan notes (#1189): every note anchored in it or on its side, and
- *   every pinned dimension with both ends there;
+ * - its plan notes (#1189): every note anchored in it or on its side (not
+ *   on a wall that stays), and every pinned dimension with both ends there
+ *   that reaches into it or keeps off the walls that stay;
  * - its walls: every partition on its boundary or inside it, except one a
  *   NAMED room (a zone) also stands on: that one stays with the neighbour.
  *   Where the room is bounded by a wall that stays, or by the outer wall, the
@@ -183,8 +184,21 @@ export function roomArrangement(layout: RoomLayout, floorIndex: number, at: Vec2
   const stairs = items.find((item) => item.type === 'stairs');
   if (stairs) return { refusal: t('refusals.stairsStayWithRoom', { item: itemLabel(stairs) }) };
 
-  const notes = (floor.notes ?? []).filter((note) => withinRoom(room, note));
-  const dimensions = (floor.dimensions ?? []).filter((pin) => withinRoom(room, pin.a) && withinRoom(room, pin.b));
+  // Notes and pins (#1189): a point on the room's side belongs to it unless
+  // it is on a wall that stays (a named neighbour's): that one stays too.
+  const onStayingWall = (point: Vec2): boolean =>
+    others.some((wall) => onRing([{ x: wall.x1, z: wall.z1 }, { x: wall.x2, z: wall.z2 }], point.x, point.z, ON_RING));
+  const offStaying = (point: Vec2): boolean => onOwnWall(point, ON_RING) || !onStayingWall(point);
+  const ofRoom = (point: Vec2): boolean => insideRoom(room, point) || (onRing(room.outline, point.x, point.z, ON_RING) && offStaying(point));
+  const notes = (floor.notes ?? []).filter((note) => ofRoom(note));
+  // A pin goes when both ends are in the room or on its side, and it reaches
+  // into the room or keeps off the walls that stay.
+  const dimensions = (floor.dimensions ?? []).filter(
+    (pin) =>
+      withinRoom(room, pin.a) &&
+      withinRoom(room, pin.b) &&
+      (insideRoom(room, pin.a) || insideRoom(room, pin.b) || (offStaying(pin.a) && offStaying(pin.b)))
+  );
   return { floorId: floor.id, outline: room.outline, anchor: room.anchor, walls: own, sides, items, zones: ownZones, notes, dimensions };
 }
 
@@ -279,18 +293,17 @@ function placeDimension(pin: PinnedDimension, placement: Placement): PinnedDimen
 
 /**
  * The storey's list after `laid` arrived: on a move each replaces the entry
- * with its id; a copy appends them under fresh ids (`prefix-<n>`), as many as
- * `room` leaves space for. Returns `entries` itself when nothing changes.
+ * with its id; a copy appends them under fresh ids (`prefix-room-<tag>-<n>`).
+ * Returns `entries` itself when nothing changes.
  */
-function withLaid<T extends { id: string }>(entries: readonly T[], laid: readonly T[], idTag: string | null, prefix: string, room: number): readonly T[] {
+function withLaid<T extends { id: string }>(entries: readonly T[], laid: readonly T[], idTag: string | null, prefix: string): readonly T[] {
   if (laid.length === 0) return entries;
   if (idTag === null) {
     const byId = new Map(laid.map((entry) => [entry.id, entry]));
     return entries.map((entry) => byId.get(entry.id) ?? entry);
   }
   const fresh = freshIds(new Set(entries.map((entry) => entry.id)), `${prefix}-room-${idTag}`);
-  const copies = laid.slice(0, Math.max(0, room)).map((entry) => ({ ...entry, id: fresh() }));
-  return copies.length > 0 ? [...entries, ...copies] : entries;
+  return [...entries, ...laid.map((entry) => ({ ...entry, id: fresh() }))];
 }
 
 function placeZone(zone: RoomZone, placement: Placement): RoomZone {
@@ -492,13 +505,16 @@ function layDown(
     }
   }
 
-  // The plan notes and pins (#1189): a copy brings as many as the caps still allow.
+  // The plan notes and pins (#1189): a copy that would pass a cap is refused, as the walls, items and zones are.
   const notesBefore = floor.notes ?? [];
-  const noteRoom = Math.min(MAX_NOTES_PER_FLOOR - notesBefore.length, MAX_NOTES_PER_HOUSE - houseNoteCount(layout));
-  const notes = withLaid(notesBefore, room.notes.map((note) => placeNote(note, placement)), idTag, 'note', noteRoom);
   const pinsBefore = floor.dimensions ?? [];
-  const pinRoom = MAX_DIMENSIONS_PER_FLOOR - pinsBefore.length;
-  const pins = withLaid(pinsBefore, room.dimensions.map((pin) => placeDimension(pin, placement)), idTag, 'dim', pinRoom);
+  if (idTag !== null) {
+    if (notesBefore.length + room.notes.length > MAX_NOTES_PER_FLOOR) return { refusal: t('fixNotes.storeyNotesFull', { max: MAX_NOTES_PER_FLOOR }) };
+    if (houseNoteCount(layout) + room.notes.length > MAX_NOTES_PER_HOUSE) return { refusal: t('fixNotes.houseNotesFull', { max: MAX_NOTES_PER_HOUSE }) };
+    if (pinsBefore.length + room.dimensions.length > MAX_DIMENSIONS_PER_FLOOR) return { refusal: t('fixNotes.storeyPinsFull', { max: MAX_DIMENSIONS_PER_FLOOR }) };
+  }
+  const notes = withLaid(notesBefore, room.notes.map((note) => placeNote(note, placement)), idTag, 'note');
+  const pins = withLaid(pinsBefore, room.dimensions.map((pin) => placeDimension(pin, placement)), idTag, 'dim');
   let marked: FloorLayout = { ...next, ...(placedZones.length > 0 ? { zones: nextZones } : {}) };
   if (notes !== notesBefore) marked = withNotes(marked, notes);
   if (pins !== pinsBefore) marked = withDimensions(marked, pins);
