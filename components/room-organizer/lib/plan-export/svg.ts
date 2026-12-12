@@ -1034,7 +1034,7 @@ function renderDimensions(
   // band outgrows the fixed offset (1:20 is 32 px wide), so the line sat on it.
   // At the default 50 px/m the band is 8 px and the offset stays 10 px.
   const wallOffset = Math.max(WALL_DIMENSION_OFFSET_PX, interiorWallBandPx(scale) / 2 + DIMENSION_TICK_PX + WALL_DIMENSION_CLEAR_PX);
-  for (const dim of interiorWallDimensions(floor, unit)) {
+  for (const dim of interiorWallDimensions(floor, unit, layout)) {
     const x0 = Number(px(dim.from.x));
     const y0 = Number(py(dim.from.z));
     const x1 = Number(px(dim.to.x));

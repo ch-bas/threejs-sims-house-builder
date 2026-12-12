@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { measureCpu } from '../__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout, makeUnplacedItem } from '../__testfixtures__/fixtures';
 import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M } from '../constants';
 import { computeFloorOpenings, floorOpeningOutline } from '../stairs';
@@ -194,33 +195,80 @@ describe('dimensions (#424)', () => {
   });
 
   describe('other walls (#1187)', () => {
-    // The v2.5.0 scene: a full wall along x = 0.5 and a half wall teeing into its middle from the west.
+    // The v2.5.0 scene: an 8 × 6 m house, a full wall along x = 0.5 and a half wall teeing into its middle from the west.
+    const building = { width: 8, height: 6 };
     const full = { id: 'full', x1: 0.5, z1: -3, x2: 0.5, z2: 3 };
     const half = { id: 'half', x1: -4, z1: 0, x2: 0.5, z2: 0, height: 1.1 };
-    // How near the label's run (0.35 m either side of its centre, 0.36 m off the wall) comes to the
-    // tee at z = 0, which only reaches west of the wall; east of it the label is clear anyway.
-    const nearestToHalf = (dim: { normal: { x: number }; labelShiftM: number }) =>
-      dim.normal.x > 0 ? Infinity : Math.max(0, Math.abs(dim.labelShiftM) - 0.35);
+    type Dim = { from: { x: number; z: number }; to: { x: number; z: number }; lengthM: number; normal: { x: number; z: number }; labelShiftM: number };
+    // The probe's label centre: 0.36 m off the wall's middle, slid along it.
+    const labelCentre = (dim: Dim) => ({
+      x: (dim.from.x + dim.to.x) / 2 + dim.normal.x * 0.36 + ((dim.to.x - dim.from.x) / dim.lengthM) * dim.labelShiftM,
+      z: (dim.from.z + dim.to.z) / 2 + dim.normal.z * 0.36 + ((dim.to.z - dim.from.z) / dim.lengthM) * dim.labelShiftM,
+    });
+    // How near the label's run (0.35 m either side of its centre) comes to a tee at z = 0 on the `teeSide` of the wall.
+    const nearestToTee = (dim: Dim, teeSide: number) => (Math.sign(dim.normal.x) !== teeSide ? Infinity : Math.max(0, Math.abs(dim.labelShiftM) - 0.35));
 
-    it('moves a label off a half wall that tees into its wall', () => {
-      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, half] })).find((d) => d.lengthM === 6)!;
+    it('moves a label off a half wall that tees into its wall, and keeps it in the house', () => {
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, half] }), 'metric', building).find((d) => d.lengthM === 6)!;
       // The half wall's band is 0.08 m either side of z = 0; the 10 px label needs about 0.1 m more.
-      expect(nearestToHalf(dim)).toBeGreaterThanOrEqual(0.18);
+      expect(nearestToTee(dim, -1)).toBeGreaterThanOrEqual(0.18);
+      const centre = labelCentre(dim);
+      expect(Math.abs(centre.x)).toBeLessThan(4);
+      expect(Math.abs(centre.z)).toBeLessThan(3);
     });
 
     it('moves a label off a full wall that tees in the same way', () => {
       const { height: _h, ...partition } = half;
-      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, partition] })).find((d) => d.lengthM === 6)!;
-      expect(nearestToHalf(dim)).toBeGreaterThanOrEqual(0.18);
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, partition] }), 'metric', building).find((d) => d.lengthM === 6)!;
+      expect(nearestToTee(dim, -1)).toBeGreaterThanOrEqual(0.18);
     });
 
     it('leaves a label alone when the tee is on the other side', () => {
       const east = { id: 'east', x1: 0.5, z1: 0, x2: 4, z2: 0, height: 1.1 };
-      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, east] })).find((d) => d.lengthM === 6)!;
+      const dim = interiorWallDimensions(makeFloor({ interiorWalls: [full, east] }), 'metric', building).find((d) => d.lengthM === 6)!;
       // The left-hand side of a wall running south is west (−x), clear of a tee to the east.
       expect(dim.labelShiftM).toBe(0);
       expect(dim.normal).toEqual({ x: -1, z: 0 });
     });
+
+    it('never flips a label out past the shell or onto it: it slides on the inner side', () => {
+      // A wall 0.3 m and 0.5 m in from the west shell, a half wall teeing in from the east.
+      for (const x of [-3.7, -3.5]) {
+        const near = { id: 'near', x1: x, z1: -3, x2: x, z2: 3 };
+        const tee = { id: 'tee', x1: x, z1: 0, x2: 2, z2: 0, height: 1.1 };
+        const dim = interiorWallDimensions(makeFloor({ interiorWalls: [near, tee] }), 'metric', building).find((d) => d.lengthM === 6)!;
+        expect(dim.normal).toEqual({ x: 1, z: 0 });
+        expect(nearestToTee(dim, 1)).toBeGreaterThanOrEqual(0.18);
+        // Without the building the label still flips west, as before.
+        expect(interiorWallDimensions(makeFloor({ interiorWalls: [near, tee] })).find((d) => d.lengthM === 6)!.normal).toEqual({ x: -1, z: 0 });
+      }
+    });
+
+    it('stays quick on a dense floor (CPU time)', () => {
+      // A 1 m grid of 1000 short walls ...
+      const grid: Array<{ id: string; x1: number; z1: number; x2: number; z2: number }> = [];
+      for (let i = 0; i < 25; i++) {
+        for (let j = 0; j < 20; j++) {
+          grid.push({ id: `v${i}-${j}`, x1: i, z1: j, x2: i, z2: j + 1 }, { id: `h${i}-${j}`, x1: j, z1: i, x2: j + 1, z2: i });
+        }
+      }
+      const gridRun = measureCpu(() => interiorWallDimensions(makeFloor({ interiorWalls: grid }), 'metric', { width: 60, height: 60 }));
+      expect(gridRun.result).toHaveLength(1000);
+      expect(gridRun.cpuMs).toBeLessThan(500);
+      // ... and 200 parallel 60 m walls 0.3 m apart, every label crowded on both sides.
+      const parallel = Array.from({ length: 200 }, (_, i) => ({ id: `p${i}`, x1: -30, z1: -30 + i * 0.3, x2: 30, z2: -30 + i * 0.3 }));
+      const parallelRun = measureCpu(() => interiorWallDimensions(makeFloor({ interiorWalls: parallel }), 'metric', { width: 60, height: 60 }));
+      expect(parallelRun.result).toHaveLength(200);
+      expect(parallelRun.cpuMs).toBeLessThan(500);
+      // ... and 1000 walls through one point, where the slide budget stops the search.
+      const star = Array.from({ length: 1000 }, (_, i) => {
+        const a = (i / 1000) * Math.PI;
+        return { id: `s${i}`, x1: -29 * Math.cos(a), z1: -29 * Math.sin(a), x2: 29 * Math.cos(a), z2: 29 * Math.sin(a) };
+      });
+      const starRun = measureCpu(() => interiorWallDimensions(makeFloor({ interiorWalls: star }), 'metric', { width: 60, height: 60 }));
+      expect(starRun.result).toHaveLength(1000);
+      expect(starRun.cpuMs).toBeLessThan(1500);
+    }, 30_000);
   });
 
   describe('door swings (#592)', () => {

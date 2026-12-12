@@ -13,7 +13,7 @@ import { DEFAULT_VISION_FOV_DEG, DEFAULT_VISION_RANGE_M, GRID_SIZE_METERS } from
 import { customOutline, hasCustomOutline } from '../custom-furniture';
 import { shownBalconies } from '../extensions';
 import { floorHoleOutlines } from '../floor-holes';
-import { shellWalls, shellWallSpan, type ShellWallId } from '../footprint';
+import { footprintOutline, isInsideBuilding, shellWalls, shellWallSpan, type FootprintBuilding, type ShellWallId } from '../footprint';
 import { formatMetres, getDisplayUnit, localiseDecimal, type LengthUnit } from '../format';
 import { shownGrounds } from '../grounds';
 import { t } from '../i18n';
@@ -812,6 +812,14 @@ const LABEL_CLEARANCE_M = 0.25;
 const WALL_LABEL_HALF_WIDTH_M = 0.35;
 /** How far a crowded label moves along its wall per try, metres. */
 const WALL_LABEL_SHIFT_STEP_M = 0.25;
+/** The most tries a crowded label slides each way (4 m), so a dense floor's exports stay quick (#1187). */
+const WALL_LABEL_MAX_SHIFT_STEPS = 16;
+/**
+ * Label-to-wall checks one floor may spend on sliding labels (#1187): past
+ * it a crowded label stays where it is, so a pathological floor (a thousand
+ * walls through one point) still exports in a moment.
+ */
+const WALL_LABEL_SLIDE_BUDGET = 2_000_000;
 /**
  * How near another wall's centreline a label's run may come, metres (#1187):
  * half the wall's band and half a 10 px label at the default 50 px/m.
@@ -860,11 +868,12 @@ function doorSwingBounds(door: PlacedItem): PlanBounds | null {
 }
 
 /** The nearest clear spot along a wall, within `reach` of its middle, trying the preferred side first. */
-function clearLabelSpot(probe: (side: number, shift: number) => number, preferred: number, reach: number): { side: number; shift: number } | null {
-  for (let step = WALL_LABEL_SHIFT_STEP_M; step <= reach; step += WALL_LABEL_SHIFT_STEP_M) {
+function clearLabelSpot(blocked: (side: number, shift: number) => boolean, preferred: number, reach: number): { side: number; shift: number } | null {
+  const last = Math.min(reach, WALL_LABEL_MAX_SHIFT_STEPS * WALL_LABEL_SHIFT_STEP_M);
+  for (let step = WALL_LABEL_SHIFT_STEP_M; step <= last; step += WALL_LABEL_SHIFT_STEP_M) {
     for (const shift of [step, -step]) {
       for (const side of [preferred, -preferred]) {
-        if (probe(side, shift) === 0) return { side, shift };
+        if (!blocked(side, shift)) return { side, shift };
       }
     }
   }
@@ -876,11 +885,16 @@ function clearLabelSpot(probe: (side: number, shift: number) => number, preferre
  * (#424), each on one side of the wall in world space so the SVG and the DXF
  * agree: the wall's left-hand normal (x right, z down) unless the label
  * there would land on more item footprints, door swings (#592) and other
- * walls (#1187) than on the other side. When both sides are crowded the
- * label slides along the wall to the nearest clear spot, and stays at the
- * middle if there is none.
+ * walls (#1187) than on the other side; with the `building` given, a label
+ * outside its footprint or on a shell wall counts as crowded too. When both
+ * sides are crowded the label slides along the wall to the nearest clear
+ * spot, and stays at the middle if there is none.
  */
-export function interiorWallDimensions(floor: Pick<FloorLayout, 'interiorWalls' | 'items'>, unit: LengthUnit = getDisplayUnit()): WallDimension[] {
+export function interiorWallDimensions(
+  floor: Pick<FloorLayout, 'interiorWalls' | 'items'>,
+  unit: LengthUnit = getDisplayUnit(),
+  building?: FootprintBuilding
+): WallDimension[] {
   const { openings, furniture } = splitPlanItems(floor.items);
   const footprints = [
     ...furniture.map((item) => {
@@ -896,27 +910,62 @@ export function interiorWallDimensions(floor: Pick<FloorLayout, 'interiorWalls' 
   ].map((b) => growBounds(b, LABEL_CLEARANCE_M));
   const dims: WallDimension[] = [];
   const walls = floor.interiorWalls ?? [];
+  // What a label must keep clear of besides items (#1187): the other interior
+  // walls and, given the building, its shell walls.
+  const outline = building ? footprintOutline(building) : [];
+  const obstacles = [
+    ...walls.map((wall) => ({ wall, a: { x: wall.x1, z: wall.z1 }, b: { x: wall.x2, z: wall.z2 } })),
+    ...outline.map((a, i) => ({ wall: null, a, b: outline[(i + 1) % outline.length]! })),
+  ].map((o) => ({ ...o, box: growBounds({ minX: Math.min(o.a.x, o.b.x), maxX: Math.max(o.a.x, o.b.x), minZ: Math.min(o.a.z, o.b.z), maxZ: Math.max(o.a.z, o.b.z) }, WALL_LABEL_WALL_CLEARANCE_M) }));
+  const overlaps = (a: PlanBounds, b: PlanBounds) => a.minX <= b.maxX && b.minX <= a.maxX && a.minZ <= b.maxZ && b.minZ <= a.maxZ;
+  let wallChecks = 0;
   for (const wall of walls) {
     const lengthM = Math.hypot(wall.x2 - wall.x1, wall.z2 - wall.z1);
     if (lengthM < MIN_DIMENSIONED_WALL_M) continue;
-    const others = walls.filter((other) => other !== wall);
+    // Only obstacles near this wall can meet its label: it stays within the wall's run and the probe's offset.
+    const reachBox = growBounds(
+      { minX: Math.min(wall.x1, wall.x2), maxX: Math.max(wall.x1, wall.x2), minZ: Math.min(wall.z1, wall.z2), maxZ: Math.max(wall.z1, wall.z2) },
+      WALL_LABEL_PROBE_M + WALL_LABEL_HALF_WIDTH_M
+    );
+    const near = obstacles.filter((o) => o.wall !== wall && overlaps(o.box, reachBox));
     const along = { x: (wall.x2 - wall.x1) / lengthM, z: (wall.z2 - wall.z1) / lengthM };
     const left = { x: -along.z, z: along.x };
     const mid = { x: (wall.x1 + wall.x2) / 2, z: (wall.z1 + wall.z2) / 2 };
-    // How many footprints the label would touch, end to end, off this side of the wall.
-    const probe = (side: number, shift = 0): number => {
+    // How many footprints and walls the label would touch, end to end, off
+    // this side of the wall; with `first`, only whether it touches any.
+    const probe = (side: number, shift = 0, first = false): number => {
       const centre = {
         x: mid.x + left.x * WALL_LABEL_PROBE_M * side + along.x * shift,
         z: mid.z + left.z * WALL_LABEL_PROBE_M * side + along.z * shift,
       };
+      // Outside the building (#1187): past a shell wall is no place for the label.
+      let hits = building && !isInsideBuilding(building, centre.x, centre.z) ? 1 : 0;
+      if (first && hits > 0) return hits;
       const span = [-WALL_LABEL_HALF_WIDTH_M, 0, WALL_LABEL_HALF_WIDTH_M].map((t) => ({ x: centre.x + along.x * t, z: centre.z + along.z * t }));
-      const onItems = footprints.filter((b) => span.some((p) => p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ)).length;
+      for (const b of footprints) {
+        if (!span.some((p) => p.x >= b.minX && p.x <= b.maxX && p.z >= b.minZ && p.z <= b.maxZ)) continue;
+        hits += 1;
+        if (first) return hits;
+      }
       // Other walls (#1187): a half wall teeing in no longer splits the room, and its pale band ran under the label.
-      const onWalls = others.filter((o) => segmentDistance(span[0]!, span[2]!, { x: o.x1, z: o.z1 }, { x: o.x2, z: o.z2 }) < WALL_LABEL_WALL_CLEARANCE_M).length;
-      return onItems + onWalls;
+      const spanBox = {
+        minX: Math.min(span[0]!.x, span[2]!.x),
+        maxX: Math.max(span[0]!.x, span[2]!.x),
+        minZ: Math.min(span[0]!.z, span[2]!.z),
+        maxZ: Math.max(span[0]!.z, span[2]!.z),
+      };
+      for (const o of near) {
+        if (!overlaps(o.box, spanBox)) continue;
+        wallChecks += 1;
+        if (segmentDistance(span[0]!, span[2]!, o.a, o.b) >= WALL_LABEL_WALL_CLEARANCE_M) continue;
+        hits += 1;
+        if (first) return hits;
+      }
+      return hits;
     };
     const preferred = probe(-1) < probe(1) ? -1 : 1;
-    const slid = probe(preferred) > 0 ? clearLabelSpot(probe, preferred, lengthM / 2 - WALL_LABEL_HALF_WIDTH_M) : null;
+    const blocked = (side: number, shift: number) => wallChecks > WALL_LABEL_SLIDE_BUDGET || probe(side, shift, true) > 0;
+    const slid = blocked(preferred, 0) ? clearLabelSpot(blocked, preferred, lengthM / 2 - WALL_LABEL_HALF_WIDTH_M) : null;
     const sign = slid?.side ?? preferred;
     dims.push({
       from: { x: wall.x1, z: wall.z1 },
