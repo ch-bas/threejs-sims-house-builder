@@ -154,6 +154,8 @@ export const game: Translation<typeof en> = {
   walkerOffToWash: 'Geht sich waschen',
   walkerSitting: 'Sitzt',
   walkerPottering: 'Trödelt herum',
+  walkerChatting: 'Plaudert',
+  walkerOnPhone: 'Telefoniert',
   needFood: 'Essen',
   needEnergy: 'Energie',
   needFun: 'Spaß',
