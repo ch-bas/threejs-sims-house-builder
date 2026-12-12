@@ -23,6 +23,7 @@ import { buildGroundPatches } from './ground-patches';
 import { fitModelNow, loadImportedModel } from './imported-models';
 import { renderInteriorWalls } from './interior-walls';
 import { OUTSIDE_FACE_ATTRIBUTE } from './outdoor-lamps';
+import { getPeopleModel, loadMorePeople } from './people-model';
 import { openingOnHiddenWall, revealSetbacks } from './reveals';
 import { buildRoof, gableWallsOf } from './roof';
 import { ROOM_OBJECT_TAGS, buildRoom, loadFloorPlanImage } from './room-builder';
@@ -47,6 +48,8 @@ export async function prepareExportBuilding(THREE: ThreeModule, layout: RoomLayo
   await Promise.all([...images].map((image) => loadFloorPlanImage(THREE, image)));
   // Imported models (#1179): the file carries each one that can be had here; a missing one stays its box.
   await Promise.all(modelRefsOf(layout).map((ref) => loadImportedModel(THREE, ref)));
+  // People in their own bodies, not the stand-ins, when the first file is in.
+  if (getPeopleModel()) await loadMorePeople(THREE);
 }
 
 /**

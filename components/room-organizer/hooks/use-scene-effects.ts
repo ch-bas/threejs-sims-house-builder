@@ -108,6 +108,7 @@ import type { DetectedRoom } from '../lib/room-detect';
 import type { GardenLook } from '../lib/seasons';
 import type { FloorLayout, FurnitureItem, InteriorWall, RoomLayout, SunSite, ViewSettings } from '../lib/types';
 import type { SelectedWall } from '../lib/wall-sides';
+import type { PeopleStage } from '../three/people-model';
 import type { SunTint } from '../three/sun-hours-overlay';
 import type * as ThreeNS from 'three';
 
@@ -190,8 +191,8 @@ const STAMP_GHOST_DOWN_HEIGHT = 0.12;
 
 export interface UseSceneEffectsParams {
   isReady: boolean;
-  /** Flips once people-rb.glb loads, so placed people rebuild as rigged figures. */
-  peopleModelReady?: boolean;
+  /** Steps as the people files load (0, 1, 2), so placed people rebuild as rigged figures, then in their own bodies. */
+  peopleModelStage?: PeopleStage;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate: () => void;
   /** Recompute the static shadow map — call after a shadow caster/sun change. */
@@ -252,7 +253,7 @@ const NO_TVS_ON: ReadonlySet<string> = new Set();
 
 export function useSceneEffects({
   isReady,
-  peopleModelReady = false,
+  peopleModelStage = 0,
   invalidate,
   requestShadowUpdate,
   threeModuleRef,
@@ -868,7 +869,7 @@ export function useSceneEffects({
         planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelReady, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelStage, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) })
         );
       });
     }
@@ -970,7 +971,7 @@ export function useSceneEffects({
     terrainFrontY, terrainBackY, raisedKey,
     // Not read in the body: createFurnitureModel picks the rigged person up
     // from the model cache, and this re-runs the build once it's filled.
-    peopleModelReady,
+    peopleModelStage,
     // The garden's season and growth (#1121, #1122).
     gardenLooks,
   ]);
@@ -1118,7 +1119,7 @@ export function useSceneEffects({
   }, [
     isReady, invalidate, threeModuleRef, sceneRef,
     activeFloorIndex, selectedItemId, extraSelectedIds, highlightedIds, collisionMarks, sloped,
-    itemsKey, collisionKey, storeyHeightsKey, allFloors, ghostOtherFloors, peopleModelReady,
+    itemsKey, collisionKey, storeyHeightsKey, allFloors, ghostOtherFloors, peopleModelStage,
     roofStyle, layout.floors.length,
     // A door or window rebuilt for its reveal (#758) loses its outline too.
     interiorWallsKey, cutoutKey, layout.width, layout.height, revealWallsKey,
@@ -1581,7 +1582,7 @@ export function useSceneEffects({
   }, [
     isReady, invalidate, threeModuleRef, sceneRef, nightGlowKey, lampLevel, panesSeenFromInside, walkerInside, outsideDark,
     view.timeOfDay, itemsKey, collisionKey, ghostOtherFloors, allFloors, activeFloorIndex, layout.roof,
-    neighboursKey, peopleModelReady,
+    neighboursKey, peopleModelStage,
   ]);
 
   // TV screens switched on in EXPLORE (#910): material values only. The

@@ -1,15 +1,20 @@
-import { BODY_NAMES, type BodyName, PERSON_MEASURES, type PersonMeasures } from '../lib/person-measures';
+import { PERSON_BODIES, PERSON_MEASURES, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
 
 /**
- * The people: two Microsoft Rocketbox avatars (MIT), a woman and a man, one
- * scene each in assets/people-rb.glb with their own clips. The procedural
- * figure in builders/human-figure.ts stays the fallback: it renders until
- * the model loads, and for good if it fails. See assets/README.md for
- * provenance and how the file is rebuilt (scripts/build-people-rocketbox.mjs).
+ * The people: eight Microsoft Rocketbox avatars (MIT), four women and four
+ * men (lib/person-measures PERSON_BODIES), one scene each. The first woman
+ * and man and the clips are in assets/people-rb.glb, fetched when people
+ * are first needed; the other six in assets/people-rb-more.glb, fetched
+ * once that is in, play the clips of the first body on their skeleton.
+ * Until they arrive a person drawn with one of them shows the first body on
+ * its skeleton. The procedural figure in builders/human-figure.ts stays the
+ * fallback: it renders until the first file loads, and for good if it
+ * fails. See assets/README.md for provenance and how the files are rebuilt
+ * (scripts/build-people-rocketbox.mjs).
  *
  * The clips the app plays, by the names the build gives them. Rocketbox has
  * no dance (the wave stands in, played once), no seated talk and no lying
@@ -27,19 +32,24 @@ export const PEOPLE_CLIPS = {
   standUp: 'standUp',
 } as const;
 
-/** One body: its scene, its clips and its measures (lib/person-measures, at 1.75 m). */
+/** One body: its scene, its clips and its skeleton's measures (lib/person-measures, at 1.75 m). */
 export interface PersonBody extends PersonMeasures {
-  name: BodyName;
+  name: string;
+  skeleton: Skeleton;
   scene: ThreeNS.Group;
   animations: ThreeNS.AnimationClip[];
-  /** Standing height of the model in its own units (feet at y = 0). */
+  /**
+   * Standing height in the model's units (feet at y = 0) that is drawn at
+   * 1.75 m: the first body's on its skeleton, so every body on a rig is
+   * drawn at the same scale, whatever its hair.
+   */
   height: number;
   /** SkeletonUtils.clone — kept here so cloning stays synchronous. */
   cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D;
 }
 
 export interface PeopleModel {
-  /** The woman, then the man. */
+  /** In PERSON_BODIES order: the first file's, then the second's once loaded. */
   bodies: readonly PersonBody[];
 }
 
@@ -52,9 +62,35 @@ export interface PersonOptions {
 let model: PeopleModel | null = null;
 let pending: Promise<PeopleModel | null> | null = null;
 let failed = false;
+/** The second file: loading, and whether it is settled (loaded, or failed for good). */
+let pendingMore: Promise<PeopleModel | null> | null = null;
+let moreSettled = false;
 
 export function getPeopleModel(): PeopleModel | null {
   return model;
+}
+
+/** See `peopleModelStage`. */
+export type PeopleStage = 0 | 1 | 2;
+
+/**
+ * How far the people have loaded: 0 nothing (procedural figures), 1 the
+ * first file (every person shows the first body on its skeleton), 2 all
+ * there is to load (both files, or the second failed). A person's build
+ * key carries it, so placed people are rebuilt once per step, no more.
+ */
+export function peopleModelStage(): PeopleStage {
+  if (!model) return 0;
+  return moreSettled ? 2 : 1;
+}
+
+/** The loaders the people files need, loaded on demand. */
+async function peopleLoaders() {
+  const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('three/examples/jsm/utils/SkeletonUtils.js'),
+  ]);
+  return { GLTFLoader, cloneSkinned: SkeletonUtils.clone };
 }
 
 /**
@@ -67,15 +103,12 @@ export function loadPeopleModel(THREE: ThreeModule): Promise<PeopleModel | null>
   if (!pending) {
     pending = (async () => {
       try {
-        const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([
-          import('three/examples/jsm/loaders/GLTFLoader.js'),
-          import('three/examples/jsm/utils/SkeletonUtils.js'),
-        ]);
+        const { GLTFLoader, cloneSkinned } = await peopleLoaders();
         // webpack emits the file with a content hash and applies the Pages
         // assetPrefix, so this URL is right in dev and on GitHub Pages.
         const url = new URL('../assets/people-rb.glb', import.meta.url).href;
         const gltf = await new GLTFLoader().loadAsync(url);
-        model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, SkeletonUtils.clone);
+        model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
         return model;
       } catch (error) {
         failed = true;
@@ -89,11 +122,41 @@ export function loadPeopleModel(THREE: ThreeModule): Promise<PeopleModel | null>
   return pending;
 }
 
-/** Tests only: install (or clear) the cached model without fetching it. */
-export function setPeopleModelForTests(next: PeopleModel | null): void {
+/**
+ * Load people-rb-more.glb once the first file is in, and add its bodies to
+ * the model (a new object: `getPeopleModel` then has all eight). Resolves
+ * the model as it stands; a failure leaves the first two to stand in.
+ */
+export function loadMorePeople(THREE: ThreeModule): Promise<PeopleModel | null> {
+  if (moreSettled || !model) return Promise.resolve(model);
+  if (!pendingMore) {
+    const base = model;
+    pendingMore = (async () => {
+      try {
+        const { GLTFLoader, cloneSkinned } = await peopleLoaders();
+        const url = new URL('../assets/people-rb-more.glb', import.meta.url).href;
+        const gltf = await new GLTFLoader().loadAsync(url);
+        // The first file's model may have been swapped out meanwhile (tests): keep the latest.
+        if (model === base) model = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, base);
+      } catch (error) {
+        console.warn('More people failed to load; the first two stand in for them.', error);
+      } finally {
+        moreSettled = true;
+        pendingMore = null;
+      }
+      return model;
+    })();
+  }
+  return pendingMore;
+}
+
+/** Tests only: install (or clear) the cached model without fetching it; `complete`: as if the second file were settled. */
+export function setPeopleModelForTests(next: PeopleModel | null, complete = true): void {
   model = next;
   failed = false;
   pending = null;
+  pendingMore = null;
+  moreSettled = next !== null && complete;
 }
 
 /**
@@ -150,7 +213,7 @@ function namesBesides(scenes: readonly ThreeNS.Object3D[], except: ThreeNS.Objec
  * people-rb.glb's clips are named `<body>/<clip>`: each body gets its own,
  * without the prefix.
  */
-function bodyClips(animations: readonly ThreeNS.AnimationClip[], body: BodyName): ThreeNS.AnimationClip[] {
+function bodyClips(animations: readonly ThreeNS.AnimationClip[], body: string): ThreeNS.AnimationClip[] {
   const clips: ThreeNS.AnimationClip[] = [];
   for (const clip of animations) {
     const [owner, name] = clip.name.split('/');
@@ -165,23 +228,34 @@ function bodyClips(animations: readonly ThreeNS.AnimationClip[], body: BodyName)
  * The bodies, one scene each, wearing their own clothes and textures. The
  * geometry and textures are shared by every person (each person's
  * materials are its own copies), so they are flagged shared and freed by
- * `releasePeopleGeometry`. The hair and lashes card blends; its alpha test
- * keeps the cut-out out of the shadow map's quads. Exposed for tests,
- * which parse the GLB from disk instead of fetching it.
+ * `releasePeopleGeometry`. The cut-outs (hair, lashes, glasses) blend; their
+ * alpha test keeps them out of the shadow map's quads. A body with no clips
+ * of its own plays those of the first body on its skeleton, in this file or
+ * in `base` (the model the second file adds to). Exposed for tests, which
+ * parse the files from disk instead of fetching them.
  */
 export function preparePeopleModel(
   THREE: ThreeModule,
   scenes: readonly ThreeNS.Group[],
   animations: readonly ThreeNS.AnimationClip[],
-  cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D
+  cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D,
+  base: PeopleModel | null = null
 ): PeopleModel {
-  const bodyScenes = scenes.filter((scene) => (BODY_NAMES as readonly string[]).includes(scene.name));
-  const elsewhere = new Map(bodyScenes.map((scene) => [scene, namesBesides(bodyScenes, scene)]));
-  const bodies = BODY_NAMES.flatMap((name) => {
-    const scene = bodyScenes.find((candidate) => candidate.name === name);
-    if (!scene) return [];
-    const clips = bodyClips(animations, name);
-    restoreNames(scene, clips, elsewhere.get(scene)!);
+  const known = new Set(PERSON_BODIES.map((spec) => spec.name));
+  const bodyScenes = scenes.filter((scene) => known.has(scene.name));
+  const baseScenes = base?.bodies.map((body) => body.scene) ?? [];
+  const everyScene = [...baseScenes, ...bodyScenes];
+  const elsewhere = new Map(bodyScenes.map((scene) => [scene, namesBesides(everyScene, scene)]));
+  const added: PersonBody[] = [];
+  for (const spec of PERSON_BODIES) {
+    const scene = bodyScenes.find((candidate) => candidate.name === spec.name);
+    if (!scene || base?.bodies.some((body) => body.name === spec.name)) continue;
+    const own = bodyClips(animations, spec.name);
+    restoreNames(scene, own, elsewhere.get(scene)!);
+    const clips =
+      own.length > 0
+        ? own
+        : ([...(base?.bodies ?? []), ...added].find((body) => body.skeleton === spec.skeleton && body.animations.length > 0)?.animations ?? []);
     scene.traverse((node) => {
       const mesh = node as ThreeNS.Mesh;
       if (!mesh.isMesh) return;
@@ -192,26 +266,35 @@ export function preparePeopleModel(
         if (standard.transparent) standard.alphaTest = 0.35;
       }
     });
+    // One scale per skeleton, the reference body's: an afro or a bun is not a taller person.
+    const reference = [...(base?.bodies ?? []), ...added].find((body) => body.skeleton === spec.skeleton);
     const box = new THREE.Box3().setFromObject(scene);
-    const height = box.max.y - Math.min(0, box.min.y);
-    const body: PersonBody = {
-      name,
+    const height = reference?.height ?? box.max.y - Math.min(0, box.min.y);
+    added.push({
+      name: spec.name,
+      skeleton: spec.skeleton,
       scene,
       animations: clips,
       height: height > 0 ? height : 1.75,
       cloneSkinned,
-      ...PERSON_MEASURES[name],
-    };
-    return [body];
-  });
-  if (bodies.length === 0) throw new Error('people-rb.glb has no bodies');
-  return { bodies };
+      ...PERSON_MEASURES[spec.skeleton],
+    });
+  }
+  if (added.length === 0 && !base) throw new Error('people-rb.glb has no bodies');
+  const all = [...(base?.bodies ?? []), ...added];
+  const order = (body: PersonBody) => PERSON_BODIES.findIndex((spec) => spec.name === body.name);
+  return { bodies: all.sort((a, b) => order(a) - order(b)) };
 }
 
-/** The body a person is drawn with: walkers alternate by index, placed people go by their id's hash. */
+/**
+ * The body a person is drawn with: the one the seed picks from
+ * PERSON_BODIES (a placed person's id hash, a walker's index in the house),
+ * or until the second file is in, the first body on that one's skeleton.
+ */
 export function pickBody(source: PeopleModel, seed: number): PersonBody {
+  const spec = bodyForSeed(seed);
   const { bodies } = source;
-  return bodies[Math.abs(seed) % bodies.length] ?? bodies[0]!;
+  return bodies.find((body) => body.name === spec.name) ?? bodies.find((body) => body.skeleton === spec.skeleton) ?? bodies[0]!;
 }
 
 /**

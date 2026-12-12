@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /**
- * assets/people-rb.glb without its images, for tests that parse it with
+ * assets/people-rb.glb (or people-rb-more.glb) without its images, for tests that parse it with
  * GLTFLoader: Node has no image decoder, and the loader would wait on the
  * textures for ever. Everything else is the file as shipped.
  */
-export function peopleGlbWithoutImages(): ArrayBuffer {
-  const bytes = readFileSync(join(HERE, '../../assets/people-rb.glb'));
+export function peopleGlbWithoutImages(file: 'people-rb.glb' | 'people-rb-more.glb' = 'people-rb.glb'): ArrayBuffer {
+  const bytes = readFileSync(join(HERE, '../../assets', file));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jsonLength = view.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as {

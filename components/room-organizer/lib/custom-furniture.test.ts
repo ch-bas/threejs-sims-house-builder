@@ -92,7 +92,7 @@ describe('the player’s own furniture (#1110)', () => {
   it('rebuilds its mesh when the shape, size or colour changes, not when it moves', () => {
     const item = makeItem({ type: CUSTOM_FURNITURE_TYPE, customShape: 'box' });
     const key = (patch: Partial<FurnitureItem>) =>
-      furnitureBuildKey({ item: { ...item, ...patch }, collision: false, storeyHeight: 3, ghosted: false, peopleModelReady: false });
+      furnitureBuildKey({ item: { ...item, ...patch }, collision: false, storeyHeight: 3, ghosted: false, peopleModelStage: 0 });
     const base = key({});
     expect(key({ customShape: 'cylinder' })).not.toBe(base);
     expect(key({ width: 2 })).not.toBe(base);

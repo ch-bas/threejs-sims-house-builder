@@ -1009,7 +1009,8 @@ function createNpc(
   let rig: HumanFigureRig | null = null;
   let anim: NpcAnimation | null = null;
 
-  // The woman and the man, alternately.
+  // The bodies in PERSON_BODIES order, women and men alternating: no two
+  // walkers of the house alike up to eight (the index runs on across storeys).
   const people = model && pickBody(model, index);
   const clip = (name: string) => (people ? findClip(people, name) : null);
   const walkClip = clip(PEOPLE_CLIPS.walk);

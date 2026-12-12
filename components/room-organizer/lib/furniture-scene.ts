@@ -84,8 +84,8 @@ export interface FurnitureBuildInputs {
   storeyHeight: number;
   /** Faded as another storey under "show all floors". */
   ghosted: boolean;
-  /** The rigged people model is loaded; only a person's mesh depends on it. */
-  peopleModelReady: boolean;
+  /** How far the people files have loaded (0, 1, 2); only a person's mesh depends on it. */
+  peopleModelStage: number;
   /** A door or window's set-back into its reveal (#758); it moves with the item's wall and facing. */
   revealSetback?: number;
   /** A barn door's or shuttered window's outdoor side (#1034, `openingOutsideSide`); absent for everything else. */
@@ -102,13 +102,13 @@ export interface FurnitureBuildInputs {
  * collision tint and the ghost fade mutate the materials, so they are part of
  * it (#404).
  */
-export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelReady, revealSetback = 0, outsideSide, shutters, look }: FurnitureBuildInputs): string {
+export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelStage, revealSetback = 0, outsideSide, shutters, look }: FurnitureBuildInputs): string {
   const built: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(item)) {
     if (PLACEMENT_FIELDS.has(field) && !(field === 'rotation' && ROTATION_BUILT_TYPES.has(item.type))) continue;
     built[field] = value;
   }
-  const key: unknown[] = [built, collision, storeyHeight, ghosted, item.type === 'person' && peopleModelReady, revealSetback];
+  const key: unknown[] = [built, collision, storeyHeight, ghosted, item.type === 'person' ? peopleModelStage : 0, revealSetback];
   if (outsideSide !== undefined) key.push(outsideSide);
   if (shutters) key.push(shutters);
   if (look) key.push(look);
