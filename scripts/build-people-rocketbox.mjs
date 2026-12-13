@@ -125,7 +125,8 @@ const EXTRA_CLIPS = [
  * named (both sides in one): enough for a smile, a frown and raised (inner)
  * brows. Tired eyes are the eyelid bones half shut (three/person-face.ts),
  * which costs nothing. Stored sparse (only the vertices a shape moves, a
- * tenth of the head or fewer); `FACE_NORMALS` keeps their normal deltas.
+ * tenth of the head or fewer), positions only: their normal deltas cost
+ * three times the bytes and don't show at house scale or in a photo.
  * Floats: glTF Transform 4.5.1 writes a normalized sparse accessor's values
  * as its denormalized floats cast to integers, all zeros.
  * Order matters: the run time reads them by these names (three/person-expression.ts).
@@ -135,7 +136,6 @@ const FACE_SHAPES = [
   { name: 'frown', from: ['AK_30_MouthFrownLeft', 'AK_31_MouthFrownRight'] },
   { name: 'browsUp', from: ['AK_03_BrowInnerUp'] },
 ];
-const FACE_NORMALS = process.env.FACE_NORMALS !== '0';
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
@@ -405,7 +405,7 @@ async function buildBody({ body, avatar, skeleton, clips }, level = 'low') {
 
 /**
  * Replaces a mesh's face shapes with `FACE_SHAPES` (each the sum of its
- * sources), sparse, with their normal deltas unless `FACE_NORMALS` is off.
+ * sources), sparse, positions only (no normal deltas).
  * A mesh with no shapes (the body) keeps none.
  */
 function keepFaceShapes(doc, mesh, avatar) {
@@ -420,7 +420,6 @@ function keepFaceShapes(doc, mesh, avatar) {
         if (indices.some((i) => i < 0 || !sources[i])) throw new Error(`${avatar} has no ${shape.from.join(' or ')}`);
         const target = doc.createPrimitiveTarget(shape.name);
         target.setAttribute('POSITION', summed(doc, indices.map((i) => sources[i].getAttribute('POSITION'))));
-        if (FACE_NORMALS) target.setAttribute('NORMAL', summed(doc, indices.map((i) => sources[i].getAttribute('NORMAL'))));
         prim.addTarget(target);
       }
     }

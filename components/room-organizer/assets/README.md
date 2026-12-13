@@ -57,11 +57,13 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   sides: `smile` (MouthSmileLeft + Right), `frown` (MouthFrownLeft +
   Right) and `browsUp` (BrowInnerUp); tired eyes are the eyelid bones half
   down. They are stored sparse (only the vertices a shape moves, a tenth of
-  the head or fewer), positions and normals as floats, on the head and its
-  cut-outs (a glTF mesh's parts share their shapes): about 9 KB a body, 3 KB
-  gzipped (people-rb.glb +18,616 bytes, +5,819 gzipped; people-rb-more.glb
-  +57,348, +18,301 gzipped). Kept dense, as the release has them, they would
-  be some 100 KB a body. The GLB export leaves them out.
+  the head or fewer), positions only as floats, on the head and its
+  cut-outs (a glTF mesh's parts share their shapes): about 3 KB a body, under
+  1 KB gzipped (people-rb.glb +5,860 bytes, +1,492 gzipped;
+  people-rb-more.glb +17,528, +5,207 gzipped). Their normal deltas would
+  triple that and don't show, at house scale or in a photo, so they are
+  left out. Kept dense, as the release has them, the shapes would be some
+  100 KB a body. The GLB export leaves them out.
 - **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside
