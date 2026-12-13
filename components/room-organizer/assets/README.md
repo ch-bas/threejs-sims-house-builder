@@ -1,9 +1,11 @@
 # Assets
 
-## people-rb.glb, people-rb-more.glb and people-rb-clips.glb
+## people-rb.glb, people-rb-more.glb, people-rb-clips.glb and people-rb-work.glb
 
 The people: four women and four men, used for placed people and the
-walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
+walkers (`PERSON_BODIES` in `lib/person-measures.ts`), and five people in
+work clothes for the career's clients and the delivery (`WORK_BODIES`,
+#1207).
 
 | Body | Rocketbox avatar | Skeleton | File |
 | --- | --- | --- | --- |
@@ -15,13 +17,25 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 | `male3` | `Male_Adult_03` | male | people-rb-more.glb |
 | `female4` | `Business_Female_02` | female | people-rb-more.glb |
 | `male4` | `Male_Adult_09` | male | people-rb-more.glb |
+| `delivery` | `Delivery_Male_01` | male | people-rb-work.glb |
+| `business` | `Business_Male_01` | male | people-rb-work.glb |
+| `builder` | `Construction_Female_01` | female | people-rb-work.glb |
+| `medic` | `Medical_Male_02` | male | people-rb-work.glb |
+| `pilot` | `Pilot_Female_01` | female | people-rb-work.glb |
+
+The skeleton column is the rig's, not the name's: the build measures each
+rig's leg length against the two reference rigs (within 0.5 %) and stops
+when a body is listed on the other one. Some women in uniform
+(`Police_Female_01`, `Fire_Female_01` to `03`) are built on the male
+skeleton; listed as `female` they would stop the build, so they always
+play the clips made for their rig.
 
 - **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>
   (commit `0943055d`), converted to glTF by rocketbox-threejs v0.1.1,
   <https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1> (its
   `low` archive and its per-skeleton clip sets, the `animations` archive).
   `people-source.json` records that release, the SHA-256 of its index and
-  archives, and of the three files built from it.
+  archives, and of the four files built from it.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
@@ -54,6 +68,21 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   smile), which costs no bytes; keeping even a few face shapes (morph
   targets: blink, smile, a few visemes) would cost about 10 KB of positions
   and normals per shape per body, some 100 KB a body.
+- **people-rb-work.glb** (#1207, 1,042,748 bytes, 695,867 gzipped): the
+  five people in work clothes (meshes and rigs, no clips, processed like
+  the others, `low` level, 512 px colour textures), fetched only when one
+  is shown: a career client at the hand-over, or the delivery after a run
+  of garden pieces is bought with the walkers on. A house that never shows
+  one never downloads it. Each plays the clips of the first body on its
+  skeleton, and the everyday clips. Picked among 33 work-clothes avatars
+  for sitting like the everyday bodies on their skeleton (the seat of the
+  trousers within 1.5 cm of `sitSurfaceHeight`, the buttocks no deeper,
+  the shins no nearer): skirts, long coats, tool belts and turnout gear
+  sink into the seat or the backrest (`Business_Female_03`'s skirt 3.3 cm,
+  `Medical_Female_01` 3.7 cm, `Medical_Male_01` 11 cm, `Fire_Female_01`'s
+  back 2.4 cm), and `Medical_Male_04` wears a mask. With 256 px textures
+  the file would be about 130 KB smaller; most of it is geometry, so the
+  textures stay at the other bodies' size.
 - **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside
@@ -95,7 +124,7 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   shows the first body on the same skeleton. Male_Adult_04's afro shows
   faint card seams up close, from the source; at house scale they don't.
 
-Rebuild all three with `scripts/build-people-rocketbox.mjs --release v0.1.1`
+Rebuild all four with `scripts/build-people-rocketbox.mjs --release v0.1.1`
 (instructions in its header; its body list and `PERSON_BODIES` go
 together). It downloads the release's two archives, checks them and every
 file it takes from them against the release's index (and the index against

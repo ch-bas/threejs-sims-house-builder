@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET, GRID_SIZE_METERS } from '../lib/constants';
+import { requestDelivery, runSendsDelivery } from '../lib/delivery-request';
 import { isWallFitting } from '../lib/electrical-types';
 import { formatNumber } from '../lib/format';
 import {
@@ -367,6 +368,8 @@ export function useItemPlacement({
       const first = items[0];
       if (!first || activeFloorY > 0) return '';
       actions.addItems(items);
+      // #1207: a run bought in bulk brings the delivery to the door.
+      if (runSendsDelivery(items.length)) requestDelivery();
       return first.id;
     },
     [actions, activeFloorY]

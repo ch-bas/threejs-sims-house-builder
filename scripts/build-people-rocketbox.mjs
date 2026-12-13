@@ -5,7 +5,12 @@
 //   with the clips every body plays (one set per skeleton), fetched first;
 // - components/room-organizer/assets/people-rb-more.glb: the other six,
 //   meshes and rigs only, fetched once the first file is in. Each plays the
-//   clips of the first body on its skeleton (the same bone names).
+//   clips of the first body on its skeleton (the same bone names);
+// - components/room-organizer/assets/people-rb-work.glb (#1207): people in
+//   work clothes, meshes and rigs only, fetched only when one is shown (a
+//   career client, a delivery). Each plays the clips of the skeleton its rig
+//   is built on, measured here (`rigSkeleton`): some women in uniform are
+//   built on the male one.
 //
 // The input is the output of the rocketbox-threejs conversion
 // (https://github.com/ch-bas/rocketbox-threejs): a published release (#1213),
@@ -13,9 +18,9 @@
 // `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0 sharp@0.35.6
-//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]
+//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]
 //   node scripts/build-people-rocketbox.mjs --release v0.1.1 --check
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]
 //
 // With --release, the release's index.json is checked against its SHA-256 in
 // assets/people-source.json when that release is the recorded one, else
@@ -61,16 +66,27 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from './people-release.mjs';
 
-/** Kept in step with PERSON_BODIES in lib/person-measures.ts. `clips`: the body that carries its skeleton's set. */
+/**
+ * Kept in step with PERSON_BODIES and WORK_BODIES in lib/person-measures.ts.
+ * `clips`: the body that carries its skeleton's set. `file`: which output
+ * it goes into (0 people-rb.glb, 1 people-rb-more.glb, 3 people-rb-work.glb).
+ * `skeleton` is checked against the rig (`rigSkeleton`).
+ */
 const BODIES = [
-  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female', clips: true },
-  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male', clips: true },
-  { body: 'female2', avatar: 'Female_Adult_11', skeleton: 'female' },
-  { body: 'male2', avatar: 'Male_Adult_04', skeleton: 'male' },
-  { body: 'female3', avatar: 'Business_Female_01', skeleton: 'female' },
-  { body: 'male3', avatar: 'Male_Adult_03', skeleton: 'male' },
-  { body: 'female4', avatar: 'Business_Female_02', skeleton: 'female' },
-  { body: 'male4', avatar: 'Male_Adult_09', skeleton: 'male' },
+  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female', clips: true, file: 0 },
+  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male', clips: true, file: 0 },
+  { body: 'female2', avatar: 'Female_Adult_11', skeleton: 'female', file: 1 },
+  { body: 'male2', avatar: 'Male_Adult_04', skeleton: 'male', file: 1 },
+  { body: 'female3', avatar: 'Business_Female_01', skeleton: 'female', file: 1 },
+  { body: 'male3', avatar: 'Male_Adult_03', skeleton: 'male', file: 1 },
+  { body: 'female4', avatar: 'Business_Female_02', skeleton: 'female', file: 1 },
+  { body: 'male4', avatar: 'Male_Adult_09', skeleton: 'male', file: 1 },
+  // #1207: work clothes, each one that sits like the everyday bodies on its skeleton (seat, buttocks, shins).
+  { body: 'delivery', avatar: 'Delivery_Male_01', skeleton: 'male', file: 3 },
+  { body: 'business', avatar: 'Business_Male_01', skeleton: 'male', file: 3 },
+  { body: 'builder', avatar: 'Construction_Female_01', skeleton: 'female', file: 3 },
+  { body: 'medic', avatar: 'Medical_Male_02', skeleton: 'male', file: 3 },
+  { body: 'pilot', avatar: 'Pilot_Female_01', skeleton: 'female', file: 3 },
 ];
 
 /**
@@ -120,7 +136,7 @@ const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
 
 const ASSETS = 'components/room-organizer/assets';
-const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb'].map((file) => path.join(ASSETS, file));
+const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb'].map((file) => path.join(ASSETS, file));
 /** The avatar release the committed files were built from, and their hashes (written by a release build). */
 const SOURCE_RECORD = path.join(ASSETS, 'people-source.json');
 const REPOSITORY = 'ch-bas/rocketbox-threejs';
@@ -140,8 +156,8 @@ let src = folder;
 function usage(problem) {
   if (problem) console.error(problem);
   console.error(
-    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]\n' +
-      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]',
+    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]\n' +
+      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]',
   );
   process.exit(1);
 }
@@ -349,8 +365,41 @@ function addClips(doc, nodes, anims, skeleton, specs, prefix, owner = 'body') {
   }
 }
 
+/**
+ * The rest-pose leg length (pelvis to left foot, m) of a rig, from its
+ * nodes' transforms: the reference rigs' tell the skeletons apart.
+ */
+function legLength(doc) {
+  const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const at = (name) => {
+    const node = nodes.get(name);
+    if (!node) throw new Error(`no ${name} bone`);
+    const m = node.getWorldMatrix();
+    return [m[12], m[13], m[14]];
+  };
+  const [a, b] = [at(PELVIS), at('Bip01 L Foot')];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+const referenceLegs = new Map();
+/**
+ * The skeleton a rig is built on (#1207): the reference rig's whose leg
+ * length it has within 0.5 %, else null (the children). Some women in
+ * uniform are built on the male one, so a name or a gender doesn't say.
+ */
+async function rigSkeleton(doc) {
+  const legs = legLength(doc);
+  for (const [skeleton, avatar] of [['female', 'Female_Adult_01'], ['male', 'Male_Adult_01']]) {
+    if (!referenceLegs.has(skeleton)) referenceLegs.set(skeleton, legLength(await io.read(path.join(src, `${avatar}.low.glb`))));
+    if (Math.abs(legs / referenceLegs.get(skeleton) - 1) <= 0.005) return skeleton;
+  }
+  return null;
+}
+
 async function buildBody({ body, avatar, skeleton, clips }) {
   const doc = await io.read(path.join(src, `${avatar}.low.glb`));
+  const rig = await rigSkeleton(doc);
+  if (rig !== skeleton) throw new Error(`${avatar} is built on the ${rig ?? 'no reference'} skeleton, not the ${skeleton} one`);
   const root = doc.getRoot();
   root.listScenes()[0].setName(body);
   // No face shapes.
@@ -438,11 +487,12 @@ async function main(folder) {
   const source = release ? await releaseFolder(release, folder) : null;
   if (source) src = source.dir;
   const checkDir = check ? await folder('people-check-') : null;
-  const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : [0, 1, 2].map((i) => positional[i] ?? COMMITTED[i]);
-  const [output, outputMore, outputClips] = outputs;
-  await writeFile(output, BODIES.filter((spec) => spec.clips));
-  await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
+  const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : COMMITTED.map((file, i) => positional[i] ?? file);
+  const [output, outputMore, outputClips, outputWork] = outputs;
+  await writeFile(output, BODIES.filter((spec) => spec.file === 0));
+  await writeFile(outputMore, BODIES.filter((spec) => spec.file === 1));
   await writeClips(outputClips);
+  await writeFile(outputWork, BODIES.filter((spec) => spec.file === 3));
   if (checkDir) {
     // --check: the rebuild against the committed files and the recorded hashes.
     const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));

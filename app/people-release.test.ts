@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { ALL_BODIES } from '../components/room-organizer/lib/person-measures';
 import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from '../scripts/people-release.mjs';
 
 // The people files are built from a published rocketbox-threejs release (#1213).
@@ -149,8 +150,19 @@ describe('the committed people files', () => {
   };
 
   it('are the ones the recorded avatar release built', () => {
-    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb.glb']);
+    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb-work.glb', 'people-rb.glb']);
     for (const [file, hash] of Object.entries(record.files)) expect(sha256(readFileSync(join(ASSETS, file))), file).toBe(hash);
+  });
+
+  it('credit every avatar they hold, in the assets README and the third-party notices (#1207)', () => {
+    const readme = readFileSync(join(ASSETS, 'README.md'), 'utf8');
+    const notices = readFileSync(join(__dirname, '../scripts/third-party-notices.mjs'), 'utf8');
+    const build = readFileSync(join(__dirname, '../scripts/build-people-rocketbox.mjs'), 'utf8');
+    for (const { name, avatar, skeleton } of ALL_BODIES) {
+      expect(readme, avatar).toContain(`| \`${name}\` | \`${avatar}\` | ${skeleton} |`);
+      expect(notices, avatar).toContain(avatar);
+      expect(build, avatar).toContain(`body: '${name}', avatar: '${avatar}', skeleton: '${skeleton}'`);
+    }
   });
 
   it('name that release in the assets README', () => {

@@ -67,6 +67,7 @@ import { type PersonFace, createPersonFace, poseFace } from '../three/person-fac
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
+import { bodyNamed } from '../three/work-people';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
@@ -154,6 +155,8 @@ export interface NpcState {
   /** #906: the walker's card id (its group's `userData.walkerId`), its name's seed, and its thought bubble. */
   id?: number;
   nameSeed?: number;
+  /** #1207: the body it was asked to wear (a career client), by name; else the seed's pick. */
+  wear?: string;
   bubble?: NeedBubble;
   /** #906: the needs nothing it can reach meets (`strandedNeeds`), refreshed at each stop and floor edit. */
   stranded?: number;
@@ -365,6 +368,8 @@ export interface UseNpcsOptions {
    * it take its clips in place, without a respawn.
    */
   everydayClipsReady?: boolean;
+  /** #1207: the work bodies are in (a client asked for one takes it in place). */
+  workBodiesReady?: boolean;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
@@ -405,6 +410,8 @@ export interface NpcArrival {
   readonly key: number;
   readonly count: number;
   readonly at: { readonly x: number; readonly z: number };
+  /** #1207: each one's body, by name (the brief's own faces); absent, the walkers' usual picks. */
+  readonly bodies?: readonly string[];
 }
 
 /**
@@ -470,7 +477,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, workBodiesReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -704,13 +711,13 @@ export function useNpcs(options: UseNpcsOptions): void {
   useEffect(() => {
     const stage = stageRef.current;
     const model = getPeopleModel();
-    if (!(bodiesReady || everydayClipsReady) || !stage?.people || !model || model === stage.people) return;
+    if (!(bodiesReady || everydayClipsReady || workBodiesReady) || !stage?.people || !model || model === stage.people) return;
     stage.people = model;
     let changed = false;
-    if (bodiesReady && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    if ((bodiesReady || workBodiesReady) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (addEverydayClips(stage.THREE, npc, model)) changed = true;
     if (changed) inputsRef.current.invalidate?.();
-  }, [bodiesReady, everydayClipsReady, enabled, riggedModelReady, reducedMotion]);
+  }, [bodiesReady, everydayClipsReady, workBodiesReady, enabled, riggedModelReady, reducedMotion]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
@@ -1060,7 +1067,7 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
   removeNpcs(stage.scene, storey.npcs);
   const npcs: NpcState[] = [];
   for (let i = 0; i < arrival.count; i++) {
-    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props);
+    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props, arrival.bodies?.[i]);
     // Side by side along the front, as a household comes up the path.
     const offset = (i - (arrival.count - 1) / 2) * 0.6;
     const cell = nearestFreeCell(nav, arrival.at.x + offset, arrival.at.z);
@@ -1127,7 +1134,7 @@ export function redressWalkers(
     for (const npc of storey.npcs) {
       if (changed && !still) {
         // Its turn comes on a later step, unless it already wears its own.
-        if (npc.anim && npc.nameSeed !== undefined && pickBody(model, npc.nameSeed).name !== npc.anim.bodyName) waiting = true;
+        if (npc.anim && npc.nameSeed !== undefined && walkerBody(model, npc.nameSeed, npc.wear).name !== npc.anim.bodyName) waiting = true;
         continue;
       }
       const done = redressNpc(stage.THREE, npc, model, still || !npc.group.visible);
@@ -1222,7 +1229,7 @@ export type Redress = 'dressed' | 'later' | 'same';
 export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel, now = false): Redress {
   const anim = npc.anim;
   if (!anim || npc.nameSeed === undefined) return 'same';
-  const body = pickBody(model, npc.nameSeed);
+  const body = walkerBody(model, npc.nameSeed, npc.wear);
   if (body.name === anim.bodyName) return 'same';
   const fading = anim.mixer.time <= (anim.fadeEnds ?? Number.NEGATIVE_INFINITY);
   if (fading && !now) return 'later';
@@ -1296,6 +1303,11 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   return 'dressed';
 }
 
+/** A walker's body: the one it was asked to wear (#1207), else the seed's pick. */
+function walkerBody(model: PeopleModel, seed: number, wear: string | undefined): PersonBody {
+  return wear ? bodyNamed(model, wear, seed) : pickBody(model, seed);
+}
+
 /** Exposed for tests. */
 export function createNpc(
   THREE: ThreeModule,
@@ -1309,7 +1321,8 @@ export function createNpc(
   avoid: PlayerBody | null = null,
   bubbles: NeedBubbleAtlas | null = null,
   contacts: FigureContacts | null = null,
-  props: WalkerProps | null = null
+  props: WalkerProps | null = null,
+  wear?: string
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
@@ -1324,7 +1337,7 @@ export function createNpc(
 
   // The bodies in PERSON_BODIES order, women and men alternating: no two
   // walkers of the house alike up to eight (the index runs on across storeys).
-  const people = model && pickBody(model, index);
+  const people = model && walkerBody(model, index, wear);
   const clip = (name: string) => (people ? findClip(people, name) : null);
   const walkClip = clip(PEOPLE_CLIPS.walk);
   const idleClip = clip(PEOPLE_CLIPS.idle);
@@ -1451,6 +1464,7 @@ export function createNpc(
     asleep: false,
     id,
     nameSeed: index,
+    ...(wear ? { wear } : {}),
     ...(bubble ? { bubble } : {}),
     ...(paper ? { paper } : {}),
   };
