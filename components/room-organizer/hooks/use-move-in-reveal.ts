@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type MutableRefObject } from 'react';
 import { CAMERA_TWEEN_MS, type CameraPose } from '../lib/camera-tween';
 import { hasFinishedId, loadCareer } from '../lib/career/career-store';
+import { householdBodies, householdScales } from '../lib/career/client-bodies';
 import { commissionFromRef, commissionTermsBroken } from '../lib/career/commissions';
 import { runMoveIn } from '../lib/career/move-in';
 import { arrivalSpot, dayPose, frontDoorPose, revealHour, revealKeyAction, revealPhase, revealPlan, landedCount } from '../lib/career/move-in-reveal';
@@ -326,7 +327,14 @@ export function useMoveInReveal({ viewStore, rendererRef, sceneRef, cameraRef, c
     const arrive = () => {
       if (stopped) return;
       beforeShot = capture();
-      setRevealArrival({ key: request.id, count: Math.max(1, request.commission.residents.length), at: arrivalSpot(layout) });
+      // #1207: the brief's own faces, the client in work clothes.
+      setRevealArrival({
+        key: request.id,
+        count: Math.max(1, request.commission.residents.length),
+        at: arrivalSpot(layout),
+        bodies: householdBodies(request.commission),
+        scales: householdScales(request.commission),
+      });
       // The household is at the door: a short chime.
       cueRef.current('success');
       last = performance.now();

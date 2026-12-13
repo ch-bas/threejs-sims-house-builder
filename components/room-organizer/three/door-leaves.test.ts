@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { makeItem } from '../lib/__testfixtures__/fixtures';
 import { DOOR_LEAF_NAME, DOOR_OPEN_ANGLE } from '../lib/door-swing';
-import { createNpcBody, createNpcHandOff } from '../lib/npc-bodies';
+import { createNpcBody, createNpcHandOff, setVisitorBody } from '../lib/npc-bodies';
 import { createDoorSwinger, doorWalkersOf } from './door-leaves';
 import { FURNITURE_REVISION_KEY } from './drag-handlers';
 import { createFurnitureModel } from './furniture-builders';
@@ -202,6 +202,13 @@ describe('door leaves (#605)', () => {
       expect(swinger.step([], 1 / 60, false)).toBe(false);
       expect(settled).not.toHaveBeenCalled();
     });
+  });
+
+  it('leaves the visitor at the door out: it knocks on a shut door (#1207)', () => {
+    const handOff = createNpcHandOff();
+    handOff.bodies = [createNpcBody(1, 2, 0, 0)];
+    setVisitorBody(handOff, createNpcBody(0, -4.5, 0, 0));
+    expect(doorWalkersOf(handOff, [])).toEqual([{ x: 1, z: 2, floorIndex: 0 }]);
   });
 
   it('reads the player and the walkers from the hand-off into a reused list (#908)', () => {

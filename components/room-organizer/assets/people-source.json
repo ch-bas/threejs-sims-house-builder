@@ -12,16 +12,18 @@
     "rocketbox-threejs-animations.zip": "5d55aadd98c6e9eec288f8513334283c7e5680623bb18357aaa2f377cafebf0f"
   },
   "files": {
-    "people-rb.glb": "faeb48761c5cc722a3cfa15dd71a4e6dddba134db4f8629e5162ce10e21b893e",
-    "people-rb-more.glb": "216d197910da131733daafcb9804eb55512faf05a8a1f7183e5b14a22d58911b",
+    "people-rb.glb": "576649ec4fa78943e492f5f7799947b1103b3b76f7bf21454ee593524235c155",
+    "people-rb-more.glb": "3a297c3fbb82541efc1b23cbfd91185821c6b9bd80d6249a8cf5307d46d268c8",
     "people-rb-clips.glb": "2eb4281b3f5b902ab57f22a6100d28ce121602f88ffd6b7c34e49d3ce5f6aa26",
-    "people-rb-sharp-female.glb": "7c49c401b17d2c695bdc889f6aea3b2ddbb9555bdd08599709a16f33197d0a2d",
-    "people-rb-sharp-male.glb": "e9617f3d67e2568022baf992e4e3c82f91ea76ef07d69083bc3f2f7179f4c897",
-    "people-rb-sharp-female2.glb": "c9e7c7701c9a44ce5d83d21785fc8f631c0c557ec710fa7a31cfbed78e00b4e3",
-    "people-rb-sharp-male2.glb": "4bbb2f89ca1481293861c151dd9e9d6afddf08d65cd2e64149c3ebf954180f33",
-    "people-rb-sharp-female3.glb": "c009fbdb771cc1b8254af807af65e805d787881272b289bd5d0fd8d1b36252c5",
-    "people-rb-sharp-male3.glb": "f870ba3a167ca15ee3eb06590eb4347bf299ab3fee6e9609aa807d9185d183c5",
-    "people-rb-sharp-female4.glb": "5d039366840e870adc55c503309b93544d44fead065c884916c0a563e154be18",
-    "people-rb-sharp-male4.glb": "73e0c900ca7ecee09669a90f006c4f08339c0fa131400e52c36235d602e8c6e0"
+    "people-rb-work.glb": "870c1ed342becfaf74c19fbad2cd18ac66e09245ecf6ded4a4062484e89d36bf",
+    "people-rb-children.glb": "26955ba3df8a287bb464b3a21b96d2c2082bf3275fdab399797c337e3c845d75",
+    "people-rb-sharp-female.glb": "2d316710c7b3a6013b8d294d8b34c65105c46bfa77ecf6df65910b95a32c14bf",
+    "people-rb-sharp-male.glb": "3aee9c5d395c4425201900e9a1c10ee1c56e7803927726ed865ce85025bf6a5c",
+    "people-rb-sharp-female2.glb": "cf7d37ad5f82719ee80fa8c653ac7a6a3625e7aa53a4c1c0591af0a2aaceb422",
+    "people-rb-sharp-male2.glb": "3c2ba009c410a114aac39632ead45f1a615b495de49797a4d7004cb3c4452ec9",
+    "people-rb-sharp-female3.glb": "f5168a2a44b069074b5f69a5021c029ed3987e48b3bc0a9bfbb422aec826eb7b",
+    "people-rb-sharp-male3.glb": "40ef698b1f8e6cf74f9e951359fd941a19639c9b1b688eb8719f2a6debba2451",
+    "people-rb-sharp-female4.glb": "3132ca238066583fd88cd911473806f0d8a68e6fe5d19b4194cd74d6afcd446b",
+    "people-rb-sharp-male4.glb": "8e4da29c8311312d2fe40823a587168b4ad789b75a6865b70238bf43b4f82472"
   }
 }

@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - People look sharper in photo mode and up close in EXPLORE: finer meshes and textures, fetched only then ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+- Career clients arrive in work clothes, the same faces each time; a delivery knocks after a big buy ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- A career household's children move in as children: a girl and a boy, walking, sitting and sleeping at their size ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- A person put on a chair, sofa, bench or bed sits on it, and stands up when the seat moves ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216))
 - Walkers' faces show how they feel: pleased after a meal or a chat, tired late at night, unhappy when stuck ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
 
 ## [2.7.0] - 2026-12-12

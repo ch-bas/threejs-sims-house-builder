@@ -13,7 +13,7 @@ import { type PeopleModel, clonePerson, preparePeopleModel, releasePeopleGeometr
 import { FACE_SHAPE_NAMES, findFaceShapes, poseFaceShapes, stripFaceShapes } from './person-expression';
 import { sharpBodyFrom, sharpenPerson, softenPerson } from './sharp-people';
 
-async function model(file: 'people-rb.glb' | 'people-rb-more.glb' = 'people-rb.glb', base: PeopleModel | null = null): Promise<PeopleModel> {
+async function model(file: 'people-rb.glb' | 'people-rb-more.glb' | 'people-rb-work.glb' | 'people-rb-children.glb' = 'people-rb.glb', base: PeopleModel | null = null): Promise<PeopleModel> {
   const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(file), '');
   return preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, base);
 }
@@ -34,8 +34,12 @@ afterEach(() => {
 
 describe('the face shapes (#1209)', () => {
   it('every body keeps smile, frown and browsUp on its head, and they move it', async () => {
-    const all = await model('people-rb-more.glb', await model());
-    expect(all.bodies).toHaveLength(8);
+    const household = await model('people-rb-more.glb', await model());
+    // The work clothes and the children are walkers too (#1207, #1197): the client, the delivery, a household's children.
+    const work = await model('people-rb-work.glb', household);
+    const children = await model('people-rb-children.glb', household);
+    const all = { bodies: [...household.bodies, ...work.bodies.filter((body) => !household.bodies.includes(body)), ...children.bodies.filter((body) => !household.bodies.includes(body))] };
+    expect(new Set(all.bodies.map((body) => body.name)).size).toBe(15);
     for (const body of all.bodies) {
       const meshes = shaped(body.scene);
       expect(meshes.length, body.name).toBeGreaterThan(0);

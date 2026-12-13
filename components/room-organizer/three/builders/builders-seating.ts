@@ -1,4 +1,4 @@
-import { UPHOLSTERED_BASE_FRONT, UPHOLSTERED_SEAT_LIP } from '../../lib/seat-surface';
+import { SOFA_CUSHION_TOP, UPHOLSTERED_BASE_FRONT, UPHOLSTERED_SEAT_LIP } from '../../lib/seat-surface';
 import { type BuilderContext, EDGE, mergeParts, mesh, cornerPositions, lightenHex, softBox } from '../builder-utils';
 import { surfaceMaterial } from '../furniture-materials';
 import type * as ThreeNS from 'three';
@@ -94,6 +94,9 @@ export function buildBench(ctx: BuilderContext): ThreeNS.Group {
   return group;
 }
 
+/** The standard sofa's seat lip top, as a share of its height; its cushions, 0.1 h thick, lie on it. */
+const SOFA_LIP_TOP = 0.55;
+
 export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
   const { THREE, item, baseColor } = ctx;
   const group = new THREE.Group();
@@ -114,9 +117,11 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
     const baseZ = d * ((UPHOLSTERED_BASE_FRONT - 0.4) / 2);
     const lip = h * UPHOLSTERED_SEAT_LIP;
     addPlinth(ctx, group, plinthHeight, [[w, baseDepth, 0, baseZ]]);
+    // The seat lip's top at 0.55 h and the cushions on it to 0.64 h (lib/seat-surface):
+    // below the arms, so a sitter's thighs rest on the cushions, not in them (#1216).
     addBody([
-      part(THREE, w, h * 0.5 - lip, baseDepth, U, 0, h * 0.4 - lip / 2, baseZ),
-      part(THREE, w, lip, d * 0.8, U, 0, h * 0.65 - lip / 2, 0),
+      part(THREE, w, h * 0.4 - lip, baseDepth, U, 0, h * 0.35 - lip / 2, baseZ),
+      part(THREE, w, lip, d * 0.8, U, 0, SOFA_LIP_TOP * h - lip / 2, 0),
       part(THREE, w, h * 0.6, d * 0.15, U, 0, h * 0.7, -d * 0.4),
       // Panel arms down to the floor, flush with the seat's front: the base between them is set back.
       ...[-1, 1].map((dx) => part(THREE, w * 0.1, h * 0.7, d * 0.8, U, dx * w * 0.45, h * 0.35, 0)),
@@ -130,7 +135,7 @@ export function buildSofa(ctx: BuilderContext): ThreeNS.Group {
       // Thin enough that a sitter sunk into them (lib/seat-surface) still shows a lap.
       softBox(THREE, cushionWidth * 0.92, h * 0.1, d * 0.65, EDGE.cushion, { puff: 0.3 }).translate(
         (i + 0.5 - cushionCount / 2) * cushionWidth,
-        h * 0.69,
+        (SOFA_CUSHION_TOP - 0.05) * h,
         d * 0.05
       )
     );

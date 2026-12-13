@@ -93,6 +93,12 @@ const GARDEN_FUN_SIDES: Readonly<Record<string, readonly (1 | -1)[]>> = {
  */
 export interface GardenNavOptions {
   anySeat?: boolean;
+  /**
+   * #1207: a visitor's lot (the delivery): the whole lot, with or without a
+   * garden, kept when no door joins it to the floor (a sloped lot's step at
+   * the door is too high for a walker, not for someone who only knocks).
+   */
+  visitor?: boolean;
 }
 
 /** Whether an item stands outside the walls: the porch counts as the house's (#1156 review). */
@@ -143,7 +149,8 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number, opt
   if (floorIndex !== 0 || !floor) return null;
   const garden = gardenItems(building, floor.items, options);
   const grounds = shownGrounds({ ...building, frontage: building.frontage });
-  if (garden.length === 0 && grounds.length === 0) return null;
+  const visitor = options.visitor === true;
+  if (garden.length === 0 && grounds.length === 0 && !visitor) return null;
 
   const footprint = { width: building.width, height: building.height, cutout: building.cutout };
   const porch = entrancePlanOutline(building, floorIndex);
@@ -217,7 +224,7 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number, opt
     if (ahead === behind) continue;
     doorways.push(behind ? { x, z, nx, nz } : { x, z, nx: -nx, nz: -nz });
   }
-  if (doorways.length === 0) return null;
+  if (doorways.length === 0 && !visitor) return null;
 
   const interest: WalkCollider[] = [];
   for (const item of garden) {
@@ -226,10 +233,11 @@ export function gardenNavInput(building: GardenBuilding, floorIndex: number, opt
   }
 
   return {
-    x0: Math.max(lot.x0, minX - LOT_PAD),
-    x1: Math.min(lot.x1, maxX + LOT_PAD),
-    z0: Math.max(lot.z0, minZ - LOT_PAD),
-    z1: Math.min(lot.z1, maxZ + LOT_PAD),
+    x0: visitor ? lot.x0 : Math.max(lot.x0, minX - LOT_PAD),
+    x1: visitor ? lot.x1 : Math.min(lot.x1, maxX + LOT_PAD),
+    z0: visitor ? lot.z0 : Math.max(lot.z0, minZ - LOT_PAD),
+    z1: visitor ? lot.z1 : Math.min(lot.z1, maxZ + LOT_PAD),
+    ...(visitor ? { keepUnlinked: true } : {}),
     indoors,
     blocked,
     groundAt: (x, z) => {

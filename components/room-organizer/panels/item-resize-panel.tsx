@@ -200,6 +200,7 @@ export function ItemResizePanel(props: ItemResizePanelProps): JSX.Element {
             item={item}
             disabled={exploring}
             onPick={(pose) => actions.setPersonPose(item.id, pose)}
+            onPickSeated={(pose) => actions.setSeatPose(item.id, pose)}
           />
         )}
         {takesColour(item.type) && (

@@ -104,6 +104,8 @@ export interface NpcOutdoorInput {
   interest: readonly WalkCollider[];
   /** Whether a free cell is somewhere to wander to (a garden surface); the rest of the lawn is only walked across. */
   wander: (x: number, z: number) => boolean;
+  /** #1207: keep the lot even when no doorway joins it to the floor (a visitor's, lib/npc-garden). */
+  keepUnlinked?: boolean;
 }
 
 /** The lot's grid; its cells are numbered on from the indoor grid's (`NpcNav.inner`). */
@@ -234,7 +236,7 @@ export function buildNpcNav(input: NpcNavInput): NpcNav | null {
   const innerHalfD = roomDepth / 2 - EXTERIOR_MARGIN;
   if (!(innerHalfW > NPC_RADIUS && innerHalfD > NPC_RADIUS)) return null;
   const given = input.outdoor;
-  let lot = given && given.doorways.length > 0 && given.x1 > given.x0 && given.z1 > given.z0 ? given : null;
+  let lot = given && (given.doorways.length > 0 || given.keepUnlinked === true) && given.x1 > given.x0 && given.z1 > given.z0 ? given : null;
 
   const collisionOptions: WalkCollisionOptions = { roomWidth, roomDepth, cutout: keepOut.find((rect) => rect.cutout)?.cutout };
   const colliders = buildWalkColliders(items, interiorWalls, collisionOptions);
@@ -249,7 +251,7 @@ export function buildNpcNav(input: NpcNavInput): NpcNav | null {
     else furniture.push(box);
   }
   // No doorway a walker could pass (#913): don't rasterise a lot nobody reaches.
-  if (lot) {
+  if (lot && lot.keepUnlinked !== true) {
     const walls = [...colliders, ...lot.colliders];
     const open = lot;
     if (!lot.doorways.some((door) => doorwayPassable(walls, open, door))) lot = null;
@@ -410,7 +412,7 @@ export function buildNpcNav(input: NpcNavInput): NpcNav | null {
     let links = 0;
     for (const door of lot.doorways) if (joinDoorway(nav, door)) links++;
     // No way out after all (the doorway's cells snapped onto nothing free): the nav is the indoor one.
-    if (links === 0) return buildNpcNav({ ...input, outdoor: null });
+    if (links === 0 && lot.keepUnlinked !== true) return buildNpcNav({ ...input, outdoor: null });
     for (let i = indoorFreeCount; i < freeList.length; i++) {
       const cell = freeList[i]!;
       if (lot.wander(cellX(nav, cell), cellZ(nav, cell))) wanderList.push(cell);

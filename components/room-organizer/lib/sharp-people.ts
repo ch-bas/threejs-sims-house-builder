@@ -18,25 +18,8 @@
  * and at once when photo mode or EXPLORE ends.
  */
 
-import type { QualityTier } from './render-quality';
-
-/** Why people are sharp now; null: nobody is. */
-export type SharpMode = 'photo' | 'close' | null;
-
-export interface SharpConditions {
-  photo: boolean;
-  exploring: boolean;
-  /** `drawsForPhone()`. */
-  phone: boolean;
-  tier: QualityTier;
-  view2D: boolean;
-}
-
-export function sharpMode({ photo, exploring, phone, tier, view2D }: SharpConditions): SharpMode {
-  if (phone || tier === 'low' || view2D) return null;
-  if (photo) return 'photo';
-  return exploring ? 'close' : null;
-}
+export { type SharpConditions, type SharpMode, sharpMode } from './sharp-mode';
+import type { SharpMode } from './sharp-mode';
 
 /** Metres from the camera within which EXPLORE sharpens a person, and past which it lets go. */
 export const CLOSE_RANGE = 4;

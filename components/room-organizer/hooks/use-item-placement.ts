@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { askConfirm } from '../lib/confirm-dialog';
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET, GRID_SIZE_METERS } from '../lib/constants';
+import { requestDelivery, runSendsDelivery } from '../lib/delivery-request';
 import { isWallFitting } from '../lib/electrical-types';
 import { formatNumber } from '../lib/format';
 import {
@@ -14,6 +15,7 @@ import { runPrice } from '../lib/item-run';
 import { isOpening, seatWallFitting, settleWallMountedItem, snapOpeningToWall, snapWallMountedItem, wallItemTop, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
 import { ghostItem } from '../lib/placement-ghost';
+import { layoutStore } from './use-layout-store';
 import type { LayoutActions } from './use-layout-state';
 import type { CatalogItem, FloorLayout, FootprintCutout, FurnitureItem, ViewSettings } from '../lib/types';
 
@@ -366,7 +368,10 @@ export function useItemPlacement({
       // Garden items stand on the ground, as one placed alone (#73c).
       const first = items[0];
       if (!first || activeFloorY > 0) return '';
+      const before = layoutStore.getState().layout;
       actions.addItems(items);
+      // #1207: a run bought in bulk brings the delivery to the door; a run the reducer refused buys nothing.
+      if (runSendsDelivery(items.length) && layoutStore.getState().layout !== before) requestDelivery();
       return first.id;
     },
     [actions, activeFloorY]

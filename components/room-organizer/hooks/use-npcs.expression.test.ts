@@ -6,7 +6,7 @@ import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { EXPRESSION_FACES } from '../lib/npc-expression';
 import { buildNpcNav } from '../lib/npc-path';
 import { type PeopleModel, pickBody, preparePeopleModel } from '../three/people-model';
-import { type NpcState, createNpc, redressNpc, settleExpressions, stepNpcs } from './use-npcs';
+import { type NpcState, createNpc, loadWalkerFaces, redressNpc, settleExpressions, stepNpcs } from './use-npcs';
 import type { StoreyWalkers } from './use-npcs';
 
 // #1209: the walkers' faces show how they feel.
@@ -15,6 +15,8 @@ let people: PeopleModel;
 let full: PeopleModel;
 
 beforeAll(async () => {
+  // The expressions' code loads once the walkers start (its own chunk).
+  await loadWalkerFaces();
   const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(), '');
   people = preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned);
   const more = await new GLTFLoader().parseAsync(peopleGlbWithoutImages('people-rb-more.glb'), '');
