@@ -80,6 +80,18 @@ export interface PersonSeatPose {
   pose: SeatPose;
 }
 
+/** A seated head's height above the seat's top, as a share of the person's standing height (the builder's `SEATED_TOP` less the clip's seat). */
+const SEATED_HEAD = 0.51;
+
+/**
+ * The band (m above the floor) a person stands or sits in: floor to head,
+ * seated on its seat's top when `seat` is given. The selection outline
+ * wraps this, not the standing 1.75 m (#1216).
+ */
+export function personBand(height: number, seat: Pick<PersonSeatPose, 'seatHeight' | 'sink'> | null): { bottom: number; top: number } {
+  return { bottom: 0, top: seat ? Math.min(height, seat.seatHeight - seat.sink + height * SEATED_HEAD) : height };
+}
+
 /** How a placed person sits, or null when it stands. */
 export function personSeatPose(person: FurnitureItem, items: readonly FurnitureItem[]): PersonSeatPose | null {
   const found = seatOf(person, items);

@@ -8,7 +8,7 @@ import { hasCollisions } from './geometry';
 import { buildNpcNav, isFreeAt } from './npc-path';
 import { householdLacks } from './npc-needs';
 import { findNpcSeats, freeNpcSeats, type SeatGround } from './npc-seats';
-import { SEAT_POSES, asDropped, droppedAmong, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats, standUp } from './person-seat';
+import { SEAT_POSES, asDropped, droppedAmong, isSeatPose, personBand, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats, standUp } from './person-seat';
 import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
@@ -260,6 +260,14 @@ describe('what the builder is told (#1216)', () => {
     const desk = piece('desk', 'd', 1, 1.6, { rotation: Math.PI });
     const atDesk = byId(seatedOn(chair, [desk]), 'p');
     expect(personSeatPose({ ...atDesk, seatPose: 'texting' }, [chair, desk, atDesk])).toMatchObject({ atTop: true, pose: 'texting' });
+  });
+
+  it('the outline’s band: floor to head, seated on the seat’s top', () => {
+    expect(personBand(1.75, null)).toEqual({ bottom: 0, top: 1.75 });
+    const seated = personBand(1.75, { seatHeight: 0.45, sink: 0 });
+    expect(seated.top).toBeGreaterThan(1.2);
+    expect(seated.top).toBeLessThan(1.4);
+    expect(personBand(1.75, { seatHeight: 0.52, sink: 0.07 }).top).toBeCloseTo(seated.top, 6);
   });
 
   it('is part of the build key', () => {

@@ -25,7 +25,7 @@ import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
-import { personSeatPose, type PersonSeatPose } from '../lib/person-seat';
+import { personBand, personSeatPose, type PersonSeatPose } from '../lib/person-seat';
 import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
@@ -1063,7 +1063,9 @@ export function useSceneEffects({
       if (item && looks) {
         // Around the built mesh, not floor-to-height: a painting hangs at 0.8 m
         // and a window starts at its sill (#376).
-        const band = mountBand(itemForStorey(item, activeFloor, underRoof(layout, activeFloorIndex)), storeyHeight(activeFloor));
+        // A sitter is outlined seated (#1216).
+        const seat = item.type === 'person' && item.sitsOn !== undefined ? personSeatPose(item, activePlan?.items ?? []) : null;
+        const band = seat ? personBand(item.height, seat) : mountBand(itemForStorey(item, activeFloor, underRoof(layout, activeFloorIndex)), storeyHeight(activeFloor));
         // The primary keeps a hidden plate, for a drag to show live.
         const onSlope = sloped && item.position !== undefined && gardenGroundY(activeFloorIndex, item.position, layout) !== null;
         const plate = looks.colliding?.dashed === true && (looks.collision || primary) && plateFits(band.bottom, onSlope);
