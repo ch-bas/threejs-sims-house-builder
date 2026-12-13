@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CLOSE_RANGE,
   CLOSE_RANGE_OUT,
+  DISPLACE_MARGIN,
   PHOTO_RANGE,
   MAX_SHARP_BODIES,
   PHOTO_RANGE_OUT,
@@ -72,6 +73,21 @@ describe('sharpBodiesToFree (#1208)', () => {
   it('starts the linger now for a body with no time yet', () => {
     expect(sharpBodiesToFree(['female3'], new Set(), new Map(), 100, 'close')).toEqual([]);
   });
+
+  it('caps the bodies held, not only those worn: past the cap the unworn furthest away go at once', () => {
+    const loaded = ['female', 'male', 'female2', 'male2', 'female3', 'male3'];
+    const worn = new Set(['female', 'male', 'female2']);
+    const distances = new Map([
+      ['male2', 9],
+      ['female3', 12],
+    ]);
+    // Six held, four allowed: male3 (no wearer in range) and female3 (furthest) go, male2 lingers.
+    expect(sharpBodiesToFree(loaded, worn, new Map(), 1, 'photo', distances).sort()).toEqual(['female3', 'male3']);
+    // Never a worn one, even over the cap.
+    expect(sharpBodiesToFree(loaded, new Set(loaded), new Map(), 1, 'photo', distances)).toEqual([]);
+    // Within the cap an unworn body lingers.
+    expect(sharpBodiesToFree(['female', 'male'], new Set(['female']), new Map(), 1, 'photo')).toEqual([]);
+  });
 });
 
 describe('sharpBodiesFor (#1208)', () => {
@@ -87,7 +103,25 @@ describe('sharpBodiesFor (#1208)', () => {
       { body: 'male', distance: 2 },
       { body: 'female', distance: 9 },
     ];
-    expect([...sharpBodiesFor(wanted, 2)]).toEqual(['female', 'male']);
-    expect(sharpBodiesFor([{ body: 'male4', distance: 3 }], 0).size).toBe(0);
+    expect([...sharpBodiesFor(wanted, new Set(), 2)]).toEqual(['female', 'male']);
+    expect(sharpBodiesFor([{ body: 'male4', distance: 3 }], new Set(), 0).size).toBe(0);
+  });
+
+  it('keeps a worn body at the cap unless a newcomer is nearer by the margin', () => {
+    const worn = new Set(['female', 'male', 'female2', 'male2']);
+    const at = (fifth: number) => [
+      { body: 'female', distance: 2 },
+      { body: 'male', distance: 3 },
+      { body: 'female2', distance: 4 },
+      { body: 'male2', distance: 6 },
+      { body: 'female3', distance: fifth },
+    ];
+    // Just nearer than the farthest worn one: no swap (ranks 4 and 5 used to flip).
+    expect(sharpBodiesFor(at(5.9), worn)).toEqual(worn);
+    expect(sharpBodiesFor(at(6 - DISPLACE_MARGIN), worn)).toEqual(worn);
+    // Clearly nearer: it takes the farthest one's place.
+    expect([...sharpBodiesFor(at(6 - DISPLACE_MARGIN - 0.1), worn)].sort()).toEqual(['female', 'female2', 'female3', 'male']);
+    // Nothing worn: plain nearest first.
+    expect([...sharpBodiesFor(at(5.9))].sort()).toEqual(['female', 'female2', 'female3', 'male']);
   });
 });

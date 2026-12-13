@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { SHARP_CHECK_SECONDS, type SharpMode, sharpMode } from '../lib/sharp-people';
 import { drawsForPhone } from '../three/texture-settings';
+import { setSharpProbe, sharpCapture } from './sharp-capture';
 import { currentQuality } from './use-three-scene';
 import type { UseThreeSceneResult } from './use-three-scene';
 import type { QualityChoice } from '../lib/render-quality';
@@ -47,18 +48,32 @@ export function useSharpPeople({ ready, photo, exploring, view2D, renderQuality,
         });
         let clock = 0;
         let sinceCheck = SHARP_CHECK_SECONDS;
-        const removeStep = addDecorativeStep((delta) => {
-          clock += delta;
-          sinceCheck += delta;
-          if (sinceCheck < SHARP_CHECK_SECONDS) return false;
+        const check = (): boolean => {
           sinceCheck = 0;
           const sceneNow = sceneRef.current;
           const camera = cameraRef.current;
           if (!sceneNow || !camera) return false;
-          return sharp.step(sceneNow, camera, modeRef.current, clock);
+          const capture = sharpCapture();
+          return sharp.step(sceneNow, camera, modeRef.current, clock, {
+            frozen: capture?.kind === 'clip',
+            anyDirection: capture?.kind === 'panorama',
+            ...(capture?.kind === 'panorama' ? { from: capture.eye } : {}),
+          });
+        };
+        const removeStep = addDecorativeStep((delta) => {
+          clock += delta;
+          sinceCheck += delta;
+          if (sinceCheck < SHARP_CHECK_SECONDS) return false;
+          return check();
+        });
+        // A capture asks: look now (a swap repaints), and say whether anything is still loading.
+        const removeProbe = setSharpProbe(() => {
+          if (check()) invalidate();
+          return sharp.waiting();
         });
         end = () => {
           removeStep();
+          removeProbe();
           if (sharp.release()) invalidate();
         };
       })

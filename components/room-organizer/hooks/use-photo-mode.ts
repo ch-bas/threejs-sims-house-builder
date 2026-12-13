@@ -19,6 +19,7 @@ import { downloadBlob } from '../lib/plan-export/download';
 import { countEvent } from '../lib/visit-count';
 import { renderStill } from '../three/settled-frame';
 import { drawsForPhone } from '../three/texture-settings';
+import { holdSharpCapture, sharpPeopleReady } from './sharp-capture';
 import type { AlbumSaveResult } from '../lib/photo-album';
 import type { ShotConditions } from '../lib/photo-presets';
 import type { CameraPreset, Weather } from '../lib/types';
@@ -258,6 +259,13 @@ export function usePhotoMode({
   useEffect(() => () => leavePhotoMode(), []);
 
   const capture = useCallback(async (): Promise<Blob | null> => {
+    // The sharp bodies of the people in frame, if still loading (#1208): a short wait, the shutter busy.
+    const letGo = holdSharpCapture({ kind: 'still' });
+    try {
+      await sharpPeopleReady();
+    } finally {
+      letGo();
+    }
     const renderer = rendererRef.current;
     const scene = sceneRef.current;
     const camera = cameraRef.current;

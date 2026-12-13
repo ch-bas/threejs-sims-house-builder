@@ -1,4 +1,4 @@
-import { CLOSE_RANGE_OUT, PHOTO_RANGE_OUT, type SharpMode, sharpBodiesFor, sharpBodiesToFree, wantsSharp } from '../lib/sharp-people';
+import { CLOSE_RANGE_OUT, MAX_SHARP_BODIES, PHOTO_RANGE_OUT, type SharpMode, bodyDistances, sharpBodiesFor, sharpBodiesToFree, wantsSharp } from '../lib/sharp-people';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import { personBodyName } from './people-model';
 import type * as ThreeNS from 'three';
@@ -15,6 +15,7 @@ type ThreeModule = typeof import('./three-runtime');
  * order), so pose, clip, clip time and face carry over within the frame,
  * and the material, so its shader program, stays the same. Softening puts
  * the light ones back; a freed body gives back its buffers and textures.
+ * At most `MAX_SHARP_BODIES` are held, worn or not (lib/sharp-people).
  */
 
 /** The sharp files, one per body. Literal URLs: webpack emits each with a content hash. */
@@ -172,17 +173,29 @@ export interface SharpPeopleOptions {
   load?: (name: string) => Promise<SharpBody | null>;
 }
 
+/** How a capture under way looks over the people (#1208 review). */
+export interface SharpStepOptions {
+  /** A 360° panorama: every direction is in view, measured from `from` (the panorama's eye) when given. */
+  anyDirection?: boolean;
+  from?: { x: number; y: number; z: number };
+  /** A clip being recorded: nobody swaps, so no frame catches one. */
+  frozen?: boolean;
+}
+
 export interface SharpPeople {
   /**
    * Look over the people drawn in `scene` from `camera`: sharpen those
    * `mode` wants, soften the rest, fetch what's missing and free what has
-   * lingered unworn. `now` in seconds. True when anything swapped (a repaint).
+   * lingered unworn or is over the cap. `now` in seconds. True when
+   * anything swapped (a repaint).
    */
-  step(scene: ThreeNS.Object3D, camera: ThreeNS.Camera, mode: SharpMode, now: number): boolean;
+  step(scene: ThreeNS.Object3D, camera: ThreeNS.Camera, mode: SharpMode, now: number, options?: SharpStepOptions): boolean;
   /** Soften everyone and free every sharp body; later loads are freed as they land. True when anything swapped. */
   release(): boolean;
-  /** The sharp bodies held now, and how many people wear one. */
-  stats(): { loaded: string[]; worn: number };
+  /** True when, as of the last step, a body the people in view should wear is still loading. */
+  waiting(): boolean;
+  /** The sharp bodies held now, those still loading, and how many people wear one. */
+  stats(): { loaded: string[]; pending: string[]; worn: number };
 }
 
 /** A person's chest, this far over its feet, is what the camera's distance and view are measured to. */
@@ -196,6 +209,7 @@ export function createSharpPeople({ THREE, prepare, load = loadSharpBody }: Shar
   const unwornSince = new Map<string, number>();
   const worn = new Map<ThreeNS.Object3D, string>();
   let released = false;
+  let waiting = false;
   const frustum = new THREE.Frustum();
   const matrix = new THREE.Matrix4();
   const sphere = new THREE.Sphere();
@@ -219,6 +233,12 @@ export function createSharpPeople({ THREE, prepare, load = loadSharpBody }: Shar
     });
   };
 
+  const free = (name: string) => {
+    freeSharpBody(loaded.get(name)!);
+    loaded.delete(name);
+    unwornSince.delete(name);
+  };
+
   const softenAll = () => {
     let changed = false;
     for (const root of worn.keys()) changed = softenPerson(root) || changed;
@@ -227,16 +247,20 @@ export function createSharpPeople({ THREE, prepare, load = loadSharpBody }: Shar
   };
 
   return {
-    step(scene, camera, mode, now) {
+    step(scene, camera, mode, now, options = {}) {
       if (mode === null) {
         const changed = softenAll();
         for (const sharp of loaded.values()) freeSharpBody(sharp);
         loaded.clear();
         unwornSince.clear();
+        waiting = false;
         return changed;
       }
+      // A clip being recorded: nothing swaps until it ends.
+      if (options.frozen) return false;
       camera.updateMatrixWorld();
       camera.getWorldPosition(eye);
+      if (options.from) eye.set(options.from.x, options.from.y, options.from.z);
       matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(matrix);
       const reach = Math.max(CLOSE_RANGE_OUT, PHOTO_RANGE_OUT) + CHEST;
@@ -249,25 +273,49 @@ export function createSharpPeople({ THREE, prepare, load = loadSharpBody }: Shar
         sphere.radius = VIEW_RADIUS;
         const distance = sphere.center.distanceTo(eye);
         if (distance > reach) return;
-        if (wantsSharp(mode, distance, frustum.intersectsSphere(sphere), worn.has(node))) candidates.push({ root: node, body, distance });
+        const inView = options.anyDirection === true || frustum.intersectsSphere(sphere);
+        if (wantsSharp(mode, distance, inView, worn.has(node))) candidates.push({ root: node, body, distance });
       });
-      const allowed = sharpBodiesFor(candidates);
+      const distances = bodyDistances(candidates);
+      const allowed = sharpBodiesFor(candidates, new Set(worn.values()));
+      // A body pushed out at the cap stays worn until what replaces it is in; then both swap in one step.
+      const missing = [...allowed].filter((body) => !loaded.has(body) && !failed.has(body));
+      const ready = missing.length === 0;
+      waiting = !ready;
       const wanted = new Map(candidates.filter(({ body }) => allowed.has(body)).map(({ root, body }) => [root, body]));
+      const inRange = new Set(candidates.map(({ root }) => root));
       let changed = false;
-      for (const root of [...worn.keys()]) {
-        if (wanted.has(root)) continue;
+      for (const [root] of [...worn]) {
+        if (wanted.has(root) || (!ready && inRange.has(root))) continue;
         changed = softenPerson(root) || changed;
         worn.delete(root);
+      }
+      const wornBodies = new Set(worn.values());
+      for (const name of loaded.keys()) {
+        if (wornBodies.has(name)) unwornSince.delete(name);
+        else if (!unwornSince.has(name)) unwornSince.set(name, now);
+      }
+      // The cap is on bodies held, worn or not: free the unworn furthest away to make room.
+      for (const name of sharpBodiesToFree(loaded.keys(), wornBodies, unwornSince, now, mode, distances, MAX_SHARP_BODIES - pending.size)) free(name);
+      // Fetch the nearest missing bodies into the room left: the cap, plus one in flight while a
+      // worn body waits for it.
+      missing.sort((a, b) => (distances.get(a) ?? 0) - (distances.get(b) ?? 0));
+      for (const body of missing) {
+        if (pending.has(body)) continue;
+        if (loaded.size + pending.size >= MAX_SHARP_BODIES + 1) {
+          const spare = [...loaded.keys()].filter((name) => !wornBodies.has(name) && !allowed.has(name));
+          if (spare.length === 0) break;
+          spare.sort((a, b) => (distances.get(b) ?? Number.POSITIVE_INFINITY) - (distances.get(a) ?? Number.POSITIVE_INFINITY));
+          free(spare[0]!);
+        }
+        request(body);
       }
       const started = performance.now();
       let swapped = 0;
       for (const [root, body] of wanted) {
         if (worn.has(root)) continue;
         const sharp = loaded.get(body);
-        if (!sharp) {
-          request(body);
-          continue;
-        }
+        if (!sharp) continue;
         if (sharpenPerson(root, sharp)) {
           worn.set(root, body);
           swapped += 1;
@@ -277,28 +325,22 @@ export function createSharpPeople({ THREE, prepare, load = loadSharpBody }: Shar
         performance.measure('people-sharp-swap', { start: started });
         changed = true;
       }
-      const wornBodies = new Set(worn.values());
-      for (const name of loaded.keys()) {
-        if (wornBodies.has(name)) unwornSince.delete(name);
-        else if (!unwornSince.has(name)) unwornSince.set(name, now);
-      }
-      for (const name of sharpBodiesToFree(loaded.keys(), wornBodies, unwornSince, now, mode)) {
-        freeSharpBody(loaded.get(name)!);
-        loaded.delete(name);
-        unwornSince.delete(name);
-      }
       return changed;
     },
     release() {
       released = true;
+      waiting = false;
       const changed = softenAll();
       for (const sharp of loaded.values()) freeSharpBody(sharp);
       loaded.clear();
       unwornSince.clear();
       return changed;
     },
+    waiting() {
+      return waiting;
+    },
     stats() {
-      return { loaded: [...loaded.keys()], worn: worn.size };
+      return { loaded: [...loaded.keys()], pending: [...pending], worn: worn.size };
     },
   };
 }
