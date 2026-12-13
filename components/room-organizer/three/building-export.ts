@@ -6,6 +6,7 @@ import { drawnFloorPlanImage, storeyIsTraced } from '../lib/floor-plan-fit';
 import { laidGrounds, stackStandY } from '../lib/grounds';
 import { itemModelRef, modelRefsOf } from '../lib/model-ref';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
+import { personSeatPose } from '../lib/person-seat';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
 import { lowestGround } from '../lib/site';
 import { restElevation } from '../lib/stacking';
@@ -190,7 +191,9 @@ function buildBuilding(THREE: ThreeModule, layout: RoomLayout): ThreeNS.Group {
       const setback = setbacks.get(item.id) ?? 0;
       // A barn door's leaf and a window's shutters by the wall they are in (#1034).
       const outsideSide = hangsOnWallFace(item) ? openingOutsideSide(item, wallContext) : undefined;
-      const group = createFurnitureModel(THREE, itemForStorey(item, floor, underRoof(layout, index)), false, storeyH, setback, outsideSide, droppedShutters(item, wallContext));
+      // A placed person on a seat sits on it, as in the scene (#1216).
+      const seat = item.type === 'person' ? personSeatPose(item, floor.items) : null;
+      const group = createFurnitureModel(THREE, itemForStorey(item, floor, underRoof(layout, index)), false, storeyH, setback, outsideSide, droppedShutters(item, wallContext), undefined, seat);
       fitModelNow(THREE, group, itemModelRef(item));
       stripDetailMaps(group);
       group.name = item.name;

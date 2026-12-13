@@ -106,3 +106,23 @@ describe('people in the USDZ (#937)', () => {
     expect(bytes.byteLength).toBeGreaterThan(1000);
   });
 });
+
+describe('a placed sitter in the exports (#1216)', () => {
+  it('sits in the GLB graph and stays sitting in the USDZ', async () => {
+    setPeopleModelForTests(await loadAsset());
+    const chair = makeItem({ id: 'c', type: 'chair', name: 'Chair', width: 0.5, depth: 0.5, height: 0.9, position: { x: 1, z: 1 } });
+    const sitter = (sitsOn?: string) =>
+      makeItem({ id: 'p1', type: 'person', category: 'people', name: 'Adult', width: 0.5, depth: 0.3, height: 1.75, position: { x: 1, z: 1 }, ...(sitsOn ? { sitsOn } : {}) });
+    const tops = [sitter('c'), sitter()].map((person) => {
+      const building = buildExportBuilding(THREE, makeLayout({ name: 'Home', floors: [makeFloor({ items: [chair, person] })] }));
+      const drawn = drawnBox(building.getObjectByName('Adult')!);
+      prepareUsdzGraph(THREE, building);
+      const baked = drawnBox(building.getObjectByName('Adult')!);
+      expect(baked.max.distanceTo(drawn.max)).toBeLessThan(1e-4);
+      disposeObject(building);
+      return drawn.max.y;
+    });
+    expect(tops[0]!).toBeLessThan(1.5);
+    expect(tops[1]!).toBeGreaterThan(1.6);
+  });
+});
