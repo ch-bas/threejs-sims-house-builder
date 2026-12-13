@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autoAnswerConfirms } from '../lib/__testfixtures__/confirm';
 import { makeCatalogItem, makeFloor, makeItem } from '../lib/__testfixtures__/fixtures';
 import { DEFAULT_BUDGET } from '../lib/constants';
+import { subscribeDeliveries } from '../lib/delivery-request';
 import { layRun } from '../lib/item-run';
 import { snapOpeningToWall, snapWallMountedItem } from '../lib/opening-snap';
 import { INITIAL_LAYOUT } from './layout-reducer';
@@ -148,6 +149,21 @@ describe('useItemPlacement — wall-aligned catalog placement', () => {
       const upstairs = mountRun({ activeFloorY: 3 });
       expect(upstairs.result.current.placeRun(run())).toBe('');
       expect(layoutStore.getState().layout).toBe(before);
+    });
+
+    it('sends for the delivery only when the run was laid (#1207)', () => {
+      const sent = vi.fn();
+      const stop = subscribeDeliveries(sent);
+      const { result } = mountRun();
+      // A run the reducer refuses (a section with no position) lays nothing and buys nothing.
+      const broken = run().map((item, i) => (i === 1 ? { ...item, position: { x: Number.NaN, z: 20 } } : item));
+      const before = layoutStore.getState().layout;
+      result.current.placeRun(broken);
+      expect(layoutStore.getState().layout).toBe(before);
+      expect(sent).not.toHaveBeenCalled();
+      result.current.placeRun(run());
+      expect(sent).toHaveBeenCalledTimes(1);
+      stop();
     });
 
     it('asks once over the soft budget', async () => {

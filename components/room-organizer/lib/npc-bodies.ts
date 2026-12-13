@@ -60,6 +60,8 @@ export interface NpcHandOff {
   pet: NpcBody | null;
   /** The pet is up on its bed or perch, or busy at a spot: walkers don't wait for it. */
   petSettled: boolean;
+  /** A visitor on the lot (the delivery, #1207) while it is shown, null otherwise: the player bumps into it, the walkers wait for it. */
+  visitor: NpcBody | null;
 }
 
 export function createNpcHandOff(): NpcHandOff {
@@ -68,6 +70,7 @@ export function createNpcHandOff(): NpcHandOff {
     bodies: [],
     pet: null,
     petSettled: false,
+    visitor: null,
   };
 }
 
@@ -161,4 +164,17 @@ export function withNpcBodies(
   const all = [...colliders, ...bodies.map((body) => body.collider), ...(pet ? [pet.collider] : [])];
   cache.set(colliders, { bodies, pet, all });
   return all;
+}
+
+/**
+ * Puts a visitor on the lot (the delivery, #1207), or takes it off (null):
+ * one more body for the player's resolve (`bodies`, a new array) and for
+ * the walkers' look-ahead (`visitor`), at once, whether or not a walker
+ * moves to republish the bodies.
+ */
+export function setVisitorBody(handOff: NpcHandOff, body: NpcBody | null): void {
+  if (handOff.visitor === body) return;
+  const walkers = handOff.bodies.filter((other) => other !== handOff.visitor);
+  handOff.visitor = body;
+  handOff.bodies = body ? [...walkers, body] : walkers;
 }
