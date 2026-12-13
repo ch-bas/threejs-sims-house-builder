@@ -2,6 +2,15 @@
 
 CHANGELOG.md の各バージョンの「Added」項目の日本語訳で、「新機能」カードに使います（#1047）。各バージョンの項目数と順序は英語の変更履歴と同じです。カードではリンクと括弧の中身を省き、110 文字を超える行は途中で切ります。翻訳のないバージョンは英語で表示します。
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- 椅子、ソファ、ベンチ、ベッドに置いた人物はそこに座り、座面を動かすと立ち上がります ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- 住人の表情が気分を表します：食事や会話のあとは満足げ、夜遅くは眠そう、行き詰まると不満げです ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- 依頼主の家族の子どもは女の子と男の子として入居し、体の大きさに合わせて歩き、座り、眠ります ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- 依頼主が作業着で訪れます。フェンス、生け垣、飛び石を並べて置くと、配達員がドアをノックします ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- フォトモードと探索での近距離では、人物がより精細になります。細かな体とテクスチャをそのときだけ読み込みます ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

@@ -2,6 +2,15 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- Eine Person auf Stuhl, Sofa, Bank oder Bett setzt sich darauf und steht auf, wenn der Sitz bewegt wird ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- Bewohner zeigen ihre Stimmung: zufrieden nach Essen oder Gespräch, spät müde, unglücklich, wenn nichts geht ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- Kinder im Haushalt eines Kunden ziehen als Mädchen und Junge ein und gehen, sitzen, schlafen in ihrer Größe ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- Kunden kommen in Arbeitskleidung; nach einer Reihe Zaun, Hecke oder Trittsteine klopft ein Bote an die Tür ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- Personen sind im Fotomodus und von Nahem beim Erkunden schärfer: feinere Körper und Texturen, nur dann geladen ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

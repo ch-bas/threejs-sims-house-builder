@@ -2,6 +2,15 @@
 
 Las líneas «Added» de las versiones de CHANGELOG.md en español, para la tarjeta Novedades (#1047). Cada versión tiene exactamente tantos puntos como el changelog en inglés, en el mismo orden; los enlaces y los paréntesis desaparecen en la tarjeta, y una línea de más de 110 caracteres se corta en una palabra. Las versiones sin traducir se muestran en inglés.
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- Una persona puesta en una silla, sofá, banco o cama se sienta, y se levanta si el asiento se mueve ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- Los residentes muestran su ánimo: contentos tras comer o charlar, cansados de noche, tristes si se atascan ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- Los niños de un hogar de clientes se mudan como una niña y un niño que andan, se sientan y duermen a su tamaño ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- Los clientes llegan con ropa de trabajo; un repartidor llama tras una hilera de valla, seto o pasaderas ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- Personas más nítidas en modo foto y de cerca en Explorar: cuerpos y texturas más finos, solo entonces ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

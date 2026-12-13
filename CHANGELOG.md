@@ -6,12 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-13
+
+**Real people III** lets a placed person sit on a chair, sofa, bench or bed, and gives walkers faces that show how they feel. Career clients arrive in work clothes, a household's children move in as children, a delivery knocks at the door, and people look sharper in photos and up close.
+
 ### Added
-- People look sharper in photo mode and up close in EXPLORE: finer meshes and textures, fetched only then ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
-- Career clients arrive in work clothes, the same faces each time; a delivery knocks after a big buy ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
-- A career household's children move in as children: a girl and a boy, walking, sitting and sleeping at their size ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
-- A person put on a chair, sofa, bench or bed sits on it, and stands up when the seat moves ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216))
+- A person put on a chair, sofa, bench or bed sits on it, and stands up again when the seat moves ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
 - Walkers' faces show how they feel: pleased after a meal or a chat, tired late at night, unhappy when stuck ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- A career household's children move in as a girl and a boy, walking, sitting and sleeping at their size ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- Career clients arrive in work clothes; a delivery knocks after you lay a fence, hedge or stepping-stone run ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- People look sharper in photo mode and up close in EXPLORE: finer bodies and textures, fetched only then ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
+### Changed
+- The standard sofa's seat cushions sit lower, under the arms, so people sit on them rather than sinking in ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216))
+- Walkers and the walkthrough's player leave a seat to the placed person sitting on it; goals and the career still count it ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216))
+- The walker card says how a walker feels, on a line of its own ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- The everyday people files carry the face shapes, about 7 KB more to download; the GLB and USDZ exports leave them out ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- The people in work clothes, the children and the sharper bodies download only when one is shown, and are kept for offline use only once fetched ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207), [#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197), [#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+- The credits name the seven new avatars ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207), [#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
 
 ## [2.7.0] - 2026-12-12
 
@@ -1358,7 +1370,16 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.7.0...v2.8.0
+[2.7.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.6.0...v2.7.0
+[2.6.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.5.1...v2.6.0
+[2.5.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.5.0...v2.5.1
+[2.5.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.4.1...v2.5.0
+[2.4.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.4.0...v2.4.1
+[2.4.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.3.0...v2.4.0
+[2.3.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.2.0...v2.3.0
+[2.2.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.1...v2.0.0
 [1.39.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v1.39.0...v1.39.1

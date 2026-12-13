@@ -2,6 +2,15 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- Sandalye, kanepe, bank ya da yatağa konan kişi üzerine oturur ve oturak taşınınca ayağa kalkar ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- Sakinlerin yüzü ruh hâlini gösterir: yemek ya da sohbetten sonra memnun, gece yorgun, takılınca mutsuz ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- Müşteri hanesinin çocukları bir kız ve bir erkek olarak taşınır; kendi boylarında yürür, oturur ve uyurlar ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- Müşteriler iş kıyafetiyle gelir; bir sıra çit, çalı ya da basamak taşı döşeyince bir kurye kapıyı çalar ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- Kişiler fotoğraf modunda ve Keşfet’te yakından daha keskin: ince gövde ve dokular yalnızca o zaman yüklenir ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

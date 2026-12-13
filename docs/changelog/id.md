@@ -2,6 +2,15 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- Orang yang ditaruh di kursi, sofa, bangku, atau tempat tidur duduk di sana, dan berdiri saat kursinya dipindah ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- Wajah penghuni menunjukkan perasaan: senang usai makan atau mengobrol, lelah larut malam, sedih saat buntu ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- Anak klien pindah sebagai anak perempuan dan laki-laki; berjalan, duduk, dan tidur sesuai ukurannya ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- Klien datang berpakaian kerja; kurir mengetuk pintu setelah deret pagar atau batu pijakan dipasang ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- Orang lebih tajam di mode foto dan dari dekat di Jelajahi: tubuh dan tekstur lebih halus, dimuat saat itu ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added
