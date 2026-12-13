@@ -604,6 +604,9 @@ export function useNpcs(options: UseNpcsOptions): void {
         const sharedHandOff = inputsRef.current.handOff;
         const shownPet = sharedHandOff && !sharedHandOff.petSettled ? sharedHandOff.pet : null;
         const pet = shownPet && shownPet.floorIndex === storey.index ? shownPet : null;
+        // The delivery on the lot (#1207).
+        const shownVisitor = sharedHandOff?.visitor ?? null;
+        const visitor = shownVisitor && shownVisitor.floorIndex === storey.index ? shownVisitor : null;
         // (Not the parked walkers of a storey not drawn, #913.)
         if (storey.shown && revealHeld(storey.npcs, player)) {
           change = NPC_MOVED_REPAINT;
@@ -613,7 +616,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         // Repaint only when a pose changed. Walkers cast no shadow (#670):
         // their steps never recompute the shadow map (#400, #668).
         if (storey.shown) {
-          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
+          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet, visitor)) as NpcChange;
           continue;
         }
         // Garden walkers (#913), their storey not drawn: only those out on the lot walk.
@@ -621,7 +624,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         outside.length = 0;
         for (const npc of storey.npcs) if (npc.group.visible) outside.push(npc);
         if (outside.length === 0) continue;
-        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
+        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet, visitor)) as NpcChange;
         if (parkComingIn(outside, storey.nav)) {
           change = NPC_MOVED_REPAINT;
           const shared = inputsRef.current.handOff;
@@ -905,6 +908,8 @@ function publishBodies(handOff: NpcHandOff, storeys: ReadonlyMap<string, StoreyW
     // Garden walkers (#913): with their storey not drawn, those still out on the lot.
     if (storey.shown || storey.outdoorsOnly) for (const npc of storey.npcs) if (npc.group.visible) bodies.push(npc.body);
   }
+  // A visitor on the lot (the delivery, #1207), for the player's resolve.
+  if (handOff.visitor) bodies.push(handOff.visitor);
   const current = handOff.bodies;
   if (current.length === bodies.length && bodies.every((body, index) => current[index] === body)) return;
   handOff.bodies = bodies;
@@ -2279,7 +2284,8 @@ export function stepNpcs(
   player: PlayerBody | null = null,
   spots: readonly NeedSpot[] = NO_SPOTS,
   hour = Number.NaN,
-  pet: NpcBody | null = null
+  pet: NpcBody | null = null,
+  visitor: NpcBody | null = null
 ): NpcChange {
   let change: NpcChange = NPC_STILL;
   for (const npc of npcs) {
@@ -2328,12 +2334,12 @@ export function stepNpcs(
         if (npc.using) refillNeed(npc.needs, npc.using, Number.POSITIVE_INFINITY);
         if (npc.mode === 'seated') standUp(npc, npc.seat ? seats.get(npc.seat.key) : undefined);
         else {
-          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet)) {
+          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet, visitor)) {
             // Still in the way: head somewhere else, preferably not straight
             // back at whatever stopped it.
             npc.seat = null;
             planRoute(npc, nav, random, npcs, player);
-            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player, pet); retry++) {
+            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player, pet, visitor); retry++) {
               planRoute(npc, nav, random, npcs, player);
             }
           }
@@ -2501,7 +2507,7 @@ export function stepNpcs(
           break;
         }
 
-        if (wayAheadBlocked(npc, npcs, player, pet)) {
+        if (wayAheadBlocked(npc, npcs, player, pet, visitor)) {
           // Someone (or the pet, #1123) is in the way: stop, wait, try again.
           npc.mode = 'blocked';
           npc.pause = between(random, BLOCKED_SECONDS[0], BLOCKED_SECONDS[1]);
@@ -2885,7 +2891,13 @@ function dropVanishedSeat(npc: NpcState, seats: NpcSeats, floorY: number, nav: N
  * route already keeps clear of them, and a change to the floor re-routes
  * every walker (`rehomeNpcs`). Allocation-free.
  */
-export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player: PlayerBody | null = null, pet: NpcBody | null = null): boolean {
+export function wayAheadBlocked(
+  npc: NpcState,
+  npcs: readonly NpcState[],
+  player: PlayerBody | null = null,
+  pet: NpcBody | null = null,
+  visitor: NpcBody | null = null
+): boolean {
   if (npc.pathIndex >= npc.pathLength) return false;
   const dx = npc.path[npc.pathIndex * 2]! - npc.position.x;
   const dz = npc.path[npc.pathIndex * 2 + 1]! - npc.position.z;
@@ -2908,14 +2920,17 @@ export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player
     const gap = Math.hypot(ox, oz);
     if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
   }
-  // The pet on its storey (#1123): nobody steps on it.
-  if (pet) {
-    const ox = pet.collider.cx - npc.position.x;
-    const oz = pet.collider.cz - npc.position.z;
-    const gap = Math.hypot(ox, oz);
-    if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
-  }
-  return false;
+  // The pet on its storey (#1123): nobody steps on it. A visitor on the lot (the delivery, #1207) is a person too.
+  return bodyAhead(npc, pet, ux, uz) || bodyAhead(npc, visitor, ux, uz);
+}
+
+/** Whether a body is close by and roughly ahead of a walker heading (ux, uz). */
+function bodyAhead(npc: NpcState, body: NpcBody | null, ux: number, uz: number): boolean {
+  if (!body) return false;
+  const ox = body.collider.cx - npc.position.x;
+  const oz = body.collider.cz - npc.position.z;
+  const gap = Math.hypot(ox, oz);
+  return gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS);
 }
 
 /**

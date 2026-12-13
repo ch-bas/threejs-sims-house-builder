@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
-import { ALL_BODIES, PERSON_MEASURES, WORK_BODIES } from '../lib/person-measures';
+import { DOOR_STEP, knockClipTime, knockHits } from '../lib/delivery-visit';
+import { ALL_BODIES, DELIVERY_BODY, PERSON_MEASURES, WORK_BODIES } from '../lib/person-measures';
 import {
   MORE_PEOPLE_TIMEOUT_MS,
   PEOPLE_CLIPS,
@@ -141,6 +142,28 @@ describe('loadWorkPeople', () => {
       expect(Math.abs(Math.min(...standing.map((v) => v.y))), spec.name).toBeLessThan(0.03);
       const walk = findClip(body, PEOPLE_CLIPS.walk)!;
       expect(Math.abs(posed(body, PEOPLE_CLIPS.walk, walk.duration - 0.01).pelvis.z), spec.name).toBeLessThan(0.1);
+    }
+  });
+
+  it('the delivery knocks at chest height, the knuckles at the door (#1207 review)', async () => {
+    files.answering.add('people-rb-work');
+    setPeopleModelForTests(await firstFile());
+    await loadWorkPeople(THREE);
+    const body = getPeopleModel()!.bodies.find((spec) => spec.name === DELIVERY_BODY)!;
+    for (const hit of knockHits()) {
+      const person = clonePerson(body);
+      person.scale.setScalar(1.75 / body.height);
+      const mixer = new THREE.AnimationMixer(person);
+      const action = mixer.clipAction(findClip(body, PEOPLE_CLIPS.interact)!);
+      action.play();
+      mixer.setTime(knockClipTime(hit));
+      person.updateMatrixWorld(true);
+      const hand = person.getObjectByName('Bip01_R_Hand')!.getWorldPosition(new THREE.Vector3());
+      expect(hand.y).toBeGreaterThan(1.1);
+      expect(hand.y).toBeLessThan(1.4);
+      // The knuckles a few cm short of the door, DOOR_STEP ahead.
+      expect(DOOR_STEP - hand.z).toBeGreaterThan(0);
+      expect(DOOR_STEP - hand.z).toBeLessThan(0.12);
     }
   });
 

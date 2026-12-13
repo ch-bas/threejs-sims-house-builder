@@ -326,11 +326,15 @@ export function useSceneLife({
   // #1207: a run bought brings the delivery to the door, with the walkers on and motion allowed.
   useDeliveryVisit({
     enabled: isReady && view.showNpcs && !view.view2D && !reducedMotion && arrival === null && peopleModelStage >= 1,
+    // Like the garden walkers: hidden while an upper storey is active.
+    hidden: activeFloorIndex > 0,
     building: npcBuilding,
     threeModuleRef,
     sceneRef,
     addDecorativeStep,
     invalidate,
+    handOff: npcHandOff,
+    knockSound: doorSound,
   });
 
   // The pet (#1123): on the same storeys as the walkers, on the frame budget.
