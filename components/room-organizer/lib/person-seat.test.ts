@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { layoutReducer, type LayoutAction, type LayoutState } from '../hooks/layout-reducer';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
+import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
 import { FURNITURE_CATALOG } from './constants';
 import { furnitureBuildKey } from './furniture-scene';
 import { hasCollisions } from './geometry';
 import { findNpcSeats } from './npc-seats';
-import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, seatPlaces, seatUnder, settleSeats } from './person-seat';
+import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatUnder, settleSeats } from './person-seat';
+import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
 import type { CatalogItem, FurnitureItem, SeatPose } from './types';
@@ -352,5 +354,38 @@ describe('saves, share links and imports (#1216)', () => {
     const settled = settleSeats(undefined, copies, { width: 8, depth: 8 });
     expect(settled[1]!.sitsOn).toBe('c2');
     expect(seatUnder(sat, sat.position!, [chair], new Map([['c', new Set([0])]]))).toBeNull();
+  });
+
+  it('a room copied with its sofa brings the sitter sitting on the copy', () => {
+    const sofa = piece('sofa', 's', 0, 0, { width: 1.6 });
+    const sat = byId(seatedOn(sofa), 'p');
+    const box = [
+      { id: 'n', x1: -1, z1: -1, x2: 1, z2: -1 },
+      { id: 'e', x1: 1, z1: -1, x2: 1, z2: 1 },
+      { id: 's', x1: 1, z1: 1, x2: -1, z2: 1 },
+      { id: 'w', x1: -1, z1: 1, x2: -1, z2: -1 },
+    ];
+    const layout = makeLayout({ width: 10, height: 8, floors: [makeFloor({ id: 'g', interiorWalls: box, items: [sofa, sat] })] });
+    const result = planRoomTransfer(layout, 0, { kind: 'copy', at: { x: 0, z: 0 }, dx: 3, dz: 0, idTag: 't' });
+    if (!result || 'refusal' in result) throw new Error(`refused: ${result && 'refusal' in result ? result.refusal : 'none'}`);
+    const items = result.floor.items;
+    const sofaCopy = items.find((item) => item.type === 'sofa' && item.id !== 's')!;
+    const copy = items.find((item) => item.type === 'person' && item.id !== 'p')!;
+    expect(copy.sitsOn).toBe(sofaCopy.id);
+    expect(copy.position!.x).toBeCloseTo(sat.position!.x + 3, 3);
+    expect(copy.position!.z).toBeCloseTo(sat.position!.z, 3);
+    expect(byId({ layout: { ...layout, floors: [result.floor] }, activeFloorIndex: 0 }, 'p').sitsOn).toBe('s');
+  });
+
+  it('a paste of a seat and its sitter seats the pasted sitter on the pasted seat; alone it stands', () => {
+    const chair = piece('chair', 'c', 1, 1);
+    const sat = byId(seatedOn(chair), 'p');
+    copyToClipboard([chair, sat]);
+    const pasted = buildPasteItems({ roomWidth: 8, roomDepth: 8, idTag: 't' });
+    clearClipboard();
+    expect(pasted[1]!.sitsOn).toBe(pasted[0]!.id);
+    expect(remapSeats([sat], [{ ...sat, id: 'q' }])[0]).not.toHaveProperty('sitsOn');
+    const plain = [chair];
+    expect(remapSeats(plain, plain)).toBe(plain);
   });
 });

@@ -370,3 +370,24 @@ export function asDropped(item: FurnitureItem, items: readonly FurnitureItem[]):
   const found = seatUnder(item, item.position, items, takenPlaces(items, item.id));
   return found ? withSeat(item, found.seat, found.place) : withoutSeat(item);
 }
+
+/**
+ * Copies of `sources` (the same order, fresh ids) sitting on the copies of
+ * their seats: a room, a storey or a selection copied with its sofa brings
+ * its sitters sitting on the copy, so the copy is no clash with it. A copy
+ * whose seat wasn't copied stands (the reducer then seats it on a free
+ * place under it, if any). `copies` itself when nobody sits.
+ */
+export function remapSeats<T extends FurnitureItem>(sources: readonly Pick<FurnitureItem, 'id'>[], copies: T[]): T[] {
+  if (!copies.some((copy) => copy.sitsOn !== undefined)) return copies;
+  const fresh = new Map<string, string>();
+  sources.forEach((source, index) => {
+    const copy = copies[index];
+    if (copy) fresh.set(source.id, copy.id);
+  });
+  return copies.map((copy) => {
+    if (copy.sitsOn === undefined) return copy;
+    const on = fresh.get(copy.sitsOn);
+    return on === undefined ? withoutSeat(copy) : { ...copy, sitsOn: on };
+  });
+}

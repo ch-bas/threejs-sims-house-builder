@@ -26,7 +26,7 @@ import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, typ
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { isPersonBodyName, isPersonPose, placedPersonBody, withCopiedLook } from '../lib/person-look';
-import { isSeatPose, settleSeats, standUp } from '../lib/person-seat';
+import { isSeatPose, remapSeats, settleSeats, standUp } from '../lib/person-seat';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
@@ -1312,7 +1312,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       // A switch on the copy controls the copied lamps (#1112).
       // A vase on a copied table stands on the copy (#1115).
       const clonedItems: FurnitureItem[] = remapGroupIds(
-        remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...pricedCopy(withCopiedLook(item)), id: `${item.type}-${action.idSuffix}-${idx}` })))),
+        remapSeats(cloned, remapRests(cloned, remapSwitchLinks(cloned, cloned.map((item, idx) => ({ ...pricedCopy(withCopiedLook(item)), id: `${item.type}-${action.idSuffix}-${idx}` }))))),
         action.idSuffix
       );
       const clonedWalls: InteriorWall[] | undefined = source.interiorWalls

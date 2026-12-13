@@ -9,6 +9,7 @@ import { itemLabel } from './i18n/names';
 import { isCeilingHung, isWallHung } from './mount-band';
 import { isOpening, isWallMounted, settleWallMountedItem, INTERIOR_WALL_THICKNESS } from './opening-snap';
 import { withCopiedLook } from './person-look';
+import { remapSeats } from './person-seat';
 import { MAX_DIMENSIONS_PER_FLOOR, withDimensions } from './plan-dimensions';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, houseNoteCount, noteCoordinate, withNotes } from './plan-notes';
 import { floorRooms, onRing, pointInRing, type DetectedRoom } from './room-detect';
@@ -470,7 +471,7 @@ function layDown(
   const byId = new Map(placedItems.map((item) => [item.id, item]));
   // A copied switch controls the copied lamps (#1112).
   const items =
-    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...remapRests(room.items, remapSwitchLinks(room.items, placedItems))];
+    idTag === null ? floor.items.map((item) => (movedIds.has(item.id) ? byId.get(item.id)! : item)) : [...floor.items, ...remapSeats(room.items, remapRests(room.items, remapSwitchLinks(room.items, placedItems)))];
   if (items.filter((item) => item.id !== ENTRANCE_DOOR_ID).length > MAX_ITEMS_PER_FLOOR - 1) {
     return { refusal: t('refusals.storeyItemsFull') };
   }

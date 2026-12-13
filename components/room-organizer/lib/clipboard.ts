@@ -12,6 +12,7 @@ import { clampToFootprint } from './footprint';
 import { remapGroupIds } from './groups';
 import { settleWallMountedItem } from './opening-snap';
 import { withCopiedLook } from './person-look';
+import { remapSeats } from './person-seat';
 import { remapRests } from './stacking';
 import type { RoomArrangement } from './room-transfer';
 import type { FootprintCutout, FurnitureItem, InteriorWall, Vec2 } from './types';
@@ -142,7 +143,8 @@ export function buildPasteItems(options: PasteOptions): FurnitureItem[] {
   // A pasted person looks like its source (#1201): its body is written on before the new id.
   const fresh = remapSwitchLinks(entries, entries.map((entry, index) => ({ ...withCopiedLook(entry), id: `${entry.type}-paste-${idTag}-${index}` })));
   // A pasted vase stands on the pasted table (#1115).
-  const rested = remapRests(entries, fresh);
+  // A pasted sitter sits on the pasted seat (#1216).
+  const rested = remapSeats(entries, remapRests(entries, fresh));
   return remapGroupIds(rested, `paste-${idTag}`).map((entry) => {
     // A copy of a free piece is bought at its catalogue price (#1132).
     const copy: FurnitureItem = {
