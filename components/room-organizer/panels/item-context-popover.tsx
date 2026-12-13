@@ -648,6 +648,7 @@ export function ItemContextPopover(props: ItemContextPopoverProps): JSX.Element 
               disabled={exploring}
               title={exploring ? notWhileExploring : undefined}
               onPick={(pose) => actions.setPersonPose(item.id, pose)}
+              onPickSeated={(pose) => actions.setSeatPose(item.id, pose)}
             />
           )}
           {!takesColour(item.type) ? null : exploring ? (

@@ -133,6 +133,17 @@ const SEAT_SINKS: Readonly<Record<string, number>> = {
   armchair: 0.05,
 };
 
+/**
+ * How far a sitting clip's body is lifted (or lowered) so its hips meet a
+ * seat: the seat's surface less its sink, less the height the clip sits at
+ * (`sitSurfaceHeight`, at the sitter's scale); within −5 cm and +20 cm, so
+ * the feet stay near the floor. The walkers (hooks/use-npcs) and a placed
+ * sitter (#1216, three/builders/builders-people) both sit by it.
+ */
+export function sitLift(seatHeight: number, sink: number, clipSurface: number): number {
+  return Math.min(0.2, Math.max(-0.05, seatHeight - sink - clipSurface));
+}
+
 /** How far a sitter sinks into the seat's cushions (m), 0 for a hard seat. */
 export function seatSink(item: Pick<FurnitureItem, 'type'>): number {
   return Object.hasOwn(SEAT_SINKS, item.type) ? SEAT_SINKS[item.type]! : 0;

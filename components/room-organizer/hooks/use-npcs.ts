@@ -42,6 +42,7 @@ import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedu
 import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
 import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES } from '../lib/person-measures';
+import { sitLift as seatSitLift } from '../lib/seat-surface';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type GroupPlace, type TableSitFrames, tableSitPlaces } from '../lib/table-sit';
 import { type WalkerPosition, resolveWalkerStep, sightBlocked } from '../lib/walk-collision';
@@ -2991,7 +2992,7 @@ function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): v
 /** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
 function sitLift(npc: NpcState, seat: NpcSeat): number {
   // Into a sofa's cushions (`NpcSeat.sink`): the feet reach the floor.
-  return clamp(seat.seatHeight - (seat.sink ?? 0) - (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, 0.2);
+  return seatSitLift(seat.seatHeight, seat.sink ?? 0, (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale);
 }
 
 function randomOf<T>(list: readonly T[], random: () => number): T {

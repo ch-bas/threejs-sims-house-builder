@@ -8,9 +8,10 @@ import { useT } from '../hooks/use-t';
 import { withSingleSlashes } from '../lib/asset-url';
 import { personBodyLabel } from '../lib/i18n/names';
 import { PERSON_BODY_NAMES, PERSON_POSES, nextPersonBody, personBodyIndex, personBodyOf, personPoseOf } from '../lib/person-look';
+import { SEAT_POSES, isSeatPose } from '../lib/person-seat';
 import { Icon } from '../plotcraft/icon';
 import type { MessageId } from '../lib/i18n';
-import type { CatalogItem, FurnitureItem, PersonBodyName, PersonPose } from '../lib/types';
+import type { CatalogItem, FurnitureItem, PersonBodyName, PersonPose, SeatPose } from '../lib/types';
 import type { ReactNode } from 'react';
 
 /**
@@ -121,28 +122,50 @@ const POSE_LABELS: Readonly<Record<PersonPose, MessageId>> = {
   waving: 'people.poseWaving',
 };
 
+/** Each seated pose's name (#1216). */
+const SEAT_POSE_LABELS: Readonly<Record<SeatPose, MessageId>> = {
+  sitting: 'people.poseSitting',
+  texting: 'people.poseTexting',
+};
+
 export interface PersonPosePickerProps extends PickerProps {
-  item: Pick<FurnitureItem, 'id' | 'personPose'>;
+  item: Pick<FurnitureItem, 'id' | 'personPose' | 'sitsOn' | 'seatPose'>;
+  /** A standing pose; picked for a sitter, it stands the person up (#1216). */
   onPick(pose: PersonPose): void;
+  /** A seated pose, for a person sitting on a seat (#1216). */
+  onPickSeated(pose: SeatPose): void;
 }
+
+/** One tile of the pose row: a standing pose, or a seated one (#1216). */
+type PoseChoice = { seated: false; pose: PersonPose } | { seated: true; pose: SeatPose };
 
 /**
  * How a placed person stands (#1202): the still poses as a radio group,
  * beside the body picker. A person without a choice shows the pose its id
- * gives as the checked one.
+ * gives as the checked one. A person sitting on a seat (#1216) gets the
+ * seated poses first, one of them checked; a standing pose stands it up.
  */
-export function PersonPosePicker({ item, onPick, disabled = false, title, labelWidth }: PersonPosePickerProps): JSX.Element {
+export function PersonPosePicker({ item, onPick, onPickSeated, disabled = false, title, labelWidth }: PersonPosePickerProps): JSX.Element {
   const t = useT();
-  const current = personPoseOf(item);
-  const pick = (pose: PersonPose) => {
-    if (!disabled && pose !== current) onPick(pose);
+  const seated = item.sitsOn !== undefined;
+  const current: PoseChoice = seated ? { seated: true, pose: isSeatPose(item.seatPose) ? item.seatPose : 'sitting' } : { seated: false, pose: personPoseOf(item) };
+  const choices: PoseChoice[] = [
+    ...(seated ? SEAT_POSES.map((pose): PoseChoice => ({ seated: true, pose })) : []),
+    ...PERSON_POSES.map((pose): PoseChoice => ({ seated: false, pose })),
+  ];
+  const isCurrent = (choice: PoseChoice) => choice.seated === current.seated && choice.pose === current.pose;
+  const pick = (choice: PoseChoice) => {
+    if (disabled || isCurrent(choice)) return;
+    if (choice.seated) onPickSeated(choice.pose);
+    else onPick(choice.pose);
   };
   return (
-    <PickerRow label={t('people.pose')} group={t('people.poseGroup')} columns={2} disabled={disabled} labelWidth={labelWidth}>
-      {PERSON_POSES.map((pose) => {
-        const name = t(POSE_LABELS[pose]);
+    <PickerRow label={t('people.pose')} group={t(seated ? 'people.poseGroupSeated' : 'people.poseGroup')} columns={2} disabled={disabled} labelWidth={labelWidth}>
+      {choices.map((choice) => {
+        const name = t(choice.seated ? SEAT_POSE_LABELS[choice.pose] : POSE_LABELS[choice.pose]);
+        const data: Record<`data-${string}`, string> = choice.seated ? { 'data-seat-pose': choice.pose } : { 'data-person-pose': choice.pose };
         return (
-          <Choice key={pose} checked={pose === current} label={name} disabled={disabled} title={title ?? name} data={{ 'data-person-pose': pose }} onPick={() => pick(pose)} onRove={(index) => pick(PERSON_POSES[index]!)} padding="4px 2px" className="pc-person-pose">
+          <Choice key={`${choice.seated ? 'sit' : 'stand'}-${choice.pose}`} checked={isCurrent(choice)} label={name} disabled={disabled} title={title ?? name} data={data} onPick={() => pick(choice)} onRove={(index) => pick(choices[index]!)} padding="4px 2px" className="pc-person-pose">
             {/* A long name (hi, es) wraps to a second line rather than losing its end. */}
             <span style={{ fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 10, textAlign: 'center', overflowWrap: 'anywhere' }}>{name}</span>
           </Choice>

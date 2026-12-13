@@ -26,6 +26,7 @@ import { isOpening, isWallMounted, settleWallMountedItem, snapOpeningToWall, typ
 import { openingStylePatch } from '../lib/opening-style';
 import { doorTrackRefusal, openingWallContext } from '../lib/opening-walls';
 import { isPersonBodyName, isPersonPose, placedPersonBody, withCopiedLook } from '../lib/person-look';
+import { isSeatPose, settleSeats, standUp } from '../lib/person-seat';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, PIN_INDOOR_TOLERANCE, clampDimension, dimensionLength, dimensionOutsideWalls, dimensionsAfterFootprint, withDimensions } from '../lib/plan-dimensions';
 import { hasPlanImage, mapPlanHolders, type PlanFieldsMapper } from '../lib/plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, MAX_NOTES_PER_HOUSE, cleanNoteText, houseNoteCount, noteCoordinate, notesAfterFootprint, withNotes } from '../lib/plan-notes';
@@ -101,6 +102,7 @@ import type {
   FootprintCutout,
   PersonBodyName,
   PersonPose,
+  SeatPose,
 } from '../lib/types';
 
 // ---------------------------------------------------------------------------
@@ -142,6 +144,7 @@ export type LayoutAction =
   | { type: 'setColor'; id: string; color: string }
   | { type: 'setPersonBody'; id: string; body: PersonBodyName }
   | { type: 'setPersonPose'; id: string; pose: PersonPose }
+  | { type: 'setSeatPose'; id: string; pose: SeatPose }
   | { type: 'setLocked'; id: string; locked: boolean }
   | { type: 'toggleMirror'; id: string }
   | { type: 'toggleSwingOut'; id: string }
@@ -308,7 +311,59 @@ export type NotePatch = Partial<Pick<PlanNote, 'text' | 'x' | 'z'>>;
 export function layoutReducer(state: LayoutState, action: LayoutAction): LayoutState {
   const next = reduceWithEntrance(state, action);
   // applyLayout restores verbatim: undo, redo and loads don't re-fit.
-  return next === state || action.type === 'applyLayout' ? next : withRestsSettled(state, withSwitchLinksPruned(state, followRooms(state, next, action)));
+  if (next === state || action.type === 'applyLayout') return next;
+  return withSeatsSettled(state, withRestsSettled(state, withSwitchLinksPruned(state, followRooms(state, next, action))));
+}
+
+/**
+ * Placed sitters (#1216), in the edit's own step: on every storey whose
+ * items changed, a person dropped over a free seat place sits on it, and a
+ * sitter whose seat moved, turned, was resized or went stands up where it
+ * was (`settleSeats`). When the settling undoes the whole edit (a sitter
+ * nudged and snapped back to its place), the state before it is returned:
+ * no undo entry, no autosave.
+ */
+function withSeatsSettled(before: LayoutState, state: LayoutState): LayoutState {
+  const previous = new Map(before.layout.floors.map((floor) => [floor.id, floor]));
+  let changed = false;
+  const floors = state.layout.floors.map((floor, index) => {
+    const old = previous.get(floor.id);
+    if (old?.items === floor.items) return floor;
+    // The storey's keep-out only when someone stands up.
+    const room = () => ({
+      width: state.layout.width,
+      depth: state.layout.height,
+      context: { keepOut: floorKeepOut(state.layout, index), interiorWalls: floor.interiorWalls, storeyHeight: storeyHeight(floor) },
+    });
+    const items = settleSeats(old?.items, floor.items, room);
+    if (items === floor.items) return floor;
+    changed = true;
+    return { ...floor, items };
+  });
+  if (!changed) return state;
+  const settled = { ...state, layout: { ...state.layout, floors } };
+  return undoesEdit(before, settled) ? before : settled;
+}
+
+/** Whether `after` holds just what `before` did: the same storeys' items, item by item, and nothing else changed. */
+function undoesEdit(before: LayoutState, after: LayoutState): boolean {
+  const a = before.layout;
+  const b = after.layout;
+  if (a.floors.length !== b.floors.length) return false;
+  for (const key of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof RoomLayout>) {
+    if (key !== 'floors' && a[key] !== b[key]) return false;
+  }
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof LayoutState>) {
+    if (key !== 'layout' && before[key] !== after[key]) return false;
+  }
+  return a.floors.every((floor, index) => {
+    const other = b.floors[index]!;
+    if (floor === other) return true;
+    for (const key of new Set([...Object.keys(floor), ...Object.keys(other)]) as Set<keyof FloorLayout>) {
+      if (key !== 'items' && floor[key] !== other[key]) return false;
+    }
+    return floor.items.length === other.items.length && floor.items.every((item, i) => item === other.items[i]);
+  });
 }
 
 /**
@@ -909,10 +964,31 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       );
 
     // The still pose a placed person stands in (#1202): looks too, so a lock doesn't refuse it.
+    // A sitter given a standing pose stands up in the same step (#1216).
     case 'setPersonPose':
-      return patchItem(state, action.id, (item) =>
-        item.type !== 'person' || !isPersonPose(action.pose) ? null : { personPose: action.pose }
-      );
+      return withActiveFloor(state, (floor) => {
+        const person = floor.items.find((item) => item.id === action.id);
+        if (!person || person.type !== 'person' || !isPersonPose(action.pose)) return floor;
+        if (person.sitsOn === undefined) {
+          if (person.personPose === action.pose) return floor;
+          return { ...floor, items: floor.items.map((item) => (item === person ? { ...item, personPose: action.pose } : item)) };
+        }
+        const room = {
+          width: state.layout.width,
+          depth: state.layout.height,
+          context: { keepOut: floorKeepOut(state.layout, state.activeFloorIndex), interiorWalls: floor.interiorWalls, storeyHeight: storeyHeight(floor) },
+        };
+        const seat = floor.items.find((item) => item.id === person.sitsOn);
+        const up = { ...standUp(person, floor.items, room, { seat }), personPose: action.pose };
+        return { ...floor, items: floor.items.map((item) => (item === person ? up : item)) };
+      });
+
+    // How a placed sitter sits (#1216): looks, so a lock doesn't refuse it; refused for one standing.
+    case 'setSeatPose':
+      return patchItem(state, action.id, (item) => {
+        if (item.type !== 'person' || item.sitsOn === undefined || !isSeatPose(action.pose)) return null;
+        return { seatPose: action.pose === 'sitting' ? undefined : action.pose };
+      });
 
     case 'setLocked':
       return patchItem(state, action.id, () => ({ locked: action.locked }));

@@ -25,6 +25,7 @@ import { mountBand } from '../lib/mount-band';
 import { LAMP_POOL_SIZE, collectLampLights, nightGlowPlan, planLampPool, roomLampReach, type LampLight, type NightGlowPlan } from '../lib/night-lights';
 import { droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
 import { itemLabelsKey, signalOverlaysKey } from '../lib/overlay-keys';
+import { personSeatPose, type PersonSeatPose } from '../lib/person-seat';
 import { heldPlanImages } from '../lib/plan-image-ref';
 import { boundsSize, planViewFit } from '../lib/plan-view-fit';
 import { partyWallsHoldRidge } from '../lib/roof-shape';
@@ -182,6 +183,8 @@ interface PlannedFurniture {
   ownerHidden: boolean;
   /** A garden piece's season and growth (#1121, #1122). */
   look?: GardenLook;
+  /** A placed person sitting on a seat (#1216). */
+  seat?: PersonSeatPose;
 }
 
 /** How far the viewer moves before the lamp pool goes to the lamps nearest them (#393). */
@@ -866,10 +869,12 @@ export function useSceneEffects({
         const standY = (stackStandY(item, items, index, site) ?? floorY) + restElevation(item, items);
         // The season and the growth of a garden piece (#1121, #1122).
         const look = gardenLooks.lookOf(item);
-        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) });
+        // A placed person on a seat sits on it (#1216).
+        const seat = item.type === 'person' ? personSeatPose(item, items) : null;
+        planned.set(key, { item, fitted, collision, floorIndex: index, standY, storeyH, isActive, revealSetback, ownerHidden, ...(owner ? { owner } : {}), ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}), ...(seat ? { seat } : {}) });
         nextBuildKeys.set(
           key,
-          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelStage, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}) })
+          furnitureBuildKey({ item: fitted, collision, storeyHeight: storeyH, ghosted: ghostOtherFloors && !isActive, peopleModelStage, revealSetback, ...(outsideSide !== undefined ? { outsideSide } : {}), ...(shutters ? { shutters } : {}), ...(look ? { look } : {}), ...(seat ? { seat } : {}) })
         );
       });
     }
@@ -887,7 +892,7 @@ export function useSceneEffects({
       if (!spec || buildKey === undefined) continue;
       const stale = meshes.get(key);
       if (stale) removeAndDispose(scene, stale.group);
-      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters, spec.look);
+      const group = createFurnitureModel(THREE, spec.fitted, spec.collision, spec.storeyH, spec.revealSetback, spec.outsideSide, spec.shutters, spec.look, spec.seat);
       // Covers builder parts that bypass the shared material() helper (#167).
       if (spec.collision) applyCollisionTint(group);
       if (ghostOtherFloors && !spec.isActive) ghostifyGroup(group);

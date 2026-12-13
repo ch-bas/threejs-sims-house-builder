@@ -9,6 +9,7 @@ import { t } from '../lib/i18n';
 import { itemLabel } from '../lib/i18n/names';
 import { fitRun, frontPathGate, runLot } from '../lib/item-run';
 import { doorTrackRefusalIn, droppedShutters, hangsOnWallFace, openingOutsideSide, openingWallContext } from '../lib/opening-walls';
+import { asDropped } from '../lib/person-seat';
 import { surfaceUnder, withRest } from '../lib/stacking';
 import { revealSetbacks } from '../three/reveals';
 import { classifyOpeningOwners } from '../three/wall-openings';
@@ -80,7 +81,7 @@ export function useEditorGhost({
     ...scene,
     floorItems: activeFloor.items,
     collides: (item: FurnitureItem) =>
-      hasCollisions(withRest(item, surfaceFor(item), activeFloor.items), activeFloor.items, layout.width, layout.height, {
+      hasCollisions(asDropped(withRest(item, surfaceFor(item), activeFloor.items), activeFloor.items), activeFloor.items, layout.width, layout.height, {
         keepOut,
         interiorWalls: activeFloor.interiorWalls,
         storeyHeight: activeStoreyHeight,

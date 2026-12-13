@@ -15,6 +15,7 @@ import { isHalfWallHeight } from './half-walls';
 import { itemModelRef } from './model-ref';
 import { isOpeningStyle } from './opening-style';
 import { isPersonBodyName, isPersonPose } from './person-look';
+import { pruneSeats } from './person-seat';
 import { MAX_DIMENSIONS_PER_FLOOR, MIN_DIMENSION_LENGTH, clampDimension, dimensionLength, isPinnedDimension } from './plan-dimensions';
 import { isPlanImageRef } from './plan-image-ref';
 import { MAX_NOTES_PER_FLOOR, cleanNoteText, isPlanNote } from './plan-notes';
@@ -230,6 +231,10 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   if (!isOptionalString(v.personBody)) return false;
   // A person's pose (#1202): the same, dropped by repairItem unless it is a pose on a person.
   if (!isOptionalString(v.personPose)) return false;
+  // A placed sitter (#1216): the seat's id, a place index and a pose; pruneSeats keeps them to real seats and poses.
+  if (v.sitsOn !== undefined && (typeof v.sitsOn !== 'string' || v.sitsOn === '')) return false;
+  if (v.seatPlace !== undefined && !(Number.isInteger(v.seatPlace) && (v.seatPlace as number) >= 0 && (v.seatPlace as number) < 64)) return false;
+  if (!isOptionalString(v.seatPose)) return false;
   return true;
 }
 
@@ -508,6 +513,9 @@ const ITEM_KEYS = keysOf<FurnitureItem>({
   modelRef: true,
   personBody: true,
   personPose: true,
+  sitsOn: true,
+  seatPlace: true,
+  seatPose: true,
 });
 const VEC2_KEYS = ['x', 'z'] as const;
 const FACADE_KEYS = keysOf<FacadeFinish>({ pattern: true, colors: true });
@@ -631,6 +639,7 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   if (item.cctvModelId !== undefined) patch.cctvModelId = capText(item.cctvModelId, MAX_ID_LENGTH);
   if (item.groupId !== undefined) patch.groupId = capText(item.groupId, MAX_ID_LENGTH);
   if (item.restsOn !== undefined) patch.restsOn = capText(item.restsOn, MAX_ID_LENGTH);
+  if (item.sitsOn !== undefined) patch.sitsOn = capText(item.sitsOn, MAX_ID_LENGTH);
   if (item.controlsLamps !== undefined) {
     const ids = cleanLinkIds(item.controlsLamps, item.id);
     const capped = ids.some((id) => id.length > MAX_ID_LENGTH) ? ids.map((id) => capText(id, MAX_ID_LENGTH)) : ids;
@@ -770,7 +779,7 @@ function repairFloor(floor: FloorLayout): FloorLayout {
     floorColor: capText(floor.floorColor, MAX_COLOR_LENGTH),
     // A switch keeps only lamps on its own storey (#1112).
     // A rest only on a real surface of the same storey (#1115).
-    items: pruneRests(pruneSwitchLinks(mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem))),
+    items: pruneSeats(pruneRests(pruneSwitchLinks(mapSame(capKeeping(floor.items, MAX_ITEMS_PER_FLOOR, ENTRANCE_DOOR_ID), repairItem)))),
   };
   if (floor.wallColors) patch.wallColors = repairWallColors(floor.wallColors);
   const facade = floor.facade ? repairFacade(floor.facade) : undefined;

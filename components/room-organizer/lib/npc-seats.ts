@@ -241,6 +241,51 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * bed, is left out.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
+  return withoutPlacedSitters(seatSlots(items, ground), items);
+}
+
+/**
+ * #1216: the seats left once the placed people sitting on them have their
+ * places (lib/person-seat): a seat's slot with a placed sitter is gone, and
+ * a bed sleeps that many parties fewer, none once it is full. Every reader
+ * of the seats (the walkers, `householdLacks`, the career) goes through
+ * `findNpcSeats`, so they all see the same. `seats` itself when nobody sits.
+ */
+function withoutPlacedSitters(seats: NpcSeat[], items: readonly FurnitureItem[]): NpcSeat[] {
+  let sitters: Map<string, Set<number>> | null = null;
+  for (const item of items) {
+    if (item.type !== 'person' || item.sitsOn === undefined) continue;
+    sitters ??= new Map();
+    let places = sitters.get(item.sitsOn);
+    if (!places) sitters.set(item.sitsOn, (places = new Set()));
+    places.add(item.seatPlace ?? 0);
+  }
+  if (!sitters) return seats;
+  const taken = sitters;
+  return seats.flatMap((seat) => {
+    const places = taken.get(seat.itemId);
+    if (!places) return [seat];
+    if (places.has(seatSlotIndex(seat))) return [];
+    const left = seat.places - places.size;
+    return left > 0 ? [{ ...seat, places: left }] : [];
+  });
+}
+
+/** A seat's slot index on its item, from its key (`<item id>:<slot>`). */
+export function seatSlotIndex(seat: Pick<NpcSeat, 'key'>): number {
+  return Number(seat.key.slice(seat.key.lastIndexOf(':') + 1));
+}
+
+/**
+ * #1216: the places on one seat a placed person can sit at, in slot order:
+ * the walkers' slots without a storey's nav (the end of a bed, never its
+ * side; no way in to test), so where a place is depends only on the seat.
+ */
+export function seatPlacesOf(seat: FurnitureItem): NpcSeat[] {
+  return seatSlots([seat]);
+}
+
+function seatSlots(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
   for (const item of items) {
     if (!item.position || !isNpcSeat(item)) continue;
