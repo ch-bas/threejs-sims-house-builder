@@ -404,8 +404,12 @@ describe('saves, share links and imports (#1216)', () => {
     for (const id of ['gone', 'table', 'far', 'twice', 'posed', 'd', 'odd']) expect(seatOf(id)).toEqual([undefined, undefined, undefined, false]);
     // Positions load as stored.
     expect(items.find((item) => item.id === 'p')!.position).toEqual(sat.position);
-    expect(parseStoredLayout(makeLayout({ floors: [makeFloor({ items: [person('p', 0, 0, { sitsOn: 3 as never })] })] }))).toBeNull();
-    expect(parseStoredLayout(makeLayout({ floors: [makeFloor({ items: [person('p', 0, 0, { seatPlace: -1 })] })] }))).toBeNull();
+    // A seat field of the wrong kind drops the seat, never the item or the house.
+    for (const bad of [{ sitsOn: 3 as never }, { sitsOn: '' }, { sitsOn: 'c', seatPlace: -1 }, { sitsOn: 'c', seatPlace: 1.5 }, { sitsOn: 'c', seatPlace: 99 }, { sitsOn: 'c', seatPose: 7 as never }]) {
+      const loaded = parseStoredLayout(makeLayout({ floors: [makeFloor({ items: [chair, person('q', 3, 3, bad)] })] }));
+      const q = loaded!.floors[0]!.items.find((item) => item.id === 'q')!;
+      expect([q.sitsOn, q.seatPlace, q.seatPose]).toEqual([undefined, undefined, undefined]);
+    }
   });
 
   it('survives a share link', async () => {

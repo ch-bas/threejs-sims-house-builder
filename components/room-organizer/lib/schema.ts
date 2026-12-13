@@ -232,9 +232,6 @@ export function isFurnitureItem(value: unknown): value is FurnitureItem {
   // A person's pose (#1202): the same, dropped by repairItem unless it is a pose on a person.
   if (!isOptionalString(v.personPose)) return false;
   // A placed sitter (#1216): the seat's id, a place index and a pose; pruneSeats keeps them to real seats and poses.
-  if (v.sitsOn !== undefined && (typeof v.sitsOn !== 'string' || v.sitsOn === '')) return false;
-  if (v.seatPlace !== undefined && !(Number.isInteger(v.seatPlace) && (v.seatPlace as number) >= 0 && (v.seatPlace as number) < 64)) return false;
-  if (!isOptionalString(v.seatPose)) return false;
   return true;
 }
 
@@ -639,7 +636,7 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
   if (item.cctvModelId !== undefined) patch.cctvModelId = capText(item.cctvModelId, MAX_ID_LENGTH);
   if (item.groupId !== undefined) patch.groupId = capText(item.groupId, MAX_ID_LENGTH);
   if (item.restsOn !== undefined) patch.restsOn = capText(item.restsOn, MAX_ID_LENGTH);
-  if (item.sitsOn !== undefined) patch.sitsOn = capText(item.sitsOn, MAX_ID_LENGTH);
+  if (typeof item.sitsOn === 'string') patch.sitsOn = capText(item.sitsOn, MAX_ID_LENGTH);
   if (item.controlsLamps !== undefined) {
     const ids = cleanLinkIds(item.controlsLamps, item.id);
     const capped = ids.some((id) => id.length > MAX_ID_LENGTH) ? ids.map((id) => capText(id, MAX_ID_LENGTH)) : ids;
@@ -676,8 +673,25 @@ export function repairItem(item: FurnitureItem): FurnitureItem {
     bodyChecked.personPose !== undefined && (bodyChecked.type !== 'person' || !isPersonPose(bodyChecked.personPose))
       ? withoutPersonPose(bodyChecked)
       : bodyChecked;
-  if (knownCategory || catalogCategory || repaired.category === undefined) return repaired;
-  const { category: _unknown, ...rest } = repaired;
+  // A seat (#1216) is a seat's id, a small place index and a pose name: anything else drops the seat, never the item.
+  const seatChecked = badSeat(repaired) ? withoutSeatFields(repaired) : repaired;
+  if (knownCategory || catalogCategory || seatChecked.category === undefined) return seatChecked;
+  const { category: _unknown, ...rest } = seatChecked;
+  return rest;
+}
+
+/** The most places one seat has (a seat's slots); a stored index past it is no place. */
+const MAX_SEAT_PLACE = 64;
+
+function badSeat(item: FurnitureItem): boolean {
+  const { sitsOn, seatPlace, seatPose } = item as { sitsOn?: unknown; seatPlace?: unknown; seatPose?: unknown };
+  if (sitsOn !== undefined && (typeof sitsOn !== 'string' || sitsOn === '')) return true;
+  if (seatPlace !== undefined && !(typeof seatPlace === 'number' && Number.isInteger(seatPlace) && seatPlace >= 0 && seatPlace < MAX_SEAT_PLACE)) return true;
+  return seatPose !== undefined && typeof seatPose !== 'string';
+}
+
+function withoutSeatFields(item: FurnitureItem): FurnitureItem {
+  const { sitsOn: _on, seatPlace: _place, seatPose: _pose, ...rest } = item;
   return rest;
 }
 
