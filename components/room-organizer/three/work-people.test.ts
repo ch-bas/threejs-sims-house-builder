@@ -161,9 +161,22 @@ describe('loadWorkPeople', () => {
       const hand = person.getObjectByName('Bip01_R_Hand')!.getWorldPosition(new THREE.Vector3());
       expect(hand.y).toBeGreaterThan(1.1);
       expect(hand.y).toBeLessThan(1.4);
-      // The knuckles a few cm short of the door, DOOR_STEP ahead.
-      expect(DOOR_STEP - hand.z).toBeGreaterThan(0);
-      expect(DOOR_STEP - hand.z).toBeLessThan(0.12);
+      // The hand's farthest point (the knuckles) just clear of the leaf: its
+      // face is half the leaf (`item.depth * 0.5`, 6 cm on a 12 cm door) out
+      // from the door's line, DOOR_STEP ahead; a centimetre or two short of it.
+      let reach = Number.NEGATIVE_INFINITY;
+      for (const mesh of skinnedMeshes(person)) {
+        mesh.skeleton.update();
+        const position = mesh.geometry.getAttribute('position');
+        const v = new THREE.Vector3();
+        for (let i = 0; i < position.count; i++) {
+          mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+          if (v.distanceTo(hand) < 0.2) reach = Math.max(reach, v.z);
+        }
+      }
+      const leafFace = DOOR_STEP - 0.03;
+      expect(leafFace - reach).toBeGreaterThan(0.005);
+      expect(leafFace - reach).toBeLessThan(0.05);
     }
   });
 
