@@ -445,7 +445,7 @@ export function RoomOrganizer(): JSX.Element {
     activeFloorIndex,
     onFloorChange: actions.setActiveFloorIndex,
     canvasRef,
-    scene: { isReady, invalidate, requestShadowUpdate, addDecorativeStep, threeModuleRef, sceneRef, cameraRef, controlsRef },
+    scene: { isReady, invalidate, requestShadowUpdate, addDecorativeStep, threeModuleRef, sceneRef, cameraRef, controlsRef, rendererRef },
     walkerCards,
   });
 

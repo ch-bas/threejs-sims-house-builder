@@ -470,7 +470,7 @@ async function checkOffline(context, page, check) {
 }
 
 /** The people files cached on first fetch rather than at install (scripts/build-sw.mjs `onDemandEntries`). */
-const ON_DEMAND_PEOPLE = /\/_next\/static\/media\/people-rb-(more|clips)\.[^/]+\.glb$/;
+const ON_DEMAND_PEOPLE = /\/_next\/static\/media\/people-rb-(more|clips|sharp-[a-z0-9]+)\.[^/]+\.glb$/;
 const PEOPLE_FILES = /\/_next\/static\/media\/people-rb(-more|-clips)?\.[^/]+\.glb$/;
 /** A saved house with one person in it: it loads all three people files. */
 const PEOPLE_HOUSE = {

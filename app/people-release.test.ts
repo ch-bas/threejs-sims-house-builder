@@ -135,6 +135,20 @@ describe('releaseFiles', () => {
     ]);
   });
 
+  it('takes the sharp bodies from the mid archive when asked (#1208)', () => {
+    const withMid = {
+      ...index,
+      archives: { ...index.archives, mid: { file: 'mid.zip', sha256: hash } },
+      avatars: [{ id: 'Female_Adult_01', levels: { ...index.avatars[0]!.levels, mid: { file: 'Female_Adult_01.mid.glb', sha256: hash } } }],
+    };
+    expect(releaseFiles(withMid, ['Female_Adult_01'], ['low', 'mid']).map(({ archive, files }) => [archive.file, files.map((file) => file.target)])).toEqual([
+      ['low.zip', ['Female_Adult_01.low.glb']],
+      ['mid.zip', ['Female_Adult_01.mid.glb']],
+      ['anims.zip', ['animations/rocketbox-anims-female.glb', 'animations/rocketbox-anims-male.glb']],
+    ]);
+    expect(() => releaseFiles(index, ['Female_Adult_01'], ['low', 'mid'])).toThrow(/no mid archive/);
+  });
+
   it('refuses an index without a file or a hash it needs', () => {
     expect(() => releaseFiles(index, ['Male_Adult_01'])).toThrow(/no low level of Male_Adult_01/);
     expect(() => releaseFiles({ ...index, archives: { low: index.archives.low } }, ['Female_Adult_01'])).toThrow(/no animations archive/);
@@ -149,7 +163,8 @@ describe('the committed people files', () => {
   };
 
   it('are the ones the recorded avatar release built', () => {
-    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb.glb']);
+    const sharp = ['female', 'male', 'female2', 'male2', 'female3', 'male3', 'female4', 'male4'].map((body) => `people-rb-sharp-${body}.glb`);
+    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb.glb', ...sharp].sort());
     for (const [file, hash] of Object.entries(record.files)) expect(sha256(readFileSync(join(ASSETS, file))), file).toBe(hash);
   });
 

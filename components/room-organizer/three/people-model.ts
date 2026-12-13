@@ -456,6 +456,14 @@ export function hashSeed(text: string): number {
   return h >>> 0;
 }
 
+/** Which body each person (`clonePerson`'s root) was drawn with. A WeakMap, never userData (the GLB writes userData). */
+const personBodies = new WeakMap<ThreeNS.Object3D, string>();
+
+/** The body `root` was cloned from, when it is a person's root (three/sharp-people, #1208). */
+export function personBodyName(root: ThreeNS.Object3D): string | undefined {
+  return personBodies.get(root);
+}
+
 /**
  * A body with its own skeleton and its own copies of the body's materials
  * (sharing their textures), drawing the shared geometry (#284). A ghost
@@ -486,6 +494,7 @@ export function clonePerson(source: PersonBody, options: PersonOptions = {}): Th
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   });
+  personBodies.set(root, source.name);
   return root;
 }
 

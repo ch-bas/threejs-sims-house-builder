@@ -63,31 +63,33 @@ export function verify(what, bytes, expected) {
 
 
 /**
- * What a build takes from a release, from its index.json: the low-level
- * archive with each avatar's `<avatar>.low.glb`, and the animations archive
+ * What a build takes from a release, from its index.json: for each of
+ * `levels` (the low one, and the mid one for the sharp bodies, #1208) its
+ * archive with each avatar's `<avatar>.<level>.glb`, and the animations archive
  * with each skeleton's clip set, each with the SHA-256 the index gives it,
  * and where it goes in a folder laid out as a checkout's out/. Throws on
  * anything the index lacks.
  */
-export function releaseFiles(index, avatars) {
+export function releaseFiles(index, avatars, levels = ['low']) {
   const archive = (level) => {
     const entry = index.archives?.[level];
     if (!entry?.file || !/^[0-9a-f]{64}$/.test(entry.sha256 ?? '')) throw new ReleaseError(`index.json lists no ${level} archive`);
     return { file: entry.file, sha256: entry.sha256 };
   };
   const byId = new Map((index.avatars ?? []).map((avatar) => [avatar.id, avatar]));
-  const bodies = avatars.map((avatar) => {
-    const file = byId.get(avatar)?.levels?.low;
-    if (!file?.file || !/^[0-9a-f]{64}$/.test(file.sha256 ?? '')) throw new ReleaseError(`index.json has no low level of ${avatar}`);
-    return { file: file.file, sha256: file.sha256, target: `${avatar}.low.glb` };
-  });
+  const bodies = (level) =>
+    avatars.map((avatar) => {
+      const file = byId.get(avatar)?.levels?.[level];
+      if (!file?.file || !/^[0-9a-f]{64}$/.test(file.sha256 ?? '')) throw new ReleaseError(`index.json has no ${level} level of ${avatar}`);
+      return { file: file.file, sha256: file.sha256, target: `${avatar}.${level}.glb` };
+    });
   const sets = ['female', 'male'].map((skeleton) => {
     const file = (index.animations?.files ?? []).find((entry) => entry.skeleton === skeleton);
     if (!file?.file || !/^[0-9a-f]{64}$/.test(file.sha256 ?? '')) throw new ReleaseError(`index.json has no ${skeleton} clip set`);
     return { file: file.file, sha256: file.sha256, target: `animations/rocketbox-anims-${skeleton}.glb` };
   });
   return [
-    { archive: archive('low'), files: bodies },
+    ...levels.map((level) => ({ archive: archive(level), files: bodies(level) })),
     { archive: archive('animations'), files: sets },
   ];
 }

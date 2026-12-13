@@ -19,7 +19,8 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 - **Source:** Microsoft Rocketbox, <https://github.com/microsoft/Microsoft-Rocketbox>
   (commit `0943055d`), converted to glTF by rocketbox-threejs v0.1.1,
   <https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1> (its
-  `low` archive and its per-skeleton clip sets, the `animations` archive).
+  `low` archive, its `mid` archive for the sharp bodies and its
+  per-skeleton clip sets, the `animations` archive).
   `people-source.json` records that release, the SHA-256 of its index and
   archives, and of the three files built from it.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
@@ -95,9 +96,30 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   shows the first body on the same skeleton. Male_Adult_04's afro shows
   faint card seams up close, from the source; at house scale they don't.
 
-Rebuild all three with `scripts/build-people-rocketbox.mjs --release v0.1.1`
+- **people-rb-sharp-`<body>`.glb** (#1208): each body's sharp level, one
+  file per body: the release's `mid` mesh (not simplified, about 1.7 times
+  the triangles) with 1024 px colour maps (cut-outs 512 px), WebP, no face
+  shapes, no clips. Fetched only in photo mode, for the people in view, and
+  in EXPLORE for the people within a few metres (`three/sharp-people.ts`),
+  never on phones or the Low tier, and never precached by the offline
+  worker (cached on first fetch). A person keeps its light skeleton; the
+  sharp file lends its geometry, maps and inverse bind matrices, so the
+  build checks that both levels skin to the same joints in the same order.
+
+  | File | Bytes | Gzipped |
+  | --- | --- | --- |
+  | people-rb-sharp-female.glb | 491,800 | 386,387 |
+  | people-rb-sharp-male.glb | 463,136 | 371,576 |
+  | people-rb-sharp-female2.glb | 464,340 | 346,763 |
+  | people-rb-sharp-male2.glb | 494,240 | 387,604 |
+  | people-rb-sharp-female3.glb | 437,404 | 323,478 |
+  | people-rb-sharp-male3.glb | 528,940 | 442,818 |
+  | people-rb-sharp-female4.glb | 635,608 | 526,128 |
+  | people-rb-sharp-male4.glb | 391,644 | 304,170 |
+
+Rebuild all of them with `scripts/build-people-rocketbox.mjs --release v0.1.1`
 (instructions in its header; its body list and `PERSON_BODIES` go
-together). It downloads the release's two archives, checks them and every
+together). It downloads the release's three archives, checks them and every
 file it takes from them against the release's index (and the index against
 `people-source.json`, or GitHub's digest for another release), and stops at
 any mismatch. With the tool versions named in its header, a rebuild from

@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- People look sharper in photo mode and up close in EXPLORE: finer meshes and textures, fetched only then ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 **Real people II** lets you choose who each placed person is and how they stand, and gives walkers more to do: they read the paper on the sofa, sit down at a table from the side, and get into a bed from its side. People appear sooner, and visitors who never see one download less.
