@@ -43,8 +43,8 @@ play the clips made for their rig.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
-- **Contents:** one scene per body with an 80-bone Biped skin; no face
-  shapes; colour textures only (512 px, the cut-outs, hair, lashes and
+- **Contents:** one scene per body with an 80-bone Biped skin; three face
+  shapes (#1209, below); colour textures only (512 px, the cut-outs, hair, lashes and
   `Business_Female_02`'s glasses, 256 px, WebP). people-rb.glb holds
   `Female_Adult_01` and `Male_Adult_01`, the two reference rigs the
   Rocketbox clips were made on (so nothing is rescaled), and nine clips for
@@ -69,10 +69,21 @@ play the clips made for their rig.
   from the idle's first frame, baked into the rig, and no clip animates
   them; keys are thinned to 15 per second. The face is moved at run time
   by its bones instead (`three/person-face.ts`: blinks, a talking jaw, a
-  smile), which costs no bytes; keeping even a few face shapes (morph
-  targets: blink, smile, a few visemes) would cost about 10 KB of positions
-  and normals per shape per body, some 100 KB a body.
-- **people-rb-work.glb** (#1207, 1,042,748 bytes, 695,867 gzipped): the
+  smile), which costs no bytes. For the walkers' expressions (#1209) each
+  body keeps three face shapes, each the sum of the ARKit shapes of both
+  sides: `smile` (MouthSmileLeft + Right), `frown` (MouthFrownLeft +
+  Right) and `browsUp` (BrowInnerUp); tired eyes are the eyelid bones half
+  down. They are stored sparse (only the vertices a shape moves, a tenth of
+  the head or fewer), positions only as floats, on the head and its
+  cut-outs (a glTF mesh's parts share their shapes): about 3 KB a body, under
+  1 KB gzipped (people-rb.glb +5,860 bytes, +1,492 gzipped;
+  people-rb-more.glb +17,528, +5,207 gzipped; people-rb-work.glb +14,952,
+  +4,220 gzipped; people-rb-children.glb +5,068, +1,757 gzipped: the
+  client, the delivery and the children are walkers too). Their normal deltas would
+  triple that and don't show, at house scale or in a photo, so they are
+  left out. Kept dense, as the release has them, the shapes would be some
+  100 KB a body. The GLB export leaves them out.
+- **people-rb-work.glb** (#1207, 1,057,700 bytes, 700,087 gzipped): the
   five people in work clothes (meshes and rigs, no clips, processed like
   the others, `low` level, 512 px colour textures), fetched only when one
   is shown: a career client at the hand-over, or the delivery after a run
@@ -87,7 +98,7 @@ play the clips made for their rig.
   back 2.4 cm), and `Medical_Male_04` wears a mask. With 256 px textures
   the file would be about 130 KB smaller; most of it is geometry, so the
   textures stay at the other bodies' size.
-- **people-rb-children.glb** (#1197, 327,436 bytes, about 217 KB gzipped):
+- **people-rb-children.glb** (#1197, 332,504 bytes, 218,447 gzipped):
   a girl and a boy (meshes and rigs, no clips, processed like the others),
   fetched only when a child is shown: the children of a career household
   at the hand-over. Each child is on a rig of its own (leg length 0.700 m
@@ -144,8 +155,8 @@ play the clips made for their rig.
 - **people-rb-sharp-`<body>`.glb** (#1208): each household body's sharp level
   (the eight; the work clothes and the children have none), one file per
   body: the release's `mid` mesh (not simplified, about 1.7 times
-  the triangles) with 1024 px colour maps (cut-outs 512 px), WebP, no face
-  shapes, no clips. Fetched only in photo mode, for the people in view, and
+  the triangles) with 1024 px colour maps (cut-outs 512 px), WebP, the same
+  three face shapes (#1209), no clips. Fetched only in photo mode, for the people in view, and
   in EXPLORE for the people within a few metres (`three/sharp-people.ts`),
   never on phones or the Low tier, and never precached by the offline
   worker (cached on first fetch). A person keeps its light skeleton; the
@@ -154,14 +165,14 @@ play the clips made for their rig.
 
   | File | Bytes | Gzipped |
   | --- | --- | --- |
-  | people-rb-sharp-female.glb | 491,800 | 386,387 |
-  | people-rb-sharp-male.glb | 463,136 | 371,576 |
-  | people-rb-sharp-female2.glb | 464,340 | 346,763 |
-  | people-rb-sharp-male2.glb | 494,240 | 387,604 |
-  | people-rb-sharp-female3.glb | 437,404 | 323,478 |
-  | people-rb-sharp-male3.glb | 528,940 | 442,818 |
-  | people-rb-sharp-female4.glb | 635,608 | 526,128 |
-  | people-rb-sharp-male4.glb | 391,644 | 304,170 |
+  | people-rb-sharp-female.glb | 496,564 | 387,645 |
+  | people-rb-sharp-male.glb | 467,848 | 372,830 |
+  | people-rb-sharp-female2.glb | 468,900 | 347,836 |
+  | people-rb-sharp-male2.glb | 498,724 | 388,901 |
+  | people-rb-sharp-female3.glb | 441,988 | 324,702 |
+  | people-rb-sharp-male3.glb | 533,804 | 444,118 |
+  | people-rb-sharp-female4.glb | 640,420 | 527,387 |
+  | people-rb-sharp-male4.glb | 396,372 | 305,356 |
 
 Rebuild all of them with `scripts/build-people-rocketbox.mjs --release v0.1.1`
 (instructions in its header; its body list and `PERSON_BODIES` go

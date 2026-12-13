@@ -354,4 +354,33 @@ describe('createSharpPeople (#1208)', () => {
     expect(manager.waiting()).toBe(false);
     manager.release();
   });
+
+  it('skips people whose body has no sharp file (the work clothes, the children) without fetching', async () => {
+    const household = await loadAll();
+    const extra = async (file: 'people-rb-work.glb' | 'people-rb-children.glb') => {
+      const gltf = await new GLTFLoader().parseAsync(peopleGlbWithoutImages(file), '');
+      return preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, household).bodies.filter((body) => !household.bodies.includes(body));
+    };
+    const bodies = [...(await extra('people-rb-work.glb')), ...(await extra('people-rb-children.glb'))];
+    expect(bodies.map((body) => body.name).sort()).toEqual(['boy', 'builder', 'business', 'delivery', 'girl', 'medic', 'pilot']);
+    const scene = new THREE.Scene();
+    bodies.forEach((body, i) => {
+      const person = clonePerson(body);
+      // A child is drawn at 0.8 to 1 of its size.
+      person.scale.setScalar(i % 2 ? 0.8 : 1);
+      person.position.set(i * 0.6 - 2, 0, -2);
+      scene.add(person);
+      expect(hasSharpBody(personBodyName(person)!)).toBe(false);
+    });
+    const camera = new THREE.PerspectiveCamera(60, 1.5, 0.1, 100);
+    camera.position.set(0, 0.9, 0);
+    camera.updateMatrixWorld();
+    const load = vi.fn(async () => null);
+    const people = createSharpPeople({ THREE, load });
+    expect(people.step(scene, camera, 'photo', 0)).toBe(false);
+    expect(people.step(scene, camera, 'close', 0.25, { anyDirection: true })).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    expect(people.waiting()).toBe(false);
+    expect(people.stats()).toEqual({ loaded: [], pending: [], worn: 0 });
+  });
 });

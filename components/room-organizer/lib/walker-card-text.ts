@@ -7,6 +7,7 @@
 
 import { t, type MessageId } from './i18n';
 import type { GardenChore } from './garden-chores';
+import type { Expression } from './npc-expression';
 import type { NeedKind } from './npc-needs';
 import type { WalkerDoing } from './walker-card';
 
@@ -90,3 +91,15 @@ export const WANT_LINES: Readonly<Record<NeedKind, string>> = {
     return t('game.wantWash');
   },
 };
+
+const EXPRESSION_LINES: Readonly<Record<Exclude<Expression, 'content'>, MessageId>> = {
+  pleased: 'game.walkerLooksPleased',
+  tired: 'game.walkerLooksTired',
+  unhappy: 'game.walkerLooksUnhappy',
+};
+
+/** #1209: the word for the expression a walker's face shows, or null when content (nothing to say). */
+export function walkerExpressionLabel(expression: Expression | undefined): string | null {
+  if (!expression || expression === 'content' || !Object.hasOwn(EXPRESSION_LINES, expression)) return null;
+  return t(EXPRESSION_LINES[expression]);
+}

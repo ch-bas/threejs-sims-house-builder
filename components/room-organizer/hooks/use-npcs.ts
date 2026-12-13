@@ -76,6 +76,7 @@ import { useReducedMotion } from './use-reduced-motion';
 import type { ZoneMoodShift } from '../lib/room-mood';
 import type { FurnitureItem, InteriorWall, SunSite, Weather } from '../lib/types';
 import type { FrameBudget } from '../three/frame-budget';
+import type { ShapedBody, WalkerExpression } from '../three/walker-faces';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('../three/three-runtime');
@@ -186,6 +187,8 @@ export interface NpcState {
   waveLeft?: number;
   /** #1196: the face's clock, its eased pose, and seconds of smile left. */
   face?: NpcFace;
+  /** #1209: the expression it wears, its eased face, and seconds of looking pleased left. */
+  expression?: NpcExpression;
   /** #1205: the newspaper it reads on the sofa, a hidden child of its group until then; freed with the walker. */
   paper?: ThreeNS.Mesh | null;
   /**
@@ -196,6 +199,9 @@ export interface NpcState {
   /** #1203 review: the table clips' places for the seat last asked about (`tablePlaces`). */
   tablePlan?: { seat: NpcSeat; frames: TableSitFrames; places: TablePlaces };
 }
+
+/** #1209: a walker's expression (lib/npc-expression), eased onto its face (three/walker-faces). */
+export type NpcExpression = WalkerExpression;
 
 /** Two walkers' chat (#1195): the turn-taking (lib/npc-chat) and who is in it. */
 export interface NpcChat {
@@ -256,6 +262,8 @@ export interface NpcAnimation {
   readArms?: [ThreeNS.Object3D, ThreeNS.Object3D] | null;
   /** #1205 review: 0 arms as the clip has them, 1 up holding the paper. */
   readLift?: number;
+  /** #1209: the body's face shapes; null for a body without them, absent until looked up. */
+  faceShapes?: NonNullable<ShapedBody['faceShapes']> | null;
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
@@ -426,7 +434,7 @@ export interface NpcArrival {
  * climb in EXPLORE or a storey-height edit keeps them, and only a storey
  * that is deleted (or walkers turned off) loses them.
  */
-interface StoreyWalkers {
+export interface StoreyWalkers {
   npcs: NpcState[];
   /**
    * #1197: the household's children whose bodies aren't in yet, kept out
@@ -527,6 +535,8 @@ export function useNpcs(options: UseNpcsOptions): void {
     }
     // The hour may have moved on with no step to see it (reduced motion).
     if (sunRef.current()) inputs.invalidate?.();
+    // #1209: standing still, each face shows its expression at once.
+    if (reducedMotion && settleExpressions(storeysRef.current, inputs.clock?.current ?? Number.NaN)) inputs.invalidate?.();
     if (inputs.handOff) publishBodies(inputs.handOff, storeysRef.current);
     // #910: a parked walker's TV goes off with it.
     if (lightWatchedTvs(stage.scene, storeysRef.current)) inputs.invalidate?.();
@@ -568,8 +578,17 @@ export function useNpcs(options: UseNpcsOptions): void {
     };
     sunRef.current = followSun;
     followSun();
+    // #1209: the expressions' code; still faces (reduced motion) show theirs as it lands.
+    loadWalkerFaces().then(
+      () => {
+        if (reducedMotion && settleExpressions(storeys, inputsRef.current.clock?.current ?? Number.NaN)) inputsRef.current.invalidate?.();
+      },
+      (error: unknown) => console.warn('No walker expressions', error)
+    );
     const stopClock = inputsRef.current.subscribeClock?.(() => {
       if (followSun()) inputsRef.current.invalidate?.();
+      // #1209: the late hour shows on still faces too (reduced motion).
+      if (reducedMotion && settleExpressions(storeys, inputsRef.current.clock?.current ?? Number.NaN)) inputsRef.current.invalidate?.();
     });
     // A new true-sun site (#1106) turns the streaks too, walkers standing still or not.
     const stopSite = layoutStore.subscribe((state, previous) => {
@@ -905,7 +924,14 @@ function publishCard(cards: WalkerCards, storeys: ReadonlyMap<string, StoreyWalk
     for (const npc of storey.npcs) {
       if (npc.id !== id || !npc.group.visible) continue;
       const doing = { asleep: npc.asleep, seated: inSeat(npc), seeking: npc.seeking, using: npc.using, chore: npc.chore ?? null, chatting: Boolean(npc.chat), phone: Boolean(npc.phone) };
-      cards.publish({ id, seed: npc.nameSeed ?? 0, doing, needs: { ...npc.needs }, wants: bubbleNeed(npc.needs, npc.stranded ?? 0, doing) });
+      cards.publish({
+        id,
+        seed: npc.nameSeed ?? 0,
+        doing,
+        needs: { ...npc.needs },
+        wants: bubbleNeed(npc.needs, npc.stranded ?? 0, doing),
+        expression: npc.expression?.now ?? 'content',
+      });
       return;
     }
   }
@@ -1381,7 +1407,10 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   // Looked up again on the new body.
   delete anim.dozeBones;
   delete anim.readArms;
+  delete anim.faceShapes;
   if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
+  // #1209: and the expression it wore, at once (under reduced motion nothing steps to put it back).
+  walkerFaces?.reposeWalker(npc, anim, person);
   anim.reading = findReadingBones(person);
   anim.tableSit = tableSitFrames(body);
   mixer.update(0);
@@ -2103,6 +2132,7 @@ function endNpcChat(link: NpcChat): void {
     member.chat = null;
     if (!Number.isFinite(member.pause)) member.pause = 0.5;
     smile(member, CHAT_SMILE);
+    pleaseNpc(member);
     if (member.anim && member.mode === 'pause') standStill(member, member.group.position.y, member.anim.stand[0]);
   }
 }
@@ -2176,14 +2206,17 @@ function speaking(npc: NpcState, time: number): boolean {
  * a chat. Decorative, so it only runs with the walk step, which reduced
  * motion turns off. Allocation-free.
  */
-function driveFace(npc: NpcState, delta: number): void {
+function driveFace(npc: NpcState, delta: number, hour = Number.NaN): void {
+  // #1209: the expression, on the face shapes; its eyelids join the blinks below.
+  const lids = expressFace(npc, delta, hour, false);
   const bones = npc.anim?.face;
   if (!bones) return;
   const face = faceOf(npc);
   face.time += delta;
   const seed = npc.id ?? 0;
   const pose = face.pose;
-  pose.blink = npc.asleep ? 1 : blinkAt(face.time, seed, face.blinks);
+  pose.blink = npc.asleep ? 1 : Math.max(lids, blinkAt(face.time, seed, face.blinks));
+  pose.squint = npc.asleep ? 0 : (npc.expression?.face.squint ?? 0);
   if (speaking(npc, face.time)) mouthAt(face.time, seed, faceScratch);
   else {
     faceScratch.jaw = 0;
@@ -2196,11 +2229,74 @@ function driveFace(npc: NpcState, delta: number): void {
     face.smileLeft = Math.max(0, face.smileLeft - delta);
     smiling = Math.max(smiling, smileAt(face.smileLength - face.smileLeft, face.smileLength));
   }
+  // #1209: the pleased shape's smile takes over from the bones'.
+  if (walkerFaces) smiling = walkerFaces.boneSmileUnder(smiling, npc.expression?.face.smile ?? 0);
   pose.smile = easeToward(pose.smile, smiling, delta, SMILE_EASE);
   poseFace(bones, pose);
   // #1206 review: asleep in its seat (there is no lying clip), it nods off.
   face.doze = easeToward(face.doze ?? 0, npc.asleep && npc.mode === 'seated' ? 1 : 0, delta, DOZE_EASE);
   if (face.doze > 1e-3) nodOff(npc, face.doze);
+}
+
+/**
+ * #1209: the walker's expression now, eased onto its face shapes, or put
+ * there at once when `still` (reduced motion), by three/walker-faces once
+ * it has loaded. Returns how far its eyelids hang (tired eyes), for the blinks.
+ */
+function expressFace(npc: NpcState, delta: number, hour: number, still: boolean): number {
+  const anim = npc.anim;
+  if (!anim || !walkerFaces) return 0;
+  expressionDoing.asleep = npc.asleep;
+  expressionDoing.seated = inSeat(npc);
+  expressionDoing.seeking = npc.seeking;
+  expressionDoing.using = npc.using;
+  expressionDoing.chore = npc.chore ?? null;
+  const wants = bubbleNeed(npc.needs, npc.stranded ?? 0, expressionDoing);
+  const face = walkerFaces.expressWalker(npc, anim, anim.mixer.getRoot() as ThreeNS.Object3D, { hour, energy: npc.needs.energy, wants }, delta, still);
+  return npc.asleep ? 0 : face.lids;
+}
+const expressionDoing: WalkerDoing = { asleep: false, seated: false, seeking: null, using: null, chore: null };
+
+/** #1209: a meal or a chat leaves the walker pleased for a while. */
+function pleaseNpc(npc: NpcState): void {
+  walkerFaces?.pleaseWalker(npc);
+}
+
+let walkerFaces: typeof import('../three/walker-faces') | null = null;
+let walkerFacesLoad: Promise<unknown> | null = null;
+/**
+ * #1209: the expressions' code, in a chunk of its own, loaded once the
+ * walkers start; until then faces show no expression. Exposed for tests.
+ */
+export function loadWalkerFaces(): Promise<unknown> {
+  return (walkerFacesLoad ??= import('../three/walker-faces').then((module) => {
+    walkerFaces = module;
+  }));
+}
+
+/**
+ * #1209, reduced motion: the walkers don't step, so each face is put in its
+ * expression for the hour at once, with no easing and no blinks: the
+ * shapes, and the eyelids half down when tired. True when anything changed.
+ */
+export function settleExpressions(storeys: ReadonlyMap<string, StoreyWalkers>, hour: number): boolean {
+  let changed = false;
+  for (const storey of storeys.values()) {
+    for (const npc of storey.npcs) {
+      const anim = npc.anim;
+      if (!anim) continue;
+      const before = npc.expression?.now;
+      const lids = expressFace(npc, 0, hour, true);
+      if (npc.expression?.now !== before) changed = true;
+      if (anim.face) {
+        const face = faceOf(npc);
+        face.pose.blink = npc.asleep ? 1 : lids;
+        face.pose.squint = npc.asleep ? 0 : (npc.expression?.face.squint ?? 0);
+        if (poseFace(anim.face, face.pose)) changed = true;
+      }
+    }
+  }
+  return changed;
 }
 
 const dozeScratch = { pitch: 0, roll: 0 };
@@ -2392,7 +2488,7 @@ export function stepNpcs(
     if (npc.anim) {
       npc.anim.mixer.update(delta);
       // #1196: blinks, the talking mouth and the smile, over whatever the clip does.
-      driveFace(npc, delta);
+      driveFace(npc, delta, hour);
       // #1205: the newspaper in the hands while it reads.
       if (npc.paper) holdPaper(npc, npc.paper, delta);
       if (change === NPC_STILL) change = NPC_REPAINT;
@@ -2424,6 +2520,8 @@ export function stepNpcs(
         if (npc.pause > 0) break;
         // A use that ran its course meets the need (#617).
         if (npc.using) refillNeed(npc.needs, npc.using, Number.POSITIVE_INFINITY);
+        // #1209: a meal leaves it pleased.
+        if (npc.using === 'hunger') pleaseNpc(npc);
         if (npc.mode === 'seated') standUp(npc, npc.seat ? seats.get(npc.seat.key) : undefined);
         else {
           if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet, visitor)) {

@@ -58,6 +58,21 @@ describe('the walker card (#906)', () => {
     expect(screen.getByText('Hungry, and can’t find food')).toBeTruthy();
   });
 
+  it('puts how the walker feels on its own line, never in the row with the close button (#1209)', () => {
+    const cards = setup();
+    act(() => {
+      cards.select(4, { x: 300, y: 300 });
+      cards.publish({ ...snapshot, expression: 'unhappy' });
+    });
+    const feels = screen.getByText('Unhappy');
+    const close = screen.getByRole('button', { name: `Close ${NAME}’s card` });
+    expect(feels.getAttribute('data-expression')).toBe('unhappy');
+    // A long word ("De mauvaise humeur") beside the name squeezed the button in a 200 px card.
+    expect(close.parentElement!.contains(feels)).toBe(false);
+    act(() => cards.publish({ ...snapshot, expression: 'content' }));
+    expect(screen.queryByText('Unhappy')).toBeNull();
+  });
+
   it('closes with its button', () => {
     const cards = setup();
     open(cards);

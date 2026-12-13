@@ -10,7 +10,7 @@ import { EDIT_KEYS } from '../lib/keymap';
 import { NEED_KINDS } from '../lib/npc-needs';
 import { ignoresKey } from '../lib/walk-input';
 import { CARD_EDGE, placeWalkerCard, type WalkerCards } from '../lib/walker-card';
-import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerName } from '../lib/walker-card-text';
+import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerExpressionLabel, walkerName } from '../lib/walker-card-text';
 
 /**
  * Back closes the card before the item popover beside it, as Escape does
@@ -61,6 +61,8 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
   const anchorY = anchor?.y ?? Number.NaN;
   const wants = card?.wants ?? null;
   const line = card ? walkerActivity(card.doing) : '';
+  // #1209: what its face shows, beside its name.
+  const feels = card ? walkerExpressionLabel(card.expression) : null;
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!shown || !box) return;
@@ -73,7 +75,7 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
       sceneOccluderRects()
     );
     setPlace((last) => (last && last.left === left && last.top === top ? last : { left, top }));
-  }, [shown, anchorX, anchorY, wants, line]);
+  }, [shown, anchorX, anchorY, wants, line, feels]);
 
   if (!shown) return null;
   const name = walkerName(card.seed);
@@ -85,11 +87,17 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
       style={{ ...CARD, ...(place ?? { left: CARD_EDGE, top: CARD_EDGE, visibility: 'hidden' }) }}
     >
       <div style={HEADER}>
-        <span style={{ flex: 1, fontWeight: 700, fontSize: 13 }}>{name}</span>
+        <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 13, overflowWrap: 'anywhere' }}>{name}</span>
         <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={t('panelsBWalk.walkerCardClose', { name })} title={t('panelsBWalk.close')}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
+      {/* How it feels, under the name: beside it a long word squeezed the close button. */}
+      {feels && (
+        <p data-expression={card.expression} style={FEELS}>
+          {feels}
+        </p>
+      )}
       <p style={LINE}>{line}</p>
       <ul style={BARS}>
         {NEED_KINDS.map((need) => {
@@ -145,6 +153,8 @@ const CARD: React.CSSProperties = {
 };
 
 const HEADER: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6 };
+
+const FEELS: React.CSSProperties = { margin: '0 0 2px', fontWeight: 600, fontSize: 11, opacity: 0.9 };
 
 const LINE: React.CSSProperties = { margin: '0 0 6px', fontWeight: 500, opacity: 0.9 };
 

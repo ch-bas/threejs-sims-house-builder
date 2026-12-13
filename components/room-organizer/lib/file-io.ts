@@ -279,14 +279,17 @@ export function downloadScheduleCsv(layout: RoomLayout): void {
  * the file is disposed afterwards.
  */
 export async function downloadLayoutAsGlb(layout: RoomLayout): Promise<void> {
-  const [THREE, { GLTFExporter }, { buildExportBuilding, prepareExportBuilding }, { disposeObject }] = await Promise.all([
+  const [THREE, { GLTFExporter }, { buildExportBuilding, prepareExportBuilding }, { disposeObject }, { stripFaceShapes }] = await Promise.all([
     import('../three/three-runtime'),
     import('three/examples/jsm/exporters/GLTFExporter.js'),
     import('../three/building-export'),
     import('../three/builder-utils'),
+    import('../three/person-expression'),
   ]);
   await prepareExportBuilding(THREE, layout);
   const building = buildExportBuilding(THREE, layout);
+  // The people's face shapes are for the walkers' expressions in the view (#1209).
+  stripFaceShapes(building);
   try {
     const result = await new GLTFExporter().parseAsync(building, { binary: true });
     const binary = result instanceof ArrayBuffer;

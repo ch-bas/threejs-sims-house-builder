@@ -49,8 +49,9 @@
 // - one scene per body (lib/person-measures PERSON_BODIES: 'female', 'male',
 //   'female2' …), each the avatar's own rig and its skinned meshes (body,
 //   head, hair/lashes; glasses for Business_Female_02), the `low` mesh;
-// - no face shapes (morph targets), no normal or roughness maps: at house
-//   scale they don't show, and they are most of the bytes;
+// - three face shapes (morph targets: smile, frown, inner brows up; #1209,
+//   `FACE_SHAPES`), sparse; the rest dropped. No normal or roughness maps:
+//   at house scale they don't show, and they are most of the bytes;
 // - colour textures at 512 px (the cut-outs, hair, lashes and glasses, at
 //   256 px), WebP;
 // - the first two bodies' clips from their own skeleton's set (both
@@ -62,7 +63,7 @@
 //   frame of the idle is written into the rig instead (a relaxed hand), so
 //   they cost no tracks. The face is moved at run time instead, by its
 //   bones (three/person-face.ts: blinks, a talking jaw, a smile), which
-//   costs no bytes: the face shapes would cost about 100 KB a body;
+//   costs no bytes: the source's dense face shapes would cost about 100 KB a body;
 // - no meshopt compression: decoding it needs WebAssembly, which the app's
 //   CSP does not allow. Rotations stay 16-bit (core glTF), mesh attributes
 //   stay quantized (KHR_mesh_quantization, decoded natively by GLTFLoader).
@@ -143,6 +144,22 @@ const EXTRA_CLIPS = [
   { name: 'stroll', from: 'stroll', loop: true, inPlace: true },
   { name: 'sitDownTable', from: 'sit_down_table', loop: false },
   { name: 'standUpTable', from: 'stand_up_table', loop: false, after: 'sitDown' },
+];
+/**
+ * The face shapes each body keeps (#1209), each the sum of the ARKit shapes
+ * named (both sides in one): enough for a smile, a frown and raised (inner)
+ * brows. Tired eyes are the eyelid bones half shut (three/person-face.ts),
+ * which costs nothing. Stored sparse (only the vertices a shape moves, a
+ * tenth of the head or fewer), positions only: their normal deltas cost
+ * three times the bytes and don't show at house scale or in a photo.
+ * Floats: glTF Transform 4.5.1 writes a normalized sparse accessor's values
+ * as its denormalized floats cast to integers, all zeros.
+ * Order matters: the run time reads them by these names (three/person-expression.ts).
+ */
+const FACE_SHAPES = [
+  { name: 'smile', from: ['AK_44_MouthSmileLeft', 'AK_45_MouthSmileRight'] },
+  { name: 'frown', from: ['AK_30_MouthFrownLeft', 'AK_31_MouthFrownRight'] },
+  { name: 'browsUp', from: ['AK_03_BrowInnerUp'] },
 ];
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';
@@ -428,15 +445,9 @@ async function buildBody({ body, avatar, skeleton, clips, child }, level = 'low'
   if (rig !== expected) throw new Error(`${avatar} is built on the ${rig ?? 'no reference'} skeleton, not ${expected ? `the ${expected} one` : 'one of its own'}`);
   const root = doc.getRoot();
   root.listScenes()[0].setName(body);
-  // No face shapes.
+  // A few face shapes (#1209), the rest dropped.
   for (const mesh of root.listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
-      for (const target of prim.listTargets()) {
-        prim.removeTarget(target);
-        target.dispose();
-      }
-    }
-    mesh.setWeights([]);
+    keepFaceShapes(doc, mesh, avatar);
     mesh.setName(`${body}-${mesh.getName()}`);
   }
   for (const material of root.listMaterials()) {
@@ -452,6 +463,57 @@ async function buildBody({ body, avatar, skeleton, clips, child }, level = 'low'
   const anims = await io.read(path.join(src, 'animations', `rocketbox-anims-${skeleton}.glb`));
   addClips(doc, nodes, anims, skeleton, CLIPS, clips ? body : null);
   return doc;
+}
+
+/**
+ * Replaces a mesh's face shapes with `FACE_SHAPES` (each the sum of its
+ * sources), sparse, positions only (no normal deltas).
+ * A mesh with no shapes (the body) keeps none.
+ */
+function keepFaceShapes(doc, mesh, avatar) {
+  const names = mesh.getExtras()?.targetNames ?? [];
+  const prims = mesh.listPrimitives();
+  const hasTargets = prims.some((prim) => prim.listTargets().length > 0);
+  for (const prim of prims) {
+    const sources = prim.listTargets();
+    if (hasTargets) {
+      for (const shape of FACE_SHAPES) {
+        const indices = shape.from.map((name) => names.indexOf(name));
+        if (indices.some((i) => i < 0 || !sources[i])) throw new Error(`${avatar} has no ${shape.from.join(' or ')}`);
+        const target = doc.createPrimitiveTarget(shape.name);
+        target.setAttribute('POSITION', summed(doc, indices.map((i) => sources[i].getAttribute('POSITION'))));
+        prim.addTarget(target);
+      }
+    }
+    for (const target of sources) {
+      prim.removeTarget(target);
+      target.dispose();
+    }
+  }
+  mesh.setWeights(hasTargets ? FACE_SHAPES.map(() => 0) : []);
+  const extras = { ...mesh.getExtras() };
+  if (hasTargets) extras.targetNames = FACE_SHAPES.map((shape) => shape.name);
+  else delete extras.targetNames;
+  mesh.setExtras(extras);
+}
+
+/**
+ * The sum of some accessors' elements, as a sparse float accessor. Deltas
+ * under a hundredth of a millimetre (the source's 16-bit steps) are none.
+ */
+function summed(doc, accessors) {
+  const count = accessors[0].getCount();
+  const size = accessors[0].getElementSize();
+  const array = new Float32Array(count * size);
+  const el = [];
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < size; k++) {
+      let sum = 0;
+      for (const accessor of accessors) sum += accessor.getElement(i, el)[k];
+      array[i * size + k] = Math.abs(sum) < 1e-5 ? 0 : Math.fround(sum);
+    }
+  }
+  return doc.createAccessor().setType(accessors[0].getType()).setArray(array).setSparse(true);
 }
 
 /** Merges the bodies into one document and writes it (see the header). */
