@@ -136,6 +136,12 @@ export interface PersonPosePickerProps extends PickerProps {
   onPickSeated(pose: SeatPose): void;
 }
 
+/**
+ * The pose row's arrow keys only move focus; Enter or Space picks (#1216):
+ * arrowing past a standing pose mustn't stand a sitter up.
+ */
+const keepFocusOnly = (): void => {};
+
 /** One tile of the pose row: a standing pose, or a seated one (#1216). */
 type PoseChoice = { seated: false; pose: PersonPose } | { seated: true; pose: SeatPose };
 
@@ -165,7 +171,7 @@ export function PersonPosePicker({ item, onPick, onPickSeated, disabled = false,
         const name = t(choice.seated ? SEAT_POSE_LABELS[choice.pose] : POSE_LABELS[choice.pose]);
         const data: Record<`data-${string}`, string> = choice.seated ? { 'data-seat-pose': choice.pose } : { 'data-person-pose': choice.pose };
         return (
-          <Choice key={`${choice.seated ? 'sit' : 'stand'}-${choice.pose}`} checked={isCurrent(choice)} label={name} disabled={disabled} title={title ?? name} data={data} onPick={() => pick(choice)} onRove={(index) => pick(choices[index]!)} padding="4px 2px" className="pc-person-pose">
+          <Choice key={`${choice.seated ? 'sit' : 'stand'}-${choice.pose}`} checked={isCurrent(choice)} label={name} disabled={disabled} title={title ?? name} data={data} onPick={() => pick(choice)} onRove={keepFocusOnly} padding="4px 2px" className="pc-person-pose">
             {/* A long name (hi, es) wraps to a second line rather than losing its end. */}
             <span style={{ fontFamily: 'var(--pc-font-display)', fontWeight: 700, fontSize: 10, textAlign: 'center', overflowWrap: 'anywhere' }}>{name}</span>
           </Choice>
@@ -225,7 +231,7 @@ interface ChoiceProps {
   /** Its touch sizing in globals.css: `pc-person-body` or `pc-person-pose`. */
   className: string;
   onPick(): void;
-  /** The arrow keys' pick: the index in the group. */
+  /** What the arrow keys do besides moving focus: the index in the group. */
   onRove(index: number): void;
   children: ReactNode;
 }
