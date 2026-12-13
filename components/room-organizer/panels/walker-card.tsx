@@ -87,16 +87,17 @@ export function WalkerCard({ cards }: { cards: WalkerCards }): JSX.Element | nul
       style={{ ...CARD, ...(place ?? { left: CARD_EDGE, top: CARD_EDGE, visibility: 'hidden' }) }}
     >
       <div style={HEADER}>
-        <span style={{ flex: 1, fontWeight: 700, fontSize: 13 }}>{name}</span>
-        {feels && (
-          <span data-expression={card.expression} style={FEELS}>
-            {feels}
-          </span>
-        )}
+        <span style={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: 13, overflowWrap: 'anywhere' }}>{name}</span>
         <button type="button" className="pc-walker-card-close" onClick={cards.close} aria-label={t('panelsBWalk.walkerCardClose', { name })} title={t('panelsBWalk.close')}>
           <span aria-hidden="true">×</span>
         </button>
       </div>
+      {/* How it feels, under the name: beside it a long word squeezed the close button. */}
+      {feels && (
+        <p data-expression={card.expression} style={FEELS}>
+          {feels}
+        </p>
+      )}
       <p style={LINE}>{line}</p>
       <ul style={BARS}>
         {NEED_KINDS.map((need) => {
@@ -153,7 +154,7 @@ const CARD: React.CSSProperties = {
 
 const HEADER: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6 };
 
-const FEELS: React.CSSProperties = { fontWeight: 600, fontSize: 11, opacity: 0.9, whiteSpace: 'nowrap' };
+const FEELS: React.CSSProperties = { margin: '0 0 2px', fontWeight: 600, fontSize: 11, opacity: 0.9 };
 
 const LINE: React.CSSProperties = { margin: '0 0 6px', fontWeight: 500, opacity: 0.9 };
 

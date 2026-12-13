@@ -214,7 +214,7 @@ export function createWalkerCards(): WalkerCards {
 
 /** Bars move in whole percents: a publish that changes nothing the card shows re-renders nothing. */
 function sameCard(a: WalkerCardSnapshot, b: WalkerCardSnapshot | null): boolean {
-  if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants) return false;
+  if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants || (a.expression ?? 'content') !== (b.expression ?? 'content')) return false;
   const da = a.doing;
   const db = b.doing;
   if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using || (da.chore ?? null) !== (db.chore ?? null)) return false;

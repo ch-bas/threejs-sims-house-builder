@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EXPRESSION_FACES,
   EXPRESSIONS,
+  boneSmileUnder,
   PLEASED_SECONDS,
   TIRED_ENERGY,
   easeExpressionFace,
@@ -62,6 +63,15 @@ describe('easeExpressionFace', () => {
   it('every expression but content moves the face, each its own way', () => {
     const keys = EXPRESSIONS.map((expression) => JSON.stringify(EXPRESSION_FACES[expression]));
     expect(new Set(keys).size).toBe(EXPRESSIONS.length);
-    expect(EXPRESSION_FACES.content).toEqual({ smile: 0, frown: 0, browsUp: 0, lids: 0 });
+    expect(EXPRESSION_FACES.content).toEqual({ smile: 0, frown: 0, browsUp: 0, lids: 0, squint: 0 });
+  });
+});
+
+describe('boneSmileUnder', () => {
+  it('lets the bone smile give way as the pleased shape comes in', () => {
+    expect(boneSmileUnder(1, 0)).toBe(1);
+    expect(boneSmileUnder(1, EXPRESSION_FACES.pleased.smile / 2)).toBeCloseTo(0.5);
+    expect(boneSmileUnder(1, EXPRESSION_FACES.pleased.smile)).toBe(0);
+    expect(boneSmileUnder(0.6, 5)).toBe(0);
   });
 });

@@ -6,7 +6,7 @@ import { COOK_TYPES, type GardenChore, gardenChoreSpots } from '../lib/garden-ch
 import { type NpcBody, type NpcHandOff, type PlayerBody, createNpcBody, moveNpcBody, seatTakenByPlayer } from '../lib/npc-bodies';
 // Garden walkers (#913).
 import { type Chat, chatOver, CHAT_CHANCE, headingTo, inChatRange, startChat, stepChat } from '../lib/npc-chat';
-import { type Expression, type ExpressionFace, EXPRESSION_FACES, PLEASED_SECONDS, easeExpressionFace, restingExpressionFace, walkerExpression } from '../lib/npc-expression';
+import { type Expression, type ExpressionFace, EXPRESSION_FACES, PLEASED_SECONDS, boneSmileUnder, easeExpressionFace, restingExpressionFace, walkerExpression } from '../lib/npc-expression';
 import { type NpcBuilding, findGardenSeats, findGardenSpots, gardenNavInput, gardenOpen, gardenSignature, indoorOnly, onTheLot, standGardenSeats } from '../lib/npc-garden';
 import {
   type NeedKind,
@@ -1307,6 +1307,11 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   delete anim.readArms;
   delete anim.faceShapes;
   if (anim.face && npc.face) poseFace(anim.face, npc.face.pose);
+  // #1209: and the expression it wore, at once (under reduced motion nothing steps to put it back).
+  if (npc.expression) {
+    anim.faceShapes = findFaceShapes(person);
+    if (anim.faceShapes) poseFaceShapes(anim.faceShapes, npc.expression.face);
+  }
   anim.reading = findReadingBones(person);
   anim.tableSit = tableSitFrames(body);
   mixer.update(0);
@@ -2101,6 +2106,7 @@ function driveFace(npc: NpcState, delta: number, hour = Number.NaN): void {
   const seed = npc.id ?? 0;
   const pose = face.pose;
   pose.blink = npc.asleep ? 1 : Math.max(lids, blinkAt(face.time, seed, face.blinks));
+  pose.squint = npc.asleep ? 0 : (npc.expression?.face.squint ?? 0);
   if (speaking(npc, face.time)) mouthAt(face.time, seed, faceScratch);
   else {
     faceScratch.jaw = 0;
@@ -2113,6 +2119,8 @@ function driveFace(npc: NpcState, delta: number, hour = Number.NaN): void {
     face.smileLeft = Math.max(0, face.smileLeft - delta);
     smiling = Math.max(smiling, smileAt(face.smileLength - face.smileLeft, face.smileLength));
   }
+  // #1209: the pleased shape's smile takes over from the bones'.
+  smiling = boneSmileUnder(smiling, npc.expression?.face.smile ?? 0);
   pose.smile = easeToward(pose.smile, smiling, delta, SMILE_EASE);
   poseFace(bones, pose);
   // #1206 review: asleep in its seat (there is no lying clip), it nods off.
@@ -2167,6 +2175,7 @@ export function settleExpressions(storeys: ReadonlyMap<string, StoreyWalkers>, h
       if (anim.face) {
         const face = faceOf(npc);
         face.pose.blink = npc.asleep ? 1 : lids;
+        face.pose.squint = npc.asleep ? 0 : (npc.expression?.face.squint ?? 0);
         if (poseFace(anim.face, face.pose)) changed = true;
       }
     }

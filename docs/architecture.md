@@ -110,7 +110,7 @@ components/
     │   ├── shader-warmup.ts             The first frame's hold while the first scene's shaders compile in parallel: once, with a time limit (#730)
     │   ├── render-quality.ts            Quality tiers per device class: pixel ratio, shadow map, tiles, anisotropy, scenery, settled frame (#760)
     │   ├── sharp-people.ts              Sharper people up close (#1208): when people swap to their sharp bodies (photo mode in view, EXPLORE within a few metres; never on phones or Low), with hysteresis, and when an unworn sharp body is freed
-    │   ├── npc-expression.ts            The walkers' expressions (#1209): pleased after a meal or a chat, tired late at night or low on energy, unhappy when a need nothing reachable meets; how each is drawn (shapes and eyelids) and eased, at once under reduced motion
+    │   ├── npc-expression.ts            The walkers' expressions (#1209): pleased after a meal or a chat, tired late at night or low on energy, unhappy when a need nothing reachable meets; how each is drawn (shapes, eyelids, smiling eyes by the face bones) and eased, at once under reduced motion; the chat's bone smile gives way to the pleased shape (`boneSmileUnder`)
     │   ├── detail-patterns.ts           Tileable grey wood, fabric and leather images for furniture (#756)
     │   ├── reduced-motion.ts            prefers-reduced-motion query and a one-off read for non-React code
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)

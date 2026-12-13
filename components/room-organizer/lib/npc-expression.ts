@@ -16,23 +16,28 @@ export type Expression = 'content' | 'pleased' | 'tired' | 'unhappy';
 /** Every expression, in a fixed order. */
 export const EXPRESSIONS: readonly Expression[] = ['content', 'pleased', 'tired', 'unhappy'];
 
-/** What a face shows: the three shapes (0 to about 1) and the eyelids (1 shut). */
+/**
+ * What a face shows: the three shapes (0 to about 1), the eyelids (1 shut)
+ * and smiling eyes (`squint`: lower lids and cheeks up, by the face bones).
+ */
 export interface ExpressionFace {
   smile: number;
   frown: number;
   browsUp: number;
   lids: number;
+  squint: number;
 }
 
 /**
  * How each expression is drawn. Content is the face at rest. The smile
- * shape is a closed-mouth one, so pleased takes it past full (1.2) to read.
+ * shape is a closed-mouth one, so pleased takes it past full (1.2) and
+ * smiles with the eyes too (`squint`) to read at house scale.
  */
 export const EXPRESSION_FACES: Readonly<Record<Expression, Readonly<ExpressionFace>>> = {
-  content: { smile: 0, frown: 0, browsUp: 0, lids: 0 },
-  pleased: { smile: 1.2, frown: 0, browsUp: 0, lids: 0.12 },
-  tired: { smile: 0, frown: 0.15, browsUp: 0, lids: 0.45 },
-  unhappy: { smile: 0, frown: 0.85, browsUp: 0.7, lids: 0.05 },
+  content: { smile: 0, frown: 0, browsUp: 0, lids: 0, squint: 0 },
+  pleased: { smile: 1.2, frown: 0, browsUp: 0, lids: 0.12, squint: 1 },
+  tired: { smile: 0, frown: 0.15, browsUp: 0, lids: 0.45, squint: 0 },
+  unhappy: { smile: 0, frown: 0.85, browsUp: 0.7, lids: 0.05, squint: 0 },
 };
 
 /** Seconds a walker looks pleased after a meal or a chat. */
@@ -96,9 +101,19 @@ export function easeExpressionFace(face: ExpressionFace, target: Readonly<Expres
   return changed;
 }
 
-const FACE_KEYS: readonly (keyof ExpressionFace)[] = ['smile', 'frown', 'browsUp', 'lids'];
+const FACE_KEYS: readonly (keyof ExpressionFace)[] = ['smile', 'frown', 'browsUp', 'lids', 'squint'];
 
 /** A face at rest, to ease from. */
 export function restingExpressionFace(): ExpressionFace {
   return { ...EXPRESSION_FACES.content };
+}
+
+/**
+ * The face bones' smile (a chat's, three/person-face) with the face
+ * shapes' smile on: it gives way as the pleased shape comes in, so the
+ * mouth isn't smiled twice (the two add up on the lip corners).
+ */
+export function boneSmileUnder(boneSmile: number, shapeSmile: number): number {
+  const shown = Math.min(1, Math.max(0, shapeSmile / EXPRESSION_FACES.pleased.smile));
+  return boneSmile * (1 - shown);
 }
