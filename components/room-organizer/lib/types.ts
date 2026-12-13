@@ -350,7 +350,20 @@ export interface FurnitureItem {
    * Absent is the pose its id's hash picks, as before the choice existed.
    */
   personPose?: PersonPose;
+  /**
+   * A person only (#1216, lib/person-seat.ts): the id of the seat on its
+   * storey it sits on. Its position is then the hips' place on that seat
+   * and its rotation the seat's facing; absent stands.
+   */
+  sitsOn?: string;
+  /** With `sitsOn`, which place on the seat (a sofa's slot, from its local −x); absent is the first. */
+  seatPlace?: number;
+  /** With `sitsOn`, how it sits (#1216); absent is plainly sitting. */
+  seatPose?: SeatPose;
 }
+
+/** How a seated placed person sits (lib/person-seat `SEAT_POSES`). */
+export type SeatPose = 'sitting' | 'texting';
 
 /** The still poses a placed person can stand in (lib/person-look `PERSON_POSES`). */
 export type PersonPose = 'standing' | 'looking' | 'talking' | 'listening' | 'phone' | 'waving';

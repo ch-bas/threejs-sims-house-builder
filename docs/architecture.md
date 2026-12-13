@@ -210,6 +210,7 @@ components/
     │   ├── table-sit.ts                 Sitting down at a table from the side and getting up (#1203): where the walker's group stands for each table clip, so the cuts between them land on the same pose
     │   ├── asset-url.ts                 A static asset's URL without the doubled slash the Pages assetPrefix leaves, so the service worker's precache matches (#1201)
     │   ├── person-look.ts               Who a placed person is and how they stand (#1201, #1202): `personBody` and `personPose` (absent is what the id's hash gives, as before), the storey's next body for the catalogue card
+    │   ├── person-seat.ts               A placed person sitting on a seat (#1216): `sitsOn`/`seatPlace`/`seatPose`, the seat's places (the walkers' slots), the reducer's settle (sit on drop, stand up when the seat moves or goes), schema pruning, what the builder is told
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot

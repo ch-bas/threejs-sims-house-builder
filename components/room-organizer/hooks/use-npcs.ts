@@ -39,9 +39,10 @@ import {
   seatGround,
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
-import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
+import { type NpcSeat, freeNpcSeats, isBedType } from '../lib/npc-seats';
 import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES, isChildBody } from '../lib/person-measures';
+import { sitLift as seatSitLift } from '../lib/seat-surface';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type GroupPlace, type TableSitFrames, tableSitPlaces } from '../lib/table-sit';
 import { type WalkerPosition, resolveWalkerStep, sightBlocked } from '../lib/walk-collision';
@@ -1014,7 +1015,7 @@ function syncNpcStoreys(
     if (floor.items !== storey.seatItems || navChanged) {
       storey.seatItems = floor.items;
       const nav = storey.nav;
-      const seats = findNpcSeats(floor.items, nav ? seatGround(nav) : undefined);
+      const seats = freeNpcSeats(floor.items, nav ? seatGround(nav) : undefined);
       // Garden walkers (#913): the picnic table's benches.
       if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
       // #1156: a seat out on the lot sits at the height it stands at (a deck's boards, the slope).
@@ -3108,16 +3109,11 @@ function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): v
   out.z = seat.z + Math.cos(seat.rotation) * forward;
 }
 
-/** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
+/** Lift the root so the hips meet a seat higher (or lower) than the clip's (`lib/seat-surface` `sitLift`; a child on the cushion, #1197). */
 export function sitLift(npc: Pick<NpcState, 'anim' | 'scale'>, seat: Pick<NpcSeat, 'seatHeight' | 'sink'>): number {
-  // #1197: a child's feet hang whatever it sits on: on the cushion, not into it, lifted as high as it takes.
-  if (npc.anim?.child) return clamp(seat.seatHeight - (npc.anim.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, CHILD_MAX_LIFT);
   // Into a sofa's cushions (`NpcSeat.sink`): the feet reach the floor.
-  return clamp(seat.seatHeight - (seat.sink ?? 0) - (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, -0.05, 0.2);
+  return seatSitLift(seat.seatHeight, seat.sink ?? 0, (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, npc.anim?.child === true);
 }
-
-/** #1197: the most a child is lifted onto a seat (m): a bar stool's top, from the smallest child's seat height. */
-const CHILD_MAX_LIFT = 0.6;
 
 function randomOf<T>(list: readonly T[], random: () => number): T {
   return list[Math.floor(random() * list.length)] ?? list[0]!;

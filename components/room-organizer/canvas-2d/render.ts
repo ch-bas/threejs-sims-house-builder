@@ -1389,7 +1389,8 @@ function drawFurniture(
     }
     if (item.type === 'stairs') drawStairsSymbol(ctx, item, options.layout, { scale, offsetX, offsetY });
 
-    if (options.showMeasurements && !(runLabelled.has(item.type) && onLotRun(options.layout, item))) {
+    // A person sitting on a seat (#1216) leaves the seat's size label to read: its own box isn't floor it takes.
+    if (options.showMeasurements && item.sitsOn === undefined && !(runLabelled.has(item.type) && onLotRun(options.layout, item))) {
       // The label is drawn in screen space (outside the rotated transform), so
       // offset it by the rotation-aware AABB half-depth to clear the footprint.
       const { halfD } = rotatedHalfExtents(item);

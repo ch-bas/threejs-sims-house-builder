@@ -32,10 +32,10 @@ const TRY_STEP = 0.6;
 const PAVEMENT_RUN = 4;
 /**
  * Where it stands to knock: this far out from the door (m). The knock
- * (`knockClipTime`) brings the wrist 0.6 m ahead of the hips at chest height, so
- * the knuckles meet the leaf.
+ * (`knockClipTime`) brings the wrist 0.6 m and the knuckles 0.75 m ahead of the hips at chest height, so
+ * the knuckles stop just short of the leaf (its face 3 cm out from the door line).
  */
-export const DOOR_STEP = 0.66;
+export const DOOR_STEP = 0.8;
 /** Where the parcel is set down: this far out from the door and to the knocking hand's side (m). */
 const PARCEL_OUT = 0.3;
 const PARCEL_SIDE = 0.35;
