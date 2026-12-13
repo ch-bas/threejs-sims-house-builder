@@ -320,7 +320,7 @@ describe('a sofa and an armchair leave room for a sitter’s legs (review of #11
         // Within 10 cm of sitting right back against the backrest.
         expect(seat.z - (backrestFace(item)! + HIPS_FROM_BACKREST), type).toBeLessThan(0.1);
         // The sitter sinks into the cushions, enough for the feet to reach the floor.
-        expect(seat.sink ?? 0, type).toBeGreaterThan(0.04);
+        expect(seat.sink ?? 0, type).toBeGreaterThanOrEqual(0.04);
         // Below the thighs, between the knees' outer sides, nothing stands further out than the shins.
         const thighs = seat.seatHeight - (seat.sink ?? 0) - 0.04;
         let front = -Infinity;

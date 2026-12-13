@@ -254,7 +254,7 @@ describe('what the builder is told (#1216)', () => {
   it('the seat’s height and sink, a top in front, and the pose; null standing', () => {
     const sofa = piece('sofa', 's', 0, 0);
     const sat = byId(seatedOn(sofa), 'p');
-    expect(personSeatPose(sat, [sofa, sat])).toEqual({ seatHeight: sofa.height * 0.65, sink: 0.07, atTop: false, pose: 'sitting' });
+    expect(personSeatPose(sat, [sofa, sat])).toEqual({ seatHeight: sofa.height * 0.64, sink: 0.04, atTop: false, pose: 'sitting' });
     expect(personSeatPose(person('q', 3, 3), [sofa])).toBeNull();
     const chair = piece('chair', 'c', 1, 1);
     const desk = piece('desk', 'd', 1, 1.6, { rotation: Math.PI });

@@ -3,12 +3,14 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../../lib/__testfixtures__/people-glb';
+import { FURNITURE_CATALOG } from '../../lib/constants';
 import { PERSON_BODY_NAMES, personBodyOf, personSeed } from '../../lib/person-look';
+import { personSeatPose, seatPlaces, type PersonSeatPose } from '../../lib/person-seat';
 import { sitLift } from '../../lib/seat-surface';
 import { disposeObject } from '../builder-utils';
+import { createFurnitureModel } from '../furniture-builders';
 import { type PeopleModel, addSkeletonClips, preparePeopleModel, releasePeopleGeometry, setPeopleModelForTests } from '../people-model';
 import { buildPerson, personPoseClip, placedPose } from './builders-people';
-import type { PersonSeatPose } from '../../lib/person-seat';
 import type { FurnitureItem } from '../../lib/types';
 
 /** All three files, as the app ends up with them: eight bodies and every clip. */
@@ -138,6 +140,49 @@ describe('a placed person sitting (#1216)', () => {
     expect(seatedJoints(adult, { ...chairSeat, seatHeight: 0.6 }).pelvis.y).toBeCloseTo(hard + 0.105, 3);
     expect(sitLift(2, 0, 0.45)).toBe(0.2);
     expect(sitLift(0, 0, 0.45)).toBe(-0.05);
+  });
+
+  it('on a sofa, an armchair and a loveseat the thighs rest on the seat, not in it, feet on the floor, every body', () => {
+    setPeopleModelForTests(all);
+    const ray = new THREE.Raycaster();
+    for (const type of ['sofa', 'armchair', 'loveseat']) {
+      const entry = FURNITURE_CATALOG.find((candidate) => candidate.type === type)!;
+      const seat = { ...entry, id: 's', position: { x: 0, z: 0 }, rotation: 0 } as FurnitureItem;
+      const model = createFurnitureModel(THREE, seat, false, 3);
+      model.updateMatrixWorld(true);
+      const place = seatPlaces(seat)[0]!;
+      for (const body of PERSON_BODY_NAMES) {
+        const person = { ...adult, position: { x: place.x, z: place.z }, rotation: place.rotation, sitsOn: 's', seatPlace: place.index, personBody: body } as FurnitureItem;
+        const group = buildPerson({ THREE, item: person, hasCollision: false, baseColor: adult.color, opacity: 1, seat: personSeatPose(person, [seat, person])! });
+        group.position.set(place.x, 0, place.z);
+        group.updateMatrixWorld(true);
+        const joint = (name: string) => {
+          let found: THREE.Vector3 | null = null;
+          group.traverse((node) => {
+            if (node.name === name) found = node.getWorldPosition(new THREE.Vector3());
+          });
+          return found! as THREE.Vector3;
+        };
+        for (const side of ['L', 'R']) {
+          const hip = joint(`Bip01_${side}_Thigh`);
+          const knee = joint(`Bip01_${side}_Calf`);
+          for (const t of [0.25, 0.5, 0.75]) {
+            const along = hip.clone().lerp(knee, t);
+            ray.set(new THREE.Vector3(along.x, 2, along.z), new THREE.Vector3(0, -1, 0));
+            const top = ray.intersectObject(model, true)[0]!.point.y;
+            // The thigh's bone clear above the seat's top: the thigh is on it, sunk in less than half.
+            expect(top, `${type} ${body} ${side} ${t}`).toBeLessThan(along.y - 0.005);
+          }
+          // The back against the backrest: the hips at the place.
+          expect(Math.abs(joint('Bip01_Pelvis').z - place.z)).toBeLessThan(0.06);
+        }
+        const toes = ['L', 'R'].map((side) => joint(`Bip01_${side}_Toe0`).y);
+        expect(Math.min(...toes)).toBeLessThan(0.05);
+        expect(Math.min(...toes)).toBeGreaterThan(-0.03);
+        disposeObject(group);
+      }
+      disposeObject(model);
+    }
   });
 
   it('texting raises the hands; at a table the arms rest on it', () => {
