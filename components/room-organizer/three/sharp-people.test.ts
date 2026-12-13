@@ -4,6 +4,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { PERSON_BODIES } from '../lib/person-measures';
+import { MAX_SHARP_BODIES } from '../lib/sharp-people';
 import { disposeObject } from './builder-utils';
 import { PEOPLE_CLIPS, type PeopleModel, type PersonBody, addSkeletonClips, clonePerson, findClip, personBodyName, preparePeopleModel } from './people-model';
 import { type SharpBody, createSharpPeople, freeSharpBody, hasSharpBody, sharpBodyFrom, sharpBodyOf, sharpenPerson, softenPerson } from './sharp-people';
@@ -170,12 +171,12 @@ describe('createSharpPeople (#1208)', () => {
     await Promise.resolve();
     expect(people.step(scene, camera, 'close', 0.25)).toBe(true);
     expect(sharpBodyOf(person)).toBe(sharp);
-    expect(people.stats()).toEqual({ loaded: ['female2'], worn: 1 });
+    expect(people.stats()).toEqual({ loaded: ['female2'], pending: [], worn: 1 });
     const spies = [...sharp.parts.values()].map((part) => vi.spyOn(part.geometry, 'dispose'));
     expect(people.step(scene, camera, null, 0.5)).toBe(true);
     expect(sharpBodyOf(person)).toBeNull();
     for (const spy of spies) expect(spy).toHaveBeenCalled();
-    expect(people.stats()).toEqual({ loaded: [], worn: 0 });
+    expect(people.stats()).toEqual({ loaded: [], pending: [], worn: 0 });
     expect(load).toHaveBeenCalledTimes(1);
   });
 
@@ -242,5 +243,115 @@ describe('createSharpPeople (#1208)', () => {
     await Promise.resolve();
     expect(prepare).toHaveBeenCalledWith(map);
     people.release();
+  });
+
+  /** One person of each body in a row, two metres apart, `distance` in front of the camera; loads land when `land()` is called. */
+  async function party(distance = 6) {
+    const { bodies } = await loadAll();
+    const scene = new THREE.Scene();
+    const people = new Map<string, THREE.Object3D>();
+    bodies.forEach((body, i) => {
+      const person = clonePerson(body);
+      person.position.set((i - 3.5) * 2, 0, -distance);
+      scene.add(person);
+      people.set(body.name, person);
+    });
+    const sharps = new Map(await Promise.all(bodies.map(async (body) => [body.name, await sharpOf(body.name)] as const)));
+    const waiting: Array<() => void> = [];
+    const load = vi.fn((name: string) => new Promise<SharpBody | null>((resolve) => waiting.push(() => resolve(sharps.get(name) ?? null))));
+    const land = async () => {
+      for (const resolve of waiting.splice(0)) resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    camera.position.set(0, 0.9, 0);
+    const look = (x: number) => {
+      camera.lookAt(x, 0.9, -distance);
+      camera.updateMatrixWorld();
+    };
+    return { scene, people, camera, look, load, land, bodies };
+  }
+
+  it('panning across a party in photo mode never holds more than the cap (#1208 review)', async () => {
+    const { scene, camera, look, load, land } = await party();
+    const manager = createSharpPeople({ THREE, load });
+    let now = 0;
+    // Left to right and back, a check every quarter second, loads landing between.
+    for (const x of [-7, -5, -3, -1, 1, 3, 5, 7, 5, 3, 1, -1, -3, -5, -7]) {
+      look(x);
+      manager.step(scene, camera, 'photo', (now += 0.25));
+      const { loaded, pending } = manager.stats();
+      expect(loaded.length + pending.length).toBeLessThanOrEqual(MAX_SHARP_BODIES + 1);
+      await land();
+      manager.step(scene, camera, 'photo', (now += 0.25));
+      expect(manager.stats().loaded.length).toBeLessThanOrEqual(MAX_SHARP_BODIES);
+    }
+    manager.release();
+  });
+
+  it('at the cap a worn body stays until its replacement is in, then both swap in one step (#1208 review)', async () => {
+    const { scene, people, camera, look, load, land, bodies } = await party(8);
+    // Four people near, in view; the other four far out of reach.
+    const near = bodies.slice(0, 4).map((body) => body.name);
+    const newcomer = bodies[4]!.name;
+    for (const body of bodies.slice(4)) people.get(body.name)!.position.set(0, 0, 60);
+    near.forEach((name, i) => people.get(name)!.position.set(i - 1.5, 0, -(6 + i)));
+    look(0);
+    const manager = createSharpPeople({ THREE, load });
+    manager.step(scene, camera, 'photo', 0);
+    await land();
+    manager.step(scene, camera, 'photo', 0.25);
+    expect(near.every((name) => sharpBodyOf(people.get(name)!))).toBe(true);
+    // A fifth walks up, just nearer than the farthest sharp one: within the margin, nothing changes.
+    const farthest = people.get(near[3]!)!;
+    people.get(newcomer)!.position.set(0.5, 0, -8.5);
+    manager.step(scene, camera, 'photo', 0.5);
+    expect(load).not.toHaveBeenCalledWith(newcomer);
+    // Clearly nearer: its body is fetched, the farthest stays sharp meanwhile.
+    people.get(newcomer)!.position.set(0.5, 0, -4);
+    manager.step(scene, camera, 'photo', 0.75);
+    expect(load).toHaveBeenCalledWith(newcomer);
+    expect(sharpBodyOf(farthest)).not.toBeNull();
+    expect(manager.waiting()).toBe(true);
+    manager.step(scene, camera, 'photo', 1);
+    expect(sharpBodyOf(farthest)).not.toBeNull();
+    await land();
+    expect(manager.step(scene, camera, 'photo', 1.25)).toBe(true);
+    expect(sharpBodyOf(people.get(newcomer)!)).not.toBeNull();
+    expect(sharpBodyOf(farthest)).toBeNull();
+    expect(manager.waiting()).toBe(false);
+    expect(manager.stats().worn).toBe(4);
+    expect(manager.stats().loaded).toHaveLength(MAX_SHARP_BODIES);
+    manager.release();
+  });
+
+  it('a clip keeps the set it started with; a panorama sharpens all round its eye (#1208 review)', async () => {
+    const { scene, people, camera, look, load, land, bodies } = await party(3);
+    const behind = people.get(bodies[0]!.name)!;
+    behind.position.set(0, 0, 3);
+    for (const body of bodies.slice(2)) people.get(body.name)!.position.set(0, 0, 60);
+    const ahead = people.get(bodies[1]!.name)!;
+    ahead.position.set(0, 0, -3);
+    look(0);
+    const manager = createSharpPeople({ THREE, load });
+    manager.step(scene, camera, 'photo', 0);
+    await land();
+    manager.step(scene, camera, 'photo', 0.25);
+    expect(sharpBodyOf(ahead)).not.toBeNull();
+    expect(sharpBodyOf(behind)).toBeNull();
+    // Recording: the one ahead walks off-frame, nobody changes.
+    ahead.position.set(0, 0, 60);
+    expect(manager.step(scene, camera, 'photo', 0.5, { frozen: true })).toBe(false);
+    expect(sharpBodyOf(ahead)).not.toBeNull();
+    ahead.position.set(0, 0, -3);
+    // A panorama: the one behind the camera wants its sharp body too.
+    manager.step(scene, camera, 'photo', 0.75, { anyDirection: true, from: { x: 0, y: 1.6, z: 0 } });
+    expect(manager.waiting()).toBe(true);
+    await land();
+    manager.step(scene, camera, 'photo', 1, { anyDirection: true });
+    expect(sharpBodyOf(behind)).not.toBeNull();
+    expect(manager.waiting()).toBe(false);
+    manager.release();
   });
 });

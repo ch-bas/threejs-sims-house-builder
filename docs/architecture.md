@@ -514,6 +514,7 @@ components/
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
     │   ├── use-people-model.ts          Loads the people files the first time a person or a walker needs them, people-rb.glb then people-rb-more.glb and people-rb-clips.glb; returns the load stage (walkers are dressed at 2, take the clips in place at 3)
+    │   ├── sharp-capture.ts             Captures and the sharp people (#1208): a photo waits up to 1.5 s for bodies in frame still loading, a 360° sharpens all round its eye, a clip keeps the set it started with
     │   ├── use-sharp-people.ts          Runs the sharp-people manager on the frame budget while photo mode or EXPLORE lasts (#1208), and frees everything as it ends
     │   ├── use-imported-models.ts       Pins the imported models the house names and says once when one isn't on this device (#1179)
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities and their clips, chats in turns, waving at the player, faces
