@@ -1,6 +1,7 @@
-import { PERSON_BODIES, PERSON_MEASURES, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
+import { ALL_BODIES, PERSON_MEASURES, childMeasures, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
 import { type FloorPoint, type Quat, type TableSitFrames, headingTurn } from '../lib/table-sit';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
+import { childHipScale, scaleHipClip, scaleHipClips } from './child-people';
 import type * as ThreeNS from 'three';
 
 type ThreeModule = typeof import('./three-runtime');
@@ -66,12 +67,14 @@ export interface PersonBody extends PersonMeasures {
    * drawn at the same scale, whatever its hair.
    */
   height: number;
+  /** #1197: a child's hip height over its clips' rig's, by which its clips' hips are scaled; absent for adults. */
+  hipScale?: number;
   /** SkeletonUtils.clone — kept here so cloning stays synchronous. */
   cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D;
 }
 
 export interface PeopleModel {
-  /** In PERSON_BODIES order: the first file's, then the second's once loaded. */
+  /** In ALL_BODIES order: the first file's, then the second's once loaded, and the work bodies once asked for (#1207). */
   bodies: readonly PersonBody[];
 }
 
@@ -117,7 +120,7 @@ export function peopleModelStage(): PeopleStage {
 }
 
 /** The loaders the people files need, loaded on demand. */
-async function peopleLoaders() {
+export async function peopleLoaders() {
   const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/utils/SkeletonUtils.js'),
@@ -264,7 +267,10 @@ export function addSkeletonClips(source: PeopleModel, animations: readonly Three
   const longer = new Map<readonly ThreeNS.AnimationClip[], ThreeNS.AnimationClip[]>();
   return {
     bodies: source.bodies.map((body) => {
-      const extra = (bySkeleton.get(body.skeleton) ?? []).filter((clip) => !body.animations.some((own) => own.name === clip.name));
+      const extra = (bySkeleton.get(body.skeleton) ?? [])
+        .filter((clip) => !body.animations.some((own) => own.name === clip.name))
+        // #1197: a child plays them with its hips scaled.
+        .map((clip) => (body.hipScale ? scaleHipClip(clip, body.hipScale) : clip));
       if (extra.length === 0) return body;
       let animations = longer.get(body.animations);
       if (!animations) longer.set(body.animations, (animations = [...body.animations, ...extra]));
@@ -295,6 +301,25 @@ export function upperBodyOver(THREE: ThreeModule, legs: ThreeNS.AnimationClip, u
     byUpper.set(upper, clip);
   }
   return clip;
+}
+
+/**
+ * Publishes `extend(model)` as the model (#1207: three/extra-people adds the
+ * work bodies), as one grown from the same first file, so the second and
+ * third files still land on it. False, and nothing changes, with no model.
+ */
+export function extendPeopleModel(extend: (current: PeopleModel) => PeopleModel): boolean {
+  if (!model) return false;
+  const root = ownedBy.get(model) ?? model;
+  const next = extend(model);
+  ownedBy.set(next, root);
+  model = next;
+  return true;
+}
+
+/** The first file's model the current one grew from (#1207): a test swapping it in drops a late file. */
+export function peopleModelRoot(): PeopleModel | null {
+  return model ? (ownedBy.get(model) ?? model) : null;
 }
 
 /** Tests only: install (or clear) the cached model without fetching it; `complete`: as if the second file were settled. */
@@ -390,13 +415,13 @@ export function preparePeopleModel(
   cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D,
   base: PeopleModel | null = null
 ): PeopleModel {
-  const known = new Set(PERSON_BODIES.map((spec) => spec.name));
+  const known = new Set(ALL_BODIES.map((spec) => spec.name));
   const bodyScenes = scenes.filter((scene) => known.has(scene.name));
   const baseScenes = base?.bodies.map((body) => body.scene) ?? [];
   const everyScene = [...baseScenes, ...bodyScenes];
   const elsewhere = new Map(bodyScenes.map((scene) => [scene, namesBesides(everyScene, scene)]));
   const added: PersonBody[] = [];
-  for (const spec of PERSON_BODIES) {
+  for (const spec of ALL_BODIES) {
     const scene = bodyScenes.find((candidate) => candidate.name === spec.name);
     if (!scene || base?.bodies.some((body) => body.name === spec.name)) continue;
     const own = bodyClips(animations, spec.name);
@@ -419,19 +444,21 @@ export function preparePeopleModel(
     const reference = [...(base?.bodies ?? []), ...added].find((body) => body.skeleton === spec.skeleton);
     const box = new THREE.Box3().setFromObject(scene);
     const height = reference?.height ?? box.max.y - Math.min(0, box.min.y);
+    // #1197: a child plays its gender's clips with the hips scaled, drawn at its own size.
+    const hipScale = spec.child && reference ? childHipScale(scene, reference.scene) : null;
     added.push({
       name: spec.name,
       skeleton: spec.skeleton,
       scene,
-      animations: clips,
-      height: height > 0 ? height : 1.75,
+      animations: hipScale ? scaleHipClips(clips, hipScale) : clips,
+      height: hipScale ? 1.75 : height > 0 ? height : 1.75,
       cloneSkinned,
-      ...PERSON_MEASURES[spec.skeleton],
+      ...(hipScale ? { hipScale, ...childMeasures(spec.name, spec.skeleton, hipScale) } : PERSON_MEASURES[spec.skeleton]),
     });
   }
   if (added.length === 0 && !base) throw new Error('people-rb.glb has no bodies');
   const all = [...(base?.bodies ?? []), ...added];
-  const order = (body: PersonBody) => PERSON_BODIES.findIndex((spec) => spec.name === body.name);
+  const order = (body: PersonBody) => ALL_BODIES.findIndex((spec) => spec.name === body.name);
   return { bodies: all.sort((a, b) => order(a) - order(b)) };
 }
 

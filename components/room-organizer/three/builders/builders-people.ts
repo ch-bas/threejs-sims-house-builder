@@ -1,7 +1,9 @@
 import { hashedPose, isPersonPose, personBodyIndex, personBodyOf } from '../../lib/person-look';
+import { sitLift } from '../../lib/seat-surface';
 import { type BuilderContext, cornerPositions, material, mesh } from '../builder-utils';
-import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, hashSeed, pickBody, pickByBox } from '../people-model';
+import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel, hashSeed, pickBody, pickByBox, upperBodyOver, type PersonBody } from '../people-model';
 import { FIGURE_HEIGHT, buildHumanFigure } from './human-figure';
+import type { PersonSeatPose } from '../../lib/person-seat';
 import type { FurnitureItem, PersonPose } from '../../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -56,12 +58,14 @@ export function personPoseClip(item: Pick<FurnitureItem, 'id' | 'personPose'>): 
  * people-rb.glb has loaded — the scene rebuilds furniture once it has (see
  * usePeopleModel).
  */
-function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group | null {
+function buildRiggedPerson({ THREE, item, hasCollision, opacity, seat }: BuilderContext): ThreeNS.Group | null {
   const model = getPeopleModel();
   const people = model && pickBody(model, personBodyIndex(personBodyOf(item)));
   const idle = people && findClip(people, PEOPLE_CLIPS.idle);
   if (!people || !idle) return null;
   const person = clonePerson(people, { opacity, collision: hasCollision });
+  const sitIdle = seat ? findClip(people, PEOPLE_CLIPS.sitIdle) : null;
+  if (seat && sitIdle) return sitPerson(THREE, item, people, person, sitIdle, seat);
   const pose = personPoseClip(item);
   const clip = findClip(people, pose.clip);
   // Sample the clip once to leave the skeleton in a relaxed stance. The
@@ -77,6 +81,67 @@ function buildRiggedPerson({ THREE, item, hasCollision, opacity }: BuilderContex
   pickByBox(THREE, group, new THREE.Box3(new THREE.Vector3(-halfW, 0, -halfD), new THREE.Vector3(halfW, item.height, halfD)));
   return group;
 }
+
+/** How far into the seated clip (0 to 1) a placed sitter is held. */
+const SEATED_AT = 0.3;
+
+/**
+ * The seated clip a placed sitter is held in (#1216), as a walker on the
+ * same seat sits: at a table or a desk the arms on the top (`sitTable`);
+ * texting, the seated legs with the phone in the hands; else sitting idle.
+ * A clip not loaded yet (the everyday clips come with the third file)
+ * falls back to sitting idle; the scene rebuilds people when it arrives.
+ */
+function seatedClip(THREE: BuilderContext['THREE'], people: PersonBody, sitIdle: ThreeNS.AnimationClip, seat: PersonSeatPose): ThreeNS.AnimationClip {
+  if (seat.pose === 'texting') {
+    const phone = findClip(people, PEOPLE_CLIPS.phoneText);
+    return phone ? upperBodyOver(THREE, sitIdle, phone) : sitIdle;
+  }
+  return (seat.atTop ? findClip(people, PEOPLE_CLIPS.sitTable) : null) ?? sitIdle;
+}
+
+/**
+ * A placed person sitting on its seat (#1216). The group stands where the
+ * hips go (the item's position, its place on the seat) and faces out of
+ * the seat; the body stands where a walker's feet stand once seated, a
+ * thigh in front of the hips (`sitHipBack`), so the sitting clip lands the
+ * hips on the place, and is lifted (or lowered) to the seat's surface less
+ * its sink, within the walkers' own bounds (hooks/use-npcs `sitLift`).
+ */
+function sitPerson(
+  THREE: BuilderContext['THREE'],
+  item: FurnitureItem,
+  people: PersonBody,
+  person: ThreeNS.Object3D,
+  sitIdle: ThreeNS.AnimationClip,
+  seat: PersonSeatPose
+): ThreeNS.Group {
+  const clip = seatedClip(THREE, people, sitIdle, seat);
+  const mixer = new THREE.AnimationMixer(person);
+  mixer.clipAction(clip).play();
+  mixer.update(clip.duration * SEATED_AT);
+  const scale = item.height / PERSON_REFERENCE_HEIGHT;
+  person.scale.setScalar(item.height / people.height);
+  const hipBack = people.sitHipBack * scale;
+  const lift = sitLift(seat.seatHeight, seat.sink, people.sitSurfaceHeight * scale);
+  person.position.set(0, lift, hipBack);
+  const group = new THREE.Group();
+  group.add(person);
+  const halfW = item.width / 2;
+  pickByBox(
+    THREE,
+    group,
+    new THREE.Box3(new THREE.Vector3(-halfW, 0, -item.depth / 2), new THREE.Vector3(halfW, lift + item.height * SEATED_TOP, hipBack + SEATED_KNEES))
+  );
+  return group;
+}
+
+/** The height (m) the people files' measures are taken at (lib/person-measures). */
+const PERSON_REFERENCE_HEIGHT = 1.75;
+/** A sitter's head top as a share of its standing height. */
+const SEATED_TOP = 0.76;
+/** How far (m) in front of where the feet stand the knees and shoes reach. */
+const SEATED_KNEES = 0.12;
 
 function buildProceduralPerson({ THREE, item, hasCollision, opacity }: BuilderContext): ThreeNS.Group {
   // Shown until the people load (or if they can't): fixed colours, the item

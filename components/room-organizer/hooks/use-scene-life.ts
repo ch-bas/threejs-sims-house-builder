@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { ROOF_EAVE_OVERHANG } from '../lib/dormers';
 import { switchTurnsOn, wiredLamps } from '../lib/electrical';
 import { createNpcHandOff } from '../lib/npc-bodies';
+import { isChildBody, isWorkBody } from '../lib/person-measures';
 import { floorsWithout, livingPetOf } from '../lib/pet-life';
 import { streetDryBoxes } from '../lib/street-row';
 import { streetSiteOf } from '../lib/walk-collision';
@@ -14,6 +15,8 @@ import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
+import { useDeliveryVisit } from './use-delivery-visit';
+import { useExtraPeople } from './use-extra-people';
 import { useGardenLife } from './use-garden';
 import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
@@ -243,7 +246,12 @@ export function useSceneLife({
     () => layout.floors.some((floor) => floor.items.some((item) => item.type === 'person')),
     [layout.floors]
   );
-  const peopleModelStage = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs);
+  // The household moving in (#1030) walks whether or not walkers are on, with its own faces (#1207).
+  const arrival = useMoveInArrival();
+  const peopleModelStage = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs || arrival !== null);
+  // #1207, #1197: the people in work clothes and the children, only for a household that has them.
+  const workPeople = useExtraPeople(threeModuleRef, 'work', arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
+  const childPeople = useExtraPeople(threeModuleRef, 'children', arrival?.bodies?.some(isChildBody) ?? false, peopleModelStage >= 1);
   // Sharper people in photo mode and face to face in EXPLORE (#1208).
   useSharpPeople({
     ready: isReady && peopleModelStage >= 1,
@@ -299,8 +307,6 @@ export function useSceneLife({
   const npcShownFrom = activeFloorIndex - walkSpan;
   const npcShownTo = activeFloorIndex + walkSpan;
 
-  // The household moving in (#1030) walks whether or not walkers are on.
-  const arrival = useMoveInArrival();
   useNpcs({
     enabled: isReady && (view.showNpcs || arrival !== null) && !view.view2D,
     arrival,
@@ -317,6 +323,8 @@ export function useSceneLife({
     riggedModelReady: peopleModelStage >= 1,
     bodiesReady: peopleModelStage >= 2,
     everydayClipsReady: peopleModelStage === 3,
+    extraBodiesIn: Number(workPeople === 'ready') + Number(childPeople === 'ready'),
+    childrenFailed: childPeople === 'failed',
     handOff: npcHandOff,
     clock: clockRef,
     subscribeClock,
@@ -325,6 +333,20 @@ export function useSceneLife({
     hideBubbles: photoActive,
     // Garden walkers (#913): they keep in out of the rain.
     weather: view.weather,
+  });
+
+  // #1207: a run bought brings the delivery to the door, with the walkers on and motion allowed.
+  useDeliveryVisit({
+    enabled: isReady && view.showNpcs && !view.view2D && !reducedMotion && arrival === null && peopleModelStage >= 1,
+    // Like the garden walkers: hidden while an upper storey is active.
+    hidden: activeFloorIndex > 0,
+    building: npcBuilding,
+    threeModuleRef,
+    sceneRef,
+    addDecorativeStep,
+    invalidate,
+    handOff: npcHandOff,
+    knockSound: doorSound,
   });
 
   // The pet (#1123): on the same storeys as the walkers, on the frame budget.

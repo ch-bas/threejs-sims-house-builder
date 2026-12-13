@@ -57,6 +57,7 @@ import { buildBookshelf, buildCabinet } from './builders/builders-storage';
 import { addDoorHeadTrim, buildDoor, buildWindow, buildStairs } from './builders/builders-structure';
 import { buildTableOrDesk } from './builders/builders-tables';
 import { placeWallFaceParts, setBackOpening } from './reveals';
+import type { PersonSeatPose } from '../lib/person-seat';
 import type { FurnitureItem } from '../lib/types';
 
 const BUILDERS: Record<string, FurnitureBuilder> = {
@@ -255,7 +256,9 @@ export function createFurnitureModel(
   /** A shuttered window's two shutters as built, local −X and +X before mirroring: which fold back (`droppedShutters`); both when absent. */
   shutters?: readonly [boolean, boolean],
   /** A garden piece's season and growth (#1121, #1122); absent draws it as the catalogue does. */
-  look?: GardenLook
+  look?: GardenLook,
+  /** A placed person sitting (#1216, `personSeatPose`); absent stands it. */
+  seat?: PersonSeatPose | null
 ): ReturnType<FurnitureBuilder> {
   const foliage = look?.season ? foliageOfType(item.type) : null;
   const ctx: BuilderContext = {
@@ -267,6 +270,7 @@ export function createFurnitureModel(
     ...(storeyHeight !== undefined ? { storeyHeight } : {}),
     ...(foliage === 'deciduous' && look?.season === 'winter' ? { bare: true } : {}),
     ...(look?.unripe ? { unripe: true } : {}),
+    ...(seat ? { seat } : {}),
   };
   // Own keys only: a saved type such as "constructor" would otherwise resolve
   // an Object.prototype member and crash the editor on every load (#568).

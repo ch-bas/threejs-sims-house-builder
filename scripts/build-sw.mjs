@@ -21,7 +21,10 @@
 //
 // On demand (#1210): the six extra people and the everyday clips
 // (people-rb-more.glb, people-rb-clips.glb, 1.7 MB) are fetched only by a
-// house with people in it, so install leaves them out. They are this
+// house with people in it, and the people in work clothes
+// (people-rb-work.glb, 1 MB, #1207) and the children
+// (people-rb-children.glb, 330 KB, #1197) only when one is shown, so
+// install leaves them out. They are this
 // build's files all the same: their hashes are in the worker, the first
 // fetch is answered from the network and stored once its bytes match, and
 // from then on they are served from the cache (checked, like every entry)
@@ -102,10 +105,12 @@ const STATIC_PREFIX = '_next/static/';
 /**
  * Hashed files cached on first fetch instead of at install (#1210): the
  * people files only a house with people loads (three/people-model.ts), and
- * the sharp bodies only photo mode and EXPLORE load (#1208,
- * three/sharp-people.ts). The first file, people-rb.glb, stays precached.
+ * the work clothes and the children only a shown client, child or delivery
+ * loads (#1207, #1197), the sharp bodies only photo mode and EXPLORE load
+ * (#1208, three/sharp-people.ts). The first file, people-rb.glb, stays
+ * precached.
  */
-const ON_DEMAND = /^_next\/static\/media\/people-rb-(more|clips|sharp-[a-z0-9]+)\.[^/]+\.glb$/;
+const ON_DEMAND = /^_next\/static\/media\/people-rb-(more|clips|work|children|sharp-[a-z0-9]+)\.[^/]+\.glb$/;
 
 /** The entries, of `precacheEntries`, that are cached on first fetch rather than at install. */
 export function onDemandEntries(entries) {

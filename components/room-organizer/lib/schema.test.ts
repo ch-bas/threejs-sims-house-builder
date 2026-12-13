@@ -696,7 +696,8 @@ describe('persisted-field whitelist and bounds (#350)', () => {
     // A rest (#1115) is only kept on a real surface: lib/stacking.test.ts covers it.
     // A model ref (#1179) is only kept on a piece of My furniture: lib/model-import.schema.test.ts covers it.
     // A body and a pose (#1201, #1202) are only kept on a person: lib/person-look.test.ts covers them.
-    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel' | 'modelRef' | 'personBody' | 'personPose'> = {
+    // A seat (#1216) is only kept on a person on a real seat: lib/person-seat.test.ts covers it.
+    const item: Omit<Required<FurnitureItem>, 'restsOn' | 'restLevel' | 'modelRef' | 'personBody' | 'personPose' | 'sitsOn' | 'seatPlace' | 'seatPose'> = {
       id: 'cam',
       type: 'light-switch',
       name: 'Camera',

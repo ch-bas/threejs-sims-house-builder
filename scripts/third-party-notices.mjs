@@ -139,7 +139,9 @@ async function assetNotices(root) {
     { name: 'Sora typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Sora-OFL.txt'), 'utf8')).trim() },
     { name: 'Nunito typeface (app/fonts)', license: 'OFL-1.1', text: (await readFile(path.join(fonts, 'Nunito-OFL.txt'), 'utf8')).trim() },
     {
-      name: 'people-rb.glb, people-rb-more.glb, people-rb-clips.glb and people-rb-sharp-*.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09) and animations from Microsoft Rocketbox',
+      name:
+        'people-rb.glb, people-rb-more.glb, people-rb-clips.glb, people-rb-work.glb, people-rb-children.glb and people-rb-sharp-*.glb: avatars (Female_Adult_01, Male_Adult_01, Female_Adult_11, Male_Adult_04, Business_Female_01, Male_Adult_03, Business_Female_02, Male_Adult_09, ' +
+        'Delivery_Male_01, Business_Male_01, Construction_Female_01, Medical_Male_02, Pilot_Female_01, Female_Child_01, Male_Child_01) and animations from Microsoft Rocketbox',
       license: 'MIT',
       text: `${(await readFile(path.join(SCRIPTS_DIR, 'licenses', 'microsoft-rocketbox.txt'), 'utf8')).trim()}\nhttps://github.com/microsoft/Microsoft-Rocketbox\n\n${peopleSource(
         JSON.parse(await readFile(path.join(root, 'components/room-organizer/assets/people-source.json'), 'utf8')),

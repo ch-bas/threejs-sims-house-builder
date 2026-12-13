@@ -21,4 +21,8 @@ export const people = {
   poseListening: 'Listening',
   posePhone: 'On the phone',
   poseWaving: 'Waving',
+  // #1216: a person sitting on a seat
+  poseGroupSeated: 'How this person sits',
+  poseSitting: 'Sitting',
+  poseTexting: 'Texting',
 };
