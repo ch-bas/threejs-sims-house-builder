@@ -25,6 +25,7 @@ import { usePet } from './use-pet';
 import { usePhotoModeActive } from './use-photo-mode';
 import { useReducedMotion } from './use-reduced-motion';
 import { useSeasonScene } from './use-seasons';
+import { useSharpPeople } from './use-sharp-people';
 import { useWalkthrough, type UseWalkthroughResult, type WalkSwitches, type WalkthroughBuilding } from './use-walkthrough';
 import { useWeather } from './use-weather';
 import type { EditorViewStore } from './editor-view-store';
@@ -36,7 +37,7 @@ import type { PeopleStage } from '../three/people-model';
 
 export interface UseSceneLifeOptions {
   viewStore: EditorViewStore;
-  view: Pick<ViewSettings, 'showNpcs' | 'view2D' | 'weather' | 'showCameraVision' | 'soundsEnabled' | 'ambienceEnabled'>;
+  view: Pick<ViewSettings, 'showNpcs' | 'view2D' | 'weather' | 'showCameraVision' | 'soundsEnabled' | 'ambienceEnabled' | 'renderQuality'>;
   walkthroughActive: boolean;
   layout: RoomLayout;
   activeFloorIndex: number;
@@ -44,7 +45,7 @@ export interface UseSceneLifeOptions {
   canvasRef: React.RefObject<HTMLCanvasElement>;
   scene: Pick<
     UseThreeSceneResult,
-    'isReady' | 'invalidate' | 'requestShadowUpdate' | 'addDecorativeStep' | 'threeModuleRef' | 'sceneRef' | 'cameraRef' | 'controlsRef'
+    'isReady' | 'invalidate' | 'requestShadowUpdate' | 'addDecorativeStep' | 'threeModuleRef' | 'sceneRef' | 'cameraRef' | 'controlsRef' | 'rendererRef'
   >;
   /** The walker card (#906): the walkers publish the tapped one's needs to it. */
   walkerCards?: WalkerCards;
@@ -251,6 +252,15 @@ export function useSceneLife({
   // #1207, #1197: the people in work clothes and the children, only for a household that has them.
   const workPeople = useExtraPeople(threeModuleRef, 'work', arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
   const childPeople = useExtraPeople(threeModuleRef, 'children', arrival?.bodies?.some(isChildBody) ?? false, peopleModelStage >= 1);
+  // Sharper people in photo mode and face to face in EXPLORE (#1208).
+  useSharpPeople({
+    ready: isReady && peopleModelStage >= 1,
+    photo: photoActive,
+    exploring,
+    view2D: view.view2D,
+    renderQuality: view.renderQuality,
+    scene,
+  });
 
   // What the walkers walk around on each storey: its items, partitions and
   // keep-out; on the ground storey the lot, the street and the surfaces (#913).

@@ -14,22 +14,27 @@
 // - components/room-organizer/assets/people-rb-children.glb (#1197): two
 //   children, each on a rig of its own (no reference skeleton's), playing
 //   the set of its gender with the hips scaled to its size at run time
-//   (three/child-people), fetched only when a child is shown.
+//   (three/child-people), fetched only when a child is shown;
+// - components/room-organizer/assets/people-rb-sharp-<body>.glb: one per
+//   household body (the eight above; not the work clothes or the
+//   children), its `mid` mesh with 1024 px textures and no clips, fetched only in
+//   photo mode and face to face in EXPLORE (#1208, three/sharp-people.ts),
+//   which swaps its geometry and maps onto a person drawn with the light body.
 //
 // The input is the output of the rocketbox-threejs conversion
 // (https://github.com/ch-bas/rocketbox-threejs): a published release (#1213),
-// or a local checkout's `out/` folder (`<Name>.low.glb` and
+// or a local checkout's `out/` folder (`<Name>.low.glb`, `<Name>.mid.glb` and
 // `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0 sharp@0.35.6
-//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]
+//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb] [people-rb-sharp-<body>.glb …]
 //   node scripts/build-people-rocketbox.mjs --release v0.1.1 --check
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb] [people-rb-sharp-<body>.glb …]
 //
 // With --release, the release's index.json is checked against its SHA-256 in
 // assets/people-source.json when that release is the recorded one, else
-// against the digest GitHub lists for the asset; the low-level archive and
-// the animations archive against the index, and every file taken out of
+// against the digest GitHub lists for the asset; the low- and mid-level
+// archives and the animations archive against the index, and every file taken out of
 // them against its own entry there. Any mismatch stops the build. Nothing
 // is taken from an archive but the files named in the index. --check builds
 // into a temporary folder and compares with the committed files byte for
@@ -144,7 +149,18 @@ const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
 
 const ASSETS = 'components/room-organizer/assets';
-const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb', 'people-rb-children.glb'].map((file) => path.join(ASSETS, file));
+/**
+ * The sharp bodies (#1208): the level they are taken from and their texture
+ * sizes (colour, cut-outs). One file per body, so a photo of two people
+ * fetches two.
+ */
+const SHARP = { level: 'mid', texture: 1024, cutout: 512 };
+const sharpFile = (body) => `people-rb-sharp-${body}.glb`;
+/** The bodies with a sharp file: the household's eight (files 0 and 1). */
+const SHARP_BODIES = BODIES.filter((spec) => spec.file <= 1);
+const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb', 'people-rb-children.glb', ...SHARP_BODIES.map(({ body }) => sharpFile(body))].map((file) =>
+  path.join(ASSETS, file)
+);
 /** The avatar release the committed files were built from, and their hashes (written by a release build). */
 const SOURCE_RECORD = path.join(ASSETS, 'people-source.json');
 const REPOSITORY = 'ch-bas/rocketbox-threejs';
@@ -196,7 +212,7 @@ async function releaseFolder(tag, folder) {
   const { base, index, sha256: indexHash } = await releaseIndex(tag);
   const dir = await folder('people-release-');
   await mkdir(path.join(dir, 'animations'));
-  const plan = releaseFiles(index, BODIES.map(({ avatar }) => avatar));
+  const plan = releaseFiles(index, BODIES.map(({ avatar }) => avatar), ['low', SHARP.level]);
   for (const { archive, files } of plan) {
     const bytes = await download(`${base}/${archive.file}`);
     verify(archive.file, bytes, archive.sha256);
@@ -404,8 +420,8 @@ async function rigSkeleton(doc) {
   return null;
 }
 
-async function buildBody({ body, avatar, skeleton, clips, child }) {
-  const doc = await io.read(path.join(src, `${avatar}.low.glb`));
+async function buildBody({ body, avatar, skeleton, clips, child }, level = 'low') {
+  const doc = await io.read(path.join(src, `${avatar}.${level}.glb`));
   const rig = await rigSkeleton(doc);
   // A child is on a rig of its own and plays its gender's set (`skeleton`).
   const expected = child ? null : skeleton;
@@ -430,6 +446,8 @@ async function buildBody({ body, avatar, skeleton, clips, child }) {
     material.setMetallicFactor(0);
   }
   const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
+  // A sharp body lends only its geometry, skins and maps (three/sharp-people).
+  if (level !== 'low') return doc;
 
   const anims = await io.read(path.join(src, 'animations', `rocketbox-anims-${skeleton}.glb`));
   addClips(doc, nodes, anims, skeleton, CLIPS, clips ? body : null);
@@ -437,8 +455,8 @@ async function buildBody({ body, avatar, skeleton, clips, child }) {
 }
 
 /** Merges the bodies into one document and writes it (see the header). */
-async function writeFile(file, specs) {
-  const [doc, ...rest] = await Promise.all(specs.map(buildBody));
+async function writeFile(file, specs, level = 'low') {
+  const [doc, ...rest] = await Promise.all(specs.map((spec) => buildBody(spec, level)));
   for (const other of rest) mergeDocuments(doc, other);
   const root = doc.getRoot();
   root.setDefaultScene(root.listScenes()[0]);
@@ -446,18 +464,43 @@ async function writeFile(file, specs) {
   for (const extension of root.listExtensionsUsed()) {
     if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
   }
+  const [texture, cutout] = level === 'low' ? [512, 256] : [SHARP.texture, SHARP.cutout];
   await doc.transform(
     prune(),
     dedup(),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [256, 256], quality: 80 }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [512, 512], quality: 80 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [cutout, cutout], quality: 80 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [texture, texture], quality: 80 }),
     unpartition()
   );
   await io.write(file, doc);
+  if (level !== 'low') await sameSkins(specs[0], doc);
   const anims = root.listAnimations().map((a) => a.getName());
   console.log(`wrote ${file}: ${root.listScenes().map((s) => s.getName()).join(', ')}; ${anims.length} clips`);
 }
 
+
+/**
+ * A sharp body's meshes must skin to the light body's joints in the same
+ * order: the run time keeps the light skeleton and swaps only the geometry
+ * (three/sharp-people.ts). Matched by material, which names each part.
+ */
+async function sameSkins({ avatar }, sharpDoc) {
+  const joints = (doc) => {
+    const byMaterial = new Map();
+    for (const node of doc.getRoot().listNodes()) {
+      const skin = node.getSkin();
+      const mesh = node.getMesh();
+      if (!skin || !mesh) continue;
+      const names = skin.listJoints().map((joint) => joint.getName()).join('|');
+      for (const prim of mesh.listPrimitives()) byMaterial.set(prim.getMaterial()?.getName(), names);
+    }
+    return byMaterial;
+  };
+  const light = joints(await io.read(path.join(src, `${avatar}.low.glb`)));
+  const sharpJoints = joints(sharpDoc);
+  const same = light.size === sharpJoints.size && [...light].every(([material, names]) => sharpJoints.get(material) === names);
+  if (!same) throw new Error(`${avatar}: the ${SHARP.level} level doesn't skin like the low one`);
+}
 
 /**
  * The everyday clips (see EXTRA_CLIPS): a bare rig, one node per bone the
@@ -498,12 +541,13 @@ async function main(folder) {
   if (source) src = source.dir;
   const checkDir = check ? await folder('people-check-') : null;
   const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : COMMITTED.map((file, i) => positional[i] ?? file);
-  const [output, outputMore, outputClips, outputWork, outputChildren] = outputs;
+  const [output, outputMore, outputClips, outputWork, outputChildren, ...outputSharp] = outputs;
   await writeFile(output, BODIES.filter((spec) => spec.file === 0));
   await writeFile(outputMore, BODIES.filter((spec) => spec.file === 1));
   await writeClips(outputClips);
   await writeFile(outputWork, BODIES.filter((spec) => spec.file === 3));
   await writeFile(outputChildren, BODIES.filter((spec) => spec.file === 4));
+  for (const [i, spec] of SHARP_BODIES.entries()) await writeFile(outputSharp[i], [spec], SHARP.level);
   if (checkDir) {
     // --check: the rebuild against the committed files and the recorded hashes.
     const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));
@@ -529,7 +573,7 @@ async function main(folder) {
       url: `https://github.com/${REPOSITORY}/releases/tag/${release}`,
       index: source.indexHash,
       upstream: { repository: upstream.repository, commit: upstream.commit },
-      archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar)).map(({ archive }) => [archive.file, archive.sha256])),
+      archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar), ['low', SHARP.level]).map(({ archive }) => [archive.file, archive.sha256])),
       files,
     };
     await writeBytes(SOURCE_RECORD, `${JSON.stringify(record, null, 2)}\n`);

@@ -54,7 +54,7 @@ scripts/
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561), offline with and without people (#933, #1210)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
 ├── build-person-portraits.mjs         Renders assets/person-portraits.webp, the eight people's portraits for the person picker (#1201), from the people files (Playwright, not part of the build)
-├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb, people-rb-clips.glb, people-rb-work.glb and people-rb-children.glb: the people, eight Microsoft Rocketbox avatars, five in work clothes (each rig's skeleton measured, #1207) and two children on rigs of their own (#1197), and the clips, one set per skeleton (the everyday ones in the third file), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
+├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb, people-rb-clips.glb, people-rb-work.glb, people-rb-children.glb and the eight people-rb-sharp-<body>.glb: the people, eight Microsoft Rocketbox avatars, five in work clothes (each rig's skeleton measured, #1207) and two children on rigs of their own (#1197), and the clips, one set per skeleton (the everyday ones in the third file), and each body's sharp level (#1208), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
 ├── people-release.mjs                   The release checks of build-people-rocketbox.mjs: SHA-256, the named entries of a zip, the files a build takes from a release's index, downloads with a time limit, temporary folders that never outlive the build (#1213)
 └── people-release.d.mts                 Types of people-release.mjs's exports, for its test
 components/
@@ -109,6 +109,8 @@ components/
     │   ├── contact-shadow.ts            What a storey's baked floor contact map shows: item patches (people and pets at the feet, #670), the walkers' sun streak and slope maths (#670), wall bands, doors and holes wiped (#754)
     │   ├── shader-warmup.ts             The first frame's hold while the first scene's shaders compile in parallel: once, with a time limit (#730)
     │   ├── render-quality.ts            Quality tiers per device class: pixel ratio, shadow map, tiles, anisotropy, scenery, settled frame (#760)
+    │   ├── sharp-mode.ts                When people are sharp (#1208): photo mode, EXPLORE, never on phones, Low or the plan; apart so the first chunk carries only this
+    │   ├── sharp-people.ts              Sharper people up close (#1208): when people swap to their sharp bodies (photo mode in view, EXPLORE within a few metres; never on phones or Low), with hysteresis, and when an unworn sharp body is freed
     │   ├── detail-patterns.ts           Tileable grey wood, fabric and leather images for furniture (#756)
     │   ├── reduced-motion.ts            prefers-reduced-motion query and a one-off read for non-React code
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
@@ -411,6 +413,7 @@ components/
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── person-face.ts               A person's face moved by its bones (#1196): eyelids, jaw and lip corners from a `FacePose`, at no file cost
     │   ├── people-model.ts              The people files' loaders (first file, then the six more and the everyday clips side by side, each published as it arrives: `morePeopleBodies`), `addSkeletonClips`, `upperBodyOver` (seated legs, phone in hand), the bodies and their clips per skeleton, `pickBody` and the load stage, cloning (shared geometry and textures), box picking, stable seeds
+    │   ├── sharp-people.ts              The sharp bodies (#1208): fetched per body on demand, swapped onto a person in place (geometry, colour map, inverse bind matrices; skeleton, mixer, face and props kept) and back, freed with their buffers and textures; the manager the hook steps
     │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
@@ -488,7 +491,8 @@ components/
     ├── assets/people-rb-clips.glb       The everyday clips (meals, sitting down at a table from the side and getting up, the desk, phones, a yawn, chats, cooking, the stroll), one set per skeleton on a bare rig, fetched with people-rb-more.glb
     ├── assets/people-rb-work.glb        Five people in work clothes (#1207: delivery, business, builder, paramedic, pilot), meshes and rigs, fetched only when a career client or the delivery shows
     ├── assets/people-rb-children.glb    Two children (#1197: girl, boy), meshes and rigs of their own, fetched only when a career household's child shows
-    ├── assets/people-source.json         The rocketbox-threejs release the four people files were built from, its index's and archives' SHA-256 and the files' own (written by build-people-rocketbox.mjs --release, #1213)
+    ├── assets/people-rb-sharp-female.glb, people-rb-sharp-male.glb, people-rb-sharp-female2.glb, people-rb-sharp-male2.glb, people-rb-sharp-female3.glb, people-rb-sharp-male3.glb, people-rb-sharp-female4.glb, people-rb-sharp-male4.glb  The eight people's sharp bodies, one file each (the unsimplified mesh, 1024 px maps, no clips), fetched only in photo mode and face to face in EXPLORE (#1208)
+    ├── assets/people-source.json         The rocketbox-threejs release the people files were built from, its index's and archives' SHA-256 and the files' own (written by build-people-rocketbox.mjs --release, #1213)
     ├── assets/person-portraits.webp     The eight bodies' portraits, one 96 px cell each in PERSON_BODIES order, for the person picker and the catalogue card (scripts/build-person-portraits.mjs)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
@@ -518,6 +522,9 @@ components/
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
     │   ├── use-delivery-visit.ts        Draws the delivery (#1207) on the frame budget with the walkers on (not in the plan, a move-in or reduced motion): fetches the work clothes, walks the route with a parcel, sets it down, knocks (the doors' sound), walks back out, then goes; a body for the player and the walkers (`setVisitorBody`), hidden while an upper storey is active, ended by a change to the site under its route
     │   ├── use-people-model.ts          Loads the people files the first time a person or a walker needs them, people-rb.glb then people-rb-more.glb and people-rb-clips.glb; returns the load stage (walkers are dressed at 2, take the clips in place at 3)
+    │   ├── sharp-capture.ts             Captures and the sharp people (#1208): a photo waits up to 1.5 s for bodies in frame still loading, a 360° sharpens all round its eye, a clip keeps the set it started with
+    │   ├── sharp-people-runner.ts       The sharp people at work (#1208), loaded lazily with the swap code: four checks a second on the frame budget, the captures' probe, and everything freed on stop
+    │   ├── use-sharp-people.ts          Whether people are sharp now (#1208), and the lazily loaded runner (sharp-people-runner.ts) while photo mode or EXPLORE lasts
     │   ├── use-imported-models.ts       Pins the imported models the house names and says once when one isn't on this device (#1179)
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities and their clips, chats in turns, waving at the player, faces
     │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget

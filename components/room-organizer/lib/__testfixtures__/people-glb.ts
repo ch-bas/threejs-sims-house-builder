@@ -10,7 +10,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * GLTFLoader: Node has no image decoder, and the loader would wait on the
  * textures for ever. Everything else is the file as shipped.
  */
-export function peopleGlbWithoutImages(file: 'people-rb.glb' | 'people-rb-more.glb' | 'people-rb-clips.glb' | 'people-rb-work.glb' | 'people-rb-children.glb' = 'people-rb.glb'): ArrayBuffer {
+export function peopleGlbWithoutImages(
+  file: 'people-rb.glb' | 'people-rb-more.glb' | 'people-rb-clips.glb' | 'people-rb-work.glb' | 'people-rb-children.glb' | `people-rb-sharp-${string}.glb` = 'people-rb.glb'
+): ArrayBuffer {
   const bytes = readFileSync(join(HERE, '../../assets', file));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const jsonLength = view.getUint32(12, true);

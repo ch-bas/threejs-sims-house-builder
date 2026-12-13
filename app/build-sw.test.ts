@@ -57,7 +57,8 @@ describe('onDemandEntries', () => {
       '_next/static/media/people-rb.1a2b.glb',
       '_next/static/media/people-rb-more.3c4d.glb',
       '_next/static/media/people-rb-clips.5e6f.glb',
-      '_next/static/media/people-rb-work.7a8b.glb',
+      '_next/static/media/people-rb-sharp-female2.7a8b.glb',
+      '_next/static/media/people-rb-work.7b8c.glb',
       '_next/static/media/people-rb-children.9c0d.glb',
       '_next/static/media/font.woff2',
     ]);
@@ -66,8 +67,10 @@ describe('onDemandEntries', () => {
       '_next/static/media/people-rb-children.9c0d.glb',
       '_next/static/media/people-rb-clips.5e6f.glb',
       '_next/static/media/people-rb-more.3c4d.glb',
+      // The sharp bodies too (#1208): only photo mode and EXPLORE fetch them.
+      '_next/static/media/people-rb-sharp-female2.7a8b.glb',
       // #1207: the work clothes, only when a client or the delivery shows.
-      '_next/static/media/people-rb-work.7a8b.glb',
+      '_next/static/media/people-rb-work.7b8c.glb',
     ]);
     expect(onDemandEntries(['_next/static/chunks/people-rb-more.js', 'people-rb-more.1.glb'])).toEqual([]);
   });

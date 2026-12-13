@@ -258,6 +258,15 @@ export function usePhotoMode({
   useEffect(() => () => leavePhotoMode(), []);
 
   const capture = useCallback(async (): Promise<Blob | null> => {
+    // The sharp bodies of the people in frame, if still loading (#1208): a short wait, the shutter busy.
+    // Loaded here, not with the editor: its first chunk stays as it was.
+    const { holdSharpCapture, sharpPeopleReady } = await import('./sharp-capture');
+    const letGo = holdSharpCapture({ kind: 'still' });
+    try {
+      await sharpPeopleReady();
+    } finally {
+      letGo();
+    }
     const renderer = rendererRef.current;
     const scene = sceneRef.current;
     const camera = cameraRef.current;

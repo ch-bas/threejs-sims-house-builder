@@ -14,6 +14,7 @@ import { floorElevation, storeyHeight } from '../lib/storeys';
 import { eyeOffsetForStorey } from '../lib/walk-world';
 import { drawsForPhone } from '../three/texture-settings';
 import { captureHost, setCaptureBusy, type CaptureHost } from './capture-host';
+import { holdSharpCapture, sharpPeopleReady } from './sharp-capture';
 import { settleCameraMove } from './use-camera-presets';
 import type { CameraPose } from '../lib/camera-tween';
 import type { AlbumSaveResult } from '../lib/photo-album';
@@ -256,11 +257,14 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
     };
 
     void (async () => {
+      let letGoSharp = () => {};
       let file: File | null = null;
       let short = false;
       let failed = false;
       try {
         const { recordClip } = await import('../three/clip-recorder');
+        // The sharp people the clip starts with stay as they are to its end (#1208).
+        letGoSharp = holdSharpCapture({ kind: 'clip' });
         // The walk's walls and the stopped clock reach the scene first.
         await wait(0);
         if (stopReason.current) return;
@@ -282,6 +286,7 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       } catch {
         failed = stopReason.current === null;
       } finally {
+        letGoSharp();
         restore.current?.();
         end();
         if (file) {
@@ -349,11 +354,16 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
     if (!walking) writeView(host, { wallDisplay: 'up' });
 
     void (async () => {
+      let letGoSharp = () => {};
       let outcome: CaptureMessage | null = null;
       try {
         const [{ renderPanorama }, album] = await Promise.all([import('../three/panorama'), import('../lib/photo-album')]);
         // The walls the effect rebuilt, before the first face.
         await wait(walking ? 0 : 50);
+        if (stopReason.current) return;
+        // Sharp people all around the panorama's eye, not only where the camera looks (#1208).
+        letGoSharp = holdSharpCapture({ kind: 'panorama', eye });
+        await sharpPeopleReady();
         if (stopReason.current) return;
         const shot = await renderPanorama({
           THREE,
@@ -404,6 +414,7 @@ export function useCapture(houseId: string | undefined, houseName: string): Capt
       } catch {
         if (!stopReason.current) outcome = () => t('capture.panoramaFailed');
       } finally {
+        letGoSharp();
         restore.current?.();
         end();
         update({ kind: 'idle' });
