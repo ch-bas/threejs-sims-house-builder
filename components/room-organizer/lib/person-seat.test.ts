@@ -8,7 +8,7 @@ import { hasCollisions } from './geometry';
 import { buildNpcNav, isFreeAt } from './npc-path';
 import { householdLacks } from './npc-needs';
 import { findNpcSeats, freeNpcSeats, type SeatGround } from './npc-seats';
-import { SEAT_POSES, asDropped, droppedAmong, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats } from './person-seat';
+import { SEAT_POSES, asDropped, droppedAmong, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats, standUp } from './person-seat';
 import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
@@ -205,6 +205,25 @@ describe('pasting (#1216)', () => {
     expect(byId(both, 'p').sitsOn).toBe('c');
     const alone = layoutReducer(before, { type: 'addItems', items: [shift(sat, 'p2')] });
     expect(byId(alone, 'p2').sitsOn).toBeUndefined();
+  });
+});
+
+describe('standing up boxed in (#1216)', () => {
+  it('with the near spots taken, stands on the nearest clear spot further out, never inside furniture', () => {
+    const chair = piece('chair', 'c', 0, 0);
+    const sat = byId(seatedOn(chair), 'p');
+    // Cabinets in front, to both sides and behind: every near spot is taken.
+    const walls = [
+      piece('cabinet', 'f', 0, 0.75),
+      piece('cabinet', 'b', 0, -0.75),
+      piece('cabinet', 'l', -0.75, 0, { rotation: Math.PI / 2 }),
+      piece('cabinet', 'r', 0.75, 0, { rotation: Math.PI / 2 }),
+    ];
+    const items = [chair, ...walls, sat];
+    const up = standUp(sat, items, { width: 8, depth: 8 }, { seat: chair });
+    expect(up.sitsOn).toBeUndefined();
+    expect(Math.hypot(up.position!.x - sat.position!.x, up.position!.z - sat.position!.z)).toBeGreaterThan(0.7);
+    expect(hasCollisions(up, items.map((item) => (item.id === 'p' ? up : item)), 8, 8)).toBe(false);
   });
 });
 

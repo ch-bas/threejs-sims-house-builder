@@ -154,13 +154,18 @@ export interface SeatRoom {
 const STAND_ASIDE = 0.5;
 /** A sitter stands up this far (m) clear of its seat's edge. */
 const STAND_GAP = 0.05;
+/** With none of the near spots clear, a sitter stands up on the first clear spot of these rings around its hips (m). */
+const STAND_RINGS = [0.75, 1, 1.25, 1.5] as const;
+/** Spots per ring. */
+const STAND_RING_STEPS = 12;
 
 /**
  * The person stood up from its seat where it was (#1216): where its hips
  * were when that spot is clear (the seat moved away or went), else where
  * its feet were, in front of the seat (at least clear of its front edge),
- * as a walker gets up; else beside or behind the seat; and when nothing is
- * clear, where its hips were. `items` are the storey's after the edit, the
+ * as a walker gets up; else beside or behind the seat; else the nearest
+ * clear spot on rings around it (`STAND_RINGS`); and when nothing is clear,
+ * where its hips were. `items` are the storey's after the edit, the
  * person among them; `seat` the seat as it was sat on, `facing` the way the
  * sitter faced.
  */
@@ -185,6 +190,13 @@ export function standUp<T extends FurnitureItem>(person: T, items: readonly Furn
     { x: at.x - sx * aside, z: at.z - sz * aside },
     { x: at.x - fx * STAND_ASIDE, z: at.z - fz * STAND_ASIDE },
   ];
+  // Then rings around the hips, nearest first, from the way it faced round both ways.
+  for (const radius of STAND_RINGS) {
+    for (let step = 0; step < STAND_RING_STEPS; step++) {
+      const turn = (Math.ceil(step / 2) * (step % 2 === 0 ? -1 : 1) * 2 * Math.PI) / STAND_RING_STEPS;
+      spots.push({ x: at.x + Math.sin(facing + turn) * radius, z: at.z + Math.cos(facing + turn) * radius });
+    }
+  }
   const others = items.filter((item) => item.id !== person.id);
   for (const spot of spots) {
     const candidate = { ...standing, position: spot };
