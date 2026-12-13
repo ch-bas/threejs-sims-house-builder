@@ -20,9 +20,16 @@ export interface PersonBodySpec {
   /**
    * `first`: assets/people-rb.glb, fetched when people are first needed,
    * with the clips; `more`: assets/people-rb-more.glb, fetched after it;
-   * `work`: assets/people-rb-work.glb, fetched only when one is shown (#1207).
+   * `work`: assets/people-rb-work.glb, fetched only when one is shown (#1207);
+   * `children`: assets/people-rb-children.glb, likewise (#1197).
    */
-  file: 'first' | 'more' | 'work';
+  file: 'first' | 'more' | 'work' | 'children';
+  /**
+   * #1197: a child, on a rig of its own: it plays the clips of `skeleton`
+   * (its gender's) with the hips scaled to its size (three/child-people),
+   * drawn at its own height, its measures scaled with it.
+   */
+  child?: true;
 }
 
 /**
@@ -61,8 +68,49 @@ export const DELIVERY_BODY = 'delivery';
 /** The bodies a career client may wear (#1207): every work body but the delivery's. */
 export const CLIENT_BODIES: readonly string[] = WORK_BODIES.filter((spec) => spec.name !== DELIVERY_BODY).map((spec) => spec.name);
 
+/**
+ * #1197: the children, in assets/people-rb-children.glb, fetched only when
+ * one is shown: the children of a career household at the hand-over.
+ * Walkers only, never a placed person nor a seed's pick.
+ */
+export const CHILD_BODIES: readonly PersonBodySpec[] = [
+  { name: 'girl', skeleton: 'female', avatar: 'Female_Child_01', file: 'children', child: true },
+  { name: 'boy', skeleton: 'male', avatar: 'Male_Child_01', file: 'children', child: true },
+];
+
 /** Every body of the people files, the everyday ones first. */
-export const ALL_BODIES: readonly PersonBodySpec[] = [...PERSON_BODIES, ...WORK_BODIES];
+export const ALL_BODIES: readonly PersonBodySpec[] = [...PERSON_BODIES, ...WORK_BODIES, ...CHILD_BODIES];
+
+/** Whether a body is one of the children (people-rb-children.glb). */
+export function isChildBody(name: string): boolean {
+  return CHILD_BODIES.some((spec) => spec.name === name);
+}
+
+/**
+ * #1197: each child's seated measures, taken on its skinned mesh in
+ * `sitIdle` with its hips scaled (three/extra-people.test.ts checks them):
+ * where the hips sit behind the feet, the seat of the trousers, the
+ * buttocks and the shins. A child's proportions aren't an adult's scaled,
+ * so these are its own; seated on an adult seat it is lifted to it (the
+ * walkers' `sitLift`) and its feet hang.
+ */
+export const CHILD_SEATED: Readonly<Record<string, Pick<PersonMeasures, 'sitHipBack' | 'sitSurfaceHeight' | 'buttocksBehindHips' | 'shinsAheadOfHips'>>> = {
+  girl: { sitHipBack: 0.372, sitSurfaceHeight: 0.377, buttocksBehindHips: 0.122, shinsAheadOfHips: 0.21 },
+  boy: { sitHipBack: 0.364, sitSurfaceHeight: 0.36, buttocksBehindHips: 0.085, shinsAheadOfHips: 0.188 },
+};
+
+/**
+ * #1197: a child's measures: its seated ones (`CHILD_SEATED`), and the
+ * rest its skeleton's scaled by `hipScale` (its hip height over the rig's):
+ * it plays that rig's clips with the hips scaled by as much, so the walk's
+ * and the stroll's speeds and the table clips' steps scale with it.
+ */
+export function childMeasures(name: string, skeleton: Skeleton, hipScale: number): PersonMeasures {
+  const adult = PERSON_MEASURES[skeleton];
+  const scaled = {} as Record<keyof PersonMeasures, number>;
+  for (const key of Object.keys(adult) as Array<keyof PersonMeasures>) scaled[key] = adult[key] * hipScale;
+  return { ...scaled, ...(Object.hasOwn(CHILD_SEATED, name) ? CHILD_SEATED[name] : {}) };
+}
 
 /** Whether a body is one of the work bodies (people-rb-work.glb). */
 export function isWorkBody(name: string): boolean {

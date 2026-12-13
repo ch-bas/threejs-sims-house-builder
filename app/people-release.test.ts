@@ -150,7 +150,7 @@ describe('the committed people files', () => {
   };
 
   it('are the ones the recorded avatar release built', () => {
-    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb-work.glb', 'people-rb.glb']);
+    expect(Object.keys(record.files).sort()).toEqual(['people-rb-children.glb', 'people-rb-clips.glb', 'people-rb-more.glb', 'people-rb-work.glb', 'people-rb.glb']);
     for (const [file, hash] of Object.entries(record.files)) expect(sha256(readFileSync(join(ASSETS, file))), file).toBe(hash);
   });
 
@@ -158,10 +158,11 @@ describe('the committed people files', () => {
     const readme = readFileSync(join(ASSETS, 'README.md'), 'utf8');
     const notices = readFileSync(join(__dirname, '../scripts/third-party-notices.mjs'), 'utf8');
     const build = readFileSync(join(__dirname, '../scripts/build-people-rocketbox.mjs'), 'utf8');
-    for (const { name, avatar, skeleton } of ALL_BODIES) {
-      expect(readme, avatar).toContain(`| \`${name}\` | \`${avatar}\` | ${skeleton} |`);
+    for (const { name, avatar, skeleton, child } of ALL_BODIES) {
+      // A child's rig is its own; it plays its gender's set (#1197).
+      expect(readme, avatar).toContain(`| \`${name}\` | \`${avatar}\` | ${child ? `its own (plays ${skeleton})` : skeleton} |`);
       expect(notices, avatar).toContain(avatar);
-      expect(build, avatar).toContain(`body: '${name}', avatar: '${avatar}', skeleton: '${skeleton}'`);
+      expect(build, avatar).toContain(`body: '${name}', avatar: '${avatar}', skeleton: '${skeleton}'${child ? ', child: true' : ''}`);
     }
   });
 

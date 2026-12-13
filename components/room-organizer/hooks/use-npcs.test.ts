@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ROOM_TEMPLATES } from '../lib/constants';
+import { FURNITURE_CATALOG, ROOM_TEMPLATES } from '../lib/constants';
 import { type PlayerBody, createNpcBody, createNpcHandOff } from '../lib/npc-bodies';
 import { findNeedSpots } from '../lib/npc-needs';
 import { MAX_PATH_POINTS, NPC_RADIUS, type NpcNav, buildNpcNav, cellAt, cellX, cellZ, findNpcPath, isFreeAt, seatGround } from '../lib/npc-path';
 import { needBias } from '../lib/npc-schedule';
-import { type NpcSeat, findNpcSeats } from '../lib/npc-seats';
+import { type NpcSeat, findNpcSeats, isNpcSeat } from '../lib/npc-seats';
+import { CHILD_SEATED, PERSON_MEASURES } from '../lib/person-measures';
 import { moodColour, moodSize } from '../lib/walker-card';
 import { type NeedBubbleAtlas, buildNeedBubble } from '../three/need-bubbles';
 import { createWalkerMoods } from '../three/walker-moods';
@@ -22,6 +23,9 @@ import {
   planRoute,
   planSeat,
   rehomeNpcs,
+  admitLatecomers,
+  childStillComing,
+  sitLift,
   stepNpcs,
   walkerSun,
   wayAheadBlocked,
@@ -1260,5 +1264,63 @@ describe('walkerSun (#670)', () => {
     expect(walkerSun(16, 'rain').strength).toBeLessThan(four.strength);
     // Afternoon sun in the west (+x): the streak runs east (-x).
     expect(Math.sin(four.yaw)).toBeLessThan(0);
+  });
+});
+
+describe('children sit on the cushions (#1197 review)', () => {
+  // Every seat of the catalogue, placed alone.
+  const seats = FURNITURE_CATALOG.filter((entry) => isNpcSeat(entry)).flatMap((entry, i) =>
+    findNpcSeats([{ ...entry, id: `s${i}`, position: { x: 0, z: 0 }, rotation: 0 } as FurnitureItem]).map((seat) => ({ type: entry.type, seat }))
+  );
+
+  it('lifts a child to the top of every seat, cushions included: the thighs rest on it, never in it', () => {
+    expect(seats.some(({ seat }) => (seat.sink ?? 0) > 0)).toBe(true);
+    for (const [name, seated] of Object.entries(CHILD_SEATED)) {
+      for (const scale of [0.8, 0.9, 1]) {
+        const child = { scale, anim: { sitSurfaceHeight: seated.sitSurfaceHeight, child: true } as NonNullable<Parameters<typeof sitLift>[0]['anim']> };
+        for (const { type, seat } of seats) {
+          const thighs = sitLift(child, seat) + seated.sitSurfaceHeight * scale;
+          expect(thighs, `${name} ${scale} ${type}`).toBeGreaterThanOrEqual(seat.seatHeight - 1e-9);
+          expect(thighs, `${name} ${scale} ${type}`).toBeLessThan(seat.seatHeight + 0.01);
+        }
+      }
+    }
+  });
+
+  it('still sinks a grown-up into the cushions, so the feet reach the floor', () => {
+    const adult = { scale: 1, anim: { sitSurfaceHeight: PERSON_MEASURES.female.sitSurfaceHeight } as NonNullable<Parameters<typeof sitLift>[0]['anim']> };
+    const sofa = seats.find(({ seat }) => (seat.sink ?? 0) > 0)!.seat;
+    expect(sitLift(adult, sofa) + PERSON_MEASURES.female.sitSurfaceHeight).toBeLessThan(sofa.seatHeight);
+  });
+});
+
+describe('a child whose body is still coming (#1197 review)', () => {
+  const model = (names: string[]) => ({ bodies: names.map((name) => ({ name })) }) as unknown as Parameters<typeof childStillComing>[0];
+
+  it('waits for its own body: never drawn as a grown-up who shrinks', () => {
+    expect(childStillComing(model(['female', 'male']), 'girl')).toBe(true);
+    expect(childStillComing(model(['female', 'male', 'girl', 'boy']), 'girl')).toBe(false);
+    // Grown-ups, and walkers with no model (drawn plain), never wait.
+    expect(childStillComing(model(['female']), 'pilot')).toBe(false);
+    expect(childStillComing(null, 'girl')).toBe(false);
+  });
+
+  it('comes in at the door once its body is in, or as a stand-in when the file failed', () => {
+    const scene = new THREE.Scene();
+    const stage = { THREE: THREE as unknown as typeof import('../three/three-runtime'), scene, people: null, bubbles: null, moods: null, contacts: null, props: null, nextSeed: 0 };
+    const storey = { npcs: [] as NpcState[], nav: OPEN, floorY: 0, index: 0, shown: true, outdoorsOnly: false, latecomers: [{ wear: 'girl', scale: 0.85, x: 0, z: -3 }] };
+    const storeys = new Map([['ground', storey]]) as unknown as Parameters<typeof admitLatecomers>[0];
+    const stages = stage as unknown as Parameters<typeof admitLatecomers>[1];
+    expect(admitLatecomers(storeys, stages, model(['female', 'male']), false)).toBe(false);
+    expect(storey.npcs).toHaveLength(0);
+    expect(storey.latecomers).toHaveLength(1);
+    expect(admitLatecomers(storeys, stages, null, true)).toBe(true);
+    expect(storey.latecomers).toHaveLength(0);
+    expect(storey.npcs).toHaveLength(1);
+    const [child] = storey.npcs;
+    expect(Math.hypot(child!.position.x, child!.position.z + 3)).toBeLessThan(0.5);
+    // Its age's size.
+    expect(child!.scale).toBe(0.85);
+    expect(child!.group.visible).toBe(true);
   });
 });

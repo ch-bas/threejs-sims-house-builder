@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { ROOF_EAVE_OVERHANG } from '../lib/dormers';
 import { switchTurnsOn, wiredLamps } from '../lib/electrical';
 import { createNpcHandOff } from '../lib/npc-bodies';
-import { isWorkBody } from '../lib/person-measures';
+import { isChildBody, isWorkBody } from '../lib/person-measures';
 import { floorsWithout, livingPetOf } from '../lib/pet-life';
 import { streetDryBoxes } from '../lib/street-row';
 import { streetSiteOf } from '../lib/walk-collision';
@@ -16,6 +16,7 @@ import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
 import { useCameraVision } from './use-camera-vision';
 import { useDeliveryVisit } from './use-delivery-visit';
+import { useExtraPeople } from './use-extra-people';
 import { useGardenLife } from './use-garden';
 import { layoutStore } from './use-layout-store';
 import { useNpcs } from './use-npcs';
@@ -26,7 +27,6 @@ import { useReducedMotion } from './use-reduced-motion';
 import { useSeasonScene } from './use-seasons';
 import { useWalkthrough, type UseWalkthroughResult, type WalkSwitches, type WalkthroughBuilding } from './use-walkthrough';
 import { useWeather } from './use-weather';
-import { useWorkPeople } from './use-work-people';
 import type { EditorViewStore } from './editor-view-store';
 import type { UseThreeSceneResult } from './use-three-scene';
 import type { NpcBuilding } from '../lib/npc-garden';
@@ -248,8 +248,9 @@ export function useSceneLife({
   // The household moving in (#1030) walks whether or not walkers are on, with its own faces (#1207).
   const arrival = useMoveInArrival();
   const peopleModelStage = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs || arrival !== null);
-  // #1207: the people in work clothes, only for a client who wears them.
-  const workPeopleReady = useWorkPeople(threeModuleRef, arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
+  // #1207, #1197: the people in work clothes and the children, only for a household that has them.
+  const workPeople = useExtraPeople(threeModuleRef, 'work', arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
+  const childPeople = useExtraPeople(threeModuleRef, 'children', arrival?.bodies?.some(isChildBody) ?? false, peopleModelStage >= 1);
 
   // What the walkers walk around on each storey: its items, partitions and
   // keep-out; on the ground storey the lot, the street and the surfaces (#913).
@@ -312,7 +313,8 @@ export function useSceneLife({
     riggedModelReady: peopleModelStage >= 1,
     bodiesReady: peopleModelStage >= 2,
     everydayClipsReady: peopleModelStage === 3,
-    workBodiesReady: workPeopleReady,
+    extraBodiesIn: Number(workPeople === 'ready') + Number(childPeople === 'ready'),
+    childrenFailed: childPeople === 'failed',
     handOff: npcHandOff,
     clock: clockRef,
     subscribeClock,

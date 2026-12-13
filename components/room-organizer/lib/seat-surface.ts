@@ -145,12 +145,19 @@ const SEAT_SINKS: Readonly<Record<string, number>> = {
  * How far a sitting clip's body is lifted (or lowered) so its hips meet a
  * seat: the seat's surface less its sink, less the height the clip sits at
  * (`sitSurfaceHeight`, at the sitter's scale); within −5 cm and +20 cm, so
- * the feet stay near the floor. The walkers (hooks/use-npcs) and a placed
- * sitter (#1216, three/builders/builders-people) both sit by it.
+ * the feet stay near the floor. A child (`child`, #1197) sits on the
+ * cushions, not into them, lifted up to `CHILD_MAX_LIFT`: its feet hang.
+ * The walkers (hooks/use-npcs) and a placed sitter (#1216,
+ * three/builders/builders-people) both sit by it.
  */
-export function sitLift(seatHeight: number, sink: number, clipSurface: number): number {
+export function sitLift(seatHeight: number, sink: number, clipSurface: number, child = false): number {
+  // #1197: a child's feet hang whatever it sits on: on the cushion, not into it, lifted as high as it takes.
+  if (child) return Math.min(CHILD_MAX_LIFT, Math.max(-0.05, seatHeight - clipSurface));
   return Math.min(0.2, Math.max(-0.05, seatHeight - sink - clipSurface));
 }
+
+/** #1197: the most a child is lifted onto a seat (m): up to a bar stool's top from the smallest child's seat height. */
+const CHILD_MAX_LIFT = 0.6;
 
 /** How far a sitter sinks into the seat's cushions (m), 0 for a hard seat. */
 export function seatSink(item: Pick<FurnitureItem, 'type'>): number {

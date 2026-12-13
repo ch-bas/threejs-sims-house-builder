@@ -41,7 +41,7 @@ import {
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, freeNpcSeats, isBedType } from '../lib/npc-seats';
 import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
-import { PERSON_MEASURES } from '../lib/person-measures';
+import { PERSON_MEASURES, isChildBody } from '../lib/person-measures';
 import { sitLift as seatSitLift } from '../lib/seat-surface';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { type GroupPlace, type TableSitFrames, tableSitPlaces } from '../lib/table-sit';
@@ -51,6 +51,7 @@ import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, m
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
+import { bodyNamed } from '../three/extra-people';
 import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
@@ -68,7 +69,6 @@ import { type PersonFace, createPersonFace, poseFace } from '../three/person-fac
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
-import { bodyNamed } from '../three/work-people';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
@@ -259,6 +259,8 @@ export interface NpcAnimation {
   /** The body's measures (people-model): hips behind the feet and seat height when seated, walk clip speed; at 1.75 m. */
   sitHipBack?: number;
   sitSurfaceHeight?: number;
+  /** #1197: a child's body: on a cushioned seat it sits on the cushion, not into it (`sitLift`). */
+  child?: boolean;
   walkClipSpeed?: number;
   strollClipSpeed?: number;
   /** The body (`PersonBody.name`) the walker wears: the everyday clips that come later are its (#1194). */
@@ -369,8 +371,10 @@ export interface UseNpcsOptions {
    * it take its clips in place, without a respawn.
    */
   everydayClipsReady?: boolean;
-  /** #1207: the work bodies are in (a client asked for one takes it in place). */
-  workBodiesReady?: boolean;
+  /** #1207, #1197: how many files of work or child bodies are in (a walker asked for one takes it in place as each comes). */
+  extraBodiesIn?: number;
+  /** #1197: the children's file failed: a child held out of the arrival comes in as a stand-in. */
+  childrenFailed?: boolean;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
@@ -413,6 +417,8 @@ export interface NpcArrival {
   readonly at: { readonly x: number; readonly z: number };
   /** #1207: each one's body, by name (the brief's own faces); absent, the walkers' usual picks. */
   readonly bodies?: readonly string[];
+  /** #1197: each one's size against its body's (a child by its age); absent or null, the walkers' usual variety. */
+  readonly scales?: readonly (number | null)[];
 }
 
 /**
@@ -422,6 +428,13 @@ export interface NpcArrival {
  */
 interface StoreyWalkers {
   npcs: NpcState[];
+  /**
+   * #1197: the household's children whose bodies aren't in yet, kept out
+   * of the arrival until they are (never drawn as a grown-up who shrinks):
+   * `admitLatecomers` brings them in at the door then, or as a stand-in
+   * when the file failed.
+   */
+  latecomers?: Latecomer[];
   nav: NpcNav | null;
   /** `npcNavSignature` plus the footprint: equal ones build the same nav. */
   signature: string | null;
@@ -478,7 +491,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, workBodiesReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, extraBodiesIn = 0, childrenFailed = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -715,13 +728,26 @@ export function useNpcs(options: UseNpcsOptions): void {
   useEffect(() => {
     const stage = stageRef.current;
     const model = getPeopleModel();
-    if (!(bodiesReady || everydayClipsReady || workBodiesReady) || !stage?.people || !model || model === stage.people) return;
+    if (!(bodiesReady || everydayClipsReady || extraBodiesIn > 0) || !stage?.people || !model || model === stage.people) return;
     stage.people = model;
     let changed = false;
-    if ((bodiesReady || workBodiesReady) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    if ((bodiesReady || extraBodiesIn > 0) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    // #1197: the children's bodies are in: they come in at the door.
+    if (admitLatecomers(storeysRef.current, stage, model, false)) changed = true;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (addEverydayClips(stage.THREE, npc, model)) changed = true;
     if (changed) inputsRef.current.invalidate?.();
-  }, [bodiesReady, everydayClipsReady, workBodiesReady, enabled, riggedModelReady, reducedMotion]);
+  }, [bodiesReady, everydayClipsReady, extraBodiesIn, enabled, riggedModelReady, reducedMotion]);
+
+  // #1197: the children's file failed: they come in as stand-ins, the last resort.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!childrenFailed || !stage) return;
+    if (admitLatecomers(storeysRef.current, stage, stage.people, true)) {
+      const shared = inputsRef.current.handOff;
+      if (shared) publishBodies(shared, storeysRef.current);
+      inputsRef.current.invalidate?.();
+    }
+  }, [childrenFailed, enabled]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
@@ -1072,24 +1098,22 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
   if (!storey || !nav || nav.freeCount === 0) return false;
   removeNpcs(stage.scene, storey.npcs);
   const npcs: NpcState[] = [];
+  const latecomers: Latecomer[] = [];
   for (let i = 0; i < arrival.count; i++) {
-    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props, arrival.bodies?.[i]);
+    const wear = arrival.bodies?.[i];
+    const scale = arrival.scales?.[i] ?? null;
     // Side by side along the front, as a household comes up the path.
     const offset = (i - (arrival.count - 1) / 2) * 0.6;
-    const cell = nearestFreeCell(nav, arrival.at.x + offset, arrival.at.z);
-    if (cell >= 0) {
-      npc.position.x = cellX(nav, cell);
-      npc.position.z = cellZ(nav, cell);
-      npc.group.position.set(npc.position.x, storey.floorY + npcGroundY(nav, npc.position.x, npc.position.z), npc.position.z);
-      // Facing into the house (+z from the front door).
-      npc.group.rotation.y = 0;
-      moveNpcBody(npc.body, npc.position.x, npc.position.z, storey.floorY, npc.body.floorIndex);
-      // #670: its disc and sun streak follow it to the front path.
-      groundContact(npc, nav, storey.floorY);
+    // #1197: a child whose body isn't in yet comes in when it is.
+    if (childStillComing(stage.people, wear)) {
+      latecomers.push({ wear: wear!, scale, x: arrival.at.x + offset, z: arrival.at.z });
+      continue;
     }
-    npc.group.visible = storey.shown || storey.outdoorsOnly;
+    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props, wear, scale);
+    placeAtArrival(npc, nav, storey, arrival.at.x + offset, arrival.at.z);
     npcs.push(npc);
   }
+  storey.latecomers = latecomers;
   for (const npc of npcs) planRoute(npc, nav, Math.random, npcs);
   storey.npcs = npcs;
   return true;
@@ -1102,10 +1126,73 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
 function departHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, building: NpcBuilding): boolean {
   const ground = building.floors[0];
   const storey = ground ? storeys.get(ground.id) : undefined;
+  if (storey) storey.latecomers = [];
   if (!storey || storey.npcs.length === 0) return false;
   removeNpcs(stage.scene, storey.npcs);
   storey.npcs = [];
   return true;
+}
+
+/** A child of the arriving household waiting for its body (#1197). */
+interface Latecomer {
+  wear: string;
+  scale: number | null;
+  x: number;
+  z: number;
+}
+
+/**
+ * #1197: the household's children whose bodies have come (or, `standIn`,
+ * whose file failed: the last resort, an everyday body) join the ground
+ * storey at the door, where the household came in. True when any did.
+ */
+export function admitLatecomers(
+  storeys: ReadonlyMap<string, StoreyWalkers>,
+  stage: NpcStage,
+  model: PeopleModel | null,
+  standIn: boolean
+): boolean {
+  let admitted = false;
+  for (const storey of storeys.values()) {
+    const waiting = storey.latecomers;
+    const nav = storey.nav;
+    if (!waiting || waiting.length === 0 || !nav) continue;
+    const still: Latecomer[] = [];
+    for (const late of waiting) {
+      if (!standIn && !model?.bodies.some((body) => body.name === late.wear)) {
+        still.push(late);
+        continue;
+      }
+      const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, model, storey.npcs, null, stage.bubbles, stage.contacts, stage.props, late.wear, late.scale);
+      placeAtArrival(npc, nav, storey, late.x, late.z);
+      storey.npcs.push(npc);
+      planRoute(npc, nav, Math.random, storey.npcs);
+      admitted = true;
+    }
+    storey.latecomers = still;
+  }
+  return admitted;
+}
+
+/** Whether a walker asked to wear a child's body would have to wait for it (#1197): the model lacks it. */
+export function childStillComing(model: PeopleModel | null, wear: string | undefined): boolean {
+  return model !== null && wear !== undefined && isChildBody(wear) && !model.bodies.some((body) => body.name === wear);
+}
+
+/** Stand a walker at the free spot nearest (x, z), facing into the house, on the front path (#1030). */
+function placeAtArrival(npc: NpcState, nav: NpcNav, storey: StoreyWalkers, x: number, z: number): void {
+  const cell = nearestFreeCell(nav, x, z);
+  if (cell >= 0) {
+    npc.position.x = cellX(nav, cell);
+    npc.position.z = cellZ(nav, cell);
+    npc.group.position.set(npc.position.x, storey.floorY + npcGroundY(nav, npc.position.x, npc.position.z), npc.position.z);
+    // Facing into the house (+z from the front door).
+    npc.group.rotation.y = 0;
+    moveNpcBody(npc.body, npc.position.x, npc.position.z, storey.floorY, npc.body.floorIndex);
+    // #670: its disc and sun streak follow it to the front path.
+    groundContact(npc, nav, storey.floorY);
+  }
+  npc.group.visible = storey.shown || storey.outdoorsOnly;
 }
 
 /** Walker card ids (#906): unique per page, never reused. */
@@ -1304,6 +1391,7 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   anim.bodyName = body.name;
   anim.sitHipBack = body.sitHipBack;
   anim.sitSurfaceHeight = body.sitSurfaceHeight;
+  anim.child = isChildBody(body.name);
   anim.walkClipSpeed = body.walkClipSpeed;
   anim.strollClipSpeed = body.strollClipSpeed;
   return 'dressed';
@@ -1328,14 +1416,16 @@ export function createNpc(
   bubbles: NeedBubbleAtlas | null = null,
   contacts: FigureContacts | null = null,
   props: WalkerProps | null = null,
-  wear?: string
+  wear?: string,
+  /** #1197: its size against its body's (a child by its age); null, the usual variety. */
+  size: number | null = null
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
   const skinPalette = [0xe0ac8a, 0xc68863, 0x8d5a3b, 0xf1c7a5, 0xa8714f];
   const pick = (list: number[]) => list[index % list.length] ?? list[0]!;
   // Slight height variety so a group of walkers doesn't look cloned.
-  const heightScale = 0.94 + ((index * 37) % 11) / 100;
+  const heightScale = size ?? 0.94 + ((index * 37) % 11) / 100;
 
   let group: ThreeNS.Group;
   let rig: HumanFigureRig | null = null;
@@ -1394,6 +1484,7 @@ export function createNpc(
       tableSit: tableSitFrames(people),
       sitHipBack: people.sitHipBack,
       sitSurfaceHeight: people.sitSurfaceHeight,
+      child: isChildBody(people.name),
       walkClipSpeed: people.walkClipSpeed,
       strollClipSpeed: people.strollClipSpeed,
       bodyName: people.name,
@@ -3018,10 +3109,10 @@ function sitFeet(npc: NpcState, seat: NpcSeat, out: { x: number; z: number }): v
   out.z = seat.z + Math.cos(seat.rotation) * forward;
 }
 
-/** Lift the root so the hips meet a seat higher (or lower) than the clip's. */
-function sitLift(npc: NpcState, seat: NpcSeat): number {
+/** Lift the root so the hips meet a seat higher (or lower) than the clip's (`lib/seat-surface` `sitLift`; a child on the cushion, #1197). */
+export function sitLift(npc: Pick<NpcState, 'anim' | 'scale'>, seat: Pick<NpcSeat, 'seatHeight' | 'sink'>): number {
   // Into a sofa's cushions (`NpcSeat.sink`): the feet reach the floor.
-  return seatSitLift(seat.seatHeight, seat.sink ?? 0, (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale);
+  return seatSitLift(seat.seatHeight, seat.sink ?? 0, (npc.anim?.sitSurfaceHeight ?? PERSON_MEASURES.female.sitSurfaceHeight) * npc.scale, npc.anim?.child === true);
 }
 
 function randomOf<T>(list: readonly T[], random: () => number): T {

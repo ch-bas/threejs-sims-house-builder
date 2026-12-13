@@ -3,7 +3,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { DOOR_STEP, knockClipTime, knockHits } from '../lib/delivery-visit';
-import { ALL_BODIES, DELIVERY_BODY, PERSON_MEASURES, WORK_BODIES } from '../lib/person-measures';
+import { ALL_BODIES, CHILD_BODIES, CHILD_SEATED, DELIVERY_BODY, PERSON_MEASURES, WORK_BODIES, childMeasures } from '../lib/person-measures';
+import { RETRY_AFTER_MS, RETRY_MAX_MS, bodyNamed, extraPeopleFailed, loadExtraPeople, loadWorkPeople, resetExtraPeopleForTests, subscribeExtraPeople, workPeopleReady } from './extra-people';
 import {
   MORE_PEOPLE_TIMEOUT_MS,
   PEOPLE_CLIPS,
@@ -17,7 +18,6 @@ import {
   releasePeopleGeometry,
   setPeopleModelForTests,
 } from './people-model';
-import { bodyNamed, loadWorkPeople, resetWorkPeopleForTests, subscribeWorkPeople, workPeopleReady } from './work-people';
 
 // #1207: the people in work clothes, people-rb-work.glb, fetched only when one is shown.
 
@@ -55,9 +55,9 @@ const skinnedMeshes = (root: THREE.Object3D) => {
 };
 
 /** A body scaled to 1.75 m and posed at `time` in `clip`: its world vertices and hips. */
-function posed(body: PersonBody, clip: string, time: number) {
+function posed(body: PersonBody, clip: string, time: number, size = 1) {
   const person = clonePerson(body);
-  person.scale.setScalar(1.75 / body.height);
+  person.scale.setScalar((1.75 / body.height) * size);
   const mixer = new THREE.AnimationMixer(person);
   const action = mixer.clipAction(findClip(body, clip)!);
   action.setLoop(THREE.LoopOnce, 1);
@@ -80,7 +80,7 @@ afterEach(() => {
   files.answering.clear();
   files.asked.length = 0;
   setPeopleModelForTests(null);
-  resetWorkPeopleForTests();
+  resetExtraPeopleForTests();
   releasePeopleGeometry();
 });
 
@@ -97,7 +97,7 @@ describe('loadWorkPeople', () => {
     const first = await firstFile();
     setPeopleModelForTests(first);
     let settled = 0;
-    const stop = subscribeWorkPeople(() => settled++);
+    const stop = subscribeExtraPeople(() => settled++);
     expect(await loadWorkPeople(THREE)).toBe(true);
     stop();
     expect(settled).toBe(1);
@@ -187,7 +187,7 @@ describe('loadWorkPeople', () => {
     setPeopleModelForTests(await firstFile(), false);
     await loadWorkPeople(THREE);
     await loadMorePeople(THREE);
-    expect(getPeopleModel()!.bodies.map((body) => body.name)).toEqual(ALL_BODIES.map((spec) => spec.name));
+    expect(getPeopleModel()!.bodies.map((body) => body.name)).toEqual(ALL_BODIES.filter((spec) => !spec.child).map((spec) => spec.name));
     expect(workPeopleReady()).toBe(true);
     // The everyday clips reach the work bodies too.
     const builder = getPeopleModel()!.bodies.find((body) => body.name === 'builder')!;
@@ -205,8 +205,130 @@ describe('loadWorkPeople', () => {
     expect(workPeopleReady()).toBe(false);
     expect(bodyNamed(getPeopleModel()!, 'pilot', 1).name).toBe('female');
     expect(bodyNamed(getPeopleModel()!, 'medic', 0).name).toBe('male');
-    // Failed for good: never fetched again.
+    // Not fetched again during the back-off…
+    expect(extraPeopleFailed('work')).toBe(true);
     expect(await loadWorkPeople(THREE)).toBe(false);
     expect(files.asked).toHaveLength(1);
+    // …but a later hand-over tries again (#1197 review), and then it comes.
+    files.answering.add('people-rb-work');
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(false);
+    const again = loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await again).toBe(true);
+    expect(files.asked).toHaveLength(2);
+    expect(workPeopleReady()).toBe(true);
+  });
+
+  it('backs off twice as long after a second failure in a row', async () => {
+    setPeopleModelForTests(await firstFile());
+    vi.useFakeTimers();
+    void loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(MORE_PEOPLE_TIMEOUT_MS + 100);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    void loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(MORE_PEOPLE_TIMEOUT_MS + 100);
+    expect(files.asked).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(true);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(false);
+    expect(RETRY_MAX_MS).toBeGreaterThan(2 * RETRY_AFTER_MS);
+  });
+});
+
+describe('the children (#1197)', () => {
+  async function withChildren(): Promise<PeopleModel> {
+    files.answering.add('people-rb-children');
+    setPeopleModelForTests(await firstFile());
+    expect(await loadExtraPeople(THREE, 'children')).toBe(true);
+    return getPeopleModel()!;
+  }
+
+  it('are fetched only when asked for, and play their gender’s clips with the hips scaled to their size', async () => {
+    const model = await withChildren();
+    expect(files.asked).toHaveLength(1);
+    expect(files.asked[0]).toContain('people-rb-children');
+    for (const spec of CHILD_BODIES) {
+      const child = model.bodies.find((body) => body.name === spec.name)!;
+      const adult = model.bodies.find((body) => body.name === spec.skeleton)!;
+      expect(child.hipScale, spec.name).toBeGreaterThan(0.75);
+      expect(child.hipScale, spec.name).toBeLessThan(0.85);
+      // Drawn at its own size.
+      expect(child.height).toBe(1.75);
+      expect(child.sitSurfaceHeight).toBeCloseTo(CHILD_SEATED[spec.name]!.sitSurfaceHeight, 9)
+      expect(child.walkClipSpeed).toBeCloseTo(childMeasures(spec.name, spec.skeleton, child.hipScale!).walkClipSpeed, 9);
+      const own = findClip(child, PEOPLE_CLIPS.walk)!;
+      const theirs = findClip(adult, PEOPLE_CLIPS.walk)!;
+      expect(own).not.toBe(theirs);
+      const hips = (clip: THREE.AnimationClip) => clip.tracks.find((track) => track.name === 'Bip01_Pelvis.position')!.values;
+      expect(hips(own)[1]).toBeCloseTo(hips(theirs)[1]! * child.hipScale!, 6);
+      // The other tracks are the adult's own.
+      expect(own.tracks.find((track) => track.name === 'Bip01_Spine.quaternion')).toBe(theirs.tracks.find((track) => track.name === 'Bip01_Spine.quaternion'));
+      expect(adult.hipScale).toBeUndefined();
+    }
+  });
+
+  it('stand and walk with their feet on the ground, a child’s height', async () => {
+    const model = await withChildren();
+    for (const spec of CHILD_BODIES) {
+      const child = model.bodies.find((body) => body.name === spec.name)!;
+      const standing = posed(child, PEOPLE_CLIPS.idle, 0.5).vertices;
+      expect(Math.abs(Math.min(...standing.map((v) => v.y))), spec.name).toBeLessThan(0.03);
+      const tall = Math.max(...standing.map((v) => v.y));
+      expect(tall, spec.name).toBeGreaterThan(1.1);
+      expect(tall, spec.name).toBeLessThan(1.5);
+      const walk = findClip(child, PEOPLE_CLIPS.walk)!;
+      for (const t of [0.2, walk.duration / 2]) {
+        expect(Math.abs(Math.min(...posed(child, PEOPLE_CLIPS.walk, t).vertices.map((v) => v.y))), `${spec.name} walk ${t}`).toBeLessThan(0.04);
+      }
+    }
+  });
+
+  it('sit where their scaled measures say: hips back, the seat of the trousers; on an adult seat the feet hang', async () => {
+    const model = await withChildren();
+    for (const spec of CHILD_BODIES) {
+      const child = model.bodies.find((body) => body.name === spec.name)!;
+      const { pelvis, vertices } = posed(child, PEOPLE_CLIPS.sitIdle, 1);
+      expect(Math.abs(-pelvis.z - child.sitHipBack), spec.name).toBeLessThan(0.005);
+      const seat = vertices.filter((v) => v.y > 0.2 && v.y < pelvis.y && Math.abs(v.x - pelvis.x) < 0.18 && v.z < pelvis.z + 0.1);
+      const lowest = Math.min(...seat.map((v) => v.y));
+      expect(Math.abs(lowest - child.sitSurfaceHeight), spec.name).toBeLessThan(0.005);
+      const back = pelvis.z - Math.min(...seat.map((v) => v.z));
+      expect(Math.abs(back - child.buttocksBehindHips), spec.name).toBeLessThan(0.005);
+      // Lifted onto a 0.45 m chair (the walkers' sitLift), the feet are off the floor.
+      const lift = 0.45 - child.sitSurfaceHeight;
+      expect(lift, spec.name).toBeGreaterThan(0.05);
+      expect(lift, spec.name).toBeLessThan(0.2);
+      expect(Math.min(...vertices.map((v) => v.y)) + lift, spec.name).toBeGreaterThan(0.04);
+    }
+  });
+
+  it('sized by age (0.8 to 1), still stand on the floor and sit where their measures say, scaled', async () => {
+    const model = await withChildren();
+    for (const spec of CHILD_BODIES) {
+      const child = model.bodies.find((body) => body.name === spec.name)!;
+      for (const size of [0.8, 0.9]) {
+        const standing = posed(child, PEOPLE_CLIPS.walk, 0.3, size).vertices;
+        expect(Math.abs(Math.min(...standing.map((v) => v.y))), `${spec.name} ${size}`).toBeLessThan(0.04);
+        const { pelvis, vertices } = posed(child, PEOPLE_CLIPS.sitIdle, 1, size);
+        // The walkers scale the measures with the walker (`npc.scale`).
+        expect(Math.abs(-pelvis.z - child.sitHipBack * size), `${spec.name} ${size}`).toBeLessThan(0.005);
+        const seat = vertices.filter((v) => v.y > 0.15 && v.y < pelvis.y && Math.abs(v.x - pelvis.x) < 0.18 && v.z < pelvis.z + 0.1);
+        expect(Math.abs(Math.min(...seat.map((v) => v.y)) - child.sitSurfaceHeight * size), `${spec.name} ${size}`).toBeLessThan(0.005);
+      }
+    }
+  });
+
+  it('take the everyday clips scaled, whichever comes first', async () => {
+    files.answering.add('people-rb-more');
+    files.answering.add('people-rb-clips');
+    const model = await withChildren();
+    setPeopleModelForTests(model, false);
+    await loadMorePeople(THREE);
+    const girl = getPeopleModel()!.bodies.find((body) => body.name === 'girl')!;
+    const woman = getPeopleModel()!.bodies.find((body) => body.name === 'female')!;
+    const hips = (clip: THREE.AnimationClip) => clip.tracks.find((track) => track.name === 'Bip01_Pelvis.position')!.values;
+    expect(hips(findClip(girl, PEOPLE_CLIPS.sitTable)!)[1]).toBeCloseTo(hips(findClip(woman, PEOPLE_CLIPS.sitTable)!)[1]! * girl.hipScale!, 6);
   });
 });
