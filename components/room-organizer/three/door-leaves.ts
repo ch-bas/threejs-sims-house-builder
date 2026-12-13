@@ -46,7 +46,8 @@ export function doorWalkersOf(handOff: NpcHandOff, out: DoorWalker[], walkers = 
   const { player, bodies } = handOff;
   let count = 0;
   if (player.present) count = putDoorWalker(out, count, player.x, player.z, player.floorIndex);
-  if (walkers) for (const body of bodies) count = putDoorWalker(out, count, body.collider.cx, body.collider.cz, body.floorIndex);
+  // Not the visitor (the delivery, #1207): it knocks on a shut door.
+  if (walkers) for (const body of bodies) if (body !== handOff.visitor) count = putDoorWalker(out, count, body.collider.cx, body.collider.cz, body.floorIndex);
   // The pet (#1123), which only walks with motion on.
   const pet = handOff.pet;
   if (walkers && pet) count = putDoorWalker(out, count, pet.collider.cx, pet.collider.cz, pet.floorIndex);

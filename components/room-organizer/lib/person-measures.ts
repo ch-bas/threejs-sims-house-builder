@@ -19,9 +19,10 @@ export interface PersonBodySpec {
   avatar: string;
   /**
    * `first`: assets/people-rb.glb, fetched when people are first needed,
-   * with the clips; `more`: assets/people-rb-more.glb, fetched after it.
+   * with the clips; `more`: assets/people-rb-more.glb, fetched after it;
+   * `work`: assets/people-rb-work.glb, fetched only when one is shown (#1207).
    */
-  file: 'first' | 'more';
+  file: 'first' | 'more' | 'work';
 }
 
 /**
@@ -38,6 +39,35 @@ export const PERSON_BODIES: readonly PersonBodySpec[] = [
   { name: 'female4', skeleton: 'female', avatar: 'Business_Female_02', file: 'more' },
   { name: 'male4', skeleton: 'male', avatar: 'Male_Adult_09', file: 'more' },
 ];
+
+/**
+ * #1207: people in work clothes, in assets/people-rb-work.glb, fetched only
+ * when one is shown: a career client at the hand-over, the delivery. Never
+ * a seed's pick (`bodyForSeed`) nor a placed person's: they are asked for
+ * by name. Each plays the clips of the skeleton its rig is built on, which
+ * the build measures (a woman in uniform may be on the male one).
+ */
+export const WORK_BODIES: readonly PersonBodySpec[] = [
+  { name: 'delivery', skeleton: 'male', avatar: 'Delivery_Male_01', file: 'work' },
+  { name: 'business', skeleton: 'male', avatar: 'Business_Male_01', file: 'work' },
+  { name: 'builder', skeleton: 'female', avatar: 'Construction_Female_01', file: 'work' },
+  { name: 'medic', skeleton: 'male', avatar: 'Medical_Male_02', file: 'work' },
+  { name: 'pilot', skeleton: 'female', avatar: 'Pilot_Female_01', file: 'work' },
+];
+
+/** The delivery person's body (#1207). */
+export const DELIVERY_BODY = 'delivery';
+
+/** The bodies a career client may wear (#1207): every work body but the delivery's. */
+export const CLIENT_BODIES: readonly string[] = WORK_BODIES.filter((spec) => spec.name !== DELIVERY_BODY).map((spec) => spec.name);
+
+/** Every body of the people files, the everyday ones first. */
+export const ALL_BODIES: readonly PersonBodySpec[] = [...PERSON_BODIES, ...WORK_BODIES];
+
+/** Whether a body is one of the work bodies (people-rb-work.glb). */
+export function isWorkBody(name: string): boolean {
+  return WORK_BODIES.some((spec) => spec.name === name);
+}
 
 /** The body a seed picks: a placed person's id hash, or a walker's index in the house. */
 export function bodyForSeed(seed: number): PersonBodySpec {

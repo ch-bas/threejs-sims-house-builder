@@ -1,4 +1,4 @@
-import { PERSON_BODIES, PERSON_MEASURES, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
+import { ALL_BODIES, PERSON_MEASURES, type PersonMeasures, type Skeleton, bodyForSeed } from '../lib/person-measures';
 import { type FloorPoint, type Quat, type TableSitFrames, headingTurn } from '../lib/table-sit';
 import { markSharedGeometry, markSharedTexture } from './builder-utils';
 import type * as ThreeNS from 'three';
@@ -71,7 +71,7 @@ export interface PersonBody extends PersonMeasures {
 }
 
 export interface PeopleModel {
-  /** In PERSON_BODIES order: the first file's, then the second's once loaded. */
+  /** In ALL_BODIES order: the first file's, then the second's once loaded, and the work bodies once asked for (#1207). */
   bodies: readonly PersonBody[];
 }
 
@@ -117,7 +117,7 @@ export function peopleModelStage(): PeopleStage {
 }
 
 /** The loaders the people files need, loaded on demand. */
-async function peopleLoaders() {
+export async function peopleLoaders() {
   const [{ GLTFLoader }, SkeletonUtils] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/utils/SkeletonUtils.js'),
@@ -297,6 +297,25 @@ export function upperBodyOver(THREE: ThreeModule, legs: ThreeNS.AnimationClip, u
   return clip;
 }
 
+/**
+ * Publishes `extend(model)` as the model (#1207: three/work-people adds the
+ * work bodies), as one grown from the same first file, so the second and
+ * third files still land on it. False, and nothing changes, with no model.
+ */
+export function extendPeopleModel(extend: (current: PeopleModel) => PeopleModel): boolean {
+  if (!model) return false;
+  const root = ownedBy.get(model) ?? model;
+  const next = extend(model);
+  ownedBy.set(next, root);
+  model = next;
+  return true;
+}
+
+/** The first file's model the current one grew from (#1207): a test swapping it in drops a late file. */
+export function peopleModelRoot(): PeopleModel | null {
+  return model ? (ownedBy.get(model) ?? model) : null;
+}
+
 /** Tests only: install (or clear) the cached model without fetching it; `complete`: as if the second file were settled. */
 export function setPeopleModelForTests(next: PeopleModel | null, complete = true): void {
   model = next;
@@ -390,13 +409,13 @@ export function preparePeopleModel(
   cloneSkinned: (source: ThreeNS.Object3D) => ThreeNS.Object3D,
   base: PeopleModel | null = null
 ): PeopleModel {
-  const known = new Set(PERSON_BODIES.map((spec) => spec.name));
+  const known = new Set(ALL_BODIES.map((spec) => spec.name));
   const bodyScenes = scenes.filter((scene) => known.has(scene.name));
   const baseScenes = base?.bodies.map((body) => body.scene) ?? [];
   const everyScene = [...baseScenes, ...bodyScenes];
   const elsewhere = new Map(bodyScenes.map((scene) => [scene, namesBesides(everyScene, scene)]));
   const added: PersonBody[] = [];
-  for (const spec of PERSON_BODIES) {
+  for (const spec of ALL_BODIES) {
     const scene = bodyScenes.find((candidate) => candidate.name === spec.name);
     if (!scene || base?.bodies.some((body) => body.name === spec.name)) continue;
     const own = bodyClips(animations, spec.name);
@@ -431,7 +450,7 @@ export function preparePeopleModel(
   }
   if (added.length === 0 && !base) throw new Error('people-rb.glb has no bodies');
   const all = [...(base?.bodies ?? []), ...added];
-  const order = (body: PersonBody) => PERSON_BODIES.findIndex((spec) => spec.name === body.name);
+  const order = (body: PersonBody) => ALL_BODIES.findIndex((spec) => spec.name === body.name);
   return { bodies: all.sort((a, b) => order(a) - order(b)) };
 }
 

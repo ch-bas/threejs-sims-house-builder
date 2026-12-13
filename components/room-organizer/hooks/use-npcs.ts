@@ -68,6 +68,7 @@ import { type PersonFace, createPersonFace, poseFace } from '../three/person-fac
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
+import { bodyNamed } from '../three/work-people';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
@@ -155,6 +156,8 @@ export interface NpcState {
   /** #906: the walker's card id (its group's `userData.walkerId`), its name's seed, and its thought bubble. */
   id?: number;
   nameSeed?: number;
+  /** #1207: the body it was asked to wear (a career client), by name; else the seed's pick. */
+  wear?: string;
   bubble?: NeedBubble;
   /** #906: the needs nothing it can reach meets (`strandedNeeds`), refreshed at each stop and floor edit. */
   stranded?: number;
@@ -366,6 +369,8 @@ export interface UseNpcsOptions {
    * it take its clips in place, without a respawn.
    */
   everydayClipsReady?: boolean;
+  /** #1207: the work bodies are in (a client asked for one takes it in place). */
+  workBodiesReady?: boolean;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
@@ -406,6 +411,8 @@ export interface NpcArrival {
   readonly key: number;
   readonly count: number;
   readonly at: { readonly x: number; readonly z: number };
+  /** #1207: each one's body, by name (the brief's own faces); absent, the walkers' usual picks. */
+  readonly bodies?: readonly string[];
 }
 
 /**
@@ -471,7 +478,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, workBodiesReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -598,6 +605,9 @@ export function useNpcs(options: UseNpcsOptions): void {
         const sharedHandOff = inputsRef.current.handOff;
         const shownPet = sharedHandOff && !sharedHandOff.petSettled ? sharedHandOff.pet : null;
         const pet = shownPet && shownPet.floorIndex === storey.index ? shownPet : null;
+        // The delivery on the lot (#1207).
+        const shownVisitor = sharedHandOff?.visitor ?? null;
+        const visitor = shownVisitor && shownVisitor.floorIndex === storey.index ? shownVisitor : null;
         // (Not the parked walkers of a storey not drawn, #913.)
         if (storey.shown && revealHeld(storey.npcs, player)) {
           change = NPC_MOVED_REPAINT;
@@ -607,7 +617,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         // Repaint only when a pose changed. Walkers cast no shadow (#670):
         // their steps never recompute the shadow map (#400, #668).
         if (storey.shown) {
-          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
+          change = Math.max(change, stepNpcs(storey.npcs, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet, visitor)) as NpcChange;
           continue;
         }
         // Garden walkers (#913), their storey not drawn: only those out on the lot walk.
@@ -615,7 +625,7 @@ export function useNpcs(options: UseNpcsOptions): void {
         outside.length = 0;
         for (const npc of storey.npcs) if (npc.group.visible) outside.push(npc);
         if (outside.length === 0) continue;
-        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet)) as NpcChange;
+        change = Math.max(change, stepNpcs(outside, delta, storey.nav, storey.floorY, Math.random, using.seats, player, using.spots, hour, pet, visitor)) as NpcChange;
         if (parkComingIn(outside, storey.nav)) {
           change = NPC_MOVED_REPAINT;
           const shared = inputsRef.current.handOff;
@@ -705,13 +715,13 @@ export function useNpcs(options: UseNpcsOptions): void {
   useEffect(() => {
     const stage = stageRef.current;
     const model = getPeopleModel();
-    if (!(bodiesReady || everydayClipsReady) || !stage?.people || !model || model === stage.people) return;
+    if (!(bodiesReady || everydayClipsReady || workBodiesReady) || !stage?.people || !model || model === stage.people) return;
     stage.people = model;
     let changed = false;
-    if (bodiesReady && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    if ((bodiesReady || workBodiesReady) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (addEverydayClips(stage.THREE, npc, model)) changed = true;
     if (changed) inputsRef.current.invalidate?.();
-  }, [bodiesReady, everydayClipsReady, enabled, riggedModelReady, reducedMotion]);
+  }, [bodiesReady, everydayClipsReady, workBodiesReady, enabled, riggedModelReady, reducedMotion]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
@@ -899,6 +909,8 @@ function publishBodies(handOff: NpcHandOff, storeys: ReadonlyMap<string, StoreyW
     // Garden walkers (#913): with their storey not drawn, those still out on the lot.
     if (storey.shown || storey.outdoorsOnly) for (const npc of storey.npcs) if (npc.group.visible) bodies.push(npc.body);
   }
+  // A visitor on the lot (the delivery, #1207), for the player's resolve.
+  if (handOff.visitor) bodies.push(handOff.visitor);
   const current = handOff.bodies;
   if (current.length === bodies.length && bodies.every((body, index) => current[index] === body)) return;
   handOff.bodies = bodies;
@@ -1061,7 +1073,7 @@ function arriveHousehold(storeys: Map<string, StoreyWalkers>, stage: NpcStage, b
   removeNpcs(stage.scene, storey.npcs);
   const npcs: NpcState[] = [];
   for (let i = 0; i < arrival.count; i++) {
-    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props);
+    const npc = createNpc(stage.THREE, stage.scene, nav, storey.floorY, storey.index, stage.nextSeed++, stage.people, npcs, null, stage.bubbles, stage.contacts, stage.props, arrival.bodies?.[i]);
     // Side by side along the front, as a household comes up the path.
     const offset = (i - (arrival.count - 1) / 2) * 0.6;
     const cell = nearestFreeCell(nav, arrival.at.x + offset, arrival.at.z);
@@ -1128,7 +1140,7 @@ export function redressWalkers(
     for (const npc of storey.npcs) {
       if (changed && !still) {
         // Its turn comes on a later step, unless it already wears its own.
-        if (npc.anim && npc.nameSeed !== undefined && pickBody(model, npc.nameSeed).name !== npc.anim.bodyName) waiting = true;
+        if (npc.anim && npc.nameSeed !== undefined && walkerBody(model, npc.nameSeed, npc.wear).name !== npc.anim.bodyName) waiting = true;
         continue;
       }
       const done = redressNpc(stage.THREE, npc, model, still || !npc.group.visible);
@@ -1223,7 +1235,7 @@ export type Redress = 'dressed' | 'later' | 'same';
 export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel, now = false): Redress {
   const anim = npc.anim;
   if (!anim || npc.nameSeed === undefined) return 'same';
-  const body = pickBody(model, npc.nameSeed);
+  const body = walkerBody(model, npc.nameSeed, npc.wear);
   if (body.name === anim.bodyName) return 'same';
   const fading = anim.mixer.time <= (anim.fadeEnds ?? Number.NEGATIVE_INFINITY);
   if (fading && !now) return 'later';
@@ -1297,6 +1309,11 @@ export function redressNpc(THREE: ThreeModule, npc: NpcState, model: PeopleModel
   return 'dressed';
 }
 
+/** A walker's body: the one it was asked to wear (#1207), else the seed's pick. */
+function walkerBody(model: PeopleModel, seed: number, wear: string | undefined): PersonBody {
+  return wear ? bodyNamed(model, wear, seed) : pickBody(model, seed);
+}
+
 /** Exposed for tests. */
 export function createNpc(
   THREE: ThreeModule,
@@ -1310,7 +1327,8 @@ export function createNpc(
   avoid: PlayerBody | null = null,
   bubbles: NeedBubbleAtlas | null = null,
   contacts: FigureContacts | null = null,
-  props: WalkerProps | null = null
+  props: WalkerProps | null = null,
+  wear?: string
 ): NpcState {
   const palette = [0xc62828, 0x2e7d32, 0x1565c0, 0xf9a825, 0x6a1b9a];
   const hairPalette = [0x2b1d14, 0x5a3825, 0x1a1a1a, 0x8d6e4a, 0x3b2a20];
@@ -1325,7 +1343,7 @@ export function createNpc(
 
   // The bodies in PERSON_BODIES order, women and men alternating: no two
   // walkers of the house alike up to eight (the index runs on across storeys).
-  const people = model && pickBody(model, index);
+  const people = model && walkerBody(model, index, wear);
   const clip = (name: string) => (people ? findClip(people, name) : null);
   const walkClip = clip(PEOPLE_CLIPS.walk);
   const idleClip = clip(PEOPLE_CLIPS.idle);
@@ -1452,6 +1470,7 @@ export function createNpc(
     asleep: false,
     id,
     nameSeed: index,
+    ...(wear ? { wear } : {}),
     ...(bubble ? { bubble } : {}),
     ...(paper ? { paper } : {}),
   };
@@ -2266,7 +2285,8 @@ export function stepNpcs(
   player: PlayerBody | null = null,
   spots: readonly NeedSpot[] = NO_SPOTS,
   hour = Number.NaN,
-  pet: NpcBody | null = null
+  pet: NpcBody | null = null,
+  visitor: NpcBody | null = null
 ): NpcChange {
   let change: NpcChange = NPC_STILL;
   for (const npc of npcs) {
@@ -2315,12 +2335,12 @@ export function stepNpcs(
         if (npc.using) refillNeed(npc.needs, npc.using, Number.POSITIVE_INFINITY);
         if (npc.mode === 'seated') standUp(npc, npc.seat ? seats.get(npc.seat.key) : undefined);
         else {
-          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet)) {
+          if (npc.mode === 'blocked' && wayAheadBlocked(npc, npcs, player, pet, visitor)) {
             // Still in the way: head somewhere else, preferably not straight
             // back at whatever stopped it.
             npc.seat = null;
             planRoute(npc, nav, random, npcs, player);
-            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player, pet); retry++) {
+            for (let retry = 0; retry < UNBLOCK_TRIES && wayAheadBlocked(npc, npcs, player, pet, visitor); retry++) {
               planRoute(npc, nav, random, npcs, player);
             }
           }
@@ -2488,7 +2508,7 @@ export function stepNpcs(
           break;
         }
 
-        if (wayAheadBlocked(npc, npcs, player, pet)) {
+        if (wayAheadBlocked(npc, npcs, player, pet, visitor)) {
           // Someone (or the pet, #1123) is in the way: stop, wait, try again.
           npc.mode = 'blocked';
           npc.pause = between(random, BLOCKED_SECONDS[0], BLOCKED_SECONDS[1]);
@@ -2872,7 +2892,13 @@ function dropVanishedSeat(npc: NpcState, seats: NpcSeats, floorY: number, nav: N
  * route already keeps clear of them, and a change to the floor re-routes
  * every walker (`rehomeNpcs`). Allocation-free.
  */
-export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player: PlayerBody | null = null, pet: NpcBody | null = null): boolean {
+export function wayAheadBlocked(
+  npc: NpcState,
+  npcs: readonly NpcState[],
+  player: PlayerBody | null = null,
+  pet: NpcBody | null = null,
+  visitor: NpcBody | null = null
+): boolean {
   if (npc.pathIndex >= npc.pathLength) return false;
   const dx = npc.path[npc.pathIndex * 2]! - npc.position.x;
   const dz = npc.path[npc.pathIndex * 2 + 1]! - npc.position.z;
@@ -2895,14 +2921,17 @@ export function wayAheadBlocked(npc: NpcState, npcs: readonly NpcState[], player
     const gap = Math.hypot(ox, oz);
     if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
   }
-  // The pet on its storey (#1123): nobody steps on it.
-  if (pet) {
-    const ox = pet.collider.cx - npc.position.x;
-    const oz = pet.collider.cz - npc.position.z;
-    const gap = Math.hypot(ox, oz);
-    if (gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS)) return true;
-  }
-  return false;
+  // The pet on its storey (#1123): nobody steps on it. A visitor on the lot (the delivery, #1207) is a person too.
+  return bodyAhead(npc, pet, ux, uz) || bodyAhead(npc, visitor, ux, uz);
+}
+
+/** Whether a body is close by and roughly ahead of a walker heading (ux, uz). */
+function bodyAhead(npc: NpcState, body: NpcBody | null, ux: number, uz: number): boolean {
+  if (!body) return false;
+  const ox = body.collider.cx - npc.position.x;
+  const oz = body.collider.cz - npc.position.z;
+  const gap = Math.hypot(ox, oz);
+  return gap < 1e-6 || (gap <= BLOCKING_GAP && (ox * ux + oz * uz) / gap > NPC_VIEW_COS);
 }
 
 /**

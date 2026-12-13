@@ -311,6 +311,17 @@ describe('walkers stop for each other', () => {
     expect(wayAheadBlocked(npc, [npc, walker({ position: { x: 1.5, z: 0 } })])).toBe(false);
   });
 
+  it('stops for a visitor on the lot (the delivery, #1207), as for the pet', () => {
+    const npc = walker({}, { x: 2, z: 0 });
+    const visitor = createNpcBody(0.6, 0.05, 0, 0);
+    expect(wayAheadBlocked(npc, [npc], null, null, visitor)).toBe(true);
+    expect(wayAheadBlocked(npc, [npc], null, null, createNpcBody(-0.6, 0, 0, 0))).toBe(false);
+    const random = seeded(3);
+    for (let t = 0; t < 1.2; t += FRAME) stepNpcs([npc], FRAME, OPEN, 0, random, undefined, null, undefined, Number.NaN, null, visitor);
+    expect(npc.mode).toBe('blocked');
+    expect(npc.position.x).toBeLessThan(0.3);
+  });
+
   it('two walkers heading at each other stop rather than pass through', () => {
     const a = walker({ position: { x: -1, z: 0 } }, { x: 2, z: 0 });
     const b = walker({ position: { x: 1, z: 0 } }, { x: -2, z: 0 });
