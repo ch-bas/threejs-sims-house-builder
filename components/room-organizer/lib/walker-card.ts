@@ -10,6 +10,7 @@
 
 import { NEED_KINDS, type NeedKind, type NeedSpot, type NpcNeeds, urgency } from './npc-needs';
 import type { GardenChore } from './garden-chores';
+import type { Expression } from './npc-expression';
 import type { Rect } from './scene-insets';
 
 /** A need this pressing (`urgency`, 0 to 1) shows a bubble: under a fifth full. */
@@ -142,6 +143,8 @@ export interface WalkerCardSnapshot {
   needs: Readonly<NpcNeeds>;
   /** The bubble's need, if one shows: the card says what is missing. */
   wants: NeedKind | null;
+  /** #1209: the expression its face shows; absent reads as content. */
+  expression?: Expression;
 }
 
 /** Where on the page the tap was (client pixels): the card opens beside it. */

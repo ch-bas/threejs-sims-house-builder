@@ -110,6 +110,7 @@ components/
     │   ├── shader-warmup.ts             The first frame's hold while the first scene's shaders compile in parallel: once, with a time limit (#730)
     │   ├── render-quality.ts            Quality tiers per device class: pixel ratio, shadow map, tiles, anisotropy, scenery, settled frame (#760)
     │   ├── sharp-people.ts              Sharper people up close (#1208): when people swap to their sharp bodies (photo mode in view, EXPLORE within a few metres; never on phones or Low), with hysteresis, and when an unworn sharp body is freed
+    │   ├── npc-expression.ts            The walkers' expressions (#1209): pleased after a meal or a chat, tired late at night or low on energy, unhappy when a need nothing reachable meets; how each is drawn (shapes and eyelids) and eased, at once under reduced motion
     │   ├── detail-patterns.ts           Tileable grey wood, fabric and leather images for furniture (#756)
     │   ├── reduced-motion.ts            prefers-reduced-motion query and a one-off read for non-React code
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
@@ -407,6 +408,7 @@ components/
     │   │   ├── builders-pets.ts         The pet's things (#1123): pet bed, bowls, cat tree, pet flap
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── person-face.ts               A person's face moved by its bones (#1196): eyelids, jaw and lip corners from a `FacePose`, at no file cost
+    │   ├── person-expression.ts         A person's expression on its face shapes (#1209: smile, frown, inner brows up): find, pose (only on a change), and strip them from the GLB export
     │   ├── people-model.ts              The people files' loaders (first file, then the six more and the everyday clips side by side, each published as it arrives: `morePeopleBodies`), `addSkeletonClips`, `upperBodyOver` (seated legs, phone in hand), the bodies and their clips per skeleton, `pickBody` and the load stage, cloning (shared geometry and textures), box picking, stable seeds
     │   ├── sharp-people.ts              The sharp bodies (#1208): fetched per body on demand, swapped onto a person in place (geometry, colour map, inverse bind matrices; skeleton, mixer, face and props kept) and back, freed with their buffers and textures; the manager the hook steps
     │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)

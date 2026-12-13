@@ -4,9 +4,9 @@ import type * as ThreeNS from 'three';
 /**
  * A person's face moved by its bones (#1196): the Rocketbox rig carries a
  * face rig (jaw, eyelids, lip corners) the skin follows, so blinks, a
- * talking jaw and a smile cost no bytes; the face shapes (morph targets)
- * would cost about 100 KB a body and are left out of the files
- * (scripts/build-people-rocketbox.mjs). No clip moves these bones (the
+ * talking jaw and a smile cost no bytes; of the face shapes (morph
+ * targets) the files keep only three, for the walkers' expressions
+ * (three/person-expression.ts, #1209). No clip moves these bones (the
  * build holds the face still), so what is written here stays until the
  * next write. The poses (lib/face-motion) are 0 to 1; these are the bone
  * moves at 1, found on the reference rigs, in the bones' own units (the

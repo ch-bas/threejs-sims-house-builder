@@ -26,8 +26,8 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
-- **Contents:** one scene per body with an 80-bone Biped skin; no face
-  shapes; colour textures only (512 px, the cut-outs, hair, lashes and
+- **Contents:** one scene per body with an 80-bone Biped skin; three face
+  shapes (#1209, below); colour textures only (512 px, the cut-outs, hair, lashes and
   `Business_Female_02`'s glasses, 256 px, WebP). people-rb.glb holds
   `Female_Adult_01` and `Male_Adult_01`, the two reference rigs the
   Rocketbox clips were made on (so nothing is rescaled), and nine clips for
@@ -52,9 +52,16 @@ walkers (`PERSON_BODIES` in `lib/person-measures.ts`).
   from the idle's first frame, baked into the rig, and no clip animates
   them; keys are thinned to 15 per second. The face is moved at run time
   by its bones instead (`three/person-face.ts`: blinks, a talking jaw, a
-  smile), which costs no bytes; keeping even a few face shapes (morph
-  targets: blink, smile, a few visemes) would cost about 10 KB of positions
-  and normals per shape per body, some 100 KB a body.
+  smile), which costs no bytes. For the walkers' expressions (#1209) each
+  body keeps three face shapes, each the sum of the ARKit shapes of both
+  sides: `smile` (MouthSmileLeft + Right), `frown` (MouthFrownLeft +
+  Right) and `browsUp` (BrowInnerUp); tired eyes are the eyelid bones half
+  down. They are stored sparse (only the vertices a shape moves, a tenth of
+  the head or fewer), positions and normals as floats, on the head and its
+  cut-outs (a glTF mesh's parts share their shapes): about 9 KB a body, 3 KB
+  gzipped (people-rb.glb +18,616 bytes, +5,819 gzipped; people-rb-more.glb
+  +57,348, +18,301 gzipped). Kept dense, as the release has them, they would
+  be some 100 KB a body. The GLB export leaves them out.
 - **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside

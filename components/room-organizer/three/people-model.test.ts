@@ -141,10 +141,17 @@ describe('people-rb.glb and people-rb-more.glb', () => {
     expect(joined.tracks.some((track) => track.name.startsWith('Bip01_R_Forearm'))).toBe(true);
   });
 
-  it('carries no face shapes', async () => {
+  it('carries only the three face shapes of the expressions (#1209), on the head', async () => {
     const people = await loadAll();
     for (const body of people.bodies) {
-      for (const mesh of skinnedMeshes(body.scene)) expect(mesh.geometry.morphAttributes.position).toBeUndefined();
+      for (const mesh of skinnedMeshes(body.scene)) {
+        const shapes = mesh.geometry.morphAttributes.position;
+        const part = (mesh.material as THREE.Material).name;
+        if (/_head$/.test(part)) expect(shapes, `${body.name} ${part}`).toHaveLength(3);
+        else if (/_body$/.test(part)) expect(shapes).toBeUndefined();
+        // A cut-out drawn by the head's mesh shares its shapes; one of its own has none.
+        else expect([undefined, 3]).toContain(shapes?.length);
+      }
     }
   });
 
