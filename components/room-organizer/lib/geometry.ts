@@ -3,6 +3,7 @@ import { isWallFitting } from './electrical-types';
 import { LOW_PROFILE_MAX_HEIGHT, rotatedHalfExtents, shellWalls } from './footprint';
 import { decorAboveHalfWall, partitionHeight } from './half-walls';
 import { isCeilingHung, isWallHung, mountBand, type MountBand } from './mount-band';
+import { topInFront } from './npc-seats';
 import { INTERIOR_WALL_THICKNESS, interiorWallOpeningSpan, isOpening, isWallMounted } from './opening-snap';
 import { isStackable, isStackSurface, restElevation, restingParent } from './stacking';
 import { interiorWallHeight } from './storeys';
@@ -267,6 +268,8 @@ function pairCollides(a: FurnitureItem, b: FurnitureItem, storeyHeight: number |
 function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly FurnitureItem[], storeyHeight: number | undefined): boolean {
   // A placed person sitting on a seat (#1216) is on it, not in it: only that seat.
   if (sitsOn(a, b) || sitsOn(b, a)) return false;
+  // ...and at the table or desk in front of it, its knees under the top (a tucked dining chair).
+  if (sitsAt(a, b, items) || sitsAt(b, a, items)) return false;
   const onA = restingParent(a, items);
   const onB = restingParent(b, items);
   if (!onA && !onB) return !looseOnSurface(a, b) && !looseOnSurface(b, a) && pairCollides(a, b, storeyHeight);
@@ -286,6 +289,13 @@ function stackedPairCollides(a: FurnitureItem, b: FurnitureItem, items: readonly
 /** Whether `person` is a placed person sitting on `seat` (#1216, lib/person-seat). */
 function sitsOn(person: FurnitureItem, seat: FurnitureItem): boolean {
   return person.type === 'person' && person.sitsOn !== undefined && person.sitsOn === seat.id;
+}
+
+/** Whether `person` sits on a seat with `top` (a table or a desk) in front of it (#1216, `topInFront`). */
+function sitsAt(person: FurnitureItem, top: FurnitureItem, items: readonly FurnitureItem[]): boolean {
+  if (person.type !== 'person' || person.sitsOn === undefined || !person.position || !top.position) return false;
+  if (!items.some((item) => item.id === person.sitsOn)) return false;
+  return topInFront([top], { x: person.position.x, z: person.position.z, rotation: person.rotation ?? 0 }) === top;
 }
 
 /** Small decor on the floor against a surface it could stand on (not a sill: that is in the wall). */

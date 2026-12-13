@@ -266,6 +266,24 @@ describe('collision (#1216)', () => {
     expect(hasCollisions(sat, [...itemsOf(state), box], 8, 8)).toBe(true);
   });
 
+  it('a sitter at a tucked dining chair is no clash with the table in front, only for that sitter', () => {
+    const table = piece('dining-table', 't', 0, 0.6);
+    const chair = piece('dining-chair', 'c', -0.7, 0.6, { rotation: Math.PI / 2 });
+    const state = seatedOn(chair, [table]);
+    const sat = byId(state, 'p');
+    expect(sat.sitsOn).toBe('c');
+    expect(personSeatPose(sat, itemsOf(state))!.atTop).toBe(true);
+    expect(hasCollisions(sat, itemsOf(state), 8, 8)).toBe(false);
+    expect(hasCollisions(table, itemsOf(state), 8, 8)).toBe(false);
+    // Held over the chair, the ghost is clear too.
+    const held = person('h', -0.7, 0.6);
+    expect(hasCollisions(asDropped(held, [table, chair, held]), [table, chair], 8, 8)).toBe(false);
+    // Standing there, or on a seat whose top this isn't, it clashes.
+    const { sitsOn: _on, ...standing } = sat;
+    expect(hasCollisions(standing, [table, chair, standing], 8, 8)).toBe(true);
+    expect(hasCollisions({ ...sat, sitsOn: 'gone' }, [table, chair], 8, 8)).toBe(true);
+  });
+
   it('a person held over a free seat is tested as sitting on it', () => {
     const chair = piece('chair', 'c', 1, 1);
     const held = person('p', 1, 1);
