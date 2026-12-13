@@ -19,6 +19,7 @@
  */
 
 import { collisionReason, type CollisionContext } from './geometry';
+import { SEAT_SHARE_GAP } from './npc-bodies';
 import { isBedType, isNpcSeat, seatPlacesOf, seatSlotIndex, topInFront, type NpcSeat } from './npc-seats';
 import { SIT_FEET_FORWARD } from './person-measures';
 import type { FurnitureItem, SeatPose, Vec2 } from './types';
@@ -390,4 +391,19 @@ export function remapSeats<T extends FurnitureItem>(sources: readonly Pick<Furni
     const on = fresh.get(copy.sitsOn);
     return on === undefined ? withoutSeat(copy) : { ...copy, sitsOn: on };
   });
+}
+
+/**
+ * Whether a placed person sits on `seat` with the hips near (x, z), or
+ * anywhere on it when it is a bed (a bed seats one party): the walkthrough's
+ * player doesn't sit inside a figure (#1216).
+ */
+export function seatTakenByPlaced(items: readonly FurnitureItem[], seat: FurnitureItem, x: number, z: number): boolean {
+  return items.some(
+    (item) =>
+      item.type === 'person' &&
+      item.sitsOn === seat.id &&
+      item.position !== undefined &&
+      (isBedType(seat.type) || Math.hypot(item.position.x - x, item.position.z - z) < SEAT_SHARE_GAP)
+  );
 }

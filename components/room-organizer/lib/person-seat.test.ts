@@ -8,7 +8,7 @@ import { hasCollisions } from './geometry';
 import { buildNpcNav, isFreeAt } from './npc-path';
 import { householdLacks } from './npc-needs';
 import { findNpcSeats, freeNpcSeats, type SeatGround } from './npc-seats';
-import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatUnder, settleSeats } from './person-seat';
+import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats } from './person-seat';
 import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
@@ -334,6 +334,17 @@ describe('the walkers (#1216)', () => {
       expect(Math.sign(left[0]!.x)).toBe(-Math.sign(at.x));
       expect(left[0]!.places).toBe(1);
     }
+  });
+
+  it('the walkthrough’s player doesn’t sit inside a placed sitter, nor on a bed with one', () => {
+    const sofa = piece('sofa', 's', 0, 0, { width: 2 });
+    const [left, middle] = seatPlaces(sofa);
+    const items = itemsOf(seatedOn(sofa, [], { x: middle!.x, z: middle!.z }));
+    expect(seatTakenByPlaced(items, sofa, middle!.x, middle!.z)).toBe(true);
+    expect(seatTakenByPlaced(items, sofa, left!.x, left!.z)).toBe(false);
+    expect(seatTakenByPlaced([sofa], sofa, middle!.x, middle!.z)).toBe(false);
+    const bed = piece('bed', 'b', 0, 0, { width: 1.6 });
+    expect(seatTakenByPlaced(itemsOf(seatedOn(bed)), bed, 0.6, -0.5)).toBe(true);
   });
 
   it('what a house offers still counts a seat a placed person sits on', () => {
