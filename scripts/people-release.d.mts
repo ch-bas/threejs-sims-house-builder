@@ -21,4 +21,4 @@ export interface ReleaseFile {
   target: string;
 }
 
-export function releaseFiles(index: unknown, avatars: readonly string[]): Array<{ archive: { file: string; sha256: string }; files: ReleaseFile[] }>;
+export function releaseFiles(index: unknown, avatars: readonly string[], levels?: readonly string[]): Array<{ archive: { file: string; sha256: string }; files: ReleaseFile[] }>;

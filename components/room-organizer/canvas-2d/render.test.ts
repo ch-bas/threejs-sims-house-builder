@@ -349,6 +349,14 @@ describe('runs on the lot (#915)', () => {
   }
   const section = (id: string, x: number) => makeItem({ id, type: 'fence', width: 2, depth: 0.15, icon: '', position: { x, z: 8 } });
 
+  it('leaves a seated person’s size off, so its seat’s reads (#1216)', () => {
+    const chair = makeItem({ id: 'c', type: 'chair', width: 0.5, depth: 0.5, icon: '', position: { x: 0, z: 0 } });
+    const person = (extra: object) => makeItem({ id: 'p', type: 'person', width: 0.45, depth: 0.3, icon: '', position: { x: 2, z: 0 }, ...extra });
+    expect(textsOf([chair, person({})]).filter((text) => text.startsWith('0.45 m ×'))).toHaveLength(1);
+    expect(textsOf([chair, person({ sitsOn: 'c', position: { x: 0, z: 0 } })]).filter((text) => text.startsWith('0.45 m ×'))).toEqual([]);
+    expect(textsOf([chair, person({ sitsOn: 'c', position: { x: 0, z: 0 } })]).filter((text) => text.startsWith('0.5 m ×'))).toHaveLength(1);
+  });
+
   it('draws a run of sections without a size under each, and keeps the size of a lone one', () => {
     const run = textsOf([section('a', -2), section('b', 0), section('c', 2)]);
     expect(run.filter((text) => text.startsWith('2 m ×'))).toEqual([]);

@@ -17,14 +17,22 @@ interface SeatSurface {
   offset?: number;
 }
 
+/**
+ * The standard sofa's seat cushions' top as a share of its height
+ * (three/builders/builders-seating.ts): 0.51 m on the catalogue's 0.8 m,
+ * under the arms' top. It was 0.74 h over a seat table that said 0.65 h,
+ * which sank a sitter's thighs into the cushions (#1216).
+ */
+export const SOFA_CUSHION_TOP = 0.64;
+
 const SEAT_SURFACES: Readonly<Record<string, SeatSurface>> = {
   // builders-seating.ts: a 0.1 h seat board centred at 0.5 h.
   chair: { fraction: 0.55 },
   'dining-chair': { fraction: 0.55 },
   // The seat lip over the set-back base, its top at 0.575 h.
   armchair: { fraction: 0.575 },
-  // The seat lip over the set-back base, its top at 0.65 h; the cushions on it give under the sitter.
-  sofa: { fraction: 0.65 },
+  // The seat cushions' top, on the lip over the set-back base: the sitter sinks into them (`SEAT_SINKS`).
+  sofa: { fraction: SOFA_CUSHION_TOP },
   // The top board is the item's top.
   bench: { fraction: 1 },
   // builders-seating.ts: the round seat's top is the item's top (#621).
@@ -129,9 +137,27 @@ const SOLID_FRONTS: Readonly<Record<string, number>> = {
  * seat's lip (`UPHOLSTERED_SEAT_LIP`) plus the 4 cm the thighs rest on.
  */
 const SEAT_SINKS: Readonly<Record<string, number>> = {
-  sofa: 0.07,
+  sofa: 0.04,
   armchair: 0.05,
 };
+
+/**
+ * How far a sitting clip's body is lifted (or lowered) so its hips meet a
+ * seat: the seat's surface less its sink, less the height the clip sits at
+ * (`sitSurfaceHeight`, at the sitter's scale); within −5 cm and +20 cm, so
+ * the feet stay near the floor. A child (`child`, #1197) sits on the
+ * cushions, not into them, lifted up to `CHILD_MAX_LIFT`: its feet hang.
+ * The walkers (hooks/use-npcs) and a placed sitter (#1216,
+ * three/builders/builders-people) both sit by it.
+ */
+export function sitLift(seatHeight: number, sink: number, clipSurface: number, child = false): number {
+  // #1197: a child's feet hang whatever it sits on: on the cushion, not into it, lifted as high as it takes.
+  if (child) return Math.min(CHILD_MAX_LIFT, Math.max(-0.05, seatHeight - clipSurface));
+  return Math.min(0.2, Math.max(-0.05, seatHeight - sink - clipSurface));
+}
+
+/** #1197: the most a child is lifted onto a seat (m): up to a bar stool's top from the smallest child's seat height. */
+const CHILD_MAX_LIFT = 0.6;
 
 /** How far a sitter sinks into the seat's cushions (m), 0 for a hard seat. */
 export function seatSink(item: Pick<FurnitureItem, 'type'>): number {

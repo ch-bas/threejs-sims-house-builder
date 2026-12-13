@@ -2,6 +2,15 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
+## [2.8.0] - 2026-12-13
+
+### Added
+- 放在椅子、沙发、长凳或床上的人物会坐下，座位被移动时会站起来 ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216)) <!-- show-me: catalogue -->
+- 住户的表情会显示心情：吃饭或聊天后满足，深夜疲倦，受困时不开心 ([#1209](https://github.com/ch-bas/threejs-sims-house-builder/issues/1209))
+- 客户家庭中的孩子以一个女孩和一个男孩的身份入住，按自己的身高走路、坐下和睡觉 ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
+- 客户穿着工作服到来；铺好一排围栏、树篱或踏脚石后，快递员会来敲门 ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- 在拍照模式中和探索模式下近距离时，人物更清晰：更精细的身体和贴图，只在此时加载 ([#1208](https://github.com/ch-bas/threejs-sims-house-builder/issues/1208))
+
 ## [2.7.0] - 2026-12-12
 
 ### Added

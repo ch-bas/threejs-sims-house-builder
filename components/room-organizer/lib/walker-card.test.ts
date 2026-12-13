@@ -16,7 +16,7 @@ import {
   strandedNeeds,
   walkerMood,
 } from './walker-card';
-import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerName } from './walker-card-text';
+import { NEED_BAR_LABELS, WANT_LINES, walkerActivity, walkerExpressionLabel, walkerName } from './walker-card-text';
 
 function needs(hunger: number, energy: number, fun: number, hygiene = 1): NpcNeeds {
   return { hunger, energy, fun, hygiene };
@@ -91,6 +91,14 @@ describe('what the card says (#906)', () => {
     expect(walkerActivity({ ...idle, using: 'hunger', seated: true })).toBe('Eating');
     expect(walkerActivity({ ...idle, using: 'fun' })).toBe('Having fun');
     expect(walkerActivity({ ...idle, using: 'energy', seated: true, asleep: true })).toBe('Asleep');
+  });
+
+  it('names the expression its face shows, and nothing when content (#1209)', () => {
+    expect(walkerExpressionLabel('pleased')).toBe('Pleased');
+    expect(walkerExpressionLabel('tired')).toBe('Tired');
+    expect(walkerExpressionLabel('unhappy')).toBe('Unhappy');
+    expect(walkerExpressionLabel('content')).toBeNull();
+    expect(walkerExpressionLabel(undefined)).toBeNull();
   });
 
   it('has a label for every bar and a line for every want, in en-GB', () => {

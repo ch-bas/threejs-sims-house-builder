@@ -52,6 +52,7 @@ import type {
   FootprintCutout,
   PersonBodyName,
   PersonPose,
+  SeatPose,
 } from '../lib/types';
 import type { SurfaceTarget } from '../lib/user-images';
 import type { WallPatch } from '../lib/wall-edit';
@@ -139,6 +140,8 @@ export interface LayoutActions {
   setPersonBody(id: string, body: PersonBodyName): void;
   /** The still pose a placed person stands in (#1202). */
   setPersonPose(id: string, pose: PersonPose): void;
+  /** How a placed sitter sits (#1216). */
+  setSeatPose(id: string, pose: SeatPose): void;
   setLocked(id: string, locked: boolean): void;
   toggleMirror(id: string): void;
   /** A door opens out of the room instead of into it, or back (#917). */

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { ALL_BODIES } from '../components/room-organizer/lib/person-measures';
 import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from '../scripts/people-release.mjs';
 
 // The people files are built from a published rocketbox-threejs release (#1213).
@@ -135,6 +136,20 @@ describe('releaseFiles', () => {
     ]);
   });
 
+  it('takes the sharp bodies from the mid archive when asked (#1208)', () => {
+    const withMid = {
+      ...index,
+      archives: { ...index.archives, mid: { file: 'mid.zip', sha256: hash } },
+      avatars: [{ id: 'Female_Adult_01', levels: { ...index.avatars[0]!.levels, mid: { file: 'Female_Adult_01.mid.glb', sha256: hash } } }],
+    };
+    expect(releaseFiles(withMid, ['Female_Adult_01'], ['low', 'mid']).map(({ archive, files }) => [archive.file, files.map((file) => file.target)])).toEqual([
+      ['low.zip', ['Female_Adult_01.low.glb']],
+      ['mid.zip', ['Female_Adult_01.mid.glb']],
+      ['anims.zip', ['animations/rocketbox-anims-female.glb', 'animations/rocketbox-anims-male.glb']],
+    ]);
+    expect(() => releaseFiles(index, ['Female_Adult_01'], ['low', 'mid'])).toThrow(/no mid archive/);
+  });
+
   it('refuses an index without a file or a hash it needs', () => {
     expect(() => releaseFiles(index, ['Male_Adult_01'])).toThrow(/no low level of Male_Adult_01/);
     expect(() => releaseFiles({ ...index, archives: { low: index.archives.low } }, ['Female_Adult_01'])).toThrow(/no animations archive/);
@@ -149,8 +164,21 @@ describe('the committed people files', () => {
   };
 
   it('are the ones the recorded avatar release built', () => {
-    expect(Object.keys(record.files).sort()).toEqual(['people-rb-clips.glb', 'people-rb-more.glb', 'people-rb.glb']);
+    const sharp = ['female', 'male', 'female2', 'male2', 'female3', 'male3', 'female4', 'male4'].map((body) => `people-rb-sharp-${body}.glb`);
+    expect(Object.keys(record.files).sort()).toEqual(['people-rb-children.glb', 'people-rb-clips.glb', 'people-rb-more.glb', 'people-rb-work.glb', 'people-rb.glb', ...sharp].sort());
     for (const [file, hash] of Object.entries(record.files)) expect(sha256(readFileSync(join(ASSETS, file))), file).toBe(hash);
+  });
+
+  it('credit every avatar they hold, in the assets README and the third-party notices (#1207)', () => {
+    const readme = readFileSync(join(ASSETS, 'README.md'), 'utf8');
+    const notices = readFileSync(join(__dirname, '../scripts/third-party-notices.mjs'), 'utf8');
+    const build = readFileSync(join(__dirname, '../scripts/build-people-rocketbox.mjs'), 'utf8');
+    for (const { name, avatar, skeleton, child } of ALL_BODIES) {
+      // A child's rig is its own; it plays its gender's set (#1197).
+      expect(readme, avatar).toContain(`| \`${name}\` | \`${avatar}\` | ${child ? `its own (plays ${skeleton})` : skeleton} |`);
+      expect(notices, avatar).toContain(avatar);
+      expect(build, avatar).toContain(`body: '${name}', avatar: '${avatar}', skeleton: '${skeleton}'${child ? ', child: true' : ''}`);
+    }
   });
 
   it('name that release in the assets README', () => {

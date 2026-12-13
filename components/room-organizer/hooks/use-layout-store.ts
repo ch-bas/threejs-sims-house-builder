@@ -130,6 +130,7 @@ export const layoutStore = createStore<LayoutStoreState>()((set) => {
     setColor: (id, color) => dispatch({ type: 'setColor', id, color }),
     setPersonBody: (id, body) => dispatch({ type: 'setPersonBody', id, body }),
     setPersonPose: (id, pose) => dispatch({ type: 'setPersonPose', id, pose }),
+    setSeatPose: (id, pose) => dispatch({ type: 'setSeatPose', id, pose }),
     setLocked: (id, locked) => dispatch({ type: 'setLocked', id, locked }),
     toggleMirror: (id) => dispatch({ type: 'toggleMirror', id }),
     toggleSwingOut: (id) => dispatch({ type: 'toggleSwingOut', id }),

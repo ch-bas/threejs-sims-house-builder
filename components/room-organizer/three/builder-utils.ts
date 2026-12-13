@@ -1,4 +1,5 @@
 import { OUTSIDE_FACE_ATTRIBUTE } from './outdoor-lamps';
+import type { PersonSeatPose } from '../lib/person-seat';
 import type { FurnitureItem } from '../lib/types';
 import type * as ThreeNS from 'three';
 
@@ -16,6 +17,8 @@ export interface BuilderContext {
   bare?: boolean;
   /** A vegetable patch whose crop isn't ripe (#1122): leaves, no carrots or tomatoes. */
   unripe?: boolean;
+  /** A placed person sitting on a seat (#1216): how high, how deep, at a top, how; absent standing. */
+  seat?: PersonSeatPose;
 }
 
 export type FurnitureBuilder = (ctx: BuilderContext) => ThreeNS.Group;

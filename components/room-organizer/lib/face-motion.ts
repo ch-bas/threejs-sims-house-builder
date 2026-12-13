@@ -29,11 +29,13 @@ export interface FacePose {
   round: number;
   /** Lip corners up and out. */
   smile: number;
+  /** Smiling eyes (#1209): lower lids and cheeks up. */
+  squint: number;
 }
 
 /** A face at rest. */
 export function restingFace(): FacePose {
-  return { blink: 0, jaw: 0, round: 0, smile: 0 };
+  return { blink: 0, jaw: 0, round: 0, smile: 0, squint: 0 };
 }
 
 /** A hash of two integers to [0, 1): stable per person (seed) and per beat (n). */

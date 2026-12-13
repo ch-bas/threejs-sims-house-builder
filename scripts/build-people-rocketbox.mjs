@@ -5,22 +5,36 @@
 //   with the clips every body plays (one set per skeleton), fetched first;
 // - components/room-organizer/assets/people-rb-more.glb: the other six,
 //   meshes and rigs only, fetched once the first file is in. Each plays the
-//   clips of the first body on its skeleton (the same bone names).
+//   clips of the first body on its skeleton (the same bone names);
+// - components/room-organizer/assets/people-rb-work.glb (#1207): people in
+//   work clothes, meshes and rigs only, fetched only when one is shown (a
+//   career client, a delivery). Each plays the clips of the skeleton its rig
+//   is built on, measured here (`rigSkeleton`): some women in uniform are
+//   built on the male one;
+// - components/room-organizer/assets/people-rb-children.glb (#1197): two
+//   children, each on a rig of its own (no reference skeleton's), playing
+//   the set of its gender with the hips scaled to its size at run time
+//   (three/child-people), fetched only when a child is shown;
+// - components/room-organizer/assets/people-rb-sharp-<body>.glb: one per
+//   household body (the eight above; not the work clothes or the
+//   children), its `mid` mesh with 1024 px textures and no clips, fetched only in
+//   photo mode and face to face in EXPLORE (#1208, three/sharp-people.ts),
+//   which swaps its geometry and maps onto a person drawn with the light body.
 //
 // The input is the output of the rocketbox-threejs conversion
 // (https://github.com/ch-bas/rocketbox-threejs): a published release (#1213),
-// or a local checkout's `out/` folder (`<Name>.low.glb` and
+// or a local checkout's `out/` folder (`<Name>.low.glb`, `<Name>.mid.glb` and
 // `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0 sharp@0.35.6
-//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]
+//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb] [people-rb-sharp-<body>.glb …]
 //   node scripts/build-people-rocketbox.mjs --release v0.1.1 --check
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb] [people-rb-sharp-<body>.glb …]
 //
 // With --release, the release's index.json is checked against its SHA-256 in
 // assets/people-source.json when that release is the recorded one, else
-// against the digest GitHub lists for the asset; the low-level archive and
-// the animations archive against the index, and every file taken out of
+// against the digest GitHub lists for the asset; the low- and mid-level
+// archives and the animations archive against the index, and every file taken out of
 // them against its own entry there. Any mismatch stops the build. Nothing
 // is taken from an archive but the files named in the index. --check builds
 // into a temporary folder and compares with the committed files byte for
@@ -35,8 +49,9 @@
 // - one scene per body (lib/person-measures PERSON_BODIES: 'female', 'male',
 //   'female2' …), each the avatar's own rig and its skinned meshes (body,
 //   head, hair/lashes; glasses for Business_Female_02), the `low` mesh;
-// - no face shapes (morph targets), no normal or roughness maps: at house
-//   scale they don't show, and they are most of the bytes;
+// - three face shapes (morph targets: smile, frown, inner brows up; #1209,
+//   `FACE_SHAPES`), sparse; the rest dropped. No normal or roughness maps:
+//   at house scale they don't show, and they are most of the bytes;
 // - colour textures at 512 px (the cut-outs, hair, lashes and glasses, at
 //   256 px), WebP;
 // - the first two bodies' clips from their own skeleton's set (both
@@ -48,7 +63,7 @@
 //   frame of the idle is written into the rig instead (a relaxed hand), so
 //   they cost no tracks. The face is moved at run time instead, by its
 //   bones (three/person-face.ts: blinks, a talking jaw, a smile), which
-//   costs no bytes: the face shapes would cost about 100 KB a body;
+//   costs no bytes: the source's dense face shapes would cost about 100 KB a body;
 // - no meshopt compression: decoding it needs WebAssembly, which the app's
 //   CSP does not allow. Rotations stay 16-bit (core glTF), mesh attributes
 //   stay quantized (KHR_mesh_quantization, decoded natively by GLTFLoader).
@@ -61,16 +76,31 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, withTemporaryFolders } from './people-release.mjs';
 
-/** Kept in step with PERSON_BODIES in lib/person-measures.ts. `clips`: the body that carries its skeleton's set. */
+/**
+ * Kept in step with PERSON_BODIES and WORK_BODIES in lib/person-measures.ts.
+ * `clips`: the body that carries its skeleton's set. `file`: which output
+ * it goes into (0 people-rb.glb, 1 people-rb-more.glb, 3 people-rb-work.glb,
+ * 4 people-rb-children.glb).
+ * `skeleton` is checked against the rig (`rigSkeleton`).
+ */
 const BODIES = [
-  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female', clips: true },
-  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male', clips: true },
-  { body: 'female2', avatar: 'Female_Adult_11', skeleton: 'female' },
-  { body: 'male2', avatar: 'Male_Adult_04', skeleton: 'male' },
-  { body: 'female3', avatar: 'Business_Female_01', skeleton: 'female' },
-  { body: 'male3', avatar: 'Male_Adult_03', skeleton: 'male' },
-  { body: 'female4', avatar: 'Business_Female_02', skeleton: 'female' },
-  { body: 'male4', avatar: 'Male_Adult_09', skeleton: 'male' },
+  { body: 'female', avatar: 'Female_Adult_01', skeleton: 'female', clips: true, file: 0 },
+  { body: 'male', avatar: 'Male_Adult_01', skeleton: 'male', clips: true, file: 0 },
+  { body: 'female2', avatar: 'Female_Adult_11', skeleton: 'female', file: 1 },
+  { body: 'male2', avatar: 'Male_Adult_04', skeleton: 'male', file: 1 },
+  { body: 'female3', avatar: 'Business_Female_01', skeleton: 'female', file: 1 },
+  { body: 'male3', avatar: 'Male_Adult_03', skeleton: 'male', file: 1 },
+  { body: 'female4', avatar: 'Business_Female_02', skeleton: 'female', file: 1 },
+  { body: 'male4', avatar: 'Male_Adult_09', skeleton: 'male', file: 1 },
+  // #1207: work clothes, each one that sits like the everyday bodies on its skeleton (seat, buttocks, shins).
+  { body: 'delivery', avatar: 'Delivery_Male_01', skeleton: 'male', file: 3 },
+  { body: 'business', avatar: 'Business_Male_01', skeleton: 'male', file: 3 },
+  { body: 'builder', avatar: 'Construction_Female_01', skeleton: 'female', file: 3 },
+  { body: 'medic', avatar: 'Medical_Male_02', skeleton: 'male', file: 3 },
+  { body: 'pilot', avatar: 'Pilot_Female_01', skeleton: 'female', file: 3 },
+  // #1197: children, each on a rig of its own (`child`), playing its gender's set with the hips scaled at run time.
+  { body: 'girl', avatar: 'Female_Child_01', skeleton: 'female', child: true, file: 4 },
+  { body: 'boy', avatar: 'Male_Child_01', skeleton: 'male', child: true, file: 4 },
 ];
 
 /**
@@ -115,12 +145,39 @@ const EXTRA_CLIPS = [
   { name: 'sitDownTable', from: 'sit_down_table', loop: false },
   { name: 'standUpTable', from: 'stand_up_table', loop: false, after: 'sitDown' },
 ];
+/**
+ * The face shapes each body keeps (#1209), each the sum of the ARKit shapes
+ * named (both sides in one): enough for a smile, a frown and raised (inner)
+ * brows. Tired eyes are the eyelid bones half shut (three/person-face.ts),
+ * which costs nothing. Stored sparse (only the vertices a shape moves, a
+ * tenth of the head or fewer), positions only: their normal deltas cost
+ * three times the bytes and don't show at house scale or in a photo.
+ * Floats: glTF Transform 4.5.1 writes a normalized sparse accessor's values
+ * as its denormalized floats cast to integers, all zeros.
+ * Order matters: the run time reads them by these names (three/person-expression.ts).
+ */
+const FACE_SHAPES = [
+  { name: 'smile', from: ['AK_44_MouthSmileLeft', 'AK_45_MouthSmileRight'] },
+  { name: 'frown', from: ['AK_30_MouthFrownLeft', 'AK_31_MouthFrownRight'] },
+  { name: 'browsUp', from: ['AK_03_BrowInnerUp'] },
+];
 const FPS = 15;
 const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
 
 const ASSETS = 'components/room-organizer/assets';
-const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb'].map((file) => path.join(ASSETS, file));
+/**
+ * The sharp bodies (#1208): the level they are taken from and their texture
+ * sizes (colour, cut-outs). One file per body, so a photo of two people
+ * fetches two.
+ */
+const SHARP = { level: 'mid', texture: 1024, cutout: 512 };
+const sharpFile = (body) => `people-rb-sharp-${body}.glb`;
+/** The bodies with a sharp file: the household's eight (files 0 and 1). */
+const SHARP_BODIES = BODIES.filter((spec) => spec.file <= 1);
+const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb', 'people-rb-children.glb', ...SHARP_BODIES.map(({ body }) => sharpFile(body))].map((file) =>
+  path.join(ASSETS, file)
+);
 /** The avatar release the committed files were built from, and their hashes (written by a release build). */
 const SOURCE_RECORD = path.join(ASSETS, 'people-source.json');
 const REPOSITORY = 'ch-bas/rocketbox-threejs';
@@ -140,8 +197,8 @@ let src = folder;
 function usage(problem) {
   if (problem) console.error(problem);
   console.error(
-    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]\n' +
-      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb]',
+    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]\n' +
+      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]',
   );
   process.exit(1);
 }
@@ -172,7 +229,7 @@ async function releaseFolder(tag, folder) {
   const { base, index, sha256: indexHash } = await releaseIndex(tag);
   const dir = await folder('people-release-');
   await mkdir(path.join(dir, 'animations'));
-  const plan = releaseFiles(index, BODIES.map(({ avatar }) => avatar));
+  const plan = releaseFiles(index, BODIES.map(({ avatar }) => avatar), ['low', SHARP.level]);
   for (const { archive, files } of plan) {
     const bytes = await download(`${base}/${archive.file}`);
     verify(archive.file, bytes, archive.sha256);
@@ -349,19 +406,48 @@ function addClips(doc, nodes, anims, skeleton, specs, prefix, owner = 'body') {
   }
 }
 
-async function buildBody({ body, avatar, skeleton, clips }) {
-  const doc = await io.read(path.join(src, `${avatar}.low.glb`));
+/**
+ * The rest-pose leg length (pelvis to left foot, m) of a rig, from its
+ * nodes' transforms: the reference rigs' tell the skeletons apart.
+ */
+function legLength(doc) {
+  const nodes = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const at = (name) => {
+    const node = nodes.get(name);
+    if (!node) throw new Error(`no ${name} bone`);
+    const m = node.getWorldMatrix();
+    return [m[12], m[13], m[14]];
+  };
+  const [a, b] = [at(PELVIS), at('Bip01 L Foot')];
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+
+const referenceLegs = new Map();
+/**
+ * The skeleton a rig is built on (#1207): the reference rig's whose leg
+ * length it has within 0.5 %, else null (the children). Some women in
+ * uniform are built on the male one, so a name or a gender doesn't say.
+ */
+async function rigSkeleton(doc) {
+  const legs = legLength(doc);
+  for (const [skeleton, avatar] of [['female', 'Female_Adult_01'], ['male', 'Male_Adult_01']]) {
+    if (!referenceLegs.has(skeleton)) referenceLegs.set(skeleton, legLength(await io.read(path.join(src, `${avatar}.low.glb`))));
+    if (Math.abs(legs / referenceLegs.get(skeleton) - 1) <= 0.005) return skeleton;
+  }
+  return null;
+}
+
+async function buildBody({ body, avatar, skeleton, clips, child }, level = 'low') {
+  const doc = await io.read(path.join(src, `${avatar}.${level}.glb`));
+  const rig = await rigSkeleton(doc);
+  // A child is on a rig of its own and plays its gender's set (`skeleton`).
+  const expected = child ? null : skeleton;
+  if (rig !== expected) throw new Error(`${avatar} is built on the ${rig ?? 'no reference'} skeleton, not ${expected ? `the ${expected} one` : 'one of its own'}`);
   const root = doc.getRoot();
   root.listScenes()[0].setName(body);
-  // No face shapes.
+  // A few face shapes (#1209), the rest dropped.
   for (const mesh of root.listMeshes()) {
-    for (const prim of mesh.listPrimitives()) {
-      for (const target of prim.listTargets()) {
-        prim.removeTarget(target);
-        target.dispose();
-      }
-    }
-    mesh.setWeights([]);
+    keepFaceShapes(doc, mesh, avatar);
     mesh.setName(`${body}-${mesh.getName()}`);
   }
   for (const material of root.listMaterials()) {
@@ -371,15 +457,68 @@ async function buildBody({ body, avatar, skeleton, clips }) {
     material.setMetallicFactor(0);
   }
   const nodes = new Map(root.listNodes().map((n) => [n.getName(), n]));
+  // A sharp body lends only its geometry, skins and maps (three/sharp-people).
+  if (level !== 'low') return doc;
 
   const anims = await io.read(path.join(src, 'animations', `rocketbox-anims-${skeleton}.glb`));
   addClips(doc, nodes, anims, skeleton, CLIPS, clips ? body : null);
   return doc;
 }
 
+/**
+ * Replaces a mesh's face shapes with `FACE_SHAPES` (each the sum of its
+ * sources), sparse, positions only (no normal deltas).
+ * A mesh with no shapes (the body) keeps none.
+ */
+function keepFaceShapes(doc, mesh, avatar) {
+  const names = mesh.getExtras()?.targetNames ?? [];
+  const prims = mesh.listPrimitives();
+  const hasTargets = prims.some((prim) => prim.listTargets().length > 0);
+  for (const prim of prims) {
+    const sources = prim.listTargets();
+    if (hasTargets) {
+      for (const shape of FACE_SHAPES) {
+        const indices = shape.from.map((name) => names.indexOf(name));
+        if (indices.some((i) => i < 0 || !sources[i])) throw new Error(`${avatar} has no ${shape.from.join(' or ')}`);
+        const target = doc.createPrimitiveTarget(shape.name);
+        target.setAttribute('POSITION', summed(doc, indices.map((i) => sources[i].getAttribute('POSITION'))));
+        prim.addTarget(target);
+      }
+    }
+    for (const target of sources) {
+      prim.removeTarget(target);
+      target.dispose();
+    }
+  }
+  mesh.setWeights(hasTargets ? FACE_SHAPES.map(() => 0) : []);
+  const extras = { ...mesh.getExtras() };
+  if (hasTargets) extras.targetNames = FACE_SHAPES.map((shape) => shape.name);
+  else delete extras.targetNames;
+  mesh.setExtras(extras);
+}
+
+/**
+ * The sum of some accessors' elements, as a sparse float accessor. Deltas
+ * under a hundredth of a millimetre (the source's 16-bit steps) are none.
+ */
+function summed(doc, accessors) {
+  const count = accessors[0].getCount();
+  const size = accessors[0].getElementSize();
+  const array = new Float32Array(count * size);
+  const el = [];
+  for (let i = 0; i < count; i++) {
+    for (let k = 0; k < size; k++) {
+      let sum = 0;
+      for (const accessor of accessors) sum += accessor.getElement(i, el)[k];
+      array[i * size + k] = Math.abs(sum) < 1e-5 ? 0 : Math.fround(sum);
+    }
+  }
+  return doc.createAccessor().setType(accessors[0].getType()).setArray(array).setSparse(true);
+}
+
 /** Merges the bodies into one document and writes it (see the header). */
-async function writeFile(file, specs) {
-  const [doc, ...rest] = await Promise.all(specs.map(buildBody));
+async function writeFile(file, specs, level = 'low') {
+  const [doc, ...rest] = await Promise.all(specs.map((spec) => buildBody(spec, level)));
   for (const other of rest) mergeDocuments(doc, other);
   const root = doc.getRoot();
   root.setDefaultScene(root.listScenes()[0]);
@@ -387,18 +526,43 @@ async function writeFile(file, specs) {
   for (const extension of root.listExtensionsUsed()) {
     if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
   }
+  const [texture, cutout] = level === 'low' ? [512, 256] : [SHARP.texture, SHARP.cutout];
   await doc.transform(
     prune(),
     dedup(),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [256, 256], quality: 80 }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [512, 512], quality: 80 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /opacity/, resize: [cutout, cutout], quality: 80 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', pattern: /^(?!.*opacity)/, resize: [texture, texture], quality: 80 }),
     unpartition()
   );
   await io.write(file, doc);
+  if (level !== 'low') await sameSkins(specs[0], doc);
   const anims = root.listAnimations().map((a) => a.getName());
   console.log(`wrote ${file}: ${root.listScenes().map((s) => s.getName()).join(', ')}; ${anims.length} clips`);
 }
 
+
+/**
+ * A sharp body's meshes must skin to the light body's joints in the same
+ * order: the run time keeps the light skeleton and swaps only the geometry
+ * (three/sharp-people.ts). Matched by material, which names each part.
+ */
+async function sameSkins({ avatar }, sharpDoc) {
+  const joints = (doc) => {
+    const byMaterial = new Map();
+    for (const node of doc.getRoot().listNodes()) {
+      const skin = node.getSkin();
+      const mesh = node.getMesh();
+      if (!skin || !mesh) continue;
+      const names = skin.listJoints().map((joint) => joint.getName()).join('|');
+      for (const prim of mesh.listPrimitives()) byMaterial.set(prim.getMaterial()?.getName(), names);
+    }
+    return byMaterial;
+  };
+  const light = joints(await io.read(path.join(src, `${avatar}.low.glb`)));
+  const sharpJoints = joints(sharpDoc);
+  const same = light.size === sharpJoints.size && [...light].every(([material, names]) => sharpJoints.get(material) === names);
+  if (!same) throw new Error(`${avatar}: the ${SHARP.level} level doesn't skin like the low one`);
+}
 
 /**
  * The everyday clips (see EXTRA_CLIPS): a bare rig, one node per bone the
@@ -438,11 +602,14 @@ async function main(folder) {
   const source = release ? await releaseFolder(release, folder) : null;
   if (source) src = source.dir;
   const checkDir = check ? await folder('people-check-') : null;
-  const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : [0, 1, 2].map((i) => positional[i] ?? COMMITTED[i]);
-  const [output, outputMore, outputClips] = outputs;
-  await writeFile(output, BODIES.filter((spec) => spec.clips));
-  await writeFile(outputMore, BODIES.filter((spec) => !spec.clips));
+  const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : COMMITTED.map((file, i) => positional[i] ?? file);
+  const [output, outputMore, outputClips, outputWork, outputChildren, ...outputSharp] = outputs;
+  await writeFile(output, BODIES.filter((spec) => spec.file === 0));
+  await writeFile(outputMore, BODIES.filter((spec) => spec.file === 1));
   await writeClips(outputClips);
+  await writeFile(outputWork, BODIES.filter((spec) => spec.file === 3));
+  await writeFile(outputChildren, BODIES.filter((spec) => spec.file === 4));
+  for (const [i, spec] of SHARP_BODIES.entries()) await writeFile(outputSharp[i], [spec], SHARP.level);
   if (checkDir) {
     // --check: the rebuild against the committed files and the recorded hashes.
     const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));
@@ -468,7 +635,7 @@ async function main(folder) {
       url: `https://github.com/${REPOSITORY}/releases/tag/${release}`,
       index: source.indexHash,
       upstream: { repository: upstream.repository, commit: upstream.commit },
-      archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar)).map(({ archive }) => [archive.file, archive.sha256])),
+      archives: Object.fromEntries(releaseFiles(source.index, BODIES.map(({ avatar }) => avatar), ['low', SHARP.level]).map(({ archive }) => [archive.file, archive.sha256])),
       files,
     };
     await writeBytes(SOURCE_RECORD, `${JSON.stringify(record, null, 2)}\n`);

@@ -9,6 +9,7 @@ import {
   moveNpcBody,
   seatTakenByPlayer,
   seatTakenByWalker,
+  setVisitorBody,
   withNpcBodies,
 } from './npc-bodies';
 import { advanceWalker, boxCollider, type WalkerState } from './walk-collision';
@@ -131,5 +132,23 @@ describe('the pet among them (#1123)', () => {
     expect(withNpcBodies(colliders, none, cache, pet)).toBe(withPet);
     expect(withNpcBodies(colliders, none, cache, null)).toBe(colliders);
     expect(createNpcHandOff().pet).toBeNull();
+  });
+});
+
+describe('a visitor on the lot (#1207)', () => {
+  it('is one more body for the player and the walkers while it is there, and none after', () => {
+    const handOff = createNpcHandOff();
+    const walker = createNpcBody(1, 1, 0, 0);
+    handOff.bodies = [walker];
+    const visitor = createNpcBody(0, -6, 0, 0);
+    setVisitorBody(handOff, visitor);
+    expect(handOff.visitor).toBe(visitor);
+    expect(handOff.bodies).toEqual([walker, visitor]);
+    const shown = handOff.bodies;
+    setVisitorBody(handOff, visitor);
+    expect(handOff.bodies).toBe(shown);
+    setVisitorBody(handOff, null);
+    expect(handOff.visitor).toBeNull();
+    expect(handOff.bodies).toEqual([walker]);
   });
 });

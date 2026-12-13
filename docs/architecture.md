@@ -54,7 +54,7 @@ scripts/
 ├── smoke-test.mjs                       CI: the export at its basePath in headless Chrome: errors, CSP, engine start, 404 page, chunk reload (#561), offline with and without people (#933, #1210)
 ├── build-icons.mjs                      Renders the app/ icon rasters and the preview image from SVG (Playwright, not part of the build)
 ├── build-person-portraits.mjs         Renders assets/person-portraits.webp, the eight people's portraits for the person picker (#1201), from the people files (Playwright, not part of the build)
-├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb and people-rb-clips.glb: the people, eight Microsoft Rocketbox avatars, and the clips, one set per skeleton (the everyday ones in the third file), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
+├── build-people-rocketbox.mjs           Builds assets/people-rb.glb, people-rb-more.glb, people-rb-clips.glb, people-rb-work.glb, people-rb-children.glb and the eight people-rb-sharp-<body>.glb: the people, eight Microsoft Rocketbox avatars, five in work clothes (each rig's skeleton measured, #1207) and two children on rigs of their own (#1197), and the clips, one set per skeleton (the everyday ones in the third file), and each body's sharp level (#1208), from a rocketbox-threejs release (--release, --check) or a local out/ folder (#1213)
 ├── people-release.mjs                   The release checks of build-people-rocketbox.mjs: SHA-256, the named entries of a zip, the files a build takes from a release's index, downloads with a time limit, temporary folders that never outlive the build (#1213)
 └── people-release.d.mts                 Types of people-release.mjs's exports, for its test
 components/
@@ -109,6 +109,9 @@ components/
     │   ├── contact-shadow.ts            What a storey's baked floor contact map shows: item patches (people and pets at the feet, #670), the walkers' sun streak and slope maths (#670), wall bands, doors and holes wiped (#754)
     │   ├── shader-warmup.ts             The first frame's hold while the first scene's shaders compile in parallel: once, with a time limit (#730)
     │   ├── render-quality.ts            Quality tiers per device class: pixel ratio, shadow map, tiles, anisotropy, scenery, settled frame (#760)
+    │   ├── sharp-mode.ts                When people are sharp (#1208): photo mode, EXPLORE, never on phones, Low or the plan; apart so the first chunk carries only this
+    │   ├── sharp-people.ts              Sharper people up close (#1208): when people swap to their sharp bodies (photo mode in view, EXPLORE within a few metres; never on phones or Low), with hysteresis, and when an unworn sharp body is freed
+    │   ├── npc-expression.ts            The walkers' expressions (#1209): pleased after a meal or a chat, tired late at night or low on energy, unhappy when a need nothing reachable meets; how each is drawn (shapes, eyelids, smiling eyes by the face bones) and eased, at once under reduced motion; the chat's bone smile gives way to the pleased shape (`boneSmileUnder`)
     │   ├── detail-patterns.ts           Tileable grey wood, fabric and leather images for furniture (#756)
     │   ├── reduced-motion.ts            prefers-reduced-motion query and a one-off read for non-React code
     │   ├── persistence.ts               Active-layout localStorage I/O, save-failure reasons, dated recovery copies (two kept)
@@ -206,10 +209,11 @@ components/
     │   ├── walker-card-text.ts          The walker card's words (#906): seeded first names (unique across the house), the activity line, bar labels and what is missing; loaded with the card
     │   ├── seat-surface.ts              Sitting-surface height per seat type, from the builders: one table for the walkers and the seated player (#623); where each backrest's inner face is; where a sofa's or an armchair's base stops under the seat, and how far a sitter sinks into its cushions
     │   ├── paper-hold.ts                Where a newspaper held in both hands sits (#1205): level across the hands, its lower edge in the fingers, its top leaning back to the reader
-    │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed, where the table clips start and end) and the seat rules drawn from them
+    │   ├── person-measures.ts           The eight bodies (`PERSON_BODIES`, which file, which skeleton), the work bodies (`WORK_BODIES`, `CLIENT_BODIES`, #1207), each skeleton's measures (hips behind the feet, seat height, buttocks, shins, walk speed, where the table clips start and end) and the seat rules drawn from them
     │   ├── table-sit.ts                 Sitting down at a table from the side and getting up (#1203): where the walker's group stands for each table clip, so the cuts between them land on the same pose
     │   ├── asset-url.ts                 A static asset's URL without the doubled slash the Pages assetPrefix leaves, so the service worker's precache matches (#1201)
     │   ├── person-look.ts               Who a placed person is and how they stand (#1201, #1202): `personBody` and `personPose` (absent is what the id's hash gives, as before), the storey's next body for the catalogue card
+    │   ├── person-seat.ts               A placed person sitting on a seat (#1216): `sitsOn`/`seatPlace`/`seatPose`, the seat's places (the walkers' slots), the reducer's settle (sit on drop, stand up when the seat moves or goes), schema pruning, what the builder is told
     │   ├── stacking.ts                  Free stacking (#1115): surface levels per type, rests (`restsOn`/`restLevel`), the reducer's settle, drag spot finding
     │   ├── walk-input.ts                Walkthrough frame-time cap, which keydowns walk (no Ctrl/Cmd/Alt chords), E to interact, keys typed into a field ignored, and `isComposingKey` (a press the IME takes is no shortcut or commit, #1050)
     │   ├── walk-world.ts                What the walker stands on: floor plates, stair treads as a ramp, porch and steps, sloped lot
@@ -243,6 +247,8 @@ components/
     │   ├── street.ts                    Window sills, recessed entrance, frontage
     │   ├── delivery-candidate.ts        Which items "Check delivery" is offered for (#1109): placed, indoors, large; apart so the route check loads on the first press
     │   ├── delivery-route.ts            "Will it fit?" (#1109): a large item's carry route from the front door on a grid inflated by its thinnest side, each door checked every way (diagonal depth, turn space), stairs (width, headroom, winder turn); first pinch point
+    │   ├── delivery-request.ts          The delivery's request (#1207): a run of three garden pieces or more bought sends for it (requestDelivery, subscribeDeliveries), apart so the editor never loads the route statically
+    │   ├── delivery-visit.ts            The delivery (#1207), loaded with the first one: its route from the street to a ground-storey door (a front one first, else round the house to a side or back door; none without a door) over the whole lot's nav grid (round fences, through a gap, on the slope; along the pavement on a pavement frontage), its pose at a time (in, knock, wait, out), the knock at chest height (`knockClipTime`), where the parcel goes, and `deliverySiteKey` (what ends a visit)
     │   ├── dormers.ts                   Dormer slope fitting + opening layout; dormers swapping across when a gable's ridge turns, the ones a pitch can't take (#916)
     │   ├── roof-shape.ts                The roof's shape: peak height, pitch, ridge axis, eave overhang, the party walls that rule out a north–south ridge; read by the roof, dormers, GLB, street and camera framing (#916); the two wings of a pitched roof over an L (`lRoofWings`, #785)
     │   ├── l-roof.ts                    Gable and hipped roofs over an L (#785): the wings' convex solids joined into one closed body (valleys cut where the slopes meet), and the fascia runs along the eaves; pure, read by three/roof.ts
@@ -279,6 +285,7 @@ components/
     │   ├── career/                      Architect career (#1022–#1030, #1036): types.ts holds the shared shapes (Commission, CommissionRef, MoveInResult, CareerState, CareerLevel, AppMode)
     │   │   ├── levels.ts                Reputation levels and what each opens (#1026)
     │   │   ├── commissions.ts           Seeded commissions: generateCommission, offersFor (never an id already in the history: the next seed's client instead), commissionFromRef (#1022); household, lot, wishes, funds priced from the cheapest basic items that meet every wish × a slack by level; commissionLayout (the empty lot, hard budget on); a house stores the brief itself in its ref (commissionFromRef never regenerates; repairBrief (fee always worked out with feeFor, funds capped at twice budgetCeiling, the level's wish count) / repairCommission for lib/schema.ts, daily refs checked against dailySeed); commissionTermsBroken
+    │   │   ├── client-bodies.ts         Who the household at the hand-over is drawn as (#1207, #1197): householdBodies by each name's list (`nameGender`), the first grown-up under 65 (the client) in work clothes of their gender, elders in the oldest-looking everyday bodies, the other grown-ups in everyday bodies, no two alike, children as the girl or the boy; householdScales (a child's size by age, 0.8–1); the same faces every time
     │   │   ├── wishes.ts                Clients' wishes (#1022): each WishId a pure predicate over the house (checkWish → met, have, need; indoor wishes count only what stands inside the walls, children share a detected room, a chair serves the nearest desk or table only), its label and the reason it isn't met, whose it is; loaded with the career's chunk
     │   │   ├── wish-data.ts             The wishes' data (#1022): what furniture counts as what, the numbers, which trait asks for which wish, and what meeting each costs (wishShopping); the commission generator reads only this, so the checks load with the career (wishes.ts re-exports it)
     │   │   ├── names.ts                 Name pools (#1022): first-name keys and household kinds, traits and lot kinds, shown through the careerClients dictionary
@@ -406,7 +413,10 @@ components/
     │   │   ├── builders-pets.ts         The pet's things (#1123): pet bed, bowls, cat tree, pet flap
     │   │   └── builders-structure.ts    Door, window, stairs
     │   ├── person-face.ts               A person's face moved by its bones (#1196): eyelids, jaw and lip corners from a `FacePose`, at no file cost
+    │   ├── person-expression.ts         A person's expression on its face shapes (#1209: smile, frown, inner brows up): find, pose (only on a change), and strip them from the GLB export
+    │   ├── walker-faces.ts              The walkers' expressions at work (#1209), loaded once the walkers start, in a chunk of their own: the expression now, eased onto the shapes, pleased after a meal or a chat, kept through a redress
     │   ├── people-model.ts              The people files' loaders (first file, then the six more and the everyday clips side by side, each published as it arrives: `morePeopleBodies`), `addSkeletonClips`, `upperBodyOver` (seated legs, phone in hand), the bodies and their clips per skeleton, `pickBody` and the load stage, cloning (shared geometry and textures), box picking, stable seeds
+    │   ├── sharp-people.ts              The sharp bodies (#1208): fetched per body on demand, swapped onto a person in place (geometry, colour map, inverse bind matrices; skeleton, mixer, face and props kept) and back, freed with their buffers and textures; the manager the hook steps
     │   ├── pet-figure.ts                The walking pet's procedural figure and poses: trot, stand, eat, curled-up nap (#1123, loaded with the pet's runtime)
     │   ├── room-builder.ts              Floor + walls (yOffset, ghosting); an upper storey's slab under its floor (#653)
     │   ├── building-export.ts           The whole building as a named graph, for the GLB export
@@ -457,6 +467,8 @@ components/
     │   ├── model-loader.ts              GLTFLoader parse of an imported model's bytes (#1179, loaded with import()): images decoded from buffer views with createImageBitmap (no blob: URLs) and dropped unless they decode at their checked size, lights and cameras dropped, geometry and textures marked shared
     │   ├── walker-moods.ts              Mood diamonds over the walkers while a walker card is open: one unlit instanced mesh, one draw call, uploads only on change (#617)
     │   ├── walker-props.ts              What the walkers hold (#1205): the newspaper's shared shape and printed page, each walker's paper, and holding it in the hands every step it shows
+    │   ├── child-people.ts              Children (#1197): their gender's clips with the hips' track scaled by the child's hip height over the rig's (restHipHeight, childHipScale, scaleHipClip)
+    │   ├── extra-people.ts              The people files shown only on demand: work clothes (#1207) and children (#1197), each fetched once one is shown and the first people file is in, added to the model (`extendPeopleModel`), 20 s timeout, retried on a later need after a doubling back-off (`extraPeopleFailed`); bodyNamed (a body asked for by name, else the first on its skeleton)
     │   ├── outdoor-lamps.ts             Keeps indoor lamps off outdoor materials: shared per-slot mask, patched light chunk (#664); the roof, and the outside face of shell walls and dormers (#814)
     │   ├── outdoor.ts                   Garden / path / bush scenery; perimeter trees merged per part
     │   └── sky.ts                       World-space sky dome, clouds and sun disc, painted from the sky profile (#761)
@@ -480,7 +492,10 @@ components/
     ├── assets/people-rb.glb             The first two people, a woman and a man from Microsoft Rocketbox (MIT), and every body's clips, see assets/README.md
     ├── assets/people-rb-more.glb        Six more people, three women and three men (meshes and rigs, no clips), fetched after people-rb.glb
     ├── assets/people-rb-clips.glb       The everyday clips (meals, sitting down at a table from the side and getting up, the desk, phones, a yawn, chats, cooking, the stroll), one set per skeleton on a bare rig, fetched with people-rb-more.glb
-    ├── assets/people-source.json         The rocketbox-threejs release the three people files were built from, its index's and archives' SHA-256 and the files' own (written by build-people-rocketbox.mjs --release, #1213)
+    ├── assets/people-rb-work.glb        Five people in work clothes (#1207: delivery, business, builder, paramedic, pilot), meshes and rigs, fetched only when a career client or the delivery shows
+    ├── assets/people-rb-children.glb    Two children (#1197: girl, boy), meshes and rigs of their own, fetched only when a career household's child shows
+    ├── assets/people-rb-sharp-female.glb, people-rb-sharp-male.glb, people-rb-sharp-female2.glb, people-rb-sharp-male2.glb, people-rb-sharp-female3.glb, people-rb-sharp-male3.glb, people-rb-sharp-female4.glb, people-rb-sharp-male4.glb  The eight people's sharp bodies, one file each (the unsimplified mesh, 1024 px maps, no clips), fetched only in photo mode and face to face in EXPLORE (#1208)
+    ├── assets/people-source.json         The rocketbox-threejs release the people files were built from, its index's and archives' SHA-256 and the files' own (written by build-people-rocketbox.mjs --release, #1213)
     ├── assets/person-portraits.webp     The eight bodies' portraits, one 96 px cell each in PERSON_BODIES order, for the person picker and the catalogue card (scripts/build-person-portraits.mjs)
     ├── hooks/
     │   ├── layout-reducer.ts            Action union + reducer (withActiveFloor)
@@ -508,12 +523,17 @@ components/
     │   ├── use-editor-photo.ts          Photo mode as the editor runs it: the scene's hour and weather from the view store, shot presets writing them and framing the camera (#912)
     │   ├── use-photo-album.ts           One house's album photos, newest first, kept current across saves and deletes (#912)
     │   ├── use-walkthrough.ts           Walkthrough: PointerLock + WASD, touch look + stick, stairs, doors, sitting, floor changes
+    │   ├── use-delivery-visit.ts        Draws the delivery (#1207) on the frame budget with the walkers on (not in the plan, a move-in or reduced motion): fetches the work clothes, walks the route with a parcel, sets it down, knocks (the doors' sound), walks back out, then goes; a body for the player and the walkers (`setVisitorBody`), hidden while an upper storey is active, ended by a change to the site under its route
     │   ├── use-people-model.ts          Loads the people files the first time a person or a walker needs them, people-rb.glb then people-rb-more.glb and people-rb-clips.glb; returns the load stage (walkers are dressed at 2, take the clips in place at 3)
+    │   ├── sharp-capture.ts             Captures and the sharp people (#1208): a photo waits up to 1.5 s for bodies in frame still loading, a 360° sharpens all round its eye, a clip keeps the set it started with
+    │   ├── sharp-people-runner.ts       The sharp people at work (#1208), loaded lazily with the swap code: four checks a second on the frame budget, the captures' probe, and everything freed on stop
+    │   ├── use-sharp-people.ts          Whether people are sharp now (#1208), and the lazily loaded runner (sharp-people-runner.ts) while photo mode or EXPLORE lasts
     │   ├── use-imported-models.ts       Pins the imported models the house names and says once when one isn't on this device (#1179)
     │   ├── use-npcs.ts                  Animated walkers per storey (keyed by floor id, parked while not drawn): spawn, route-following step, re-route on floor edits; giving way, sitting, activities and their clips, chats in turns, waving at the player, faces
     │   ├── use-pet.ts                   The pet in EXPLORE (#1123): loads its runtime with import() while a pet is placed, steps it on the frame budget
     │   ├── pet-runtime.ts               The pet's runtime (#1123, lazy): hides the placed pet, walks the figure on the walkers' nav (out through a pet flap in garden hours), parks it with its storey (the placed pet shows meanwhile), shares its body with the walkers and the player and steps out of the player's way, never stopping in a doorway
     │   ├── use-weather.ts               Rain / snow clock on the frame budget
+    │   ├── use-extra-people.ts          Fetches an on-demand people file (work clothes #1207, children #1197) when a household that has one arrives, and says whether it is pending, in or failed
     │   ├── use-scene-clock.ts           The time of day: the auto cycle (a quarter hour per 250 ms) and the stable step for `[` / `]` and the walk HUD's clock (#688)
     │   ├── use-ambience.ts              Rain on the roof, footsteps, birds, crickets and doors in EXPLORE, the sound tile's third setting (#911): steps and calls on the frame budget, muted while hidden
     │   ├── use-camera-presets.ts        Iso/top/front/corner + fit + focus; frames the house on compact screens; the camera pad's orbit and zoom; the floor switch's eased slide to the new storey (#930)

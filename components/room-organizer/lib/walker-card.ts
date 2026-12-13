@@ -10,6 +10,7 @@
 
 import { NEED_KINDS, type NeedKind, type NeedSpot, type NpcNeeds, urgency } from './npc-needs';
 import type { GardenChore } from './garden-chores';
+import type { Expression } from './npc-expression';
 import type { Rect } from './scene-insets';
 
 /** A need this pressing (`urgency`, 0 to 1) shows a bubble: under a fifth full. */
@@ -142,6 +143,8 @@ export interface WalkerCardSnapshot {
   needs: Readonly<NpcNeeds>;
   /** The bubble's need, if one shows: the card says what is missing. */
   wants: NeedKind | null;
+  /** #1209: the expression its face shows; absent reads as content. */
+  expression?: Expression;
 }
 
 /** Where on the page the tap was (client pixels): the card opens beside it. */
@@ -211,7 +214,7 @@ export function createWalkerCards(): WalkerCards {
 
 /** Bars move in whole percents: a publish that changes nothing the card shows re-renders nothing. */
 function sameCard(a: WalkerCardSnapshot, b: WalkerCardSnapshot | null): boolean {
-  if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants) return false;
+  if (!b || a.id !== b.id || a.seed !== b.seed || a.wants !== b.wants || (a.expression ?? 'content') !== (b.expression ?? 'content')) return false;
   const da = a.doing;
   const db = b.doing;
   if (da.asleep !== db.asleep || da.seated !== db.seated || da.seeking !== db.seeking || da.using !== db.using || (da.chore ?? null) !== (db.chore ?? null)) return false;

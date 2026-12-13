@@ -241,6 +241,84 @@ export function isNpcSeat(item: Pick<FurnitureItem, 'type' | 'sofaShape'>): bool
  * bed, is left out.
  */
 export function findNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
+  return seatSlots(items, ground);
+}
+
+/**
+ * #1216: the seats the live walkers may take: `findNpcSeats` less the
+ * places the placed people sitting on them have (lib/person-seat). A
+ * seat's place with a placed sitter is gone and the seat sits that many
+ * fewer; a bed loses the sleeping place on the sitter's half (the nearest
+ * one, whether the walkers get in at the foot or from a side) and sleeps
+ * one party fewer, none once it is full. Only the walkers: what a house
+ * offers (`householdLacks`, the career) still counts the seat, a figure on
+ * the only bed being no reason "nobody can sleep". `findNpcSeats` itself
+ * when nobody sits.
+ */
+export function freeNpcSeats(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
+  return withoutPlacedSitters(seatSlots(items, ground), items);
+}
+
+function withoutPlacedSitters(seats: NpcSeat[], items: readonly FurnitureItem[]): NpcSeat[] {
+  let sitters: Map<string, FurnitureItem[]> | null = null;
+  for (const item of items) {
+    if (item.type !== 'person' || item.sitsOn === undefined) continue;
+    sitters ??= new Map();
+    const on = sitters.get(item.sitsOn);
+    if (on) on.push(item);
+    else sitters.set(item.sitsOn, [item]);
+  }
+  if (!sitters) return seats;
+  const taken = sitters;
+  const gone = new Set<NpcSeat>();
+  for (const [seatId, on] of taken) {
+    const mine = seats.filter((seat) => seat.itemId === seatId);
+    if (mine.length === 0) continue;
+    if (!isBedType(mine[0]!.itemType)) {
+      const places = new Set(on.map((person) => person.seatPlace ?? 0));
+      for (const seat of mine) if (places.has(seatSlotIndex(seat))) gone.add(seat);
+      continue;
+    }
+    // A bed's side seats share the foot's slot numbers, so the half is found by where the sitter is.
+    for (const person of on) {
+      if (!person.position) continue;
+      let nearest: NpcSeat | null = null;
+      let best = Number.POSITIVE_INFINITY;
+      for (const seat of mine) {
+        if (gone.has(seat)) continue;
+        const gap = Math.hypot(seat.x - person.position.x, seat.z - person.position.z);
+        if (gap < best) {
+          best = gap;
+          nearest = seat;
+        }
+      }
+      if (nearest) gone.add(nearest);
+    }
+  }
+  return seats.flatMap((seat) => {
+    if (gone.has(seat)) return [];
+    const on = taken.get(seat.itemId);
+    if (!on) return [seat];
+    const left = seat.places - on.length;
+    return left > 0 ? [{ ...seat, places: left }] : [];
+  });
+}
+
+/** A seat's slot index on its item, from its key (`<item id>:<slot>`). */
+export function seatSlotIndex(seat: Pick<NpcSeat, 'key'>): number {
+  return Number(seat.key.slice(seat.key.lastIndexOf(':') + 1));
+}
+
+/**
+ * #1216: the places on one seat a placed person can sit at, in slot order:
+ * the walkers' slots without a storey's nav (the end of a bed, never its
+ * side; no way in to test), so where a place is depends only on the seat.
+ */
+export function seatPlacesOf(seat: FurnitureItem): NpcSeat[] {
+  return seatSlots([seat]);
+}
+
+function seatSlots(items: readonly FurnitureItem[], ground?: SeatGround): NpcSeat[] {
   const seats: NpcSeat[] = [];
   for (const item of items) {
     if (!item.position || !isNpcSeat(item)) continue;
