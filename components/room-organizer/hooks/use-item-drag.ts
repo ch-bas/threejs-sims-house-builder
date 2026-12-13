@@ -3,7 +3,7 @@ import { hasCollisions, type KeepOutRect } from '../lib/geometry';
 import { gardenStandY, groundsFromSceneKey, groundsSceneKey, raisedGroundsKey, stackStandY, type LaidGround } from '../lib/grounds';
 import { settleWallMountedItem, type WallGap } from '../lib/opening-snap';
 import { doorTrackRefusal } from '../lib/opening-walls';
-import { asDropped } from '../lib/person-seat';
+import { droppedAmong } from '../lib/person-seat';
 import { isStackable, restElevation, restingChildren, restLevelIndex, snapSpot, surfaceAlongRay, surfaceLevels, surfaceUnder, withRest, type RestSpot, type StackDragHint, type StackRoom } from '../lib/stacking';
 import { floorElevation, storeyHeight } from '../lib/storeys';
 import { liftContactPatches } from '../three/contact-shadow';
@@ -409,11 +409,12 @@ export function useItemDrag({
       });
       const held = candidateItems.find((item) => item.id === id);
       // A person held over a free seat will sit on it (#1216): no clash with it.
-      const dragged = held && asDropped(held, candidateItems);
-      if (dragged && primary) {
+      const drop = held && droppedAmong(held, candidateItems);
+      const dragged = drop?.item;
+      if (drop && dragged && primary) {
         // Red too where a barn or pocket door would have no room for its track (#1034).
         const blocked =
-          hasCollisions(dragged, candidateItems.map((item) => (item === held ? dragged : item)), roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }) ||
+          hasCollisions(dragged, drop.items, roomWidth, roomDepth, { keepOut, interiorWalls: activeFloor.interiorWalls, storeyHeight: activeStoreyHeight }) ||
           ((dragged.type === 'door' || dragged.type === 'window') && trackRefusalOnDrop(session.latest) !== null);
         setDragCollisionTint(primary, blocked);
         // The outline's dash and hazard plate follow the drag too, not only the tint (#1182).

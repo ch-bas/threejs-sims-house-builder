@@ -373,6 +373,17 @@ export function asDropped(item: FurnitureItem, items: readonly FurnitureItem[]):
 }
 
 /**
+ * `asDropped` for an item held among `items` (by id), with the items as the
+ * drop would leave them: what a drag's red tint tests, in 3D and on the plan.
+ * `items` itself when nothing changes.
+ */
+export function droppedAmong(item: FurnitureItem, items: readonly FurnitureItem[]): { item: FurnitureItem; items: readonly FurnitureItem[] } {
+  const dropped = asDropped(item, items);
+  if (dropped === item) return { item, items };
+  return { item: dropped, items: items.map((other) => (other.id === item.id ? dropped : other)) };
+}
+
+/**
  * Copies of `sources` (the same order, fresh ids) sitting on the copies of
  * their seats: a room, a storey or a selection copied with its sofa brings
  * its sitters sitting on the copy, so the copy is no clash with it. A copy

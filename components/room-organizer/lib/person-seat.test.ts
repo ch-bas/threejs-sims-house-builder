@@ -8,7 +8,7 @@ import { hasCollisions } from './geometry';
 import { buildNpcNav, isFreeAt } from './npc-path';
 import { householdLacks } from './npc-needs';
 import { findNpcSeats, freeNpcSeats, type SeatGround } from './npc-seats';
-import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats } from './person-seat';
+import { SEAT_POSES, asDropped, droppedAmong, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatTakenByPlaced, seatUnder, settleSeats } from './person-seat';
 import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
@@ -284,6 +284,24 @@ describe('collision (#1216)', () => {
     const { sitsOn: _on, ...standing } = sat;
     expect(hasCollisions(standing, [table, chair, standing], 8, 8)).toBe(true);
     expect(hasCollisions({ ...sat, sitsOn: 'gone' }, [table, chair], 8, 8)).toBe(true);
+  });
+
+  it('a drag tests the held person as the drop leaves it, both ways', () => {
+    const chair = piece('chair', 'c', 1, 1);
+    // Over a free seat: clear.
+    const over = person('h', 1, 1);
+    const free = droppedAmong(over, [chair, over]);
+    expect(free.item.sitsOn).toBe('c');
+    expect(hasCollisions(free.item, free.items, 8, 8)).toBe(false);
+    // A sitter dragged just off its seat but still overlapping it: red.
+    const sat = byId(seatedOn(chair), 'p');
+    const off = { ...sat, position: { x: 1 + 0.45, z: 1 } };
+    const stood = droppedAmong(off, [chair, off]);
+    expect(stood.item.sitsOn).toBeUndefined();
+    expect(hasCollisions(stood.item, stood.items, 8, 8)).toBe(true);
+    // Anything else is tested as it is.
+    const items = [chair];
+    expect(droppedAmong(chair, items)).toEqual({ item: chair, items });
   });
 
   it('a person held over a free seat is tested as sitting on it', () => {
