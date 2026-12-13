@@ -20,4 +20,8 @@ export const people: Translation<typeof en> = {
   poseListening: 'Mendengarkan',
   posePhone: 'Main ponsel',
   poseWaving: 'Melambai',
+  // #1216: a person sitting on a seat
+  poseGroupSeated: 'Cara orang ini duduk',
+  poseSitting: 'Duduk',
+  poseTexting: 'Mengetik pesan',
 };

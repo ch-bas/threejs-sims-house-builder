@@ -1,6 +1,7 @@
 import { floorKeepOut, type KeepOutBuilding } from './floor-keep-out';
 import { hasCollisions } from './geometry';
 import { storeyHeight } from './storeys';
+import type { PersonSeatPose } from './person-seat';
 import type { GardenLook } from './seasons';
 import type { FurnitureItem } from './types';
 
@@ -94,6 +95,8 @@ export interface FurnitureBuildInputs {
   shutters?: readonly [boolean, boolean];
   /** A garden piece's season and growth (#1121, #1122); absent for everything else. */
   look?: GardenLook;
+  /** A placed person sitting (#1216, `personSeatPose`): its seat's height, sink, a top in front and its pose; absent standing. */
+  seat?: PersonSeatPose;
 }
 
 /**
@@ -102,7 +105,7 @@ export interface FurnitureBuildInputs {
  * collision tint and the ghost fade mutate the materials, so they are part of
  * it (#404).
  */
-export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelStage, revealSetback = 0, outsideSide, shutters, look }: FurnitureBuildInputs): string {
+export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peopleModelStage, revealSetback = 0, outsideSide, shutters, look, seat }: FurnitureBuildInputs): string {
   const built: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(item)) {
     if (PLACEMENT_FIELDS.has(field) && !(field === 'rotation' && ROTATION_BUILT_TYPES.has(item.type))) continue;
@@ -112,6 +115,7 @@ export function furnitureBuildKey({ item, collision, storeyHeight, ghosted, peop
   if (outsideSide !== undefined) key.push(outsideSide);
   if (shutters) key.push(shutters);
   if (look) key.push(look);
+  if (seat) key.push({ seat });
   return JSON.stringify(key);
 }
 

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Career clients arrive in work clothes, the same faces each time; a delivery knocks after a big buy ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- A person put on a chair, sofa, bench or bed sits on it, and stands up when the seat moves ([#1216](https://github.com/ch-bas/threejs-sims-house-builder/issues/1216))
 
 ## [2.7.0] - 2026-12-12
 

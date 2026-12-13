@@ -13,6 +13,7 @@ import { t } from '../lib/i18n';
 import { snapMeasurePoint, type MeasureSnap } from '../lib/measure-snap';
 import { isWallHung } from '../lib/mount-band';
 import { isWallMounted } from '../lib/opening-snap';
+import { droppedAmong } from '../lib/person-seat';
 import { isOnDoorLeaf, type PlacedItem } from '../lib/plan-export/plan-geometry';
 import { isOverheadUnit, planDrawOrder } from '../lib/plan-order';
 import { boundsSize, hitOffPlanMarker, offPlanMarkers, PLAN_PADDING_PX, planViewFit, type OffPlanItem, type PlanBounds } from '../lib/plan-view-fit';
@@ -598,8 +599,11 @@ export function useCanvas2DInteraction(
         zoom: planZoomOf(canvas),
         roomScores,
         deliveryRoute: deliveryOverlay(),
-        hasCollision: (item) =>
-          hasCollisions(item, items, layout.width, layout.height, { keepOut, interiorWalls: wallMove?.walls ?? activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) }),
+        hasCollision: (item) => {
+          // A held person is tested as the drop would leave it (#1216): sitting on a free seat under it, else standing.
+          const held = session?.latest.has(item.id) ? droppedAmong(item, items) : { item, items };
+          return hasCollisions(held.item, held.items, layout.width, layout.height, { keepOut, interiorWalls: wallMove?.walls ?? activeFloor.interiorWalls, storeyHeight: storeyHeight(activeFloor) });
+        },
       });
     };
     const schedulePaint = (): void => {

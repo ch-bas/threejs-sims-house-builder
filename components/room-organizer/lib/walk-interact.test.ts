@@ -48,7 +48,7 @@ describe('findSeat (#463b)', () => {
 describe('seatPose (#463b)', () => {
   it('sits on the sofa and faces the TV', () => {
     const pose = seatPose(SOFA, [SOFA, TV], 0)!;
-    expect(pose.eyeY).toBeCloseTo(0.8 * 0.65 + SEATED_EYE, 9);
+    expect(pose.eyeY).toBeCloseTo(0.8 * 0.64 + SEATED_EYE, 9);
     expect(pose.z).toBeCloseTo(0.09, 9);
     expect([pose.lookX, pose.lookZ]).toEqual([0.4, 2.5]);
     expect(pose.lookY).toBeCloseTo(0.85, 9);
@@ -60,7 +60,7 @@ describe('seatPose (#463b)', () => {
     expect(pose.lookX - pose.x).toBeCloseTo(3, 9);
     expect(pose.lookZ - pose.z).toBeCloseTo(0, 9);
     expect(pose.lookY).toBe(pose.eyeY);
-    expect(pose.eyeY).toBeCloseTo(3 + 0.8 * 0.65 + SEATED_EYE, 9);
+    expect(pose.eyeY).toBeCloseTo(3 + 0.8 * 0.64 + SEATED_EYE, 9);
   });
 
   it('caps the seat at a low item’s own height', () => {

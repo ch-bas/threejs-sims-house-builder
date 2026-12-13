@@ -3,6 +3,7 @@ import { gardenStandY } from '../lib/grounds';
 import { EDIT_KEYS } from '../lib/keymap';
 import { type BodiesCache, type NpcBody, type NpcHandOff, seatTakenByWalker, withNpcBodies } from '../lib/npc-bodies';
 import { isBedType } from '../lib/npc-seats';
+import { seatTakenByPlaced } from '../lib/person-seat';
 import { prefersReducedMotion } from '../lib/reduced-motion';
 import { WALK_FOV_DEG } from '../lib/scene-insets';
 import {
@@ -347,8 +348,10 @@ export function useWalkthrough(options: UseWalkthroughOptions): UseWalkthroughRe
       player.bedId = session.seated ? seatSpot.bedId : null;
     };
     // A bed seats one party: the player in the middle or walkers on its end (#617).
+    // ...and a placed person sitting there is in the way too (#1216).
     const walkerSitsAt = (seat: FurnitureItem, x: number, z: number): boolean =>
-      seatTakenByWalker(npcsRef.current?.bodies ?? NO_BODIES, session.walker.floorIndex, x, z, isBedType(seat.type) ? seat.id : null);
+      seatTakenByWalker(npcsRef.current?.bodies ?? NO_BODIES, session.walker.floorIndex, x, z, isBedType(seat.type) ? seat.id : null) ||
+      seatTakenByPlaced(itemsRef.current, seat, x, z);
     cleanup.push(() => {
       const player = npcsRef.current?.player;
       if (player) player.present = false;
