@@ -1,11 +1,12 @@
 # Assets
 
-## people-rb.glb, people-rb-more.glb, people-rb-clips.glb and people-rb-work.glb
+## people-rb.glb, people-rb-more.glb, people-rb-clips.glb, people-rb-work.glb and people-rb-children.glb
 
 The people: four women and four men, used for placed people and the
 walkers (`PERSON_BODIES` in `lib/person-measures.ts`), and five people in
 work clothes for the career's clients and the delivery (`WORK_BODIES`,
-#1207).
+#1207), and two children for a career household's children
+(`CHILD_BODIES`, #1197).
 
 | Body | Rocketbox avatar | Skeleton | File |
 | --- | --- | --- | --- |
@@ -22,6 +23,8 @@ work clothes for the career's clients and the delivery (`WORK_BODIES`,
 | `builder` | `Construction_Female_01` | female | people-rb-work.glb |
 | `medic` | `Medical_Male_02` | male | people-rb-work.glb |
 | `pilot` | `Pilot_Female_01` | female | people-rb-work.glb |
+| `girl` | `Female_Child_01` | its own (plays female) | people-rb-children.glb |
+| `boy` | `Male_Child_01` | its own (plays male) | people-rb-children.glb |
 
 The skeleton column is the rig's, not the name's: the build measures each
 rig's leg length against the two reference rigs (within 0.5 %) and stops
@@ -35,7 +38,7 @@ play the clips made for their rig.
   <https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.1.1> (its
   `low` archive and its per-skeleton clip sets, the `animations` archive).
   `people-source.json` records that release, the SHA-256 of its index and
-  archives, and of the four files built from it.
+  archives, and of the five files built from it.
 - **License:** MIT, Copyright (c) 2020 Microsoft. The notice is in
   `scripts/licenses/microsoft-rocketbox.txt` and in the deployed
   `third-party-licenses.txt`.
@@ -83,6 +86,19 @@ play the clips made for their rig.
   back 2.4 cm), and `Medical_Male_04` wears a mask. With 256 px textures
   the file would be about 130 KB smaller; most of it is geometry, so the
   textures stay at the other bodies' size.
+- **people-rb-children.glb** (#1197, 327,436 bytes, about 217 KB gzipped):
+  a girl and a boy (meshes and rigs, no clips, processed like the others),
+  fetched only when a child is shown: the children of a career household
+  at the hand-over. Each child is on a rig of its own (leg length 0.700 m
+  for the girl, 0.634 m for the boy, against the reference rigs' 0.834 and
+  0.802 m; hips 0.757 and 0.705 m above the toes against 0.921 and
+  0.893 m), so it plays the set of its gender with the hips' track scaled
+  by its hip height over the rig's (0.82 and 0.79, `three/child-people`):
+  played as is, the adult hips would lift it 16 to 19 cm off the ground.
+  It is drawn at its own height and its measures (`childMeasures`) are its
+  skeleton's scaled the same way; on an adult seat it is lifted to the
+  seat and its feet hang. Rocketbox has no child clips: the motion is an
+  adult's, on a child's proportions.
 - **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside
@@ -124,7 +140,7 @@ play the clips made for their rig.
   shows the first body on the same skeleton. Male_Adult_04's afro shows
   faint card seams up close, from the source; at house scale they don't.
 
-Rebuild all four with `scripts/build-people-rocketbox.mjs --release v0.1.1`
+Rebuild all five with `scripts/build-people-rocketbox.mjs --release v0.1.1`
 (instructions in its header; its body list and `PERSON_BODIES` go
 together). It downloads the release's two archives, checks them and every
 file it takes from them against the release's index (and the index against

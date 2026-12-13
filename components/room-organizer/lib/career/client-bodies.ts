@@ -2,12 +2,14 @@
  * #1207: who the household at the hand-over is drawn as, so each brief has
  * its own faces, the same every time it is played. The client (the first
  * grown-up of the household, who commissioned the house) comes in work
- * clothes, one of `CLIENT_BODIES`; the rest of the household wear everyday
- * bodies (`PERSON_BODIES`), no two alike. Pure: a function of the brief's
- * seed and residents, never of the play.
+ * clothes, one of `CLIENT_BODIES`; the other grown-ups wear everyday
+ * bodies (`PERSON_BODIES`), no two alike, and the children are children
+ * (`CHILD_BODIES`, #1197), a girl and a boy taken in turn from a seeded
+ * start. Pure: a function of the brief's seed and residents, never of the
+ * play.
  */
 
-import { CLIENT_BODIES, PERSON_BODIES } from '../person-measures';
+import { CHILD_BODIES, CLIENT_BODIES, PERSON_BODIES } from '../person-measures';
 import type { Commission, Resident } from './types';
 
 /** A whole number in 0…2³²−1 from a seed and a stream (a mix, so neighbouring seeds draw apart). */
@@ -25,16 +27,20 @@ export function isGrownUp(resident: Resident): boolean {
 
 /**
  * Each resident's body, by name, in the residents' order: the first
- * grown-up in a client's work clothes, everyone else in an everyday body,
- * no two alike up to eight. A brief with no grown-up has no client.
+ * grown-up in a client's work clothes, the other grown-ups in everyday
+ * bodies, no two alike up to eight, the children in the child bodies. A
+ * brief with no grown-up has no client.
  */
 export function householdBodies(commission: Pick<Commission, 'seed' | 'residents'>): string[] {
   const { seed, residents } = commission;
   const client = residents.findIndex(isGrownUp);
   const start = mix(seed, 1) % PERSON_BODIES.length;
+  const childStart = mix(seed, 2) % CHILD_BODIES.length;
   let next = 0;
-  return residents.map((_, i) => {
+  let nextChild = 0;
+  return residents.map((resident, i) => {
     if (i === client) return CLIENT_BODIES[mix(seed, 0) % CLIENT_BODIES.length]!;
+    if (!isGrownUp(resident)) return CHILD_BODIES[(childStart + nextChild++) % CHILD_BODIES.length]!.name;
     return PERSON_BODIES[(start + next++) % PERSON_BODIES.length]!.name;
   });
 }

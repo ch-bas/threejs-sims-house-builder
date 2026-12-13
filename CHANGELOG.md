@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Career clients arrive in work clothes, the same faces each time; a delivery knocks after a big buy ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207))
+- A career household's children move in as children: a girl and a boy, walking, sitting and sleeping at their size ([#1197](https://github.com/ch-bas/threejs-sims-house-builder/issues/1197))
 
 ## [2.7.0] - 2026-12-12
 

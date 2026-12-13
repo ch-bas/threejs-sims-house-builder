@@ -10,7 +10,11 @@
 //   work clothes, meshes and rigs only, fetched only when one is shown (a
 //   career client, a delivery). Each plays the clips of the skeleton its rig
 //   is built on, measured here (`rigSkeleton`): some women in uniform are
-//   built on the male one.
+//   built on the male one;
+// - components/room-organizer/assets/people-rb-children.glb (#1197): two
+//   children, each on a rig of its own (no reference skeleton's), playing
+//   the set of its gender with the hips scaled to its size at run time
+//   (three/child-people), fetched only when a child is shown.
 //
 // The input is the output of the rocketbox-threejs conversion
 // (https://github.com/ch-bas/rocketbox-threejs): a published release (#1213),
@@ -18,9 +22,9 @@
 // `animations/rocketbox-anims-<skeleton>.glb`).
 //
 //   npm i --no-save @gltf-transform/core@4.5.1 @gltf-transform/functions@4.5.1 @gltf-transform/extensions@4.5.1 meshoptimizer@1.3.0 sharp@0.35.6
-//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]
+//   node scripts/build-people-rocketbox.mjs --release v0.1.1 [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]
 //   node scripts/build-people-rocketbox.mjs --release v0.1.1 --check
-//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]
+//   node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]
 //
 // With --release, the release's index.json is checked against its SHA-256 in
 // assets/people-source.json when that release is the recorded one, else
@@ -69,7 +73,8 @@ import { ReleaseError, download, releaseFiles, sha256, unzipEntries, verify, wit
 /**
  * Kept in step with PERSON_BODIES and WORK_BODIES in lib/person-measures.ts.
  * `clips`: the body that carries its skeleton's set. `file`: which output
- * it goes into (0 people-rb.glb, 1 people-rb-more.glb, 3 people-rb-work.glb).
+ * it goes into (0 people-rb.glb, 1 people-rb-more.glb, 3 people-rb-work.glb,
+ * 4 people-rb-children.glb).
  * `skeleton` is checked against the rig (`rigSkeleton`).
  */
 const BODIES = [
@@ -87,6 +92,9 @@ const BODIES = [
   { body: 'builder', avatar: 'Construction_Female_01', skeleton: 'female', file: 3 },
   { body: 'medic', avatar: 'Medical_Male_02', skeleton: 'male', file: 3 },
   { body: 'pilot', avatar: 'Pilot_Female_01', skeleton: 'female', file: 3 },
+  // #1197: children, each on a rig of its own (`child`), playing its gender's set with the hips scaled at run time.
+  { body: 'girl', avatar: 'Female_Child_01', skeleton: 'female', child: true, file: 4 },
+  { body: 'boy', avatar: 'Male_Child_01', skeleton: 'male', child: true, file: 4 },
 ];
 
 /**
@@ -136,7 +144,7 @@ const PELVIS = 'Bip01 Pelvis';
 const HEAD = 'Bip01 Head';
 
 const ASSETS = 'components/room-organizer/assets';
-const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb'].map((file) => path.join(ASSETS, file));
+const COMMITTED = ['people-rb.glb', 'people-rb-more.glb', 'people-rb-clips.glb', 'people-rb-work.glb', 'people-rb-children.glb'].map((file) => path.join(ASSETS, file));
 /** The avatar release the committed files were built from, and their hashes (written by a release build). */
 const SOURCE_RECORD = path.join(ASSETS, 'people-source.json');
 const REPOSITORY = 'ch-bas/rocketbox-threejs';
@@ -156,8 +164,8 @@ let src = folder;
 function usage(problem) {
   if (problem) console.error(problem);
   console.error(
-    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]\n' +
-      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb]',
+    'usage: node scripts/build-people-rocketbox.mjs --release vX.Y.Z [--check] [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]\n' +
+      '       node scripts/build-people-rocketbox.mjs <rocketbox-threejs>/out [people-rb.glb] [people-rb-more.glb] [people-rb-clips.glb] [people-rb-work.glb] [people-rb-children.glb]',
   );
   process.exit(1);
 }
@@ -396,10 +404,12 @@ async function rigSkeleton(doc) {
   return null;
 }
 
-async function buildBody({ body, avatar, skeleton, clips }) {
+async function buildBody({ body, avatar, skeleton, clips, child }) {
   const doc = await io.read(path.join(src, `${avatar}.low.glb`));
   const rig = await rigSkeleton(doc);
-  if (rig !== skeleton) throw new Error(`${avatar} is built on the ${rig ?? 'no reference'} skeleton, not the ${skeleton} one`);
+  // A child is on a rig of its own and plays its gender's set (`skeleton`).
+  const expected = child ? null : skeleton;
+  if (rig !== expected) throw new Error(`${avatar} is built on the ${rig ?? 'no reference'} skeleton, not ${expected ? `the ${expected} one` : 'one of its own'}`);
   const root = doc.getRoot();
   root.listScenes()[0].setName(body);
   // No face shapes.
@@ -488,11 +498,12 @@ async function main(folder) {
   if (source) src = source.dir;
   const checkDir = check ? await folder('people-check-') : null;
   const outputs = checkDir ? COMMITTED.map((file) => path.join(checkDir, path.basename(file))) : COMMITTED.map((file, i) => positional[i] ?? file);
-  const [output, outputMore, outputClips, outputWork] = outputs;
+  const [output, outputMore, outputClips, outputWork, outputChildren] = outputs;
   await writeFile(output, BODIES.filter((spec) => spec.file === 0));
   await writeFile(outputMore, BODIES.filter((spec) => spec.file === 1));
   await writeClips(outputClips);
   await writeFile(outputWork, BODIES.filter((spec) => spec.file === 3));
+  await writeFile(outputChildren, BODIES.filter((spec) => spec.file === 4));
   if (checkDir) {
     // --check: the rebuild against the committed files and the recorded hashes.
     const record = JSON.parse(await readFile(SOURCE_RECORD, 'utf8'));

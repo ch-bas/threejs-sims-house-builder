@@ -50,6 +50,7 @@ import { WALKER_CARD_INTERVAL, type WalkerCards, type WalkerDoing, bubbleNeed, m
 import { disposeObject } from '../three/builder-utils';
 import { type HumanFigureRig, buildHumanFigure, poseWalk } from '../three/builders/human-figure';
 import { type FigureContacts, createFigureContacts, detachFigureContact, figureSunOf, groundFigureContact } from '../three/contact-shadow';
+import { bodyNamed } from '../three/extra-people';
 import { computeSiteSkyProfile, computeSkyProfile } from '../three/lighting';
 import { type NeedBubble, type NeedBubbleAtlas, buildNeedBubble, createNeedBubbleAtlas, showNeedBubble } from '../three/need-bubbles';
 import {
@@ -67,7 +68,6 @@ import { type PersonFace, createPersonFace, poseFace } from '../three/person-fac
 import { setWatchedTvs } from '../three/tv-screens';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
-import { bodyNamed } from '../three/work-people';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
 import { roomMoodModule, useRoomMoodModule } from './room-mood-module';
 import { layoutStore } from './use-layout-store';
@@ -368,8 +368,8 @@ export interface UseNpcsOptions {
    * it take its clips in place, without a respawn.
    */
   everydayClipsReady?: boolean;
-  /** #1207: the work bodies are in (a client asked for one takes it in place). */
-  workBodiesReady?: boolean;
+  /** #1207, #1197: how many files of work or child bodies are in (a walker asked for one takes it in place as each comes). */
+  extraBodiesIn?: number;
   /** Request a render on the next animation frame (render-on-demand). */
   invalidate?: () => void;
   /** The scene's frame budget the walk runs on (#671). */
@@ -477,7 +477,7 @@ interface NpcStage {
 export function useNpcs(options: UseNpcsOptions): void {
   const {
     enabled, count = 3, threeModuleRef, sceneRef, building, shownFrom, shownTo,
-    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, workBodiesReady = false, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
+    riggedModelReady = false, bodiesReady = false, everydayClipsReady = false, extraBodiesIn = 0, invalidate, addDecorativeStep, handOff, clock, subscribeClock, cards, hideBubbles = false, weather,
     arrival = null,
   } = options;
   // A household moving in (#1030) is everyone there is: no storey spawns strangers meanwhile.
@@ -711,13 +711,13 @@ export function useNpcs(options: UseNpcsOptions): void {
   useEffect(() => {
     const stage = stageRef.current;
     const model = getPeopleModel();
-    if (!(bodiesReady || everydayClipsReady || workBodiesReady) || !stage?.people || !model || model === stage.people) return;
+    if (!(bodiesReady || everydayClipsReady || extraBodiesIn > 0) || !stage?.people || !model || model === stage.people) return;
     stage.people = model;
     let changed = false;
-    if ((bodiesReady || workBodiesReady) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
+    if ((bodiesReady || extraBodiesIn > 0) && redressWalkers(stage, storeysRef.current, model, reducedMotion)) changed = true;
     for (const storey of storeysRef.current.values()) for (const npc of storey.npcs) if (addEverydayClips(stage.THREE, npc, model)) changed = true;
     if (changed) inputsRef.current.invalidate?.();
-  }, [bodiesReady, everydayClipsReady, workBodiesReady, enabled, riggedModelReady, reducedMotion]);
+  }, [bodiesReady, everydayClipsReady, extraBodiesIn, enabled, riggedModelReady, reducedMotion]);
 
   // #670: a weather change turns the sun streaks at once, step or no step.
   useEffect(() => {
