@@ -8,8 +8,8 @@ import { ENGLISH, t, type MessageId } from '../i18n';
 import { listAnd } from '../message-lists';
 import type { LotKind, Resident, ResidentTrait } from './types';
 
-/** Every first-name key and its message; split in two halves so a household can mix them. */
-const FIRST_NAMES = {
+/** The women's first names (#1197: a resident's body follows the list its name is from). */
+const WOMEN_NAMES = {
   ada: 'careerClients.nameAda',
   clara: 'careerClients.nameClara',
   emma: 'careerClients.nameEmma',
@@ -22,6 +22,10 @@ const FIRST_NAMES = {
   sofia: 'careerClients.nameSofia',
   yara: 'careerClients.nameYara',
   zoe: 'careerClients.nameZoe',
+} as const satisfies Record<string, MessageId>;
+
+/** The men's first names. */
+const MEN_NAMES = {
   ben: 'careerClients.nameBen',
   david: 'careerClients.nameDavid',
   elias: 'careerClients.nameElias',
@@ -36,6 +40,9 @@ const FIRST_NAMES = {
   yusuf: 'careerClients.nameYusuf',
 } as const satisfies Record<string, MessageId>;
 
+/** Every first-name key and its message, the women's then the men's, so a household can mix them. */
+const FIRST_NAMES = { ...WOMEN_NAMES, ...MEN_NAMES } as const satisfies Record<string, MessageId>;
+
 export type FirstNameKey = keyof typeof FIRST_NAMES;
 
 /** Every first-name key, in a fixed order (generation picks by index). */
@@ -43,6 +50,13 @@ export const FIRST_NAME_KEYS = Object.keys(FIRST_NAMES) as FirstNameKey[];
 
 export function isFirstNameKey(key: string): key is FirstNameKey {
   return Object.hasOwn(FIRST_NAMES, key);
+}
+
+/** #1197: whose list a first name is from: 'female', 'male', or null for a key this version doesn't know. */
+export function nameGender(key: string): 'female' | 'male' | null {
+  if (Object.hasOwn(WOMEN_NAMES, key)) return 'female';
+  if (Object.hasOwn(MEN_NAMES, key)) return 'male';
+  return null;
 }
 
 /** A resident's first name in the language shown; the key itself for one this version doesn't know. */

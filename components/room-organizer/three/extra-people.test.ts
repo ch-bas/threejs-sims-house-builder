@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { DOOR_STEP, knockClipTime, knockHits } from '../lib/delivery-visit';
 import { ALL_BODIES, CHILD_BODIES, CHILD_SEATED, DELIVERY_BODY, PERSON_MEASURES, WORK_BODIES, childMeasures } from '../lib/person-measures';
-import { bodyNamed, loadExtraPeople, loadWorkPeople, resetExtraPeopleForTests, subscribeExtraPeople, workPeopleReady } from './extra-people';
+import { RETRY_AFTER_MS, RETRY_MAX_MS, bodyNamed, extraPeopleFailed, loadExtraPeople, loadWorkPeople, resetExtraPeopleForTests, subscribeExtraPeople, workPeopleReady } from './extra-people';
 import {
   MORE_PEOPLE_TIMEOUT_MS,
   PEOPLE_CLIPS,
@@ -55,9 +55,9 @@ const skinnedMeshes = (root: THREE.Object3D) => {
 };
 
 /** A body scaled to 1.75 m and posed at `time` in `clip`: its world vertices and hips. */
-function posed(body: PersonBody, clip: string, time: number) {
+function posed(body: PersonBody, clip: string, time: number, size = 1) {
   const person = clonePerson(body);
-  person.scale.setScalar(1.75 / body.height);
+  person.scale.setScalar((1.75 / body.height) * size);
   const mixer = new THREE.AnimationMixer(person);
   const action = mixer.clipAction(findClip(body, clip)!);
   action.setLoop(THREE.LoopOnce, 1);
@@ -192,9 +192,35 @@ describe('loadWorkPeople', () => {
     expect(workPeopleReady()).toBe(false);
     expect(bodyNamed(getPeopleModel()!, 'pilot', 1).name).toBe('female');
     expect(bodyNamed(getPeopleModel()!, 'medic', 0).name).toBe('male');
-    // Failed for good: never fetched again.
+    // Not fetched again during the back-off…
+    expect(extraPeopleFailed('work')).toBe(true);
     expect(await loadWorkPeople(THREE)).toBe(false);
     expect(files.asked).toHaveLength(1);
+    // …but a later hand-over tries again (#1197 review), and then it comes.
+    files.answering.add('people-rb-work');
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(false);
+    const again = loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await again).toBe(true);
+    expect(files.asked).toHaveLength(2);
+    expect(workPeopleReady()).toBe(true);
+  });
+
+  it('backs off twice as long after a second failure in a row', async () => {
+    setPeopleModelForTests(await firstFile());
+    vi.useFakeTimers();
+    void loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(MORE_PEOPLE_TIMEOUT_MS + 100);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    void loadWorkPeople(THREE);
+    await vi.advanceTimersByTimeAsync(MORE_PEOPLE_TIMEOUT_MS + 100);
+    expect(files.asked).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(true);
+    await vi.advanceTimersByTimeAsync(RETRY_AFTER_MS);
+    expect(extraPeopleFailed('work')).toBe(false);
+    expect(RETRY_MAX_MS).toBeGreaterThan(2 * RETRY_AFTER_MS);
   });
 });
 
@@ -262,6 +288,22 @@ describe('the children (#1197)', () => {
       expect(lift, spec.name).toBeGreaterThan(0.05);
       expect(lift, spec.name).toBeLessThan(0.2);
       expect(Math.min(...vertices.map((v) => v.y)) + lift, spec.name).toBeGreaterThan(0.04);
+    }
+  });
+
+  it('sized by age (0.8 to 1), still stand on the floor and sit where their measures say, scaled', async () => {
+    const model = await withChildren();
+    for (const spec of CHILD_BODIES) {
+      const child = model.bodies.find((body) => body.name === spec.name)!;
+      for (const size of [0.8, 0.9]) {
+        const standing = posed(child, PEOPLE_CLIPS.walk, 0.3, size).vertices;
+        expect(Math.abs(Math.min(...standing.map((v) => v.y))), `${spec.name} ${size}`).toBeLessThan(0.04);
+        const { pelvis, vertices } = posed(child, PEOPLE_CLIPS.sitIdle, 1, size);
+        // The walkers scale the measures with the walker (`npc.scale`).
+        expect(Math.abs(-pelvis.z - child.sitHipBack * size), `${spec.name} ${size}`).toBeLessThan(0.005);
+        const seat = vertices.filter((v) => v.y > 0.15 && v.y < pelvis.y && Math.abs(v.x - pelvis.x) < 0.18 && v.z < pelvis.z + 0.1);
+        expect(Math.abs(Math.min(...seat.map((v) => v.y)) - child.sitSurfaceHeight * size), `${spec.name} ${size}`).toBeLessThan(0.005);
+      }
     }
   });
 

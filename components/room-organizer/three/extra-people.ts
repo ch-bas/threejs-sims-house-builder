@@ -13,9 +13,11 @@ type ThreeModule = typeof import('./three-runtime');
  * - `children` (#1197): the children (CHILD_BODIES),
  *   assets/people-rb-children.glb, about 330 KB: the children of a career
  *   household at the hand-over.
- * Each is added to the people model as it arrives (`extendPeopleModel`); a
- * failure or `MORE_PEOPLE_TIMEOUT_MS` settles it for good, and whoever
- * asked keeps an everyday body.
+ * Each is added to the people model as it arrives (`extendPeopleModel`). A
+ * failure or `MORE_PEOPLE_TIMEOUT_MS` settles that request (whoever asked
+ * keeps an everyday body, the last resort) and holds off a new try for a
+ * back-off (`RETRY_AFTER_MS`, doubled on each failure up to
+ * `RETRY_MAX_MS`): a later hand-over asks again.
  */
 export type ExtraPeopleFile = 'work' | 'children';
 
@@ -27,8 +29,19 @@ function fileUrl(file: ExtraPeopleFile): string {
   return file === 'work' ? new URL('../assets/people-rb-work.glb', import.meta.url).href : new URL('../assets/people-rb-children.glb', import.meta.url).href;
 }
 
+/** The first back-off after a failure (ms), doubled on each one after, up to `RETRY_MAX_MS`. */
+export const RETRY_AFTER_MS = 30_000;
+export const RETRY_MAX_MS = 5 * 60_000;
+
 const pending = new Map<ExtraPeopleFile, Promise<boolean>>();
-const failed = new Set<ExtraPeopleFile>();
+/** Per file that failed: when, and how many times in a row. */
+const failures = new Map<ExtraPeopleFile, { at: number; count: number }>();
+
+/** Whether a file's last try failed and its back-off hasn't run out: asking now fetches nothing. */
+export function extraPeopleFailed(file: ExtraPeopleFile, now = Date.now()): boolean {
+  const failure = failures.get(file);
+  return failure !== undefined && now - failure.at < Math.min(RETRY_MAX_MS, RETRY_AFTER_MS * 2 ** (failure.count - 1));
+}
 const listeners = new Set<() => void>();
 
 /** Whether a file's bodies are in the people model now. */
@@ -41,7 +54,7 @@ export function workPeopleReady(): boolean {
   return extraPeopleReady('work');
 }
 
-/** Calls `listener` whenever a file settles (in, or failed for good). Returns the unsubscribe. */
+/** Calls `listener` whenever a file settles (in, or failed). Returns the unsubscribe. */
 export function subscribeExtraPeople(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -52,11 +65,11 @@ export function subscribeExtraPeople(listener: () => void): () => void {
 /**
  * Fetches the file once the first people file is in, and adds its bodies
  * to the model. True once they are in; false while the first file isn't
- * (nothing is fetched then), and for good after a failure.
+ * (nothing is fetched then), and after a failure until its back-off ends.
  */
 export function loadExtraPeople(THREE: ThreeModule, file: ExtraPeopleFile): Promise<boolean> {
   if (extraPeopleReady(file)) return Promise.resolve(true);
-  if (failed.has(file) || !getPeopleModel()) return Promise.resolve(false);
+  if (extraPeopleFailed(file) || !getPeopleModel()) return Promise.resolve(false);
   let loading = pending.get(file);
   if (!loading) {
     const root = peopleModelRoot();
@@ -73,10 +86,11 @@ export function loadExtraPeople(THREE: ThreeModule, file: ExtraPeopleFile): Prom
         // The first file's model swapped meanwhile (tests): drop it.
         if (peopleModelRoot() !== root) return false;
         extendPeopleModel((current) => preparePeopleModel(THREE, gltf.scenes, gltf.animations, cloneSkinned, current));
+        failures.delete(file);
         return true;
       } catch (error) {
         fetched.catch(() => {});
-        failed.add(file);
+        failures.set(file, { at: Date.now(), count: (failures.get(file)?.count ?? 0) + 1 });
         console.warn(`${WHAT[file]} failed to load; everyday people stand in.`, error);
         return false;
       } finally {
@@ -98,7 +112,7 @@ export function loadWorkPeople(THREE: ThreeModule): Promise<boolean> {
 /** Tests only: forget what was loaded. */
 export function resetExtraPeopleForTests(): void {
   pending.clear();
-  failed.clear();
+  failures.clear();
 }
 
 /**

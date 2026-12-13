@@ -249,8 +249,8 @@ export function useSceneLife({
   const arrival = useMoveInArrival();
   const peopleModelStage = usePeopleModel(threeModuleRef, isReady, layoutHasPeople || view.showNpcs || arrival !== null);
   // #1207, #1197: the people in work clothes and the children, only for a household that has them.
-  const workPeopleReady = useExtraPeople(threeModuleRef, 'work', arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
-  const childPeopleReady = useExtraPeople(threeModuleRef, 'children', arrival?.bodies?.some(isChildBody) ?? false, peopleModelStage >= 1);
+  const workPeople = useExtraPeople(threeModuleRef, 'work', arrival?.bodies?.some(isWorkBody) ?? false, peopleModelStage >= 1);
+  const childPeople = useExtraPeople(threeModuleRef, 'children', arrival?.bodies?.some(isChildBody) ?? false, peopleModelStage >= 1);
 
   // What the walkers walk around on each storey: its items, partitions and
   // keep-out; on the ground storey the lot, the street and the surfaces (#913).
@@ -313,7 +313,8 @@ export function useSceneLife({
     riggedModelReady: peopleModelStage >= 1,
     bodiesReady: peopleModelStage >= 2,
     everydayClipsReady: peopleModelStage === 3,
-    extraBodiesIn: Number(workPeopleReady) + Number(childPeopleReady),
+    extraBodiesIn: Number(workPeople === 'ready') + Number(childPeople === 'ready'),
+    childrenFailed: childPeople === 'failed',
     handOff: npcHandOff,
     clock: clockRef,
     subscribeClock,
