@@ -5,7 +5,9 @@ import { buildPasteItems, clearClipboard, copyToClipboard } from './clipboard';
 import { FURNITURE_CATALOG } from './constants';
 import { furnitureBuildKey } from './furniture-scene';
 import { hasCollisions } from './geometry';
-import { findNpcSeats } from './npc-seats';
+import { buildNpcNav, isFreeAt } from './npc-path';
+import { householdLacks } from './npc-needs';
+import { findNpcSeats, freeNpcSeats, type SeatGround } from './npc-seats';
 import { SEAT_POSES, asDropped, isSeatPose, personSeatPose, pruneSeats, remapSeats, seatPlaces, seatUnder, settleSeats } from './person-seat';
 import { planRoomTransfer } from './room-transfer';
 import { parseStoredLayout } from './schema';
@@ -294,24 +296,52 @@ describe('collision (#1216)', () => {
 });
 
 describe('the walkers (#1216)', () => {
-  it('a place a placed person sits at is taken for every reader of the seats', () => {
+  it('a place a placed person sits at is taken for the live walkers', () => {
     const sofa = piece('sofa', 's', 0, 0, { width: 2 });
-    const free = findNpcSeats([sofa]);
+    const free = freeNpcSeats([sofa]);
     expect(free).toHaveLength(3);
     const at = seatPlaces(sofa)[1]!;
     const state = seatedOn(sofa, [], { x: at.x, z: at.z });
-    const left = findNpcSeats(itemsOf(state));
+    const left = freeNpcSeats(itemsOf(state));
     expect(left.map((seat) => seat.key)).toEqual(['s:0', 's:2']);
     expect(left.every((seat) => seat.places === 2)).toBe(true);
   });
 
   it('a bed with a sitter on it sleeps one party fewer', () => {
     const single = piece('bed', 'b', 0, 0, { width: 1 });
-    expect(findNpcSeats(itemsOf(seatedOn(single)))).toHaveLength(0);
+    expect(freeNpcSeats(itemsOf(seatedOn(single)))).toHaveLength(0);
     const double = piece('bed', 'b', 0, 0, { width: 1.6 });
-    const seats = findNpcSeats(itemsOf(seatedOn(double)));
+    const seats = freeNpcSeats(itemsOf(seatedOn(double)));
     expect(seats).toHaveLength(1);
     expect(seats[0]!.places).toBe(1);
+  });
+
+  it('a bed got into from the side loses the sleeping place on the sitter’s half', () => {
+    const bed = piece('bed', 'b', 0, 0, { width: 1.6, depth: 2.1 });
+    const box = piece('blanket-box', 'x', 0, 1.05 + 0.225);
+    const ground = (items: FurnitureItem[]): SeatGround => {
+      const nav = buildNpcNav({ items, interiorWalls: [], keepOut: [], roomWidth: 8, roomDepth: 8 })!;
+      return { isFree: (x, z) => isFreeAt(nav, x, z), blockers: nav.colliders };
+    };
+    for (const index of [0, 1]) {
+      const at = seatPlaces(bed)[index]!;
+      const items = [bed, box, person('p', at.x, at.z, { sitsOn: 'b', seatPlace: index, rotation: at.rotation })];
+      const sides = findNpcSeats(items, ground(items)).filter((seat) => seat.itemId === 'b');
+      expect(sides.map((seat) => Math.sign(seat.x))).toEqual([-1, 1]);
+      const left = freeNpcSeats(items, ground(items)).filter((seat) => seat.itemId === 'b');
+      expect(left).toHaveLength(1);
+      // The other half is still a bed for one.
+      expect(Math.sign(left[0]!.x)).toBe(-Math.sign(at.x));
+      expect(left[0]!.places).toBe(1);
+    }
+  });
+
+  it('what a house offers still counts a seat a placed person sits on', () => {
+    const bed = piece('bed', 'b', 0, 0, { width: 1 });
+    const items = itemsOf(seatedOn(bed));
+    expect(findNpcSeats(items)).toHaveLength(1);
+    expect(householdLacks({ width: 8, height: 8, floors: [{ items }] })[0]!.lacks).not.toContain('energy');
+    expect(householdLacks({ width: 8, height: 8, floors: [{ items: [bed] }] })[0]!.lacks).not.toContain('energy');
   });
 });
 

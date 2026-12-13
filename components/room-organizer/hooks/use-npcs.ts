@@ -39,7 +39,7 @@ import {
   seatGround,
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
-import { type NpcSeat, findNpcSeats, isBedType } from '../lib/npc-seats';
+import { type NpcSeat, freeNpcSeats, isBedType } from '../lib/npc-seats';
 import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES } from '../lib/person-measures';
 import { sitLift as seatSitLift } from '../lib/seat-surface';
@@ -977,7 +977,7 @@ function syncNpcStoreys(
     if (floor.items !== storey.seatItems || navChanged) {
       storey.seatItems = floor.items;
       const nav = storey.nav;
-      const seats = findNpcSeats(floor.items, nav ? seatGround(nav) : undefined);
+      const seats = freeNpcSeats(floor.items, nav ? seatGround(nav) : undefined);
       // Garden walkers (#913): the picnic table's benches.
       if (nav?.outdoor) seats.push(...findGardenSeats(floor.items));
       // #1156: a seat out on the lot sits at the height it stands at (a deck's boards, the slope).
