@@ -2,6 +2,12 @@
 
 Les lignes « Added » des versions de CHANGELOG.md en français, pour la carte Nouveautés (#1047). Chaque version a exactement autant de points que le changelog anglais, dans le même ordre ; les liens et les parenthèses disparaissent sur la carte, et une ligne de plus de 110 caractères est coupée à un mot. Les versions non traduites s’affichent en anglais.
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- Les habitants démarrent, s’arrêtent et tournent à vrais pas, les pieds posés au lieu de glisser ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- Un ouvrier vient à chaque cloison tracée en 3D, y frappe, et repart peu après la dernière ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

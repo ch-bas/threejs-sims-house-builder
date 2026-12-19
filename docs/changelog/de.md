@@ -2,6 +2,12 @@
 
 Die „Neu“-Zeilen der Versionen aus CHANGELOG.md auf Deutsch, für die Karte „Was ist neu“ (#1047). Jede Version hat genau so viele Punkte wie im englischen Changelog, in derselben Reihenfolge; Links und Klammern fallen auf der Karte weg, und eine Zeile über 110 Zeichen wird an einem Wort gekürzt.
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- Bewohner gehen los, bleiben stehen und drehen sich mit echten Schritten, die Füße fest statt rutschend ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- Ein Handwerker kommt zu jeder Innenwand, die du in 3D ziehst, klopft daran und geht bald nach der letzten ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

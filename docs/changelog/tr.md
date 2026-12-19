@@ -2,6 +2,12 @@
 
 CHANGELOG.md'deki sürümlerin "Added" satırlarının Türkçesi, Yenilikler kartı için (#1047). Her sürümde İngilizce değişiklik günlüğündeki kadar madde bulunur, aynı sırayla; bağlantılar ve parantezler kartta düşer, 110 karakteri aşan bir satır bir sözcükte kısaltılır.
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- Sakinler gerçek adımlarla yürümeye başlar, durur ve döner; ayakları kaymaz, yere basar ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- 3D’de çizdiğiniz her iç duvarın yanına bir usta gelir, duvara vurur ve sonuncusundan kısa süre sonra gider ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

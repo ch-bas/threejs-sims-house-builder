@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-19
+
+**Real people IV** gives walkers real steps: they set off, stop and turn on their feet instead of sliding. A builder comes to knock on each new partition while you draw.
+
+### Added
+- Walkers set off, stop and turn with real steps, their feet planted instead of sliding ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- A builder comes to each partition you draw in 3D, knocks on it, and leaves a little after the last one ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
+### Changed
+- The everyday people file carries the setting-off, stopping and quarter-turn clips, about 84 KB more to download ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- Development tools are updated, among them vite 8.4.4 with a security fix for its dev server; the site itself is unaffected
+
 ## [2.8.0] - 2026-12-13
 
 **Real people III** lets a placed person sit on a chair, sofa, bench or bed, and gives walkers faces that show how they feel. Career clients arrive in work clothes, a household's children move in as children, a delivery knocks at the door, and people look sharper in photos and up close.
@@ -1370,7 +1382,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...HEAD
+[2.9.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.5.1...v2.6.0
