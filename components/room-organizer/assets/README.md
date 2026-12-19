@@ -111,7 +111,7 @@ play the clips made for their rig.
   skeleton's scaled the same way; on an adult seat it is lifted to the
   seat and its feet hang. Rocketbox has no child clips: the motion is an
   adult's, on a child's proportions.
-- **people-rb-clips.glb** (about 350 KB, 200 KB gzipped): the everyday
+- **people-rb-clips.glb** (about 435 KB, 240 KB gzipped): the everyday
   clips, one set per skeleton named `<skeleton>/<name>`, on a bare rig (one
   node per animated bone, no mesh, no texture), fetched beside
   people-rb-more.glb; every body on a skeleton plays them. Until it is in, or
@@ -129,18 +129,21 @@ play the clips made for their rig.
   | `stroll` | `stroll` | whole, in place | walking in the garden |
   | `sitDownTable` | `sit_down_table` | whole, its travel kept | sitting down at a table from the side (#1203) |
   | `standUpTable` | `stand_up_table` | whole, its travel kept, moved to start where `sitDown` ends | getting up from a table to the side |
+  | `walkStart` | `walk_start` | whole, its travel kept | setting off (#1204) |
+  | `walkStop` | `walk_stop` | whole, its travel kept | stopping on the spot (#1204) |
+  | `turnLeft`, `turnRight` | `turn_left_90`, `turn_right_90` | whole, their turn kept | turning a quarter while standing (#1204) |
 
   The table pair comes in from the sitter's right with a quarter turn and
   0.65 m of travel and leaves to its left: the walker's group stands still
   while each plays and moves at the cuts (lib/table-sit), where the source
   chains its clips pose for pose. Left out: `newspaper` (the source is a
   standing idle with a paper held at the side, not reading; the walkers
-  read with `sitTable`'s arms and a paper of their own),
-  `walk_start`, `walk_stop` and the turns
-  (their travel would have to drive the walker to keep the feet from
-  sliding; the walk's 0.35 s blend and the turn rate read well enough), and
+  read with `sitTable`'s arms and a paper of their own), and
   `idle` (the breathing idle stands in), `drink` and `knock_door` already
-  being in the first file.
+  being in the first file. The start, the stop and the turns move the
+  walker by their own travel and turn: the walkers take a root out of the
+  hips at run time (`lib/npc-steps`, `three/walker-feet`) and play them in
+  place.
 - **Processing:** no meshopt compression (its decoder is WebAssembly, which
   the CSP doesn't allow); mesh attributes stay quantized
   (`KHR_mesh_quantization`, decoded natively by `GLTFLoader`), rotations
