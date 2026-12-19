@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLengthUnit, formatAge, formatAmount, formatArea, formatMetres, formatMoney, formatSize, formatSizeCompact, getDisplayUnit, imperialStep, lengthInputValue, lengthSliderStep, lengthUnitName, lengthUnitSymbol, lengthRefusal, parseLength, setDisplayUnit } from './format';
+import { asLengthUnit, formatAge, formatAmount, formatArea, formatMetres, formatMoney, formatNumber, formatSize, formatSizeCompact, getDisplayUnit, imperialStep, lengthInputValue, lengthSliderStep, lengthUnitName, lengthUnitSymbol, lengthRefusal, parseLength, setDisplayUnit } from './format';
 
 describe('formatMetres', () => {
   it('puts a space before the unit', () => {
@@ -194,5 +194,28 @@ describe('lengthRefusal (#725)', () => {
   it('quotes what was typed and offers forms in the unit', () => {
     expect(lengthRefusal(`12'13"`, 'imperial')).toBe(`"12'13"" isn't a length this field can read: try 12' 6", 12.5 ft or 3.8 m.`);
     expect(lengthRefusal('abc', 'metric')).toContain('3.8 m');
+  });
+});
+
+describe('negative zero normalisation (#1238)', () => {
+  it('drops the minus sign when a small negative value rounds to zero', () => {
+    expect(formatMetres(-0.001, 2, 'metric')).toBe('0.00 m');
+    expect(formatMetres(-0.001, 0, 'metric')).toBe('0 m');
+    expect(formatMetres(-0.001, undefined, 'metric')).toBe('0 m');
+    expect(formatArea(-0.01, 'metric')).toBe('0.0 m²');
+    expect(formatArea(-0.01, 'imperial')).toBe('0 sq ft');
+    expect(formatNumber(-0.0001, 'en')).toBe('0');
+    expect(formatNumber(-0.0001, 'de')).toBe('0');
+    expect(formatAmount(-0.4, 'en')).toBe('0');
+    expect(formatAmount(-0.4, 'de')).toBe('0');
+    expect(formatMoney(-0.4)).toBe('$0');
+    expect(formatMoney(-0.4, { signed: true })).toBe('+$0');
+  });
+
+  it('keeps the minus sign when the rounded value is still negative', () => {
+    expect(formatMetres(-0.01, 2, 'metric')).toBe('-0.01 m');
+    expect(formatAmount(-0.6, 'en')).toBe('-1');
+    expect(formatAmount(-0.6, 'de')).toBe('-1');
+    expect(formatMoney(-0.6)).toBe('−$1');
   });
 });
