@@ -144,6 +144,12 @@ const EXTRA_CLIPS = [
   { name: 'stroll', from: 'stroll', loop: true, inPlace: true },
   { name: 'sitDownTable', from: 'sit_down_table', loop: false },
   { name: 'standUpTable', from: 'stand_up_table', loop: false, after: 'sitDown' },
+  // #1204: setting off, stopping and quarter turns, their travel and turn kept:
+  // the run time takes both out of the hips and moves the walker by them.
+  { name: 'walkStart', from: 'walk_start', loop: false },
+  { name: 'walkStop', from: 'walk_stop', loop: false },
+  { name: 'turnLeft', from: 'turn_left_90', loop: false },
+  { name: 'turnRight', from: 'turn_right_90', loop: false },
 ];
 /**
  * The face shapes each body keeps (#1209), each the sum of the ARKit shapes

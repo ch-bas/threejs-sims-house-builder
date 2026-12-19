@@ -1189,6 +1189,65 @@ the feet, 0.42 m seat, hips 8 % forward of the centre whatever the backrest,
 so a Rocketbox body seated by them sat about 10 cm forward of a chair's
 backrest and a few centimetres above the seat.
 
+### Setting off, stopping and turning (#1204)
+
+Walkers used to slide into the walk with a quarter-second blend and turn on
+the spot by rotating the whole body at 7 rad/s with the idle playing, so a
+foot planted on the floor skated: 19 to 24 cm on setting off, 15 to 45 cm on
+stopping and 25 to 33 cm on a quarter turn (measured as below, both
+skeletons). The library's walk_start, walk_stop, turn_left_90 and
+turn_right_90 now play in their place (`people-rb-clips.glb`, one set per
+skeleton). Their travel and turn are in the hips: `lib/npc-steps.ts`
+`rootTrack` takes a root out of them (the hips' ground track smoothed over
+0.6 s, its heading once it turns past 30 degrees), pinned at both ends so
+the clip without it starts and ends on the hips of the clip it meets (the
+idle's first frame, the walk at the phase where the legs match best). The
+walker's group then moves by that root, so the speed follows the clip's
+own travel.
+
+The joins were measured on the legs (feet, toes and knees against the
+pelvis, heading taken out): a start hands over to the walk 0.03 s into the
+women's walk cycle, 0.58 s into the men's; a stop is entered at 0.37 s and
+0.82 s of the walk. Before a stop, the last strides (the walk's time
+scale, `approachStride`) are stretched or shortened by up to a fifth so the
+walk reaches that phase just where the stop's own travel ends on the spot,
+and the stop plays its whole travel, past the route's last waypoint (which
+the walk counts as reached 15 cm short), so the walker stands on it;
+when no fit is found, or the hop is shorter than a start and a stop, the
+old blend is used. Quarter turns cover 50 to 130 degrees, scaled to the
+angle, their few centimetres of stepping too (never more than a quarter
+turn's) and through the colliders like a walk step; smaller turns and
+about-turns keep the old rotation. They play
+before setting off when the route leaves at more than 35 degrees, when a
+walker turns to a seat, to a chat partner or to what it looks at while it
+stands.
+
+Even with the root right, the clips' feet drift a little against it, and
+a scaled turn drags them. `three/walker-feet.ts` holds them: a foot that
+comes down is pinned where it lands (on its ball when the ball is the lower
+of the two points within 2.5 cm of where it stands, else on its heel
+within 3 cm), each leg's thigh and calf are solved to keep it there (two
+bones, the knee bent about its own hinge, the foot keeping its turn), and
+it is let go when the clip lifts it or when the clip sweeps it more than
+5 cm at walking pace (it is then lifted 4 cm at once and eased down, as a
+step). A let-go foot eases back to the clip's place in 0.12 s. After a
+step, a standing foot is held for 0.5 s more (the stand clips seldom lift
+a foot), or until a small turn on the spot starts. The legs are
+put back as the clip had them before every mixer update, since the mixer
+writes a bone only when its value changes.
+
+Measured (`three/walker-feet.test.ts` and `hooks/use-npcs.steps.test.ts`,
+a foot standing on its ball while the ball is within 2 cm of its lowest,
+else on its heel; the slide is how far that point drifts on the floor
+until it lifts): the walk, untouched, 3.9 cm for the women and 1.1 cm for
+the men; setting off 2.0 and 1.3 cm; stopping 1.0 to 1.2 and 0.1 to 0.9 cm
+with the strides a fifth longer or shorter; quarter turns, also at 0.55
+and 1.45 of a quarter, under 1 mm. In the walkers' own loop, two 90 s runs
+in a 9 by 7 m room: worst 1.8 cm, 13 stops each ending within 1 mm of the
+route's end. Eight walkers stepping for 30 s cost 0.10 ms a step of CPU in
+Node. The feet are not held for walkers who are parked, sitting or
+lying, and reduced motion keeps walkers still as before.
+
 ## Known limitations
 
 - The floor-plan image is kept in IndexedDB (#936, `lib/plan-image-store.ts`,
