@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { ALL_BODIES } from '../components/room-organizer/lib/person-measures';
 import { NEXT_POLYFILLS, noticesText, peopleSource, shippedPackages, writeNotices } from '../scripts/third-party-notices.mjs';
 
 // The post-build step that writes out/third-party-licenses.txt (#569).
@@ -128,6 +129,12 @@ describe('writeNotices', () => {
     expect(text).toContain('Denis Pushkarev');
     expect(text).toContain('Sora OFL');
     expect(text).toContain('Converted to glTF by rocketbox-threejs v0.1.1 (MIT)');
+  });
+
+  it('credits every avatar the people files hold, the work clothes and the children too (#1207)', async () => {
+    const result = await writeNotices(await project('h2 avatars '), await tempDir('out '));
+    const text = await readFile(result.file, 'utf8');
+    for (const spec of ALL_BODIES) expect(text, spec.name).toContain(spec.avatar);
   });
 
   it('names a package that is in the lockfile but missing from node_modules', async () => {
