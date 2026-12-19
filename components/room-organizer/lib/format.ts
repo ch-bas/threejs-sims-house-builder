@@ -75,6 +75,16 @@ export function localiseDecimal(text: string, lang: Lang = getLanguage()): strin
   return usesDecimalComma(lang) ? text.replace('.', ',') : text;
 }
 
+/** A value that rounds to zero is written without a minus sign (#1238). */
+function normaliseZero(value: number): number {
+  return value === 0 ? 0 : value;
+}
+
+/** A `toFixed` result that rounded to zero drops its minus sign ("-0.00" → "0.00", #1238). */
+function normaliseZeroText(text: string): string {
+  return /^-0(?:\.0+)?$/.test(text) ? text.slice(1) : text;
+}
+
 /** Digits grouped by threes with `separator`: "25000" → "25.000" (or "25 000"). */
 function groupDigits(digits: string, separator: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
@@ -132,7 +142,8 @@ function formatFeetAndInches(metres: number, wholeFeet: boolean): string {
  */
 export function formatMetres(value: number, decimals?: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return formatFeetAndInches(value, decimals === 0);
-  const text = decimals === undefined ? String(Number(value.toFixed(2))) : value.toFixed(decimals);
+  const fixed = value.toFixed(decimals ?? 2);
+  const text = decimals === undefined ? String(normaliseZero(Number(fixed))) : normaliseZeroText(fixed);
   return `${localiseDecimal(text)} m`;
 }
 
@@ -155,7 +166,7 @@ export function formatSizeCompact(width: number, depth: number, unit: LengthUnit
 /** "12.5 m²", or "135 sq ft": an area given in square metres. */
 export function formatArea(squareMetres: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return `${formatAmount(areaInUnit(squareMetres, unit))} sq ft`;
-  return `${localiseDecimal(squareMetres.toFixed(1))} m²`;
+  return `${localiseDecimal(normaliseZeroText(squareMetres.toFixed(1)))} m²`;
 }
 
 /** An area given in square metres, as a number in the unit's area: m² or sq ft. */
@@ -369,11 +380,13 @@ export function formatDate(at: number | Date, lang: Lang = getLanguage()): strin
  * `formatAmount`/`formatMoney`.
  */
 export function formatNumber(value: number, lang: Lang = getLanguage()): string {
+  // A value that rounds to zero at the three decimals shown has no minus sign (#1238).
+  const shown = Number(value.toFixed(3)) === 0 ? 0 : value;
   // Chinese and Japanese write "1,234.5" whatever the browser's locale (#1049, #1050).
-  if (lang === 'en') return value.toLocaleString();
-  if (!usesDecimalComma(lang)) return value.toLocaleString(dateLocales(lang));
-  const sign = value < 0 ? '-' : '';
-  const [whole = '0', fraction] = String(Number(Math.abs(value).toFixed(3))).split('.');
+  if (lang === 'en') return shown.toLocaleString();
+  if (!usesDecimalComma(lang)) return shown.toLocaleString(dateLocales(lang));
+  const sign = shown < 0 ? '-' : '';
+  const [whole = '0', fraction] = String(Number(Math.abs(shown).toFixed(3))).split('.');
   return `${sign}${groupDigits(whole, groupMark(lang))}${fraction ? `,${fraction}` : ''}`;
 }
 
@@ -396,8 +409,8 @@ export function formatAge(ms: number, options: { seconds?: boolean } = {}): stri
  * "1,00,000" in Hindi.
  */
 export function formatAmount(value: number, lang: Lang = getLanguage()): string {
-  if (!usesDecimalComma(lang)) return Math.round(value).toLocaleString(LANGUAGE_FORMATS[lang].amounts ?? 'en-GB');
-  const whole = Math.round(value);
+  const whole = normaliseZero(Math.round(value));
+  if (!usesDecimalComma(lang)) return whole.toLocaleString(LANGUAGE_FORMATS[lang].amounts ?? 'en-GB');
   const sign = whole < 0 ? '-' : '';
   return `${sign}${groupDigits(String(Math.abs(whole)), groupMark(lang))}`;
 }
@@ -408,7 +421,9 @@ export function formatAmount(value: number, lang: Lang = getLanguage()): string 
  * grouping and the million follow the language ("$1.200", "$1,25 Mio.").
  */
 export function formatMoney(amount: number, options: { signed?: boolean; compact?: boolean } = {}): string {
-  const sign = amount < 0 ? '−' : options.signed ? '+' : '';
+  // The sign follows the whole dollars shown, so an amount that rounds to $0 has no minus (#1238).
+  const rounded = normaliseZero(Math.sign(amount) * Math.round(Math.abs(amount)));
+  const sign = rounded < 0 ? '−' : options.signed ? '+' : '';
   const size = Math.abs(amount);
   const text =
     options.compact && size >= 1_000_000

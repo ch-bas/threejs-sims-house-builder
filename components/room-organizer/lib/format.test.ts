@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLengthUnit, formatAge, formatAmount, formatArea, formatMetres, formatMoney, formatSize, formatSizeCompact, getDisplayUnit, imperialStep, lengthInputValue, lengthSliderStep, lengthUnitName, lengthUnitSymbol, lengthRefusal, parseLength, setDisplayUnit } from './format';
+import { asLengthUnit, formatAge, formatAmount, formatArea, formatMetres, formatMoney, formatNumber, formatSize, formatSizeCompact, getDisplayUnit, imperialStep, lengthInputValue, lengthSliderStep, lengthUnitName, lengthUnitSymbol, lengthRefusal, parseLength, setDisplayUnit } from './format';
 
 describe('formatMetres', () => {
   it('puts a space before the unit', () => {
@@ -11,6 +11,12 @@ describe('formatMetres', () => {
     expect(formatMetres(8)).toBe('8 m');
     expect(formatMetres(2.5)).toBe('2.5 m');
     expect(formatMetres(0.1 + 0.2)).toBe('0.3 m');
+  });
+
+  it('writes a value that rounds to zero without a minus sign (#1238)', () => {
+    expect(formatMetres(-0.001, 2)).toBe('0.00 m');
+    expect(formatMetres(-0.001, 0)).toBe('0 m');
+    expect(formatMetres(-0.001)).toBe('0 m');
   });
 });
 
@@ -51,6 +57,20 @@ describe('money (#609)', () => {
     expect(formatMoney(1_250_000, { compact: true })).toBe('$1.25M');
     expect(formatMoney(-2_000_000, { compact: true })).toBe('−$2M');
   });
+
+  it('writes values that round to zero without a minus sign (#1238)', () => {
+    expect(formatAmount(-0.4)).toBe('0');
+    expect(formatMoney(-0.4)).toBe('$0');
+    expect(formatMoney(-0.4, { signed: true })).toBe('+$0');
+    expect(formatMoney(-0.5)).toBe('−$1');
+  });
+});
+
+describe('formatNumber', () => {
+  it('writes a value that rounds to zero without a minus sign (#1238)', () => {
+    expect(formatNumber(-0.0001)).toBe('0');
+    expect(formatNumber(-0.4)).toBe('-0.4');
+  });
 });
 
 describe('feet and inches (#725)', () => {
@@ -73,6 +93,11 @@ describe('feet and inches (#725)', () => {
     expect(formatArea(12.5, 'metric')).toBe('12.5 m²');
     expect(formatArea(12.5, 'imperial')).toBe('135 sq ft');
     expect(formatArea(200, 'imperial')).toBe('2,153 sq ft');
+  });
+
+  it('writes an area that rounds to zero without a minus sign (#1238)', () => {
+    expect(formatArea(-0.001, 'metric')).toBe('0.0 m²');
+    expect(formatArea(-0.001, 'imperial')).toBe('0 sq ft');
   });
 
   it('writes a compact size for the header without inner spaces in feet, as formatSize in metres (#939)', () => {

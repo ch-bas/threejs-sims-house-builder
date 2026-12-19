@@ -68,6 +68,22 @@ describe.each(['de', 'tr', 'id', 'es', 'pt'] as const)('in %s', (lang) => {
   });
 });
 
+describe('tiny negative values that round to zero (#1238)', () => {
+  it('write zero in English and German alike', async () => {
+    expect(formatMetres(-0.001, 2)).toBe('0.00 m');
+    expect(formatArea(-0.001)).toBe('0.0 m²');
+    expect(formatAmount(-0.4)).toBe('0');
+    expect(formatMoney(-0.4)).toBe('$0');
+    expect(formatNumber(-0.0001)).toBe('0');
+    await setLanguage('de');
+    expect(formatMetres(-0.001, 2)).toBe('0,00 m');
+    expect(formatArea(-0.001)).toBe('0,0 m²');
+    expect(formatAmount(-0.4)).toBe('0');
+    expect(formatMoney(-0.4)).toBe('$0');
+    expect(formatNumber(-0.0001)).toBe('0');
+  });
+});
+
 describe('in ja (#1050)', () => {
   it('writes numbers as English does', async () => {
     await setLanguage('ja');
