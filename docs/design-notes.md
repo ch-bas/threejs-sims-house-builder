@@ -1210,10 +1210,14 @@ pelvis, heading taken out): a start hands over to the walk 0.03 s into the
 women's walk cycle, 0.58 s into the men's; a stop is entered at 0.37 s and
 0.82 s of the walk. Before a stop, the last strides (the walk's time
 scale, `approachStride`) are stretched or shortened by up to a fifth so the
-walk reaches that phase just where the stop's own travel ends on the spot;
+walk reaches that phase just where the stop's own travel ends on the spot,
+and the stop plays its whole travel, past the route's last waypoint (which
+the walk counts as reached 15 cm short), so the walker stands on it;
 when no fit is found, or the hop is shorter than a start and a stop, the
 old blend is used. Quarter turns cover 50 to 130 degrees, scaled to the
-angle; smaller turns and about-turns keep the old rotation. They play
+angle, their few centimetres of stepping too (never more than a quarter
+turn's) and through the colliders like a walk step; smaller turns and
+about-turns keep the old rotation. They play
 before setting off when the route leaves at more than 35 degrees, when a
 walker turns to a seat, to a chat partner or to what it looks at while it
 stands.
@@ -1226,7 +1230,9 @@ within 3 cm), each leg's thigh and calf are solved to keep it there (two
 bones, the knee bent about its own hinge, the foot keeping its turn), and
 it is let go when the clip lifts it or when the clip sweeps it more than
 5 cm at walking pace (it is then lifted 4 cm at once and eased down, as a
-step). A let-go foot eases back to the clip's place in 0.12 s. The legs are
+step). A let-go foot eases back to the clip's place in 0.12 s. After a
+step, a standing foot is held for 0.5 s more (the stand clips seldom lift
+a foot), or until a small turn on the spot starts. The legs are
 put back as the clip had them before every mixer update, since the mixer
 writes a bone only when its value changes.
 
@@ -1237,10 +1243,9 @@ until it lifts): the walk, untouched, 3.9 cm for the women and 1.1 cm for
 the men; setting off 2.0 and 1.3 cm; stopping 1.0 to 1.2 and 0.1 to 0.9 cm
 with the strides a fifth longer or shorter; quarter turns, also at 0.55
 and 1.45 of a quarter, under 1 mm. In the walkers' own loop, two 90 s runs
-in a furnished 9 by 7 m room: worst 2.0 cm, stops ending at most 15 cm off
-the spot (the route's own arrival margin). Eight walkers stepping for 30 s
-cost 0.11 ms a step of CPU in Node, with six of them holding their feet on
-average. The feet are not held for walkers who are parked, sitting or
+in a 9 by 7 m room: worst 1.8 cm, 13 stops each ending within 1 mm of the
+route's end. Eight walkers stepping for 30 s cost 0.10 ms a step of CPU in
+Node. The feet are not held for walkers who are parked, sitting or
 lying, and reduced motion keeps walkers still as before.
 
 ## Known limitations
