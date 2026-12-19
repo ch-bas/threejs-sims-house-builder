@@ -2,6 +2,12 @@
 
 Baris “Added” dari setiap versi di CHANGELOG.md dalam bahasa Indonesia, untuk kartu Yang baru (#1047). Setiap versi memiliki jumlah poin yang sama persis dengan changelog bahasa Inggris, dalam urutan yang sama; tautan dan tanda kurung dihilangkan di kartu, dan baris yang lebih dari 110 karakter dipotong pada satu kata. Versi yang belum diterjemahkan ditampilkan dalam bahasa Inggris.
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- Penghuni mulai berjalan, berhenti, dan berbelok dengan langkah sungguhan, kaki menapak tanpa tergelincir ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- Seorang tukang datang ke tiap sekat yang Anda gambar di 3D, mengetuknya, lalu pergi tak lama sesudahnya ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

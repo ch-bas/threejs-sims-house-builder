@@ -2,6 +2,12 @@
 
 CHANGELOG.md 中各版本“Added”条目的简体中文译文，用于“新功能”卡片（#1047）。每个版本的条目数与英文更新日志完全相同，顺序一致；卡片上会去掉链接和括号内容，超过 110 个字符的行会被截断。未翻译的版本显示英文。
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- 住户以真实的步伐起步、停下和转身，双脚踩稳而不再滑动 ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- 在 3D 中每画一道内墙，就会有一位工人过来敲一敲，最后一道画完不久后离开 ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added

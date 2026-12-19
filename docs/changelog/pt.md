@@ -2,6 +2,12 @@
 
 As linhas “Added” das versões do CHANGELOG.md em português do Brasil, para o cartão Novidades (#1047). Cada versão tem exatamente tantos itens quanto o changelog em inglês, na mesma ordem; links e parênteses somem no cartão, e uma linha com mais de 110 caracteres é cortada numa palavra. Versões não traduzidas aparecem em inglês.
 
+## [2.9.0] - 2026-12-19
+
+### Added
+- Os moradores partem, param e viram com passos de verdade, com os pés firmes em vez de deslizar ([#1204](https://github.com/ch-bas/threejs-sims-house-builder/issues/1204))
+- Um pedreiro vem a cada divisória que você desenha em 3D, bate nela e vai embora pouco depois da última ([#1207](https://github.com/ch-bas/threejs-sims-house-builder/issues/1207)) <!-- show-me: walls -->
+
 ## [2.8.0] - 2026-12-13
 
 ### Added
