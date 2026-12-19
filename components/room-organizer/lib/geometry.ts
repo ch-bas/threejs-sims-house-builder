@@ -190,7 +190,7 @@ export function isTabletopType(type: string): boolean {
 function tucksUnder(seat: FurnitureItem, table: FurnitureItem): boolean {
   const only = Object.hasOwn(TUCK_ONLY_UNDER, seat.type) ? TUCK_ONLY_UNDER[seat.type] : undefined;
   if (only) return only.tables.has(table.type) && seat.height * only.surface < table.height * (1 - TABLE_TOP_FRACTION);
-  const surface = TUCK_SEAT_SURFACE[seat.type];
+  const surface = Object.hasOwn(TUCK_SEAT_SURFACE, seat.type) ? TUCK_SEAT_SURFACE[seat.type] : undefined;
   if (surface === undefined || !TUCK_UNDER_TYPES.has(table.type)) return false;
   return seat.height * surface < table.height * (1 - TABLE_TOP_FRACTION);
 }
