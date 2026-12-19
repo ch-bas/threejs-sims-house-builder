@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -35,7 +35,7 @@ function staticGraph(entry: string): Set<string> {
       if (target) queue.push(target);
     }
   }
-  return new Set([...seen].map((file) => relative(REPO, file)));
+  return new Set([...seen].map((file) => relative(REPO, file).split(sep).join('/')));
 }
 
 describe('first-load JS (#584)', () => {
