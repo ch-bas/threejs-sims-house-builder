@@ -49,7 +49,8 @@ export const PERSON_BODIES: readonly PersonBodySpec[] = [
 
 /**
  * #1207: people in work clothes, in assets/people-rb-work.glb, fetched only
- * when one is shown: a career client at the hand-over, the delivery. Never
+ * when one is shown: a career client at the hand-over, the delivery, the
+ * builder by a new partition. Never
  * a seed's pick (`bodyForSeed`) nor a placed person's: they are asked for
  * by name. Each plays the clips of the skeleton its rig is built on, which
  * the build measures (a woman in uniform may be on the male one).
@@ -64,6 +65,9 @@ export const WORK_BODIES: readonly PersonBodySpec[] = [
 
 /** The delivery person's body (#1207). */
 export const DELIVERY_BODY = 'delivery';
+
+/** The builder's body (#1207): on site while partitions are drawn (lib/builder-visit). */
+export const BUILDER_BODY = 'builder';
 
 /** The bodies a career client may wear (#1207): every work body but the delivery's. */
 export const CLIENT_BODIES: readonly string[] = WORK_BODIES.filter((spec) => spec.name !== DELIVERY_BODY).map((spec) => spec.name);
