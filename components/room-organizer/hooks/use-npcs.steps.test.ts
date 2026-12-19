@@ -4,10 +4,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { measureCpu } from '../lib/__testfixtures__/cpu-time';
+import { makeItem } from '../lib/__testfixtures__/fixtures';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
-import { buildNpcNav } from '../lib/npc-path';
+import { NPC_RADIUS, buildNpcNav } from '../lib/npc-path';
 import { type PeopleModel, addSkeletonClips, preparePeopleModel } from '../three/people-model';
-import { type NpcState, createNpc, stepNpcs } from './use-npcs';
+import { walkerFeet } from '../three/walker-feet';
+import { type NpcState, type NpcStep, createNpc, stepNpcs } from './use-npcs';
 
 // #1204: walkers set off, stop and turn with the library's clips, the feet held.
 const FRAME = 1 / 30;
@@ -105,7 +107,9 @@ describe('walkers start, stop and turn with the library clips (#1204)', () => {
       let offSpot = 0;
       let wasStop = false;
       for (let t = 0; t < 90; t += FRAME) {
-        const goal = { x: npc.goal.x, z: npc.goal.z };
+        // Where the route ends: the stop is fitted to that point.
+        const last = npc.pathLength - 1;
+        const goal = last >= 0 ? { x: npc.path[last * 2]!, z: npc.path[last * 2 + 1]! } : { x: npc.goal.x, z: npc.goal.z };
         stepNpcs([npc], FRAME, nav, 0, random);
         log.frame();
         if (npc.step) kinds.add(npc.step.kind);
@@ -118,11 +122,64 @@ describe('walkers start, stop and turn with the library clips (#1204)', () => {
       }
       expect([...kinds].sort(), `seed ${seed}`).toEqual(['start', 'stop', 'turn']);
       expect(stopsEnded).toBeGreaterThan(0);
-      // On the spot it was going to, give or take the slack.
-      expect(offSpot).toBeLessThan(0.2);
+      // On the spot it was going to: the stop's steps were fitted to it, and it plays out its whole travel.
+      expect(offSpot, `seed ${seed}`).toBeLessThan(0.03);
       if (process.env.SLIDES) appendFileSync(process.env.SLIDES, `WALKERS seed ${seed} ${(log.worst * 100).toFixed(1)} cm ${log.where}; stops ${stopsEnded}, furthest off the spot ${(offSpot * 100).toFixed(1)} cm\n`);
       expect(log.worst, `seed ${seed} ${log.where}`).toBeLessThan(0.03);
     }
+  });
+
+  it('turns round the furniture beside it, never into it', () => {
+    // A bookshelf 1 m by 0.5 m on the middle of the floor; the walker stands 3 cm clear of it.
+    const shelf = makeItem({ id: 'shelf', type: 'bookshelf', name: 'Bookshelf', width: 1, depth: 0.5, height: 1.8, position: { x: 0, z: 0 } });
+    const beside = buildNpcNav({ items: [shelf], interiorWalls: [], keepOut: [], roomWidth: 9, roomDepth: 7 })!;
+    const clear = (x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x) - 0.5), Math.max(0, Math.abs(z) - 0.25));
+    let turns = 0;
+    for (const side of [1, -1]) {
+      for (const facing of [0, Math.PI]) {
+        for (const turn of [Math.PI / 2, -Math.PI / 2]) {
+          vi.spyOn(Math, 'random').mockImplementation(seeded(3));
+          const npc: NpcState = createNpc(THREE, new THREE.Scene(), beside, 0, 0, 0, model, [], null);
+          npc.position.x = side * (0.5 + NPC_RADIUS + 0.03);
+          npc.position.z = 0;
+          npc.group.position.set(npc.position.x, 0, 0);
+          npc.group.rotation.y = facing;
+          npc.mode = 'pause';
+          npc.pause = 10;
+          npc.step = null as NpcStep | null;
+          npc.standHeading = facing + turn;
+          let worst = Number.POSITIVE_INFINITY;
+          const random = seeded(4);
+          for (let t = 0; t < 3; t += FRAME) {
+            stepNpcs([npc], FRAME, beside, 0, random);
+            if (npc.step?.kind === 'turn') turns += 1;
+            worst = Math.min(worst, clear(npc.position.x, npc.position.z));
+          }
+          expect(worst, `side ${side} facing ${facing} turn ${turn}`).toBeGreaterThan(NPC_RADIUS - 0.005);
+        }
+      }
+    }
+    expect(turns).toBeGreaterThan(0);
+  });
+
+  it('lets the feet go when the walker is moved at once (a new storey, a respawn)', () => {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(5));
+    const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 0, model, [], null);
+    const feet = walkerFeet(npc.anim!.mixer.getRoot() as THREE.Object3D)!;
+    const random = seeded(9);
+    const pinned = () => feet.anchors.filter((anchor) => anchor.on !== 0);
+    let t = 0;
+    // Until a step holds a foot.
+    while (t < 60 && !(npc.step && pinned().length)) {
+      stepNpcs([npc], FRAME, nav, 0, random);
+      t += FRAME;
+    }
+    expect(pinned().length).toBeGreaterThan(0);
+    npc.position.x += npc.position.x > 0 ? -1 : 1;
+    npc.group.position.x = npc.position.x;
+    stepNpcs([npc], FRAME, nav, 0, random);
+    // Nothing still pinned back where it stood: every held foot is under the walker.
+    for (const anchor of pinned()) expect(Math.hypot(anchor.pinX - npc.group.position.x, anchor.pinZ - npc.group.position.z)).toBeLessThan(0.5);
   });
 
   it('keeps to the old fade without the clips file', () => {
@@ -144,15 +201,18 @@ describe('walkers start, stop and turn with the library clips (#1204)', () => {
     // Warm up, then 30 s of steps at the frame budget's 30 a second.
     for (let t = 0; t < 2; t += FRAME) stepNpcs(npcs, FRAME, nav, 0, random);
     let held = 0;
+    let stepping = 0;
     const frames = 900;
     const { cpuMs } = measureCpu(() => {
       for (let i = 0; i < frames; i++) {
         stepNpcs(npcs, FRAME, nav, 0, random);
         held += npcs.filter((npc) => npc.feetHeld).length;
+        stepping += npcs.filter((npc) => npc.step).length;
       }
     });
-    // Feet were held a fair share of the time.
-    expect(held / frames).toBeGreaterThan(0.5);
+    // Steps were played and feet held along the way.
+    expect(stepping / frames).toBeGreaterThan(0.3);
+    expect(held / frames).toBeGreaterThan(0.3);
     // A phone runs this about five times slower than a desktop: 8 walkers
     // stay under a tenth of the 33 ms a step has at 30 steps a second.
     if (process.env.SLIDES) appendFileSync(process.env.SLIDES, `CPU ${(cpuMs / frames).toFixed(3)} ms a step for 8 walkers, feet held ${(held / frames).toFixed(2)} of them on average\n`);

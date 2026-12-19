@@ -40,7 +40,7 @@ import {
 } from '../lib/npc-path';
 import { type NeedBias, NO_BIAS, isSleepHour, needBias } from '../lib/npc-schedule';
 import { type NpcSeat, freeNpcSeats, isBedType } from '../lib/npc-seats';
-import { type RootTrack, START_ANGLE, START_ROOM, STEP_FADE, TURN_PACE, approachStride, quarterTurnFor } from '../lib/npc-steps';
+import { FEET_KEEP, type RootTrack, START_ROOM, STEP_FADE, TURN_PACE, approachStride, quarterTurnFor, setsOffStraight } from '../lib/npc-steps';
 import { READ_FOREARM_LIFT, READ_HEAD_BOW } from '../lib/paper-hold';
 import { PERSON_MEASURES, isChildBody } from '../lib/person-measures';
 import { sitLift as seatSitLift } from '../lib/seat-surface';
@@ -68,7 +68,7 @@ import {
 } from '../three/people-model';
 import { type PersonFace, createPersonFace, poseFace } from '../three/person-face';
 import { setWatchedTvs } from '../three/tv-screens';
-import { type StepMotions, lockFeet, releaseFeet, restoreLegs, rootStep, stepMotions, walkerFeet, wholeTurn } from '../three/walker-feet';
+import { type StepMotions, lockFeet, releaseFeet, restoreLegs, rootStep, stepMotions, stopAhead, walkerFeet, wholeTurn } from '../three/walker-feet';
 import { type WalkerMoods, createWalkerMoods } from '../three/walker-moods';
 import { type ReadingBones, type WalkerProps, createNewspaper, createWalkerProps, findReadingBones, holdNewspaper } from '../three/walker-props';
 import { gardenChoreDone, gardenChoreWanted } from './garden-store';
@@ -206,6 +206,8 @@ export interface NpcState {
   approach?: number;
   /** #1204: a foot is held on the floor (a step under way, or its standing foot not yet lifted). */
   feetHeld?: boolean;
+  /** #1204: seconds a standing foot stays held after the step (FEET_KEEP), then the stand clip has the feet. */
+  feetKeep?: number;
   /** #1204: where the feet were held last frame: a walker moved further at once lets them go. */
   feetAt?: { x: number; z: number };
   /** #1204: the walk's clip time last frame, to see it pass the stop's entry. */
@@ -2562,7 +2564,7 @@ export function stepNpcs(
         const turning = npc.step?.kind === 'turn' ? npc.step : null;
         if (turning) {
           change = NPC_MOVED_REPAINT;
-          if (!turnStepOn(npc, turning)) break;
+          if (!turnStepOn(npc, turning, nav, player, true)) break;
           const anim = npc.anim;
           if (anim) crossFadeTo(anim, turning.after ?? anim.stand[0] ?? anim.walk);
           npc.repaintSettle = Math.max(npc.repaintSettle, FADE_SECONDS);
@@ -2580,7 +2582,11 @@ export function stepNpcs(
             change = NPC_MOVED_REPAINT;
             break;
           }
-          if (turnToward(npc.group, npc.standHeading, delta)) change = NPC_MOVED_REPAINT;
+          if (turnToward(npc.group, npc.standHeading, delta)) {
+            // #1204: a small turn on the spot: the feet go with the clip, not held.
+            npc.feetKeep = 0;
+            change = NPC_MOVED_REPAINT;
+          }
         }
         if (npc.mode === 'pause' && npc.anim) {
           // #1195: a chat with another walker standing by, turn by turn.
@@ -2681,7 +2687,8 @@ export function stepNpcs(
         // #1204: a quarter turn with the clip; it steps a little, so it walks back onto the spot after.
         const turning = npc.step?.kind === 'turn' ? npc.step : null;
         if (turning) {
-          if (!turnStepOn(npc, turning)) break;
+          // On the seat's spot, inside its footprint as the settle walks it: no colliders.
+          if (!turnStepOn(npc, turning, nav, player, false)) break;
           if (Math.hypot(npc.target.x - npc.position.x, npc.target.z - npc.position.z) >= SEAT_SPOT_REACHED) {
             npc.mode = 'settle';
             crossFadeTo(npc.anim!, gaitOf(npc));
@@ -2752,7 +2759,7 @@ export function stepNpcs(
         const turning = npc.step?.kind === 'turn' ? npc.step : null;
         if (turning) {
           change = NPC_MOVED_REPAINT;
-          if (turnStepOn(npc, turning) && npc.anim && !setOff(npc, false)) crossFadeTo(npc.anim, gaitOf(npc));
+          if (turnStepOn(npc, turning, nav, player, true) && npc.anim && !setOff(npc, false)) crossFadeTo(npc.anim, gaitOf(npc));
           break;
         }
         // #1204: the stop played out: it stands where it ended, on the spot or as near as STOP_SLACK.
@@ -2780,9 +2787,9 @@ export function stepNpcs(
           followGait(npc, nav);
         }
 
-        // #1204: past the end of the route with the stop still playing: it plays out where it is.
-        if (npc.pathIndex >= npc.pathLength && npc.step?.kind === 'stop') {
-          stepMoved(npc, npc.step);
+        // #1204: the stop plays out with its own travel, past the route's last waypoint too.
+        if (npc.step?.kind === 'stop') {
+          stopStepOn(npc, npc.step, nav, player, delta);
           change = NPC_MOVED_REPAINT;
           break;
         }
@@ -2820,7 +2827,11 @@ export function stepNpcs(
         const dz = wz - npc.position.z;
         const distance = Math.hypot(dx, dz);
         // #1204: setting off and stopping, the clip's own travel; the last strides before a stop, fitted to it.
-        if (!npc.step) planStop(npc);
+        const stopping = npc.step ? null : planStop(npc);
+        if (stopping) {
+          stopStepOn(npc, stopping, nav, player, delta);
+          break;
+        }
         const step = npc.step;
         if (step?.kind === 'start') fadeStartIntoWalk(npc, step);
         const ahead = step ? Math.max(0, stepMoved(npc, step).forward) : npc.speed * stridePace(npc) * delta * (npc.approach ?? 1);
@@ -2830,19 +2841,7 @@ export function stepNpcs(
         targetScratch.z = npc.position.z + (dz / distance) * stride;
         // The route keeps clear of everything; the resolver is the guarantee
         // (a corner brushed between grid cells slides instead of clipping).
-        resolveWalkerStep(nav.colliders, npc.position, targetScratch, NPC_RADIUS, stepScratch, nav.collisionOptions);
-        // Garden walkers (#913): the walker box, the lot's rectangle on a garden nav.
-        let nx = Math.max(nav.minX, Math.min(nav.maxX, stepScratch.x));
-        let nz = Math.max(nav.minZ, Math.min(nav.maxZ, stepScratch.z));
-        // Never into the player, who stepped in from the side or behind (#585):
-        // it stays put, and a player who stays gets walked round (STUCK_SECONDS).
-        if (player && bumpsPlayer(npc, player, nx, nz)) {
-          nx = npc.position.x;
-          nz = npc.position.z;
-        }
-        const moved = Math.hypot(nx - npc.position.x, nz - npc.position.z);
-        npc.position.x = nx;
-        npc.position.z = nz;
+        const moved = moveWalkerTo(npc, nav, player, targetScratch.x, targetScratch.z, true);
         npc.stuck = moved < stride * STUCK_PROGRESS ? npc.stuck + delta : 0;
         if (npc.stuck > STUCK_SECONDS) {
           npc.seat = null;
@@ -2853,7 +2852,7 @@ export function stepNpcs(
         npc.group.position.x = npc.position.x;
         npc.group.position.z = npc.position.z;
         // Garden walkers (#913): onto the ground under the new spot.
-        if (nav.outdoor && !npc.rig) npc.group.position.y = storeyY + npcGroundY(nav, nx, nz);
+        if (nav.outdoor && !npc.rig) npc.group.position.y = storeyY + npcGroundY(nav, npc.position.x, npc.position.z);
 
         if (npc.rig) {
           // Swing limbs about hips/shoulders; a small bob at each footfall.
@@ -3132,7 +3131,7 @@ function setOff(npc: NpcState, turnFirst: boolean): boolean {
     if (Math.hypot(dx, dz) > WAYPOINT_REACHED * 2) heading = Math.atan2(dx, dz);
   }
   if (Number.isNaN(heading)) return false;
-  if (Math.abs(turnBetween(npc.group.rotation.y, heading)) <= START_ANGLE) {
+  if (setsOffStraight(turnBetween(npc.group.rotation.y, heading))) {
     beginStep(npc, 'start', anim.extra.walkStart, steps.start.root, 0, TURN_FADE);
     return true;
   }
@@ -3184,16 +3183,47 @@ function stepMoved(npc: NpcState, step: NpcStep): { forward: number; side: numbe
 
 const stepEnded = (step: NpcStep): boolean => step.at >= step.root.duration - 1e-4;
 
+const moveToScratch: WalkerPosition = { x: 0, z: 0 };
+
 /**
- * #1204: one frame of a quarter turn: the group turns (and steps, a little)
- * as the clip does. When it is over the walker faces the heading exactly
- * and the step is cleared. True when it ended.
+ * Moves the walker toward (x, z) as a walk step does: round the colliders
+ * (`collide`), inside the nav's box (the lot's rectangle on a garden nav,
+ * #913), never into the player (#585: it stays put). Sets `npc.position`
+ * only; returns how far it moved.
  */
-function turnStepOn(npc: NpcState, step: NpcStep): boolean {
+function moveWalkerTo(npc: NpcState, nav: NpcNav, player: PlayerBody | null, x: number, z: number, collide: boolean): number {
+  moveToScratch.x = x;
+  moveToScratch.z = z;
+  stepScratch.x = x;
+  stepScratch.z = z;
+  // The route keeps clear of everything; the resolver is the guarantee
+  // (a corner brushed between grid cells slides instead of clipping).
+  if (collide) resolveWalkerStep(nav.colliders, npc.position, moveToScratch, NPC_RADIUS, stepScratch, nav.collisionOptions);
+  let nx = Math.max(nav.minX, Math.min(nav.maxX, stepScratch.x));
+  let nz = Math.max(nav.minZ, Math.min(nav.maxZ, stepScratch.z));
+  if (player && bumpsPlayer(npc, player, nx, nz)) {
+    nx = npc.position.x;
+    nz = npc.position.z;
+  }
+  const moved = Math.hypot(nx - npc.position.x, nz - npc.position.z);
+  npc.position.x = nx;
+  npc.position.z = nz;
+  return moved;
+}
+
+/**
+ * #1204: one frame of a quarter turn: the group turns, and steps a little,
+ * as the clip does (the steps scaled down with a smaller turn), round the
+ * colliders when `collide`. When it is over the walker faces the heading
+ * exactly and the step is cleared. True when it ended.
+ */
+function turnStepOn(npc: NpcState, step: NpcStep, nav: NpcNav, player: PlayerBody | null, collide: boolean): boolean {
   const moved = stepMoved(npc, step);
   const yaw = npc.group.rotation.y;
-  npc.position.x += moved.side * Math.cos(yaw) + moved.forward * Math.sin(yaw);
-  npc.position.z += -moved.side * Math.sin(yaw) + moved.forward * Math.cos(yaw);
+  const travel = Math.min(1, step.turnScale);
+  const side = moved.side * travel;
+  const forward = moved.forward * travel;
+  moveWalkerTo(npc, nav, player, npc.position.x + side * Math.cos(yaw) + forward * Math.sin(yaw), npc.position.z - side * Math.sin(yaw) + forward * Math.cos(yaw), collide);
   npc.group.position.x = npc.position.x;
   npc.group.position.z = npc.position.z;
   npc.group.rotation.y = yaw + moved.turn;
@@ -3201,6 +3231,29 @@ function turnStepOn(npc: NpcState, step: NpcStep): boolean {
   npc.group.rotation.y = step.heading;
   npc.step = null;
   return true;
+}
+
+/**
+ * #1204: one frame of a stop: the walker goes on by the clip's own travel,
+ * toward the next waypoint while there is one (turning to it), else along
+ * its heading, past the route's end: the route counts a waypoint reached
+ * 15 cm short (WAYPOINT_REACHED), the stop was fitted to end on it.
+ */
+function stopStepOn(npc: NpcState, step: NpcStep, nav: NpcNav, player: PlayerBody | null, delta: number): void {
+  // Back as well as forward: the clip settles its weight back a little at the end.
+  const ahead = stepMoved(npc, step).forward;
+  let heading = npc.group.rotation.y;
+  if (npc.pathIndex < npc.pathLength) {
+    const dx = npc.path[npc.pathIndex * 2]! - npc.position.x;
+    const dz = npc.path[npc.pathIndex * 2 + 1]! - npc.position.z;
+    if (Math.hypot(dx, dz) > 1e-3) {
+      heading = Math.atan2(dx, dz);
+      turnToward(npc.group, heading, delta);
+    }
+  }
+  moveWalkerTo(npc, nav, player, npc.position.x + Math.sin(heading) * ahead, npc.position.z + Math.cos(heading) * ahead, true);
+  npc.group.position.x = npc.position.x;
+  npc.group.position.z = npc.position.z;
 }
 
 /** Whether a looping clip's time went past `mark` between `before` and `now`. */
@@ -3215,17 +3268,18 @@ function passed(before: number | undefined, now: number, mark: number): boolean 
  * #1204: near the end of a route, the stop: the last strides are stretched
  * or shrunk (lib/npc-steps `approachStride`) so the walk reaches the stop's
  * entry step just where the stop's own travel ends on the spot; the stop
- * then plays from that step. Where none fits (a short route, or the spot
- * too close), the walk runs on and stands with the old fade.
+ * then plays from that step, and is returned. Where none fits (a short
+ * route, or the spot too close), the walk runs on and stands with the old
+ * fade.
  */
-function planStop(npc: NpcState): void {
+function planStop(npc: NpcState): NpcStep | null {
   const steps = stepsFor(npc);
   const anim = npc.anim;
   const walk = anim?.walk;
   if (!steps || !anim?.extra?.walkStop || !walk || anim.current !== walk || npc.seat || npc.destination < 0) {
     delete npc.approach;
     if (walk) npc.walkTimeBefore = walk.time;
-    return;
+    return null;
   }
   const last = npc.pathLength - 1;
   const endsThere = last >= 0 && Math.hypot(npc.path[last * 2]! - npc.goal.x, npc.path[last * 2 + 1]! - npc.goal.z) < WAYPOINT_REACHED;
@@ -3238,14 +3292,18 @@ function planStop(npc: NpcState): void {
   npc.walkTimeBefore = walk.time;
   if (left > stop + cycle * 4) {
     delete npc.approach;
-    return;
+    return null;
   }
   const { stopFrom, stopWalkAt } = steps.joins;
-  if (passed(before, walk.time, stopWalkAt) && Math.abs(left - stop) <= STOP_SLACK) {
-    const step = beginStep(npc, 'stop', anim.extra.walkStop, steps.stop.root, stopFrom + (walk.time - stopWalkAt + length) % length, STEP_FADE);
-    step.stride = left / stop;
+  if (before !== undefined && passed(before, walk.time, stopWalkAt) && Math.abs(left - stop) <= STOP_SLACK) {
+    // The clip time the walker's place matches: the walk's time this frame, less the step it has not taken yet.
+    const behind = (walk.time - before + length) % length;
+    const at = stopFrom + ((walk.time - stopWalkAt + length) % length);
+    const step = beginStep(npc, 'stop', anim.extra.walkStop, steps.stop.root, at, STEP_FADE);
+    step.at = Math.max(0, at - behind);
+    step.stride = left / Math.max(1e-6, stopAhead(steps.stop.root, step.at) * personOf(anim).scale.x);
     delete npc.approach;
-    return;
+    return step;
   }
   const toEntry = (((stopWalkAt - walk.time) % length) + length) % length;
   const toEntryMetres = toEntry * metresPerClipSecond;
@@ -3253,6 +3311,7 @@ function planStop(npc: NpcState): void {
   const stride = approachStride(left, toEntryMetres, cycle, stop) ?? (Math.abs(left - toEntryMetres - stop) <= STOP_SLACK ? 1 : null);
   if (stride === null) delete npc.approach;
   else npc.approach = stride;
+  return null;
 }
 
 /**
@@ -3295,9 +3354,11 @@ function holdFeet(npc: NpcState, delta: number): void {
   if (Math.hypot(npc.group.position.x - at.x, npc.group.position.z - at.z) > FEET_JUMP) releaseFeet(feet);
   at.x = npc.group.position.x;
   at.z = npc.group.position.z;
-  // On its feet: held; sitting down, lying, anything else: let go.
+  // On its feet: held through a step, then for FEET_KEEP; sitting down, lying, anything else: let go.
   const standing = npc.mode === 'walk' || npc.mode === 'pause' || npc.mode === 'blocked' || npc.mode === 'turn';
-  const hold = !standing ? 'none' : npc.step || npc.approach !== undefined ? 'new' : 'keep';
+  const stepping = Boolean(npc.step) || npc.approach !== undefined;
+  npc.feetKeep = stepping ? FEET_KEEP : Math.max(0, (npc.feetKeep ?? 0) - delta);
+  const hold = !standing || npc.feetKeep <= 0 ? 'none' : stepping ? 'new' : 'keep';
   npc.feetHeld = lockFeet(npc.group, personOf(anim), feet, npc.group.position.y, delta, hold);
 }
 

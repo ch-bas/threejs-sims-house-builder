@@ -13,6 +13,7 @@ import {
   rootTrack,
   rootTravel,
   sampleRoot,
+  setsOffStraight,
   stepFootAnchor,
 } from './npc-steps';
 
@@ -88,9 +89,27 @@ describe('approachStride', () => {
     expect(Math.abs(stride - 1)).toBeLessThan(0.2);
   });
 
+  it('stretches or shortens by a fifth at most', () => {
+    // One cycle at 0.75 would end it on the spot: too short a stride. Two at 1.1 is too long; three would be 0.85.
+    // 0.4 m to the entry, a 1.4 m cycle, a 0.5 m stop: remaining (cycles*1.4 + 0.4)*stride + 0.5.
+    expect(approachStride(1.85 * 0.75 + 0.5, 0.4, 1.4, 0.5)).toBeNull();
+    expect(approachStride(1.8 * 0.81 + 0.5, 0.4, 1.4, 0.5)).toBeCloseTo(0.81, 9);
+    expect(approachStride(1.8 * 1.19 + 0.5, 0.4, 1.4, 0.5)).toBeCloseTo(1.19, 9);
+  });
+
   it('gives up when the spot is closer than the stop, or nothing fits', () => {
     expect(approachStride(0.3, 0.2, 1.4, 0.5)).toBeNull();
     expect(approachStride(0.9, 0.2, 1.4, 0.5)).toBeNull();
+  });
+});
+
+describe('setsOffStraight', () => {
+  it('sets off at once up to 35 degrees round, turns first beyond', () => {
+    const degrees = Math.PI / 180;
+    expect(setsOffStraight(30 * degrees)).toBe(true);
+    expect(setsOffStraight(-30 * degrees)).toBe(true);
+    expect(setsOffStraight(40 * degrees)).toBe(false);
+    expect(setsOffStraight(-40 * degrees)).toBe(false);
   });
 });
 

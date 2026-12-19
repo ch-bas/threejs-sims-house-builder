@@ -35,6 +35,10 @@ export const TURN_MIN = (50 * Math.PI) / 180;
 export const TURN_MAX = (130 * Math.PI) / 180;
 /** Setting off with the route this far round from the facing or less is a start straight away; further, a turn first. */
 export const START_ANGLE = (35 * Math.PI) / 180;
+/** Whether a walker whose route leaves `turn` radians off its facing sets off with the start straight away (else it turns first). */
+export const setsOffStraight = (turn: number): boolean => Math.abs(turn) <= START_ANGLE;
+/** How long (s) a standing foot stays held once the step and the fitted strides are over: the stand clips seldom lift a foot. */
+export const FEET_KEEP = 0.5;
 /**
  * How much longer or shorter the last strides and the stop's steps may be
  * to end on the spot: the feet are pinned, the legs reach for it.

@@ -246,7 +246,8 @@ describe.each(['female', 'male'] as const)('the %s step clips (#1204)', (name) =
         w,
         turnFrames + 20,
         () => {
-          follow(w, motion, previous, turn.time, 1, turnScale);
+          // Its steps scaled down with a smaller turn, as the walkers do.
+          follow(w, motion, previous, turn.time, Math.min(1, turnScale), turnScale);
           previous = turn.time;
         },
         frames

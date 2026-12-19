@@ -29,7 +29,11 @@ export interface StepMotions {
   turnRight: StepMotion;
   /** Where they meet the walk (lib/npc-steps STEP_JOINS), for the body's skeleton. */
   joins: (typeof STEP_JOINS)['female'];
-  /** How far the start travels, and the stop from where it is entered (clip units). */
+  /**
+   * How far the start travels along its way, and how far forward the stop
+   * takes the walker from where it is entered (clip units; the walkers
+   * follow only its forward travel, `stopAhead`).
+   */
   startTravel: number;
   stopTravel: number;
 }
@@ -160,7 +164,7 @@ export function stepMotions(THREE: ThreeModule, body: PersonBody): StepMotions |
           turnRight: motions.turnRight,
           joins,
           startTravel: rootTravel(motions.start.root, 0, motions.start.root.duration),
-          stopTravel: rootTravel(motions.stop.root, joins.stopFrom, motions.stop.root.duration),
+          stopTravel: stopAhead(motions.stop.root, joins.stopFrom),
         };
       }
     }
@@ -177,6 +181,12 @@ const toScratch = { x: 0, z: 0, yaw: 0 };
  * walker's own frame at `from` (clip units; `forward` along its facing,
  * `side` to its left, Three's +x when it faces +z) and how far it turns.
  */
+/** How far forward (clip units) a step's root goes from clip time `from` to its end. */
+export function stopAhead(root: RootTrack, from: number): number {
+  return rootStep(root, from, root.duration, aheadScratch).forward;
+}
+const aheadScratch = { forward: 0, side: 0, turn: 0 };
+
 export function rootStep(root: RootTrack, from: number, to: number, out: { forward: number; side: number; turn: number }): { forward: number; side: number; turn: number } {
   sampleAt(root, from, fromScratch);
   sampleAt(root, to, toScratch);
@@ -378,5 +388,6 @@ export function lockFeet(group: ThreeNS.Object3D, person: ThreeNS.Object3D, feet
     }
     if (!footSettled(anchor)) busy = true;
   }
-  return busy;
+  // A leg moved this frame must be put back before the next mixer update (`restoreLegs`).
+  return busy || feet.moved;
 }
