@@ -1,10 +1,10 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
+import { type SeenWalls, wallToVisit } from '../lib/builder-trigger';
 import { type NpcHandOff, createNpcBody, moveNpcBody, setVisitorBody } from '../lib/npc-bodies';
-import { BUILDER_BODY } from '../lib/person-measures';
 import { floorElevation } from '../lib/storeys';
 import { disposeObject } from '../three/builder-utils';
 import { createFigureContacts } from '../three/contact-shadow';
-import { bodyNamed, loadWorkPeople } from '../three/extra-people';
+import { loadWorkPeople } from '../three/extra-people';
 import { PEOPLE_CLIPS, clonePerson, findClip, getPeopleModel } from '../three/people-model';
 import type { AmbienceDoorSound } from './use-ambience';
 import type { BuilderSpot } from '../lib/builder-visit';
@@ -22,8 +22,10 @@ const STALE_REQUEST_MS = 10_000;
 const FADE = 0.4;
 
 export interface UseBuilderVisitOptions {
-  /** The wall tool is on, the walkers are on, the 3D view shows, no reduced motion, photo mode, EXPLORE or move-in, the first people file is in. */
+  /** `builderVisitWanted` (lib/builder-trigger): the wall tool on in 3D with the walkers on, and nothing keeping the scene still or clean. */
   enabled: boolean;
+  /** The house on screen is a loaded one (a whole-house load, an undo or a redo): walls it brings were not drawn now. */
+  loaded: boolean;
   building: NpcBuilding;
   /** The active storey: the one walls are drawn on. */
   floorIndex: number;
@@ -40,9 +42,9 @@ export interface UseBuilderVisitOptions {
 }
 
 interface Visit {
-  /** Stand at a newly drawn wall (or stay, when there is no room by it) and start the stay over. */
-  moveTo: (spot: BuilderSpot | null) => void;
-  /** Gone when the wall it stands at was moved, undone or removed. */
+  /** Stand at a newly drawn wall and start the stay over. */
+  moveTo: (spot: BuilderSpot) => void;
+  /** Gone when the wall it stands at was moved, undone or removed, or something now stands where they do. */
   check: (building: NpcBuilding) => void;
   stop: () => void;
 }
@@ -61,6 +63,7 @@ interface Visit {
 export function useBuilderVisit({
   enabled,
   building,
+  loaded,
   floorIndex,
   threeModuleRef,
   sceneRef,
@@ -78,7 +81,9 @@ export function useBuilderVisit({
   knockRef.current = knockSound;
   const visitRef = useRef<Visit | null>(null);
   /** The storey's wall ids as last seen while enabled; null while off. */
-  const seenRef = useRef<{ floorId: string; ids: Set<string> } | null>(null);
+  const seenRef = useRef<SeenWalls | null>(null);
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
   const requestRef = useRef<((wall: InteriorWall) => void) | null>(null);
 
   const floor = building.floors[floorIndex];
@@ -93,11 +98,9 @@ export function useBuilderVisit({
 
     const start = (THREE: ThreeModule, scene: ThreeNS.Scene, visit: BuilderModule, spot: BuilderSpot) => {
       const model = getPeopleModel();
-      if (!model) return;
-      const body = bodyNamed(model, BUILDER_BODY, 0);
-      // Only in their own clothes: an everyday body by the wall would be a stranger.
-      if (body.name !== BUILDER_BODY) return;
-      const knock = visit.wallKnock(body.skeleton);
+      const figure = model && visit.builderFigure(model.bodies);
+      if (!figure) return;
+      const { body, knock, step } = figure;
       const knockClip = findClip(body, PEOPLE_CLIPS.interact);
       const lookClip = findClip(body, PEOPLE_CLIPS.idleLook) ?? findClip(body, PEOPLE_CLIPS.idle);
       if (!knockClip || !lookClip) return;
@@ -143,8 +146,11 @@ export function useBuilderVisit({
       stand(spot);
       mixer.update(0);
       scene.add(root);
-      // The walkers wait for the builder unless the delivery holds the place.
-      if (!handOff.visitor) setVisitorBody(handOff, visitorBody);
+      // The walkers wait for the builder unless the delivery holds the place, and again once it is gone.
+      const claim = () => {
+        if (!handOff.visitor) setVisitorBody(handOff, visitorBody);
+      };
+      claim();
 
       const remove = () => {
         removeStep();
@@ -158,6 +164,7 @@ export function useBuilderVisit({
         invalidate();
       };
       const removeStep = addDecorativeStep((delta) => {
+        claim();
         time += delta;
         since += delta;
         if (since > visit.BUILDER_LINGER) {
@@ -168,8 +175,8 @@ export function useBuilderVisit({
           knocking.time = knock.clipTime(Math.min(time, knock.duration));
           while (heard < knock.hits.length && time >= knock.hits[heard]!) {
             // The knuckles land on the wall straight ahead, to the right hand's side.
-            const ahead = visit.wallStep(body.skeleton);
-            const right = visit.KNOCK_HAND_SIDE;
+            const ahead = step;
+            const right = knock.handSide;
             knockRef.current?.(
               'shut',
               at.x + Math.sin(at.facing) * ahead - Math.cos(at.facing) * right,
@@ -190,11 +197,11 @@ export function useBuilderVisit({
       const entry: Visit = {
         moveTo: (next) => {
           since = 0;
-          if (next) stand(next);
+          stand(next);
           invalidate();
         },
         check: (now) => {
-          if (visit.wallKeyOn(now, storeyIndex, at.wallId) !== at.key) remove();
+          if (!visit.spotStillStands(now, storeyIndex, at)) remove();
         },
         stop: remove,
       };
@@ -207,16 +214,19 @@ export function useBuilderVisit({
       pending = null;
       const scene = sceneRef.current;
       const model = getPeopleModel();
-      if (!asked || !alive || !scene || !model || performance.now() - asked.at > STALE_REQUEST_MS) return;
+      const figure = model && visit.builderFigure(model.bodies);
+      if (!asked || !alive || !scene || !figure || performance.now() - asked.at > STALE_REQUEST_MS) return;
       const current = buildingRef.current;
       const storey = floorIndexRef.current;
       // Still there as drawn: an undo meanwhile brings no one.
       if (visit.wallKeyOn(current, storey, asked.wall.id) !== visit.wallKey(asked.wall)) return;
       const camera = cameraRef.current;
       const viewer = camera ? { x: camera.position.x, z: camera.position.z } : undefined;
-      const spot = visit.builderSpot(current, storey, asked.wall, bodyNamed(model, BUILDER_BODY, 0).skeleton, viewer);
+      const spot = visit.builderSpot(current, storey, asked.wall, figure.skeleton, viewer);
+      // No room by the new wall: they stay where they are (if that still stands, `check`), the stay not started over.
+      if (!spot) return;
       if (visitRef.current) visitRef.current.moveTo(spot);
-      else if (spot) start(THREE, scene, visit, spot);
+      else start(THREE, scene, visit, spot);
     };
 
     requestRef.current = (wall) => {
@@ -247,25 +257,16 @@ export function useBuilderVisit({
     };
   }, [enabled, threeModuleRef, sceneRef, cameraRef, addDecorativeStep, invalidate, handOff]);
 
-  // A wall the tool adds brings the builder; walls already there when it opened, or on another storey, don't.
+  // A wall the tool adds brings the builder (`wallToVisit`); walls already there when it opened, on another storey, or brought back by a load, an undo or a redo don't.
   useEffect(() => {
     if (!enabled) return;
-    const list = walls ?? [];
-    const seen = seenRef.current;
-    seenRef.current = { floorId, ids: new Set(list.map((wall) => wall.id)) };
-    if (!seen || seen.floorId !== floorId) {
-      visitRef.current?.stop();
-      return;
-    }
-    for (let i = list.length - 1; i >= 0; i--) {
-      if (!seen.ids.has(list[i]!.id)) {
-        requestRef.current?.(list[i]!);
-        return;
-      }
-    }
+    const { seen, wall, left } = wallToVisit(seenRef.current, floorId, walls ?? [], loadedRef.current);
+    seenRef.current = seen;
+    if (left) visitRef.current?.stop();
+    if (wall) requestRef.current?.(wall);
   }, [enabled, walls, floorId]);
 
-  // Its wall moved, undone or the house replaced: gone.
+  // Its wall moved, undone, the house replaced, or something put where they stand: gone.
   useEffect(() => {
     visitRef.current?.check(building);
   }, [building]);

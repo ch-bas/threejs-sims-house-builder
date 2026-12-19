@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
+import { builderVisitWanted } from '../lib/builder-trigger';
 import { ROOF_EAVE_OVERHANG } from '../lib/dormers';
 import { switchTurnsOn, wiredLamps } from '../lib/electrical';
 import { createNpcHandOff } from '../lib/npc-bodies';
@@ -353,7 +354,18 @@ export function useSceneLife({
   // #1207: a builder by each partition the wall tool adds, with the walkers on and motion allowed; never in a photo or EXPLORE.
   const drawingWalls = useStore(viewStore, (state) => state.view.drawWallMode);
   useBuilderVisit({
-    enabled: isReady && view.showNpcs && !view.view2D && !reducedMotion && arrival === null && peopleModelStage >= 1 && drawingWalls && !photoActive && !exploring,
+    enabled: builderVisitWanted({
+      ready: isReady,
+      walkers: view.showNpcs,
+      drawingWalls,
+      plan: view.view2D,
+      reducedMotion,
+      photo: photoActive,
+      exploring,
+      moveIn: arrival !== null,
+      peopleStage: peopleModelStage,
+    }),
+    loaded: isLoadedLayout(layout),
     building: npcBuilding,
     floorIndex: activeFloorIndex,
     threeModuleRef,
