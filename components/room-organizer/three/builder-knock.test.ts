@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { describe, expect, it } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
-import { wallKnock, wallStep } from '../lib/builder-visit';
+import { builderFigure, wallKnock, wallStep } from '../lib/builder-visit';
 import { knockClipTime, knockHits } from '../lib/delivery-visit';
 import { INTERIOR_WALL_THICKNESS } from '../lib/opening-snap';
 import { BUILDER_BODY, WORK_BODIES } from '../lib/person-measures';
@@ -57,6 +57,8 @@ describe('the knock on a wall (#1207)', () => {
         const { hand, reach } = handAt(body, knock.clipTime(hit));
         expect(hand.y, `${spec.name} at ${hit}`).toBeGreaterThan(1.1);
         expect(hand.y, `${spec.name} at ${hit}`).toBeLessThan(1.6);
+        // The right hand, facing +z, is at -x: as far as the spot's check that it is over the wall assumes.
+        expect(Math.abs(-hand.x - knock.handSide), `${spec.name} at ${hit}`).toBeLessThan(0.02);
         expect(face - reach, `${spec.name} at ${hit}`).toBeGreaterThan(0.003);
         expect(face - reach, `${spec.name} at ${hit}`).toBeLessThan(0.07);
       }
@@ -67,6 +69,10 @@ describe('the knock on a wall (#1207)', () => {
     const model = await workModel();
     const builder = model.bodies.find((body) => body.name === BUILDER_BODY)!;
     expect(builder.skeleton).toBe('female');
+    // What the scene plays: the figure's knock, from the rig.
+    const figure = builderFigure(model.bodies)!;
+    expect(figure.body).toBe(builder);
+    for (const hit of figure.knock.hits) expect(handAt(builder, figure.knock.clipTime(hit)).hand.y).toBeGreaterThan(1.1);
     for (const hit of knockHits()) {
       // The female take's hand is down by then.
       expect(handAt(builder, knockClipTime(hit)).hand.y).toBeLessThan(1);

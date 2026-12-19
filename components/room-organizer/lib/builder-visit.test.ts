@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
-import { BUILDER_LINGER, KNOCK_HAND_SIDE, builderPhase, builderSpot, wallKey, wallKeyOn, wallKnock, wallStep } from './builder-visit';
+import { BUILDER_LINGER, builderFigure, builderPhase, builderSpot, spotStillStands, wallKey, wallKeyOn, wallKnock, wallStep } from './builder-visit';
 import { DELIVERY_KNOCK, knockClipTime, knockHits } from './delivery-visit';
 import { isFreeAt, buildNpcNav } from './npc-path';
 import { INTERIOR_WALL_THICKNESS } from './opening-snap';
@@ -38,7 +38,7 @@ describe('builderSpot', () => {
       for (const viewer of [{ x: 0, z: 9 }, { x: 0, z: -9 }]) {
         const spot = builderSpot(house([wall]), 0, wall, 'female', viewer)!;
         // The right hand: (-cos, sin) of the facing.
-        const handX = spot.x - Math.cos(spot.facing) * KNOCK_HAND_SIDE;
+        const handX = spot.x - Math.cos(spot.facing) * wallKnock('female').handSide;
         expect(handX).toBeGreaterThan(-2);
         expect(handX).toBeLessThan(2);
       }
@@ -69,6 +69,71 @@ describe('builderSpot', () => {
     const stub = { id: 's', x1: 0, z1: 0, x2: 0.3, z2: 0 };
     expect(builderSpot(house([stub]), 0, stub, 'female')).toBeNull();
     expect(builderSpot(house([WALL]), 3, WALL, 'female')).toBeNull();
+  });
+});
+
+describe('builderSpot and the viewer', () => {
+  it('takes a spot no other partition hides from the camera before one that one does', () => {
+    // Two parallel partitions, the camera south of both: knocking on the
+    // north one from its south side puts the builder between them, seen
+    // over the south one only if no partition crosses the line of sight.
+    const north = { id: 'n', x1: -2, z1: -2, x2: 2, z2: -2 };
+    const south = { id: 's', x1: -3, z1: 0, x2: 1, z2: 0 };
+    const viewer = { x: 0, z: 9 };
+    const spot = builderSpot(house([north, south]), 0, north, 'female', viewer)!;
+    // Past the south wall's east end, where the line to the camera is clear.
+    expect(spot.x).toBeGreaterThan(1);
+    // Without a viewer, the middle as before.
+    expect(Math.abs(builderSpot(house([north, south]), 0, north, 'female')!.x)).toBeLessThan(0.01);
+  });
+
+  it('still stands somewhere hidden when nowhere is in view', () => {
+    const north = { id: 'n', x1: -2, z1: -2, x2: 2, z2: -2 };
+    const south = { id: 's', x1: -4, z1: 0, x2: 4, z2: 0 };
+    expect(builderSpot(house([north, south]), 0, north, 'female', { x: 0, z: 9 })).not.toBeNull();
+  });
+});
+
+describe('spotStillStands', () => {
+  const spot = () => builderSpot(house([WALL]), 0, WALL, 'female', { x: 0, z: 9 })!;
+
+  it('keeps them while the house around them is unchanged, or changed elsewhere', () => {
+    expect(spotStillStands(house([WALL]), 0, spot())).toBe(true);
+    const elsewhere = { id: 'e', x1: 3, z1: -3, x2: 3, z2: 3 };
+    expect(spotStillStands(house([WALL, elsewhere]), 0, spot())).toBe(true);
+  });
+
+  it('ends the stay when a short wall is drawn through them (#1207 review)', () => {
+    const at = spot();
+    // A 0.28 m stub across where they stand: no new spot by it either.
+    const stub = { id: 'stub', x1: at.x + 0.03, z1: at.z - 0.14, x2: at.x + 0.03, z2: at.z + 0.14 };
+    expect(builderSpot(house([WALL, stub]), 0, stub, 'female', { x: 0, z: 9 })).toBeNull();
+    expect(spotStillStands(house([WALL, stub]), 0, at)).toBe(false);
+  });
+
+  it('ends it when a cupboard goes where they stand, or their wall moves or goes', () => {
+    const at = spot();
+    const cupboard = makeItem({ id: 'c', type: 'wardrobe', width: 1, depth: 0.6, height: 2, position: { x: at.x, z: at.z } });
+    expect(spotStillStands(house([WALL], [cupboard]), 0, at)).toBe(false);
+    expect(spotStillStands(house([{ ...WALL, z1: 0.2, z2: 0.2 }]), 0, at)).toBe(false);
+    expect(spotStillStands(house([]), 0, at)).toBe(false);
+  });
+});
+
+describe('builderFigure', () => {
+  it('takes the knock from the skeleton of the builder\'s own rig, not the name', () => {
+    const female = builderFigure([{ name: 'female', skeleton: 'female' as const }, { name: BUILDER_BODY, skeleton: 'female' as const }])!;
+    expect(female.body.name).toBe(BUILDER_BODY);
+    expect(female.knock).toBe(wallKnock('female'));
+    expect(female.step).toBe(wallStep('female'));
+    // Were the builder rebuilt on the male rig, they would play the male take.
+    const male = builderFigure([{ name: BUILDER_BODY, skeleton: 'male' as const }])!;
+    expect(male.knock).toBe(wallKnock('male'));
+    expect(male.skeleton).toBe('male');
+  });
+
+  it('is null until the work clothes are in: no everyday body stands in', () => {
+    expect(builderFigure([{ name: 'female', skeleton: 'female' as const }, { name: 'male', skeleton: 'male' as const }])).toBeNull();
   });
 });
 
