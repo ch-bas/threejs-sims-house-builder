@@ -28,6 +28,14 @@ function page(prefix: string): string {
 }
 
 describe('pageChunks', () => {
+  it('recognises Windows entry paths without changing chunk URLs', () => {
+    expect(pageChunks({
+      'app\\error.tsx -> ../lib/persistence': { id: 1, files: ['static/chunks/error.js'] },
+      'app\\page.tsx -> @/components/room-organizer': { id: 2, files: ['static/chunks/editor.js', 'static/chunks/shared.js'] },
+      'app/page.tsx -> three': { id: 3, files: ['static/chunks/editor.js', 'static/chunks/engine.js'] },
+    })).toEqual(['static/chunks/editor.js', 'static/chunks/shared.js', 'static/chunks/engine.js']);
+  });
+
   it('takes the JS of app/page.tsx imports only, once each, in manifest order', () => {
     expect(pageChunks(manifest)).toEqual([
       'static/chunks/319.c.js',
