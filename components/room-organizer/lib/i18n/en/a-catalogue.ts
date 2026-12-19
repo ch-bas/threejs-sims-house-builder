@@ -1,4 +1,4 @@
-import type { MessageParams } from '../core';
+import { plural, type MessageParams } from '../core';
 
 const count = (p: MessageParams): number => Number(p.count);
 
@@ -28,7 +28,7 @@ export const aCatalogue = {
   cctvPTZ: 'PTZ',
   cctvIndoor: 'Indoor',
   cctvBattery: 'Battery',
-  itemCount: '{count} items',
+  itemCount: (p: MessageParams): string => plural(count(p), { one: '{count} item', other: '{count} items' }, 'en'),
   searchFurniture: 'Search furniture',
   searchPlaceholder: 'Search furniture…',
   noMatch: 'No items match this filter.',
