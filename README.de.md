@@ -40,7 +40,7 @@ Kein Server und kein Konto: Dein Haus wird in deinem Browser gespeichert, und du
 <!-- readme:run -->
 ## Selbst starten
 
-Du brauchst Node.js 22 oder neuer.
+Du brauchst Node.js 22.22.2 oder neuer auf Node 22, 24.15 oder neuer auf Node 24 oder Node 26 und neuer.
 
 ```bash
 npm install

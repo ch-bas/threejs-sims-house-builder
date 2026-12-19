@@ -40,7 +40,7 @@ Sem servidor e sem conta: a sua casa fica salva no navegador, e para compartilh�
 <!-- readme:run -->
 ## Como rodar
 
-Você precisa do Node.js 22 ou mais recente.
+Você precisa do Node.js 22.22.2 ou mais recente no Node 22, 24.15 ou mais recente no Node 24, ou Node 26 e posteriores.
 
 ```bash
 npm install

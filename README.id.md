@@ -40,7 +40,7 @@ Tanpa backend dan tanpa akun: rumah Anda disimpan di browser, dan Anda membagika
 <!-- readme:run -->
 ## Cara menjalankan
 
-Anda memerlukan Node.js 22 atau yang lebih baru.
+Anda memerlukan Node.js 22.22.2 atau yang lebih baru di Node 22, 24.15 atau yang lebih baru di Node 24, atau Node 26 dan yang lebih baru.
 
 ```bash
 npm install

@@ -96,7 +96,7 @@ What each release added is in the [changelog](CHANGELOG.md).
 
 ## Run it
 
-You need Node.js 22 or newer (see `.nvmrc`).
+You need Node.js 22.22.2 or newer on Node 22, 24.15 or newer on Node 24, or Node 26 and later (see `.nvmrc`).
 
 ```bash
 npm install

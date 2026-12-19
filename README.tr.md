@@ -40,7 +40,7 @@ Sunucu yok, hesap yok: eviniz tarayıcınızda kaydedilir, paylaşmak için bir 
 <!-- readme:run -->
 ## Çalıştırma
 
-Node.js 22 ya da daha yeni bir sürüm gerekir.
+Node 22'de Node.js 22.22.2 ya da daha yeni, Node 24'te 24.15 ya da daha yeni veya Node 26 ve üzeri bir sürüm gerekir.
 
 ```bash
 npm install
