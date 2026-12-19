@@ -86,9 +86,14 @@ play the clips made for their rig.
 - **people-rb-work.glb** (#1207, 1,057,700 bytes, 700,087 gzipped): the
   five people in work clothes (meshes and rigs, no clips, processed like
   the others, `low` level, 512 px colour textures), fetched only when one
-  is shown: a career client at the hand-over, or the delivery after a run
-  of garden pieces is bought with the walkers on. A house that never shows
-  one never downloads it. Each plays the clips of the first body on its
+  is shown: a career client at the hand-over, the delivery after a run
+  of garden pieces is bought with the walkers on, or the builder beside a
+  partition the wall tool adds in 3D with the walkers on. A house that
+  never shows one never downloads it. The two skeletons' `interact` takes
+  don't keep time: the male one's knock is driven at its end
+  (`knockClipTime`), the female one knocks by itself from 0.85 s, so the
+  builder (female rig) knocks with its own take (`wallKnock` in
+  `lib/builder-visit.ts`, by the rig's skeleton, never the name's). Each plays the clips of the first body on its
   skeleton, and the everyday clips. Picked among 33 work-clothes avatars
   for sitting like the everyday bodies on their skeleton (the seat of the
   trousers within 1.5 cm of `sitSurfaceHeight`, the buttocks no deeper,

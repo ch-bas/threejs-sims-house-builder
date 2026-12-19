@@ -14,6 +14,7 @@ import { clearTvPlayerOff, togglePlayerTv, tvLit } from '../three/tv-screens';
 import { useMoveInArrival } from './move-in-reveal-store';
 import { isLoadedLayout } from './use-achievements';
 import { useAmbience } from './use-ambience';
+import { useBuilderVisit } from './use-builder-visit';
 import { useCameraVision } from './use-camera-vision';
 import { useDeliveryVisit } from './use-delivery-visit';
 import { useExtraPeople } from './use-extra-people';
@@ -343,6 +344,21 @@ export function useSceneLife({
     building: npcBuilding,
     threeModuleRef,
     sceneRef,
+    addDecorativeStep,
+    invalidate,
+    handOff: npcHandOff,
+    knockSound: doorSound,
+  });
+
+  // #1207: a builder by each partition the wall tool adds, with the walkers on and motion allowed; never in a photo or EXPLORE.
+  const drawingWalls = useStore(viewStore, (state) => state.view.drawWallMode);
+  useBuilderVisit({
+    enabled: isReady && view.showNpcs && !view.view2D && !reducedMotion && arrival === null && peopleModelStage >= 1 && drawingWalls && !photoActive && !exploring,
+    building: npcBuilding,
+    floorIndex: activeFloorIndex,
+    threeModuleRef,
+    sceneRef,
+    cameraRef,
     addDecorativeStep,
     invalidate,
     handOff: npcHandOff,
