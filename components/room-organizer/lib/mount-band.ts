@@ -165,7 +165,7 @@ export function fitHungDecor(
   // Catalogue II (#1033): the hood keeps its canopy over the hob and loses
   // chimney first; only a ceiling too low for the canopy brings it down.
   if (item.type === 'cooker-hood') return fitCookerHood(item.height, storeyHeight);
-  const spec = DECOR_MOUNTS[item.type];
+  const spec = Object.hasOwn(DECOR_MOUNTS, item.type) ? DECOR_MOUNTS[item.type] : undefined;
   if (!spec) return { mount: 0, height: item.height };
   const ceiling = storeyHeight - HUNG_CEILING_CLEARANCE;
   const mount = Math.max(spec.below, Math.min(spec.mount, ceiling - item.height - spec.above));

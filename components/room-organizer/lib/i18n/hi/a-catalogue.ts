@@ -33,8 +33,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'इस फ़िल्टर से कोई सामान मेल नहीं खाता।',
   tryBroader: 'कोई बड़ी श्रेणी चुनें या खोज साफ़ करें।',
   panelHint: 'उठाने के लिए क्लिक करें, फिर रखने के लिए क्लिक करें · दृश्य पर खींचें · कीबोर्ड से रखने के लिए Enter',
-  dragToLay: (p) => `${String(p.surface)} बिछाने के लिए घर के बाहर खींचें`,
-  dragToLayEsc: (p) => `${String(p.surface)} बिछाने के लिए घर के बाहर खींचें · रोकने के लिए Esc`,
   stopLaying: 'बगीचे की सतहें बिछाना बंद करें',
   done: 'हो गया',
   gardenSurfaces: 'बगीचे की सतहें',

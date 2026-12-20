@@ -37,9 +37,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Écraser',
   deleteSavedBody: 'Les agencements enregistrés ne sont que dans ce navigateur : cette action est irréversible.',
   cantOpen: 'Impossible d’ouvrir « {name} » — la copie enregistrée est illisible.',
-  incomingNamed: '« {name} »',
-  incomingNamedFrom: '« {name} » ({time})',
-  incomingRestorePoint: 'le point de restauration ({time})',
   loadedNamed: '« {name} » chargé.',
   savedAt: 'Enregistré le {date}',
   deleteNamed: 'Supprimer « {name} »',
@@ -130,7 +127,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Cette copie récupérée a disparu ou n’est plus lisible.',
   copyChanged: 'Cette copie récupérée a changé depuis son affichage — vérifiez-la et restaurez à nouveau.',
-  incomingRecovered: 'la copie récupérée',
   restoredRecovered: 'Copie récupérée restaurée. Annuler rétablit la maison qu’elle a remplacée.',
   discardTitle: 'Supprimer définitivement cette copie récupérée ?',
   discardBody: 'Téléchargez-la d’abord si vous pourriez en avoir besoin.',

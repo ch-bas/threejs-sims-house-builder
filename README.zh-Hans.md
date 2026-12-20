@@ -40,7 +40,7 @@
 <!-- readme:run -->
 ## 本地运行
 
-需要 Node.js 22 或更高版本。
+Node 22 需要 Node.js 22.22.2 或更高版本，Node 24 需要 24.15 或更高版本，或者使用 Node 26 及更高版本。
 
 ```bash
 npm install

@@ -31,8 +31,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'Bu filtreye uyan eşya yok.',
   tryBroader: 'Daha geniş bir kategori deneyin ya da aramayı temizleyin.',
   panelHint: 'Almak için tıklayın, sonra yerleştirmek için tıklayın · görünüme sürükleyin · klavyeyle yerleştirmek için Enter',
-  dragToLay: 'Döşemek için evin dışına sürükleyin: {surface}',
-  dragToLayEsc: 'Döşemek için evin dışına sürükleyin: {surface} · durdurmak için Esc',
   stopLaying: 'Bahçe yüzeyi döşemeyi bitir',
   done: 'Bitti',
   gardenSurfaces: 'Bahçe yüzeyleri',

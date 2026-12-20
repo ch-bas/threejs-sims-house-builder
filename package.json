@@ -1,12 +1,12 @@
 {
   "name": "threejs-sims-house-builder",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "A lightweight, open-source 3D house builder that runs entirely in the browser using Three.js.",
   "author": "Bassem Chagra",
   "license": "MIT",
   "private": true,
   "engines": {
-    "node": ">=22.22.2"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "repository": {
     "type": "git",

@@ -40,7 +40,7 @@ Pas de serveur, pas de compte : votre maison est enregistrée dans votre naviga
 <!-- readme:run -->
 ## Lancer le projet
 
-Il vous faut Node.js 22 ou une version plus récente.
+Il vous faut Node.js 22.22.2 ou une version plus récente sur Node 22, 24.15 ou plus récent sur Node 24, ou Node 26 et au-delà.
 
 ```bash
 npm install

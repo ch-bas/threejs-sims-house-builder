@@ -4,7 +4,7 @@ Thanks for your interest in contributing to the Three.js House Builder! Here's h
 
 ## Getting Started
 
-You need Node.js 22 or newer (`.nvmrc` pins 22; on Node 20 the jsdom tests crash).
+You need Node.js 22.22.2 or newer on Node 22, 24.15 or newer on Node 24, or Node 26 and later (`.nvmrc` pins 22; on Node 20 the jsdom tests crash).
 
 ```bash
 git clone https://github.com/ch-bas/threejs-sims-house-builder.git

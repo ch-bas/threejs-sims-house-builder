@@ -12,6 +12,7 @@ import { THEME_LIST } from '../themes';
 import DE from './de';
 import { catalogue as en } from './en/catalogue';
 import ES from './es';
+import FR from './fr';
 import HI from './hi';
 import ID from './id';
 import JA from './ja';
@@ -37,11 +38,12 @@ import {
 } from './names';
 import PT from './pt';
 import TR from './tr';
+import ZH from './zh';
 import { setLanguage } from './index';
 import type { CatalogItem } from '../types';
 
 const ENTRIES = FURNITURE_CATALOG as readonly CatalogItem[];
-const OTHERS = { de: DE.catalogue, tr: TR.catalogue, ja: JA.catalogue, id: ID.catalogue, es: ES.catalogue, pt: PT.catalogue, hi: HI.catalogue } as const;
+const OTHERS = { de: DE.catalogue, tr: TR.catalogue, fr: FR.catalogue, zh: ZH.catalogue, ja: JA.catalogue, id: ID.catalogue, es: ES.catalogue, pt: PT.catalogue, hi: HI.catalogue } as const;
 const TEMPLATE_KEYS = Object.keys(ROOM_TEMPLATES) as RoomTemplateKey[];
 
 function english(key: string): unknown {
@@ -53,7 +55,7 @@ describe('catalogue names (#1041)', () => {
     await setLanguage('en');
   });
 
-  it('gives every catalogue entry an English name equal to the catalogue, and a German and Turkish one', () => {
+  it('gives every catalogue entry an English name equal to the catalogue, and a non-empty name in every language', () => {
     expect(ENTRIES).toHaveLength(181);
     const keys = new Set<string>();
     for (const entry of ENTRIES) {
@@ -68,8 +70,8 @@ describe('catalogue names (#1041)', () => {
     }
   });
 
-  it('names every type in German, Turkish and Japanese', async () => {
-    for (const lang of ['de', 'tr', 'ja', 'id', 'es', 'pt', 'hi'] as const) {
+  it('names every type in every non-English language', async () => {
+    for (const lang of Object.keys(OTHERS) as (keyof typeof OTHERS)[]) {
       await setLanguage(lang);
       for (const entry of ENTRIES) {
         expect(catalogueName(entry.type, entry.name, entry.openingStyle), `${lang}: ${entry.name}`).toBe(

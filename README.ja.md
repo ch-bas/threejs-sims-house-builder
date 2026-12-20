@@ -40,7 +40,7 @@
 <!-- readme:run -->
 ## 動かし方
 
-Node.js 22 以降が必要です。
+Node 22 では Node.js 22.22.2 以降、Node 24 では 24.15 以降、または Node 26 以降が必要です。
 
 ```bash
 npm install

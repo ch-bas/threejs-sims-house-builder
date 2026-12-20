@@ -33,9 +33,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Timpa',
   deleteSavedBody: 'Tata letak tersimpan hanya ada di browser ini, jadi tindakan ini tidak dapat diurungkan.',
   cantOpen: 'Tidak dapat membuka “{name}” — salinan tersimpannya tidak dapat dibaca.',
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '“{name}” dari {time}',
-  incomingRestorePoint: 'titik pemulihan dari {time}',
   loadedNamed: '“{name}” dimuat.',
   savedAt: 'Disimpan {date}',
   deleteNamed: 'Hapus {name}',
@@ -122,7 +119,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Salinan yang dipulihkan itu sudah tidak ada atau tidak dapat dibaca lagi.',
   copyChanged: 'Salinan yang dipulihkan itu berubah sejak ditampilkan — periksa, lalu pulihkan lagi.',
-  incomingRecovered: 'salinan yang dipulihkan',
   restoredRecovered: 'Salinan yang dipulihkan telah dipulihkan. Urungkan akan mengembalikan rumah yang digantikannya.',
   discardTitle: 'Hapus salinan yang dipulihkan ini secara permanen?',
   discardBody: 'Unduh terlebih dahulu jika Anda mungkin membutuhkannya.',
