@@ -40,7 +40,7 @@ Sin servidor y sin cuenta: tu casa se guarda en tu navegador y la compartes envi
 <!-- readme:run -->
 ## Cómo ejecutarlo
 
-Necesitas Node.js 22 o posterior.
+Necesitas Node.js 22.22.2 o posterior en Node 22, 24.15 o posterior en Node 24, o Node 26 y posteriores.
 
 ```bash
 npm install
