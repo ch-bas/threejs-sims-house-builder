@@ -50,7 +50,12 @@ Before you change a module, read its line in [docs/architecture.md](docs/archite
 
 - Check [open issues](https://github.com/ch-bas/threejs-sims-house-builder/issues) for bugs and feature requests
 - Issues labeled `good first issue` are a great starting point
-- If you want to add a new furniture item, see `components/room-organizer/lib/constants.ts` for the catalog and `components/room-organizer/three/builders/` for the 3D mesh builders (register a new builder in `three/furniture-builders.ts`)
+- To add a furniture item, follow this checklist. Paths starting with `lib/` or `three/` are relative to [components/room-organizer](components/room-organizer/).
+  1. Add the entry to `FURNITURE_CATALOG` in `lib/constants.ts`. Add its mesh builder in `three/builders/` and register it in `three/furniture-builders.ts`.
+  2. Add the same key to every `lib/i18n/<lang>/catalogue.ts`. The English name must match the catalog entry exactly. If you use English as a temporary translation elsewhere, mention the affected languages in your PR.
+  3. Update the expected entry count in `lib/i18n/names.test.ts`, which also checks names and keys.
+  4. Update the furniture total in [README.md](README.md) and the Catalog count in [docs/architecture.md](docs/architecture.md). If you added a category, update both category counts too. `lib/docs-drift.test.ts` checks both totals.
+  5. Run `npm run test` from the repository root.
 
 ## Guidelines
 
