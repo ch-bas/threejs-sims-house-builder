@@ -30,9 +30,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: '上書き',
   deleteSavedBody: '保存したレイアウトはこのブラウザーにしかないため、元に戻せません。',
   cantOpen: '「{name}」を開けませんでした — 保存したコピーを読み込めません。',
-  incomingNamed: '「{name}」',
-  incomingNamedFrom: '{time}の「{name}」',
-  incomingRestorePoint: '{time}の復元ポイント',
   loadedNamed: '「{name}」を読み込みました。',
   savedAt: '{date}に保存',
   deleteNamed: '「{name}」を削除',
@@ -106,7 +103,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'その復元したコピーはなくなったか、もう読み込めません。',
   copyChanged: 'その復元したコピーは表示後に変わりました — 確認して、もう一度復元してください。',
-  incomingRecovered: '復元したコピー',
   restoredRecovered: '復元したコピーを戻しました。元に戻すと、置き換えた家が戻ります。',
   discardTitle: 'この復元したコピーを完全に削除しますか？',
   discardBody: '必要になるかもしれない場合は、先にダウンロードしてください。',

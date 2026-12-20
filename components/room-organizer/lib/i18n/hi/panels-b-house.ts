@@ -37,9 +37,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'उस पर लिखें',
   deleteSavedBody: 'सहेजे गए लेआउट सिर्फ़ इसी ब्राउज़र में रहते हैं, इसलिए इसे पूर्ववत नहीं किया जा सकता।',
   cantOpen: '“{name}” नहीं खुल सका — सहेजी गई कॉपी पढ़ी नहीं जा सकती।',
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '{time} का “{name}”',
-  incomingRestorePoint: '{time} का पुनर्स्थापना बिंदु',
   loadedNamed: '“{name}” लोड हो गया।',
   savedAt: '{date} को सहेजा गया',
   deleteNamed: '{name} हटाएँ',
@@ -127,7 +124,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'वह बचाई गई कॉपी अब नहीं है या अब पढ़ी नहीं जा सकती।',
   copyChanged: 'दिखाए जाने के बाद वह बचाई गई कॉपी बदल गई — उसे जाँचें और फिर से वापस लाएँ।',
-  incomingRecovered: 'बचाई गई कॉपी',
   restoredRecovered: 'बचाई गई कॉपी वापस लाई गई। पूर्ववत करने पर पहले वाला घर वापस आ जाता है।',
   discardTitle: 'यह बचाई गई कॉपी हमेशा के लिए हटाएँ?',
   discardBody: 'अगर आपको इसकी ज़रूरत पड़ सकती है, तो पहले इसे डाउनलोड कर लें।',

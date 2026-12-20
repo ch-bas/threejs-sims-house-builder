@@ -29,8 +29,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: '没有符合此筛选条件的物品。',
   tryBroader: '试试更宽泛的类别，或清除搜索。',
   panelHint: '点击拿起，再点击放置 · 拖到视图中 · 按 Enter 用键盘放置',
-  dragToLay: (p) => `在房屋外拖动以铺设${String(p.surface)}`,
-  dragToLayEsc: (p) => `在房屋外拖动以铺设${String(p.surface)} · 按 Esc 停止`,
   stopLaying: '停止铺设花园地面',
   done: '完成',
   gardenSurfaces: '花园地面',

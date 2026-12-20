@@ -30,9 +30,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: '覆盖',
   deleteSavedBody: '已保存的布局只存在于此浏览器中，因此此操作无法撤销。',
   cantOpen: '无法打开“{name}”——已保存的副本无法读取。',
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '{time} 的“{name}”',
-  incomingRestorePoint: '{time} 的恢复点',
   loadedNamed: '已加载“{name}”。',
   savedAt: '保存于 {date}',
   deleteNamed: '删除“{name}”',
@@ -105,7 +102,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: '该恢复的副本已不存在或无法再读取。',
   copyChanged: '该恢复的副本自显示后已发生变化——请检查后再恢复。',
-  incomingRecovered: '恢复的副本',
   restoredRecovered: '已恢复副本。撤销可以恢复被替换的房屋。',
   discardTitle: '要永久删除这个恢复的副本吗？',
   discardBody: '如果你可能还需要它，请先下载。',

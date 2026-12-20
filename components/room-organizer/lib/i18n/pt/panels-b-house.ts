@@ -37,9 +37,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Substituir',
   deleteSavedBody: 'Os layouts salvos ficam só neste navegador, então esta ação não pode ser desfeita.',
   cantOpen: 'Não foi possível abrir “{name}” — a cópia salva não pode ser lida.',
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '“{name}” de {time}',
-  incomingRestorePoint: 'o ponto de restauração de {time}',
   loadedNamed: '“{name}” carregado.',
   savedAt: 'Salvo em {date}',
   deleteNamed: 'Excluir {name}',
@@ -127,7 +124,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Essa cópia recuperada não existe mais ou não pode mais ser lida.',
   copyChanged: 'Essa cópia recuperada mudou desde que foi exibida — confira e restaure de novo.',
-  incomingRecovered: 'a cópia recuperada',
   restoredRecovered: 'Cópia recuperada restaurada. Desfazer traz de volta a casa que foi substituída.',
   discardTitle: 'Excluir esta cópia recuperada para sempre?',
   discardBody: 'Baixe-a primeiro se achar que pode precisar dela.',

@@ -31,8 +31,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'この絞り込みに合うアイテムはありません。',
   tryBroader: 'もっと広いカテゴリーを選ぶか、検索をクリアしてください。',
   panelHint: 'クリックで持ち上げ、クリックで配置 · ビューにドラッグ · Enter でキーボード配置',
-  dragToLay: '家の外をドラッグして「{surface}」を敷きます',
-  dragToLayEsc: '家の外をドラッグして「{surface}」を敷きます · Esc で終了',
   stopLaying: '庭の地面を敷くのをやめる',
   done: '完了',
   gardenSurfaces: '庭の地面',
