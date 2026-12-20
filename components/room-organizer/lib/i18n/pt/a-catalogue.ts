@@ -33,8 +33,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'Nenhum item corresponde a este filtro.',
   tryBroader: 'Tente uma categoria mais ampla ou limpe a busca.',
   panelHint: 'Clique para pegar e clique para posicionar · arraste para a vista · Enter para posicionar com o teclado',
-  dragToLay: (p) => `Arraste do lado de fora da casa para aplicar ${String(p.surface).toLowerCase()}`,
-  dragToLayEsc: (p) => `Arraste do lado de fora da casa para aplicar ${String(p.surface).toLowerCase()} · Esc para parar`,
   stopLaying: 'Parar de aplicar superfícies de jardim',
   done: 'Concluído',
   gardenSurfaces: 'Superfícies de jardim',

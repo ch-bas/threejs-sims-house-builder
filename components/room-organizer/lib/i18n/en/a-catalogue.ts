@@ -34,9 +34,6 @@ export const aCatalogue = {
   noMatch: 'No items match this filter.',
   tryBroader: 'Try a broader category or clear the search.',
   panelHint: 'Click to pick up, then click to place · drag onto the view · Enter to place with the keyboard',
-  /** `{surface}`: the garden surface's name ("Timber deck"). */
-  dragToLay: (p: MessageParams): string => `Drag outside the house to lay ${String(p.surface).toLowerCase()}`,
-  dragToLayEsc: (p: MessageParams): string => `Drag outside the house to lay ${String(p.surface).toLowerCase()} · Esc to stop`,
   stopLaying: 'Stop laying garden surfaces',
   done: 'Done',
   gardenSurfaces: 'Garden surfaces',

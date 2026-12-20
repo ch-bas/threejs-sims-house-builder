@@ -31,8 +31,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'Tidak ada barang yang cocok dengan filter ini.',
   tryBroader: 'Coba kategori yang lebih luas atau hapus pencarian.',
   panelHint: 'Klik untuk mengambil, lalu klik untuk menaruh · seret ke tampilan · Enter untuk menaruh dengan keyboard',
-  dragToLay: (p: MessageParams): string => `Seret di luar rumah untuk memasang ${String(p.surface).toLowerCase()}`,
-  dragToLayEsc: (p: MessageParams): string => `Seret di luar rumah untuk memasang ${String(p.surface).toLowerCase()} · Esc untuk berhenti`,
   stopLaying: 'Berhenti memasang permukaan taman',
   done: 'Selesai',
   gardenSurfaces: 'Permukaan taman',

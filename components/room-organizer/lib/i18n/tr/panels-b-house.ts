@@ -36,9 +36,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Üzerine yaz',
   deleteSavedBody: 'Kayıtlı düzenler yalnızca bu tarayıcıda durur, bu yüzden bu geri alınamaz.',
   cantOpen: '“{name}” açılamadı — kayıtlı kopya okunamıyor.',
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '“{name}” ({time})',
-  incomingRestorePoint: 'geri yükleme noktası ({time})',
   loadedNamed: '“{name}” yüklendi.',
   savedAt: 'Kaydedildi: {date}',
   deleteNamed: 'Sil: {name}',
@@ -126,7 +123,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Kurtarılan o kopya yok ya da artık okunamıyor.',
   copyChanged: 'Kurtarılan o kopya gösterildiğinden beri değişti — kontrol edip yeniden geri yükleyin.',
-  incomingRecovered: 'kurtarılan kopya',
   restoredRecovered: 'Kurtarılan kopya geri yüklendi. Geri alarak yerine geçtiği evi geri getirebilirsiniz.',
   discardTitle: 'Kurtarılan bu kopya kalıcı olarak silinsin mi?',
   discardBody: 'İhtiyacınız olabilirse önce indirin.',

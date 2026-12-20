@@ -39,10 +39,6 @@ export const panelsBHouse = {
   overwrite: 'Overwrite',
   deleteSavedBody: 'Saved layouts live in this browser only, so this can’t be undone.',
   cantOpen: 'Couldn’t open “{name}” — the saved copy can’t be read.',
-  /** The incoming house in the replace question ("Replace your current house with …?"). */
-  incomingNamed: '“{name}”',
-  incomingNamedFrom: '“{name}” from {time}',
-  incomingRestorePoint: 'the restore point from {time}',
   loadedNamed: 'Loaded “{name}”.',
   savedAt: 'Saved {date}',
   deleteNamed: 'Delete {name}',
@@ -133,7 +129,6 @@ export const panelsBHouse = {
   // Recovered copies
   copyGone: 'That recovered copy is gone or can no longer be read.',
   copyChanged: 'That recovered copy changed since it was shown — check it and restore again.',
-  incomingRecovered: 'the recovered copy',
   restoredRecovered: 'Restored the recovered copy. Undo brings back the house it replaced.',
   discardTitle: 'Delete this recovered copy for good?',
   discardBody: 'Download it first if you might want it.',

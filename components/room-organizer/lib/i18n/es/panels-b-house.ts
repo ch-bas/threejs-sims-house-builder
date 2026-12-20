@@ -37,9 +37,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Sobrescribir',
   deleteSavedBody: 'Las distribuciones guardadas solo están en este navegador, así que esto no se puede deshacer.',
   cantOpen: 'No se pudo abrir «{name}»: la copia guardada no se puede leer.',
-  incomingNamed: '«{name}»',
-  incomingNamedFrom: '«{name}» de {time}',
-  incomingRestorePoint: 'el punto de restauración de {time}',
   loadedNamed: 'Se cargó «{name}».',
   savedAt: 'Guardada: {date}',
   deleteNamed: 'Eliminar {name}',
@@ -127,7 +124,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Esa copia recuperada ya no existe o ya no se puede leer.',
   copyChanged: 'Esa copia recuperada cambió desde que se mostró: revísala y vuelve a restaurarla.',
-  incomingRecovered: 'la copia recuperada',
   restoredRecovered: 'Se restauró la copia recuperada. Deshacer recupera la casa que se reemplazó.',
   discardTitle: '¿Eliminar definitivamente esta copia recuperada?',
   discardBody: 'Descárgala primero si crees que podrías necesitarla.',

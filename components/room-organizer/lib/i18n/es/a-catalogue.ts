@@ -33,8 +33,6 @@ export const aCatalogue: Translation<typeof en> = {
   noMatch: 'Ningún objeto coincide con este filtro.',
   tryBroader: 'Prueba una categoría más amplia o borra la búsqueda.',
   panelHint: 'Haz clic para tomar y otra vez para colocar · arrastra a la vista · Intro para colocar con el teclado',
-  dragToLay: (p) => `Arrastra fuera de la casa para colocar ${String(p.surface).toLowerCase()}`,
-  dragToLayEsc: (p) => `Arrastra fuera de la casa para colocar ${String(p.surface).toLowerCase()} · Esc para terminar`,
   stopLaying: 'Dejar de colocar superficies de jardín',
   done: 'Listo',
   gardenSurfaces: 'Superficies de jardín',

@@ -10,9 +10,6 @@ export const takeoff = {
   outsideWalls: 'Outside walls',
   /** Partitions that bound no room: stubs, free-standing dividers. */
   otherWalls: 'Other walls',
-  surfaceFloor: 'Floor',
-  surfaceWalls: 'Walls',
-  surfaceSkirting: 'Skirting',
   materialPaint: 'Paint',
   materialWallTiles: 'Wall tiles',
   materialWallpaper: 'Wallpaper',
@@ -39,7 +36,6 @@ export const takeoff = {
   print: 'Print',
   printEstimateHint: 'Print the estimate as a sheet to take to the shop.',
   nothingToMeasure: 'Nothing to measure yet.',
-  colFloor: 'Floor',
   colRoom: 'Room',
   colMaterial: 'Material',
   colMeasured: 'Measured',

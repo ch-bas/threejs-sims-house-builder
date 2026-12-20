@@ -35,9 +35,6 @@ export const panelsBHouse: Translation<typeof en> = {
   overwrite: 'Überschreiben',
   deleteSavedBody: 'Gespeicherte Layouts gibt es nur in diesem Browser, daher lässt sich das nicht rückgängig machen.',
   cantOpen: '„{name}“ ließ sich nicht öffnen – die gespeicherte Kopie ist nicht lesbar.',
-  incomingNamed: '„{name}“',
-  incomingNamedFrom: '„{name}“ von {time}',
-  incomingRestorePoint: 'den Wiederherstellungspunkt von {time}',
   loadedNamed: '„{name}“ geladen.',
   savedAt: 'Gespeichert am {date}',
   deleteNamed: '{name} löschen',
@@ -129,7 +126,6 @@ export const panelsBHouse: Translation<typeof en> = {
 
   copyGone: 'Diese gerettete Kopie ist weg oder nicht mehr lesbar.',
   copyChanged: 'Diese gerettete Kopie hat sich geändert, seit sie angezeigt wurde – prüfe sie und stelle sie noch einmal wieder her.',
-  incomingRecovered: 'die gerettete Kopie',
   restoredRecovered: 'Die gerettete Kopie wurde wiederhergestellt. Rückgängig holt das ersetzte Haus zurück.',
   discardTitle: 'Diese gerettete Kopie endgültig löschen?',
   discardBody: 'Lade sie vorher herunter, falls du sie noch brauchen könntest.',
