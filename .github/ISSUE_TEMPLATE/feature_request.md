@@ -22,16 +22,16 @@ assignees: ''
 
 <!-- Check all that apply -->
 
-- [ ] Furniture (new items, categories, behaviors)
+- [ ] Furniture (new items, categories, behaviours)
 - [ ] 3D viewport / rendering / camera
-- [ ] 2D top-down view
+- [ ] 2D top-down view / plan editing (notes, dimensions, garden surfaces)
 - [ ] Walkthrough mode
 - [ ] Walls (exterior / interior / openings / patterns)
 - [ ] Floor management (multi-floor / switcher)
 - [ ] Roof styles
 - [ ] UI panels / sidebar / toolbar
 - [ ] Catalog / search / filtering
-- [ ] Themes / styles / colors
+- [ ] Themes / styles / colours
 - [ ] Time of day / lighting
 - [ ] Save / load / import / export
 - [ ] Share / collaboration
@@ -39,6 +39,11 @@ assignees: ''
 - [ ] Mobile / touch support
 - [ ] Performance / optimization
 - [ ] Gamification / achievements
+- [ ] Languages / translations
+- [ ] People / walkers
+- [ ] Architect career / game mode
+- [ ] Augmented reality (AR) / USDZ / QR codes
+- [ ] Materials estimate / shopping list
 - [ ] Other
 
 ## User Story
