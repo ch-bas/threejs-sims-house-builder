@@ -113,7 +113,7 @@ export const editor: Translation<typeof en> = {
   toolStorage: 'Armários',
   toolKitchen: 'Cozinha',
   toolBathroom: 'Banheiro',
-  toolDecor: 'Decor',
+  toolDecor: 'Decoração',
   toolElectronics: 'Aparelhos',
   toolSecurity: 'Câmeras',
   toolOutdoor: 'Jardim',

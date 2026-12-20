@@ -90,6 +90,13 @@ describe('translations (#1038)', () => {
     }
   });
 
+  it('uses the same Portuguese label for decor across the editor', async () => {
+    await setLanguage('pt');
+    expect(t('catalogue.category:decor')).toBe('Decoração');
+    expect(t('editor.toolDecor')).toBe('Decoração');
+    expect(t('aTools.toolDecor')).toBe('Decoração');
+  });
+
   it('picks the browser language, else English', () => {
     expect(pickLanguage(['de-AT', 'en'])).toBe('de');
     expect(pickLanguage(['tr'])).toBe('tr');
