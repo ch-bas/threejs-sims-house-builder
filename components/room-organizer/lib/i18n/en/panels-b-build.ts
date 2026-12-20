@@ -188,6 +188,8 @@ export const panelsBBuild = {
   areaPerFloor: 'Area per floor',
   totalFloorArea: 'Total floor area',
   furnitureFootprint: 'Furniture footprint',
+  /** The footprint's area and its share of the floor; the per cent sign sits as the language writes it (#1265). */
+  footprintShare: '{area} ({percent}%)',
   coverage: 'Coverage',
   collisionsOn: 'Collisions on {floor}',
   cost: 'Cost',

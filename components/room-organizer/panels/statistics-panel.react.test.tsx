@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { RoomEditorProvider, type RoomEditorContextValue } from '../contexts/room-editor-context';
 import { layoutStore } from '../hooks/use-layout-store';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
+import { setLanguage } from '../lib/i18n';
 import { ENTRANCE_DOOR_ID } from '../lib/street';
 import { StatisticsPanel } from './statistics-panel';
 import type { FurnitureCategory } from '../lib/types';
@@ -152,5 +153,49 @@ describe('Statistics household (#906)', () => {
     const met = show([makeFloor({ id: 'g', name: 'Ground', items: full })]).textContent;
     expect(met).toContain('Walkers find somewhere to eat, rest and wash, and something to do.');
     expect(met).not.toContain('go without');
+  });
+});
+
+describe('Statistics numbers in the shown language (#1265)', () => {
+  afterEach(async () => {
+    cleanup();
+    await setLanguage('en');
+  });
+
+  const show = (floors: ReturnType<typeof makeFloor>[]) => {
+    const layout = makeLayout({ id: 'house-test', width: 10, height: 8, floors });
+    layoutStore.setState({ layout, activeFloorIndex: 0 });
+    render(
+      <RoomEditorProvider value={{ collidingIds: new Set<string>(), layout, activeFloorIndex: 0 } as unknown as RoomEditorContextValue}>
+        <StatisticsPanel />
+      </RoomEditorProvider>
+    );
+  };
+  // 16 m² of furniture on an 80 m² floor: 20 % coverage.
+  const covered = () => show([makeFloor({ id: 'g', name: 'Ground', items: [makeItem({ id: 'table', width: 4, depth: 4 })] })]);
+  const footprintRow = (label: string) => screen.getByText(label).parentElement?.textContent ?? '';
+
+  it.each([
+    ['en', 'Furniture footprint', '(20%)'],
+    ['tr', 'Eşya taban alanı', '(%20)'],
+    ['fr', 'Emprise des meubles', '(20\u00a0%)'],
+    ['de', 'Stellfläche der Möbel', '(20 %)'],
+  ] as const)('places the per cent sign the %s way', async (lang, label, share) => {
+    await setLanguage(lang);
+    covered();
+    expect(footprintRow(label)).toContain(share);
+  });
+
+  it('shows the zone and floor costs as money, rounded and grouped like every other amount', () => {
+    const zone = { id: 'z', name: 'Den', color: '#fff', x: -4, z: -4, w: 4, d: 4 };
+    show([
+      makeFloor({ id: 'g', name: 'Ground', zones: [zone], items: [makeItem({ id: 'sofa', price: 1250.5, position: { x: -2, z: -2 } })] }),
+      makeFloor({ id: 'u', name: 'Upper', items: [] }),
+    ]);
+    const zoneText = screen.getByLabelText('By zone').textContent ?? '';
+    expect(zoneText).toContain('$1,251');
+    expect(zoneText).not.toContain('1,250.5');
+    expect(footprintRow('Ground')).toContain('$1,251');
+    expect(footprintRow('Ground')).not.toContain('1,250.5');
   });
 });

@@ -175,6 +175,7 @@ export const panelsBBuild: Translation<typeof en> = {
   areaPerFloor: '每层面积',
   totalFloorArea: '总建筑面积',
   furnitureFootprint: '家具占地',
+  footprintShare: '{area}（{percent}%）',
   coverage: '覆盖率',
   collisionsOn: '“{floor}”的碰撞',
   cost: '花费',
