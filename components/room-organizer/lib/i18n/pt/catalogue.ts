@@ -228,7 +228,7 @@ export const catalogue: Translation<typeof en> = {
   'category:bathroom': 'Banheiro',
   'category:electronics': 'Aparelhos',
   'category:security': 'Câmeras',
-  'category:decor': 'Decor',
+  'category:decor': 'Decoração',
   'category:outdoor': 'Jardim',
   'category:people': 'Pessoas',
   'category:structure': 'Estrutura',
