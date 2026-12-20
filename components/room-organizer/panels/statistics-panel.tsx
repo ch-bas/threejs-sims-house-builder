@@ -341,7 +341,7 @@ function ProgressBar({ value, label, intent }: ProgressBarProps): JSX.Element {
       className="h-1.5 w-full bg-muted rounded-full overflow-hidden"
     >
       {/* Danger is striped as well as red (#1182): it reads without telling red from green. */}
-      <div className={`h-full ${tone} transition-all`} style={{ width: `${pct}%`, ...(intent === 'danger' ? DANGER_STRIPES : {}) }} />
+      <div className={`h-full ${tone} transition-all motion-reduce:transition-none`} style={{ width: `${pct}%`, ...(intent === 'danger' ? DANGER_STRIPES : {}) }} />
     </div>
   );
 }

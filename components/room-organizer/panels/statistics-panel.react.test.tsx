@@ -154,3 +154,22 @@ describe('Statistics household (#906)', () => {
     expect(met).not.toContain('go without');
   });
 });
+
+describe('Statistics bars under reduced motion (#1266)', () => {
+  it('the coverage and budget bars jump rather than slide', () => {
+    const floor = makeFloor({ id: 'g', name: 'Ground', items: [makeItem({ id: 'sofa', price: 650 })] });
+    const layout = makeLayout({ id: 'house-test', floors: [floor] });
+    layoutStore.setState({ layout, activeFloorIndex: 0 });
+    render(
+      <RoomEditorProvider value={{ collidingIds: new Set<string>(), layout, activeFloorIndex: 0 } as unknown as RoomEditorContextValue}>
+        <StatisticsPanel />
+      </RoomEditorProvider>
+    );
+    const fill = screen.getByRole('progressbar', { name: 'Coverage' }).firstElementChild;
+    expect(fill?.classList.contains('transition-all')).toBe(true);
+    expect(fill?.classList.contains('motion-reduce:transition-none')).toBe(true);
+    for (const bar of screen.getAllByRole('progressbar')) {
+      expect(bar.firstElementChild?.classList.contains('motion-reduce:transition-none')).toBe(true);
+    }
+  });
+});
