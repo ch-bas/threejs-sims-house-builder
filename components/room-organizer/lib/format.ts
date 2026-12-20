@@ -132,7 +132,8 @@ function formatFeetAndInches(metres: number, wholeFeet: boolean): string {
  */
 export function formatMetres(value: number, decimals?: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return formatFeetAndInches(value, decimals === 0);
-  const rounded = Number(value.toFixed(decimals ?? 2)) || 0;
+  const raw = Number(value.toFixed(decimals ?? 2));
+  const rounded = raw === 0 ? 0 : raw;
   const text = decimals === undefined ? String(rounded) : rounded.toFixed(decimals);
   return `${localiseDecimal(text)} m`;
 }
@@ -156,7 +157,8 @@ export function formatSizeCompact(width: number, depth: number, unit: LengthUnit
 /** "12.5 m²", or "135 sq ft": an area given in square metres. */
 export function formatArea(squareMetres: number, unit: LengthUnit = displayUnit): string {
   if (unit === 'imperial') return `${formatAmount(areaInUnit(squareMetres, unit))} sq ft`;
-  const rounded = Number(squareMetres.toFixed(1)) || 0;
+  const raw = Number(squareMetres.toFixed(1));
+  const rounded = raw === 0 ? 0 : raw;
   return `${localiseDecimal(rounded.toFixed(1))} m²`;
 }
 
@@ -371,12 +373,12 @@ export function formatDate(at: number | Date, lang: Lang = getLanguage()): strin
  * `formatAmount`/`formatMoney`.
  */
 export function formatNumber(value: number, lang: Lang = getLanguage()): string {
-  const rounded = Number(value.toFixed(3)) || 0;
+  const shown = Number(value.toFixed(3)) === 0 ? 0 : value;
   // Chinese and Japanese write "1,234.5" whatever the browser's locale (#1049, #1050).
-  if (lang === 'en') return rounded.toLocaleString();
-  if (!usesDecimalComma(lang)) return rounded.toLocaleString(dateLocales(lang));
-  const sign = rounded < 0 ? '-' : '';
-  const [whole = '0', fraction] = String(Math.abs(rounded)).split('.');
+  if (lang === 'en') return shown.toLocaleString();
+  if (!usesDecimalComma(lang)) return shown.toLocaleString(dateLocales(lang));
+  const sign = shown < 0 ? '-' : '';
+  const [whole = '0', fraction] = String(Number(Math.abs(shown).toFixed(3))).split('.');
   return `${sign}${groupDigits(whole, groupMark(lang))}${fraction ? `,${fraction}` : ''}`;
 }
 
@@ -399,7 +401,8 @@ export function formatAge(ms: number, options: { seconds?: boolean } = {}): stri
  * "1,00,000" in Hindi.
  */
 export function formatAmount(value: number, lang: Lang = getLanguage()): string {
-  const whole = Math.round(value) || 0;
+  const raw = Math.round(value);
+  const whole = raw === 0 ? 0 : raw;
   if (!usesDecimalComma(lang)) return whole.toLocaleString(LANGUAGE_FORMATS[lang].amounts ?? 'en-GB');
   const sign = whole < 0 ? '-' : '';
   return `${sign}${groupDigits(String(Math.abs(whole)), groupMark(lang))}`;

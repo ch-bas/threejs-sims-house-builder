@@ -218,4 +218,16 @@ describe('negative zero normalisation (#1238)', () => {
     expect(formatAmount(-0.6, 'de')).toBe('-1');
     expect(formatMoney(-0.6)).toBe('−$1');
   });
+
+  it('keeps non-zero tie rounding identical to toLocaleString in English', () => {
+    expect(formatNumber(1.0005, 'en')).toBe('1.001');
+  });
+
+  it('leaves NaN as NaN instead of coercing it to zero', () => {
+    expect(formatMetres(NaN, 2, 'metric')).toBe('NaN m');
+    expect(formatArea(NaN, 'metric')).toBe('NaN m²');
+    expect(formatNumber(NaN, 'en')).toBe('NaN');
+    expect(formatAmount(NaN, 'en')).toBe('NaN');
+    expect(formatMoney(NaN)).toBe('$NaN');
+  });
 });
