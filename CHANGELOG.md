@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-20
+
+**Follow-ups V** puts right a handful of smaller problems found after 2.9.0, every one of them fixed by a contributor. Thanks to [MalcolmChen97](https://github.com/MalcolmChen97), [BalderSKY](https://github.com/BalderSKY), [Fawzankhan-404](https://github.com/Fawzankhan-404), [k48561276-a11y](https://github.com/k48561276-a11y), [chenxiaokeng666-prog](https://github.com/chenxiaokeng666-prog) and [namanraii](https://github.com/namanraii).
+
+### Fixed
+- A small negative length or amount that rounds to zero shows as "0.00 m" or "$0", without a minus sign ([#1238](https://github.com/ch-bas/threejs-sims-house-builder/issues/1238))
+- Portuguese names the decor category the same way in the catalogue and the tools panel ([#1245](https://github.com/ch-bas/threejs-sims-house-builder/issues/1245))
+- Two more item-type lookups, for hung decor and seats, are safe against type names such as "constructor" ([#1249](https://github.com/ch-bas/threejs-sims-house-builder/issues/1249))
+- The build and its first-load checks work on Windows, where paths use backslashes ([#1252](https://github.com/ch-bas/threejs-sims-house-builder/pull/1252))
+
+### Changed
+- package.json, the READMEs and the contributing guide list only the Node versions the tests run on ([#1239](https://github.com/ch-bas/threejs-sims-house-builder/issues/1239))
+- 36 translation keys that nothing used are gone from every language ([#1247](https://github.com/ch-bas/threejs-sims-house-builder/issues/1247))
+- The catalogue name tests cover French and Chinese too ([#1246](https://github.com/ch-bas/threejs-sims-house-builder/issues/1246))
+
 ## [2.9.0] - 2026-12-19
 
 **Real people IV** gives walkers real steps: they set off, stop and turn on their feet instead of sliding. A builder comes to knock on each new partition while you draw.
