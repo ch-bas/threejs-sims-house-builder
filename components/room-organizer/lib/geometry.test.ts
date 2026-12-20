@@ -201,6 +201,14 @@ describe('hasCollisions', () => {
         expect(collides('lamp', surface), surface).toBe(false);
       }
     });
+
+    it('does not tuck a seat whose type is a prototype key (#1249)', () => {
+      const table = at('table', 'b');
+      for (const type of ['constructor', 'toString']) {
+        const seat = makeItem({ id: 'a', type, width: 0.5, depth: 0.5, height: 0.4, position: { x: 0, z: 0 } });
+        expect(hasCollisions(seat, [seat, table], W, D), type).toBe(true);
+      }
+    });
   });
 
   it('a camera mounted over a door is not a collision; two cameras still are (#146)', () => {

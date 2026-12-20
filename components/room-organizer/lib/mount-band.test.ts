@@ -110,3 +110,12 @@ describe('mountBand on a low storey (#610)', () => {
     expect(fitHungDecor(makeItem({ type: 'painting', height: 0.6 }), 3)).toEqual({ mount: PAINTING_MOUNT_Y, height: 0.6 });
   });
 });
+
+describe('fitHungDecor prototype keys (#1249)', () => {
+  it('treats prototype keys like any other unknown item type', () => {
+    for (const type of ['constructor', 'toString']) {
+      expect(fitHungDecor(makeItem({ type, height: 0.5 }))).toEqual({ mount: 0, height: 0.5 });
+      expect(mountBand(makeItem({ type, height: 0.5 }))).toEqual({ bottom: 0, top: 0.5 });
+    }
+  });
+});
