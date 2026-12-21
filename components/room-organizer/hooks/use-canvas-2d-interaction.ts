@@ -533,7 +533,7 @@ export function useCanvas2DInteraction(
       const p = paramsRef.current;
       p.onDeselect();
       p.onInteriorWallSelect?.(null);
-      if (!press.touch || event.type !== 'pointerup') return;
+      if (event.type !== 'pointerup') return;
       const at = local(event);
       if (Math.hypot(at.x - press.down.x, at.y - press.down.y) > TAP_SLOP_PX) return;
       const now = event.timeStamp || performance.now();
