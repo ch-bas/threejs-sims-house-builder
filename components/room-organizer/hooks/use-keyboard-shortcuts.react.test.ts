@@ -116,6 +116,24 @@ describe('useKeyboardShortcuts — mid-drag gate (#207)', () => {
     expect(calls()).toEqual([handler]);
   });
 
+  it('lets Escape through to drop a held wall (#718)', () => {
+    const handlers = makeHandlers();
+    renderHook(() =>
+      useKeyboardShortcuts({
+        selectedItem: null,
+        selectedWall: { id: 'w1', kind: 'interior' },
+        hasSignalItems: false,
+        isDragActive: () => true,
+        isHoldingWall: () => true,
+        handlers: handlers as unknown as KeyboardShortcutHandlers,
+      })
+    );
+    expect(press('Escape').defaultPrevented).toBe(true);
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
+    press('Escape', { repeat: true });
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
+  });
+
   it('never swallows browser chords like Ctrl+R mid-drag', () => {
     const { calls } = setup(true);
     const event = press('r', { ctrlKey: true });

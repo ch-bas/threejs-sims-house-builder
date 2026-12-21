@@ -93,6 +93,7 @@ export function useEditorKeys({
     walkthroughActive,
     exploring,
     isDragActive: isAnyHoldActive,
+    isHoldingWall,
     handlers: shortcutHandlers,
   });
   return { shortcutHandlers, changeFloor };

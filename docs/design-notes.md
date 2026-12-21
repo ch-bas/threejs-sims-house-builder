@@ -201,9 +201,9 @@ to respect.
   when wider than their zone, and on the minimap
   and thumbnails (`thumbnail`) also below 25 px per metre (#433). A lost
   window or pointer capture mid-drag undoes the drag and clears the
-  gesture flag. Escape leaves the selection alone during a drag. Outside a
-  drag it backs out one layer per press, ignoring key repeats even after
-  the drop (#1285).
+  gesture flag. Escape leaves the selection alone during an item drag; a
+  held wall it still drops (#718). Outside a drag it backs out one layer
+  per press, ignoring key repeats even after the drop (#1285).
 - **Schema migrations** are non-destructive. `parseStoredLayout` accepts
   both the current multi-floor shape and the legacy single-floor shape,
   upgrading the latter into a one-floor building. Used everywhere

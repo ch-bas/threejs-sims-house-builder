@@ -65,6 +65,8 @@ export interface UseKeyboardShortcutsOptions {
   exploring?: boolean;
   /** Whether an item drag is in progress; read at keypress time. */
   isDragActive?: () => boolean;
+  /** Whether that hold is a wall gesture: Escape drops it (#718), so it gets through. */
+  isHoldingWall?: () => boolean;
   handlers: KeyboardShortcutHandlers;
 }
 
@@ -106,6 +108,7 @@ export function useKeyboardShortcuts({
   walkthroughActive = false,
   exploring = false,
   isDragActive,
+  isHoldingWall,
   handlers,
 }: UseKeyboardShortcutsOptions): void {
   useEffect(() => {
@@ -175,8 +178,9 @@ export function useKeyboardShortcuts({
 
       if (event.key === K.escape) {
         event.preventDefault();
-        // Keep the selection during a drag and back out one layer per press.
-        if (dragging || event.repeat) return;
+        // Keep the selection during an item drag and back out one layer per
+        // press. A held wall is dropped by Escape, so that one gets through.
+        if (event.repeat || (dragging && !isHoldingWall?.())) return;
         if (handlers.cancelPlacement) handlers.cancelPlacement();
         else handlers.deselect();
         return;
@@ -342,7 +346,7 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedItem, selectedWall, hasSignalItems, walkthroughActive, exploring, isDragActive, handlers]);
+  }, [selectedItem, selectedWall, hasSignalItems, walkthroughActive, exploring, isDragActive, isHoldingWall, handlers]);
 }
 
 function focusedRowItemId(target: EventTarget | null): string | null {
