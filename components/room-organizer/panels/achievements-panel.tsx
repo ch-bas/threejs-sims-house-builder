@@ -37,7 +37,14 @@ export function AchievementsPanel({ unlocked }: AchievementsPanelProps): JSX.Ele
       </CardHeader>
       <CardContent className="space-y-3">
         <Progress label={t('aGame.achievementsUnlocked')} done={unlockedCount} total={main.length} />
-        <AchievementList list={main} unlocked={unlocked} className="max-h-56 overflow-y-auto" />
+        <div
+          role="region"
+          aria-label={t('aGame.achievementsTitle')}
+          tabIndex={0}
+          className="max-h-56 overflow-y-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <AchievementList list={main} unlocked={unlocked} />
+        </div>
         {CHALLENGE_BADGES.length > 0 && (
           <section aria-labelledby="pc-challenge-badges" className="space-y-2 pt-1">
             <h3 className="text-sm font-semibold flex items-center justify-between">
