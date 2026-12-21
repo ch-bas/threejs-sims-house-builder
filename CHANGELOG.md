@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-21
+
+**Follow-ups VI** is twenty small fixes from contributors: keys that no longer repeat while held, numbers and sizes written the way each language writes them, and less motion and better names for people who use reduced motion or a screen reader. Thanks to [yobi-star](https://github.com/yobi-star), [ezherulutas](https://github.com/ezherulutas), [jeevanparajuli856](https://github.com/jeevanparajuli856), [namanraii](https://github.com/namanraii), [m7wr](https://github.com/m7wr), [sai2snehith](https://github.com/sai2snehith), [guobingke](https://github.com/guobingke), [Alper-YLMZ](https://github.com/Alper-YLMZ), [MFTTT11](https://github.com/MFTTT11), [BalderSKY](https://github.com/BalderSKY) and [GotUrBack-Public](https://github.com/GotUrBack-Public).
+
+### Fixed
+- A held Enter no longer confirms and locks a keyboard placement ([#1264](https://github.com/ch-bas/threejs-sims-house-builder/issues/1264))
+- A held Ctrl+D or Ctrl+V makes one copy, not one for every key repeat ([#1284](https://github.com/ch-bas/threejs-sims-house-builder/issues/1284))
+- The 2, M, G, W and P keys switch once per press, however long they are held ([#1283](https://github.com/ch-bas/threejs-sims-house-builder/issues/1283))
+- Escape keeps the selection during an item drag and backs out one step per press; a wall held on the plan is still dropped ([#1285](https://github.com/ch-bas/threejs-sims-house-builder/issues/1285))
+- A double-click with a mouse or pen fits a zoomed 2D plan, as a double tap already did ([#1286](https://github.com/ch-bas/threejs-sims-house-builder/issues/1286))
+- Statistics writes the coverage share, the cost and the budget the way the shown language does ([#1265](https://github.com/ch-bas/threejs-sims-house-builder/issues/1265)), and so do the zones list, saved houses and the hover card ([#1278](https://github.com/ch-bas/threejs-sims-house-builder/issues/1278))
+- Storage sizes follow the shown language, such as "2,0 Ko" in French ([#1279](https://github.com/ch-bas/threejs-sims-house-builder/issues/1279))
+- English counts read "1 item", not "1 items" ([#1237](https://github.com/ch-bas/threejs-sims-house-builder/issues/1237))
+- The funds field reads full-width digits in Chinese and Japanese ([#1244](https://github.com/ch-bas/threejs-sims-house-builder/issues/1244))
+- Panel bars and tiles stop animating under reduced motion ([#1266](https://github.com/ch-bas/threejs-sims-house-builder/issues/1266)); HUD tiles no longer lift and the budget switch no longer slides ([#1281](https://github.com/ch-bas/threejs-sims-house-builder/issues/1281))
+- The achievements list can be reached and scrolled from the keyboard ([#1280](https://github.com/ch-bas/threejs-sims-house-builder/issues/1280))
+- The Rooms and By zone lists in Statistics are named groups for screen readers, and the first-steps counter on a phone reads in full ([#1282](https://github.com/ch-bas/threejs-sims-house-builder/issues/1282))
+
+### Changed
+- The catalogue grid and the tabs read their arrow keys from the key table, like every other shortcut ([#1287](https://github.com/ch-bas/threejs-sims-house-builder/issues/1287))
+- The README feature list is up to date with 2.3.0 and 2.5.x ([#1259](https://github.com/ch-bas/threejs-sims-house-builder/issues/1259)), and the design notes state the 120-wall limit for room detection ([#1263](https://github.com/ch-bas/threejs-sims-house-builder/issues/1263))
+- The contributing guide has the full checklist for a new furniture item ([#1248](https://github.com/ch-bas/threejs-sims-house-builder/issues/1248)), SECURITY.md lists 2.x as supported ([#1262](https://github.com/ch-bas/threejs-sims-house-builder/issues/1262)), and the issue templates list every area of the app ([#1267](https://github.com/ch-bas/threejs-sims-house-builder/issues/1267))
+- Issues get their labels kept in step: a welcome on a good first issue, "in progress" while assigned, and a reminder when an answer is awaited ([#1296](https://github.com/ch-bas/threejs-sims-house-builder/pull/1296))
+
 ## [2.9.1] - 2026-12-20
 
 **Follow-ups V** puts right a handful of smaller problems found after 2.9.0, every one of them fixed by a contributor. Thanks to [MalcolmChen97](https://github.com/MalcolmChen97), [BalderSKY](https://github.com/BalderSKY), [Fawzankhan-404](https://github.com/Fawzankhan-404), [k48561276-a11y](https://github.com/k48561276-a11y), [chenxiaokeng666-prog](https://github.com/chenxiaokeng666-prog) and [namanraii](https://github.com/namanraii).
@@ -1397,7 +1421,9 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.2...HEAD
+[2.9.2]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.1...v2.9.2
+[2.9.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.6.0...v2.7.0
