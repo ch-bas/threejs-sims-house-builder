@@ -30,14 +30,14 @@ assignees: ''
 - [ ] Floor management (multi-floor / switcher)
 - [ ] Roof styles
 - [ ] UI panels / sidebar / toolbar
-- [ ] Catalog / search / filtering
+- [ ] Catalogue / search / filtering
 - [ ] Themes / styles / colours
 - [ ] Time of day / lighting
 - [ ] Save / load / import / export
 - [ ] Share / collaboration
 - [ ] Keyboard shortcuts / accessibility
 - [ ] Mobile / touch support
-- [ ] Performance / optimization
+- [ ] Performance / optimisation
 - [ ] Gamification / achievements
 - [ ] Languages / translations
 - [ ] People / walkers
