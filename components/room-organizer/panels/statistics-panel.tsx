@@ -9,7 +9,7 @@ import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
 import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { buildingArea } from '../lib/footprint';
-import { formatArea, formatNumber } from '../lib/format';
+import { formatArea, formatMoney, formatNumber } from '../lib/format';
 import { footprintArea, itemCountByCategory } from '../lib/geometry';
 import { categoryLabel, floorLabel } from '../lib/i18n/names';
 import { householdLacks, NEED_KINDS, NEED_LACK_LABELS } from '../lib/npc-needs';
@@ -148,7 +148,7 @@ export function StatisticsPanel(): JSX.Element {
         <StatRow label={t('panelsBBuild.areaPerFloor')}>{formatArea(roomArea, unit)}</StatRow>
         <StatRow label={t('panelsBBuild.totalFloorArea')}>{formatArea(totalArea, unit)}</StatRow>
         <StatRow label={t('panelsBBuild.furnitureFootprint')}>
-          {formatArea(footprint, unit)} ({density.toFixed(0)}%)
+          {t('panelsBBuild.footprintShare', { area: formatArea(footprint, unit), percent: formatNumber(Math.round(density)) })}
         </StatRow>
         <ProgressBar value={density / 100} label={t('panelsBBuild.coverage')} intent={density > 70 ? 'warning' : 'normal'} />
 
@@ -213,8 +213,7 @@ export function StatisticsPanel(): JSX.Element {
                   <span className="truncate">{withStorey(row.label, row.storeyName)}</span>
                 </span>
                 <span className="shrink-0 font-medium">
-                  {row.itemCount} · {CURRENCY_SYMBOL}
-                  {formatNumber(row.cost)} · {formatArea(row.area, unit)}
+                  {row.itemCount} · {formatMoney(row.cost)} · {formatArea(row.area, unit)}
                 </span>
               </div>
             ))}
@@ -279,8 +278,7 @@ export function StatisticsPanel(): JSX.Element {
               const floorCost = furnitureSpend({ floors: [floor] });
               return (
                 <StatRow key={floor.id} label={floorLabel(floor)}>
-                  {floor.items.length} · {CURRENCY_SYMBOL}
-                  {formatNumber(floorCost)}
+                  {floor.items.length} · {formatMoney(floorCost)}
                 </StatRow>
               );
             })}

@@ -173,6 +173,7 @@ export const panelsBBuild: Translation<typeof en> = {
   areaPerFloor: '階ごとの面積',
   totalFloorArea: '延床面積',
   furnitureFootprint: '家具の占有面積',
+  footprintShare: '{area}（{percent}%）',
   coverage: '占有率',
   collisionsOn: '{floor}の衝突',
   cost: '費用',
