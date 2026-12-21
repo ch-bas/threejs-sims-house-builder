@@ -194,7 +194,7 @@ function CategoryButton({ active, icon, label, count, onClick }: CategoryButtonP
       onClick={onClick}
       title={`${label} (${count})`}
       aria-pressed={active}
-      className={`flex flex-col items-center justify-center rounded-lg py-1.5 transition-all ${
+      className={`flex flex-col items-center justify-center rounded-lg py-1.5 transition-all motion-reduce:transition-none ${
         active
           ? 'bg-amber-300 text-slate-900 shadow-md scale-[1.05]'
           : 'bg-muted/50 hover:bg-muted text-muted-foreground'
@@ -260,7 +260,7 @@ function CatalogTile({ item, entry, picked, onPick, blockedReason, onAdd, roving
         event.dataTransfer.setData(CATALOG_DRAG_MIME, catalogDragKey(entry, picked));
         event.dataTransfer.setData('text/plain', item.name);
       }}
-      className={`group relative flex flex-col items-stretch overflow-hidden rounded-xl border bg-card transition-all shadow-sm ${
+      className={`group relative flex flex-col items-stretch overflow-hidden rounded-xl border bg-card transition-all motion-reduce:transition-none shadow-sm ${
         blocked
           ? 'opacity-40 cursor-not-allowed'
           : 'hover:bg-muted hover:border-amber-300 active:scale-[0.97] cursor-grab active:cursor-grabbing hover:shadow-md'

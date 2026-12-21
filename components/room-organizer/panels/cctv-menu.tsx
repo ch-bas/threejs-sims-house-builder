@@ -137,7 +137,7 @@ function PanelMenu({ onAdd }: { onAdd(item: CatalogItem): void }): JSX.Element {
             onClick={() => onAdd(item)}
             disabled={overBudget !== null}
             {...(overBudget ? { title: overBudget } : {})}
-            className={`${overBudget ? 'opacity-40 cursor-not-allowed ' : ''}group flex items-center gap-3 rounded-xl border bg-gradient-to-b from-white to-slate-50 hover:from-amber-50 hover:to-amber-100 hover:border-amber-300 active:scale-[0.99] transition-all p-2.5 text-left shadow-sm`}
+            className={`${overBudget ? 'opacity-40 cursor-not-allowed ' : ''}group flex items-center gap-3 rounded-xl border bg-gradient-to-b from-white to-slate-50 hover:from-amber-50 hover:to-amber-100 hover:border-amber-300 active:scale-[0.99] transition-all motion-reduce:transition-none p-2.5 text-left shadow-sm`}
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-cyan-300">
               <Icon name="vision" size={18} />

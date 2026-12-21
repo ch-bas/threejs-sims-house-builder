@@ -67,7 +67,7 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
       aria-valuetext={t('aGame.progressOf', { done, total })}
       className="h-1.5 w-full bg-muted rounded-full overflow-hidden"
     >
-      <div className="h-full bg-emerald-500 transition-all" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
+      <div className="h-full bg-emerald-500 transition-all motion-reduce:transition-none" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
     </div>
   );
 }
