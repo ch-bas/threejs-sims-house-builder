@@ -52,7 +52,7 @@ Before you change a module, read its line in [docs/architecture.md](docs/archite
 - Issues labeled `good first issue` are a great starting point
 - To add a furniture item, follow this checklist. Paths starting with `lib/` or `three/` are relative to [components/room-organizer](components/room-organizer/).
   1. Add the entry to `FURNITURE_CATALOG` in `lib/constants.ts`. Add its mesh builder in `three/builders/` and register it in `three/furniture-builders.ts`.
-  2. Add the same key to every `lib/i18n/<lang>/catalogue.ts`. The English name must match the catalog entry exactly. If you use English as a temporary translation elsewhere, mention the affected languages in your PR.
+  2. Add the item to every `lib/i18n/<lang>/catalogue.ts`, keyed by its `type`. The English name must match the catalogue entry exactly. If you use English as a temporary translation elsewhere, mention the affected languages in your PR.
   3. Update the expected entry count in `lib/i18n/names.test.ts`, which also checks names and keys.
   4. Update the furniture total in [README.md](README.md) and the Catalog count in [docs/architecture.md](docs/architecture.md). If you added a category, update both category counts too. `lib/docs-drift.test.ts` checks both totals.
   5. Run `npm run test` from the repository root.
