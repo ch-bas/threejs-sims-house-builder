@@ -212,4 +212,10 @@ describe('readFunds with Chinese and Japanese full-width input (#1244)', () => {
   it('keeps other languages reading ASCII input only', async () => {
     expect(readFunds('２５０００')).toEqual({ refusal: 'Funds take a plain amount, like $8,000' });
   });
+
+  it('still refuses full-width input in German, where points group', async () => {
+    await setLanguage('de');
+    expect(readFunds('２５．０００')).toHaveProperty('refusal');
+    expect(readFunds('25.000')).toEqual({ funds: 25000, note: null });
+  });
 });

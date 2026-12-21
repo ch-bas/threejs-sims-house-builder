@@ -1,6 +1,6 @@
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET } from './constants';
 import { pricedCopy } from './copy-price';
-import { formatMoney, formatNumber, usesDecimalComma } from './format';
+import { formatMoney, formatNumber, narrowFullWidth, usesDecimalComma } from './format';
 import { getLanguage, t } from './i18n';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem, HardBudget, RoomLayout } from './types';
@@ -127,17 +127,6 @@ export type FundsEntry = { readonly funds: number; readonly note: string | null 
 const POINT_GROUPED = /^\d{1,3}(?:[.\s]\d{3})*$/;
 
 /**
- * What a Chinese or Japanese input method types, as ASCII (#1049, #1050,
- * #1244): full-width digits, commas, the currency sign and the ideographic
- * space. Other languages keep reading exactly what they read before.
- */
-function narrowFullWidth(text: string): string {
-  const lang = getLanguage();
-  if (lang !== 'zh' && lang !== 'ja') return text;
-  return text.replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
-}
-
-/**
  * Typed funds (#609): a plain whole amount, optionally after the currency
  * sign, grouped with commas or spaces ("8,000", "$8 000"); in Chinese and
  * Japanese also full-width input ("２５０００", "＄２５，０００", #1244); in
@@ -149,7 +138,7 @@ function narrowFullWidth(text: string): string {
  * nothing to set.
  */
 export function readFunds(text: string): FundsEntry | null {
-  const trimmed = narrowFullWidth(text).trim();
+  const trimmed = narrowFullWidth(text, getLanguage()).trim();
   if (trimmed === '') return null;
   const plain = trimmed.startsWith(CURRENCY_SYMBOL) ? trimmed.slice(CURRENCY_SYMBOL.length).trim() : trimmed;
   const pointGroups = usesDecimalComma();
