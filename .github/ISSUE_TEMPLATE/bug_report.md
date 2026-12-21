@@ -55,6 +55,11 @@ assignees: ''
 - [ ] Keyboard shortcuts
 - [ ] Mobile / touch input
 - [ ] Performance
+- [ ] Languages / translations
+- [ ] People / walkers
+- [ ] Architect career / game mode
+- [ ] Augmented reality (AR) / USDZ / QR codes
+- [ ] Materials estimate / shopping list
 - [ ] Other
 
 ## Reproducibility
