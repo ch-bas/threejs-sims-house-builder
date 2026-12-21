@@ -1,6 +1,7 @@
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
 import { DESIGN_OPTIONS_KEY, DESIGN_OPTIONS_SAVED_KEY } from './design-options';
+import { localiseDecimal } from './format';
 import { GARDEN_STORAGE_KEY } from './garden-care';
 import { t } from './i18n';
 import { LIBRARY_KEY_PREFIX, libraryHouseSlot } from './library';
@@ -160,9 +161,9 @@ export function measureStorage(store: MeteredStore | null): StorageUsage {
  * plain-ASCII JSON the editor stores.
  */
 export function formatStorageSize(chars: number): string {
-  if (chars < 1024) return `${chars} B`;
-  if (chars < 1024 * 1024) return `${(chars / 1024).toFixed(chars < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(chars / (1024 * 1024)).toFixed(1)} MB`;
+  if (chars < 1024) return t('format.bytes', { size: String(chars) });
+  if (chars < 1024 * 1024) return t('format.kilobytes', { size: localiseDecimal((chars / 1024).toFixed(chars < 10 * 1024 ? 1 : 0)) });
+  return t('format.megabytes', { size: localiseDecimal((chars / (1024 * 1024)).toFixed(1)) });
 }
 
 /** What the photo album holds and where it lives (lib/photo-album `AlbumMeasure`). */
