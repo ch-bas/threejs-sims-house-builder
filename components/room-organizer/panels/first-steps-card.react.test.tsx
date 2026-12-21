@@ -103,4 +103,19 @@ describe('Getting started card (#721)', () => {
     expect(screen.queryByRole('region', { name: 'Getting started' })).toBeNull();
     expect(document.activeElement?.textContent).toBe('Design');
   });
+
+  it('reads the compact phone counter as full progress text instead of 0/5 (#1282)', () => {
+    window.matchMedia = ((query: string) => ({
+      media: query,
+      matches: true,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    setup();
+    const visual = screen.getByText('0/5');
+    expect(visual.getAttribute('aria-hidden')).toBe('true');
+    expect(visual.parentElement?.getAttribute('aria-label')).toBeNull();
+    const sr = screen.getByText('0 of 5 done');
+    expect(sr.className).toContain('sr-only');
+  });
 });

@@ -189,7 +189,7 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {roomRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.rooms')}>
+          <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.rooms')}>
             <p className="text-muted-foreground">{t('panelsBBuild.rooms')}</p>
             {roomRows.map((row) => (
               <StatRow key={row.key} label={roomLabel(row)}>
@@ -200,7 +200,7 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {zoneRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.byZone')}>
+          <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.byZone')}>
             <p className="text-muted-foreground">{t('panelsBBuild.byZone')}</p>
             {zoneRows.map((row) => (
               <div key={row.key} className="flex justify-between items-baseline gap-2">
