@@ -1,3 +1,4 @@
+import { NAV_KEYS } from '../lib/keymap';
 import type { KeyboardEvent } from 'react';
 
 /**
@@ -27,17 +28,17 @@ export function onRovingKeyDown(event: KeyboardEvent<HTMLElement>, activate: (in
 
 function nextIndex(key: string, index: number, count: number, vertical: boolean): number | null {
   switch (key) {
-    case 'ArrowRight':
+    case NAV_KEYS.right:
       return (index + 1) % count;
-    case 'ArrowLeft':
+    case NAV_KEYS.left:
       return (index - 1 + count) % count;
-    case 'ArrowDown':
+    case NAV_KEYS.down:
       return vertical ? (index + 1) % count : null;
-    case 'ArrowUp':
+    case NAV_KEYS.up:
       return vertical ? (index - 1 + count) % count : null;
-    case 'Home':
+    case NAV_KEYS.home:
       return 0;
-    case 'End':
+    case NAV_KEYS.end:
       return count - 1;
     default:
       return null;
