@@ -176,6 +176,7 @@ export const panelsBBuild: Translation<typeof en> = {
   areaPerFloor: 'Luas per lantai',
   totalFloorArea: 'Total luas lantai',
   furnitureFootprint: 'Luas tapak perabot',
+  footprintShare: '{area} ({percent}%)',
   coverage: 'Cakupan',
   collisionsOn: 'Tabrakan di {floor}',
   cost: 'Biaya',

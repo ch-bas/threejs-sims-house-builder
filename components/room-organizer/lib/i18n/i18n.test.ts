@@ -46,6 +46,35 @@ describe('translations (#1038)', () => {
     }
   });
 
+  it('keeps the slots of the plural English count messages (#1237)', () => {
+    // English is a function for these three, so the test above skips them.
+    const expected = {
+      'aCatalogue.itemCount': ['count'],
+      'exports.blueprintSubtitle': ['cost', 'count', 'size'],
+      'exports.zoneLine': ['area', 'cost', 'count', 'zone'],
+    } as const;
+    for (const [lang, catalogue] of Object.entries(CATALOGUES)) {
+      for (const [id, want] of Object.entries(expected)) {
+        const [ns, key] = id.split('.') as [keyof typeof EN, string];
+        const message = (catalogue[ns] as Record<string, unknown>)[key];
+        if (typeof message === 'string') expect(slots(message), `${lang}.${id}`).toEqual(want);
+      }
+    }
+  });
+
+  it('pluralises English catalogue counts and blueprint lines (#1237)', () => {
+    expect(t('aCatalogue.itemCount', { count: 0 })).toBe('0 items');
+    expect(t('aCatalogue.itemCount', { count: 1 })).toBe('1 item');
+    expect(t('aCatalogue.itemCount', { count: 2 })).toBe('2 items');
+    const blueprint = { size: '10 × 8 m', cost: '$90', zone: 'Kitchen', area: '9.0 m²' };
+    expect(t('exports.blueprintSubtitle', { ...blueprint, count: 0 })).toBe('10 × 8 m · 0 items · $90');
+    expect(t('exports.blueprintSubtitle', { ...blueprint, count: 1 })).toBe('10 × 8 m · 1 item · $90');
+    expect(t('exports.blueprintSubtitle', { ...blueprint, count: 2 })).toBe('10 × 8 m · 2 items · $90');
+    expect(t('exports.zoneLine', { ...blueprint, count: 0 })).toBe('Kitchen: 0 items · $90 · 9.0 m²');
+    expect(t('exports.zoneLine', { ...blueprint, count: 1 })).toBe('Kitchen: 1 item · $90 · 9.0 m²');
+    expect(t('exports.zoneLine', { ...blueprint, count: 2 })).toBe('Kitchen: 2 items · $90 · 9.0 m²');
+  });
+
   it('switches language and falls back to English', async () => {
     expect(t('common.close')).toBe('Close');
     await setLanguage('de');

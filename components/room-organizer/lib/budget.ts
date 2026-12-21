@@ -1,7 +1,7 @@
 import { CURRENCY_SYMBOL, DEFAULT_BUDGET } from './constants';
 import { pricedCopy } from './copy-price';
-import { formatMoney, formatNumber, usesDecimalComma } from './format';
-import { t } from './i18n';
+import { formatMoney, formatNumber, narrowFullWidth, usesDecimalComma } from './format';
+import { getLanguage, t } from './i18n';
 import { ENTRANCE_DOOR_ID } from './street';
 import type { FurnitureItem, HardBudget, RoomLayout } from './types';
 
@@ -128,15 +128,17 @@ const POINT_GROUPED = /^\d{1,3}(?:[.\s]\d{3})*$/;
 
 /**
  * Typed funds (#609): a plain whole amount, optionally after the currency
- * sign, grouped with commas or spaces ("8,000", "$8 000"); in German and
- * Turkish with points or spaces ("8.000"), the way the app writes it there
- * (#1042), and in French with a space ("8 000", #1048). Anything else ("1e20", "5k", "-300", "8000.5", and "8,5" or
- * "8.000,5" in German and Turkish) is refused rather than guessed at, and an
- * amount outside MIN_FUNDS..MAX_FUNDS is clamped and says so. Null for an
- * empty field: nothing to set.
+ * sign, grouped with commas or spaces ("8,000", "$8 000"); in Chinese and
+ * Japanese also full-width input ("２５０００", "＄２５，０００", #1244); in
+ * German and Turkish with points or spaces ("8.000"), the way the app writes
+ * it there (#1042), and in French with a space ("8 000", #1048). Anything
+ * else ("1e20", "5k", "-300", "8000.5", and "8,5" or "8.000,5" in German and
+ * Turkish) is refused rather than guessed at, and an amount outside
+ * MIN_FUNDS..MAX_FUNDS is clamped and says so. Null for an empty field:
+ * nothing to set.
  */
 export function readFunds(text: string): FundsEntry | null {
-  const trimmed = text.trim();
+  const trimmed = narrowFullWidth(text, getLanguage()).trim();
   if (trimmed === '') return null;
   const plain = trimmed.startsWith(CURRENCY_SYMBOL) ? trimmed.slice(CURRENCY_SYMBOL.length).trim() : trimmed;
   const pointGroups = usesDecimalComma();

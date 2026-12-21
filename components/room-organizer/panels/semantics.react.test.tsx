@@ -168,6 +168,28 @@ describe('Reduced motion (#557)', () => {
     expect(text).not.toContain("'pcHaloPulse");
     expect(text).toContain('pc-halo-pulse');
   });
+
+  afterEach(cleanup);
+
+  it('the achievements bars jump rather than slide under reduced motion (#1266)', () => {
+    render(<AchievementsPanel unlocked={new Set()} />);
+    const fills = screen.getAllByRole('progressbar').map((bar) => bar.firstElementChild);
+    expect(fills.length).toBeGreaterThan(0);
+    for (const fill of fills) {
+      expect(fill?.classList.contains('transition-all')).toBe(true);
+      expect(fill?.classList.contains('motion-reduce:transition-none')).toBe(true);
+    }
+  });
+
+  // A transition-all in the panels animates size or scale too, not only a hover colour.
+  it.each(['achievements-panel.tsx', 'cctv-menu.tsx', 'furniture-catalog-panel.tsx', 'statistics-panel.tsx'])(
+    '%s turns every transition-all off under reduced motion (#1266)',
+    (file) => {
+      const lines = source(file).split('\n').filter((line) => line.includes('transition-all'));
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) expect(line).toContain('motion-reduce:transition-none');
+    }
+  );
 });
 
 describe('Generic elements carry no aria-label (#557)', () => {

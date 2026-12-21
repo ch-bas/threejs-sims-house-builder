@@ -201,7 +201,9 @@ to respect.
   when wider than their zone, and on the minimap
   and thumbnails (`thumbnail`) also below 25 px per metre (#433). A lost
   window or pointer capture mid-drag undoes the drag and clears the
-  gesture flag.
+  gesture flag. Escape leaves the selection alone during an item drag; a
+  held wall it still drops (#718). Outside a drag it backs out one layer
+  per press, ignoring key repeats even after the drop (#1285).
 - **Schema migrations** are non-destructive. `parseStoredLayout` accepts
   both the current multi-floor shape and the legacy single-floor shape,
   upgrading the latter into a one-floor building. Used everywhere
@@ -1267,5 +1269,5 @@ lying, and reduced motion keeps walkers still as before.
   stamp, asks before saving over it; "Save here anyway" there drops the ref.
 - On a desktop the walkthrough needs a click on the canvas to lock the
   pointer (touch screens drag to look instead).
-- No "rooms from enclosed walls" detection — interior walls are just
-  drawn segments, not space-bounding entities.
+- Rooms are found only on floors with up to 120 interior walls
+  (`MAX_ROOM_WALLS`, `lib/room-detect.ts`); past that a floor gets none.

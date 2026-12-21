@@ -37,7 +37,14 @@ export function AchievementsPanel({ unlocked }: AchievementsPanelProps): JSX.Ele
       </CardHeader>
       <CardContent className="space-y-3">
         <Progress label={t('aGame.achievementsUnlocked')} done={unlockedCount} total={main.length} />
-        <AchievementList list={main} unlocked={unlocked} className="max-h-56 overflow-y-auto" />
+        <div
+          role="region"
+          aria-label={t('aGame.achievementsTitle')}
+          tabIndex={0}
+          className="max-h-56 overflow-y-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <AchievementList list={main} unlocked={unlocked} />
+        </div>
         {CHALLENGE_BADGES.length > 0 && (
           <section aria-labelledby="pc-challenge-badges" className="space-y-2 pt-1">
             <h3 className="text-sm font-semibold flex items-center justify-between">
@@ -67,15 +74,15 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
       aria-valuetext={t('aGame.progressOf', { done, total })}
       className="h-1.5 w-full bg-muted rounded-full overflow-hidden"
     >
-      <div className="h-full bg-emerald-500 transition-all" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
+      <div className="h-full bg-emerald-500 transition-all motion-reduce:transition-none" style={{ width: `${total > 0 ? (done / total) * 100 : 0}%` }} />
     </div>
   );
 }
 
-function AchievementList({ list, unlocked, className = '' }: { list: readonly Achievement[]; unlocked: ReadonlySet<string>; className?: string }): JSX.Element {
+function AchievementList({ list, unlocked }: { list: readonly Achievement[]; unlocked: ReadonlySet<string> }): JSX.Element {
   const t = useT();
   return (
-    <ul className={`space-y-1.5 ${className}`}>
+    <ul className="space-y-1.5">
       {list.map((achievement) => {
         const isUnlocked = unlocked.has(achievement.id);
         return (

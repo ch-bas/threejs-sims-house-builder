@@ -54,6 +54,20 @@ export const EDIT_KEYS = {
 } as const;
 
 /**
+ * Arrow, Home and End for the catalogue tile grid and for roving tabs
+ * (#1287). Kept apart from `EDIT_KEYS`, which holds the editor's
+ * shortcuts: these are navigation keys.
+ */
+export const NAV_KEYS = {
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  home: 'Home',
+  end: 'End',
+} as const;
+
+/**
  * A character typed in a script other than Latin: Devanagari, Cyrillic,
  * Greek, Arabic, … Combining marks and joiners (Inherited) count with it
  * (Arabic Shift+R types a lone tanween); nothing Latin or Common (digits,

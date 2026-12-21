@@ -65,6 +65,8 @@ export interface UseKeyboardShortcutsOptions {
   exploring?: boolean;
   /** Whether an item drag is in progress; read at keypress time. */
   isDragActive?: () => boolean;
+  /** Whether that hold is a wall gesture: Escape drops it (#718), so it gets through. */
+  isHoldingWall?: () => boolean;
   handlers: KeyboardShortcutHandlers;
 }
 
@@ -106,6 +108,7 @@ export function useKeyboardShortcuts({
   walkthroughActive = false,
   exploring = false,
   isDragActive,
+  isHoldingWall,
   handlers,
 }: UseKeyboardShortcutsOptions): void {
   useEffect(() => {
@@ -113,7 +116,8 @@ export function useKeyboardShortcuts({
       if (ownsKey(event)) return;
 
       // Held until the drop; view-only keys (snap, measurements, time) still work.
-      if (isDragActive?.() && interruptsDrag(event)) {
+      const dragging = isDragActive?.();
+      if (dragging && interruptsDrag(event)) {
         event.preventDefault();
         return;
       }
@@ -141,7 +145,9 @@ export function useKeyboardShortcuts({
       const editsOff = walkthroughActive || exploring;
       if (ctrlOrCmd && key === K.duplicate && selectedItem && !editsOff) {
         event.preventDefault();
-        handlers.duplicateItem(selectedItem.id);
+        // Once per press: holding the chord would otherwise buy a copy on
+        // every key repeat (#1284).
+        if (!event.repeat) handlers.duplicateItem(selectedItem.id);
         return;
       }
 
@@ -153,6 +159,10 @@ export function useKeyboardShortcuts({
         return;
       }
       if (ctrlOrCmd && key === K.paste && !editsOff) {
+        if (event.repeat) {
+          event.preventDefault();
+          return;
+        }
         if (handlers.pasteClipboard()) event.preventDefault();
         return;
       }
@@ -160,12 +170,17 @@ export function useKeyboardShortcuts({
       // A pending keyboard placement owns Enter/Escape (#168).
       if (event.key === K.confirm && handlers.confirmPlacement) {
         event.preventDefault();
-        handlers.confirmPlacement();
+        // A held Enter auto-repeats. The catalogue already started the placement
+        // on the first press, so a repeat would lock the piece before it can move.
+        if (!event.repeat) handlers.confirmPlacement();
         return;
       }
 
       if (event.key === K.escape) {
         event.preventDefault();
+        // Keep the selection during an item drag and back out one layer per
+        // press. A held wall is dropped by Escape, so that one gets through.
+        if (event.repeat || (dragging && !isHoldingWall?.())) return;
         if (handlers.cancelPlacement) handlers.cancelPlacement();
         else handlers.deselect();
         return;
@@ -282,31 +297,31 @@ export function useKeyboardShortcuts({
 
       if (isPlanKey(event)) {
         event.preventDefault();
-        handlers.toggle2D();
+        if (!event.repeat) handlers.toggle2D();
         return;
       }
 
       if (key === K.measurements) {
         event.preventDefault();
-        handlers.toggleMeasurements();
+        if (!event.repeat) handlers.toggleMeasurements();
         return;
       }
 
       if (key === K.snap) {
         event.preventDefault();
-        handlers.toggleSnap();
+        if (!event.repeat) handlers.toggleSnap();
         return;
       }
 
       if (key === K.signals && hasSignalItems) {
         event.preventDefault();
-        handlers.toggleSignals();
+        if (!event.repeat) handlers.toggleSignals();
         return;
       }
 
       if (key === K.panels) {
         event.preventDefault();
-        handlers.toggleSidebar();
+        if (!event.repeat) handlers.toggleSidebar();
         return;
       }
 
@@ -331,7 +346,7 @@ export function useKeyboardShortcuts({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedItem, selectedWall, hasSignalItems, walkthroughActive, exploring, isDragActive, handlers]);
+  }, [selectedItem, selectedWall, hasSignalItems, walkthroughActive, exploring, isDragActive, isHoldingWall, handlers]);
 }
 
 function focusedRowItemId(target: EventTarget | null): string | null {

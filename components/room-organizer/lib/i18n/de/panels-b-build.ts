@@ -187,6 +187,7 @@ export const panelsBBuild: Translation<typeof en> = {
   areaPerFloor: 'Fläche pro Etage',
   totalFloorArea: 'Gesamte Wohnfläche',
   furnitureFootprint: 'Stellfläche der Möbel',
+  footprintShare: '{area} ({percent} %)',
   coverage: 'Belegung',
   collisionsOn: 'Kollisionen: {floor}',
   cost: 'Kosten',

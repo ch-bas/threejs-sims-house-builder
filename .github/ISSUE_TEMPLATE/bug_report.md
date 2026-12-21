@@ -17,11 +17,11 @@ assignees: ''
 3. <!-- e.g. Press Delete while the item is selected -->
 4. <!-- Describe what you observe that is wrong -->
 
-## Expected Behavior
+## Expected Behaviour
 
 <!-- What should happen instead? -->
 
-## Actual Behavior
+## Actual Behaviour
 
 <!-- What actually happens? Include any error messages from the browser console (F12 > Console). -->
 
@@ -45,7 +45,7 @@ assignees: ''
 - [ ] 2D top-down view
 - [ ] Walkthrough mode
 - [ ] Furniture placement / drag & drop
-- [ ] Catalog / sidebar panels
+- [ ] Catalogue / sidebar panels
 - [ ] Walls (exterior / interior / openings)
 - [ ] Floor management (multi-floor / switcher)
 - [ ] Save / load / import / export
@@ -55,6 +55,11 @@ assignees: ''
 - [ ] Keyboard shortcuts
 - [ ] Mobile / touch input
 - [ ] Performance
+- [ ] Languages / translations
+- [ ] People / walkers
+- [ ] Architect career / game mode
+- [ ] Augmented reality (AR) / USDZ / QR codes
+- [ ] Materials estimate / shopping list
 - [ ] Other
 
 ## Reproducibility

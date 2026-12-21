@@ -9,6 +9,10 @@ export const format = {
   daysAgo: (p) => plural(Number(p.count), { one: '{count} day ago', other: '{count} days ago' }, 'en'),
   /** A million and up in a narrow readout: "1.25M". */
   millions: '{amount}M',
+  /** A stored size (Storage & backup). */
+  bytes: '{size} B',
+  kilobytes: '{size} KB',
+  megabytes: '{size} MB',
   unitNameMetric: 'metres',
   unitNameImperial: 'feet',
   lengthRefusalMetric: '"{text}" isn\'t a length this field can read: try 3.8 m, 380 cm or 12\' 6".',

@@ -244,6 +244,15 @@ function normaliseMarks(text: string): string {
 }
 
 /**
+ * Full-width digits, marks and letters and the ideographic space, as ASCII,
+ * in a language whose input method types them (#1049, #1244).
+ */
+export function narrowFullWidth(text: string, lang: Lang): string {
+  if (LANGUAGE_FORMATS[lang].wideInput !== true) return text;
+  return text.replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+}
+
+/**
  * What a Chinese or Japanese input method types, as ASCII (#1049, #1050):
  * full-width digits, marks and letters ("３．８ｍ") and the ideographic space;
  * in Chinese also the ideographic full stop as the decimal point ("3。8") and
@@ -251,8 +260,7 @@ function normaliseMarks(text: string): string {
  * two, so other languages read exactly what they read before.
  */
 function normaliseFullWidth(text: string, lang: Lang): string {
-  if (LANGUAGE_FORMATS[lang].wideInput !== true) return text;
-  const narrow = text.replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ');
+  const narrow = narrowFullWidth(text, lang);
   if (lang !== 'zh') return narrow;
   return narrow
     .replace(/。/g, '.')

@@ -175,6 +175,7 @@ export const panelsBBuild: Translation<typeof en> = {
   areaPerFloor: 'हर मंज़िल का क्षेत्रफल',
   totalFloorArea: 'कुल फ़र्श क्षेत्रफल',
   furnitureFootprint: 'फ़र्नीचर की घेरी जगह',
+  footprintShare: '{area} ({percent}%)',
   coverage: 'भराव',
   collisionsOn: '{floor} पर टकराव',
   cost: 'लागत',

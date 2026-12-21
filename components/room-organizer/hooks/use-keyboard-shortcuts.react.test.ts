@@ -88,6 +88,7 @@ describe('useKeyboardShortcuts — mid-drag gate (#207)', () => {
     ['Ctrl+Y (redo)', 'y', { ctrlKey: true }],
     ['Ctrl+D (duplicate)', 'd', { ctrlKey: true }],
     ['Ctrl+V (paste)', 'v', { ctrlKey: true }],
+    ['Escape (deselect)', 'Escape', {}],
     ['Delete', 'Delete', {}],
     ['Backspace', 'Backspace', {}],
     ['R (rotate)', 'r', {}],
@@ -113,6 +114,24 @@ describe('useKeyboardShortcuts — mid-drag gate (#207)', () => {
     const { calls } = setup(true);
     press(key, init);
     expect(calls()).toEqual([handler]);
+  });
+
+  it('lets Escape through to drop a held wall (#718)', () => {
+    const handlers = makeHandlers();
+    renderHook(() =>
+      useKeyboardShortcuts({
+        selectedItem: null,
+        selectedWall: { id: 'w1', kind: 'interior' },
+        hasSignalItems: false,
+        isDragActive: () => true,
+        isHoldingWall: () => true,
+        handlers: handlers as unknown as KeyboardShortcutHandlers,
+      })
+    );
+    expect(press('Escape').defaultPrevented).toBe(true);
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
+    press('Escape', { repeat: true });
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
   });
 
   it('never swallows browser chords like Ctrl+R mid-drag', () => {
@@ -145,10 +164,36 @@ describe('useKeyboardShortcuts — pending keyboard placement (#168)', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('a repeated Enter does not confirm the placement', () => {
+    const { calls } = setup(false, true);
+    const event = press('Enter', { repeat: true });
+    expect(calls()).toEqual([]);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('Escape cancels the placement instead of deselecting', () => {
     const { calls } = setup(false, true);
     press('Escape');
     expect(calls()).toEqual(['cancelPlacement']);
+  });
+
+  it('a held Escape steps back only once, and another press works', () => {
+    const { handlers } = setup(false);
+    press('Escape');
+    for (let i = 0; i < 5; i++) {
+      expect(press('Escape', { repeat: true }).defaultPrevented).toBe(true);
+    }
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
+    press('Escape');
+    expect(handlers.deselect).toHaveBeenCalledTimes(2);
+  });
+
+  it('a repeat after a drop cannot clear the selection', () => {
+    const { calls } = setup(false);
+    expect(press('Escape', { repeat: true }).defaultPrevented).toBe(true);
+    expect(calls()).toEqual([]);
+    press('Escape');
+    expect(calls()).toEqual(['deselect']);
   });
 
   it('arrows and R still nudge and rotate the pending item', () => {
@@ -599,6 +644,25 @@ describe('? opens the shortcut overlay (#932)', () => {
   });
 });
 
+describe('view shortcuts toggle once per press (#1283)', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['2', 'toggle2D'],
+    ['m', 'toggleMeasurements'],
+    ['g', 'toggleSnap'],
+    ['w', 'toggleSignals'],
+    ['p', 'toggleSidebar'],
+  ] as const)('consumes repeats of %s without toggling again', (key, action) => {
+    const { handlers } = setup(false, false, { hasSignalItems: true });
+    expect(press(key).defaultPrevented).toBe(true);
+    expect(press(key, { repeat: true }).defaultPrevented).toBe(true);
+    expect(handlers[action]).toHaveBeenCalledTimes(1);
+    press(key);
+    expect(handlers[action]).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('camera keys move the camera once per press (#930)', () => {
   afterEach(cleanup);
 
@@ -613,6 +677,42 @@ describe('camera keys move the camera once per press (#930)', () => {
     press(key, { repeat: true });
     expect(handlers[handler as keyof typeof handlers]).toHaveBeenCalledTimes(1);
     expect(repeat.defaultPrevented).toBe(true);
+  });
+});
+
+describe('duplicate and paste act once per press, while undo and redo repeat (#1284)', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['Ctrl+D', 'd', { ctrlKey: true }, 'duplicateItem'],
+    ['Cmd+D', 'd', { metaKey: true }, 'duplicateItem'],
+    ['Ctrl+V', 'v', { ctrlKey: true }, 'pasteClipboard'],
+    ['Cmd+V', 'v', { metaKey: true }, 'pasteClipboard'],
+  ] as const)('a held %s makes one copy and suppresses browser defaults on repeat', (_name, key, mod, handler) => {
+    const { handlers } = setup(false);
+    const first = press(key, mod);
+    const repeats = Array.from({ length: 5 }, () => press(key, { ...mod, repeat: true }));
+    expect(handlers[handler]).toHaveBeenCalledTimes(1);
+    expect(first.defaultPrevented).toBe(true);
+    for (const repeat of repeats) {
+      expect(repeat.defaultPrevented).toBe(true);
+    }
+    // A fresh press after release still makes another copy.
+    press(key, mod);
+    expect(handlers[handler]).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['Ctrl+Z', 'z', { ctrlKey: true }, 'undo'],
+    ['Cmd+Z', 'z', { metaKey: true }, 'undo'],
+    ['Ctrl+Y', 'y', { ctrlKey: true }, 'redo'],
+    ['Ctrl+Shift+Z', 'Z', { ctrlKey: true, shiftKey: true }, 'redo'],
+  ] as const)('a held %s still repeats', (_name, key, mod, handler) => {
+    const { handlers } = setup(false);
+    press(key, mod);
+    press(key, { ...mod, repeat: true });
+    press(key, { ...mod, repeat: true });
+    expect(handlers[handler]).toHaveBeenCalledTimes(3);
   });
 });
 

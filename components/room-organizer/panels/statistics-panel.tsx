@@ -6,10 +6,10 @@ import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useActiveFloorIndex, useLayout } from '../hooks/use-layout-store';
 import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
-import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
+import { CATEGORIES } from '../lib/constants';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { buildingArea } from '../lib/footprint';
-import { formatArea, formatNumber } from '../lib/format';
+import { formatArea, formatMoney, formatNumber } from '../lib/format';
 import { footprintArea, itemCountByCategory } from '../lib/geometry';
 import { categoryLabel, floorLabel } from '../lib/i18n/names';
 import { householdLacks, NEED_KINDS, NEED_LACK_LABELS } from '../lib/npc-needs';
@@ -148,7 +148,7 @@ export function StatisticsPanel(): JSX.Element {
         <StatRow label={t('panelsBBuild.areaPerFloor')}>{formatArea(roomArea, unit)}</StatRow>
         <StatRow label={t('panelsBBuild.totalFloorArea')}>{formatArea(totalArea, unit)}</StatRow>
         <StatRow label={t('panelsBBuild.furnitureFootprint')}>
-          {formatArea(footprint, unit)} ({density.toFixed(0)}%)
+          {t('panelsBBuild.footprintShare', { area: formatArea(footprint, unit), percent: formatNumber(Math.round(density)) })}
         </StatRow>
         <ProgressBar value={density / 100} label={t('panelsBBuild.coverage')} intent={density > 70 ? 'warning' : 'normal'} />
 
@@ -163,12 +163,10 @@ export function StatisticsPanel(): JSX.Element {
 
         <div className="pt-2 border-t space-y-1">
           <StatRow label={t('panelsBBuild.cost')} highlight={overBudget}>
-            {CURRENCY_SYMBOL}
-            {formatNumber(cost)}
+            {formatMoney(cost)}
           </StatRow>
           <StatRow label={t('panelsBBuild.budget')}>
-            {CURRENCY_SYMBOL}
-            {formatNumber(budget)}
+            {formatMoney(budget)}
           </StatRow>
           <ProgressBar value={budgetUsedRatio} label={t('panelsBBuild.budget')} intent={overBudget ? 'danger' : 'normal'} />
         </div>
@@ -189,7 +187,7 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {roomRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.rooms')}>
+          <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.rooms')}>
             <p className="text-muted-foreground">{t('panelsBBuild.rooms')}</p>
             {roomRows.map((row) => (
               <StatRow key={row.key} label={roomLabel(row)}>
@@ -200,7 +198,7 @@ export function StatisticsPanel(): JSX.Element {
         )}
 
         {zoneRows.length > 0 && (
-          <div className="pt-2 border-t space-y-1" aria-label={t('panelsBBuild.byZone')}>
+          <div className="pt-2 border-t space-y-1" role="group" aria-label={t('panelsBBuild.byZone')}>
             <p className="text-muted-foreground">{t('panelsBBuild.byZone')}</p>
             {zoneRows.map((row) => (
               <div key={row.key} className="flex justify-between items-baseline gap-2">
@@ -213,8 +211,7 @@ export function StatisticsPanel(): JSX.Element {
                   <span className="truncate">{withStorey(row.label, row.storeyName)}</span>
                 </span>
                 <span className="shrink-0 font-medium">
-                  {row.itemCount} · {CURRENCY_SYMBOL}
-                  {formatNumber(row.cost)} · {formatArea(row.area, unit)}
+                  {row.itemCount} · {formatMoney(row.cost)} · {formatArea(row.area, unit)}
                 </span>
               </div>
             ))}
@@ -279,8 +276,7 @@ export function StatisticsPanel(): JSX.Element {
               const floorCost = furnitureSpend({ floors: [floor] });
               return (
                 <StatRow key={floor.id} label={floorLabel(floor)}>
-                  {floor.items.length} · {CURRENCY_SYMBOL}
-                  {formatNumber(floorCost)}
+                  {floor.items.length} · {formatMoney(floorCost)}
                 </StatRow>
               );
             })}
@@ -341,7 +337,7 @@ function ProgressBar({ value, label, intent }: ProgressBarProps): JSX.Element {
       className="h-1.5 w-full bg-muted rounded-full overflow-hidden"
     >
       {/* Danger is striped as well as red (#1182): it reads without telling red from green. */}
-      <div className={`h-full ${tone} transition-all`} style={{ width: `${pct}%`, ...(intent === 'danger' ? DANGER_STRIPES : {}) }} />
+      <div className={`h-full ${tone} transition-all motion-reduce:transition-none`} style={{ width: `${pct}%`, ...(intent === 'danger' ? DANGER_STRIPES : {}) }} />
     </div>
   );
 }
