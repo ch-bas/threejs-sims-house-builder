@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STORAGE_KEY } from './constants';
 import { CUSTOM_SETS_STORAGE_KEY } from './custom-sets';
+import { setLanguage } from './i18n';
 import { LIBRARY_KEY_PREFIX } from './library';
 import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
@@ -79,6 +80,19 @@ describe('storage meter (#615)', () => {
     expect(formatStorageSize(2048)).toBe('2.0 KB');
     expect(formatStorageSize(300 * 1024)).toBe('300 KB');
     expect(formatStorageSize(5 * 1024 * 1024)).toBe('5.0 MB');
+  });
+
+  it('writes the size the way the shown language does (#1279)', async () => {
+    await setLanguage('fr');
+    try {
+      expect(formatStorageSize(512)).toBe('512 o');
+      expect(formatStorageSize(2048)).toBe('2,0 Ko');
+      expect(formatStorageSize(5 * 1024 * 1024)).toBe('5,0 Mo');
+      await setLanguage('de');
+      expect(formatStorageSize(5 * 1024 * 1024)).toBe('5,0 MB');
+    } finally {
+      await setLanguage('en');
+    }
   });
 });
 
