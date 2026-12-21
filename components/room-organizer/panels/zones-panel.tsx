@@ -8,10 +8,9 @@ import { Select } from '@/components/ui/select';
 import { useEditorViewActions, useLengthUnit, useRoomEditor, useViewSettings } from '../contexts';
 import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useT } from '../hooks/use-t';
-import { CURRENCY_SYMBOL } from '../lib/constants';
 import { requestZoneName } from '../lib/editor-notices';
 import { floorKeepOut } from '../lib/floor-keep-out';
-import { formatArea, formatNumber } from '../lib/format';
+import { formatArea, formatMoney } from '../lib/format';
 import { hasTooManyWalls, MAX_ROOM_WALLS } from '../lib/room-detect';
 import { planFloorIndex } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
@@ -223,7 +222,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                     <span className="block text-muted-foreground">
                       {t(zone.outline ? 'tail.zoneStatsFollows' : 'tail.zoneStats', {
                         count: stats.itemCount,
-                        cost: `${CURRENCY_SYMBOL}${formatNumber(stats.cost)}`,
+                        cost: formatMoney(stats.cost),
                         area: formatArea(stats.area, unit),
                       })}
                     </span>

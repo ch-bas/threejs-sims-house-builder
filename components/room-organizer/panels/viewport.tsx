@@ -7,9 +7,8 @@ import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { announce, withdrawAnnouncement } from '../lib/announce';
 import { CATALOG_DRAG_MIME } from '../lib/catalog-drag';
-import { CURRENCY_SYMBOL } from '../lib/constants';
 import { MAX_CUSTOM_SET_NAME_LENGTH } from '../lib/custom-sets';
-import { formatMetres, formatNumber, formatSize } from '../lib/format';
+import { formatMetres, formatMoney, formatSize } from '../lib/format';
 import { COARSE_POINTER_QUERY, COMPACT_DOCK_QUERY } from '../lib/hud-layout';
 import { floorLabel, itemLabel, shownHouseName } from '../lib/i18n/names';
 import { cycleItem, selectionAnnouncement } from '../lib/item-cycle';
@@ -468,8 +467,7 @@ function HoverTooltip({ hover, containerRef }: HoverTooltipProps): JSX.Element |
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {CURRENCY_SYMBOL}
-          {formatNumber(hover.item.price)}
+          {formatMoney(hover.item.price)}
         </p>
       )}
       <p
