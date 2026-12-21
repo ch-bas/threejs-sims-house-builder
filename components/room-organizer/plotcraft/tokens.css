@@ -278,9 +278,6 @@ span.pc-tile:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
   70%  { opacity: 1; }
   100% { opacity: 0; transform: translateY(-14px); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pc-funds-delta, .pc-halo-pulse { animation: none; }
-}
 /* The hard-budget switch sits under the funds, left of their label. */
 .pc-budget-switch {
   position: absolute;
@@ -321,6 +318,21 @@ span.pc-tile:hover:not(:disabled) { background: rgba(255, 255, 255, 0.10); }
 }
 .pc-budget-switch[aria-checked='true'] .pc-budget-switch__track { background: var(--pc-cyan-glow-deep); }
 .pc-budget-switch[aria-checked='true'] .pc-budget-switch__knob { transform: translateX(10px); }
+@media (prefers-reduced-motion: reduce) {
+  .pc-funds-delta, .pc-halo-pulse { animation: none; }
+  .pc-tile {
+    transition:
+      background var(--pc-t-micro) var(--pc-ease-snap),
+      box-shadow var(--pc-t-base) var(--pc-ease-snap),
+      border-color var(--pc-t-micro) var(--pc-ease-snap);
+  }
+  .pc-tile:hover:not(:disabled),
+  .pc-tile--active:hover:not(:disabled),
+  .pc-tile:active:not(:disabled) {
+    transform: none;
+  }
+  .pc-budget-switch__knob { transition: none; }
+}
 /* The house's funds (#609), while the hard budget is on: on the switch's
    line at the right, sized to its content. It stacks over the switch, so
    the switch's touch target (globals.css) never takes a tap meant for it. */
