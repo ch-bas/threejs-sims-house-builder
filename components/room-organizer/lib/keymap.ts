@@ -55,9 +55,8 @@ export const EDIT_KEYS = {
 
 /**
  * Arrow, Home and End for the catalogue tile grid and for roving tabs
- * (#1287). Kept out of `EDIT_KEYS`: `BOUND_CHARACTERS` is every
- * one-character value there, and these names must not become bound
- * characters.
+ * (#1287). Kept apart from `EDIT_KEYS`, which holds the editor's
+ * shortcuts: these are navigation keys.
  */
 export const NAV_KEYS = {
   up: 'ArrowUp',

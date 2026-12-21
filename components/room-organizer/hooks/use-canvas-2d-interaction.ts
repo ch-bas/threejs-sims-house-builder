@@ -491,8 +491,8 @@ export function useCanvas2DInteraction(
     let pinch: { a: number; b: number; from: { a: Point; b: Point }; start: PlanZoom } | null = null;
     /**
      * A press on empty floor. Released where it came down it is a tap, which
-     * clears the selection (and a second one soon after, by a finger, goes
-     * back to the fit); dragged on a zoomed plan it pans, and keeps the
+     * clears the selection (and a second one soon after, by any pointer,
+     * goes back to the fit); dragged on a zoomed plan it pans, and keeps the
      * selection.
      */
     let pan: {
@@ -509,7 +509,7 @@ export function useCanvas2DInteraction(
       /** Pressed with the measure tool (#921): a tap places a point, not the selection. */
       measuring?: boolean;
     } | null = null;
-    /** The last tap on empty floor by a finger; any other press forgets it. */
+    /** The last tap on empty floor; any other press forgets it. */
     let lastTap: (Point & { time: number }) | null = null;
     /** A gesture of the house's (an item, a zone, a wall) is held. */
     const houseGestureHeld = (): boolean => (gesture ?? zoneGesture ?? wallPress ?? zoneEdit ?? wallHold) !== null;

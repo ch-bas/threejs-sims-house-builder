@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nextTileIndex } from '../hooks/use-keyboard-placement';
 import { NAV_KEYS } from './keymap';
@@ -6,10 +7,7 @@ import { NAV_KEYS } from './keymap';
 // The catalogue grid and the roving tabs must take arrows from the key
 // table (#1287). A literal in either hook can drift from the other.
 
-const HOOKS = [
-  'components/room-organizer/hooks/use-keyboard-placement.ts',
-  'components/room-organizer/hooks/roving-keys.ts',
-];
+const HOOKS = [join(__dirname, '../hooks/use-keyboard-placement.ts'), join(__dirname, '../hooks/roving-keys.ts')];
 
 describe('navigation keys', () => {
   it('come from the key table', () => {
