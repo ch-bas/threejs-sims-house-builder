@@ -79,10 +79,10 @@ function Progress({ label, done, total }: { label: string; done: number; total: 
   );
 }
 
-function AchievementList({ list, unlocked, className = '' }: { list: readonly Achievement[]; unlocked: ReadonlySet<string>; className?: string }): JSX.Element {
+function AchievementList({ list, unlocked }: { list: readonly Achievement[]; unlocked: ReadonlySet<string> }): JSX.Element {
   const t = useT();
   return (
-    <ul className={`space-y-1.5 ${className}`}>
+    <ul className="space-y-1.5">
       {list.map((achievement) => {
         const isUnlocked = unlocked.has(achievement.id);
         return (
