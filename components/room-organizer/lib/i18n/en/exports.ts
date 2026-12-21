@@ -3,9 +3,9 @@
  * blueprint and the print popups. The DXF stays English (CAD), and house,
  * storey and room names are written as stored.
  */
-import type { MessageParams } from '../core';
+import { plural, type MessageParams } from '../core';
 
-const items = (p: MessageParams): string => `${p.count} item${Number(p.count) === 1 ? '' : 's'}`;
+const items = (p: MessageParams): string => plural(Number(p.count), { one: '{count} item', other: '{count} items' }, 'en');
 
 export const exports = {
   // The item schedule (SVG and print).
@@ -33,7 +33,7 @@ export const exports = {
   // The blueprint.
   blueprintTitle: '{title} — Blueprint',
   planImage: 'Floor plan',
-  blueprintSubtitle: '{size} · {count} items · {cost}',
+  blueprintSubtitle: (p: MessageParams): string => `${p.size} · ${items(p)} · ${p.cost}`,
   statistics: 'Statistics',
   statItems: 'Items: {count}',
   statFloorArea: 'Floor area: {area}',
@@ -42,7 +42,7 @@ export const exports = {
   byCategory: 'By category',
   categoryCount: '{category}: {count}',
   byZone: 'By zone',
-  zoneLine: '{zone}: {count} items · {cost} · {area}',
+  zoneLine: (p: MessageParams): string => `${p.zone}: ${items(p)} · ${p.cost} · ${p.area}`,
   offThePlan: 'Off the plan (too far out to draw)',
   outsideTheWalls: '{icon} {item}: {distance} outside the walls',
 } as const;
