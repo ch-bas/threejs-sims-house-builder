@@ -52,6 +52,10 @@ Before you change a module, read its line in [docs/architecture.md](docs/archite
 - Issues labeled `good first issue` are a great starting point
 - If you want to add a new furniture item, see `components/room-organizer/lib/constants.ts` for the catalog and `components/room-organizer/three/builders/` for the 3D mesh builders (register a new builder in `three/furniture-builders.ts`)
 
+### Labels
+
+`.github/workflows/triage.yml` looks after three labels. An issue that gets `good first issue` receives one comment that says how to take it. An issue carries `in progress` while it is open and assigned to someone: say in a comment that you are taking an issue, and the maintainer assigns it to you. An issue or pull request with `awaiting response` waits for its author: the label comes off when the author comments, and after 14 days without any activity a daily run adds `stale` and a warning, then closes it 7 days later; any activity in those 7 days takes both labels off. These jobs run on issue and comment events with a token that may write, so they never check out code, and they read the event in their scripts through `context.payload`, never through an expression in the script text.
+
 ## Guidelines
 
 - Keep PRs focused on a single change

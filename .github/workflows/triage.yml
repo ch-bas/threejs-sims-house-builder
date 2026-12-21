@@ -1,0 +1,189 @@
+name: Triage
+
+# Three small jobs that keep issue and pull request labels in step:
+#
+# - a welcome comment, once, on an issue that gets `good first issue`;
+# - `in progress` on an issue while it is open and assigned to someone;
+# - `awaiting response` taken off when the author answers, and anything that
+#   carries it and stays quiet for 14 days is warned, then closed 7 days later.
+#
+# Every job runs this file as it is on the default branch, with the built-in
+# token and only the permissions it names. Issues and comments are written by
+# anyone, so nothing here checks out code, and what the event carries is read
+# in the scripts through context.payload, never through an expression inside
+# the script text. Never add a checkout or a pull_request_target trigger to
+# this workflow.
+#
+# By hand (Actions > Triage > Run workflow): the daily pass over
+# `awaiting response`.
+on:
+  issues:
+    types: [labeled, assigned, unassigned, closed, reopened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 5 * * *' # every day, 05:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  welcome:
+    name: Welcome on a good first issue
+    if: github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'good first issue'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # read the comments, add one
+    # One at a time per issue, so that the label set twice gives one comment.
+    concurrency:
+      group: triage-welcome-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const MARKER = '<!-- triage: good first issue -->';
+            const GUIDE = 'https://github.com/ch-bas/threejs-sims-house-builder/blob/main';
+            const { issue, label } = context.payload;
+            if (!label || label.name !== 'good first issue' || issue.state !== 'open') return;
+            const target = { ...context.repo, issue_number: issue.number };
+
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, per_page: 100 });
+            const welcomed = comments.some(
+              (comment) => comment.user && comment.user.login === 'github-actions[bot]' && (comment.body || '').includes(MARKER),
+            );
+            if (welcomed) {
+              core.info('Already welcomed.');
+              return;
+            }
+
+            const body = [
+              MARKER,
+              'This issue is marked as a good first issue.',
+              '',
+              '- Comment here to say you are taking it, so that nobody does the same work twice. The maintainer then assigns it to you and it gets the `in progress` label.',
+              '- Fork the repository and branch from `main`.',
+              `- Read [CONTRIBUTING.md](${GUIDE}/CONTRIBUTING.md).`,
+              '- The checks to run are `npm run typecheck`, `npm run lint -- --max-warnings=0` and `npm run test`.',
+              '- Add or update a test where the change can be tested.',
+            ].join('\n');
+            await github.rest.issues.createComment({ ...target, body });
+
+  in-progress:
+    name: In progress while assigned
+    if: github.event_name == 'issues' && contains(fromJSON('["assigned", "unassigned", "closed", "reopened"]'), github.event.action)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # add and remove the label
+    # The script reads the issue as it is now, so a run that waited behind
+    # another one still leaves the right label.
+    concurrency:
+      group: triage-in-progress-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const LABEL = 'in progress';
+            const target = { ...context.repo, issue_number: context.payload.issue.number };
+            const { data: issue } = await github.rest.issues.get(target);
+            const has = issue.labels.some((label) => (typeof label === 'string' ? label : label.name) === LABEL);
+            const wanted = issue.state === 'open' && issue.assignees.length > 0;
+
+            if (wanted && !has) {
+              await github.rest.issues.addLabels({ ...target, labels: [LABEL] });
+              core.info(`Added "${LABEL}".`);
+            } else if (!wanted && has) {
+              try {
+                await github.rest.issues.removeLabel({ ...target, name: LABEL });
+                core.info(`Removed "${LABEL}".`);
+              } catch (error) {
+                // Somebody took it off in the meantime.
+                if (error.status !== 404) throw error;
+              }
+            } else {
+              core.info('Nothing to change.');
+            }
+
+  answered:
+    name: Author answered
+    # Cheap filter, so that most comments start no script; the script checks again.
+    if: >-
+      github.event_name == 'issue_comment'
+      && github.event.comment.user.id == github.event.issue.user.id
+      && contains(github.event.issue.labels.*.name, 'awaiting response')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # remove the labels from an issue
+      pull-requests: write # and from a pull request
+    concurrency:
+      group: triage-answered-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            // `stale` goes too: the daily pass no longer looks at an issue
+            // once `awaiting response` is off, so it would stay for good.
+            const LABELS = ['awaiting response', 'stale'];
+            const { issue, comment } = context.payload;
+            const names = issue.labels.map((label) => label.name);
+            if (!comment.user || !issue.user || comment.user.id !== issue.user.id || !names.includes(LABELS[0])) {
+              core.info('Not an answer from the author to a waiting issue.');
+              return;
+            }
+            for (const name of LABELS) {
+              if (!names.includes(name)) continue;
+              try {
+                await github.rest.issues.removeLabel({ ...context.repo, issue_number: issue.number, name });
+                core.info(`Removed "${name}".`);
+              } catch (error) {
+                // Somebody took it off in the meantime.
+                if (error.status !== 404) throw error;
+              }
+            }
+
+  unanswered:
+    name: Close what stays unanswered
+    # Not in a fork: its issues are not ours to close.
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.repository == 'ch-bas/threejs-sims-house-builder'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write # comment, label, close
+      pull-requests: write # the same on pull requests
+    concurrency:
+      group: triage-unanswered
+      cancel-in-progress: false
+    steps:
+      # Only what carries `awaiting response` is looked at. Milestones and
+      # assignees exempt nothing: every issue here has a milestone.
+      # The action keeps its place between runs in the Actions cache when it
+      # runs out of operations; without `actions: write` it starts from the
+      # first issue each day instead, which is enough for one label.
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-labels: 'awaiting response'
+          days-before-stale: 14
+          days-before-close: 7
+          stale-issue-label: 'stale'
+          stale-pr-label: 'stale'
+          # Any activity takes both labels off again.
+          remove-stale-when-updated: true
+          labels-to-remove-when-unstale: 'awaiting response'
+          stale-issue-message: >-
+            This issue has waited 14 days for an answer from its author.
+            It will be closed in 7 days unless there is one.
+          stale-pr-message: >-
+            This pull request has waited 14 days for an answer from its author.
+            It will be closed in 7 days unless there is one.
+          close-issue-message: >-
+            Closed after 21 days without an answer. Comment here if it is
+            still a problem and it can be opened again.
+          close-pr-message: >-
+            Closed after 21 days without an answer. Comment here if you want
+            to take it up again and it can be reopened.
+          close-issue-reason: not_planned
