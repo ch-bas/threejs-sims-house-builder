@@ -1267,5 +1267,5 @@ lying, and reduced motion keeps walkers still as before.
   stamp, asks before saving over it; "Save here anyway" there drops the ref.
 - On a desktop the walkthrough needs a click on the canvas to lock the
   pointer (touch screens drag to look instead).
-- No "rooms from enclosed walls" detection — interior walls are just
-  drawn segments, not space-bounding entities.
+- Rooms are found only on floors with up to 120 interior walls
+  (`MAX_ROOM_WALLS`, `lib/room-detect.ts`); past that a floor gets none.
