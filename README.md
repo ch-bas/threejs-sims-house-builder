@@ -37,16 +37,20 @@ link.
 - **Ten languages**: English, German, Turkish, French, Simplified Chinese,
   Japanese, Indonesian, Spanish, Brazilian Portuguese and Hindi, with each
   language's number, date and money formats.
-- **A real building**: up to four floors, each with its own height, straight
-  or winder stairs that cut their own stairwells, a rectangular or L-shaped
-  plan, and a flat, gable or hipped roof with dormers.
-- **Walls and openings**: exterior and drawn interior walls, doors and windows
-  that cut through them, per-wall paint and procedural floor and wall patterns.
-- **181 furniture items** in 12 categories, ready-made and your own furniture
-  sets, themes, room templates and a budget you can make strict.
+- **A real building**: up to four floors, each with its own height, straight,
+  winder, L- and U-shaped stairs with a landing that cut their own stairwells,
+  a rectangular or L-shaped plan, and a flat, gable or hipped roof with
+  dormers.
+- **Walls and openings**: exterior and drawn interior walls (including half
+  walls), doors and windows that cut through them, per-wall paint and
+  procedural floor and wall patterns.
+- **181 furniture items** in 12 categories, plus your own 3D models (GLB),
+  ready-made and your own furniture sets, themes, room templates and a budget
+  you can make strict.
 - **Editing in 3D and on the 2D plan**: drag with snapping, multi-select,
-  groups, align and distribute, copy and paste, locks, and undo/redo for
-  everything. Trace each storey over its own floor plan image.
+  groups, align and distribute, copy and paste, locks, text notes on the plan,
+  and undo/redo for everything. Trace each storey over its own floor plan
+  image.
 - **A street around the house**: a sloped site, party-wall neighbours, a
   seeded row of houses and a recessed entrance.
 - **Walkthrough**: walk the house in first person, up the stairs and out onto
@@ -55,13 +59,14 @@ link.
   garden.
 - **Light and weather**: a continuous time of day with sun shadows, a night sky
   and lamps, plus rain and snow. Wi-Fi and CCTV coverage overlays.
-- **Saving and sharing**: autosave, a saved-house library, share links,
-  automatic restore points, and backups that can add to or replace what the
-  browser holds.
+- **Saving and sharing**: autosave, a saved-house library, share links and QR
+  codes (for sharing or opening straight in AR on a phone), automatic restore
+  points, and backups that can add to or replace what the browser holds.
 - **Garden**: patios, gravel, decks and lawns, fences round the whole lot,
   pools, ponds and planting.
-- **Export**: JSON, inventory CSV, PNG, GLB, USDZ, SVG and DXF plans, print to
-  scale, and View in AR on iPhone and iPad.
+- **Export**: JSON, inventory CSV, a room-by-room materials estimate and
+  shopping list, PNG, GLB, USDZ, SVG and DXF plans, print to scale, and View
+  in AR on iPhone, iPad and Android (WebXR).
 - **Phones and tablets**: a docked touch HUD and a bottom-sheet item editor.
 
 ## Documentation
