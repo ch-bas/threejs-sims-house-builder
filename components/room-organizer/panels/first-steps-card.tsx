@@ -141,8 +141,11 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
   if (compact) {
     return (
       <section ref={cardRef} aria-label={t('aGame.gettingStarted')} className="pc-glass pc-glass--dark pc-first-steps pc-first-steps--line" data-scene-occluder="">
-        <span className="pc-hud-header" style={{ fontSize: 10, flexShrink: 0 }} aria-label={progress}>
-          {count}/{FIRST_STEPS.length}
+        <span className="pc-hud-header" style={{ fontSize: 10, flexShrink: 0 }}>
+          <span aria-hidden="true">
+            {count}/{FIRST_STEPS.length}
+          </span>
+          <span className="sr-only">{progress}</span>
         </span>
         <span className="pc-body" style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {next ? next.title : t('aGame.allDone')}

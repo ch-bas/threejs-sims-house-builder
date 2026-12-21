@@ -218,3 +218,25 @@ describe('Statistics numbers in the shown language (#1265)', () => {
     expect(footprintRow('Ground')).not.toContain('1,250.5');
   });
 });
+
+describe('Statistics section roles (#1282)', () => {
+  it('exposes the Rooms and By zone lists as named groups', () => {
+    const floor = makeFloor({
+      id: 'g',
+      name: 'Ground',
+      interiorWalls: [{ id: 'w', x1: 0, z1: -4, x2: 0, z2: 4 }],
+      zones: [{ id: 'z1', name: 'Back', color: '#fff', x: -4, z: -4, w: 4, d: 4 }],
+    });
+    const layout = makeLayout({ id: 'house-test', width: 10, height: 8, floors: [floor] });
+    layoutStore.setState({ layout, activeFloorIndex: 0 });
+    render(
+      <RoomEditorProvider value={{ collidingIds: new Set<string>(), layout, activeFloorIndex: 0 } as unknown as RoomEditorContextValue}>
+        <StatisticsPanel />
+      </RoomEditorProvider>
+    );
+    const roomsGroup = screen.getByRole('group', { name: 'Rooms' });
+    expect(roomsGroup.textContent).toContain('Back');
+    expect(roomsGroup.textContent).toContain('Room 2');
+    expect(screen.getByRole('group', { name: 'By zone' }).textContent).toContain('Back');
+  });
+});
