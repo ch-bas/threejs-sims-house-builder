@@ -616,3 +616,39 @@ describe('camera keys move the camera once per press (#930)', () => {
   });
 });
 
+describe('duplicate and paste act once per press, while undo and redo repeat (#1284)', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['Ctrl+D', 'd', { ctrlKey: true }, 'duplicateItem'],
+    ['Cmd+D', 'd', { metaKey: true }, 'duplicateItem'],
+    ['Ctrl+V', 'v', { ctrlKey: true }, 'pasteClipboard'],
+    ['Cmd+V', 'v', { metaKey: true }, 'pasteClipboard'],
+  ] as const)('a held %s makes one copy and suppresses browser defaults on repeat', (_name, key, mod, handler) => {
+    const { handlers } = setup(false);
+    const first = press(key, mod);
+    const repeats = Array.from({ length: 5 }, () => press(key, { ...mod, repeat: true }));
+    expect(handlers[handler]).toHaveBeenCalledTimes(1);
+    expect(first.defaultPrevented).toBe(true);
+    for (const repeat of repeats) {
+      expect(repeat.defaultPrevented).toBe(true);
+    }
+    // A fresh press after release still makes another copy.
+    press(key, mod);
+    expect(handlers[handler]).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['Ctrl+Z', 'z', { ctrlKey: true }, 'undo'],
+    ['Cmd+Z', 'z', { metaKey: true }, 'undo'],
+    ['Ctrl+Y', 'y', { ctrlKey: true }, 'redo'],
+    ['Ctrl+Shift+Z', 'Z', { ctrlKey: true, shiftKey: true }, 'redo'],
+  ] as const)('a held %s still repeats', (_name, key, mod, handler) => {
+    const { handlers } = setup(false);
+    press(key, mod);
+    press(key, { ...mod, repeat: true });
+    press(key, { ...mod, repeat: true });
+    expect(handlers[handler]).toHaveBeenCalledTimes(3);
+  });
+});
+

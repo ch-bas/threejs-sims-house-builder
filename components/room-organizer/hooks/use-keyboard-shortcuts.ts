@@ -141,7 +141,9 @@ export function useKeyboardShortcuts({
       const editsOff = walkthroughActive || exploring;
       if (ctrlOrCmd && key === K.duplicate && selectedItem && !editsOff) {
         event.preventDefault();
-        handlers.duplicateItem(selectedItem.id);
+        // Once per press: holding the chord would otherwise buy a copy on
+        // every key repeat (#1284).
+        if (!event.repeat) handlers.duplicateItem(selectedItem.id);
         return;
       }
 
@@ -153,6 +155,10 @@ export function useKeyboardShortcuts({
         return;
       }
       if (ctrlOrCmd && key === K.paste && !editsOff) {
+        if (event.repeat) {
+          event.preventDefault();
+          return;
+        }
         if (handlers.pasteClipboard()) event.preventDefault();
         return;
       }
