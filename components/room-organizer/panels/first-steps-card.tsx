@@ -145,7 +145,7 @@ export const FirstStepsCard = memo(function FirstStepsCard({ placeCatalogItem, o
           <span aria-hidden="true">
             {count}/{FIRST_STEPS.length}
           </span>
-          <span className="sr-only">{progress}</span>
+          <span className="sr-only" style={{ textTransform: 'none' }}>{progress}</span>
         </span>
         <span className="pc-body" style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {next ? next.title : t('aGame.allDone')}
