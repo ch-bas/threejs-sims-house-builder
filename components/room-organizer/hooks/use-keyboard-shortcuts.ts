@@ -282,31 +282,31 @@ export function useKeyboardShortcuts({
 
       if (isPlanKey(event)) {
         event.preventDefault();
-        handlers.toggle2D();
+        if (!event.repeat) handlers.toggle2D();
         return;
       }
 
       if (key === K.measurements) {
         event.preventDefault();
-        handlers.toggleMeasurements();
+        if (!event.repeat) handlers.toggleMeasurements();
         return;
       }
 
       if (key === K.snap) {
         event.preventDefault();
-        handlers.toggleSnap();
+        if (!event.repeat) handlers.toggleSnap();
         return;
       }
 
       if (key === K.signals && hasSignalItems) {
         event.preventDefault();
-        handlers.toggleSignals();
+        if (!event.repeat) handlers.toggleSignals();
         return;
       }
 
       if (key === K.panels) {
         event.preventDefault();
-        handlers.toggleSidebar();
+        if (!event.repeat) handlers.toggleSidebar();
         return;
       }
 

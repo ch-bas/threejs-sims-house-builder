@@ -599,6 +599,25 @@ describe('? opens the shortcut overlay (#932)', () => {
   });
 });
 
+describe('view shortcuts toggle once per press (#1283)', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['2', 'toggle2D'],
+    ['m', 'toggleMeasurements'],
+    ['g', 'toggleSnap'],
+    ['w', 'toggleSignals'],
+    ['p', 'toggleSidebar'],
+  ] as const)('consumes repeats of %s without toggling again', (key, action) => {
+    const { handlers } = setup(false, false, { hasSignalItems: true });
+    expect(press(key).defaultPrevented).toBe(true);
+    expect(press(key, { repeat: true }).defaultPrevented).toBe(true);
+    expect(handlers[action]).toHaveBeenCalledTimes(1);
+    press(key);
+    expect(handlers[action]).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('camera keys move the camera once per press (#930)', () => {
   afterEach(cleanup);
 
