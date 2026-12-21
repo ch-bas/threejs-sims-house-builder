@@ -145,6 +145,13 @@ describe('useKeyboardShortcuts — pending keyboard placement (#168)', () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it('a repeated Enter does not confirm the placement', () => {
+    const { calls } = setup(false, true);
+    const event = press('Enter', { repeat: true });
+    expect(calls()).toEqual([]);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('Escape cancels the placement instead of deselecting', () => {
     const { calls } = setup(false, true);
     press('Escape');

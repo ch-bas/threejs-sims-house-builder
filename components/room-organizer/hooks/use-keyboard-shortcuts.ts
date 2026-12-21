@@ -160,7 +160,9 @@ export function useKeyboardShortcuts({
       // A pending keyboard placement owns Enter/Escape (#168).
       if (event.key === K.confirm && handlers.confirmPlacement) {
         event.preventDefault();
-        handlers.confirmPlacement();
+        // A held Enter auto-repeats. The catalogue already started the placement
+        // on the first press, so a repeat would lock the piece before it can move.
+        if (!event.repeat) handlers.confirmPlacement();
         return;
       }
 
