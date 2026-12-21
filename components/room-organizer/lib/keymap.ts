@@ -54,6 +54,21 @@ export const EDIT_KEYS = {
 } as const;
 
 /**
+ * Arrow, Home and End for the catalogue tile grid and for roving tabs
+ * (#1287). Kept out of `EDIT_KEYS`: `BOUND_CHARACTERS` is every
+ * one-character value there, and these names must not become bound
+ * characters.
+ */
+export const NAV_KEYS = {
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  home: 'Home',
+  end: 'End',
+} as const;
+
+/**
  * A character typed in a script other than Latin: Devanagari, Cyrillic,
  * Greek, Arabic, … Combining marks and joiners (Inherited) count with it
  * (Arabic Shift+R types a lone tanween); nothing Latin or Common (digits,

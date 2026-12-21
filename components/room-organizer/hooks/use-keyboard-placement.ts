@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isConfirmPending, newestConfirmId, subscribeConfirm } from '../lib/confirm-dialog';
+import { NAV_KEYS } from '../lib/keymap';
 import { withdrawRecentPieceNoted } from './catalogue-picks-store';
 import { disarmEyedropper } from './eyedropper';
 import { holdFocusReturn } from './use-dialog-focus';
@@ -65,17 +66,17 @@ function consumeGhostPlacement(): boolean {
 export function nextTileIndex(key: string, index: number, count: number, columns: number): number | null {
   const last = Math.max(0, count - 1);
   switch (key) {
-    case 'ArrowRight':
+    case NAV_KEYS.right:
       return Math.min(last, index + 1);
-    case 'ArrowLeft':
+    case NAV_KEYS.left:
       return Math.max(0, index - 1);
-    case 'ArrowDown':
+    case NAV_KEYS.down:
       return Math.min(last, index + columns);
-    case 'ArrowUp':
+    case NAV_KEYS.up:
       return Math.max(0, index - columns);
-    case 'Home':
+    case NAV_KEYS.home:
       return 0;
-    case 'End':
+    case NAV_KEYS.end:
       return last;
     default:
       return null;
