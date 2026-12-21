@@ -977,6 +977,21 @@ describe('useCanvas2DInteraction view zoom (#678)', () => {
     expect(planZoomOf(canvas)).toBe(NO_PLAN_ZOOM);
   });
 
+  it.each(['mouse', 'pen'])('a double click with a %s on empty floor goes back to the fit', (pointerType) => {
+    const { params } = setup(['a']);
+    const canvas = params.canvasRef.current!;
+    const click = (type: string, x: number, y: number) =>
+      canvas.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType, isPrimary: true, button: 0, bubbles: true }));
+    zoomIn(canvas, params.layout);
+    click('pointerdown', 20, 20);
+    click('pointerup', 20, 20);
+    expect(planZoomOf(canvas).zoom).toBe(2);
+    expect(params.onDeselect).toHaveBeenCalledTimes(1);
+    click('pointerdown', 22, 21);
+    click('pointerup', 22, 21);
+    expect(planZoomOf(canvas)).toBe(NO_PLAN_ZOOM);
+  });
+
   it('a double tap on an item, or an item tap then an empty one, keeps the zoom', () => {
     const { params } = setup([]);
     const canvas = params.canvasRef.current!;
