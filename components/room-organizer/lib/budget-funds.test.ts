@@ -196,3 +196,20 @@ describe('readFunds in German, Turkish and French (#1042, #1048)', () => {
     }
   });
 });
+
+describe('readFunds with Chinese and Japanese full-width input (#1244)', () => {
+  afterEach(async () => {
+    await setLanguage('en');
+  });
+
+  it.each(['zh', 'ja'] as const)('reads full-width digits, commas and currency sign in %s', async (lang) => {
+    await setLanguage(lang);
+    expect(readFunds('２５０００')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('＄２５，０００')).toEqual({ funds: 25000, note: null });
+    expect(readFunds('　２５　０００　')).toEqual({ funds: 25000, note: null });
+  });
+
+  it('keeps other languages reading ASCII input only', async () => {
+    expect(readFunds('２５０００')).toEqual({ refusal: 'Funds take a plain amount, like $8,000' });
+  });
+});
