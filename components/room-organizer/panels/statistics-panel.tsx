@@ -6,7 +6,7 @@ import { useLengthUnit, useRoomEditor } from '../contexts';
 import { useActiveFloorIndex, useLayout } from '../hooks/use-layout-store';
 import { useLanguage, useT } from '../hooks/use-t';
 import { budgetOf, budgetSpent, furnitureSpend } from '../lib/budget';
-import { CATEGORIES, CURRENCY_SYMBOL } from '../lib/constants';
+import { CATEGORIES } from '../lib/constants';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { buildingArea } from '../lib/footprint';
 import { formatArea, formatMoney, formatNumber } from '../lib/format';
@@ -163,12 +163,10 @@ export function StatisticsPanel(): JSX.Element {
 
         <div className="pt-2 border-t space-y-1">
           <StatRow label={t('panelsBBuild.cost')} highlight={overBudget}>
-            {CURRENCY_SYMBOL}
-            {formatNumber(cost)}
+            {formatMoney(cost)}
           </StatRow>
           <StatRow label={t('panelsBBuild.budget')}>
-            {CURRENCY_SYMBOL}
-            {formatNumber(budget)}
+            {formatMoney(budget)}
           </StatRow>
           <ProgressBar value={budgetUsedRatio} label={t('panelsBBuild.budget')} intent={overBudget ? 'danger' : 'normal'} />
         </div>
