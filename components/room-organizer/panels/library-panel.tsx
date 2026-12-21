@@ -9,8 +9,7 @@ import { useT } from '../hooks/use-t';
 import { subscribeBackupRestored } from '../lib/backup-file';
 import { budgetSpent } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
-import { CURRENCY_SYMBOL } from '../lib/constants';
-import { formatAge, formatClock, formatDate, formatDateTime, formatNumber } from '../lib/format';
+import { formatAge, formatClock, formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { t } from '../lib/i18n';
 import { houseLabel } from '../lib/i18n/names';
 import {
@@ -618,8 +617,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                       {houseLabel(entry.name)}
                     </div>
                     <div className="text-muted-foreground truncate">
-                      {t('panelsBHouse.countFloors', { count: entry.layout.floors.length })} · {CURRENCY_SYMBOL}
-                      {formatNumber(layoutCost(entry.layout))}
+                      {t('panelsBHouse.countFloors', { count: entry.layout.floors.length })} · {formatMoney(layoutCost(entry.layout))}
                     </div>
                     <div className="flex gap-1">
                       <Button

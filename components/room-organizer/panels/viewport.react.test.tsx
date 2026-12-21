@@ -158,4 +158,19 @@ describe('Viewport keyboard selection (#650)', () => {
     expect(document.activeElement).toBe(canvas);
     expect(onKeyboardSelect).toHaveBeenCalledWith('sofa');
   });
+
+  it('formats the hover card price with formatMoney even under a German browser locale (#1278)', () => {
+    const original = Number.prototype.toLocaleString;
+    const spy = vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (this: number, locales?: Intl.LocalesArgument, options?: Intl.NumberFormatOptions) {
+      return original.call(this, locales ?? 'de-DE', options);
+    });
+    try {
+      const item = makeItem({ id: 'sofa', name: 'Sofa', price: 3170 });
+      const { props, rerender } = setup({ isReady: true });
+      rerender(<WithAnnouncer {...props} hover={{ item, clientX: 120, clientY: 120 }} />);
+      expect(screen.getByText('$3,170')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
