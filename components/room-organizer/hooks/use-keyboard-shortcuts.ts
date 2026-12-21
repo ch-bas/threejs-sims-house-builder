@@ -113,7 +113,8 @@ export function useKeyboardShortcuts({
       if (ownsKey(event)) return;
 
       // Held until the drop; view-only keys (snap, measurements, time) still work.
-      if (isDragActive?.() && interruptsDrag(event)) {
+      const dragging = isDragActive?.();
+      if (dragging && interruptsDrag(event)) {
         event.preventDefault();
         return;
       }
@@ -166,6 +167,8 @@ export function useKeyboardShortcuts({
 
       if (event.key === K.escape) {
         event.preventDefault();
+        // Keep the selection during a drag and back out one layer per press.
+        if (dragging || event.repeat) return;
         if (handlers.cancelPlacement) handlers.cancelPlacement();
         else handlers.deselect();
         return;

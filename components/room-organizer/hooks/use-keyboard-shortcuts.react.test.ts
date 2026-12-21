@@ -88,6 +88,7 @@ describe('useKeyboardShortcuts — mid-drag gate (#207)', () => {
     ['Ctrl+Y (redo)', 'y', { ctrlKey: true }],
     ['Ctrl+D (duplicate)', 'd', { ctrlKey: true }],
     ['Ctrl+V (paste)', 'v', { ctrlKey: true }],
+    ['Escape (deselect)', 'Escape', {}],
     ['Delete', 'Delete', {}],
     ['Backspace', 'Backspace', {}],
     ['R (rotate)', 'r', {}],
@@ -149,6 +150,25 @@ describe('useKeyboardShortcuts — pending keyboard placement (#168)', () => {
     const { calls } = setup(false, true);
     press('Escape');
     expect(calls()).toEqual(['cancelPlacement']);
+  });
+
+  it('a held Escape steps back only once, and another press works', () => {
+    const { handlers } = setup(false);
+    press('Escape');
+    for (let i = 0; i < 5; i++) {
+      expect(press('Escape', { repeat: true }).defaultPrevented).toBe(true);
+    }
+    expect(handlers.deselect).toHaveBeenCalledTimes(1);
+    press('Escape');
+    expect(handlers.deselect).toHaveBeenCalledTimes(2);
+  });
+
+  it('a repeat after a drop cannot clear the selection', () => {
+    const { calls } = setup(false);
+    expect(press('Escape', { repeat: true }).defaultPrevented).toBe(true);
+    expect(calls()).toEqual([]);
+    press('Escape');
+    expect(calls()).toEqual(['deselect']);
   });
 
   it('arrows and R still nudge and rotate the pending item', () => {
