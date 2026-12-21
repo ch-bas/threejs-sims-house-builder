@@ -46,6 +46,22 @@ describe('translations (#1038)', () => {
     }
   });
 
+  it('keeps the slots of the plural English count messages (#1237)', () => {
+    // English is a function for these three, so the test above skips them.
+    const expected = {
+      'aCatalogue.itemCount': ['count'],
+      'exports.blueprintSubtitle': ['cost', 'count', 'size'],
+      'exports.zoneLine': ['area', 'cost', 'count', 'zone'],
+    } as const;
+    for (const [lang, catalogue] of Object.entries(CATALOGUES)) {
+      for (const [id, want] of Object.entries(expected)) {
+        const [ns, key] = id.split('.') as [keyof typeof EN, string];
+        const message = (catalogue[ns] as Record<string, unknown>)[key];
+        if (typeof message === 'string') expect(slots(message), `${lang}.${id}`).toEqual(want);
+      }
+    }
+  });
+
   it('pluralises English catalogue counts and blueprint lines (#1237)', () => {
     expect(t('aCatalogue.itemCount', { count: 0 })).toBe('0 items');
     expect(t('aCatalogue.itemCount', { count: 1 })).toBe('1 item');
