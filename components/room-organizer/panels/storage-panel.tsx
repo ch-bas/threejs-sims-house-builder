@@ -11,6 +11,7 @@ import { browserStorageManager } from '../hooks/use-storage-persist';
 import { useT } from '../hooks/use-t';
 import { latestReplaceRecovery, offerBackupReplace, offerBackupRestore, offerPutBack, subscribeBackupRestored } from '../lib/backup-file';
 import { queryPersistence, readStorageCare, setBackupReminders, subscribeStorageCare, type StorageCare } from '../lib/backup-reminder';
+import { readFreedBlobs } from '../lib/blob-sweep';
 import { askConfirm } from '../lib/confirm-dialog';
 import { subscribeCustomSets } from '../lib/custom-sets';
 import { notify, notifyWithUndo } from '../lib/editor-notices';
@@ -234,6 +235,8 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
   const fill = Math.min(1, used / STORAGE_QUOTA_CHARS);
   const restorePointChars = usage.byTenant.restorePoints;
   const albumLine = albumMeterLine(albumUsage);
+  // Read with every render: the clean-up runs once a load at most.
+  const freed = readFreedBlobs();
 
   return (
     <Card ref={cardRef}>
@@ -291,6 +294,14 @@ export function StoragePanel({ currentLayout, onStorageChanged }: StoragePanelPr
             </p>
             <p className="text-muted-foreground">{albumLine.note}</p>
           </div>
+        )}
+
+        {freed.count > 0 && (
+          // #1269: what the clean-up of unused images and models has freed in IndexedDB.
+          <p className="flex items-center gap-2 text-xs" data-testid="storage-freed">
+            <span className="flex-1">{t('storage.sweptBlobs', { count: freed.count })}</span>
+            <span className="tabular-nums text-muted-foreground">{formatStorageSize(freed.bytes)}</span>
+          </p>
         )}
 
         {usage.libraryHouses.length > 0 && (

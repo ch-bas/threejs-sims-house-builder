@@ -10,8 +10,9 @@
  * hundred KB each. Where IndexedDB can't be used or is full the image lives
  * for this session only and the import says so; anywhere the image can't
  * be had later, the item's colour and the storey's pattern show instead.
- * Nothing is ever deleted here, as with floor plans: library copies, restore
- * points and other tabs may still name an image.
+ * Nothing is deleted here, as with floor plans: library copies, restore
+ * points and other tabs may still name an image. `lib/blob-sweep.ts` removes
+ * what nothing has named for a while.
  *
  * Files that must stand alone (a downloaded house, a backup) carry the
  * images beside the house (`userImagesFor`), and opening one puts them back

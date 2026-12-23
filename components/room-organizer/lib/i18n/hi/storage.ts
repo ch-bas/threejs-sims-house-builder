@@ -179,6 +179,7 @@ export const storage: Translation<typeof en> = {
   tenantAlbum: 'फ़ोटो एल्बम',
   albumPhotos: (p) => plural(n(p), { one: '{count} फ़ोटो', other: '{count} फ़ोटो' }),
   albumApart: 'ऊपर वाली जगह से अलग, इस ब्राउज़र के डेटाबेस में रखा गया। बैकअप में फ़ोटो शामिल नहीं होतीं।',
+  sweptBlobs: (p) => plural(n(p), { one: 'डेटाबेस से हटाया गया: {count} अप्रयुक्त चित्र या मॉडल', other: 'डेटाबेस से हटाए गए: {count} अप्रयुक्त चित्र और मॉडल' }),
 
   // lib/plan-image-ref.ts
   planImageGone:

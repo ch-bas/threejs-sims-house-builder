@@ -12,6 +12,7 @@ import { usePlanCheckFraming } from './hooks/plan-checks';
 import { useAchievements } from './hooks/use-achievements';
 import { useSettleParkedHouses, useToolShown } from './hooks/use-app-mode';
 import { useBackupReminder } from './hooks/use-backup-reminder';
+import { useBlobSweep } from './hooks/use-blob-sweep';
 import { useCameraPad } from './hooks/use-camera-presets';
 import { useCanvas2DInteraction } from './hooks/use-canvas-2d-interaction';
 import { useDeviceViewChoices } from './hooks/use-device-view-choices';
@@ -158,6 +159,8 @@ export function RoomOrganizer(): JSX.Element {
   } = useAchievements(layout, knownCollisions);
   // Ask the browser to keep the houses after the first real edit (#928).
   useAskToKeepStorage(layout);
+  // Images and models nothing names any more go, in time (#1269).
+  useBlobSweep(layout);
 
   // Pinned dimensions are a planning tool: game mode leaves them out (#1028).
   const pinShown = useToolShown('pinnedDimensions');

@@ -4,9 +4,10 @@
  * and a placed item name), plus a copy for this session. Like the image
  * store (`lib/plan-image-store.ts`): writes are strict and read back before
  * the model counts as stored; a record that doesn't hash to its key is
- * treated as missing; nothing is ever deleted (library copies, restore
- * points and other tabs may still name a model). Where IndexedDB can't be
- * used the model lives for this session only and the import says so.
+ * treated as missing; nothing is deleted here (library copies, restore
+ * points and other tabs may still name a model): `lib/blob-sweep.ts` removes
+ * what nothing has named for a while. Where IndexedDB can't be used the
+ * model lives for this session only and the import says so.
  *
  * A tour reads and writes nothing here: it touches none of the visitor's
  * storage until Keep a copy, so a shared house's models show as boxes.
@@ -14,6 +15,7 @@
  * No React and no Three.js.
  */
 
+import { spareBlob, type BlobDatabase } from './blob-sweep';
 import { isModelRef } from './model-ref';
 import { within } from './plan-image-ref';
 import { isTourSession } from './tour-session';
@@ -21,6 +23,7 @@ import { isTourSession } from './tour-session';
 export const MODEL_DB_NAME = 'standalone-room-organizer-models';
 const DB_VERSION = 1;
 const MODELS = 'models';
+export const MODEL_RECORDS: BlobDatabase = { database: MODEL_DB_NAME, objectStore: MODELS };
 /** How long a read or a store waits for IndexedDB. */
 export const MODEL_WAIT_MS = 5000;
 /** Bytes this session keeps in memory, oldest out first. */
@@ -134,6 +137,7 @@ export async function createIndexedDbModelBackend(factory: IDBFactory): Promise<
       await done(transaction);
     },
     async get(ref) {
+      spareBlob(ref);
       const transaction = await begin('readonly');
       const request = transaction.objectStore(MODELS).get(ref);
       const record = await new Promise<Partial<ModelRecord> | undefined>((resolve, reject) => {
