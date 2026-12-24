@@ -79,6 +79,11 @@ export function copyRoomToClipboard(arrangement: RoomArrangement): void {
   changed();
 }
 
+/** The copied items, if the last copy was of items. Read only: the clean-up of stored images and models (#1269) must not delete what a paste can name. */
+export function itemsOnClipboard(): readonly FurnitureItem[] {
+  return content?.items ?? [];
+}
+
 /** The room on the clipboard, if the last copy was one. */
 export function roomOnClipboard(): RoomArrangement | null {
   return room;

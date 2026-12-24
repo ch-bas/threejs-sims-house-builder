@@ -155,6 +155,7 @@ export const storage: Translation<typeof en> = {
   tenantAlbum: 'Album foto',
   albumPhotos: (p) => plural(n(p), { other: '{count} foto' }, 'id'),
   albumApart: 'Disimpan di basis data browser ini, di luar ruang di atas. Cadangan tidak menyertakan foto.',
+  sweptBlobs: (p) => plural(n(p), { other: 'Dihapus dari basis data: {count} gambar dan model yang tidak dipakai' }, 'id'),
 
   planImageGone:
     'Gambar denah sudah tidak ada di penyimpanan browser ini (browser mungkin telah menghapusnya). Pulihkan cadangan yang memuatnya, atau unggah lagi.',

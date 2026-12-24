@@ -1259,9 +1259,19 @@ lying, and reduced motion keeps walkers still as before.
   storage-care rule after a real edit): Chromium can evict IndexedDB while localStorage survives. On
   storage that may be evicted the save stays inline, unless only the ref
   fits (a ref beats no save). Without IndexedDB it stays inline as before,
-  and a large one can still exhaust the ~5 MB quota. Stored images are
-  never deleted yet: copies, recovered houses, restore points' refs, other
-  tabs and older builds may still name one. While a saved house waits for
+  and a large one can still exhaust the ~5 MB quota. Stored images,
+  photos and models are deleted only by the clean-up (#1269,
+  `lib/blob-sweep.ts`), once nothing in this browser has named them for 30
+  days and no other tab is open: copies, recovered houses, restore points,
+  other tabs and older builds may still name one. A browser without the Web
+  Locks API can't say whether another tab is open, so nothing is deleted
+  there. What only this tab's memory names counts too, read when it is
+  compared and again inside the deleting transaction: the house on screen,
+  every undo and redo step and the clipboard. What an Undo notice would put
+  back (a deleted saved house) can't be read, so a page load that raised one
+  deletes nothing. A tab still running a build from before the clean-up holds
+  no tab lock and is not seen as open: what only its memory names is covered
+  by the 30 days alone. While a saved house waits for
   its image, a whole-house load treats that house as the one it replaces
   (asks, takes its restore point, copies the save aside) and edits of the
   placeholder lot are dropped with a notice. An older build opens a save by

@@ -56,6 +56,19 @@ interface HistoryStacks<T> {
   readonly future: readonly T[];
 }
 
+/** Each mounted history's snapshots, for `heldHistorySnapshots`. */
+const mountedHistories = new Set<() => readonly unknown[]>();
+
+/**
+ * Every value the mounted histories can still bring back or hold: the undo
+ * and redo steps, the last committed one and the one on screen. Read only,
+ * for the clean-up of stored images and models (#1269), which must not
+ * delete what an undo can name again.
+ */
+export function heldHistorySnapshots(): unknown[] {
+  return [...mountedHistories].flatMap((read) => read());
+}
+
 /**
  * Snapshot-based undo/redo. Watches `value`, and when it settles (no further
  * changes for `debounceMs`), commits a snapshot to the past stack. `undo`
@@ -89,6 +102,13 @@ export function useHistory<T>(value: T, apply: (snapshot: T) => void, options: U
   const valueRef = useRef(value);
   valueRef.current = value;
   const lastCommittedRef = useRef<T>(value);
+  useEffect(() => {
+    const read = (): readonly unknown[] => [...stacksRef.current.past, ...stacksRef.current.future, lastCommittedRef.current, valueRef.current];
+    mountedHistories.add(read);
+    return () => {
+      mountedHistories.delete(read);
+    };
+  }, []);
   // Adopt the next value change as the baseline instead of diffing it. Only
   // armed from event handlers (undo/redo/truncateTo), whose apply lands in the
   // very next render — never from mount-time effects, where StrictMode's

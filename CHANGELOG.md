@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-24
+
+**Storage clean-up** frees the space of floor-plan images, photos and imported models that no house uses any more. One that no save, library copy, restore point, undo step or clipboard names is marked and removed 30 days later; nothing is removed while another tab is open, and the Storage panel says what was freed. Thanks to [fazal-bhinder](https://github.com/fazal-bhinder) and [DYNOSuprovo](https://github.com/DYNOSuprovo).
+
+### Added
+- Images and models that no house uses any more are removed from this browser's storage after 30 days ([#1269](https://github.com/ch-bas/threejs-sims-house-builder/issues/1269)) <!-- show-me: storage -->
+
+### Fixed
+- Line endings are pinned to LF with a `.gitattributes`, so the README tests pass on a fresh Windows checkout ([#1301](https://github.com/ch-bas/threejs-sims-house-builder/issues/1301))
+
 ## [2.9.2] - 2026-12-21
 
 **Follow-ups VI** is twenty small fixes from contributors: keys that no longer repeat while held, numbers and sizes written the way each language writes them, and less motion and better names for people who use reduced motion or a screen reader. Thanks to [yobi-star](https://github.com/yobi-star), [ezherulutas](https://github.com/ezherulutas), [jeevanparajuli856](https://github.com/jeevanparajuli856), [namanraii](https://github.com/namanraii), [m7wr](https://github.com/m7wr), [sai2snehith](https://github.com/sai2snehith), [guobingke](https://github.com/guobingke), [Alper-YLMZ](https://github.com/Alper-YLMZ), [MFTTT11](https://github.com/MFTTT11), [BalderSKY](https://github.com/BalderSKY) and [GotUrBack-Public](https://github.com/GotUrBack-Public).
@@ -1421,7 +1431,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.2...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.0...HEAD
+[2.10.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.2...v2.10.0
 [2.9.2]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.1...v2.9.2
 [2.9.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.8.0...v2.9.0

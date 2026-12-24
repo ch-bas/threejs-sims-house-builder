@@ -1,0 +1,21 @@
+# Keep text files normalized to LF on checkout across all OSes (prevents CRLF test failures on Windows).
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.glb binary
+*.gltf binary
+*.hdr binary
+*.exr binary
+*.wasm binary
+*.zip binary
+*.pdf binary
