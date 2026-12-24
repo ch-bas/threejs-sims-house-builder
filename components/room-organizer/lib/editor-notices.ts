@@ -185,6 +185,17 @@ export const UNDO_STALE_MESSAGE: string = ENGLISH.editor.undoStale;
 /** Each Undo notice makes the one before it stale (#704). */
 const UNDO_NOTICE_SLOT = 'undo';
 
+let undoNotices = 0;
+
+/**
+ * How many Undo notices this page has raised. Read only: what an Undo would
+ * put back (a deleted saved house, say) lives in its caller, where the
+ * clean-up of stored images and models (#1269) can't read it.
+ */
+export function undoNoticesRaised(): number {
+  return undoNotices;
+}
+
 /**
  * "Removed Sofa · Undo" (#651): an info notice whose button undoes the edit
  * that raised it. `current` reads the state the edit left; the button only
@@ -193,6 +204,7 @@ const UNDO_NOTICE_SLOT = 'undo';
  */
 export function notifyWithUndo(message: string, history: { current(): unknown; undo(): void }): Notice {
   const after = history.current();
+  undoNotices += 1;
   return notify(message, 'info', {
     slot: UNDO_NOTICE_SLOT,
     action: {

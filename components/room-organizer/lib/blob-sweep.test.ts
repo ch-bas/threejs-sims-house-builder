@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createFakeLocks } from './__testfixtures__/fake-indexeddb';
+import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import {
   BLOB_SWEEP_KEY,
   SWEEP_EVERY_MS,
   SWEEP_GRACE_MS,
+  holdTabLock,
   isOnlyTab,
   readFreedBlobs,
+  resetTabLockForTests,
   spareBlob,
   sweepBlobs,
   type SweepInput,
@@ -15,7 +19,7 @@ import { STORAGE_KEY } from './constants';
 import { DESIGN_OPTIONS_KEY, DESIGN_OPTIONS_SAVED_KEY } from './design-options';
 import { LIBRARY_KEY_PREFIX } from './library';
 import { MY_FURNITURE_STORAGE_KEY } from './my-furniture';
-import { PASTEBOARD_STORAGE_KEY } from './pasteboard';
+import { PASTEBOARD_STORAGE_KEY, addReceivedLayout } from './pasteboard';
 import { RECOVERY_STORAGE_KEY } from './persistence';
 import { VERSION_HISTORY_STORAGE_KEY, VERSION_KEPT_STORAGE_KEY } from './version-history';
 
@@ -47,6 +51,7 @@ function sweep(store: SweepableStore, now: number, input: Partial<SweepInput> = 
     storage: localStorage,
     stores: [store],
     otherText: () => Promise.resolve(''),
+    heldText: () => '',
     onlyTab: () => Promise.resolve(true),
     now,
     ...input,
@@ -93,6 +98,61 @@ describe('the clean-up of stored images and models (#1269)', () => {
     const otherText = (): Promise<string> => Promise.resolve(JSON.stringify([[STORAGE_KEY, JSON.stringify({ modelRef: A })]]));
     await sweep(store, START, { otherText });
     await sweep(store, START + 2 * SWEEP_GRACE_MS, { otherText });
+    expect(store.records.has(A)).toBe(true);
+  });
+
+  it('keeps a record a house received from a link names: the pasteboard is in localStorage', async () => {
+    const store = memoryStore({ [A]: 1, [B]: 1 });
+    const received = makeLayout({ floors: [makeFloor({ items: [makeItem({ id: 'model', modelRef: A }), makeItem({ id: 'photo', photoRef: B })] })] });
+    expect(addReceivedLayout(received)?.duplicate).toBe(false);
+    await sweep(store, START);
+    await sweep(store, START + 2 * SWEEP_GRACE_MS);
+    expect([...store.records.keys()]).toEqual([A, B]);
+    // Taken off the board, nothing names them any more.
+    localStorage.removeItem(PASTEBOARD_STORAGE_KEY);
+    await sweep(store, START + 4 * SWEEP_GRACE_MS);
+    await sweep(store, START + 6 * SWEEP_GRACE_MS);
+    expect(store.records.size).toBe(0);
+  });
+
+  it('keeps a record this tab’s memory names: an undo step, the clipboard', async () => {
+    const store = memoryStore({ [A]: 1, [B]: 1 });
+    const heldText = (): string => JSON.stringify({ past: [{ modelRef: A }] });
+    await sweep(store, START, { heldText });
+    // Never marked while held: its grace period starts when the tab lets go.
+    expect(Object.keys((JSON.parse(localStorage.getItem(BLOB_SWEEP_KEY)!) as { unnamed: object }).unnamed)).toEqual([B]);
+    await sweep(store, START + 2 * SWEEP_GRACE_MS, { heldText });
+    expect([...store.records.keys()]).toEqual([A]);
+  });
+
+  it('reads the tab’s memory again for each record inside the deleting transaction', async () => {
+    const store = memoryStore({ [A]: 1, [B]: 1 });
+    await sweep(store, START);
+    let held = '';
+    const remove = store.remove.bind(store);
+    store.remove = (refs, mayDelete) => {
+      // An undo brings a house back between the reading and the deleting.
+      held = JSON.stringify({ photoRef: A });
+      return remove(refs, mayDelete);
+    };
+    expect(await sweep(store, START + SWEEP_GRACE_MS, { heldText: () => held })).toEqual({ count: 1, bytes: 1 });
+    expect([...store.records.keys()]).toEqual([A]);
+  });
+
+  it('deletes nothing when the tab can’t say what it holds, then or inside the transaction', async () => {
+    const store = memoryStore({ [A]: 1 });
+    await sweep(store, START);
+    const remove = store.remove.bind(store);
+    let transactions = 0;
+    store.remove = (refs, mayDelete) => ((transactions += 1), remove(refs, mayDelete));
+    expect(await sweep(store, START + SWEEP_GRACE_MS, { heldText: () => null })).toEqual({ count: 0, bytes: 0 });
+    // No deleting transaction is even opened.
+    expect(transactions).toBe(0);
+    let asked = 0;
+    const lateNull = (): string | null => ((asked += 1) > 1 ? null : '');
+    expect(await sweep(store, START + SWEEP_GRACE_MS + SWEEP_EVERY_MS, { heldText: lateNull })).toEqual({ count: 0, bytes: 0 });
+    expect(asked).toBe(2);
+    expect(transactions).toBe(1);
     expect(store.records.has(A)).toBe(true);
   });
 
@@ -146,6 +206,7 @@ describe('the clean-up of stored images and models (#1269)', () => {
     const failures: Partial<SweepInput>[] = [
       { stores: [store, { ...store, refs: () => Promise.reject(new Error('blocked')) }] },
       { otherText: () => Promise.reject(new Error('blocked')) },
+      { heldText: broken },
       { storage: storage({ key: broken }) },
       { storage: storage({ getItem: broken }) },
       { storage: storage({ setItem: broken }) },
@@ -180,5 +241,40 @@ describe('whether another tab is open', () => {
     expect(await isOnlyTab(locks([TAB, TAB]))).toBe(false);
     expect(await isOnlyTab(locks([]))).toBe(false);
     expect(await isOnlyTab(undefined)).toBe(false);
+  });
+});
+
+describe('the tab lock', () => {
+  beforeEach(() => resetTabLockForTests());
+  afterEach(() => resetTabLockForTests());
+
+  it('is held once per page however often it is asked for, so the page never reads as two tabs', async () => {
+    const locks = createFakeLocks();
+    expect(await isOnlyTab(locks)).toBe(false);
+    holdTabLock(locks);
+    holdTabLock(locks);
+    holdTabLock(locks);
+    expect(locks.requests).toBe(1);
+    expect(await isOnlyTab(locks)).toBe(true);
+  });
+
+  it('counts a second page', async () => {
+    const locks = createFakeLocks();
+    holdTabLock(locks);
+    // Another tab: its own module, the same browser's locks.
+    resetTabLockForTests();
+    holdTabLock(locks);
+    expect(await isOnlyTab(locks)).toBe(false);
+  });
+
+  it('asks again after a request that failed, and does nothing without the Web Locks API', async () => {
+    let requests = 0;
+    const refusing = { request: () => ((requests += 1), Promise.reject(new DOMException('No', 'SecurityError'))) } as unknown as LockManager;
+    holdTabLock(refusing);
+    await Promise.resolve();
+    await Promise.resolve();
+    holdTabLock(refusing);
+    expect(requests).toBe(2);
+    expect(() => holdTabLock(undefined)).not.toThrow();
   });
 });

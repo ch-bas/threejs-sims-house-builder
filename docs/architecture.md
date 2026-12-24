@@ -144,7 +144,7 @@ components/
     │   ├── safe-storage.ts              localStorage get/set/remove that never throw (#396)
     │   ├── storage-errors.ts            Classifies a storage error: quota, blocked or unknown
     │   ├── storage-meter.ts             Characters per localStorage tenant (open house, library, restore points, recovery copies, sets, settings, other sites) for the Manage meter (#615)
-    │   ├── blob-sweep.ts                The clean-up of stored images and models (#1269): marks records nothing in this browser names, deletes them after 30 days with no other tab open, asked again inside the deleting transaction; what it freed, for the meter
+    │   ├── blob-sweep.ts                The clean-up of stored images and models (#1269): marks records nothing in this browser names, deletes them after 30 days with no other tab open, asked again (marks, localStorage, this tab's memory) inside the deleting transaction; one tab lock per page; what it freed, for the meter
     │   ├── backup.ts                    One-file backup of everything stored in this browser; versioned bundle, an add-only restore through the schema (#620); kept versions in a part of their own (#935)
     │   ├── backup-reminder.ts           Keeping the houses (#928): the browser's persist answer, the last backup, edit days, reminder time and switch (one small record); the backup-reminder rule over dates and its text
     │   ├── backup-file.ts               Restoring a backup file: the question, the add-only restore and the notice, for the Restore button and a dropped file (#934); the Replace restore's question, safety copy, commit and put-back (#707)
@@ -614,7 +614,7 @@ components/
     │   ├── use-career.ts                The career save as React state, and what it locks in game mode: catalogue tiles, the storey limit (#1025, #1026)
     │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
-    │   ├── use-blob-sweep.ts            Runs the clean-up of unused images and models (#1269) once per page load, 30 s after the start; never in a tour
+    │   ├── use-blob-sweep.ts            Runs the clean-up of unused images and models (#1269) once per page load, 30 s after the start; never in a tour; hands over what the tab's memory names when asked (house on screen, undo and redo steps, clipboard) and deletes nothing in a page load that raised an Undo notice
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)

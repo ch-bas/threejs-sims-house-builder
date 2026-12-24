@@ -7,14 +7,16 @@
  * - A record is in use when its ref stands anywhere in this browser's
  *   localStorage (every save, library copy, design option, restore point,
  *   kept version, recovered copy, pasteboard and piece, whatever the key),
- *   in a Replace restore's safety copy, or in the house on screen.
+ *   in a Replace restore's safety copy, or in this tab's memory: the house
+ *   on screen, its undo and redo steps, the clipboard.
  * - One nothing names is only marked, with the time. It goes once it has
  *   stayed marked for `SWEEP_GRACE_MS`: an undo or an older build may still
  *   name it again. Looking a record up takes its mark off (`spareBlob`).
  * - Nothing is deleted while another tab is open: its house, its undo and
  *   what it knows to be stored can't be read from here.
- * - The mark and localStorage are read again inside the transaction that
- *   deletes, so a tab that starts to use a record meanwhile keeps it.
+ * - The mark, localStorage and this tab's memory are read again inside the
+ *   transaction that deletes, so a record that comes into use meanwhile
+ *   stays. Where the tab can't say what it holds, nothing is deleted.
  * - When anything can't be read, the sweep stops there.
  *
  * No React and no Three.js.
@@ -103,13 +105,20 @@ export interface SweepInput {
   stores: readonly SweepableStore[];
   /** Text kept outside localStorage that may name records: the safety copies, the house on screen. */
   otherText(): Promise<string>;
+  /**
+   * What this tab's memory names, as text: the house on screen, its undo and
+   * redo steps, the clipboard. Read with nothing awaited after it, and again
+   * for each record inside the deleting transaction. Null when the tab can't
+   * say what it holds: nothing is deleted then.
+   */
+  heldText(): string | null;
   /** Whether no other tab is open. */
   onlyTab(): Promise<boolean>;
   now: number;
 }
 
 /** One sweep; what it freed. Rejects, with nothing deleted from then on, when anything can't be read. */
-export async function sweepBlobs({ storage, stores, otherText, onlyTab, now }: SweepInput): Promise<FreedBlobs> {
+export async function sweepBlobs({ storage, stores, otherText, heldText, onlyTab, now }: SweepInput): Promise<FreedBlobs> {
   const freed: FreedBlobs = { count: 0, bytes: 0 };
   const { sweptAt } = parseRecord(storage.getItem(BLOB_SWEEP_KEY));
   if (now >= sweptAt && now - sweptAt < SWEEP_EVERY_MS) return freed;
@@ -120,6 +129,8 @@ export async function sweepBlobs({ storage, stores, otherText, onlyTab, now }: S
 
   // From here to the write nothing waits: a mark taken off meanwhile stays off.
   const named = refsInStorage(storage);
+  const held = heldText();
+  for (const ref of held?.match(REF_IN_TEXT) ?? []) elsewhere.add(ref);
   const before = parseRecord(storage.getItem(BLOB_SWEEP_KEY));
   const unnamed: Record<string, number> = {};
   for (const ref of stored.flat()) {
@@ -127,11 +138,13 @@ export async function sweepBlobs({ storage, stores, otherText, onlyTab, now }: S
     if (!named.has(ref) && !elsewhere.has(ref)) unnamed[ref] = Math.min(before.unnamed[ref] ?? now, now);
   }
   storage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ ...before, sweptAt: now, unnamed } satisfies SweepRecord));
-  if (!alone) return freed;
+  if (!alone || held === null) return freed;
 
   const mayDelete = (ref: string): boolean => {
     const since = parseRecord(storage.getItem(BLOB_SWEEP_KEY)).unnamed[ref];
-    return since !== undefined && now - since >= SWEEP_GRACE_MS && !refsInStorage(storage).has(ref);
+    if (since === undefined || now - since < SWEEP_GRACE_MS || refsInStorage(storage).has(ref)) return false;
+    const heldNow = heldText();
+    return heldNow !== null && !heldNow.includes(ref);
   };
   for (const [index, store] of stores.entries()) {
     const due = stored[index]!.filter((ref) => ref in unnamed && now - unnamed[ref]! >= SWEEP_GRACE_MS);
@@ -223,9 +236,23 @@ export function indexedDbText(factory: IDBFactory, where: BlobDatabase): Promise
   return withStore(factory, where, 'readonly', '', async (store) => JSON.stringify(await requestResult(store.getAll())));
 }
 
-/** Say that this tab is open, for as long as it is. */
+/** Whether this page holds its tab lock: a second one would read as a second tab. */
+let tabLockHeld = false;
+
+/** Say that this tab is open, for as long as it is. Once per page, however often it is called. */
 export function holdTabLock(locks: LockManager | undefined): void {
-  void locks?.request(TAB_LOCK, { mode: 'shared' }, () => new Promise<never>(() => undefined)).catch(() => undefined);
+  if (!locks || tabLockHeld) return;
+  tabLockHeld = true;
+  // Held until the page goes; a request that fails may be made again.
+  const lost = (): void => {
+    tabLockHeld = false;
+  };
+  void locks.request(TAB_LOCK, { mode: 'shared' }, () => new Promise<never>(() => undefined)).then(lost, lost);
+}
+
+/** Tests: a new page. */
+export function resetTabLockForTests(): void {
+  tabLockHeld = false;
 }
 
 /** Whether this tab's is the only tab lock held; false where the browser can't say. */
