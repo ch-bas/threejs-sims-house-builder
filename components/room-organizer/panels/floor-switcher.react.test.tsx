@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EditorViewProvider } from '../contexts/editor-view-context';
 import { createEditorViewStore } from '../hooks/editor-view-store';
@@ -42,5 +42,47 @@ describe('FloorSwitcher rename hint (#680)', () => {
     setup();
     expect(screen.getByText(/Tap ✎ to rename/)).toBeTruthy();
     expect(screen.queryByText(/Double-click/)).toBeNull();
+  });
+});
+
+describe('FloorSwitcher rename focus (#1307)', () => {
+  function setupTwoFloors(): void {
+    layoutStore.setState({
+      layout: makeLayout({ floors: [makeFloor(), makeFloor({ id: 'loft', name: 'Loft' })] }),
+      activeFloorIndex: 0,
+    });
+    setup();
+  }
+
+  it('returns focus to the row’s rename button after Enter', () => {
+    setupTwoFloors();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
+    const field = screen.getByRole('textbox', { name: 'Floor name' });
+    fireEvent.change(field, { target: { value: 'Attic' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(layoutStore.getState().layout.floors[1]?.name).toBe('Attic');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Attic' }));
+  });
+
+  it('returns focus to the row’s rename button after Escape, without keeping the draft', () => {
+    setupTwoFloors();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
+    const field = screen.getByRole('textbox', { name: 'Floor name' });
+    fireEvent.change(field, { target: { value: 'Attic' } });
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(layoutStore.getState().layout.floors[1]?.name).toBe('Loft');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Loft' }));
+  });
+
+  it('commits on blur without pulling focus back to the row', () => {
+    setupTwoFloors();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
+    const field = screen.getByRole('textbox', { name: 'Floor name' });
+    fireEvent.change(field, { target: { value: 'Attic' } });
+    act(() => {
+      field.blur();
+    });
+    expect(layoutStore.getState().layout.floors[1]?.name).toBe('Attic');
+    expect(document.activeElement).toBe(document.body);
   });
 });

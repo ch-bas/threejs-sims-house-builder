@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -114,17 +114,29 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
   // The blur that follows Enter or Escape (the field unmounts) must not
   // commit a second time, or commit a cancelled draft.
   const openRenameRef = useRef<string | null>(null);
+  // Keyboard rename closes into the zone's rename button (#1307). Blur only
+  // commits and leaves focus where the pointer went.
+  const renameButtons = useRef(new Map<string, HTMLButtonElement>());
+  const restoreFocusTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (renamingId !== null) return;
+    const id = restoreFocusTo.current;
+    if (!id) return;
+    restoreFocusTo.current = null;
+    renameButtons.current.get(id)?.focus();
+  }, [renamingId]);
   const startRename = (zone: RoomZone) => {
     openRenameRef.current = zone.id;
     setRenamingId(zone.id);
     setDraft(zone.name);
   };
-  const endRename = (zone: RoomZone, commit: boolean) => {
+  const endRename = (zone: RoomZone, commit: boolean, restoreFocus = false) => {
     if (openRenameRef.current !== zone.id) return;
     openRenameRef.current = null;
-    setRenamingId(null);
     const trimmed = draft.trim();
     if (commit && trimmed && trimmed !== zone.name) actions.updateZone(zone.id, { name: trimmed });
+    if (restoreFocus) restoreFocusTo.current = zone.id;
+    setRenamingId(null);
   };
 
   return (
@@ -198,12 +210,12 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                         onKeyDown={(event) => {
                           if (isComposingKey(event)) return;
                           if (event.key === 'Enter') {
-                            endRename(zone, true);
+                            endRename(zone, true, true);
                           } else if (event.key === 'Escape') {
                             // Cancel the rename without also closing the drawer (#152).
                             event.preventDefault();
                             event.stopPropagation();
-                            endRename(zone, false);
+                            endRename(zone, false, true);
                           }
                         }}
                         onBlur={() => endRename(zone, true)}
@@ -211,6 +223,10 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                       />
                     ) : (
                       <button
+                        ref={(node) => {
+                          if (node) renameButtons.current.set(zone.id, node);
+                          else renameButtons.current.delete(zone.id);
+                        }}
                         type="button"
                         className="block max-w-full truncate text-left font-medium hover:underline"
                         title={t('tail.rename')}
