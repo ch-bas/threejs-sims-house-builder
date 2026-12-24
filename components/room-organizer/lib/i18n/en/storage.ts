@@ -162,6 +162,7 @@ export const storage = {
   tenantAlbum: 'Photo album',
   albumPhotos: (p: MessageParams) => plural(n(p), { one: '{count} photo', other: '{count} photos' }, 'en'),
   albumApart: 'Kept in this browser’s database, outside the space above. Backups don’t include photos.',
+  sweptBlobs: (p: MessageParams) => plural(n(p), { one: 'Cleared from the database: {count} unused image or model', other: 'Cleared from the database: {count} unused images and models' }, 'en'),
 
   // lib/plan-image-ref.ts
   planImageGone:

@@ -1,4 +1,5 @@
 import { metaOf, parseRecoveryMeta, parseRecoveryRecord, type RecoveryMeta, type ReplaceRecoveryRecord } from './backup-replace';
+import type { BlobDatabase } from './blob-sweep';
 
 /**
  * Where a Replace restore keeps its safety copy (#707): IndexedDB, not
@@ -20,6 +21,8 @@ export const REPLACE_RECOVERY_DB_NAME = 'standalone-room-organizer-replace-recov
 const DB_VERSION = 3;
 const META = 'meta';
 const PAYLOADS = 'payloads';
+/** The copies' values: whole houses, which name images and models (`lib/blob-sweep.ts`). */
+export const RECOVERY_PAYLOADS: BlobDatabase = { database: REPLACE_RECOVERY_DB_NAME, objectStore: PAYLOADS };
 
 /** Copies kept whose restore ran: the newest is the one Storage & backup offers to put back. */
 export const MAX_REPLACE_RECOVERY_RECORDS = 3;

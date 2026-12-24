@@ -8,6 +8,7 @@ import { autoAnswerConfirms, type AutoAnswer } from '../lib/__testfixtures__/con
 import { makeFloor, makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { createBackup } from '../lib/backup';
 import { readStorageCare } from '../lib/backup-reminder';
+import { BLOB_SWEEP_KEY } from '../lib/blob-sweep';
 import { subscribeNotices } from '../lib/editor-notices';
 import { deleteNamedLayout, listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
 import { deleteFromAlbum, openAlbum, resetAlbumForTests } from '../lib/photo-album';
@@ -294,5 +295,16 @@ describe('storage card: the Album line (#912)', () => {
       await Promise.resolve();
     });
     expect(screen.queryByTestId('storage-album')).toBeNull();
+  });
+});
+
+describe('storage card: what the clean-up freed (#1269)', () => {
+  it('shows the count and size, and nothing before anything was freed', () => {
+    setup();
+    expect(screen.queryByTestId('storage-freed')).toBeNull();
+    cleanup();
+    localStorage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ sweptAt: 1, unnamed: {}, freed: { count: 3, bytes: 2_621_440 } }));
+    setup();
+    expect(screen.getByTestId('storage-freed').textContent).toBe('Cleared from the database: 3 unused images and models2.5 MB');
   });
 });

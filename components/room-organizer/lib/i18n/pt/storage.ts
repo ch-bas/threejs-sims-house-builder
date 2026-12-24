@@ -182,6 +182,7 @@ export const storage: Translation<typeof en> = {
   tenantAlbum: 'Álbum de fotos',
   albumPhotos: (p) => plural(n(p), { one: '{count} foto', other: '{count} fotos' }, 'pt'),
   albumApart: 'Fica no banco de dados deste navegador, fora do espaço acima. Os backups não incluem fotos.',
+  sweptBlobs: (p) => plural(n(p), { one: 'Removido do banco de dados: {count} imagem ou modelo sem uso', other: 'Removidos do banco de dados: {count} imagens e modelos sem uso' }, 'pt'),
 
   // lib/plan-image-ref.ts
   planImageGone:

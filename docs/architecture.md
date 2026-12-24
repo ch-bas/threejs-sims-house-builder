@@ -144,6 +144,7 @@ components/
     │   ├── safe-storage.ts              localStorage get/set/remove that never throw (#396)
     │   ├── storage-errors.ts            Classifies a storage error: quota, blocked or unknown
     │   ├── storage-meter.ts             Characters per localStorage tenant (open house, library, restore points, recovery copies, sets, settings, other sites) for the Manage meter (#615)
+    │   ├── blob-sweep.ts                The clean-up of stored images and models (#1269): marks records nothing in this browser names, deletes them after 30 days with no other tab open, asked again inside the deleting transaction; what it freed, for the meter
     │   ├── backup.ts                    One-file backup of everything stored in this browser; versioned bundle, an add-only restore through the schema (#620); kept versions in a part of their own (#935)
     │   ├── backup-reminder.ts           Keeping the houses (#928): the browser's persist answer, the last backup, edit days, reminder time and switch (one small record); the backup-reminder rule over dates and its text
     │   ├── backup-file.ts               Restoring a backup file: the question, the add-only restore and the notice, for the Restore button and a dropped file (#934); the Replace restore's question, safety copy, commit and put-back (#707)
@@ -159,7 +160,7 @@ components/
     │   ├── my-furniture.ts              My furniture (#1110): the saved pieces under their own key, validated, unreadable ones kept, nothing in a tour; backup import (add-only)
     │   ├── model-import.ts              Imported 3D models as furniture (#1179): GLB checks before decoding, on import and every stored load (container read as the loader reads it: declared length = file, JSON chunk first, BIN second, no repeats; counts capped before walking, every accessor inside its buffer view inside the BIN chunk, views and used accessors no larger than the BIN chunk together, standard attributes only, one buffer, no uri, extension allow-list everywhere, no instancing/rigs/morphs/animations/lines, triangle/vertex/texture-edge/total-pixel caps (per image and sampler) from a strict PNG/JPEG header walk), the form's first size and kept proportions (loads with the form)
     │   ├── model-ref.ts                 The light half of model-import (#1179): `isModelRef`, `itemModelRef` (a piece of My furniture only), `modelRefsOf`; read by the schema, the scene and the GLB export
-    │   ├── model-store.ts               Imported models' GLB bytes in their own IndexedDB under the SHA-256 of the bytes (#1179): strict write read back, session copy, hash-checked reads, nothing in a tour, never deleted
+    │   ├── model-store.ts               Imported models' GLB bytes in their own IndexedDB under the SHA-256 of the bytes (#1179): strict write read back, session copy, hash-checked reads, nothing in a tour, deleted only by the clean-up (blob-sweep.ts)
     │   ├── clipboard.ts                 In-memory copy/paste: the selection normalised around its centroid, pasted with fresh ids (#153); or a copied room (#925)
     │   ├── copy-price.ts                What a copy is bought at (#1132): the source's own price, or its catalogue entry's when the source came free (duplicate, paste, sets, room copy, storey clone)
     │   ├── groups.ts                    Persistent group selection helpers (#154)
@@ -187,7 +188,7 @@ components/
     │   ├── plan-dimensions.ts           Pinned dimensions (#921): validity, caps and clamps for the schema and reducer; ends on an outer wall follow a resize or a cut
     │   ├── plan-notes.ts                Text notes on the plan (#1181): clean text and caps for the schema and reducer, the shared line wrap (plan, SVG, DXF), notes the walls passed come back inside on a resize or a cut, anchors to the millimetre, the storey and house caps
     │   ├── plan-image-ref.ts            The light half of the plan image store (#936): ref checks, the images this tab confirmed stored, a save's compact form; loads the store on first use
-    │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; nothing is ever deleted (an older tab's undo can name an image again)
+    │   ├── plan-image-store.ts          Floor-plan images in IndexedDB keyed by SHA-256 (#936, loaded with import()): stored and read back before a save names one by ref, loads swap it back (every storey's), files inline it; without IndexedDB it stays inline; deleted only by the clean-up (blob-sweep.ts)
     │   ├── user-images.ts               The player's own images (#1111): photo types, surface-image validation, refs a house names, the share link's stripped copy, the reducer's photo and finish edits; the stored-image signal, told to other tabs on a BroadcastChannel (#1163; without one a tab retries when shown again)
     │   ├── user-image-store.ts          The player's own images kept in the plan-image IndexedDB under the same SHA-256 ref, plus a session copy (#1111, loaded with import()): import (shrunk to 1280 px JPEG), read, a file's carried images and putting them back
     │   ├── opening-snap.ts              Door/window snap + shared wall-mount settle rule
@@ -613,6 +614,7 @@ components/
     │   ├── use-career.ts                The career save as React state, and what it locks in game mode: catalogue tiles, the storey limit (#1025, #1026)
     │   ├── use-t.ts                     The translate function for a component, re-rendering on a language change (#1038)
     │   ├── use-service-worker.ts        Registers the offline worker once the first frame is on screen (#933)
+    │   ├── use-blob-sweep.ts            Runs the clean-up of unused images and models (#1269) once per page load, 30 s after the start; never in a tour
     │   ├── use-visit-count.ts           Sends the anonymous page view once the first frame is on screen and the page is idle, with the path from the hash it opened with (#1037)
     │   ├── use-update-prompt.ts         "A new version is ready · Reload", or "This tab is on an older version" after another tab updated, only in a calm moment (no drag, dialog, text field, EXPLORE, photo mode, walk, ghost, wall draft or drawing), again after 30 min, 3 at most; Reload saves first and names a newer save (#933)
     │   ├── roving-keys.ts               The arrow keys of a tablist or radio group: one tab stop, arrows activate (#434, #646)

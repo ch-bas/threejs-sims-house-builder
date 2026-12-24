@@ -151,6 +151,7 @@ export const storage: Translation<typeof en> = {
   tenantAlbum: 'Fotoğraf albümü',
   albumPhotos: (p) => `${n(p)} fotoğraf`,
   albumApart: 'Bu tarayıcının veritabanında, yukarıdaki alanın dışında saklanır. Yedekler fotoğrafları içermez.',
+  sweptBlobs: (p) => `Veritabanından silindi: ${n(p)} kullanılmayan görsel ve model`,
 
   // lib/plan-image-ref.ts
   planImageGone:

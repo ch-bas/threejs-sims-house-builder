@@ -15,19 +15,18 @@
  * - A ref is only ever turned back into the image whose hash it is; a record
  *   that doesn't hash to its key is treated as missing.
  * - Each storey has its own image; a house names up to one per storey.
- * - Nothing is ever deleted here: houses in the library, restore points,
- *   kept versions, recovered copies, other tabs and older builds may still
- *   name an image, and an older tab's undo can name one again.
+ * - Nothing is deleted here: houses in the library, restore points, kept
+ *   versions, recovered copies, other tabs and older builds may still name
+ *   an image, and an older tab's undo can name one again. The clean-up
+ *   (#1269, `lib/blob-sweep.ts`) removes what nothing has named for a while.
  * - The player's own photos and finishes (#1111, `lib/user-image-store.ts`)
- *   share this store under the same kind of ref. A clean-up (#936) must
- *   count as in use every `photoRef` on an item and every `ref` of a
- *   `floorImage`, `wallImage`, partition `image`/`imageB`, wherever a house
- *   is kept (`userImageRefsInJson` finds them in any stored text).
+ *   share this store under the same kind of ref.
  *
  * No React and no Three.js. Loaded with `import()` through
  * `lib/plan-image-ref.ts`, which holds what a save needs at once.
  */
 
+import { spareBlob, type BlobDatabase } from './blob-sweep';
 import {
   PLAN_IMAGE_WAIT_MS,
   compactPlanImage,
@@ -83,6 +82,7 @@ function isImageDataUrl(value: unknown): value is string {
 export const PLAN_IMAGE_DB_NAME = 'standalone-room-organizer-plan-images';
 const DB_VERSION = 1;
 const IMAGES = 'images';
+export const PLAN_IMAGE_RECORDS: BlobDatabase = { database: PLAN_IMAGE_DB_NAME, objectStore: IMAGES };
 
 interface ImageRecord {
   ref: string;
@@ -160,6 +160,7 @@ export async function createIndexedDbPlanImageBackend(factory: IDBFactory): Prom
       await transactionDone(transaction);
     },
     async get(ref) {
+      spareBlob(ref);
       const transaction = await begin('readonly');
       const record = (await requestResult(transaction.objectStore(IMAGES).get(ref))) as Partial<ImageRecord> | undefined;
       return record && record.ref === ref && typeof record.image === 'string' ? record.image : null;

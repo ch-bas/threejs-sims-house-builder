@@ -151,6 +151,7 @@ export const storage: Translation<typeof en> = {
   tenantAlbum: 'フォトアルバム',
   albumPhotos: (p) => plural(n(p), { other: '{count} 枚の写真' }, 'ja'),
   albumApart: 'このブラウザのデータベースに、上の容量とは別に保存されます。バックアップに写真は含まれません。',
+  sweptBlobs: (p) => plural(n(p), { other: 'データベースから削除: 未使用の画像とモデル {count} 件' }, 'ja'),
 
   planImageGone:
     '間取り図の画像はもうこのブラウザーのストレージにありません（ブラウザーが消去した可能性があります）。画像を含むバックアップから復元するか、もう一度アップロードしてください。',
