@@ -599,7 +599,7 @@ export const ROOM_TEMPLATES = {
     templateOpening('window-3', 'window', 'south', -1.2, { width: 7, depth: 6 }),
   ]),
   twoStory: {
-    name: 'Two-Story Home',
+    name: 'Two-Storey Home',
     width: 6,
     height: 5,
     floors: [
