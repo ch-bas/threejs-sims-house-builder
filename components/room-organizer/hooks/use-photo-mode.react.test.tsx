@@ -215,13 +215,10 @@ describe('photo mode (#626)', () => {
     });
     render(<Harness renderer={renderer} invalidate={invalidate} />);
     act(() => enterPhotoMode());
-    await act(async () => {
-      screen.getByRole('button', { name: 'Take photo' }).click();
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    });
+    act(() => screen.getByRole('button', { name: 'Take photo' }).click());
+    await waitFor(() => expect(clicked).toEqual(['my-home-photo.png']));
     expect(calls).toEqual(['ratio 2', 'size', 'render@2', 'toBlob@2', 'ratio 1', 'size']);
     expect(invalidate).toHaveBeenCalled();
-    expect(clicked).toEqual(['my-home-photo.png']);
     click.mockRestore();
     URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = revokeObjectURL;
@@ -231,10 +228,7 @@ describe('photo mode (#626)', () => {
     const { renderer } = fakeRenderer(new Blob(['png'], { type: 'image/png' }));
     render(<Harness renderer={renderer} />);
     act(() => enterPhotoMode());
-    await act(async () => {
-      screen.getByRole('button', { name: 'Save to album' }).click();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    act(() => screen.getByRole('button', { name: 'Save to album' }).click());
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Kept until the tab closes'));
     const albumButton = await screen.findByRole('button', { name: 'Album, 1 photo' });
     act(() => albumButton.click());
@@ -245,11 +239,8 @@ describe('photo mode (#626)', () => {
     // jsdom can't decode images: the album has no IndexedDB and keeps the PNG for the session.
     expect(album.textContent).toContain('these photos go when the tab closes');
     const answers = autoAnswerConfirms(true);
-    await act(async () => {
-      screen.getByRole('button', { name: 'Delete photo taken just now' }).click();
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(answers.asked[0]?.danger).toBe(true);
+    act(() => screen.getByRole('button', { name: 'Delete photo taken just now' }).click());
+    await waitFor(() => expect(answers.asked[0]?.danger).toBe(true));
     answers.stop();
     expect(await screen.findByRole('button', { name: 'Album, 0 photos' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Album' }).textContent).toContain('No photos of this house yet');
@@ -488,10 +479,7 @@ describe('photo mode (#626)', () => {
       </>,
     );
     act(() => enterPhotoMode());
-    await act(async () => {
-      screen.getByRole('button', { name: 'Save to album' }).click();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    act(() => screen.getByRole('button', { name: 'Save to album' }).click());
     await waitFor(() => expect(confirmOpen()).toBe(true));
     act(() => leavePhotoMode());
     await waitFor(() => expect(confirmOpen()).toBe(false));
