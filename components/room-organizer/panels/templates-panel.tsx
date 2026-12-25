@@ -22,7 +22,7 @@ export const TEMPLATE_LABELS: Readonly<Record<RoomTemplateKey, string>> = {
   kitchen: '🍳 Kitchen',
   bathroom: '🛁 Bathroom',
   studio: '🏠 Studio Apartment',
-  twoStory: '🏡 Two-Story Home',
+  twoStory: '🏡 Two-Storey Home',
   // #1114
   officeGuest: '🛏️ Home Office / Guest Room',
   inLawSuite: '🏠 Ground-Floor In-Law Suite',

@@ -273,7 +273,7 @@ export const catalogue = {
   'theme:rustic:description': 'Warm browns, weathered wood, earthy tones.',
   'theme:minimalist': 'Minimalist',
   'theme:minimalist:description': 'Whites, blacks, and one accent colour.',
-  'theme:cozy': 'Cozy',
+  'theme:cozy': 'Cosy',
   'theme:cozy:description': 'Soft browns, oranges, plush textures.',
   'theme:tropical': 'Tropical',
   'theme:tropical:description': 'Vibrant greens, sea blues, sandy tones.',
@@ -297,7 +297,7 @@ export const catalogue = {
   'template:kitchen': 'Kitchen',
   'template:bathroom': 'Bathroom',
   'template:studio': 'Studio Apartment',
-  'template:twoStory': 'Two-Story Home',
+  'template:twoStory': 'Two-Storey Home',
 
   // Room shapes.
   'shape:rectangle': 'Rectangle',

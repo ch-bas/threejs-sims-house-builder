@@ -113,6 +113,12 @@ describe('catalogue names (#1041)', () => {
     expect(openingStyleLabel('door', 'bifold')).toBe('Bi-fold');
   });
 
+  it('spells the template and theme names the British way (#1311)', () => {
+    expect(templateLabel('twoStory')).toBe('Two-Storey Home');
+    expect(ROOM_TEMPLATES.twoStory.name).toBe('Two-Storey Home');
+    expect(themeLabel('cozy')).toBe('Cosy');
+  });
+
   it('translates the lists in German and Turkish', async () => {
     await setLanguage('de');
     expect(categoryLabel('seating')).toBe('Sitzmöbel');

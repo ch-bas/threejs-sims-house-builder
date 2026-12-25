@@ -84,7 +84,7 @@ const THEMES: Record<ThemeKey, ThemeDefinition> = {
   },
   cozy: {
     key: 'cozy',
-    label: 'Cozy',
+    label: 'Cosy',
     icon: '🛋️',
     description: 'Soft browns, oranges, plush textures.',
     floorColor: '#d7ccc8',
