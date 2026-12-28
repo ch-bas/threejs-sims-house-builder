@@ -87,17 +87,26 @@ describe('sitting down at a table from the side (#1203)', () => {
       const watch = ['Bip01_Pelvis', 'Bip01_Head', 'Bip01_L_Hand', 'Bip01_R_Hand', 'Bip01_L_Toe0', 'Bip01_R_Toe0', 'Bip01_L_Calf', 'Bip01_R_Calf'];
       let last: THREE.Vector3[] | null = null;
       let jump = 0;
+      let cutJump = 0;
+      let lastMode = npc.mode;
       const modes = new Set<string>();
       const track = () => {
         npc.group.updateMatrixWorld(true);
         const now = watch.map(bone);
         // The hips and the head move at most a walking step a frame (30 a
-        // second): a pop at a cut would be more. A seeded walk reaches
-        // 0.0452 m (#1309), so keep a little room above that.
+        // second): a pop at a cut would be more. The walk away sets the
+        // limit, not a cut: at the top speed (1.1 m/s) the head moves
+        // 0.0457 m a frame (#1309), a broken cut 0.4 m and more.
         if (last && (npc.mode === 'sitDown' || npc.mode === 'seated' || npc.mode === 'standUp' || npc.mode === 'leaveSeat')) {
-          jump = Math.max(jump, now[0]!.distanceTo(last[0]!), now[1]!.distanceTo(last[1]!));
+          const moved = Math.max(now[0]!.distanceTo(last[0]!), now[1]!.distanceTo(last[1]!));
+          jump = Math.max(jump, moved);
+          // The frames where the mode changes (turn to sitDown, sitDown to
+          // seated, seated to standUp, standUp to leaveSeat) get their own,
+          // tighter limit below: the walk would hide a small slip there.
+          if (npc.mode !== lastMode) cutJump = Math.max(cutJump, moved);
         }
         last = now;
+        lastMode = npc.mode;
         modes.add(npc.mode);
         // The hips, the head and the hands never in the table (over it they
         // may lean, the legs go under it), nothing in the other chair.
@@ -135,9 +144,13 @@ describe('sitting down at a table from the side (#1203)', () => {
       expect(npc.position.x).toBeLessThan(seat.x - 0.3);
       expect(inside(chair, npc.position.x, npc.position.z)).toBe(false);
       expect(jump, `seed ${seed}`).toBeLessThan(0.05);
+      // At a cut the two clips meet in the same pose: 0.0115 m at most over
+      // 3000 seeds. 0.02 leaves that most of its size again in room and is
+      // well under the smallest slip seen, a cut without its yaw (0.034 m).
+      expect(cutJump, `seed ${seed}, at a cut`).toBeLessThan(0.02);
       expect(modes.has('turn')).toBe(true);
     }
-  });
+  }, 30_000);
 
   it('at the middle of the long side it sits down from the side and, its left taken by the table, gets up the regular way', () => {
     const middle = item('chair', 'dining-chair', -0.2, 0.4 + 0.225 + 0.05, 0.45, 0.45, Math.PI, 0.9);
