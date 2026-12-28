@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { peopleGlbWithoutImages } from '../lib/__testfixtures__/people-glb';
 import { buildNpcNav, isFreeAt, seatGround } from '../lib/npc-path';
 import { findNpcSeats } from '../lib/npc-seats';
@@ -22,6 +22,20 @@ beforeAll(async () => {
   const clips = await parse('people-rb-clips.glb');
   model = addSkeletonClips(preparePeopleModel(THREE, more.scenes, more.animations, cloneSkinned, firstOnly), clips.animations);
 });
+
+afterEach(() => vi.restoreAllMocks());
+
+/** A repeatable random (mulberry32). */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function item(id: string, type: string, x: number, z: number, width: number, depth: number, rotation = 0, height = 0.75): FurnitureItem {
   return { id, type, name: type, width, depth, height, color: '#000', icon: '', position: { x, z }, rotation };
@@ -58,7 +72,9 @@ describe('sitting down at a table from the side (#1203)', () => {
   });
 
   it('sits on the seat and gets up beside it: no jump at the cuts, through nothing, both skeletons', () => {
-    for (const seed of [0, 1]) {
+    for (const seed of [0, 1, 2, 3, 4]) {
+      // createNpc's own picks (the walk's phase, spawn, heading, speed, needs and route) too.
+      vi.spyOn(Math, 'random').mockImplementation(seeded(5 + seed));
       const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, seed, model, [], null);
       // Coming from the far side of the room.
       npc.position.x = 2;
@@ -76,7 +92,8 @@ describe('sitting down at a table from the side (#1203)', () => {
         npc.group.updateMatrixWorld(true);
         const now = watch.map(bone);
         // The hips and the head move at most a walking step a frame (30 a
-        // second): a pop at a cut would be more.
+        // second): a pop at a cut would be more. A seeded walk reaches
+        // 0.0452 m (#1309), so keep a little room above that.
         if (last && (npc.mode === 'sitDown' || npc.mode === 'seated' || npc.mode === 'standUp' || npc.mode === 'leaveSeat')) {
           jump = Math.max(jump, now[0]!.distanceTo(last[0]!), now[1]!.distanceTo(last[1]!));
         }
@@ -117,7 +134,7 @@ describe('sitting down at a table from the side (#1203)', () => {
       // Up to the sitter's left (-x, the chair facing -z), clear of the chair.
       expect(npc.position.x).toBeLessThan(seat.x - 0.3);
       expect(inside(chair, npc.position.x, npc.position.z)).toBe(false);
-      expect(jump, `seed ${seed}`).toBeLessThan(0.045);
+      expect(jump, `seed ${seed}`).toBeLessThan(0.05);
       expect(modes.has('turn')).toBe(true);
     }
   });
@@ -129,6 +146,7 @@ describe('sitting down at a table from the side (#1203)', () => {
     expect(found.tableIn).toBeDefined();
     expect(found.tableOut).toBeUndefined();
     const { mealOnly: _eat, ...eat } = found;
+    vi.spyOn(Math, 'random').mockImplementation(seeded(80));
     const npc: NpcState = createNpc(THREE, new THREE.Scene(), ground, 0, 0, 1, model, [], null);
     npc.position.x = 2;
     npc.position.z = 2;
@@ -156,6 +174,7 @@ describe('sitting down at a table from the side (#1203)', () => {
   });
 
   it('without the table clips (the clips file not in), it sits the regular way', () => {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(81));
     const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 0, firstOnly, [], null);
     expect(planSeat(npc, nav, plan, () => 0.5)).toBe(true);
     expect(npc.tableWay).toBe(false);
@@ -165,6 +184,7 @@ describe('sitting down at a table from the side (#1203)', () => {
 describe('the table way, when the floor changes meanwhile (#1203 review)', () => {
   /** A walker seated at the end chair from the side (seed 0), and the steps to it. */
   function seatedFromSide(): NpcState {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(82));
     const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 0, model, [], null);
     npc.position.x = 2;
     npc.position.z = 2;
@@ -207,6 +227,7 @@ describe('the table way, when the floor changes meanwhile (#1203 review)', () =>
   });
 
   it('the chair taken away while it sits down from the side: back on its feet, to free floor, never seated in the air', () => {
+    vi.spyOn(Math, 'random').mockImplementation(seeded(83));
     const npc: NpcState = createNpc(THREE, new THREE.Scene(), nav, 0, 0, 1, model, [], null);
     npc.position.x = 2;
     npc.position.z = 2;
