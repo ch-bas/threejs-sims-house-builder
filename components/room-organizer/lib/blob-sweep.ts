@@ -137,8 +137,10 @@ export async function sweepBlobs({ storage, stores, otherText, heldText, onlyTab
     // A mark from the future (the clock was wrong) starts again.
     if (!named.has(ref) && !elsewhere.has(ref)) unnamed[ref] = Math.min(before.unnamed[ref] ?? now, now);
   }
-  storage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ ...before, sweptAt: now, unnamed } satisfies SweepRecord));
-  if (!alone || held === null) return freed;
+  // A held-back run still leaves the marks, but does not use up the day's run.
+  const allowed = alone && held !== null;
+  storage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ ...before, sweptAt: allowed ? now : before.sweptAt, unnamed } satisfies SweepRecord));
+  if (!allowed) return freed;
 
   const mayDelete = (ref: string): boolean => {
     const since = parseRecord(storage.getItem(BLOB_SWEEP_KEY)).unnamed[ref];
