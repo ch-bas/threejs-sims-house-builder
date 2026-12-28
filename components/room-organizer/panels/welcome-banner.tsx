@@ -94,7 +94,7 @@ export function WelcomeBanner(): JSX.Element | null {
     // Closed first: a house already on screen asks before it is replaced,
     // and that question must not open under this dialog.
     dismiss();
-    void loadTemplate(ROOM_TEMPLATES[key]);
+    void loadTemplate(key);
   };
 
   const surprise = () => {
