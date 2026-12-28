@@ -317,9 +317,10 @@ describe('checkAccess limits', () => {
 
   it('checks a big furnished storey quickly', () => {
     const { cpuMs } = fastestCpu(() => checkAccess(furnished(20, 20), 0, 'iso'));
-    // Fastest-of-three local readings are ~90 ms; 600 ms guards against the
-    // access grid going quadratic while leaving room for slower CI runners.
-    expect(cpuMs).toBeLessThan(600);
+    // The fastest of three reads 55 to 110 ms here. 500 ms leaves a slower CI
+    // runner about five times that, and still catches every collider visiting
+    // the whole grid instead of its own window (540 to 590 ms; 600 let it by).
+    expect(cpuMs).toBeLessThan(500);
   });
 
   it('checks a 40 × 30 m storey on its coarser grid quickly', () => {
