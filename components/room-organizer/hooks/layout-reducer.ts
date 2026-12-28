@@ -549,11 +549,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       );
     case 'setFloorPattern':
       return withActiveFloor(state, (floor) =>
-        floor.floorPattern === action.pattern ? floor : { ...floor, floorPattern: action.pattern }
+        (floor.floorPattern ?? 'solid') === action.pattern ? floor : { ...floor, floorPattern: action.pattern }
       );
     case 'setWallPattern':
       return withActiveFloor(state, (floor) =>
-        floor.wallPattern === action.pattern ? floor : { ...floor, wallPattern: action.pattern }
+        (floor.wallPattern ?? 'solid') === action.pattern ? floor : { ...floor, wallPattern: action.pattern }
       );
     // Clamped like the room dimensions: an out-of-range height reaching
     // localStorage would fail validation on the next load (#113, #202).

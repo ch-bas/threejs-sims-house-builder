@@ -102,6 +102,33 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(layoutReducer(empty, { type: 'clearInteriorWalls' })).toBe(empty);
   });
 
+  const unsetNoOps: [string, LayoutAction][] = [
+    ['setFloorPattern with the Solid default', { type: 'setFloorPattern', pattern: 'solid' }],
+    ['setWallPattern with the Solid default', { type: 'setWallPattern', pattern: 'solid' }],
+  ];
+
+  it.each(unsetNoOps)('%s on a floor with no stored pattern (#1324)', (_label, action) => {
+    const state = stateWith([]);
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('choosing another pattern and returning to Solid still creates undo steps (#1324)', () => {
+    const state = stateWith([]);
+    const tiled = layoutReducer(state, { type: 'setFloorPattern', pattern: 'tile' });
+    expect(tiled).not.toBe(state);
+    expect(tiled.layout.floors[0]!.floorPattern).toBe('tile');
+    const solidFloor = layoutReducer(tiled, { type: 'setFloorPattern', pattern: 'solid' });
+    expect(solidFloor).not.toBe(tiled);
+    expect(solidFloor.layout.floors[0]!.floorPattern).toBe('solid');
+
+    const brick = layoutReducer(state, { type: 'setWallPattern', pattern: 'brick' });
+    expect(brick).not.toBe(state);
+    expect(brick.layout.floors[0]!.wallPattern).toBe('brick');
+    const solidWall = layoutReducer(brick, { type: 'setWallPattern', pattern: 'solid' });
+    expect(solidWall).not.toBe(brick);
+    expect(solidWall.layout.floors[0]!.wallPattern).toBe('solid');
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });
