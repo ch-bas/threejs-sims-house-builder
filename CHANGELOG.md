@@ -8,12 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2.10.1] - 2026-12-28
 
-**Follow-ups VII** is a handful of small fixes from contributors: renaming with the keyboard keeps your place, lengths pasted from a document are read, two names get their British spelling, and three tests that failed now and then are made steady. Thanks to [BalderSKY](https://github.com/BalderSKY), [shihabulminhaz](https://github.com/shihabulminhaz), [guobingke](https://github.com/guobingke), [umaisusmani](https://github.com/umaisusmani) and [prascli](https://github.com/prascli).
+**Follow-ups VII** is a handful of small fixes from contributors: renaming with the keyboard keeps your place, lengths pasted from a document are read, two names get their British spelling, and three tests that failed now and then are made steady. Thanks to [BalderSKY](https://github.com/BalderSKY), [shihabulminhaz](https://github.com/shihabulminhaz), [guobingke](https://github.com/guobingke), [umaisusmani](https://github.com/umaisusmani), [prascli](https://github.com/prascli) and [bryanlundberg](https://github.com/bryanlundberg).
 
 ### Fixed
 - Renaming a storey or a zone with the keyboard keeps focus on that row's rename button after Enter or Escape ([#1307](https://github.com/ch-bas/threejs-sims-house-builder/issues/1307))
 - A length with a fraction is read when the gap is a no-break or narrow space, as pasted from a document, such as 6 1/2" ([#1321](https://github.com/ch-bas/threejs-sims-house-builder/pull/1321))
 - The template is "Two-Storey Home" and the theme is "Cosy", in line with the rest of the app's British spelling ([#1311](https://github.com/ch-bas/threejs-sims-house-builder/issues/1311))
+- The storage clean-up of unused images and models runs again on the next visit when a second tab or an Undo notice held it back, instead of waiting a day ([#1325](https://github.com/ch-bas/threejs-sims-house-builder/issues/1325))
+- Questions and refusals about a template name it in the app's language, as the picker does ([#1327](https://github.com/ch-bas/threejs-sims-house-builder/issues/1327))
+- Clicking the Solid pattern that is already active no longer adds an undo step ([#1324](https://github.com/ch-bas/threejs-sims-house-builder/issues/1324))
+- The materials estimate gives every room its own label when a typed name such as "Kitchen (2)" meets two rooms called Kitchen ([#1328](https://github.com/ch-bas/threejs-sims-house-builder/pull/1328))
 
 ### Changed
 - The photo mode tests wait for the photo instead of a fixed delay ([#1308](https://github.com/ch-bas/threejs-sims-house-builder/issues/1308)), the table seating test seeds its random numbers and checks the cuts against their own limit ([#1309](https://github.com/ch-bas/threejs-sims-house-builder/issues/1309)), and the speed tests take the fastest of three readings ([#1310](https://github.com/ch-bas/threejs-sims-house-builder/issues/1310))

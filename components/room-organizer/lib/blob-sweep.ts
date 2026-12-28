@@ -18,6 +18,8 @@
  *   transaction that deletes, so a record that comes into use meanwhile
  *   stays. Where the tab can't say what it holds, nothing is deleted.
  * - When anything can't be read, the sweep stops there.
+ * - A run that was held back (another tab, or a tab that can't say what it
+ *   holds) leaves its marks but is not counted as the day's run (#1325).
  *
  * No React and no Three.js.
  */
@@ -28,7 +30,10 @@ import { safeGetItem, safeSetItem } from './safe-storage';
 export const BLOB_SWEEP_KEY = 'standalone-room-organizer-blob-sweep';
 /** How long a record stays after nothing names it any more. */
 export const SWEEP_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
-/** A sweep reads all of localStorage: once a day is plenty. */
+/**
+ * A sweep that was allowed to delete counts for a day. One that was held
+ * back does not: the next page load tries again.
+ */
 export const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 /** Held, shared, by every open tab. */
 const TAB_LOCK = 'standalone-room-organizer-tab';
