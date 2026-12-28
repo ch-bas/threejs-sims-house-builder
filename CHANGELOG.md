@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-28
+
+**Follow-ups VII** is a handful of small fixes from contributors: renaming with the keyboard keeps your place, lengths pasted from a document are read, two names get their British spelling, and three tests that failed now and then are made steady. Thanks to [BalderSKY](https://github.com/BalderSKY), [shihabulminhaz](https://github.com/shihabulminhaz), [guobingke](https://github.com/guobingke), [umaisusmani](https://github.com/umaisusmani) and [prascli](https://github.com/prascli).
+
+### Fixed
+- Renaming a storey or a zone with the keyboard keeps focus on that row's rename button after Enter or Escape ([#1307](https://github.com/ch-bas/threejs-sims-house-builder/issues/1307))
+- A length with a fraction is read when the gap is a no-break or narrow space, as pasted from a document, such as 6 1/2" ([#1321](https://github.com/ch-bas/threejs-sims-house-builder/pull/1321))
+- The template is "Two-Storey Home" and the theme is "Cosy", in line with the rest of the app's British spelling ([#1311](https://github.com/ch-bas/threejs-sims-house-builder/issues/1311))
+
+### Changed
+- The photo mode tests wait for the photo instead of a fixed delay ([#1308](https://github.com/ch-bas/threejs-sims-house-builder/issues/1308)), the table seating test seeds its random numbers and checks the cuts against their own limit ([#1309](https://github.com/ch-bas/threejs-sims-house-builder/issues/1309)), and the speed tests take the fastest of three readings ([#1310](https://github.com/ch-bas/threejs-sims-house-builder/issues/1310))
+
+### Security
+- Next.js 15.5.31, with its upstream security fixes; zustand 5.1.1 and the Radix label and slot packages follow. three.js stays at 0.187
+
 ## [2.10.0] - 2026-12-24
 
 **Storage clean-up** frees the space of floor-plan images, photos and imported models that no house uses any more. One that no save, library copy, restore point, undo step or clipboard names is marked and removed 30 days later; nothing is removed while another tab is open, and the Storage panel says what was freed. Thanks to [fazal-bhinder](https://github.com/fazal-bhinder) and [DYNOSuprovo](https://github.com/DYNOSuprovo).
@@ -1431,7 +1446,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.1...HEAD
+[2.10.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.2...v2.10.0
 [2.9.2]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.1...v2.9.2
 [2.9.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...v2.9.1
