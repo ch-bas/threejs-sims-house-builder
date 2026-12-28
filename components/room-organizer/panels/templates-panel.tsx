@@ -8,10 +8,10 @@ import { notWhileExploring, useExploring } from '../hooks/use-exploring';
 import { useStartChallenge } from '../hooks/use-start-challenge';
 import { useT } from '../hooks/use-t';
 import { CHALLENGES, challengeAchievementId, goalLabel, zoneHint } from '../lib/challenges';
-import { ROOM_TEMPLATES, type RoomTemplateKey } from '../lib/constants';
 import { formatMoney } from '../lib/format';
 import { templateLabel } from '../lib/i18n/names';
 import { subscribeHouseReplaced } from '../lib/restore-point';
+import type { RoomTemplateKey } from '../lib/constants';
 
 // A Record, not a list, so a template added to ROOM_TEMPLATES without a label
 // here fails the typecheck instead of silently missing from the select (#343).
@@ -39,7 +39,7 @@ export function templateName(key: RoomTemplateKey): string {
 export interface TemplatesPanelProps {
   /** Resolves false when the user declined replacing the current house. */
   /** Resolves true once the template replaced the house (after the in-app confirm, #649). */
-  onLoadTemplate(template: (typeof ROOM_TEMPLATES)[RoomTemplateKey]): Promise<boolean>;
+  onLoadTemplate(key: RoomTemplateKey): Promise<boolean>;
   /** The achievements unlocked: a brief completed once is marked done (#909). */
   unlocked?: ReadonlySet<string>;
 }
@@ -60,7 +60,7 @@ export function TemplatesPanel({ onLoadTemplate, unlocked }: TemplatesPanelProps
     });
   };
   const load = (key: RoomTemplateKey) => {
-    void onLoadTemplate(ROOM_TEMPLATES[key]).then((loaded) => {
+    void onLoadTemplate(key).then((loaded) => {
       if (loaded) setStatus(`${t('panelsBHouse.loadedTemplate', { name: templateLabel(key) })} ${t('panelsBHouse.undoBringsBack')}`);
     });
   };

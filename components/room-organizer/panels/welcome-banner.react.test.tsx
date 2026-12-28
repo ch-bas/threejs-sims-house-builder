@@ -72,7 +72,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
     render(<WelcomeBanner />);
     chooseHome();
     fireEvent.click(screen.getByRole('button', { name: 'Kitchen' }));
-    expect(loadTemplate).toHaveBeenCalledWith(ROOM_TEMPLATES.kitchen);
+    expect(loadTemplate).toHaveBeenCalledWith('kitchen');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -82,7 +82,7 @@ describe('WelcomeBanner start chooser (#721)', () => {
     chooseHome();
     fireEvent.click(screen.getByRole('button', { name: /Surprise me with a template/i }));
     expect(loadTemplate).toHaveBeenCalledTimes(1);
-    expect(Object.values(ROOM_TEMPLATES)).toContain(loadTemplate.mock.calls[0]![0]);
+    expect(Object.keys(ROOM_TEMPLATES)).toContain(loadTemplate.mock.calls[0]![0]);
   });
 
   it('does not open on a share link, or over a house the player built', () => {
