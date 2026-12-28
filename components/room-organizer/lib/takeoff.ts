@@ -283,12 +283,13 @@ export interface FacadeMeasure {
 
 /** Zone names made unique within a storey: the second room under "Kitchen" is "Kitchen (2)". */
 function uniqueZoneNames(names: readonly (string | null)[]): (string | null)[] {
-  const total = new Map<string, number>();
-  for (const name of names) if (name !== null) total.set(name, (total.get(name) ?? 0) + 1);
+  // A later room may already be named "Kitchen (2)" by the player.
+  const reserved = new Set(names);
   const seen = new Map<string, number>();
   return names.map((name) => {
-    if (name === null || (total.get(name) ?? 0) < 2) return name;
-    const count = (seen.get(name) ?? 0) + 1;
+    if (name === null) return null;
+    let count = (seen.get(name) ?? 0) + 1;
+    while (count > 1 && reserved.has(`${name} (${count})`)) count++;
     seen.set(name, count);
     return count === 1 ? name : `${name} (${count})`;
   });
