@@ -207,6 +207,9 @@ export function FloorSwitcher(): JSX.Element {
                     onKeyDown={(event) => {
                       if (isComposingKey(event)) return;
                       if (event.key === 'Enter') {
+                        // Prevented: focus moves to the rename button, and the
+                        // same key press would click it and reopen the field.
+                        event.preventDefault();
                         finishRename(index, true, true);
                       } else if (event.key === 'Escape') {
                         // Handled here: cancel the rename without also closing

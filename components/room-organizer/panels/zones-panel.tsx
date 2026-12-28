@@ -210,6 +210,10 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                         onKeyDown={(event) => {
                           if (isComposingKey(event)) return;
                           if (event.key === 'Enter') {
+                            // Prevented: focus moves to the rename button, and
+                            // the same key press would click it and reopen
+                            // the field.
+                            event.preventDefault();
                             endRename(zone, true, true);
                           } else if (event.key === 'Escape') {
                             // Cancel the rename without also closing the drawer (#152).

@@ -59,7 +59,9 @@ describe('FloorSwitcher rename focus (#1307)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
     const field = screen.getByRole('textbox', { name: 'Floor name' });
     fireEvent.change(field, { target: { value: 'Attic' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
+    // Prevented: in a browser the same key press would otherwise click the
+    // button that takes focus and open the field again.
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
     expect(layoutStore.getState().layout.floors[1]?.name).toBe('Attic');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Attic' }));
   });

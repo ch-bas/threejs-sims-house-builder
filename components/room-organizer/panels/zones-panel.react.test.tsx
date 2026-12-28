@@ -45,7 +45,9 @@ describe('ZonesPanel rename focus (#1307)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Living' }));
     const field = screen.getByRole('textbox', { name: 'Rename Living' });
     fireEvent.change(field, { target: { value: 'Kitchen' } });
-    fireEvent.keyDown(field, { key: 'Enter' });
+    // Prevented: in a browser the same key press would otherwise click the
+    // button that takes focus and open the field again.
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
     expect(updateZone).toHaveBeenCalledWith('z1', { name: 'Kitchen' });
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Living' }));
   });
