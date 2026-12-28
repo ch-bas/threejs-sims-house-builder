@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEditorViewActions, useLengthUnit, useViewSettings } from '../contexts';
@@ -38,6 +38,17 @@ export function FloorSwitcher(): JSX.Element {
   const touch = useMediaQuery(COARSE_POINTER_QUERY);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
+  // Keyboard rename closes into the row's rename button (#1307). Blur only
+  // commits and leaves focus where the pointer went.
+  const renameButtons = useRef(new Map<string, HTMLButtonElement>());
+  const restoreFocusTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (renaming !== null) return;
+    const id = restoreFocusTo.current;
+    if (!id) return;
+    restoreFocusTo.current = null;
+    renameButtons.current.get(id)?.focus();
+  }, [renaming]);
 
   // The career's storey limit in game mode (#1026), the app's otherwise.
   const { floorLimit } = useCareerLocks();
@@ -47,6 +58,14 @@ export function FloorSwitcher(): JSX.Element {
       ? t('careerProgress.floorsLocked', { level: floorLimit.nextLevel })
       : t('aHeader.maxFloors', { max: MAX_FLOORS });
   const canRemove = floors.length > 1;
+
+  const finishRename = (index: number, commit: boolean, restoreFocus: boolean) => {
+    const floor = floors[index];
+    if (!floor) return;
+    if (commit) actions.renameFloor(index, draft.trim() || floor.name);
+    if (restoreFocus) restoreFocusTo.current = floor.id;
+    setRenaming(null);
+  };
 
   // Render top-to-bottom (highest floor first) — matches real-world expectations.
   const orderedIndices = Array.from(
@@ -188,19 +207,15 @@ export function FloorSwitcher(): JSX.Element {
                     onKeyDown={(event) => {
                       if (isComposingKey(event)) return;
                       if (event.key === 'Enter') {
-                        actions.renameFloor(index, draft.trim() || floor.name);
-                        setRenaming(null);
+                        finishRename(index, true, true);
                       } else if (event.key === 'Escape') {
                         // Handled here: cancel the rename without also closing
                         // the drawer this sits in (#152).
                         event.preventDefault();
-                        setRenaming(null);
+                        finishRename(index, false, true);
                       }
                     }}
-                    onBlur={() => {
-                      actions.renameFloor(index, draft.trim() || floor.name);
-                      setRenaming(null);
-                    }}
+                    onBlur={() => finishRename(index, true, false)}
                     className="h-6 text-xs"
                   />
                 </div>
@@ -258,6 +273,10 @@ export function FloorSwitcher(): JSX.Element {
               </button>
               )}
               <Button
+                ref={(node) => {
+                  if (node) renameButtons.current.set(floor.id, node);
+                  else renameButtons.current.delete(floor.id);
+                }}
                 size="sm"
                 variant="ghost"
                 onClick={() => {
