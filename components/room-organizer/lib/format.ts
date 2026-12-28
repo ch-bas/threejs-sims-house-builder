@@ -229,7 +229,7 @@ const THOUSANDS_SPACE = /(?<=\d)[ \u00a0\u202f](?=\d{3}(?![\d/]))/g;
 
 /** "6 1/2" → 6.5, "1/2" → 0.5, "3.5" → 3.5; NaN for a zero denominator. */
 function amount(text: string): number {
-  const [whole, fraction] = text.includes('/') ? (text.includes(' ') ? text.split(/\s+/) : ['0', text]) : [text, undefined];
+  const [whole, fraction] = text.includes('/') ? (/\s/.test(text) ? text.split(/\s+/) : ['0', text]) : [text, undefined];
   if (fraction === undefined) return Number(whole);
   const [top = '', bottom = ''] = fraction.split('/');
   return Number(whole) + (Number(bottom) === 0 ? Number.NaN : Number(top) / Number(bottom));
