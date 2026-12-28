@@ -212,7 +212,7 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                     ) : (
                       <button
                         type="button"
-                        className="block max-w-full truncate text-left font-medium hover:underline"
+                        className="block h-6 max-w-full truncate text-left font-medium leading-6 hover:underline"
                         title={t('tail.rename')}
                         onClick={() => startRename(zone)}
                       >
