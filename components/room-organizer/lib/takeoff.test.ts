@@ -111,6 +111,23 @@ describe('measureRooms (#1105)', () => {
     expect(measureRooms(layout).map((room) => room.zoneName)).toEqual(['Kitchen', 'Kitchen (2)']);
   });
 
+  it('keeps a typed zone name when numbering rooms under another zone', () => {
+    const layout = makeLayout({
+      floors: [
+        makeFloor({
+          interiorWalls: [partition({ x1: -2, x2: -2 }), partition({ id: 'w2' })],
+          zones: [
+            { id: 'a', name: 'Office', color: '#fff', x: -4, z: -4, w: 4, d: 8 },
+            { id: 'b', name: 'Office (2)', color: '#fff', x: 0, z: -4, w: 4, d: 8 },
+          ],
+        }),
+      ],
+    });
+    const rooms = measureRooms(layout);
+    expect(rooms.find((room) => room.floorArea === 32)?.zoneName).toBe('Office (2)');
+    expect(rooms.filter((room) => room.floorArea === 16).map((room) => room.zoneName)).toEqual(['Office', 'Office (3)']);
+  });
+
   it('costs both faces of a stub and its skirting in the room it stands in', () => {
     const layout = makeLayout({ floors: [makeFloor({ interiorWalls: [{ id: 'stub', x1: 0, z1: -4, x2: 0, z2: 0, patternB: 'tile' }] })] });
     const rooms = measureRooms(layout);
