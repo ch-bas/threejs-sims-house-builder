@@ -129,6 +129,32 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(solidWall.layout.floors[0]!.wallPattern).toBe('solid');
   });
 
+  // The paint panel rings this swatch on a house that never painted its walls.
+  const UNPAINTED = '#e8dcc4';
+
+  it('setWallColor with the colour an unpainted wall already shows', () => {
+    const state = stateWith([], { wallColors: { east: '#222222' } });
+    for (const wall of ['north', 'south', 'west'] as const) {
+      expect(layoutReducer(state, { type: 'setWallColor', wall, color: UNPAINTED })).toBe(state);
+    }
+    const bare = stateWith([]);
+    expect(layoutReducer(bare, { type: 'setWallColor', wall: 'north', color: UNPAINTED })).toBe(bare);
+    expect(bare.layout.floors[0]!.wallColors).toBeUndefined();
+  });
+
+  it('painting a wall and returning to the unpainted colour still creates undo steps', () => {
+    const state = stateWith([]);
+    const red = layoutReducer(state, { type: 'setWallColor', wall: 'north', color: '#c93b3b' });
+    expect(red).not.toBe(state);
+    const back = layoutReducer(red, { type: 'setWallColor', wall: 'north', color: UNPAINTED });
+    expect(back).not.toBe(red);
+    expect(back.layout.floors[0]!.wallColors).toEqual({ north: UNPAINTED });
+    // A stored colour that happens to be the unpainted one stays stored, and resets as before.
+    expect(layoutReducer(back, { type: 'setWallColor', wall: 'north', color: UNPAINTED })).toBe(back);
+    const reset = layoutReducer(back, { type: 'setWallColor', wall: 'north', color: null });
+    expect(reset.layout.floors[0]!.wallColors).toEqual({});
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });

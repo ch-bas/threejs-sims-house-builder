@@ -13,7 +13,7 @@ import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInpu
 import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
 import { isWallFitting } from '../lib/electrical-types';
 import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCover, type BalconyPatch } from '../lib/extensions';
-import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
+import { clearFacade, outsideColor, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
 import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, isInsideBuilding, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
@@ -573,7 +573,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     case 'setWallColor':
       return withActiveFloor(state, (floor) => {
-        if ((action.color ?? undefined) === floor.wallColors?.[action.wall]) return floor;
+        const stored = floor.wallColors?.[action.wall];
+        if ((action.color ?? undefined) === stored) return floor;
+        // A wall never painted shows the unpainted colour, and its swatch is the
+        // ringed one: picking it is no edit, and nothing is stored for it.
+        if (stored === undefined && action.color === outsideColor({}, action.wall)) return floor;
         const next = { ...(floor.wallColors ?? {}) };
         if (action.color === null) delete next[action.wall];
         else next[action.wall] = action.color;
