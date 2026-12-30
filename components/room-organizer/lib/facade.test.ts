@@ -54,6 +54,31 @@ describe('setFacadePattern / setFacadeColor (#918)', () => {
     expect(plain).not.toHaveProperty('facade');
     expect(clearFacade(floor)).not.toHaveProperty('facade');
   });
+
+  it('drops the outside colour or pattern when set back to match the inside (#1341)', () => {
+    const unpainted = makeFloor();
+    const redNorth = setFacadeColor(unpainted, 'north', '#aa3333');
+    expect(redNorth.facade).toEqual({ colors: { north: '#aa3333' } });
+    const backToCream = setFacadeColor(redNorth, 'north', '#E8DCC4');
+    expect(backToCream).not.toHaveProperty('facade');
+    expect(clearFacade(backToCream)).toBe(backToCream);
+
+    const paintedInside = makeFloor({ wallColors: { north: '#123456' } });
+    const whiteOutside = setFacadeColor(paintedInside, 'north', '#ffffff');
+    const backToInside = setFacadeColor(whiteOutside, 'north', '#123456');
+    expect(backToInside).not.toHaveProperty('facade');
+
+    const brickOutside = setFacadePattern(makeFloor(), 'brick');
+    expect(brickOutside.facade).toEqual({ pattern: 'brick' });
+    const backToSolid = setFacadePattern(brickOutside, 'solid');
+    expect(backToSolid).not.toHaveProperty('facade');
+    expect(clearFacade(backToSolid)).toBe(backToSolid);
+
+    const plasterInside = makeFloor({ wallPattern: 'plaster' });
+    const sidingOutside = setFacadePattern(plasterInside, 'siding');
+    const backToPlaster = setFacadePattern(sidingOutside, 'plaster');
+    expect(backToPlaster).not.toHaveProperty('facade');
+  });
 });
 
 describe('facade in the schema (#918)', () => {
