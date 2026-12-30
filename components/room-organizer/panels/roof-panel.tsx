@@ -235,6 +235,8 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
   const t = useT();
   const widthId = useId();
   const offsetId = useId();
+  const nameId = useId();
+  const removeId = useId();
   const preset = dormerPresetOf(dormer);
   const onSlope = sides.includes(dormer.side);
   // The fields clamp to what the slope can take, so the value shown is the
@@ -247,8 +249,8 @@ function DormerRow({ dormer, index, sides }: { dormer: DormerSpec; index: number
   return (
     <div className="space-y-2 rounded-md border p-2" aria-label={t('panelsBBuild.dormer', { number: index + 1 })} role="group">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium">{t('panelsBBuild.dormer', { number: index + 1 })}</span>
-        <Button variant="ghost" size="sm" className="text-xs" onClick={() => actions.removeDormer(dormer.id)}>
+        <span id={nameId} className="text-xs font-medium">{t('panelsBBuild.dormer', { number: index + 1 })}</span>
+        <Button id={removeId} aria-labelledby={`${removeId} ${nameId}`} variant="ghost" size="sm" className="text-xs" onClick={() => actions.removeDormer(dormer.id)}>
           {t('panelsBBuild.remove')}
         </Button>
       </div>
