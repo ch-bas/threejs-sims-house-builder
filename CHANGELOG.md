@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [2.10.1] - 2026-12-28
+## [2.10.1] - 2026-12-30
 
 **Follow-ups VII** is a handful of small fixes from contributors: renaming with the keyboard keeps your place, lengths pasted from a document are read, two names get their British spelling, and three tests that failed now and then are made steady. Thanks to [BalderSKY](https://github.com/BalderSKY), [shihabulminhaz](https://github.com/shihabulminhaz), [guobingke](https://github.com/guobingke), [umaisusmani](https://github.com/umaisusmani), [prascli](https://github.com/prascli) and [bryanlundberg](https://github.com/bryanlundberg).
 
