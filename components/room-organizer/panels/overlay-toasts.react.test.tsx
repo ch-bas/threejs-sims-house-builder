@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishMoveIn, mountMoveInDriverForTests, playMoveIn, resetMoveInRevealForTests } from '../hooks/use-move-in-reveal';
@@ -273,6 +273,160 @@ describe('notice focus (#704)', () => {
     });
     expect(shown('Removed Sofa')).toBe(false);
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+/**
+ * A notice closed by a key with nowhere to hand focus back to: it came from
+ * <body>, or from a control that is gone or disabled by now.
+ */
+describe('a notice closed by keyboard with nothing to go back to', () => {
+  /** A click made by Enter or Space counts no presses; the mouse counts one. */
+  const press = (button: HTMLElement, how: 'keyboard' | 'mouse'): void => {
+    act(() => {
+      fireEvent.click(button, { detail: how === 'keyboard' ? 0 : 1 });
+    });
+  };
+  const settle = () => act(async () => {});
+  const raise = (run: () => void = vi.fn()): HTMLElement => {
+    act(() => {
+      notify('Removed Sofa', 'info', { action: { label: 'Undo', run } });
+    });
+    return screen.getByRole('button', { name: /^Undo/ });
+  };
+
+  function Page({ modal = false }: { modal?: boolean }) {
+    return (
+      <>
+        <button type="button" data-focus-home="">
+          Panels
+        </button>
+        {modal && <div role="dialog" aria-modal="true" aria-label="Question" />}
+        <StatusToastHost />
+      </>
+    );
+  }
+
+  it.each([
+    ['Undo', /^Undo/],
+    ['Dismiss', /^Dismiss$/],
+  ])('%s, focused from the page and pressed by key, hands focus to the home control', async (_label, name) => {
+    render(<Page />);
+    raise();
+    expect(document.activeElement).toBe(document.body);
+    const button = screen.getByRole('button', { name });
+    act(() => button.focus());
+    press(button, 'keyboard');
+    await settle();
+    expect(shown('Removed Sofa')).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Panels' }));
+  });
+
+  it('a click moves focus nowhere', async () => {
+    render(<Page />);
+    const undo = raise();
+    act(() => undo.focus());
+    press(undo, 'mouse');
+    await settle();
+    expect(shown('Removed Sofa')).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves the next step to an open modal', async () => {
+    render(<Page modal />);
+    const undo = raise();
+    act(() => undo.focus());
+    press(undo, 'keyboard');
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('never takes focus back from where the closing step put it', async () => {
+    render(
+      <>
+        <Page />
+        <button type="button">Elsewhere</button>
+      </>
+    );
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    const undo = raise(() => elsewhere.focus());
+    act(() => undo.focus());
+    press(undo, 'keyboard');
+    await settle();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('never takes focus back from where it went just after', async () => {
+    render(
+      <>
+        <Page />
+        <button type="button">Elsewhere</button>
+      </>
+    );
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    const undo = raise(() => queueMicrotask(() => elsewhere.focus()));
+    act(() => undo.focus());
+    press(undo, 'keyboard');
+    await settle();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  /** The drawer: a dialog whose button asked, then went disabled under the edit. */
+  function Drawer({ onUndo }: { onUndo?: (enable: () => void) => void }) {
+    const [spent, setSpent] = useState(false);
+    return (
+      <>
+        <button type="button" data-focus-home="">
+          Panels
+        </button>
+        {/* Ahead of the drawer, as in the editor: the notice goes before the button comes back. */}
+        <StatusToastHost />
+        <div role="dialog" tabIndex={-1} aria-label="Side panels">
+          <button
+            type="button"
+            disabled={spent}
+            onClick={() => notify('Removed Sofa', 'info', { action: { label: 'Undo', run: () => onUndo?.(() => setSpent(false)) } })}
+          >
+            Clear
+          </button>
+          <button type="button" onClick={() => setSpent(true)}>
+            Spend
+          </button>
+        </div>
+      </>
+    );
+  }
+  const openDrawer = (onUndo?: (enable: () => void) => void): HTMLElement => {
+    render(<Drawer {...(onUndo ? { onUndo } : {})} />);
+    const clear = screen.getByRole('button', { name: 'Clear' });
+    act(() => clear.focus());
+    act(() => clear.click());
+    act(() => screen.getByRole('button', { name: /^Undo/ }).focus());
+    act(() => screen.getByRole('button', { name: 'Spend' }).click());
+    expect(clear).toHaveProperty('disabled', true);
+    return clear;
+  };
+
+  it('goes back to the button it came from when the Undo enables it again', async () => {
+    const clear = openDrawer((enable) => enable());
+    press(screen.getByRole('button', { name: /^Undo/ }), 'keyboard');
+    await settle();
+    expect(clear).toHaveProperty('disabled', false);
+    expect(document.activeElement).toBe(clear);
+  });
+
+  it('stays in the dialog of a button that is still disabled', async () => {
+    openDrawer();
+    press(screen.getByRole('button', { name: /^Dismiss$/ }), 'keyboard');
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Side panels' }));
+  });
+
+  it('a click leaves a disabled opener alone', async () => {
+    openDrawer();
+    press(screen.getByRole('button', { name: /^Dismiss$/ }), 'mouse');
+    await settle();
+    expect(document.activeElement).toBe(document.body);
   });
 });
 
