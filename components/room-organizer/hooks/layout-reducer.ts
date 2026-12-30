@@ -1,11 +1,13 @@
 import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, switchHardBudget, withFunds } from '../lib/budget';
 import { catalogFields } from '../lib/catalog-variants';
 import {
+  DEFAULT_FLOOR_PLAN_OPACITY,
   DEFAULT_ROOF,
   FURNITURE_CATALOG,
   MAX_FLOORS,
   MAX_ITEM_DIMENSION,
   MAX_ROOM_DIMENSION,
+  ROOF_STYLE_DEFAULT_COLORS,
 } from '../lib/constants';
 import { pricedCopy } from '../lib/copy-price';
 import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
@@ -62,6 +64,7 @@ import {
   entrancePlanOutline,
   entranceWithinStorey,
   sameEntrance,
+  windowSillHeight,
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
@@ -644,16 +647,17 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     }
     case 'setFloorPlanTransform':
       return withPlan(state, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
-    // Clamped like every other channel the schema bounds (#418).
+    // Clamped like every other channel the schema bounds (#418). A plan that
+    // stores no opacity or fit shows the default: that value again is no edit.
     case 'setFloorPlanOpacity':
       return withPlan(state, state.activeFloorIndex, (plan) => {
         if (!Number.isFinite(action.opacity)) return plan;
         const opacity = Math.min(1, Math.max(0, action.opacity));
-        return plan.floorPlanOpacity === opacity ? plan : { ...plan, floorPlanOpacity: opacity };
+        return (plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) === opacity ? plan : { ...plan, floorPlanOpacity: opacity };
       });
     case 'setFloorPlanFitMode':
       return withPlan(state, state.activeFloorIndex, (plan) =>
-        plan.floorPlanFitMode === action.mode ? plan : { ...plan, floorPlanFitMode: action.mode }
+        (plan.floorPlanFitMode ?? 'stretch') === action.mode ? plan : { ...plan, floorPlanFitMode: action.mode }
       );
     // The drawing or an underlay (#920): 'drawing' is stored as no key, as old saves have it.
     case 'setFloorPlanMode':
@@ -683,7 +687,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     case 'setRoofColor':
       return withLayout(state, (layout) => {
-        if (layout.roof?.color === action.color) return layout;
+        // A roof with no colour of its own shows its style's: that one again is no edit.
+        if ((layout.roof?.color ?? ROOF_STYLE_DEFAULT_COLORS[layout.roof?.style ?? 'none']) === action.color) return layout;
         return { ...layout, roof: { ...(layout.roof ?? { style: 'none' }), color: action.color } };
       });
 
@@ -936,7 +941,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (item.locked || item.type !== 'window') return null;
         if (action.sillHeight === null) return item.sillHeight === undefined ? null : { sillHeight: undefined };
         if (!Number.isFinite(action.sillHeight)) return null;
-        return { sillHeight: Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight)) };
+        const sillHeight = Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight));
+        // The sill a window already has, stored or the default, is no edit.
+        return windowSillHeight(item) === sillHeight ? null : { sillHeight };
       }));
 
     // Stair shape changes the flight and the hole above it — geometry, so
@@ -999,7 +1006,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
 
     case 'setLocked':
-      return patchItem(state, action.id, () => ({ locked: action.locked }));
+      // An item that stores no lock is unlocked: unlocking it is no edit.
+      return patchItem(state, action.id, (item) => ((item.locked === true) === action.locked ? null : { locked: action.locked }));
 
     // Mirroring a winder moves its stairwell hole — geometry, so locked
     // items refuse it (#408).

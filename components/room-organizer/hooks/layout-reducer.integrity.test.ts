@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { MAX_ITEM_DIMENSION } from '../lib/constants';
+import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ITEM_DIMENSION, ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
 import { parseStoredLayout } from '../lib/schema';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from '../lib/street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, windowSillHeight } from '../lib/street';
 import { layoutReducer, type LayoutAction, type LayoutState } from './layout-reducer';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone } from '../lib/types';
 
@@ -164,6 +164,45 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     const back = layoutReducer(corner, { type: 'setSofaShape', id: 'sofa', shape: 'standard' });
     expect(back).not.toBe(corner);
     expect(item(back, 'sofa').sofaShape).toBe('standard');
+  });
+
+  // Controls that show a default for a field the house does not store.
+  const shownDefaults: [string, LayoutAction][] = [
+    ['setRoofColor with the colour its style gives', { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.gable }],
+    ['setFloorPlanOpacity with the default opacity', { type: 'setFloorPlanOpacity', opacity: DEFAULT_FLOOR_PLAN_OPACITY }],
+    ['setFloorPlanFitMode with Stretch', { type: 'setFloorPlanFitMode', mode: 'stretch' }],
+    ['setSillHeight with the default sill', { type: 'setSillHeight', id: 'window', sillHeight: windowSillHeight({}) }],
+    ['setLocked unlocking an item that was never locked', { type: 'setLocked', id: 'window', locked: false }],
+  ];
+
+  it.each(shownDefaults)('%s on a house that stores none', (_label, action) => {
+    const state = stateWith([makeItem({ id: 'window', type: 'window' })], {}, { roof: { style: 'gable' } });
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('a default picked after another value is still stored', () => {
+    const state = stateWith([makeItem({ id: 'window', type: 'window' })], {}, { roof: { style: 'gable' } });
+    const roof = reduce(state, { type: 'setRoofColor', color: '#112233' }, { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.gable });
+    expect(roof.layout.roof).toEqual({ style: 'gable', color: ROOF_STYLE_DEFAULT_COLORS.gable });
+    const plan = reduce(
+      state,
+      { type: 'setFloorPlanOpacity', opacity: 0.8 },
+      { type: 'setFloorPlanOpacity', opacity: DEFAULT_FLOOR_PLAN_OPACITY },
+      { type: 'setFloorPlanFitMode', mode: 'cover' },
+      { type: 'setFloorPlanFitMode', mode: 'stretch' }
+    );
+    expect(plan.layout.floorPlanOpacity).toBe(DEFAULT_FLOOR_PLAN_OPACITY);
+    expect(plan.layout.floorPlanFitMode).toBe('stretch');
+    const sill = reduce(state, { type: 'setSillHeight', id: 'window', sillHeight: 1.2 }, { type: 'setSillHeight', id: 'window', sillHeight: windowSillHeight({}) });
+    expect(item(sill, 'window').sillHeight).toBe(windowSillHeight({}));
+    const lock = reduce(state, { type: 'setLocked', id: 'window', locked: true }, { type: 'setLocked', id: 'window', locked: false });
+    expect(item(lock, 'window').locked).toBe(false);
+  });
+
+  it('a roof-less house takes no roof from the colour it would show (#428)', () => {
+    const { roof: _none, ...bare } = stateWith([]).layout;
+    const state: LayoutState = { layout: bare, activeFloorIndex: 0 };
+    expect(layoutReducer(state, { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.none })).toBe(state);
   });
 
   it('setLockAll keeps the identity of items already in that state', () => {
