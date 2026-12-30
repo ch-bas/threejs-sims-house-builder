@@ -21,7 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Clicking the Solid pattern that is already active no longer adds an undo step ([#1324](https://github.com/ch-bas/threejs-sims-house-builder/issues/1324))
 - The materials estimate gives every room its own label when a typed name such as "Kitchen (2)" meets two rooms called Kitchen ([#1328](https://github.com/ch-bas/threejs-sims-house-builder/pull/1328))
 - Picking the wall colour, roof colour or sofa shape that already shows, or the same colour again with the pipette, no longer adds an undo step
-- After Clear floor or Clear interior walls is confirmed with the keyboard, focus moves to the next usable button instead of being lost
+- After Clear floor or Clear interior walls is confirmed with the keyboard, focus lands on the notice's Undo button instead of being lost, and Undo returns it to the button that asked
+- Pressing Undo or Dismiss on a notice with the keyboard no longer drops focus to the page when there is nothing to return to
+- Picking the colour a partition or a zone already shows, or a dormer edit that changes nothing, no longer adds an undo step
+- The walls panel shows an unpainted wall's real colour instead of grey
 - The room shape tiles in the room stamp are named for screen readers
 - The over-budget message for a template quotes its name once in Turkish, Chinese and Japanese
 - The materials estimate no longer shows two rows with the same label when a zone is named like an unnamed room, such as "Room 2"
