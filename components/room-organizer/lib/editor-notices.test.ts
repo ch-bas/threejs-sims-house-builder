@@ -3,6 +3,7 @@ import {
   createChannel,
   lockedMessage,
   lockedNote,
+  newestUndoNotice,
   noticeDuration,
   notify,
   notifyRefused,
@@ -195,5 +196,18 @@ describe('notifyRefusedOnce (#635)', () => {
     notifyRefusedOnce('Chair', vi.fn(), 20001);
     expect(seen).toEqual(['Sofa', 'Chair']);
     stop();
+  });
+});
+
+describe('newestUndoNotice', () => {
+  it('is the Undo notice raised last, and no other kind', () => {
+    const history = { current: () => 1, undo: vi.fn() };
+    const first = notifyWithUndo('Removed Sofa', history);
+    expect(newestUndoNotice()).toBe(first);
+    notify('Saved', 'success');
+    notify('Removed Lamp', 'info', { action: { label: 'Undo', run: vi.fn() } });
+    expect(newestUndoNotice()).toBe(first);
+    const second = notifyWithUndo('Removed Lamp', history);
+    expect(newestUndoNotice()).toBe(second);
   });
 });

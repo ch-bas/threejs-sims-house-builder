@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishMoveIn, mountMoveInDriverForTests, playMoveIn, resetMoveInRevealForTests } from '../hooks/use-move-in-reveal';
 import { notify, notifyWithUndo, UNDO_STALE_MESSAGE } from '../lib/editor-notices';
 import { AchievementToast } from './achievement-toast';
-import { StatusToastHost } from './status-toast';
+import { focusNoticeAction, StatusToastHost } from './status-toast';
 import type { Achievement } from '../lib/achievements';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -427,6 +427,150 @@ describe('a notice closed by keyboard with nothing to go back to', () => {
     press(screen.getByRole('button', { name: /^Dismiss$/ }), 'mouse');
     await settle();
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('focusNoticeAction', () => {
+  const history = { current: () => 1, undo: vi.fn() };
+  const giver = (): HTMLButtonElement => {
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    button.focus();
+    return button;
+  };
+  /** What each `focusNoticeAction` of an `Asker` answered. */
+  const answers: boolean[] = [];
+  afterEach(() => {
+    document.body.querySelectorAll(':scope > button').forEach((button) => button.remove());
+    answers.length = 0;
+  });
+
+  it('hands the keyboard to the button of the notice asked for, among several', () => {
+    compact = false;
+    const from = giver();
+    render(<StatusToastHost />);
+    let first!: ReturnType<typeof notifyWithUndo>;
+    let second!: ReturnType<typeof notifyWithUndo>;
+    act(() => {
+      first = notifyWithUndo('Removed Sofa', history);
+      second = notifyWithUndo('Removed Lamp', history);
+    });
+    expect(focusNoticeAction(first, from)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo: Removed Sofa' }));
+    expect(focusNoticeAction(second, from)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo: Removed Lamp' }));
+  });
+
+  it('says no, and moves nothing, for a notice that is not shown', () => {
+    const from = giver();
+    render(<StatusToastHost />);
+    let plain!: ReturnType<typeof notify>;
+    let queued!: ReturnType<typeof notifyWithUndo>;
+    act(() => {
+      plain = notify('Saved', 'info');
+      // A phone shows one notice at a time: this one waits behind it.
+      queued = notifyWithUndo('Removed Sofa', history);
+    });
+    expect(shown('Removed Sofa')).toBe(false);
+    expect(focusNoticeAction(queued, from)).toBe(false);
+    expect(focusNoticeAction(plain, from)).toBe(false);
+    expect(document.activeElement).toBe(from);
+    // Its turn comes later: it must not take the keyboard then.
+    advance(4500);
+    expect(shown('Removed Sofa')).toBe(true);
+    expect(document.activeElement).toBe(from);
+  });
+
+  /** Asks in the step that raises the notice, as an edit's own effect does: the stacked layout paints it a step later. */
+  function Asker({ wander = false, drop = false }: { wander?: boolean; drop?: boolean }) {
+    const [spent, setSpent] = useState(false);
+    const ref = useRef<HTMLButtonElement>(null);
+    const owed = useRef<ReturnType<typeof notifyWithUndo> | null>(null);
+    useEffect(() => {
+      const notice = owed.current;
+      if (!notice || !ref.current) return;
+      owed.current = null;
+      // A browser may have taken focus off the disabled button already.
+      if (drop) ref.current.blur();
+      answers.push(focusNoticeAction(notice, ref.current));
+      if (wander) screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    });
+    return (
+      <>
+        <button
+          ref={ref}
+          type="button"
+          disabled={spent}
+          onClick={() => {
+            owed.current = notifyWithUndo('Removed Sofa', { current: () => 1, undo: () => setSpent(false) });
+            setSpent(true);
+          }}
+        >
+          Clear
+        </button>
+        <button type="button">Elsewhere</button>
+      </>
+    );
+  }
+
+  it.each([
+    ['stacked, where it is painted a step later', true],
+    ['in a row under the header', false],
+  ])('a notice raised in the same step takes the keyboard (%s), and its Undo gives it back', async (_where, stacked) => {
+    compact = stacked;
+    render(
+      <>
+        <Asker />
+        <StatusToastHost />
+      </>
+    );
+    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear' });
+    act(() => clear.focus());
+    act(() => clear.click());
+    expect(clear.disabled).toBe(true);
+    expect(answers).toEqual([true]);
+    const undo = screen.getByRole('button', { name: 'Undo: Removed Sofa' });
+    expect(document.activeElement).toBe(undo);
+    act(() => {
+      fireEvent.click(undo, { detail: 0 });
+    });
+    await act(async () => {});
+    expect(clear.disabled).toBe(false);
+    expect(document.activeElement).toBe(clear);
+  });
+
+  it('its Undo gives the keyboard back to the giver even when focus had already left it', async () => {
+    compact = false;
+    render(
+      <>
+        <Asker drop />
+        <StatusToastHost />
+      </>
+    );
+    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear' });
+    act(() => clear.focus());
+    act(() => clear.click());
+    const undo = screen.getByRole('button', { name: 'Undo: Removed Sofa' });
+    expect(document.activeElement).toBe(undo);
+    act(() => {
+      fireEvent.click(undo, { detail: 0 });
+    });
+    await act(async () => {});
+    expect(document.activeElement).toBe(clear);
+  });
+
+  it('a notice painted a step later leaves focus where it has gone meanwhile', () => {
+    render(
+      <>
+        <Asker wander />
+        <StatusToastHost />
+      </>
+    );
+    const clear = screen.getByRole<HTMLButtonElement>('button', { name: 'Clear' });
+    act(() => clear.focus());
+    act(() => clear.click());
+    expect(shown('Removed Sofa')).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
   });
 });
 

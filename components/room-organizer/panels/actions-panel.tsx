@@ -13,7 +13,7 @@ import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
 import { budgetOf, sellBackNoteFor } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
-import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
+import { newestUndoNotice, notify, notifyWithUndo, removedMessage, removedNames, type Notice } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { type AutoOrganizeStrategy } from '../lib/geometry';
@@ -32,6 +32,7 @@ import { InlineIcon } from '../plotcraft/icon';
 import { capsTracking } from '../plotcraft/type-floor';
 import { PrintPlanControl } from './print-options';
 import { ArHandoffButton, ShareQrButton } from './share-qr-entry';
+import { focusNoticeAction } from './status-toast';
 import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
 
@@ -113,17 +114,20 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   // A confirmed clear leaves nothing for its own button to do, so the button
   // goes disabled under the focus the question had just handed back to it,
   // and the keyboard would be left on <body>. Focus moves to the nearest
-  // usable control instead. Only when a key gave the answer, as in #638: a
-  // click must not move focus anywhere.
-  const focusOwedBy = useRef<HTMLButtonElement | null>(null);
+  // Undo of the notice the clear raised, the one step that takes it back, or
+  // else to the nearest usable control. Only when a key gave the answer, as
+  // in #638: a click must not move focus anywhere.
+  const focusOwedBy = useRef<{ asker: HTMLButtonElement; undo: Notice | null } | null>(null);
   useEffect(() => {
-    const asker = focusOwedBy.current;
-    if (!asker) return;
+    const owed = focusOwedBy.current;
+    if (!owed) return;
     focusOwedBy.current = null;
+    const { asker, undo } = owed;
     if (!asker.matches(':disabled')) return;
     // Still ours to move: on the dead button, or already dropped to <body>.
     const active = document.activeElement;
     if (active && active !== document.body && active !== asker) return;
+    if (undo && focusNoticeAction(undo, asker)) return;
     usableNeighbour(asker)?.focus({ preventScroll: true });
   });
   /** Follow a question from the click that asks it to the edit it allows. */
@@ -137,6 +141,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
     document.addEventListener('keydown', note, true);
     document.addEventListener('pointerdown', note, true);
     let before: unknown;
+    let undoBefore: Notice | null = null;
     return {
       /** The answer is in: the last input before it says how it was given. */
       answered(): void {
@@ -144,10 +149,13 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
         document.removeEventListener('pointerdown', note, true);
         // Read after the answer, like the edit itself.
         before = layoutStore.getState().layout;
+        undoBefore = newestUndoNotice();
       },
       /** The edit ran; an edit that changed nothing renders nothing, and owes nothing. */
       edited(): void {
-        if (keyed && layoutStore.getState().layout !== before) focusOwedBy.current = asker;
+        if (!keyed || layoutStore.getState().layout === before) return;
+        const undo = newestUndoNotice();
+        focusOwedBy.current = { asker, undo: undo !== undoBefore ? undo : null };
       },
     };
   };

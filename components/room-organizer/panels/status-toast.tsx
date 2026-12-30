@@ -58,6 +58,28 @@ function focusFallback(from: HTMLElement | null): HTMLElement | null {
   return home && canTakeFocus(home) ? home : null;
 }
 
+/** The notices the host shows, or is about to: the stacked layout paints one a step after it is raised. */
+let shownIds: ReadonlySet<number> = new Set();
+/** A notice asked to take the keyboard, and the control that gives it up. */
+let handOver: { id: number; from: HTMLElement } | null = null;
+
+/**
+ * Hand the keyboard to a notice's button ("Undo"), for the edit that raised
+ * it under `from`, a control that then went disabled; closing the notice
+ * hands focus back there if it can take it again. False when the notice
+ * isn't shown (queued on a phone, held back by the move-in reveal): the
+ * caller keeps its own fallback.
+ */
+export function focusNoticeAction(notice: Notice, from: HTMLElement): boolean {
+  if (notice.action === undefined) return false;
+  const button = document.querySelector<HTMLElement>(`[data-notice-id="${notice.id}"] [data-notice-action]`);
+  if (!button && !shownIds.has(notice.id)) return false;
+  // Not painted yet: it takes the keyboard as it mounts.
+  handOver = { id: notice.id, from };
+  button?.focus({ preventScroll: true });
+  return true;
+}
+
 /**
  * Renders `notify()` messages (#374) — export and share outcomes, failed
  * uploads and imports — as glass chips under the header, instead of blocking
@@ -115,12 +137,22 @@ export function StatusToastHost(): JSX.Element | null {
     return () => statusToastInSlot.set(false);
   }, [holdsSlot]);
 
-  if (notices.length === 0) return null;
   // Before the clearing effect lands: never paint an action under the reveal.
-  if (revealing && notices.some((notice) => notice.action !== undefined)) return null;
+  const hidden = revealing && notices.some((notice) => notice.action !== undefined);
+  const shown = hidden ? [] : !stacked ? notices : compact ? (head ? [head] : []) : notices.slice(0, MAX_VISIBLE);
+  useLayoutEffect(() => {
+    shownIds = new Set(shown.map((notice) => notice.id));
+  });
+  useLayoutEffect(
+    () => () => {
+      shownIds = new Set();
+    },
+    []
+  );
+
+  if (shown.length === 0) return null;
 
   if (stacked) {
-    const shown = compact ? (head ? [head] : []) : notices.slice(0, MAX_VISIBLE);
     return (
       <OverlayStackPortal slot="toast">
         {shown.map((notice) => (
@@ -148,7 +180,7 @@ export function StatusToastHost(): JSX.Element | null {
         pointerEvents: 'none',
       }}
     >
-      {notices.map((notice) => (
+      {shown.map((notice) => (
         <StatusToast key={notice.id} notice={notice} onDismiss={dismiss} />
       ))}
     </div>
@@ -188,6 +220,15 @@ function StatusToast({
   // or disabled), a key that closed the notice sends focus to a stable place.
   // A click must not move focus anywhere, as in #638.
   const closedByKey = useRef(false);
+  // Asked to take the keyboard before it was painted (`focusNoticeAction`):
+  // unless focus has found a place of its own since.
+  const actionRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (handOver?.id !== notice.id) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !active.matches(':disabled')) handOver = null;
+    else actionRef.current?.focus({ preventScroll: true });
+  }, [notice.id]);
   // A layout effect runs while the notice is still in the document, so it can
   // tell whether focus is really inside. A text field stays put on touch: its
   // keyboard would pop up.
@@ -241,13 +282,16 @@ function StatusToast({
       ref={toastRef}
       data-focus-companion={notice.action !== undefined || notice.copyText !== undefined ? '' : undefined}
       data-notice-slot={notice.slot}
+      data-notice-id={notice.id}
       className="pc-glass pc-glass--dark pc-status-toast"
       role={notice.tone === 'error' ? 'alert' : 'status'}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={(event) => {
         setFocused(true);
-        const from = event.relatedTarget;
+        // A hand-over names its giver: a disabled button may have lost focus already.
+        const from = handOver?.id === notice.id ? handOver.from : event.relatedTarget;
+        if (handOver?.id === notice.id) handOver = null;
         if (from instanceof HTMLElement && !event.currentTarget.contains(from)) focusCameFrom.current = from;
       }}
       onBlur={(event) => {
@@ -274,7 +318,9 @@ function StatusToast({
           <button
             type="button"
             // Several notices can each offer "Undo": say which one (#651).
+            ref={actionRef}
             aria-label={noticeActionName(notice)}
+            data-notice-action=""
             onClick={(event) => {
               // A click made by Enter or Space counts no presses.
               closedByKey.current = event.detail === 0;

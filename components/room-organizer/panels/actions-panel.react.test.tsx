@@ -10,7 +10,9 @@ import { layoutStore } from '../hooks/use-layout-store';
 import { autoAnswerConfirms, type AutoAnswer } from '../lib/__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout, makeViewSettings } from '../lib/__testfixtures__/fixtures';
 import { answerConfirm, cancelPendingConfirms, currentConfirm } from '../lib/confirm-dialog';
+import { notifyWithUndo } from '../lib/editor-notices';
 import { ActionsPanel } from './actions-panel';
+import { StatusToastHost } from './status-toast';
 import type { FloorLayout, InteriorWall, RoomLayout } from '../lib/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -24,7 +26,7 @@ function house(walls: InteriorWall[]): RoomLayout {
 }
 
 /** The panel over a house that really loses what a clear removes, so its buttons go disabled. */
-function Editor({ initial }: { initial: RoomLayout }): JSX.Element {
+function Editor({ initial, notices = false }: { initial: RoomLayout; notices?: boolean }): JSX.Element {
   const [layout, setLayout] = useState(initial);
   const edit = (change: (floor: FloorLayout) => FloorLayout) => {
     const current = layoutStore.getState().layout;
@@ -60,16 +62,17 @@ function Editor({ initial }: { initial: RoomLayout }): JSX.Element {
           <ActionsPanel onImport={vi.fn(async () => false)} onExportGlb={vi.fn()} onShareLink={vi.fn()} />
         </SelectionProvider>
       </RoomEditorProvider>
+      {notices && <StatusToastHost />}
     </EditorViewProvider>
   );
 }
 
-function open(walls: InteriorWall[] = [WALL]): void {
+function open(walls: InteriorWall[] = [WALL], notices = false): void {
   const layout = house(walls);
   act(() => {
     layoutStore.setState({ layout, activeFloorIndex: 0 });
   });
-  render(<Editor initial={layout} />);
+  render(<Editor initial={layout} notices={notices} />);
 }
 
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: new RegExp(`${name}$`) });
@@ -168,5 +171,51 @@ describe('focus after a confirmed clear', () => {
     await waitFor(() => expect(button('Clear floor').disabled).toBe(true));
     await act(async () => {});
     expect(document.activeElement).toBe(button('Link'));
+  });
+
+  /** With the notices on screen, as in the editor: the clear's own Undo is the better place. */
+  describe('with its Undo notice on screen', () => {
+    const undo = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Undo: Removed Chair/ });
+
+    it('Clear floor, confirmed by keyboard, hands focus to the Undo of its notice', async () => {
+      confirms = autoAnswerConfirms(true);
+      open([WALL], true);
+      press(button('Clear floor'), 'keyboard');
+      await waitFor(() => expect(button('Clear floor').disabled).toBe(true));
+      await waitFor(() => expect(document.activeElement).toBe(undo()));
+      // Said once: focus moving onto the button raises no second notice.
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+    });
+
+    it('a clear that raises no notice still goes to the neighbour', async () => {
+      confirms = autoAnswerConfirms(true);
+      open([WALL], true);
+      press(button('Clear interior walls'), 'keyboard');
+      await waitFor(() => expect(button('Clear interior walls').disabled).toBe(true));
+      await waitFor(() => expect(document.activeElement).toBe(button('Clear floor')));
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('never goes to the Undo of an earlier edit', async () => {
+      confirms = autoAnswerConfirms(true);
+      open([WALL], true);
+      act(() => {
+        notifyWithUndo('Removed Sofa', { current: () => 1, undo: vi.fn() });
+      });
+      press(button('Clear interior walls'), 'keyboard');
+      await waitFor(() => expect(button('Clear interior walls').disabled).toBe(true));
+      await waitFor(() => expect(document.activeElement).toBe(button('Clear floor')));
+    });
+
+    it('a mouse answer moves focus nowhere', async () => {
+      confirms = autoAnswerConfirms(true);
+      open([WALL], true);
+      press(button('Clear floor'), 'mouse');
+      await waitFor(() => expect(button('Clear floor').disabled).toBe(true));
+      await act(async () => {});
+      expect(screen.getAllByRole('status')).toHaveLength(1);
+      expect(document.activeElement).not.toBe(undo());
+      expect(document.activeElement).not.toBe(button('Clear interior walls'));
+    });
   });
 });

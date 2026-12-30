@@ -186,6 +186,7 @@ export const UNDO_STALE_MESSAGE: string = ENGLISH.editor.undoStale;
 const UNDO_NOTICE_SLOT = 'undo';
 
 let undoNotices = 0;
+let newestUndo: Notice | null = null;
 
 /**
  * How many Undo notices this page has raised. Read only: what an Undo would
@@ -197,6 +198,15 @@ export function undoNoticesRaised(): number {
 }
 
 /**
+ * The Undo notice raised last, or null before the first. A caller that reads
+ * it on both sides of an edit knows whether the edit raised one, and can hand
+ * the keyboard to its button (`focusNoticeAction`).
+ */
+export function newestUndoNotice(): Notice | null {
+  return newestUndo;
+}
+
+/**
  * "Removed Sofa · Undo" (#651): an info notice whose button undoes the edit
  * that raised it. `current` reads the state the edit left; the button only
  * undoes while that state is still the one on screen, so it can never undo
@@ -205,7 +215,7 @@ export function undoNoticesRaised(): number {
 export function notifyWithUndo(message: string, history: { current(): unknown; undo(): void }): Notice {
   const after = history.current();
   undoNotices += 1;
-  return notify(message, 'info', {
+  const notice = notify(message, 'info', {
     slot: UNDO_NOTICE_SLOT,
     action: {
       label: t('editor.undoButton'),
@@ -215,6 +225,8 @@ export function notifyWithUndo(message: string, history: { current(): unknown; u
       },
     },
   });
+  newestUndo = notice;
+  return notice;
 }
 
 const zoneNameRequests = createChannel<string>();
