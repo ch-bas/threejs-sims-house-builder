@@ -223,6 +223,34 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(layoutReducer(state, action)).toBe(state);
   });
 
+  // The paint panel rings this swatch on a partition nobody painted.
+  const partitionNoOps: [string, LayoutAction][] = [
+    ['both faces of an unpainted partition with its default', { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0' }],
+    ['one face of an unpainted partition with its default', { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0', side: 'a' }],
+    ['the other face of an unpainted partition with its default in capitals', { type: 'setInteriorWallColor', id: 'plain', color: '#E0E0E0', side: 'b' }],
+    ['a painted face with its colour in another case', { type: 'setInteriorWallColor', id: 'two', color: '#aa3333', side: 'a' }],
+    ['the other painted face with its colour in another case', { type: 'setInteriorWallColor', id: 'two', color: '#00FF00', side: 'b' }],
+  ];
+
+  it.each(partitionNoOps)('setInteriorWallColor on %s is no edit', (_label, action) => {
+    const state = stateWith([], {
+      interiorWalls: [
+        { id: 'plain', x1: 0, z1: -2, x2: 0, z2: 2 },
+        { id: 'two', x1: 1, z1: -2, x2: 1, z2: 2, color: '#AA3333', colorB: '#00ff00' },
+      ],
+    });
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('painting a partition and returning to its default still creates undo steps', () => {
+    const state = stateWith([], { interiorWalls: [{ id: 'plain', x1: 0, z1: -2, x2: 0, z2: 2 }] });
+    const red = layoutReducer(state, { type: 'setInteriorWallColor', id: 'plain', color: '#ff0000' });
+    expect(red).not.toBe(state);
+    const back = layoutReducer(red, { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0' });
+    expect(back).not.toBe(red);
+    expect(back.layout.floors[0]!.interiorWalls![0]!.color).toBe('#e0e0e0');
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });

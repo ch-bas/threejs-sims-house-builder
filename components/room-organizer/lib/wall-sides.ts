@@ -33,9 +33,13 @@ export function wallSideColor(wall: InteriorWall, side: WallSide): string {
 /**
  * The wall with one face painted, or both when `side` is undefined; the same
  * object when nothing changes. `colorB` exists only while the faces differ,
- * so a wall painted back to one colour is the plain wall it was.
+ * so a wall painted back to one colour is the plain wall it was. The colour a
+ * face already shows, the default of an unpainted one included and whatever
+ * its case, is no change: nothing is stored for it.
  */
 export function paintWallSide(wall: InteriorWall, color: string, side: WallSide | undefined): InteriorWall {
+  const shows = (face: WallSide): boolean => wallSideColor(wall, face).toLowerCase() === color.toLowerCase();
+  if (side ? shows(side) : shows('a') && shows('b')) return wall;
   const { colorB: _colorB, ...plain } = wall;
   const front = side === 'b' ? wallSideColor(wall, 'a') : color;
   const back = side === 'a' ? wallSideColor(wall, 'b') : color;
