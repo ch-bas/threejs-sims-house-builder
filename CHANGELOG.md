@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The storage clean-up of unused images and models runs again on the next visit when a second tab or an Undo notice held it back, instead of waiting a day ([#1325](https://github.com/ch-bas/threejs-sims-house-builder/issues/1325))
 - Questions and refusals about a template name it in the app's language, as the picker does ([#1327](https://github.com/ch-bas/threejs-sims-house-builder/issues/1327))
 - Clicking another zone's name or its delete button while one is being renamed takes effect on the first click: the rows no longer move under the pointer ([#1326](https://github.com/ch-bas/threejs-sims-house-builder/issues/1326))
+- The inventory CSV prints rotations with one decimal: values such as 0.1° no longer come out as 0.10000000000002274 ([#1333](https://github.com/ch-bas/threejs-sims-house-builder/pull/1333))
 - Clicking the Solid pattern that is already active no longer adds an undo step ([#1324](https://github.com/ch-bas/threejs-sims-house-builder/issues/1324))
 - The materials estimate gives every room its own label when a typed name such as "Kitchen (2)" meets two rooms called Kitchen ([#1328](https://github.com/ch-bas/threejs-sims-house-builder/pull/1328))
 
