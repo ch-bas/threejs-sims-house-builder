@@ -205,6 +205,24 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(layoutReducer(state, { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.none })).toBe(state);
   });
 
+  // The swatches ring a colour whatever its case, and the pipette hands colours over in lower case.
+  const otherCase: [string, LayoutAction][] = [
+    ['setFloorColor', { type: 'setFloorColor', color: '#c9a57d' }],
+    ['setWallColor', { type: 'setWallColor', wall: 'north', color: '#aabbcc' }],
+    ['setWallColor on an unpainted wall', { type: 'setWallColor', wall: 'south', color: '#E8DCC4' }],
+    ['setRoofColor', { type: 'setRoofColor', color: '#5d3a23' }],
+    ['setColor', { type: 'setColor', id: 'sofa', color: '#4a5568' }],
+  ];
+
+  it.each(otherCase)('%s with the stored colour in another case keeps the house as stored', (_label, action) => {
+    const state = stateWith(
+      [makeItem({ id: 'sofa', type: 'sofa', color: '#4A5568' })],
+      { floorColor: '#C9A57D', wallColors: { north: '#AABBCC' } },
+      { roof: { style: 'gable', color: '#5D3A23' } }
+    );
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });

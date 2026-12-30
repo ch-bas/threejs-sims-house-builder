@@ -548,7 +548,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // Re-picking the active swatch keeps identity: no undo entry (#416).
     case 'setFloorColor':
       return withActiveFloor(state, (floor) =>
-        floor.floorColor === action.color ? floor : { ...floor, floorColor: action.color }
+        sameColour(floor.floorColor, action.color) ? floor : { ...floor, floorColor: action.color }
       );
     case 'setFloorPattern':
       return withActiveFloor(state, (floor) =>
@@ -580,7 +580,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if ((action.color ?? undefined) === stored) return floor;
         // A wall never painted shows the unpainted colour, and its swatch is the
         // ringed one: picking it is no edit, and nothing is stored for it.
-        if (stored === undefined && action.color === outsideColor({}, action.wall)) return floor;
+        if (action.color !== null && sameColour(stored ?? outsideColor({}, action.wall), action.color)) return floor;
         const next = { ...(floor.wallColors ?? {}) };
         if (action.color === null) delete next[action.wall];
         else next[action.wall] = action.color;
@@ -688,7 +688,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     case 'setRoofColor':
       return withLayout(state, (layout) => {
         // A roof with no colour of its own shows its style's: that one again is no edit.
-        if ((layout.roof?.color ?? ROOF_STYLE_DEFAULT_COLORS[layout.roof?.style ?? 'none']) === action.color) return layout;
+        if (sameColour(layout.roof?.color ?? ROOF_STYLE_DEFAULT_COLORS[layout.roof?.style ?? 'none'], action.color)) return layout;
         return { ...layout, roof: { ...(layout.roof ?? { style: 'none' }), color: action.color } };
       });
 
@@ -970,7 +970,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return patchItem(state, action.id, () => ({ signalRange: action.range }));
 
     case 'setColor':
-      return patchItem(state, action.id, () => ({ color: action.color }));
+      return patchItem(state, action.id, (item) => (sameColour(item.color, action.color) ? null : { color: action.color }));
 
     // Who a placed person is (#1201): looks, not geometry, so a lock doesn't refuse it, like a colour.
     case 'setPersonBody':
@@ -2371,6 +2371,15 @@ function clampTerrain(terrain: TerrainSpec): TerrainSpec {
 function clampActiveIndex(index: number, floorCount: number): number {
   if (floorCount <= 0) return 0;
   return Math.max(0, Math.min(floorCount - 1, index));
+}
+
+/**
+ * The same colour whatever its case: the swatches ring `#E8DCC4` for
+ * `#e8dcc4` and the pipette hands colours over in lower case, so the other
+ * spelling is no edit. The house keeps the one it stores.
+ */
+function sameColour(stored: string, picked: string): boolean {
+  return stored.toLowerCase() === picked.toLowerCase();
 }
 
 function assertNever(value: never): never {
