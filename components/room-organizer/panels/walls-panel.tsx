@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useRoomEditor } from '../contexts';
 import { type MessageId, useT } from '../hooks/use-t';
+import { outsideColor } from '../lib/facade';
 import { InlineIcon } from '../plotcraft/icon';
 import type { FloorPattern, WallId, WallPattern } from '../lib/types';
 
@@ -38,8 +39,6 @@ const WALL_PATTERN_NAMES: Record<WallPattern, MessageId> = {
 
 const FLOOR_PATTERNS: ReadonlyArray<FloorPattern> = ['solid', 'wood', 'tile', 'carpet', 'concrete'];
 const WALL_PATTERNS: ReadonlyArray<WallPattern> = ['solid', 'brick', 'wallpaper', 'panel', 'plaster', 'siding', 'tile'];
-
-const DEFAULT_WALL_COLOR = '#cccccc';
 
 export function WallsPanel(): JSX.Element {
   const t = useT();
@@ -92,7 +91,7 @@ export function WallsPanel(): JSX.Element {
               <Input
                 id={`${id}-${wall}`}
                 type="color"
-                value={activeFloor.wallColors?.[wall] ?? DEFAULT_WALL_COLOR}
+                value={activeFloor.wallColors?.[wall] ?? outsideColor({}, wall)}
                 onChange={(event) => actions.setWallColor(wall, event.target.value)}
                 className="h-8 w-full"
               />
