@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The inventory CSV prints rotations with one decimal: values such as 0.1° no longer come out as 0.10000000000002274 ([#1333](https://github.com/ch-bas/threejs-sims-house-builder/pull/1333))
 - Clicking the Solid pattern that is already active no longer adds an undo step ([#1324](https://github.com/ch-bas/threejs-sims-house-builder/issues/1324))
 - The materials estimate gives every room its own label when a typed name such as "Kitchen (2)" meets two rooms called Kitchen ([#1328](https://github.com/ch-bas/threejs-sims-house-builder/pull/1328))
+- Picking the wall colour, roof colour or sofa shape that already shows, or the same colour again with the pipette, no longer adds an undo step
+- After Clear floor or Clear interior walls is confirmed with the keyboard, focus moves to the next usable button instead of being lost
+- The room shape tiles in the room stamp are named for screen readers
+- The over-budget message for a template quotes its name once in Turkish, Chinese and Japanese
+- The materials estimate no longer shows two rows with the same label when a zone is named like an unnamed room, such as "Room 2"
 
 ### Changed
 - The photo mode tests wait for the photo instead of a fixed delay ([#1308](https://github.com/ch-bas/threejs-sims-house-builder/issues/1308)), the table seating test seeds its random numbers and checks the cuts against their own limit ([#1309](https://github.com/ch-bas/threejs-sims-house-builder/issues/1309)), and the speed tests take the fastest of three readings ([#1310](https://github.com/ch-bas/threejs-sims-house-builder/issues/1310))
