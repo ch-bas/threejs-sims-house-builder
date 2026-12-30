@@ -923,8 +923,12 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
 
     // The shape changes the footprint: geometry, so refused while locked
     // like the stairs shape (#209, #636).
+    // A sofa that stores no shape is the standard one: picking Standard on
+    // it is no edit, like the Solid pattern on an unpatterned wall (#1324).
     case 'setSofaShape':
-      return patchItem(state, action.id, (item) => (item.locked ? null : { sofaShape: action.shape }));
+      return patchItem(state, action.id, (item) =>
+        item.locked || (item.sofaShape ?? 'standard') === action.shape ? null : { sofaShape: action.shape }
+      );
 
     case 'setSillHeight':
       return patchItem(state, action.id, keepsHalfWall(state, (item) => {

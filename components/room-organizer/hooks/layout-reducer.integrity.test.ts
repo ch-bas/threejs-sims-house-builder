@@ -155,6 +155,17 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(reset.layout.floors[0]!.wallColors).toEqual({});
   });
 
+  it('setSofaShape with Standard on a sofa that stores no shape', () => {
+    // A template's or an old save's sofa: the popover shows Standard as the active choice.
+    const state = stateWith([makeItem({ id: 'sofa', type: 'sofa' })]);
+    expect(layoutReducer(state, { type: 'setSofaShape', id: 'sofa', shape: 'standard' })).toBe(state);
+    const corner = layoutReducer(state, { type: 'setSofaShape', id: 'sofa', shape: 'L-shape' });
+    expect(item(corner, 'sofa').sofaShape).toBe('L-shape');
+    const back = layoutReducer(corner, { type: 'setSofaShape', id: 'sofa', shape: 'standard' });
+    expect(back).not.toBe(corner);
+    expect(item(back, 'sofa').sofaShape).toBe('standard');
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });
