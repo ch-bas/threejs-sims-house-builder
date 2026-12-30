@@ -251,6 +251,14 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(back.layout.floors[0]!.interiorWalls![0]!.color).toBe('#e0e0e0');
   });
 
+  it('updateZone with the stored colours in another case keeps the zone as stored', () => {
+    const state = stateWith([], { zones: [zone({ color: '#FF0000', floorColor: '#ABCDEF', floorPattern: 'wood' })] });
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { color: '#ff0000' } })).toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdef' } })).toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { color: '#ff0001' } })).not.toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdee' } })).not.toBe(state);
+  });
+
   it('setLockAll keeps the identity of items already in that state', () => {
     const state = stateWith([makeItem({ id: 'a', locked: true }), makeItem({ id: 'b' })]);
     const next = layoutReducer(state, { type: 'setLockAll', locked: true });

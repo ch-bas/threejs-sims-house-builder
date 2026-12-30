@@ -187,6 +187,15 @@ describe('zone defaults (#155)', () => {
     expect(sameZone(bedroom, { ...bedroom })).toBe(true);
     expect(sameZone(bedroom, { ...bedroom, name: 'Study' })).toBe(false);
     expect(sameZone(bedroom, { ...bedroom, w: 3.1 })).toBe(false);
+    expect(sameZone(bedroom, { ...bedroom, color: '#000001' })).toBe(false);
+    expect(sameZone(bedroom, { ...bedroom, floorColor: '#abcdef' })).toBe(false);
+  });
+
+  it('sameZone reads a colour in another case as the same colour', () => {
+    const painted = { ...bedroom, color: '#AbCdEf', floorColor: '#FEDCBA' };
+    expect(sameZone(painted, { ...painted, color: '#abcdef' })).toBe(true);
+    expect(sameZone(painted, { ...painted, floorColor: '#fedcba' })).toBe(true);
+    expect(sameZone(painted, { ...painted, floorColor: '#fedcbb' })).toBe(false);
   });
 });
 

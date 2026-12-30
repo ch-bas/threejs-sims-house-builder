@@ -733,12 +733,15 @@ function sameRings(a: readonly Vec2[][] | undefined, b: readonly Vec2[][] | unde
   return !!a && !!b && a.length === b.length && a.every((ring, index) => sameRing(ring, b[index]));
 }
 
-/** Field-wise equality, so re-submitting a zone unchanged keeps state identity. */
+/**
+ * Field-wise equality, so re-submitting a zone unchanged keeps state identity.
+ * A colour in another case is the same colour: the zone keeps the one it stores.
+ */
 export function sameZone(a: RoomZone, b: RoomZone): boolean {
   return (
     a.id === b.id &&
     a.name === b.name &&
-    a.color === b.color &&
+    a.color.toLowerCase() === b.color.toLowerCase() &&
     a.x === b.x &&
     a.z === b.z &&
     a.w === b.w &&
@@ -746,7 +749,7 @@ export function sameZone(a: RoomZone, b: RoomZone): boolean {
     sameRing(a.outline, b.outline) &&
     sameRings(a.holes, b.holes) &&
     a.floorPattern === b.floorPattern &&
-    a.floorColor === b.floorColor
+    a.floorColor?.toLowerCase() === b.floorColor?.toLowerCase()
   );
 }
 
