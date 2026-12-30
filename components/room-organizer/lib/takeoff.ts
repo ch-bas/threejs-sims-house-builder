@@ -456,6 +456,11 @@ export interface TakeoffLine {
   /** The room's number on its storey; 0 for the outside walls. */
   roomNumber: number;
   zoneName: string | null;
+  /**
+   * On a line with no zone name, the names typed on its storey: its fallback
+   * label ("Room 2") keeps clear of them. Absent when the storey has none.
+   */
+  typedNames?: readonly string[];
   wholeFloor: boolean;
   surface: TakeoffSurface;
   material: TakeoffMaterial;
@@ -493,7 +498,7 @@ export function houseTakeoff(layout: RoomLayout): Takeoff {
   const facades = measureFacades(layout);
   const lines: TakeoffLine[] = [];
   const add = (
-    where: Pick<TakeoffLine, 'floorIndex' | 'roomNumber' | 'zoneName' | 'wholeFloor'>,
+    where: Pick<TakeoffLine, 'floorIndex' | 'roomNumber' | 'zoneName' | 'typedNames' | 'wholeFloor'>,
     surface: TakeoffSurface,
     material: TakeoffMaterial,
     measured: number
@@ -504,14 +509,18 @@ export function houseTakeoff(layout: RoomLayout): Takeoff {
     lines.push({ ...where, surface, material, measured, quantity, unit: MATERIAL_UNIT[material], unitPrice, cost: cents(quantity * unitPrice) });
   };
   for (const floorIndex of layout.floors.keys()) {
-    for (const room of rooms.filter((entry) => entry.floorIndex === floorIndex)) {
-      const where = { floorIndex, roomNumber: room.number, zoneName: room.zoneName, wholeFloor: room.wholeFloor };
+    const storey = rooms.filter((entry) => entry.floorIndex === floorIndex);
+    const names = storey.flatMap((entry) => (entry.zoneName === null ? [] : [entry.zoneName]));
+    // A typed name wins over a fallback label that reads the same.
+    const typed = names.length > 0 ? { typedNames: names } : {};
+    for (const room of storey) {
+      const where = { floorIndex, roomNumber: room.number, zoneName: room.zoneName, wholeFloor: room.wholeFloor, ...(room.zoneName === null ? typed : {}) };
       add(where, 'floor', room.floorMaterial, room.floorArea);
       for (const finish of ['paint', 'wallTiles', 'wallpaper'] as const) add(where, 'walls', finish, room.wallAreas[finish] ?? 0);
       add(where, 'skirting', 'skirting', room.skirting);
     }
     const facade = facades[floorIndex];
-    if (facade?.finish) add({ floorIndex, roomNumber: 0, zoneName: null, wholeFloor: false }, 'outside', facade.finish, facade.area);
+    if (facade?.finish) add({ floorIndex, roomNumber: 0, zoneName: null, wholeFloor: false, ...typed }, 'outside', facade.finish, facade.area);
   }
   return { rooms, facades, lines, total: cents(lines.reduce((sum, line) => sum + line.cost, 0)), rates };
 }
