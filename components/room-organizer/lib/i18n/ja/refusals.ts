@@ -39,7 +39,7 @@ export const refusals: Translation<typeof en> = {
   fundsUpTo: '資金の上限は {amount} です',
   fundsStartAt: '資金は {amount} 以上です',
   floorCloneOverBudget: '「{floor}」を複製すると、{amount} 分の家具を購入することになります。{reason}',
-  templateOverBudget: '予算オーバーです：「{template}」は {price} で、この家を売却した後の残りは {left} です',
+  templateOverBudget: '予算オーバーです：{template}は {price} で、この家を売却した後の残りは {left} です',
   overBudget: '予算オーバーです：残り {left}',
 
   doorSwingBlocked: (p: MessageParams) => `${String(p.names)}が、ドアの${opens(p.how)}範囲にあります。`,
