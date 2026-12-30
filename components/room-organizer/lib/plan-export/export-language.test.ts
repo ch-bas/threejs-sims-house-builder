@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../__testfixtures__/fixtures';
-import { setLanguage } from '../i18n';
+import { LANGS, setLanguage } from '../i18n';
 import { buildingToDxf, layoutToDxf } from './dxf';
 import { buildPrintDocument, printScaleLabel } from './print';
 import { buildingToSvg, layoutToSvg } from './svg';
@@ -108,14 +108,34 @@ describe('exports and the language (#1047)', () => {
   });
 
   it('keeps the DXF English in every language', async () => {
-    const english = outputs();
-    for (const lang of ['de', 'tr'] as const) {
-      await setLanguage(lang);
-      const shown = outputs();
-      expect(shown.dxf).toBe(english.dxf);
-      expect(shown.dxfBuilding).toBe(english.dxfBuilding);
+    const ground = makeFloor({
+      items: [
+        makeItem({ id: 'switch', type: 'light-switch', controlsLamps: ['light'], position: { x: 0, z: -3.97 } }),
+        makeItem({ id: 'light', type: 'ceiling-light', position: { x: -1, z: 1 } }),
+        makeItem({ id: 'socket', type: 'power-outlet', position: { x: 2, z: -3.97 } }),
+        makeItem({ id: 'stairs', type: 'stairs', name: 'Stairs', width: 1.2, depth: 2.4, height: 3, position: { x: 2, z: 1 } }),
+      ],
+      notes: [{ id: 'note', x: 0, z: 1, text: 'Keep clear' }],
+    });
+    const upper = makeFloor({ id: 'upper', balconies: [{ id: 'b1', wall: 'south', at: 0, width: 2.4, depth: 1.2 }] });
+    const layout = makeLayout({
+      floors: [ground, upper],
+      grounds: [
+        { id: 'deck', kind: 'deck', x: -8, z: -2, w: 3, d: 5, cover: 'pergola' },
+        { id: 'drive', kind: 'paving', x: 5, z: -2, w: 3, d: 5, cover: 'carport' },
+      ],
+    });
+    const floorDxf = layoutToDxf(layout, ground);
+    const buildingDxf = buildingToDxf(layout);
+    for (const label of ['Pergola', 'Carport', 'Balcony', 'Keep clear', 'ELECTRICAL']) {
+      expect(buildingDxf).toContain(label);
     }
-  });
+    for (const lang of LANGS) {
+      await setLanguage(lang);
+      expect(layoutToDxf(layout, ground), lang).toBe(floorDxf);
+      expect(buildingToDxf(layout), lang).toBe(buildingDxf);
+    }
+  }, 30_000);
 });
 
 /** The English exports before they were translated. */
