@@ -8,6 +8,7 @@ import { MAX_FLOORS } from '../lib/constants';
 import { floorLabel } from '../lib/i18n/names';
 import { Icon } from '../plotcraft/icon';
 import { smallText } from '../plotcraft/type-floor';
+import { holdBack } from './room-transfer-row';
 import { DISABLED_TILE } from './wall-display-pill';
 
 /**
@@ -109,6 +110,7 @@ export function FloorPill(): JSX.Element {
       <button
         type="button"
         onClick={() => actions.addFloor()}
+        onKeyDown={holdBack}
         disabled={!canAdd || exploring}
         title={exploring ? notWhileExploring : canAdd ? t('aHeader.addAFloor') : maxTitle}
         aria-label={t('aHeader.addFloor')}

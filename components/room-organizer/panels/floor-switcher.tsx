@@ -19,6 +19,7 @@ import { MAX_NAME_LENGTH } from '../lib/schema';
 import { buildingHeight, storeyHeight } from '../lib/storeys';
 import { isComposingKey } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
+import { holdBack } from './room-transfer-row';
 import { DISABLED_TILE } from './wall-display-pill';
 
 /** One floor's row, as a button or while its name is edited. */
@@ -123,6 +124,7 @@ export function FloorSwitcher(): JSX.Element {
               }
               actions.duplicateFloor(activeFloorIndex);
             }}
+            onKeyDown={holdBack}
             disabled={!canAdd}
             className="pc-tile"
             title={canAdd ? t('aHeader.duplicateFloor') : maxTitle}
@@ -148,6 +150,7 @@ export function FloorSwitcher(): JSX.Element {
           <button
             type="button"
             onClick={() => actions.addFloor()}
+            onKeyDown={holdBack}
             disabled={!canAdd}
             className="pc-tile"
             title={canAdd ? t('aHeader.addEmptyFloor') : maxTitle}

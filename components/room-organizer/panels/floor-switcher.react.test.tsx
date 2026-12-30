@@ -88,3 +88,19 @@ describe('FloorSwitcher rename focus (#1307)', () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe('FloorSwitcher held keys (#1336)', () => {
+  // The browser clicks a focused button again on every key repeat, so a held
+  // Enter would add a storey per repeat: the repeat's keydown must be cancelled.
+  it.each([
+    ['Clone', (): HTMLElement => screen.getByRole('button', { name: 'Clone' })],
+    ['Add', (): HTMLElement => screen.getByTitle('Add a new empty floor')],
+  ])('ignores a held Enter or Space on %s but not the first press', (_label, button) => {
+    setup();
+    for (const key of ['Enter', ' ']) {
+      expect(fireEvent.keyDown(button(), { key, repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button(), { key })).toBe(true);
+    }
+    expect(fireEvent.keyDown(button(), { key: 'Tab', repeat: true })).toBe(true);
+  });
+});
