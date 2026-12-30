@@ -43,7 +43,8 @@ function withFacade<T extends FinishFields>(floor: T, facade: FacadeFinish): T {
  * the inside pattern. The same object when the outside already shows it.
  */
 export function setFacadePattern<T extends FinishFields>(floor: T, pattern: WallPattern | null): T {
-  if (pattern === null) {
+  const insidePattern = floor.wallPattern ?? 'solid';
+  if (pattern === null || pattern === insidePattern) {
     if (floor.facade?.pattern === undefined) return floor;
     const { pattern: _dropped, ...rest } = floor.facade;
     return withFacade(floor, rest);
@@ -58,7 +59,8 @@ export function setFacadePattern<T extends FinishFields>(floor: T, pattern: Wall
  */
 export function setFacadeColor<T extends FinishFields>(floor: T, wall: WallId, color: string | null): T {
   const own = floor.facade?.colors;
-  if (color === null) {
+  const insideColor = floor.wallColors?.[wall] ?? UNPAINTED_WALL;
+  if (color === null || color.toLowerCase() === insideColor.toLowerCase()) {
     if (own?.[wall] === undefined) return floor;
     const { [wall]: _dropped, ...colors } = own;
     return withFacade(floor, { ...floor.facade, colors });
