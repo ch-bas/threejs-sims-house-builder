@@ -74,6 +74,7 @@ import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, swep
 import type {
   Balcony,
   CatalogItem,
+  DormerSpec,
   EntranceSpec,
   FloorLayout,
   FloorPattern,
@@ -726,8 +727,16 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => {
         const dormers = layout.roof?.dormers;
         if (!layout.roof || !dormers?.some((d) => d.id === action.id)) return layout;
-        const next = dormers.map((d) => (d.id === action.id ? clampDormer({ ...d, ...action.patch, id: d.id }) : d));
-        return { ...layout, roof: { ...layout.roof, dormers: next } };
+        // The dormer it already is, after clamping, is no edit: no undo entry.
+        let changed = false;
+        const next = dormers.map((d) => {
+          if (d.id !== action.id) return d;
+          const patched = clampDormer({ ...d, ...action.patch, id: d.id });
+          if (sameDormer(d, patched)) return d;
+          changed = true;
+          return patched;
+        });
+        return changed ? { ...layout, roof: { ...layout.roof, dormers: next } } : layout;
       });
     case 'removeDormer':
       return withLayout(state, (layout) => {
@@ -2380,6 +2389,31 @@ function clampActiveIndex(index: number, floorCount: number): number {
  */
 function sameColour(stored: string, picked: string): boolean {
   return stored.toLowerCase() === picked.toLowerCase();
+}
+
+/** Field-wise equality of a dormer and what a patch made of it; a colour in another case is the same colour. */
+function sameDormer(a: DormerSpec, b: DormerSpec): boolean {
+  const sameOpenings =
+    a.openings === b.openings ||
+    (a.openings !== undefined &&
+      b.openings !== undefined &&
+      a.openings.length === b.openings.length &&
+      a.openings.every((opening, i) => {
+        const other = b.openings?.[i];
+        return other !== undefined && opening.kind === other.kind && opening.from === other.from && opening.to === other.to;
+      }));
+  return (
+    a.id === b.id &&
+    a.side === b.side &&
+    a.width === b.width &&
+    a.offset === b.offset &&
+    a.height === b.height &&
+    a.setback === b.setback &&
+    a.window === b.window &&
+    a.balcony === b.balcony &&
+    a.color?.toLowerCase() === b.color?.toLowerCase() &&
+    sameOpenings
+  );
 }
 
 function assertNever(value: never): never {

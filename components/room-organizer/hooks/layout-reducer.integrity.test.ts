@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
 import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ITEM_DIMENSION, ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
+import { clampDormer, type DormerPatch } from '../lib/dormers';
 import { parseStoredLayout } from '../lib/schema';
 import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, windowSillHeight } from '../lib/street';
 import { layoutReducer, type LayoutAction, type LayoutState } from './layout-reducer';
@@ -257,6 +258,56 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdef' } })).toBe(state);
     expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { color: '#ff0001' } })).not.toBe(state);
     expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdee' } })).not.toBe(state);
+  });
+
+  const dormerNoOps: [string, LayoutAction][] = [
+    ['an empty patch', { type: 'updateDormer', id: 'd1', patch: {} }],
+    ['the width it has', { type: 'updateDormer', id: 'd1', patch: { width: 2 } }],
+    ['the offset it has and a height it never had', { type: 'updateDormer', id: 'd1', patch: { offset: 10, height: undefined } }],
+    ['a width that clamps to the one it has', { type: 'updateDormer', id: 'wide', patch: { width: 999 } }],
+    ['its colour in another case', { type: 'updateDormer', id: 'd1', patch: { color: '#abcdef' } }],
+    ['openings equal to its own', { type: 'updateDormer', id: 'd1', patch: { openings: [{ kind: 'casement', from: 0.1, to: 0.5 }] } }],
+    ['the side and front it has', { type: 'updateDormer', id: 'wide', patch: { side: 'north', window: true, balcony: undefined } }],
+  ];
+
+  const dormerState = (): LayoutState =>
+    stateWith([], {}, {
+      roof: {
+        style: 'gable',
+        dormers: [
+          { id: 'd1', side: 'south', width: 2, offset: 10, color: '#ABCDEF', openings: [{ kind: 'casement', from: 0.1, to: 0.5 }] },
+          clampDormer({ id: 'wide', side: 'north', width: 999, window: true }),
+        ],
+      },
+    });
+
+  it.each(dormerNoOps)('updateDormer with %s is no edit', (_label, action) => {
+    const state = dormerState();
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('updateDormer still takes every real change', () => {
+    const state = dormerState();
+    const changes: DormerPatch[] = [
+      { width: 2.5 },
+      { side: 'north' },
+      { offset: 11 },
+      { height: 1.5 },
+      { setback: 0.5 },
+      { window: true },
+      { balcony: true },
+      { color: '#abcdee' },
+      { color: undefined },
+      { openings: undefined },
+      { openings: [{ kind: 'french', from: 0.1, to: 0.5 }] },
+      { openings: [{ kind: 'casement', from: 0.1, to: 0.6 }] },
+      { openings: [{ kind: 'casement', from: 0.1, to: 0.5 }, { kind: 'casement', from: 0.6, to: 0.9 }] },
+    ];
+    for (const patch of changes) {
+      const next = layoutReducer(state, { type: 'updateDormer', id: 'd1', patch });
+      expect(next, JSON.stringify(patch)).not.toBe(state);
+      expect(next.layout.roof!.dormers![1]).toBe(state.layout.roof!.dormers![1]);
+    }
   });
 
   it('setLockAll keeps the identity of items already in that state', () => {
