@@ -23,3 +23,21 @@ export async function measureCpuAsync<T>(run: () => Promise<T>): Promise<{ resul
   const spent = process.cpuUsage(before);
   return { result, cpuMs: (spent.user + spent.system) / 1000 };
 }
+
+/**
+ * `measureCpu`, repeated and keeping the fastest run: the lowest reading is
+ * the one least disturbed by GC, compilation or other work in the process.
+ * Use it for loose bounds that guard against an algorithm turning quadratic,
+ * not for precise budgets. `run` must do the whole work every time: when the
+ * code under test caches per input object (`checkAccess` keeps a report per
+ * layout), build the input inside `run`, or the later runs read the cache
+ * and the fastest reading measures nothing.
+ */
+export function fastestCpu<T>(run: () => T, times = 3): { result: T; cpuMs: number } {
+  let best = measureCpu(run);
+  for (let i = 1; i < Math.max(1, times); i++) {
+    const next = measureCpu(run);
+    if (next.cpuMs < best.cpuMs) best = next;
+  }
+  return best;
+}

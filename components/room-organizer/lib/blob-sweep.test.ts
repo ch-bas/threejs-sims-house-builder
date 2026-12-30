@@ -163,6 +163,33 @@ describe('the clean-up of stored images and models (#1269)', () => {
     expect(store.records.has(A)).toBe(true);
   });
 
+  it('a run held back by another tab does not use up the day', async () => {
+    const store = memoryStore({ [A]: 1 });
+    await sweep(store, START);
+    const heldBackAt = START + SWEEP_GRACE_MS;
+    expect(await sweep(store, heldBackAt, { onlyTab: () => Promise.resolve(false) })).toEqual({ count: 0, bytes: 0 });
+    expect(store.records.has(A)).toBe(true);
+    // The marks were written, but the run was held back so the next page load retries.
+    const held = JSON.parse(localStorage.getItem(BLOB_SWEEP_KEY)!) as { sweptAt: number; unnamed: Record<string, number> };
+    expect(held.unnamed[A]).toBe(START);
+    expect(held.sweptAt).toBe(START);
+    expect(await sweep(store, heldBackAt + 60 * 60 * 1000)).toEqual({ count: 1, bytes: 1 });
+    expect(store.records.size).toBe(0);
+  });
+
+  it('a run held back because the tab cannot say what it holds does not use up the day', async () => {
+    const store = memoryStore({ [A]: 1 });
+    await sweep(store, START);
+    const heldBackAt = START + SWEEP_GRACE_MS;
+    expect(await sweep(store, heldBackAt, { heldText: () => null })).toEqual({ count: 0, bytes: 0 });
+    expect(store.records.has(A)).toBe(true);
+    const held = JSON.parse(localStorage.getItem(BLOB_SWEEP_KEY)!) as { sweptAt: number; unnamed: Record<string, number> };
+    expect(held.unnamed[A]).toBe(START);
+    expect(held.sweptAt).toBe(START);
+    expect(await sweep(store, heldBackAt + 60 * 60 * 1000)).toEqual({ count: 1, bytes: 1 });
+    expect(store.records.size).toBe(0);
+  });
+
   it('starts the grace period again once a record was named or looked up', async () => {
     const store = memoryStore({ [A]: 1, [B]: 1 });
     await sweep(store, START);

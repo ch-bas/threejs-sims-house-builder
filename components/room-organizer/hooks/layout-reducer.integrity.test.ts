@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { MAX_ITEM_DIMENSION } from '../lib/constants';
+import { DEFAULT_FLOOR_PLAN_OPACITY, MAX_ITEM_DIMENSION, ROOF_STYLE_DEFAULT_COLORS } from '../lib/constants';
+import { clampDormer, type DormerPatch } from '../lib/dormers';
 import { parseStoredLayout } from '../lib/schema';
-import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID } from '../lib/street';
+import { ENTRANCE_DOOR_ID, ENTRANCE_WALL_ID, windowSillHeight } from '../lib/street';
 import { layoutReducer, type LayoutAction, type LayoutState } from './layout-reducer';
 import type { FloorLayout, FurnitureItem, RoomLayout, RoomZone } from '../lib/types';
 
@@ -100,6 +101,213 @@ describe('layoutReducer — no-op edits keep state identity (#416)', () => {
     const empty = stateWith([]);
     expect(layoutReducer(empty, { type: 'clearItems' })).toBe(empty);
     expect(layoutReducer(empty, { type: 'clearInteriorWalls' })).toBe(empty);
+  });
+
+  const unsetNoOps: [string, LayoutAction][] = [
+    ['setFloorPattern with the Solid default', { type: 'setFloorPattern', pattern: 'solid' }],
+    ['setWallPattern with the Solid default', { type: 'setWallPattern', pattern: 'solid' }],
+  ];
+
+  it.each(unsetNoOps)('%s on a floor with no stored pattern (#1324)', (_label, action) => {
+    const state = stateWith([]);
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('choosing another pattern and returning to Solid still creates undo steps (#1324)', () => {
+    const state = stateWith([]);
+    const tiled = layoutReducer(state, { type: 'setFloorPattern', pattern: 'tile' });
+    expect(tiled).not.toBe(state);
+    expect(tiled.layout.floors[0]!.floorPattern).toBe('tile');
+    const solidFloor = layoutReducer(tiled, { type: 'setFloorPattern', pattern: 'solid' });
+    expect(solidFloor).not.toBe(tiled);
+    expect(solidFloor.layout.floors[0]!.floorPattern).toBe('solid');
+
+    const brick = layoutReducer(state, { type: 'setWallPattern', pattern: 'brick' });
+    expect(brick).not.toBe(state);
+    expect(brick.layout.floors[0]!.wallPattern).toBe('brick');
+    const solidWall = layoutReducer(brick, { type: 'setWallPattern', pattern: 'solid' });
+    expect(solidWall).not.toBe(brick);
+    expect(solidWall.layout.floors[0]!.wallPattern).toBe('solid');
+  });
+
+  // The paint panel rings this swatch on a house that never painted its walls.
+  const UNPAINTED = '#e8dcc4';
+
+  it('setWallColor with the colour an unpainted wall already shows', () => {
+    const state = stateWith([], { wallColors: { east: '#222222' } });
+    for (const wall of ['north', 'south', 'west'] as const) {
+      expect(layoutReducer(state, { type: 'setWallColor', wall, color: UNPAINTED })).toBe(state);
+    }
+    const bare = stateWith([]);
+    expect(layoutReducer(bare, { type: 'setWallColor', wall: 'north', color: UNPAINTED })).toBe(bare);
+    expect(bare.layout.floors[0]!.wallColors).toBeUndefined();
+  });
+
+  it('painting a wall and returning to the unpainted colour still creates undo steps', () => {
+    const state = stateWith([]);
+    const red = layoutReducer(state, { type: 'setWallColor', wall: 'north', color: '#c93b3b' });
+    expect(red).not.toBe(state);
+    const back = layoutReducer(red, { type: 'setWallColor', wall: 'north', color: UNPAINTED });
+    expect(back).not.toBe(red);
+    expect(back.layout.floors[0]!.wallColors).toEqual({ north: UNPAINTED });
+    // A stored colour that happens to be the unpainted one stays stored, and resets as before.
+    expect(layoutReducer(back, { type: 'setWallColor', wall: 'north', color: UNPAINTED })).toBe(back);
+    const reset = layoutReducer(back, { type: 'setWallColor', wall: 'north', color: null });
+    expect(reset.layout.floors[0]!.wallColors).toEqual({});
+  });
+
+  it('setSofaShape with Standard on a sofa that stores no shape', () => {
+    // A template's or an old save's sofa: the popover shows Standard as the active choice.
+    const state = stateWith([makeItem({ id: 'sofa', type: 'sofa' })]);
+    expect(layoutReducer(state, { type: 'setSofaShape', id: 'sofa', shape: 'standard' })).toBe(state);
+    const corner = layoutReducer(state, { type: 'setSofaShape', id: 'sofa', shape: 'L-shape' });
+    expect(item(corner, 'sofa').sofaShape).toBe('L-shape');
+    const back = layoutReducer(corner, { type: 'setSofaShape', id: 'sofa', shape: 'standard' });
+    expect(back).not.toBe(corner);
+    expect(item(back, 'sofa').sofaShape).toBe('standard');
+  });
+
+  // Controls that show a default for a field the house does not store.
+  const shownDefaults: [string, LayoutAction][] = [
+    ['setRoofColor with the colour its style gives', { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.gable }],
+    ['setFloorPlanOpacity with the default opacity', { type: 'setFloorPlanOpacity', opacity: DEFAULT_FLOOR_PLAN_OPACITY }],
+    ['setFloorPlanFitMode with Stretch', { type: 'setFloorPlanFitMode', mode: 'stretch' }],
+    ['setSillHeight with the default sill', { type: 'setSillHeight', id: 'window', sillHeight: windowSillHeight({}) }],
+    ['setLocked unlocking an item that was never locked', { type: 'setLocked', id: 'window', locked: false }],
+  ];
+
+  it.each(shownDefaults)('%s on a house that stores none', (_label, action) => {
+    const state = stateWith([makeItem({ id: 'window', type: 'window' })], {}, { roof: { style: 'gable' } });
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('a default picked after another value is still stored', () => {
+    const state = stateWith([makeItem({ id: 'window', type: 'window' })], {}, { roof: { style: 'gable' } });
+    const roof = reduce(state, { type: 'setRoofColor', color: '#112233' }, { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.gable });
+    expect(roof.layout.roof).toEqual({ style: 'gable', color: ROOF_STYLE_DEFAULT_COLORS.gable });
+    const plan = reduce(
+      state,
+      { type: 'setFloorPlanOpacity', opacity: 0.8 },
+      { type: 'setFloorPlanOpacity', opacity: DEFAULT_FLOOR_PLAN_OPACITY },
+      { type: 'setFloorPlanFitMode', mode: 'cover' },
+      { type: 'setFloorPlanFitMode', mode: 'stretch' }
+    );
+    expect(plan.layout.floorPlanOpacity).toBe(DEFAULT_FLOOR_PLAN_OPACITY);
+    expect(plan.layout.floorPlanFitMode).toBe('stretch');
+    const sill = reduce(state, { type: 'setSillHeight', id: 'window', sillHeight: 1.2 }, { type: 'setSillHeight', id: 'window', sillHeight: windowSillHeight({}) });
+    expect(item(sill, 'window').sillHeight).toBe(windowSillHeight({}));
+    const lock = reduce(state, { type: 'setLocked', id: 'window', locked: true }, { type: 'setLocked', id: 'window', locked: false });
+    expect(item(lock, 'window').locked).toBe(false);
+  });
+
+  it('a roof-less house takes no roof from the colour it would show (#428)', () => {
+    const { roof: _none, ...bare } = stateWith([]).layout;
+    const state: LayoutState = { layout: bare, activeFloorIndex: 0 };
+    expect(layoutReducer(state, { type: 'setRoofColor', color: ROOF_STYLE_DEFAULT_COLORS.none })).toBe(state);
+  });
+
+  // The swatches ring a colour whatever its case, and the pipette hands colours over in lower case.
+  const otherCase: [string, LayoutAction][] = [
+    ['setFloorColor', { type: 'setFloorColor', color: '#c9a57d' }],
+    ['setWallColor', { type: 'setWallColor', wall: 'north', color: '#aabbcc' }],
+    ['setWallColor on an unpainted wall', { type: 'setWallColor', wall: 'south', color: '#E8DCC4' }],
+    ['setRoofColor', { type: 'setRoofColor', color: '#5d3a23' }],
+    ['setColor', { type: 'setColor', id: 'sofa', color: '#4a5568' }],
+  ];
+
+  it.each(otherCase)('%s with the stored colour in another case keeps the house as stored', (_label, action) => {
+    const state = stateWith(
+      [makeItem({ id: 'sofa', type: 'sofa', color: '#4A5568' })],
+      { floorColor: '#C9A57D', wallColors: { north: '#AABBCC' } },
+      { roof: { style: 'gable', color: '#5D3A23' } }
+    );
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  // The paint panel rings this swatch on a partition nobody painted.
+  const partitionNoOps: [string, LayoutAction][] = [
+    ['both faces of an unpainted partition with its default', { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0' }],
+    ['one face of an unpainted partition with its default', { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0', side: 'a' }],
+    ['the other face of an unpainted partition with its default in capitals', { type: 'setInteriorWallColor', id: 'plain', color: '#E0E0E0', side: 'b' }],
+    ['a painted face with its colour in another case', { type: 'setInteriorWallColor', id: 'two', color: '#aa3333', side: 'a' }],
+    ['the other painted face with its colour in another case', { type: 'setInteriorWallColor', id: 'two', color: '#00FF00', side: 'b' }],
+  ];
+
+  it.each(partitionNoOps)('setInteriorWallColor on %s is no edit', (_label, action) => {
+    const state = stateWith([], {
+      interiorWalls: [
+        { id: 'plain', x1: 0, z1: -2, x2: 0, z2: 2 },
+        { id: 'two', x1: 1, z1: -2, x2: 1, z2: 2, color: '#AA3333', colorB: '#00ff00' },
+      ],
+    });
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('painting a partition and returning to its default still creates undo steps', () => {
+    const state = stateWith([], { interiorWalls: [{ id: 'plain', x1: 0, z1: -2, x2: 0, z2: 2 }] });
+    const red = layoutReducer(state, { type: 'setInteriorWallColor', id: 'plain', color: '#ff0000' });
+    expect(red).not.toBe(state);
+    const back = layoutReducer(red, { type: 'setInteriorWallColor', id: 'plain', color: '#e0e0e0' });
+    expect(back).not.toBe(red);
+    expect(back.layout.floors[0]!.interiorWalls![0]!.color).toBe('#e0e0e0');
+  });
+
+  it('updateZone with the stored colours in another case keeps the zone as stored', () => {
+    const state = stateWith([], { zones: [zone({ color: '#FF0000', floorColor: '#ABCDEF', floorPattern: 'wood' })] });
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { color: '#ff0000' } })).toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdef' } })).toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { color: '#ff0001' } })).not.toBe(state);
+    expect(layoutReducer(state, { type: 'updateZone', id: 'z1', patch: { floorColor: '#abcdee' } })).not.toBe(state);
+  });
+
+  const dormerNoOps: [string, LayoutAction][] = [
+    ['an empty patch', { type: 'updateDormer', id: 'd1', patch: {} }],
+    ['the width it has', { type: 'updateDormer', id: 'd1', patch: { width: 2 } }],
+    ['the offset it has and a height it never had', { type: 'updateDormer', id: 'd1', patch: { offset: 10, height: undefined } }],
+    ['a width that clamps to the one it has', { type: 'updateDormer', id: 'wide', patch: { width: 999 } }],
+    ['its colour in another case', { type: 'updateDormer', id: 'd1', patch: { color: '#abcdef' } }],
+    ['openings equal to its own', { type: 'updateDormer', id: 'd1', patch: { openings: [{ kind: 'casement', from: 0.1, to: 0.5 }] } }],
+    ['the side and front it has', { type: 'updateDormer', id: 'wide', patch: { side: 'north', window: true, balcony: undefined } }],
+  ];
+
+  const dormerState = (): LayoutState =>
+    stateWith([], {}, {
+      roof: {
+        style: 'gable',
+        dormers: [
+          { id: 'd1', side: 'south', width: 2, offset: 10, color: '#ABCDEF', openings: [{ kind: 'casement', from: 0.1, to: 0.5 }] },
+          clampDormer({ id: 'wide', side: 'north', width: 999, window: true }),
+        ],
+      },
+    });
+
+  it.each(dormerNoOps)('updateDormer with %s is no edit', (_label, action) => {
+    const state = dormerState();
+    expect(layoutReducer(state, action)).toBe(state);
+  });
+
+  it('updateDormer still takes every real change', () => {
+    const state = dormerState();
+    const changes: DormerPatch[] = [
+      { width: 2.5 },
+      { side: 'north' },
+      { offset: 11 },
+      { height: 1.5 },
+      { setback: 0.5 },
+      { window: true },
+      { balcony: true },
+      { color: '#abcdee' },
+      { color: undefined },
+      { openings: undefined },
+      { openings: [{ kind: 'french', from: 0.1, to: 0.5 }] },
+      { openings: [{ kind: 'casement', from: 0.1, to: 0.6 }] },
+      { openings: [{ kind: 'casement', from: 0.1, to: 0.5 }, { kind: 'casement', from: 0.6, to: 0.9 }] },
+    ];
+    for (const patch of changes) {
+      const next = layoutReducer(state, { type: 'updateDormer', id: 'd1', patch });
+      expect(next, JSON.stringify(patch)).not.toBe(state);
+      expect(next.layout.roof!.dormers![1]).toBe(state.layout.roof!.dormers![1]);
+    }
   });
 
   it('setLockAll keeps the identity of items already in that state', () => {

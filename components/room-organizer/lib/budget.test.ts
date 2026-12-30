@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { INITIAL_GROUND_FLOOR, layoutReducer, type LayoutState } from '../hooks/layout-reducer';
 import { makeCatalogItem, makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import {
@@ -22,6 +22,8 @@ import {
   switchHardBudget,
 } from './budget';
 import { DEFAULT_BUDGET, ROOM_TEMPLATES } from './constants';
+import { formatNumber } from './format';
+import { LANGS, setLanguage, t } from './i18n';
 import { parseStoredLayout } from './schema';
 import { decodeShareUrl, encodeShareUrl } from './share';
 import { ENTRANCE_DOOR_ID } from './street';
@@ -473,5 +475,40 @@ describe('loadTemplateUnderBudget (#691)', () => {
     expect(load.layout).toBeNull();
     expect(load.refusal).toContain('Over budget: the Studio template costs');
     expect(loadTemplateUnderBudget(houseWith([], { writeOff: writeOff - 1 }), studio, 'Studio template').refusal).toBeNull();
+  });
+
+  describe('the refusal names the template once', () => {
+    afterEach(async () => {
+      await setLanguage('en');
+    });
+
+    // The label is built the way use-load-template builds it.
+    const refusalIn = async (lang: (typeof LANGS)[number]): Promise<string> => {
+      await setLanguage(lang);
+      const writeOff = DEFAULT_BUDGET - studioPrice + 1;
+      const refusal = loadTemplateUnderBudget(houseWith([], { writeOff }), studio, t('notices.templateLabel', { name: 'Studio' })).refusal;
+      return refusal ?? '';
+    };
+
+    it('keeps English as it was', async () => {
+      expect(await refusalIn('en')).toBe(`Over budget: the Studio template costs $${formatNumber(studioPrice)}, and $${formatNumber(studioPrice - 1)} is left once this house sells back`);
+    });
+
+    it('quotes the name once in Turkish, Chinese and Japanese', async () => {
+      expect(await refusalIn('tr')).toContain('Bütçe aşıldı: “Studio” şablonu $');
+      expect(await refusalIn('zh')).toContain('超出预算：“Studio”模板需要 $');
+      expect(await refusalIn('ja')).toContain('予算オーバーです：テンプレート「Studio」は $');
+    });
+
+    it('never puts one quotation mark against another, in any language', async () => {
+      const quote = '[“”„‟"«»「」『』‘’]';
+      for (const lang of LANGS) {
+        const refusal = await refusalIn(lang);
+        expect(refusal, lang).toContain('Studio');
+        expect(refusal, lang).not.toMatch(new RegExp(`${quote}\\s*${quote}`));
+        // A pair at most: the name is quoted once or, as in English, not at all.
+        expect(refusal.match(new RegExp(quote, 'g'))?.length ?? 0, lang).toBeLessThanOrEqual(2);
+      }
+    });
   });
 });

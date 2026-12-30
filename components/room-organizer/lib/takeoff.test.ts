@@ -1,13 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { measureCpu } from './__testfixtures__/cpu-time';
 import { makeFloor, makeItem, makeLayout } from './__testfixtures__/fixtures';
 import { CURRENCY_SYMBOL } from './constants';
 import { floorKeepOut } from './floor-keep-out';
 import { formatUnitMoney } from './format';
+import { setLanguage } from './i18n';
 import { parseStoredLayout } from './schema';
 import { houseTakeoff, measureFacades, measureRooms } from './takeoff';
 import { DEFAULT_RATES, repairTakeoffRates, resolveRates, withTakeoffRates } from './takeoff-rates';
-import { parseRate } from './takeoff-sheet';
+import { lineRoomLabel, parseRate, takeoffCsv, takeoffSheetHtml } from './takeoff-sheet';
 import type { FurnitureItem, InteriorWall } from './types';
 
 const partition = (extra: Partial<InteriorWall> = {}): InteriorWall => ({ id: 'w1', x1: 0, z1: -4, x2: 0, z2: 4, ...extra });
@@ -111,6 +112,23 @@ describe('measureRooms (#1105)', () => {
     expect(measureRooms(layout).map((room) => room.zoneName)).toEqual(['Kitchen', 'Kitchen (2)']);
   });
 
+  it('keeps a typed zone name when numbering rooms under another zone', () => {
+    const layout = makeLayout({
+      floors: [
+        makeFloor({
+          interiorWalls: [partition({ x1: -2, x2: -2 }), partition({ id: 'w2' })],
+          zones: [
+            { id: 'a', name: 'Office', color: '#fff', x: -4, z: -4, w: 4, d: 8 },
+            { id: 'b', name: 'Office (2)', color: '#fff', x: 0, z: -4, w: 4, d: 8 },
+          ],
+        }),
+      ],
+    });
+    const rooms = measureRooms(layout);
+    expect(rooms.find((room) => room.floorArea === 32)?.zoneName).toBe('Office (2)');
+    expect(rooms.filter((room) => room.floorArea === 16).map((room) => room.zoneName)).toEqual(['Office', 'Office (3)']);
+  });
+
   it('costs both faces of a stub and its skirting in the room it stands in', () => {
     const layout = makeLayout({ floors: [makeFloor({ interiorWalls: [{ id: 'stub', x1: 0, z1: -4, x2: 0, z2: 0, patternB: 'tile' }] })] });
     const rooms = measureRooms(layout);
@@ -202,6 +220,55 @@ describe('houseTakeoff', () => {
     expect(floorAfter.quantity).toBeCloseTo(64);
     expect(floorAfter.cost).toBeCloseTo(640);
     expect(cheaper.lines.find((line) => line.surface === 'walls')!.quantity).toBeCloseTo(9.6);
+  });
+});
+
+describe('row labels beside typed zone names', () => {
+  afterEach(async () => {
+    await setLanguage('en');
+  });
+
+  // Two rooms; the zone lies over the first, so the second has no name.
+  const twoRooms = (name: string | null) =>
+    makeLayout({
+      floors: [makeFloor({ interiorWalls: [partition()], ...(name === null ? {} : { zones: [{ id: 'z', name, color: '#fff', x: -3.8, z: -3.8, w: 3.6, d: 7.6 }] }) })],
+    });
+  const shown = (name: string | null): string[] => [...new Set(houseTakeoff(twoRooms(name)).lines.map(lineRoomLabel))];
+  const csvRooms = (name: string | null): string[] => [
+    ...new Set(
+      takeoffCsv(twoRooms(name))
+        .split('\r\n')
+        .slice(1, -2)
+        .map((row) => row.split(',')[1]!)
+    ),
+  ];
+  const printed = (name: string | null): string[] => [...new Set([...takeoffSheetHtml(twoRooms(name), 'metric', 'today').matchAll(/<tr><td>([^<]*)<\/td>/g)].map((match) => match[1]!))];
+
+  it('leaves the labels alone when no typed name reads like one', () => {
+    expect(shown(null)).toEqual(['Room 1', 'Room 2', 'Outside walls']);
+    expect(shown('Kitchen')).toEqual(['Kitchen', 'Room 2', 'Outside walls']);
+    expect(csvRooms('Kitchen')).toEqual(['Kitchen', 'Room 2', 'Outside walls']);
+    expect(houseTakeoff(twoRooms(null)).lines.every((line) => !('typedNames' in line))).toBe(true);
+  });
+
+  it('moves the unnamed room on when a zone is typed "Room 2"', () => {
+    expect(shown('Room 2')).toEqual(['Room 2', 'Room 2 (2)', 'Outside walls']);
+    expect(printed('Room 2')).toEqual(['Room 2', 'Room 2 (2)', 'Outside walls']);
+    expect(csvRooms('Room 2')).toEqual(['Room 2', 'Room 2 (2)', 'Outside walls']);
+  });
+
+  it('keeps the other rows clear of a typed name as well', () => {
+    expect(shown('Outside walls')).toEqual(['Outside walls', 'Room 2', 'Outside walls (2)']);
+    expect(csvRooms('Outside walls')).toEqual(['Outside walls', 'Room 2', 'Outside walls (2)']);
+  });
+
+  it('checks the label of the shown language, and the English one in the CSV', async () => {
+    await setLanguage('de');
+    const [, german] = shown(null);
+    expect(shown(german!)).toEqual([german, `${german} (2)`, shown(null)[2]]);
+    expect(csvRooms(german!)).toEqual([german, 'Room 2', 'Outside walls']);
+    expect(shown('Room 2')).toEqual(['Room 2', german, shown(null)[2]]);
+    expect(csvRooms('Room 2')).toEqual(['Room 2', 'Room 2 (2)', 'Outside walls']);
   });
 });
 

@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.10.1] - 2026-12-30
+
+**Follow-ups VII** is a handful of small fixes from contributors: renaming with the keyboard keeps your place, lengths pasted from a document are read, two names get their British spelling, and three tests that failed now and then are made steady. Thanks to [BalderSKY](https://github.com/BalderSKY), [shihabulminhaz](https://github.com/shihabulminhaz), [guobingke](https://github.com/guobingke), [umaisusmani](https://github.com/umaisusmani), [prascli](https://github.com/prascli) and [bryanlundberg](https://github.com/bryanlundberg).
+
+### Fixed
+- Renaming a storey or a zone with the keyboard keeps focus on that row's rename button after Enter or Escape ([#1307](https://github.com/ch-bas/threejs-sims-house-builder/issues/1307))
+- A length with a fraction is read when the gap is a no-break or narrow space, as pasted from a document, such as 6 1/2" ([#1321](https://github.com/ch-bas/threejs-sims-house-builder/pull/1321))
+- The template is "Two-Storey Home" and the theme is "Cosy", in line with the rest of the app's British spelling ([#1311](https://github.com/ch-bas/threejs-sims-house-builder/issues/1311))
+- The storage clean-up of unused images and models runs again on the next visit when a second tab or an Undo notice held it back, instead of waiting a day ([#1325](https://github.com/ch-bas/threejs-sims-house-builder/issues/1325))
+- Questions and refusals about a template name it in the app's language, as the picker does ([#1327](https://github.com/ch-bas/threejs-sims-house-builder/issues/1327))
+- Clicking another zone's name or its delete button while one is being renamed takes effect on the first click: the rows no longer move under the pointer ([#1326](https://github.com/ch-bas/threejs-sims-house-builder/issues/1326))
+- The inventory CSV prints rotations with one decimal: values such as 0.1° no longer come out as 0.10000000000002274 ([#1333](https://github.com/ch-bas/threejs-sims-house-builder/pull/1333))
+- Clicking the Solid pattern that is already active no longer adds an undo step ([#1324](https://github.com/ch-bas/threejs-sims-house-builder/issues/1324))
+- The materials estimate gives every room its own label when a typed name such as "Kitchen (2)" meets two rooms called Kitchen ([#1328](https://github.com/ch-bas/threejs-sims-house-builder/pull/1328))
+- Picking the wall colour, roof colour or sofa shape that already shows, or the same colour again with the pipette, no longer adds an undo step
+- After Clear floor or Clear interior walls is confirmed with the keyboard, focus lands on the notice's Undo button instead of being lost, and Undo returns it to the button that asked
+- Pressing Undo or Dismiss on a notice with the keyboard no longer drops focus to the page when there is nothing to return to
+- Picking the colour a partition or a zone already shows, or a dormer edit that changes nothing, no longer adds an undo step
+- The walls panel shows an unpainted wall's real colour instead of grey
+- The room shape tiles in the room stamp are named for screen readers
+- The over-budget message for a template quotes its name once in Turkish, Chinese and Japanese
+- The materials estimate no longer shows two rows with the same label when a zone is named like an unnamed room, such as "Room 2"
+
+### Changed
+- The photo mode tests wait for the photo instead of a fixed delay ([#1308](https://github.com/ch-bas/threejs-sims-house-builder/issues/1308)), the table seating test seeds its random numbers and checks the cuts against their own limit ([#1309](https://github.com/ch-bas/threejs-sims-house-builder/issues/1309)), and the speed tests take the fastest of three readings ([#1310](https://github.com/ch-bas/threejs-sims-house-builder/issues/1310))
+
+### Security
+- Next.js 15.5.31, with its upstream security fixes; zustand 5.1.1 and the Radix label and slot packages follow. three.js stays at 0.187
+
 ## [2.10.0] - 2026-12-24
 
 **Storage clean-up** frees the space of floor-plan images, photos and imported models that no house uses any more. One that no save, library copy, restore point, undo step or clipboard names is marked and removed 30 days later; nothing is removed while another tab is open, and the Storage panel says what was freed. Thanks to [fazal-bhinder](https://github.com/fazal-bhinder) and [DYNOSuprovo](https://github.com/DYNOSuprovo).
@@ -1431,7 +1460,8 @@ Bug-fix release resolving all twelve confirmed findings from the August 2026 cod
 - Basic furniture placement and drag
 - Next.js 15 + React 18 + Tailwind CSS setup
 
-[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.0...HEAD
+[Unreleased]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.1...HEAD
+[2.10.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.10.0...v2.10.1
 [2.10.0]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.2...v2.10.0
 [2.9.2]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.1...v2.9.2
 [2.9.1]: https://github.com/ch-bas/threejs-sims-house-builder/compare/v2.9.0...v2.9.1

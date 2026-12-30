@@ -27,6 +27,13 @@ updates:
       # declare it (#599; see eslint.config.mjs).
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
+      # three 0.188 removes GTAOPass, which the settled frame is built on
+      # (three/settled-frame.ts), and changes standard-material lighting.
+      # Held at 0.187 until that pass is replaced.
+      - dependency-name: three
+        versions: [">=0.188.0"]
+      - dependency-name: "@types/three"
+        versions: [">=0.188.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

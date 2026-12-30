@@ -43,12 +43,24 @@ export function materialLabel(material: TakeoffMaterial): string {
   }
 }
 
+/**
+ * A fallback label clear of the names typed on its storey: an unnamed second
+ * room beside a zone the player called "Room 2" is "Room 2 (2)". The typed
+ * name wins, as it does among zone names.
+ */
+function clearOfTypedNames(label: string, typed: readonly string[] | undefined): string {
+  if (!typed?.includes(label)) return label;
+  let count = 2;
+  while (typed.includes(`${label} (${count})`)) count++;
+  return `${label} (${count})`;
+}
+
 /** The room a line is for: the zone's name as typed, else "Room 2", "Whole floor", "Other walls" or "Outside walls". */
-export function lineRoomLabel(line: Pick<TakeoffLine, 'roomNumber' | 'zoneName' | 'wholeFloor'>): string {
-  if (line.roomNumber === 0) return t('takeoff.outsideWalls');
-  if (line.roomNumber === LOOSE_WALLS) return t('takeoff.otherWalls');
+export function lineRoomLabel(line: Pick<TakeoffLine, 'roomNumber' | 'zoneName' | 'typedNames' | 'wholeFloor'>): string {
+  if (line.roomNumber === 0) return clearOfTypedNames(t('takeoff.outsideWalls'), line.typedNames);
+  if (line.roomNumber === LOOSE_WALLS) return clearOfTypedNames(t('takeoff.otherWalls'), line.typedNames);
   if (line.zoneName !== null) return line.zoneName;
-  return line.wholeFloor ? t('takeoff.wholeFloor') : t('takeoff.roomNumber', { number: line.roomNumber });
+  return clearOfTypedNames(line.wholeFloor ? t('takeoff.wholeFloor') : t('takeoff.roomNumber', { number: line.roomNumber }), line.typedNames);
 }
 
 /**
@@ -153,7 +165,9 @@ export function takeoffCsv(layout: RoomLayout, takeoff: Takeoff = houseTakeoff(l
   ];
   for (const line of takeoff.lines) {
     const floor = layout.floors[line.floorIndex];
-    const room = line.roomNumber === 0 ? 'Outside walls' : line.roomNumber === LOOSE_WALLS ? 'Other walls' : line.zoneName ?? (line.wholeFloor ? 'Whole floor' : `Room ${line.roomNumber}`);
+    // The CSV's own labels stay English; they keep clear of typed names too.
+    const fallback = line.roomNumber === 0 ? 'Outside walls' : line.roomNumber === LOOSE_WALLS ? 'Other walls' : line.wholeFloor ? 'Whole floor' : `Room ${line.roomNumber}`;
+    const room = line.roomNumber > 0 && line.roomNumber !== LOOSE_WALLS && line.zoneName !== null ? line.zoneName : clearOfTypedNames(fallback, line.typedNames);
     const measuredUnit = line.surface === 'skirting' ? 'm' : 'm2';
     rows.push(
       [

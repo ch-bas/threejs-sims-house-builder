@@ -39,7 +39,7 @@ export const refusals: Translation<typeof en> = {
   fundsUpTo: 'Bütçe en fazla {amount} olabilir',
   fundsStartAt: 'Bütçe en az {amount} olmalı',
   floorCloneOverBudget: '“{floor}” katını kopyalamak {amount} tutarında mobilya satın alır. {reason}',
-  templateOverBudget: 'Bütçe aşıldı: “{template}” {price} tutuyor; bu ev geri satılınca kalan {left}',
+  templateOverBudget: 'Bütçe aşıldı: {template} {price} tutuyor; bu ev geri satılınca kalan {left}',
   overBudget: 'Bütçe aşıldı: kalan {left}',
 
   doorSwingBlocked: (p: MessageParams) => `Kapının ${opens(p.how)} alanda eşya duruyor: ${String(p.names)}.`,

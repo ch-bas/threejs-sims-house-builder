@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLengthUnit, useRoomEditor } from '../contexts';
@@ -13,7 +13,7 @@ import { useT } from '../hooks/use-t';
 import { useUsdzExport } from '../hooks/use-usdz-export';
 import { budgetOf, sellBackNoteFor } from '../lib/budget';
 import { askConfirm } from '../lib/confirm-dialog';
-import { notify, notifyWithUndo, removedMessage, removedNames } from '../lib/editor-notices';
+import { newestUndoNotice, notify, notifyWithUndo, removedMessage, removedNames, type Notice } from '../lib/editor-notices';
 import { downloadInventoryCsv, downloadLayoutAsJson, downloadScheduleCsv } from '../lib/file-io';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { type AutoOrganizeStrategy } from '../lib/geometry';
@@ -32,6 +32,7 @@ import { InlineIcon } from '../plotcraft/icon';
 import { capsTracking } from '../plotcraft/type-floor';
 import { PrintPlanControl } from './print-options';
 import { ArHandoffButton, ShareQrButton } from './share-qr-entry';
+import { focusNoticeAction } from './status-toast';
 import { WebXrArEntry } from './webxr-ar-entry';
 import type { FurnitureItem } from '../lib/types';
 
@@ -62,6 +63,28 @@ function downloadPlanFile(make: () => Promise<PlanFile>): void {
   );
 }
 
+/**
+ * The nearest control that can hold focus once `asker` is disabled: within
+ * its own group first, then anywhere in the panel; the one after it wins a tie.
+ */
+function usableNeighbour(asker: HTMLElement): HTMLElement | null {
+  const group = asker.closest('[data-actions-group]');
+  for (const scope of [group, group?.parentElement]) {
+    if (!scope) continue;
+    const controls = [...scope.querySelectorAll<HTMLElement>('button, a[href]')];
+    const at = controls.indexOf(asker);
+    const usable = (control: HTMLElement | undefined): control is HTMLElement =>
+      control !== undefined && !control.matches(':disabled') && (control.checkVisibility?.() ?? true);
+    for (let step = 1; step < controls.length; step++) {
+      const after = controls[at + step];
+      if (usable(after)) return after;
+      const before = controls[at - step];
+      if (usable(before)) return before;
+    }
+  }
+  return null;
+}
+
 export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   const t = useT();
   const { layout, activeFloor, activeFloorIndex, actions, isReady, playCue, history } = useRoomEditor();
@@ -87,6 +110,55 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
   const exploring = useExploring();
   const exploreHint = useNotWhileExploring();
   const editHint = exploring ? exploreHint : undefined;
+
+  // A confirmed clear leaves nothing for its own button to do, so the button
+  // goes disabled under the focus the question had just handed back to it,
+  // and the keyboard would be left on <body>. Focus moves to the nearest
+  // Undo of the notice the clear raised, the one step that takes it back, or
+  // else to the nearest usable control. Only when a key gave the answer, as
+  // in #638: a click must not move focus anywhere.
+  const focusOwedBy = useRef<{ asker: HTMLButtonElement; undo: Notice | null } | null>(null);
+  useEffect(() => {
+    const owed = focusOwedBy.current;
+    if (!owed) return;
+    focusOwedBy.current = null;
+    const { asker, undo } = owed;
+    if (!asker.matches(':disabled')) return;
+    // Still ours to move: on the dead button, or already dropped to <body>.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== asker) return;
+    if (undo && focusNoticeAction(undo, asker)) return;
+    usableNeighbour(asker)?.focus({ preventScroll: true });
+  });
+  /** Follow a question from the click that asks it to the edit it allows. */
+  const watchAsker = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const asker = event.currentTarget;
+    // A click made by Enter or Space counts no presses.
+    let keyed = event.detail === 0;
+    const note = (input: Event) => {
+      keyed = input.type === 'keydown';
+    };
+    document.addEventListener('keydown', note, true);
+    document.addEventListener('pointerdown', note, true);
+    let before: unknown;
+    let undoBefore: Notice | null = null;
+    return {
+      /** The answer is in: the last input before it says how it was given. */
+      answered(): void {
+        document.removeEventListener('keydown', note, true);
+        document.removeEventListener('pointerdown', note, true);
+        // Read after the answer, like the edit itself.
+        before = layoutStore.getState().layout;
+        undoBefore = newestUndoNotice();
+      },
+      /** The edit ran; an edit that changed nothing renders nothing, and owes nothing. */
+      edited(): void {
+        if (!keyed || layoutStore.getState().layout === before) return;
+        const undo = newestUndoNotice();
+        focusOwedBy.current = { asker, undo: undo !== undoBefore ? undo : null };
+      },
+    };
+  };
 
   // Doors/windows/cameras must stay on their walls and outdoor items must stay
   // outside the building — organizing them into the room grid tears openings
@@ -196,7 +268,8 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
               {allLocked ? t('aTools.unlockAll') : t('aTools.lockAll')}
             </Button>
             <Button
-              onClick={() => {
+              onClick={(event) => {
+                const asker = watchAsker(event);
                 // Same rule as Surprise: never wipe placed furniture without
                 // asking (#105, #223).
                 void askConfirm({
@@ -205,6 +278,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   confirmLabel: t('aTools.clearFloorConfirm'),
                   danger: true,
                 }).then((ok) => {
+                  asker.answered();
                   if (!ok) return;
                   // Read after the answer: another tab's version may have
                   // been adopted while the question was open.
@@ -220,6 +294,7 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
                   }
                   playCue('remove');
                   selectOnly(null);
+                  asker.edited();
                 });
               }}
               variant="outline"
@@ -232,14 +307,18 @@ export function ActionsPanel(props: ActionsPanelProps): JSX.Element {
             </Button>
           </div>
           <Button
-            onClick={() => {
+            onClick={(event) => {
+              const asker = watchAsker(event);
               void askConfirm({
                 title: t('aTools.clearWallsQuestion'),
                 body: t('aTools.undoBringsThemBack', { note: '' }),
                 confirmLabel: t('aTools.clearWallsConfirm'),
                 danger: true,
               }).then((ok) => {
-                if (ok) removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all', playCue);
+                asker.answered();
+                if (!ok) return;
+                removeWallsWithNotice(() => actions.clearInteriorWalls(), history, 'all', playCue);
+                asker.edited();
               });
             }}
             variant="outline"
@@ -468,7 +547,7 @@ interface SectionProps {
 
 function Section({ title, children }: SectionProps): JSX.Element {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-actions-group="">
       <p className="text-[10px] uppercase text-muted-foreground font-semibold" style={{ letterSpacing: capsTracking(0.05) }}>{title}</p>
       {children}
     </div>

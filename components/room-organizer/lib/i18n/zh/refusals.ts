@@ -39,7 +39,7 @@ export const refusals: Translation<typeof en> = {
   fundsUpTo: '资金最多为 {amount}',
   fundsStartAt: '资金最少为 {amount}',
   floorCloneOverBudget: '复制“{floor}”需要购买 {amount} 的家具。{reason}',
-  templateOverBudget: '超出预算：“{template}”需要 {price}，卖回这栋房屋后还剩 {left}',
+  templateOverBudget: '超出预算：{template}需要 {price}，卖回这栋房屋后还剩 {left}',
   overBudget: '超出预算：还剩 {left}',
 
   doorSwingBlocked: (p: MessageParams) => `门${opens(p.how)}的范围内有：${String(p.names)}。`,

@@ -45,6 +45,21 @@ describe('paintWallSide (#720)', () => {
     const two = { ...wall, colorB: '#333333' };
     expect(paintWallSide(two, '#333333', 'b')).toBe(two);
   });
+
+  it('the colour a face already shows is the same object, default and other case included', () => {
+    const plain: InteriorWall = { id: 'p', x1: 0, z1: 0, x2: 1, z2: 0 };
+    for (const side of [undefined, 'a', 'b'] as const) {
+      expect(paintWallSide(plain, DEFAULT_INTERIOR_WALL_COLOR, side)).toBe(plain);
+      expect(paintWallSide(plain, DEFAULT_INTERIOR_WALL_COLOR.toUpperCase(), side)).toBe(plain);
+    }
+    const two: InteriorWall = { ...wall, color: '#AA3333', colorB: '#00ff00' };
+    expect(paintWallSide(two, '#aa3333', 'a')).toBe(two);
+    expect(paintWallSide(two, '#00FF00', 'b')).toBe(two);
+    // Both faces take the paint when one of them shows something else.
+    expect(paintWallSide(two, '#aa3333', undefined)).toEqual({ ...wall, color: '#aa3333' });
+    // A face painted with the default over another colour is an edit.
+    expect(paintWallSide(wall, DEFAULT_INTERIOR_WALL_COLOR, 'a')).toMatchObject({ color: DEFAULT_INTERIOR_WALL_COLOR, colorB: '#111111' });
+  });
 });
 
 describe('the paint path (#720)', () => {

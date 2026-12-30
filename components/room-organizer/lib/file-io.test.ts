@@ -61,6 +61,14 @@ describe('inventoryCsv (#430)', () => {
     expect(sofa).toBe('Rez-de-chaussée,seating,sofa,Canapé ☕,1.00,1.00,1.00,#ffffff,650,-1.23,0.5,0,no,no,Séjour');
   });
 
+  it('keeps wrapped rotations to a tenth of a degree in the CSV', () => {
+    const items = [26.56, -333.4, 359.96].map((degrees, index) =>
+      makeItem({ id: String(index), rotation: (degrees * Math.PI) / 180 })
+    );
+    const csv = inventoryCsv(makeLayout({ floors: [makeFloor({ items })] }));
+    expect(rows(csv).slice(1).map((row) => row.split(',')[11])).toEqual(['26.6', '26.6', '0']);
+  });
+
   it('leaves an unplaced item without a position and still guards formulas', () => {
     expect(rows(inventoryCsv(layout))[4]).toBe(
       `Rez-de-chaussée,,chair,"'=HYPERLINK(""x"")",1.00,1.00,1.00,#ffffff,0,,,0,no,no,`

@@ -167,10 +167,10 @@ const cents = (value: number): number => Math.round(value * 100) / 100;
 
 /** Plan rotation in degrees, 0 ≤ r < 360, to a tenth. */
 function rotationDegrees(radians: number): number {
-  const degrees = Math.round(((radians * 180) / Math.PI) * 10) / 10;
-  const wrapped = ((degrees % 360) + 360) % 360;
-  // 360 after rounding, and -0, both read as 0.
-  return wrapped === 360 ? 0 : wrapped || 0;
+  // Wrap whole tenths so adding a turn cannot introduce extra decimal places.
+  const tenths = Math.round(((radians * 180) / Math.PI) * 10);
+  const wrapped = ((tenths % 3600) + 3600) % 3600;
+  return wrapped / 10 || 0;
 }
 
 /** The zones on the floor whose rectangle holds the item's centre, joined. */

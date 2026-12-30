@@ -1,11 +1,13 @@
 import { bookSale, budgetOf, budgetSpent, isHardBudgetOn, switchHardBudget, withFunds } from '../lib/budget';
 import { catalogFields } from '../lib/catalog-variants';
 import {
+  DEFAULT_FLOOR_PLAN_OPACITY,
   DEFAULT_ROOF,
   FURNITURE_CATALOG,
   MAX_FLOORS,
   MAX_ITEM_DIMENSION,
   MAX_ROOM_DIMENSION,
+  ROOF_STYLE_DEFAULT_COLORS,
 } from '../lib/constants';
 import { pricedCopy } from '../lib/copy-price';
 import { clipWallToCutout, fitNewShape, roofDormersBlockCutout, withCutout } from '../lib/cutout';
@@ -13,7 +15,7 @@ import { MAX_DORMERS, clampDormer, roofWithRidge, roofWithStyle, type DormerInpu
 import { pruneSwitchLinks, relinkedSwitch, remapSwitchLinks } from '../lib/electrical';
 import { isWallFitting } from '../lib/electrical-types';
 import { withBalconyAdded, withBalconyRemoved, withBalconyUpdated, withGroundCover, type BalconyPatch } from '../lib/extensions';
-import { clearFacade, setFacadeColor, setFacadePattern } from '../lib/facade';
+import { clearFacade, outsideColor, setFacadeColor, setFacadePattern } from '../lib/facade';
 import { floorKeepOut } from '../lib/floor-keep-out';
 import { movedFloorPlan, repairFloorPlanTransform } from '../lib/floor-plan-fit';
 import { MIN_WING_SIZE, clampToFootprint, cutoutFits, cutoutRect, footprintOutline, isInsideBuilding, sameCutout, shellWalls, type ShellWall } from '../lib/footprint';
@@ -62,6 +64,7 @@ import {
   entrancePlanOutline,
   entranceWithinStorey,
   sameEntrance,
+  windowSillHeight,
 } from '../lib/street';
 import { withTakeoffRates, type TakeoffRatesEdit } from '../lib/takeoff-rates';
 import { imageWallSide, withItemPhoto, withSurfaceImage, type SurfaceTarget } from '../lib/user-images';
@@ -71,6 +74,7 @@ import { MAX_ZONES, clampZoneRect, isRoomZone, refitZonesToRooms, sameZone, swep
 import type {
   Balcony,
   CatalogItem,
+  DormerSpec,
   EntranceSpec,
   FloorLayout,
   FloorPattern,
@@ -545,15 +549,15 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     // Re-picking the active swatch keeps identity: no undo entry (#416).
     case 'setFloorColor':
       return withActiveFloor(state, (floor) =>
-        floor.floorColor === action.color ? floor : { ...floor, floorColor: action.color }
+        sameColour(floor.floorColor, action.color) ? floor : { ...floor, floorColor: action.color }
       );
     case 'setFloorPattern':
       return withActiveFloor(state, (floor) =>
-        floor.floorPattern === action.pattern ? floor : { ...floor, floorPattern: action.pattern }
+        (floor.floorPattern ?? 'solid') === action.pattern ? floor : { ...floor, floorPattern: action.pattern }
       );
     case 'setWallPattern':
       return withActiveFloor(state, (floor) =>
-        floor.wallPattern === action.pattern ? floor : { ...floor, wallPattern: action.pattern }
+        (floor.wallPattern ?? 'solid') === action.pattern ? floor : { ...floor, wallPattern: action.pattern }
       );
     // Clamped like the room dimensions: an out-of-range height reaching
     // localStorage would fail validation on the next load (#113, #202).
@@ -573,7 +577,11 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     case 'setWallColor':
       return withActiveFloor(state, (floor) => {
-        if ((action.color ?? undefined) === floor.wallColors?.[action.wall]) return floor;
+        const stored = floor.wallColors?.[action.wall];
+        if ((action.color ?? undefined) === stored) return floor;
+        // A wall never painted shows the unpainted colour, and its swatch is the
+        // ringed one: picking it is no edit, and nothing is stored for it.
+        if (action.color !== null && sameColour(stored ?? outsideColor({}, action.wall), action.color)) return floor;
         const next = { ...(floor.wallColors ?? {}) };
         if (action.color === null) delete next[action.wall];
         else next[action.wall] = action.color;
@@ -640,16 +648,17 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
     }
     case 'setFloorPlanTransform':
       return withPlan(state, state.activeFloorIndex, (plan) => withPlanTransform(plan, action.transform));
-    // Clamped like every other channel the schema bounds (#418).
+    // Clamped like every other channel the schema bounds (#418). A plan that
+    // stores no opacity or fit shows the default: that value again is no edit.
     case 'setFloorPlanOpacity':
       return withPlan(state, state.activeFloorIndex, (plan) => {
         if (!Number.isFinite(action.opacity)) return plan;
         const opacity = Math.min(1, Math.max(0, action.opacity));
-        return plan.floorPlanOpacity === opacity ? plan : { ...plan, floorPlanOpacity: opacity };
+        return (plan.floorPlanOpacity ?? DEFAULT_FLOOR_PLAN_OPACITY) === opacity ? plan : { ...plan, floorPlanOpacity: opacity };
       });
     case 'setFloorPlanFitMode':
       return withPlan(state, state.activeFloorIndex, (plan) =>
-        plan.floorPlanFitMode === action.mode ? plan : { ...plan, floorPlanFitMode: action.mode }
+        (plan.floorPlanFitMode ?? 'stretch') === action.mode ? plan : { ...plan, floorPlanFitMode: action.mode }
       );
     // The drawing or an underlay (#920): 'drawing' is stored as no key, as old saves have it.
     case 'setFloorPlanMode':
@@ -679,7 +688,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
     case 'setRoofColor':
       return withLayout(state, (layout) => {
-        if (layout.roof?.color === action.color) return layout;
+        // A roof with no colour of its own shows its style's: that one again is no edit.
+        if (sameColour(layout.roof?.color ?? ROOF_STYLE_DEFAULT_COLORS[layout.roof?.style ?? 'none'], action.color)) return layout;
         return { ...layout, roof: { ...(layout.roof ?? { style: 'none' }), color: action.color } };
       });
 
@@ -717,8 +727,16 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return withLayout(state, (layout) => {
         const dormers = layout.roof?.dormers;
         if (!layout.roof || !dormers?.some((d) => d.id === action.id)) return layout;
-        const next = dormers.map((d) => (d.id === action.id ? clampDormer({ ...d, ...action.patch, id: d.id }) : d));
-        return { ...layout, roof: { ...layout.roof, dormers: next } };
+        // The dormer it already is, after clamping, is no edit: no undo entry.
+        let changed = false;
+        const next = dormers.map((d) => {
+          if (d.id !== action.id) return d;
+          const patched = clampDormer({ ...d, ...action.patch, id: d.id });
+          if (sameDormer(d, patched)) return d;
+          changed = true;
+          return patched;
+        });
+        return changed ? { ...layout, roof: { ...layout.roof, dormers: next } } : layout;
       });
     case 'removeDormer':
       return withLayout(state, (layout) => {
@@ -919,8 +937,12 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
 
     // The shape changes the footprint: geometry, so refused while locked
     // like the stairs shape (#209, #636).
+    // A sofa that stores no shape is the standard one: picking Standard on
+    // it is no edit, like the Solid pattern on an unpatterned wall (#1324).
     case 'setSofaShape':
-      return patchItem(state, action.id, (item) => (item.locked ? null : { sofaShape: action.shape }));
+      return patchItem(state, action.id, (item) =>
+        item.locked || (item.sofaShape ?? 'standard') === action.shape ? null : { sofaShape: action.shape }
+      );
 
     case 'setSillHeight':
       return patchItem(state, action.id, keepsHalfWall(state, (item) => {
@@ -928,7 +950,9 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
         if (item.locked || item.type !== 'window') return null;
         if (action.sillHeight === null) return item.sillHeight === undefined ? null : { sillHeight: undefined };
         if (!Number.isFinite(action.sillHeight)) return null;
-        return { sillHeight: Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight)) };
+        const sillHeight = Math.min(MAX_SILL_HEIGHT, Math.max(MIN_SILL_HEIGHT, action.sillHeight));
+        // The sill a window already has, stored or the default, is no edit.
+        return windowSillHeight(item) === sillHeight ? null : { sillHeight };
       }));
 
     // Stair shape changes the flight and the hole above it — geometry, so
@@ -955,7 +979,7 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       return patchItem(state, action.id, () => ({ signalRange: action.range }));
 
     case 'setColor':
-      return patchItem(state, action.id, () => ({ color: action.color }));
+      return patchItem(state, action.id, (item) => (sameColour(item.color, action.color) ? null : { color: action.color }));
 
     // Who a placed person is (#1201): looks, not geometry, so a lock doesn't refuse it, like a colour.
     case 'setPersonBody':
@@ -991,7 +1015,8 @@ function reduceLayout(state: LayoutState, action: LayoutAction): LayoutState {
       });
 
     case 'setLocked':
-      return patchItem(state, action.id, () => ({ locked: action.locked }));
+      // An item that stores no lock is unlocked: unlocking it is no edit.
+      return patchItem(state, action.id, (item) => ((item.locked === true) === action.locked ? null : { locked: action.locked }));
 
     // Mirroring a winder moves its stairwell hole — geometry, so locked
     // items refuse it (#408).
@@ -2355,6 +2380,40 @@ function clampTerrain(terrain: TerrainSpec): TerrainSpec {
 function clampActiveIndex(index: number, floorCount: number): number {
   if (floorCount <= 0) return 0;
   return Math.max(0, Math.min(floorCount - 1, index));
+}
+
+/**
+ * The same colour whatever its case: the swatches ring `#E8DCC4` for
+ * `#e8dcc4` and the pipette hands colours over in lower case, so the other
+ * spelling is no edit. The house keeps the one it stores.
+ */
+function sameColour(stored: string, picked: string): boolean {
+  return stored.toLowerCase() === picked.toLowerCase();
+}
+
+/** Field-wise equality of a dormer and what a patch made of it; a colour in another case is the same colour. */
+function sameDormer(a: DormerSpec, b: DormerSpec): boolean {
+  const sameOpenings =
+    a.openings === b.openings ||
+    (a.openings !== undefined &&
+      b.openings !== undefined &&
+      a.openings.length === b.openings.length &&
+      a.openings.every((opening, i) => {
+        const other = b.openings?.[i];
+        return other !== undefined && opening.kind === other.kind && opening.from === other.from && opening.to === other.to;
+      }));
+  return (
+    a.id === b.id &&
+    a.side === b.side &&
+    a.width === b.width &&
+    a.offset === b.offset &&
+    a.height === b.height &&
+    a.setback === b.setback &&
+    a.window === b.window &&
+    a.balcony === b.balcony &&
+    a.color?.toLowerCase() === b.color?.toLowerCase() &&
+    sameOpenings
+  );
 }
 
 function assertNever(value: never): never {

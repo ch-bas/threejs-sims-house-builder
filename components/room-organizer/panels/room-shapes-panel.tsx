@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLengthUnit } from '../contexts';
 import { useT } from '../hooks/use-t';
 import { formatMetres, lengthSliderStep } from '../lib/format';
+import { plainLabel } from '../lib/i18n';
 import { roomShapeLabel } from '../lib/i18n/names';
 import { ROOM_SHAPES, type RoomShapeId } from '../lib/room-shapes';
 import { Icon } from '../plotcraft/icon';
@@ -81,12 +82,15 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
       >
         {ROOM_SHAPES.map((spec) => {
           const isActive = shape === spec.id;
+          const label = roomShapeLabel(spec.id);
           return (
             <button
               key={spec.id}
               type="button"
               onClick={() => setShape(spec.id)}
-              title={roomShapeLabel(spec.id)}
+              title={label}
+              // The tile is a drawing: a tooltip alone is no dependable name.
+              aria-label={plainLabel(label)}
               aria-pressed={isActive}
               className={`pc-tile${isActive ? ' pc-tile--active' : ''}`}
               style={{
@@ -105,7 +109,7 @@ export function RoomShapesPanel({ maxWidth, maxDepth, armed, onStamp, onCancelSt
                 strokeWidth={1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                aria-hidden
+                aria-hidden="true"
               >
                 <path d={spec.path} />
               </svg>

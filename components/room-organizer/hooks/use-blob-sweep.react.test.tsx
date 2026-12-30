@@ -21,6 +21,7 @@ import type { RoomLayout } from '../lib/types';
 const ref = (digit: string): string => `sha256-${digit.repeat(64)}`;
 const A = ref('a');
 const B = ref('b');
+const C = ref('c');
 const START = 1_800_000_000_000;
 const AFTER_START_MS = 30_000;
 
@@ -28,6 +29,8 @@ const house = (name: string, modelRef?: string): RoomLayout =>
   makeLayout({ id: 'house', name, floors: [makeFloor({ items: modelRef ? [makeItem({ id: 'model', modelRef })] : [] })] });
 const models = (): string[] => idb.keys(MODEL_RECORDS.database, MODEL_RECORDS.objectStore);
 const sweptAt = (): number => (JSON.parse(localStorage.getItem(BLOB_SWEEP_KEY) ?? '{}') as { sweptAt?: number }).sweptAt ?? 0;
+const unnamed = (): Record<string, number> =>
+  (JSON.parse(localStorage.getItem(BLOB_SWEEP_KEY) ?? '{}') as { unnamed?: Record<string, number> }).unnamed ?? {};
 
 let idb: FakeIndexedDb;
 let locks: ReturnType<typeof createFakeLocks>;
@@ -71,6 +74,13 @@ async function sweepRuns(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(AFTER_START_MS));
   await settled();
   expect(sweptAt()).toBeGreaterThan(0);
+}
+
+/** A sweep that may not delete still writes the marks, without using up the day's run. */
+async function heldBackSweepRuns(): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(AFTER_START_MS));
+  await settled();
+  expect(sweptAt()).toBe(0);
 }
 
 describe('the clean-up hook (#1269)', () => {
@@ -133,11 +143,13 @@ describe('the clean-up hook (#1269)', () => {
     expect(models()).toEqual([]);
   });
 
-  it('deletes nothing while another tab holds its lock', async () => {
+  it('deletes nothing while another tab holds its lock, but still writes the marks', async () => {
+    idb.seed(MODEL_RECORDS.database, MODEL_RECORDS.objectStore, [{ ref: C, bytes: new ArrayBuffer(8) }]);
     void locks.request('standalone-room-organizer-tab', { mode: 'shared' }, () => new Promise<never>(() => undefined));
     renderHook(() => useBlobSweep(house('Home')));
-    await sweepRuns();
-    expect(models()).toEqual([A, B]);
+    await heldBackSweepRuns();
+    expect(unnamed()[C]).toBe(START + AFTER_START_MS);
+    expect(models()).toEqual([A, B, C]);
   });
 
   it('reads nothing in a tour, and nothing once unmounted', async () => {
@@ -157,10 +169,12 @@ describe('the clean-up hook (#1269)', () => {
 
   // Last: the count of Undo notices is the page's, and stays for this file.
   it('deletes nothing in a page load that raised an Undo notice: what it would put back can’t be read', async () => {
+    idb.seed(MODEL_RECORDS.database, MODEL_RECORDS.objectStore, [{ ref: C, bytes: new ArrayBuffer(8) }]);
     renderHook(() => useBlobSweep(house('Home')));
     // A saved house was deleted; its Undo holds the only copy.
     notifyWithUndo('Deleted “Cottage”', { current: () => null, undo: () => undefined });
-    await sweepRuns();
-    expect(models()).toEqual([A, B]);
+    await heldBackSweepRuns();
+    expect(unnamed()[C]).toBe(START + AFTER_START_MS);
+    expect(models()).toEqual([A, B, C]);
   });
 });

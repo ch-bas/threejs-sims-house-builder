@@ -18,6 +18,8 @@
  *   transaction that deletes, so a record that comes into use meanwhile
  *   stays. Where the tab can't say what it holds, nothing is deleted.
  * - When anything can't be read, the sweep stops there.
+ * - A run that was held back (another tab, or a tab that can't say what it
+ *   holds) leaves its marks but is not counted as the day's run (#1325).
  *
  * No React and no Three.js.
  */
@@ -28,7 +30,10 @@ import { safeGetItem, safeSetItem } from './safe-storage';
 export const BLOB_SWEEP_KEY = 'standalone-room-organizer-blob-sweep';
 /** How long a record stays after nothing names it any more. */
 export const SWEEP_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
-/** A sweep reads all of localStorage: once a day is plenty. */
+/**
+ * A sweep that was allowed to delete counts for a day. One that was held
+ * back does not: the next page load tries again.
+ */
 export const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 /** Held, shared, by every open tab. */
 const TAB_LOCK = 'standalone-room-organizer-tab';
@@ -137,8 +142,10 @@ export async function sweepBlobs({ storage, stores, otherText, heldText, onlyTab
     // A mark from the future (the clock was wrong) starts again.
     if (!named.has(ref) && !elsewhere.has(ref)) unnamed[ref] = Math.min(before.unnamed[ref] ?? now, now);
   }
-  storage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ ...before, sweptAt: now, unnamed } satisfies SweepRecord));
-  if (!alone || held === null) return freed;
+  // A held-back run still leaves the marks, but does not use up the day's run.
+  const allowed = alone && held !== null;
+  storage.setItem(BLOB_SWEEP_KEY, JSON.stringify({ ...before, sweptAt: allowed ? now : before.sweptAt, unnamed } satisfies SweepRecord));
+  if (!allowed) return freed;
 
   const mayDelete = (ref: string): boolean => {
     const since = parseRecord(storage.getItem(BLOB_SWEEP_KEY)).unnamed[ref];
