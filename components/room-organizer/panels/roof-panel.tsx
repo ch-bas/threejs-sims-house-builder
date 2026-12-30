@@ -31,6 +31,7 @@ import { buildingHeight } from '../lib/storeys';
 import { InlineIcon } from '../plotcraft/icon';
 import { ROOF_LABELS } from '../three/roof';
 import { RoomDimensionInput } from './room-settings-panel';
+import { holdBack } from './room-transfer-row';
 import type { DormerSpec, RoofRidge, RoofStyle, WallId } from '../lib/types';
 
 const ROOF_STYLES: ReadonlyArray<RoofStyle> = ['none', 'flat', 'gable', 'hipped'];
@@ -209,6 +210,7 @@ function DormersSection(): JSX.Element {
           size="sm"
           className="text-xs"
           disabled={!defaultSide || dormers.length >= MAX_DORMERS}
+          onKeyDown={holdBack}
           onClick={() => {
             if (!defaultSide) return;
             actions.addDormer({ side: defaultSide, width: 2, ...dormerPresetFields('juliet') });
