@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorViewProvider } from '../contexts/editor-view-context';
 import { createEditorViewStore } from '../hooks/editor-view-store';
 import { makeViewSettings } from '../lib/__testfixtures__/fixtures';
+import { setLanguage } from '../lib/i18n';
 import { WalkHud, type WalkHudProps } from './walk-hud';
+
+const setPlatform = (platform: string) => Object.defineProperty(navigator, 'platform', { value: platform, configurable: true });
 
 beforeEach(() => {
   window.matchMedia = ((query: string) => ({
@@ -15,7 +18,11 @@ beforeEach(() => {
   })) as unknown as typeof window.matchMedia;
 });
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  setPlatform('');
+  await act(() => setLanguage('en'));
+});
 
 function setup(extra: Partial<WalkHudProps> = {}) {
   const props: WalkHudProps = {
@@ -78,6 +85,41 @@ describe('the touch walk HUD extras (#688)', () => {
     expect(props.onStick).toHaveBeenLastCalledWith(0, expect.closeTo(1, 9), false);
     fireEvent.pointerUp(stick, { pointerId: 1 });
     expect(props.onStick).toHaveBeenLastCalledWith(0, 0, false);
+  });
+});
+
+describe('the walking hints in the chosen language (#1339)', () => {
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      media: query,
+      matches: false,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+  });
+
+  it('keeps the English names and follows German and French', async () => {
+    setup({ locked: true });
+    expect(screen.getByText('Shift')).toBeTruthy();
+    expect(screen.getByText('PgUp/PgDn')).toBeTruthy();
+
+    cleanup();
+    await act(() => setLanguage('de'));
+    setup({ locked: true });
+    expect(screen.getByText('Umschalt')).toBeTruthy();
+    expect(screen.getByText('Bild↑/Bild↓')).toBeTruthy();
+
+    cleanup();
+    await act(() => setLanguage('fr'));
+    setup({ locked: true });
+    expect(screen.getByText('Maj')).toBeTruthy();
+    expect(screen.getByText('Pg préc/Pg suiv')).toBeTruthy();
+  });
+
+  it('writes Shift as ⇧ on a Mac', () => {
+    setPlatform('MacIntel');
+    setup({ locked: true });
+    expect(screen.getByText('⇧')).toBeTruthy();
   });
 });
 
