@@ -52,6 +52,8 @@ describe.each(['de', 'tr', 'id', 'es', 'pt'] as const)('in %s', (lang) => {
     expect(parseLength('1,000', 'metric')).toBeCloseTo(1);
     expect(parseLength('12,5 ft', 'imperial')).toBeCloseTo(12.5 * 0.3048);
     expect(parseLength('12,5 ft.', 'imperial')).toBeCloseTo(12.5 * 0.3048);
+    expect(parseLength('12 ft. 6,5 in.', 'imperial')).toBeCloseTo(150.5 * 0.0254, 9);
+    expect(parseLength('12 ft. 12,5 in.', 'imperial')).toBeNull();
     expect(parseLength('-0,5', 'metric')).toBeCloseTo(-0.5);
     expect(parseLength('1,2,3', 'metric')).toBeNull();
     expect(parseLength('1,5.5', 'metric')).toBeNull();

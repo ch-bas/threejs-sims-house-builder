@@ -297,7 +297,8 @@ function normaliseDecimalComma(text: string): string | null {
   if (commas !== 1 || /\d\./.test(text.slice(comma + 1))) return null;
   const whole = text.slice(0, comma);
   const grouped = whole.includes('.') ? whole.replace(THOUSANDS_POINT, '') : whole;
-  if (grouped.includes('.')) return null;
+  // The point in "ft." is part of the unit, not a decimal mark ("12 ft. 6,5 in.").
+  if (/(?<!ft)\./.test(grouped)) return null;
   return `${grouped}.${text.slice(comma + 1)}`;
 }
 
