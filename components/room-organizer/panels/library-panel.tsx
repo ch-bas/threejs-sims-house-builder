@@ -183,6 +183,22 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     }, 0);
     return () => window.clearTimeout(timer);
   }, [focusTarget]);
+  // Where a saved house deleted by keyboard was in the list: focus goes to the
+  // row that took its place, else the previous one, else the name field (#1337).
+  const [deletedIndex, setDeletedIndex] = useState<number | null>(null);
+  const savedListRef = useRef<HTMLUListElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (deletedIndex === null) return;
+    // After the confirm dialog hands focus back to the opener, now gone.
+    const timer = window.setTimeout(() => {
+      const buttons = savedListRef.current?.querySelectorAll<HTMLElement>('[data-delete-saved]');
+      const next = buttons?.[Math.min(deletedIndex, buttons.length - 1)] ?? nameRef.current;
+      next?.focus();
+      setDeletedIndex(null);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [deletedIndex]);
   const [received, setReceived] = useState<PasteboardEntry[]>([]);
   // Counted when the lists are re-read from storage, not on every render:
   // this panel re-renders on each layout edit (#340, #348).
@@ -284,7 +300,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
     refresh();
   };
 
-  const handleDelete = async (entry: SavedLayoutEntry) => {
+  const handleDelete = async (entry: SavedLayoutEntry, byKeyboard: boolean) => {
     const ok = await askConfirm({
       title: t('panelsBHouse.deleteSavedTitle', { name: houseLabel(entry.name) }),
       body: t('panelsBHouse.deleteSavedBody'),
@@ -292,8 +308,10 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       danger: true,
     });
     if (!ok) return;
+    const index = listSavedLayouts().findIndex((saved) => saved.id === entry.id);
     deleteNamedLayout(entry.id);
     refresh();
+    if (byKeyboard) setDeletedIndex(Math.max(index, 0));
   };
 
   const handleLoad = async (entry: SavedLayoutEntry) => {
@@ -527,6 +545,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
       <CardContent className="space-y-3">
         <div className="flex gap-2">
           <Input
+            ref={nameRef}
             value={name}
             maxLength={MAX_NAME_LENGTH}
             onChange={(event) => setName(event.target.value)}
@@ -547,7 +566,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
         {entries.length === 0 ? (
           <p className="text-xs text-muted-foreground py-2 text-center">{t('panelsBHouse.noSaved')}</p>
         ) : (
-          <ul className="space-y-1 max-h-64 overflow-y-auto">
+          <ul ref={savedListRef} className="space-y-1 max-h-64 overflow-y-auto">
             {entries.map((entry) => (
               <LibraryRow
                 // A re-save under the same name remounts the row so its
@@ -555,7 +574,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
                 key={`${entry.id}:${entry.savedAt}`}
                 entry={entry}
                 onLoad={() => void handleLoad(entry)}
-                onDelete={() => void handleDelete(entry)}
+                onDelete={(byKeyboard) => void handleDelete(entry, byKeyboard)}
               />
             ))}
           </ul>
@@ -707,7 +726,7 @@ export function LibraryPanel({ currentLayout, onLoad }: LibraryPanelProps): JSX.
 interface LibraryRowProps {
   entry: SavedLayoutEntry;
   onLoad(): void;
-  onDelete(): void;
+  onDelete(byKeyboard: boolean): void;
 }
 
 function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
@@ -733,7 +752,14 @@ function LibraryRow({ entry, onLoad, onDelete }: LibraryRowProps): JSX.Element {
           {t('panelsBHouse.countItems', { count: entry.itemCount })} · {formatDate(entry.savedAt)}
         </div>
       </button>
-      <Button size="sm" variant="ghost" onClick={onDelete} aria-label={t('panelsBHouse.deleteNamed', { name: houseLabel(entry.name) })}>
+      <Button
+        size="sm"
+        variant="ghost"
+        data-delete-saved=""
+        // A key press clicks with a detail of 0.
+        onClick={(event) => onDelete(event.detail === 0)}
+        aria-label={t('panelsBHouse.deleteNamed', { name: houseLabel(entry.name) })}
+      >
         <Icon name="close" size={12} />
       </Button>
     </li>
