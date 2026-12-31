@@ -39,6 +39,12 @@ function setup(): { updateZone: ReturnType<typeof vi.fn> } {
   return { updateZone };
 }
 
+/** One key repeat on the focused control; an uncancelled one clicks a button, as in a browser. */
+function repeatEnter(): void {
+  const target = document.activeElement as HTMLElement;
+  if (fireEvent.keyDown(target, { key: 'Enter', repeat: true }) && target instanceof HTMLButtonElement) fireEvent.click(target);
+}
+
 describe('ZonesPanel rename focus (#1307)', () => {
   it('returns focus to the zone’s rename button after Enter', () => {
     const { updateZone } = setup();
@@ -60,6 +66,27 @@ describe('ZonesPanel rename focus (#1307)', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(updateZone).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Living' }));
+  });
+
+  it('saves once and keeps the field closed while Enter is held after a rename (#1345)', () => {
+    const { updateZone } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Living' }));
+    const field = screen.getByRole('textbox', { name: 'Rename Living' });
+    fireEvent.change(field, { target: { value: 'Kitchen' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    for (let i = 0; i < 3; i++) {
+      repeatEnter();
+      expect(screen.queryByRole('textbox', { name: 'Rename Living' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Living' }));
+    }
+    expect(updateZone).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the field open when the Enter that opened it is still held (#1345)', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Living' }));
+    repeatEnter();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Rename Living' }));
   });
 
   it('commits on blur without pulling focus back to the row', () => {

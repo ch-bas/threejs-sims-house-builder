@@ -45,6 +45,12 @@ describe('FloorSwitcher rename hint (#680)', () => {
   });
 });
 
+/** One key repeat on the focused control; an uncancelled one clicks a button, as in a browser. */
+function repeatEnter(): void {
+  const target = document.activeElement as HTMLElement;
+  if (fireEvent.keyDown(target, { key: 'Enter', repeat: true }) && target instanceof HTMLButtonElement) fireEvent.click(target);
+}
+
 describe('FloorSwitcher rename focus (#1307)', () => {
   function setupTwoFloors(): void {
     layoutStore.setState({
@@ -74,6 +80,26 @@ describe('FloorSwitcher rename focus (#1307)', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(layoutStore.getState().layout.floors[1]?.name).toBe('Loft');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Loft' }));
+  });
+
+  it('keeps the field closed while Enter is held after a rename (#1345)', () => {
+    setupTwoFloors();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
+    const field = screen.getByRole('textbox', { name: 'Floor name' });
+    fireEvent.change(field, { target: { value: 'Attic' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    for (let i = 0; i < 3; i++) {
+      repeatEnter();
+      expect(screen.queryByRole('textbox', { name: 'Floor name' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rename Attic' }));
+    }
+  });
+
+  it('keeps the field open when the Enter that opened it is still held (#1345)', () => {
+    setupTwoFloors();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Loft' }));
+    repeatEnter();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Floor name' }));
   });
 
   it('commits on blur without pulling focus back to the row', () => {
