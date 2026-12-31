@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useViewSettings } from '../contexts';
+import { useAppleKeys } from '../hooks/use-apple-keys';
 import { useLayoutStore } from '../hooks/use-layout-store';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { useT } from '../hooks/use-t';
 import { COARSE_POINTER_QUERY } from '../lib/hud-layout';
 import { t as translate } from '../lib/i18n';
 import { floorLabel } from '../lib/i18n/names';
-import { learnKeyboardLayout, walkKeysName } from '../lib/keymap';
+import { formatChord, learnKeyboardLayout, walkKeysName } from '../lib/keymap';
 import { isNightHour } from '../lib/solar';
 import { readStick } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
@@ -67,6 +68,7 @@ function interactPrompt({ seatName, seated, lamp }: Pick<WalkHudProps, 'seatName
 
 function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, floorName, multiFloor }: WalkHudProps): JSX.Element {
   const t = useT();
+  const mac = useAppleKeys();
   const prompt = interactPrompt({ seatName, seated, lamp });
   // The walk keys as this keyboard labels them (ZQSD on AZERTY), once the
   // browser says; until then (or never, outside Chromium) as the language
@@ -105,11 +107,13 @@ function DesktopWalkHud({ locked, lockRefused, seatName, lamp = null, seated, fl
             <>
               <Hint label={t('panelsBWalk.hintWalk')}>{walkKeys}</Hint>
               <Dot />
-              <Hint label={t('panelsBWalk.hintSprint')}>Shift</Hint>
+              <Hint label={t('panelsBWalk.hintSprint')}>{formatChord(['Shift'], mac)}</Hint>
               {multiFloor && (
                 <>
                   <Dot />
-                  <Hint label={t('panelsBWalk.hintFloor')}>PgUp/PgDn</Hint>
+                  <Hint label={t('panelsBWalk.hintFloor')}>
+                    {formatChord(['PageUp'], mac)}/{formatChord(['PageDown'], mac)}
+                  </Hint>
                 </>
               )}
               <Dot />
