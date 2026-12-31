@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { layoutStore } from '../hooks/use-layout-store';
 import { autoAnswerConfirms, type AutoAnswer } from '../lib/__testfixtures__/confirm';
 import { makeFloor, makeItem, makeLayout } from '../lib/__testfixtures__/fixtures';
-import { cancelPendingConfirms } from '../lib/confirm-dialog';
+import { CONFIRM_GRACE_MS, cancelPendingConfirms } from '../lib/confirm-dialog';
 import { listSavedLayouts, loadNamedLayout, saveNamedLayout } from '../lib/library';
 import { snapshotBeforeReplace } from '../lib/restore-point';
 import { VERSION_HISTORY_STORAGE_KEY, keepSnapshot, listKeptVersions, listSnapshots, recordSnapshot } from '../lib/version-history';
+import { ConfirmDialogHost } from './confirm-dialog';
 import { LibraryPanel } from './library-panel';
 import type { RoomLayout } from '../lib/types';
 
@@ -289,5 +290,93 @@ describe('LibraryPanel: kept versions (#935)', () => {
     expect(confirms?.asked[0]?.body).toMatch(/and the oldest restore point, from .+, will be cleared to make room/);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/History changed while you were deciding/));
     expect(listKeptVersions()).toHaveLength(1);
+  });
+});
+
+describe('LibraryPanel: focus after deleting a saved house (#1337)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    cancelPendingConfirms();
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  /** Runs the deferred focus, then waits out the dialog's opening grace. */
+  const flush = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(CONFIRM_GRACE_MS);
+    });
+    // The effects of that render set timers of their own.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+  };
+  const deleteButton = (name: string) => screen.getByRole('button', { name: `Delete ${name}` });
+
+  /** Saves the houses so that they are listed in this order: newest first. */
+  const mount = (...names: string[]) => {
+    for (const name of [...names].reverse()) {
+      saveNamedLayout(busyHouse, name);
+      vi.advanceTimersByTime(1000);
+    }
+    render(
+      <>
+        <LibraryPanel currentLayout={busyHouse} onLoad={vi.fn()} />
+        <ConfirmDialogHost />
+      </>
+    );
+    expect(screen.getAllByRole('button', { name: /^Delete / }).map((button) => button.getAttribute('aria-label'))).toEqual(
+      names.map((name) => `Delete ${name}`)
+    );
+  };
+
+  /** Presses a row's delete button and answers the question. A click with a detail of 0 is a key press. */
+  const remove = async (name: string, answer: 'Delete' | 'Cancel', detail = 0) => {
+    // A mouse click does not focus a button in every browser.
+    if (detail === 0) deleteButton(name).focus();
+    fireEvent.click(deleteButton(name), { detail });
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: answer }), { detail });
+    await flush();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  };
+
+  it('moves to the row that took its place', async () => {
+    mount('Alpha', 'Beta', 'Gamma');
+    await remove('Alpha', 'Delete');
+    expect(screen.queryByRole('button', { name: 'Delete Alpha' })).toBeNull();
+    expect(document.activeElement).toBe(deleteButton('Beta'));
+    // And again from there, at the same place in the list.
+    await remove('Beta', 'Delete');
+    expect(document.activeElement).toBe(deleteButton('Gamma'));
+  });
+
+  it('moves to the previous row after the last one', async () => {
+    mount('Alpha', 'Beta', 'Gamma');
+    await remove('Gamma', 'Delete');
+    expect(document.activeElement).toBe(deleteButton('Beta'));
+  });
+
+  it('moves to the name field when the list is empty', async () => {
+    mount('Alpha');
+    await remove('Alpha', 'Delete');
+    expect(listSavedLayouts()).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Layout name' }));
+  });
+
+  it('goes back to the same button on a no', async () => {
+    mount('Alpha', 'Beta');
+    await remove('Alpha', 'Cancel');
+    expect(document.activeElement).toBe(deleteButton('Alpha'));
+  });
+
+  it('does not move focus after a delete by mouse', async () => {
+    mount('Alpha', 'Beta');
+    await remove('Alpha', 'Delete', 1);
+    expect(screen.queryByRole('button', { name: 'Delete Alpha' })).toBeNull();
+    expect(document.activeElement).toBe(document.body);
   });
 });
