@@ -19,6 +19,7 @@ import { MAX_NAME_LENGTH } from '../lib/schema';
 import { buildingHeight, storeyHeight } from '../lib/storeys';
 import { isComposingKey } from '../lib/walk-input';
 import { Icon } from '../plotcraft/icon';
+import { holdBack } from './room-transfer-row';
 import { DISABLED_TILE } from './wall-display-pill';
 
 /** One floor's row, as a button or while its name is edited. */
@@ -210,6 +211,8 @@ export function FloorSwitcher(): JSX.Element {
                         // Prevented: focus moves to the rename button, and the
                         // same key press would click it and reopen the field.
                         event.preventDefault();
+                        // A repeat is still the press that opened the field.
+                        if (event.repeat) return;
                         finishRename(index, true, true);
                       } else if (event.key === 'Escape') {
                         // Handled here: cancel the rename without also closing
@@ -282,6 +285,8 @@ export function FloorSwitcher(): JSX.Element {
                 }}
                 size="sm"
                 variant="ghost"
+                // Focus comes back here while Enter may still be held (#1345).
+                onKeyDown={holdBack}
                 onClick={() => {
                   setRenaming(index);
                   setDraft(floor.name);

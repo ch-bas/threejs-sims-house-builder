@@ -16,6 +16,7 @@ import { planFloorIndex } from '../lib/street';
 import { isComposingKey } from '../lib/walk-input';
 import { MAX_ZONES, defaultZoneName, hasFloorFinish, nextZoneColor, roomsToName, zoneFromRoom, zoneStats } from '../lib/zones';
 import { Icon, InlineIcon } from '../plotcraft/icon';
+import { holdBack } from './room-transfer-row';
 import { FLOOR_PATTERN_NAMES } from './walls-panel';
 import type { DetectedRoom } from '../lib/room-detect';
 import type { FloorPattern, RoomZone } from '../lib/types';
@@ -214,6 +215,8 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                             // the same key press would click it and reopen
                             // the field.
                             event.preventDefault();
+                            // A repeat is still the press that opened the field.
+                            if (event.repeat) return;
                             endRename(zone, true, true);
                           } else if (event.key === 'Escape') {
                             // Cancel the rename without also closing the drawer (#152).
@@ -234,6 +237,8 @@ export function ZonesPanel({ onDrawStart }: ZonesPanelProps = {}): JSX.Element {
                         type="button"
                         className="block h-6 max-w-full truncate text-left font-medium leading-6 hover:underline"
                         title={t('tail.rename')}
+                        // Focus comes back here while Enter may still be held (#1345).
+                        onKeyDown={holdBack}
                         onClick={() => startRename(zone)}
                       >
                         {zone.name}
