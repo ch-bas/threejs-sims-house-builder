@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { makeFloor, makeItem, makeLayout, makeUnplacedItem } from './__testfixtures__/fixtures';
-import { MAX_HOUSE_FILE_BYTES, inventoryCsv, readLayoutFromFile, scheduleCsv } from './file-io';
+import { MAX_HOUSE_FILE_BYTES, inventoryCsv, readImageAsDataUrl, readLayoutFromFile, scheduleCsv } from './file-io';
+import { setLanguage } from './i18n';
 
 describe('readLayoutFromFile', () => {
   it('reads a layout file', async () => {
@@ -19,6 +20,19 @@ describe('readLayoutFromFile', () => {
   it('still refuses a file that is not a layout', async () => {
     const file = new File(['{"name":"x"}'], 'x.json');
     await expect(readLayoutFromFile(file)).rejects.toThrow(/does not match/);
+  });
+});
+
+describe('readImageAsDataUrl', () => {
+  it('refuses a file that is not an image in the shown language (#1340)', async () => {
+    const file = new File(['plan'], 'plan.txt', { type: 'text/plain' });
+    await expect(readImageAsDataUrl(file)).rejects.toThrow('Please upload an image file (PNG, JPG, etc.)');
+    await setLanguage('de');
+    try {
+      await expect(readImageAsDataUrl(file)).rejects.toThrow('Bitte lade eine Bilddatei hoch (PNG, JPG usw.)');
+    } finally {
+      await setLanguage('en');
+    }
   });
 });
 

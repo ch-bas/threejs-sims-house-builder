@@ -58,6 +58,8 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'पैनल बंद करें',
   sidePanels: 'साइड पैनल',
   uploadFailed: 'तस्वीर अपलोड नहीं हो सकी।',
+  uploadNotImage: 'कृपया तस्वीर की फ़ाइल अपलोड करें (PNG, JPG आदि)',
+  uploadUnreadable: 'तस्वीर पढ़ी नहीं जा सकी',
   uploadHouseChanged: 'नक्शा नहीं जोड़ा गया: तस्वीर पढ़ते समय घर या उसकी मंज़िल बदल गई।',
   setAllGarden: '{set} में सिर्फ़ बगीचे का सामान है, और बगीचे का सामान भूतल पर ही रखा जाता है।',
   setNoFreeSpot: '{set} के लिए कोई खाली जगह नहीं — पहले थोड़ी जगह बनाएँ।',

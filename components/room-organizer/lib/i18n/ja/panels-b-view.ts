@@ -58,6 +58,8 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'パネルを閉じる',
   sidePanels: 'サイドパネル',
   uploadFailed: '画像をアップロードできませんでした。',
+  uploadNotImage: '画像ファイル（PNG、JPG など）をアップロードしてください',
+  uploadUnreadable: '画像を読み込めませんでした',
   uploadHouseChanged: '間取り図は追加されませんでした。画像の読み込み中に家または階が変わりました。',
   setAllGarden: '「{set}」は庭のアイテムだけでできていて、庭のアイテムは 1 階に置きます。',
   setNoFreeSpot: '「{set}」を置く空きがありません。先にスペースを空けてください。',

@@ -58,6 +58,8 @@ export const panelsBView: Translation<typeof en> = {
   closePanels: 'Cerrar paneles',
   sidePanels: 'Paneles laterales',
   uploadFailed: 'No se pudo subir la imagen.',
+  uploadNotImage: 'Sube un archivo de imagen (PNG, JPG, etc.)',
+  uploadUnreadable: 'No se pudo leer la imagen',
   uploadHouseChanged: 'El plano no se añadió: la casa o su planta cambió mientras se leía la imagen.',
   setAllGarden: '«{set}» solo tiene objetos de jardín, y los objetos de jardín van en la planta baja.',
   setNoFreeSpot: 'No hay un sitio libre para «{set}»: primero haz algo de espacio.',

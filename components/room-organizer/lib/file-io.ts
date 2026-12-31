@@ -86,12 +86,12 @@ const MAX_IMAGE_EDGE = 1500;
 
 export async function readImageAsDataUrl(file: File): Promise<string> {
   if (!file.type.startsWith('image/')) {
-    throw new Error('Please upload an image file (PNG, JPG, etc.)');
+    throw new Error(t('panelsBView.uploadNotImage'));
   }
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read image'));
+    reader.onerror = () => reject(reader.error ?? new Error(t('panelsBView.uploadUnreadable')));
     reader.readAsDataURL(file);
   });
 
